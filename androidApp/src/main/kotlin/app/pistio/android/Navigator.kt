@@ -104,6 +104,18 @@ class Navigator(
         if (settings.current.voiceGuidance) speaker.speak(a.text)
     }
 
+    /** Called with every understood-or-not request, for usage metering (see docs/voice-costs.md). */
+    var onVoiceParsed: ((app.pistio.core.voice.VoiceCommand) -> Unit)? = null
+
+    /** Set by the regroup controller: answers "where is everyone?". */
+    var groupStatus: (() -> String)? = null
+
+    /** Something worth saying that isn't turn guidance (group news). [important] speaks even when muted. */
+    fun announce(text: String, important: Boolean = false) {
+        publish(Announcement(text, Announcement.Kind.INFO))
+        if (important || settings.current.voiceGuidance) speaker.speak(text)
+    }
+
     private fun answer(text: String, then: (() -> Unit)? = null) {
         publish(Announcement(text, Announcement.Kind.INFO))
         speaker.speak(text, then)
@@ -158,6 +170,7 @@ class Navigator(
     fun handleVoice(text: String): String {
         val map = mapState.value?.first
         val cmd = VoiceCommands.parse(text, map)
+        onVoiceParsed?.invoke(cmd)
         val reply: String = when (cmd.intent) {
             VoiceIntent.NAVIGATE -> {
                 val dest = cmd.destination
@@ -175,6 +188,7 @@ class Navigator(
             VoiceIntent.REPEAT -> guide?.repeat()?.text ?: "You're not following a route."
             VoiceIntent.ETA -> guide?.eta()?.text ?: "You're not following a route."
             VoiceIntent.WHERE_AM_I -> whereAmI(map)
+            VoiceIntent.GROUP_STATUS -> groupStatus?.invoke() ?: "Nobody is sharing their location with you."
             VoiceIntent.MUTE -> { settings.update { it.copy(voiceGuidance = false) }; cmd.reply }
             VoiceIntent.UNMUTE -> { settings.update { it.copy(voiceGuidance = true) }; cmd.reply }
             VoiceIntent.UNKNOWN -> cmd.reply

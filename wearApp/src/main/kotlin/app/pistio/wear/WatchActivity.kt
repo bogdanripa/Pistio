@@ -22,6 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.GroupOff
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TurnLeft
@@ -110,11 +112,16 @@ private fun WatchScreen(state: WatchState, connected: Boolean, onMic: () -> Unit
             !connected -> Message("Open Pistio on your phone")
             !state.signedIn -> Message("Sign in on your phone")
             state.navigating -> Navigating(state)
+            state.groupWaiting -> Group(state)
             else -> Idle(state)
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SmallButton(Icons.Filled.Mic, "Speak", BrandBlue, onMic)
+            if (connected && state.signedIn && !state.navigating) {
+                if (state.groupWaiting) SmallButton(Icons.Filled.GroupOff, "Stop waiting", Color.DarkGray) { onAction("GROUP_STOP") }
+                else SmallButton(Icons.Filled.Groups, "Wait for the group", BrandNavy) { onAction("GROUP_START") }
+            }
             when {
                 state.navigating -> SmallButton(Icons.Filled.Close, "Stop navigation", Color.DarkGray) { onAction("STOP_NAVIGATION") }
                 state.recording -> SmallButton(Icons.Filled.Stop, "Stop recording", Color(0xFFD32F2F)) { onAction("STOP_RECORDING") }
@@ -147,6 +154,18 @@ private fun Navigating(s: WatchState) {
     s.remainingSeconds?.let {
         Text("${(it / 60).roundToInt().coerceAtLeast(1)} min to ${s.destination ?: "go"}", style = MaterialTheme.typography.caption3, color = Color.LightGray)
     }
+}
+
+@Composable
+private fun Group(s: WatchState) {
+    Text(
+        if (s.groupHere == s.groupTotal) "Everyone's here" else "${s.groupHere} of ${s.groupTotal} here",
+        fontWeight = FontWeight.Bold, color = BrandTeal,
+    )
+    s.groupTogetherIn?.takeIf { it > 0 }?.let {
+        Text("All in ~${(it / 60).roundToInt().coerceAtLeast(1)} min", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    }
+    s.groupConcern?.let { Text(it, color = Color(0xFFFF8A80), textAlign = TextAlign.Center, style = MaterialTheme.typography.caption1) }
 }
 
 @Composable

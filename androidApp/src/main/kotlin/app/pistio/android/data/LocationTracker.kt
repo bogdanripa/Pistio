@@ -100,9 +100,18 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         updateService()
     }
 
-    /** Runs the location service while recording or navigating, and refreshes its notification. */
+    /** Waiting for the group at a meeting point: keeps location and alerts going with the screen off. */
+    var isRegrouping = false
+        private set
+
+    fun setRegrouping(on: Boolean) {
+        isRegrouping = on
+        updateService()
+    }
+
+    /** Runs the location service while recording, navigating or waiting for the group, and refreshes its notification. */
     private fun updateService() {
-        val wanted = (_state.value.isRecording || isNavigating) && hasPermission
+        val wanted = (_state.value.isRecording || isNavigating || isRegrouping) && hasPermission
         when {
             wanted && serviceRunning -> RecordingService.refresh(context)
             wanted -> { RecordingService.start(context); serviceRunning = true }
@@ -213,7 +222,11 @@ class RecordingService : LifecycleService() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_ski)
-            .setContentTitle(if (tracker.state.value.isRecording) getString(R.string.recording_title) else getString(R.string.guiding_title))
+            .setContentTitle(getString(when {
+                tracker.state.value.isRecording -> R.string.recording_title
+                tracker.isNavigating -> R.string.guiding_title
+                else -> R.string.regroup_title
+            }))
             .setOngoing(true)
             .setContentIntent(open)
             .build()

@@ -28,6 +28,14 @@ data class WatchState(
     val runs: Int = 0,
     val verticalMetres: Double = 0.0,
     val topSpeed: Double = 0.0,
+    /** Waiting for the group ("where is everyone?"). */
+    val groupWaiting: Boolean = false,
+    val groupHere: Int = 0,
+    val groupTotal: Int = 0,
+    /** Seconds until everyone is together; null when unknown (someone silent or stuck). */
+    val groupTogetherIn: Double? = null,
+    /** The most pressing problem, short ("Ioana: stopped 6 min"), or null. */
+    val groupConcern: String? = null,
     /** Last thing said, so the watch can show it and tap the wrist. */
     val lastAnnouncement: String? = null,
     /** Increases with every announcement; the watch vibrates when it changes. */
@@ -39,6 +47,20 @@ object WatchPaths {
     const val STATE = "/pistio/state"
     /** Watch → phone: recognised speech text, handled like a phone voice command. */
     const val VOICE = "/pistio/voice"
-    /** Watch → phone: "STOP_NAVIGATION", "START_RECORDING", "STOP_RECORDING", "REPEAT". */
+    /** Watch → phone: "STOP_NAVIGATION", "START_RECORDING", "STOP_RECORDING", "REPEAT", "GROUP_START", "GROUP_STOP". */
     const val ACTION = "/pistio/action"
+}
+
+/** Compact group status for watches, from a regroup summary. */
+object WatchGroup {
+    fun concern(summary: app.pistio.core.group.RegroupSummary): String? {
+        val m = summary.members.filter { it.concern }.maxByOrNull { it.idleFor } ?: return null
+        val mins = kotlin.math.max(1, (m.idleFor / 60).toInt())
+        return when (m.status) {
+            app.pistio.core.group.RegroupStatus.STOPPED -> "${m.name}: stopped $mins min"
+            app.pistio.core.group.RegroupStatus.NO_SIGNAL -> "${m.name}: no signal $mins min"
+            app.pistio.core.group.RegroupStatus.CANT_REACH -> "${m.name}: can't get here"
+            else -> null
+        }
+    }
 }

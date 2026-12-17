@@ -58,12 +58,28 @@ struct StartRecordingIntent: AppIntent {
     }
 }
 
+struct GroupStatusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Where is my group?"
+    static let description = IntentDescription("Wait for your friends here: who's coming, who stopped, how long until you're all together.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let model = AppModel.shared
+        await model.start()
+        return .result(dialog: IntentDialog(stringLiteral: model.regroup.status()))
+    }
+}
+
 struct PistioShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: NavigateIntent(),
                     phrases: ["Navigate with \(.applicationName)", "Take me somewhere with \(.applicationName)",
                               "\(.applicationName) directions"],
                     shortTitle: "Navigate", systemImageName: "location.north.line")
+        AppShortcut(intent: GroupStatusIntent(),
+                    phrases: ["Where's my group in \(.applicationName)", "Where is everyone in \(.applicationName)",
+                              "Wait for my group with \(.applicationName)"],
+                    shortTitle: "Where is my group", systemImageName: "person.3")
         AppShortcut(intent: AskPistioIntent(),
                     phrases: ["Ask \(.applicationName)"],
                     shortTitle: "Ask Pistio", systemImageName: "mic")

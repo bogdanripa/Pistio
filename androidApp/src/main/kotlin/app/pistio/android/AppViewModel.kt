@@ -31,6 +31,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val account = container.account
     val navigator = container.navigator
     val voiceInput = navigator.voiceInput
+    val regroup = container.regroup
 
     val tab = MutableStateFlow(Tab.TODAY)
 
@@ -52,6 +53,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun navigateTo(way: MapWay) = navigator.navigateTo(way)
 
     fun follow(route: Route?, title: String) = navigator.follow(route, title)
+
+    /** Starts waiting for the group here and says the opening summary. */
+    fun waitForGroup() = navigator.announce(regroup.start(), important = true)
 
     fun selectResort(info: app.pistio.core.map.ResortInfo, refresh: Boolean = false) =
         resorts.select(info, refresh) { loaded -> settings.update { it.copy(lastResortId = loaded.id) } }

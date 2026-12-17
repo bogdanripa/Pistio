@@ -51,6 +51,12 @@ object PistioJson {
     @Throws(Exception::class)
     fun decodeAccount(s: String): Account = json.decodeFromString(Account.serializer(), s)
 
+    fun encodeUsage(usage: app.pistio.core.assistant.AssistantUsage): String =
+        json.encodeToString(app.pistio.core.assistant.AssistantUsage.serializer(), usage)
+    @Throws(Exception::class)
+    fun decodeUsage(s: String): app.pistio.core.assistant.AssistantUsage =
+        json.decodeFromString(app.pistio.core.assistant.AssistantUsage.serializer(), s)
+
     fun encodeWatchState(state: WatchState): String = json.encodeToString(WatchState.serializer(), state)
     @Throws(Exception::class)
     fun decodeWatchState(s: String): WatchState = json.decodeFromString(WatchState.serializer(), s)

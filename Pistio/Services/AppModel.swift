@@ -23,6 +23,8 @@ final class AppModel {
     /// Voice guidance and voice requests; set up in init (needs `self`).
     @ObservationIgnored private(set) var navigator: Navigator!
     @ObservationIgnored private(set) var watch: WatchBridge!
+    /// "Waiting for the group" (observable itself).
+    @ObservationIgnored private(set) var regroup: RegroupController!
 
     /// One model per app: Siri / Shortcuts intents reach it too.
     static let shared = AppModel()
@@ -33,6 +35,7 @@ final class AppModel {
     private init() {
         importer = ImportCoordinator(logbook: logbook)
         navigator = Navigator(model: self)
+        regroup = RegroupController(model: self)
         watch = WatchBridge(model: self)
         recorder.onLocation = { [weak self] point in self?.handle(point) }
         recorder.onFinishDay = { [weak self] day in self?.logbook.add([day]) }

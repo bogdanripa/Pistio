@@ -21,6 +21,12 @@ struct WatchSnapshot: Codable, Equatable {
     var runs = 0
     var verticalMetres = 0.0
     var topSpeed = 0.0
+    /// Waiting for the group.
+    var groupWaiting = false
+    var groupHere = 0
+    var groupTotal = 0
+    var groupTogetherIn: Double?
+    var groupConcern: String?
     var lastAnnouncement: String?
     var announcementId: Int64 = 0
 
@@ -41,4 +47,6 @@ enum WatchAction: String {
     case startRecording = "START_RECORDING"
     case stopRecording = "STOP_RECORDING"
     case repeatInstruction = "REPEAT"
+    case groupStart = "GROUP_START"
+    case groupStop = "GROUP_STOP"
 }

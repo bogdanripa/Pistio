@@ -130,6 +130,7 @@ fun TodayScreen(vm: AppViewModel) {
     val route by vm.activeRoute.collectAsStateWithLifecycle()
     val friends by vm.friends.friends.collectAsStateWithLifecycle()
     val contributions by vm.contributions.all.collectAsStateWithLifecycle()
+    val group by vm.regroup.summary.collectAsStateWithLifecycle()
     var showSearch by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showRoute by remember { mutableStateOf(false) }
@@ -140,7 +141,14 @@ fun TodayScreen(vm: AppViewModel) {
 
     val items = buildList {
         route?.let { add(MapItem.Line(it.route.geometry, Brand.Teal.copy(alpha = 0.9f), 14f)) }
-        friends.forEach { f -> add(MapItem.Dot(f.position, if (f.isStale()) Color.Gray else f.activity.color, f.name)) }
+        val g = group
+        if (g != null) {
+            // While waiting: everyone's way here, and where they are now.
+            g.members.forEach { m -> m.route?.let { add(MapItem.Line(it.geometry, Brand.Navy.copy(alpha = 0.35f), 6f)) } }
+            g.members.forEach { m -> add(MapItem.Dot(m.position, if (m.concern) Color(0xFFC62828) else Brand.Teal, m.name)) }
+        } else {
+            friends.forEach { f -> add(MapItem.Dot(f.position, if (f.isStale()) Color.Gray else f.activity.color, f.name)) }
+        }
         recording.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
         // `contributions` is read so the map recomposes when reports change.
         if (contributions.isNotEmpty()) {
@@ -163,6 +171,17 @@ fun TodayScreen(vm: AppViewModel) {
             Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 VoiceButton(vm, Modifier.align(Alignment.End))
                 route?.let { RouteBanner(vm, it, onOpen = { showRoute = true }, onClose = { vm.follow(null, "") }) }
+                group?.let { g ->
+                    GroupCard(g, onStop = { vm.regroup.stop() }, onMeetElsewhere = g.alternative?.let { alt ->
+                        {
+                            vm.regroup.stop()
+                            alt.routes["me"]?.let { vm.follow(it, alt.meetingName) }
+                        }
+                    })
+                }
+                if (group == null && route == null && friends.isNotEmpty() && map != null && recording.lastPoint != null) {
+                    WaitForGroupButton({ vm.waitForGroup() }, Modifier.align(Alignment.CenterHorizontally))
+                }
                 RecordingCard(vm)
             }
             if (map == null) ResortPicker(vm, Modifier.align(Alignment.Center))

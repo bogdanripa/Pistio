@@ -39,5 +39,18 @@ class RealDataTest {
             println("  ${from.displayName} top → ${to.displayName}: ${route.steps.size} steps, ${ms.size} spoken")
             ms.forEach { println("      @${it.distanceAlong.toInt()} m  ${it.text}") }
         }
+
+        // Regroup at the bottom of the first lift with the simulated group, minute by minute.
+        val hub = lifts.maxBy { l -> map.nodes.indices.count { router.tree(map.nodes[it], SkierProfile.INTERMEDIATE, cond).isReachable(map.nearestNode(l.geometry.first())!!) } }
+        val meet = hub.geometry.first()
+        val t0 = Time.now()
+        val regroup = app.pistio.core.group.Regroup(router, meet, "the bottom of ${hub.displayName}", t0)
+        val demo = app.pistio.core.group.DemoGroup(router, meet, t0, cond)
+        for (minute in 0..12) {
+            val t = t0 + minute * 60.0
+            val s = regroup.update(demo.fixes(t), t, RoutingConditions(t))
+            println("  regroup +${minute}m: ${s.spoken}${if (s.news.isEmpty()) "" else "  NEWS: " + s.news}")
+            if (s.everyoneHere) break
+        }
     }
 }

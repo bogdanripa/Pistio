@@ -1,0 +1,95 @@
+# Voice: what it costs and how we'll pay for it
+
+## Today: free
+
+Every piece of voice runs on the phone or watch. Pistio pays nothing per request.
+
+| Step | Where it runs | Cost to Pistio |
+| --- | --- | --- |
+| Speech → text | iOS `SFSpeechRecognizer`, Android `SpeechRecognizer`, watch dictation. On-device when the language supports it | none |
+| Understanding ("take me to slope 32", "where is everyone") | `VoiceCommands` in the shared core: rules, no AI | none |
+| Answers, turn-by-turn guidance, regroup updates | shared core (routing, `VoiceGuide`, `Regroup`) | none |
+| Text → speech | iOS `AVSpeechSynthesizer`, Android `TextToSpeech` | none |
+
+This also means voice works with no signal, which is normal on a mountain. Anything that matters for
+safety (guidance, "where is everyone", wrong-turn and stopped-skier alerts) must **stay on the device and
+free**. It should never depend on a server or a paid plan.
+
+## Where an LLM would come in
+
+As an **optional fallback** for what the rules don't understand:
+
+- "Is there an easier way down that avoids the moguls?"
+- "Where can we get lunch with a view that Ana can reach too?"
+- "Which lift has the shortest queue right now?"
+
+`AssistantPolicy` (`shared/…/assistant/Assistant.kt`) already decides, request by request:
+
+- **LOCAL**: the parser understood it. Free, always used first.
+- **CLOUD**: not understood, the plan allows the cloud, and the phone is online. Goes to the Pistio
+  backend, which calls the LLM.
+- **OFFLINE / LIMIT_REACHED / UNAVAILABLE**: the skier gets the local answer ("try 'take me to slope 32'"),
+  plus an upgrade offer when the allowance is used up.
+
+**Metering is already on.** Both apps count, per month, how many requests were handled locally and how
+many *would have needed* the LLM (`AssistantUsage.wouldNeedCloud`). Today's plan is `LOCAL_ONLY`, so
+nothing is sent. Before building the cloud fallback, collect these counts in the pilot. If almost
+everything is understood locally, the LLM is a small cost, or not needed yet.
+
+## Estimated LLM cost per request
+
+The model never runs in the app. The app calls the Pistio backend, the backend calls the model, and the
+API key never leaves the server. Assumed request size:
+
+- ~4,000 tokens of fixed instructions plus the resort's slope/lift catalogue. This is the same for every
+  skier at a resort, so it can be **prompt-cached**.
+- ~200 tokens for the request and context (where you are, your group, open lifts).
+- ~80 tokens out: a structured intent the app executes (a destination, a route preference), not a
+  free-form essay.
+
+List prices (per million tokens, Anthropic API, Nov 2026; check before deciding): Haiku 5.5 $0.10 in /
+$0.50 out; Sonnet 5.5 $2 / $10, cached reads $0.10; Opus 5.5 $4 / $20, cached reads $0.20.
+
+| Model | Cached prompt | Uncached prompt |
+| --- | --- | --- |
+| Claude Haiku 5.5 | — | ≈ $0.0005 |
+| Claude Sonnet 5.5 | ≈ $0.0016 | ≈ $0.009 |
+| Claude Opus 5.5 | ≈ $0.003 | ≈ $0.018 |
+
+These are rough, before cache writes and model thinking. Thinking tokens are billed as output: request a
+low effort level for this kind of call, and measure.
+
+What that means per user, assuming **10 fallback requests per ski day**:
+
+| | Haiku 5.5 | Sonnet 5.5 (cached) | Opus 5.5 (cached) |
+| --- | --- | --- | --- |
+| Per ski day | ~$0.005 | ~$0.016 | ~$0.03 |
+| 10-day season | ~$0.05 | ~$0.16 | ~$0.32 |
+| Heavy talker (100/day, 10 days) | ~$0.50 | ~$1.60 | ~$3.20 |
+
+The LLM is unlikely to be the biggest running cost. Live-location relay for groups, map/tile hosting and
+the app-store fee on subscriptions (15–30%) probably are. Pick the model with a small eval built from real,
+consented pilot requests. Start with the cheapest model that passes.
+
+## The plan
+
+1. **Now: local only, metered.** Plan `LOCAL_ONLY`. Ship, and collect `wouldNeedCloud` counts in the pilot.
+2. **Launch: Pistio covers it.** Plan `LAUNCH`: the cloud fallback is on, unlimited for users, everything
+   metered (requests and tokens per user). The backend enforces what the app can't:
+   - Verify the Google ID token on every call; no anonymous use.
+   - Per-user abuse ceiling (e.g. 200 requests/day).
+   - Global monthly spend cap with alerts, and a remote switch that falls back to local-only.
+   - Prompt caching per resort, structured output, short answers.
+3. **Then: paid tier, priced from launch data.** Plan `FREE`: a monthly allowance (placeholder 30 smart
+   requests). Plan `PLUS`: unlimited, sold as a subscription through App Store / Google Play billing,
+   bundled with other premium features rather than "pay to talk". When the allowance runs out, the skier
+   gets `LIMIT_REACHED`: one sentence offering Plus, and every local command keeps working.
+
+**Never paywalled:** guidance, navigation commands, recording, "where is everyone" and the group safety
+alerts. They're local and free to run anyway.
+
+## Privacy
+
+Only requests the parser doesn't understand would ever leave the phone, and only under a cloud plan. Say
+so in the privacy policy, and ask before using any request to improve the parser or build evals. Store
+counts, not audio.

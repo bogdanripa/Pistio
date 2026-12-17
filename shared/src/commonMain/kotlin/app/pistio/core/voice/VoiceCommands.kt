@@ -6,7 +6,10 @@ import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
 
 enum class VoiceIntent {
-    NAVIGATE, STOP_NAVIGATION, START_RECORDING, STOP_RECORDING, REPEAT, ETA, WHERE_AM_I, MUTE, UNMUTE, UNKNOWN
+    NAVIGATE, STOP_NAVIGATION, START_RECORDING, STOP_RECORDING, REPEAT, ETA, WHERE_AM_I, MUTE, UNMUTE,
+    /** "Where is everyone?": start (or report) waiting for the group at the current position. */
+    GROUP_STATUS,
+    UNKNOWN,
 }
 
 /**
@@ -68,7 +71,13 @@ object VoiceCommands {
                 return VoiceCommand(VoiceIntent.REPEAT, "")
             has("how long", "how far", "eta", "when do i arrive", "when will i get", "cât mai", "cat mai", "cât durează", "cat dureaza") ->
                 return VoiceCommand(VoiceIntent.ETA, "")
-            has("where am i", "unde sunt") ->
+            has("where is everyone", "where's everyone", "wheres everyone", "where are the others", "where are my friends",
+                "where is the group", "where's the group", "is everyone coming", "is everyone ok", "is everyone okay",
+                "wait for the group", "waiting for the group", "wait for everyone", "regroup",
+                "unde sunt ceilalți", "unde sunt ceilalti", "unde e grupul", "unde sunt prietenii", "așteptăm grupul",
+                "asteptam grupul", "vin toți", "vin toti") ->
+                return VoiceCommand(VoiceIntent.GROUP_STATUS, "")
+            has("where am i") || t == "unde sunt" || t.startsWith("unde sunt eu") ->
                 return VoiceCommand(VoiceIntent.WHERE_AM_I, "")
         }
 

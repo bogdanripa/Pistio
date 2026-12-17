@@ -16,6 +16,18 @@ struct TodayView: View {
                 VStack(spacing: 8) {
                     HStack { Spacer(); VoiceButton() }
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
+                    if let g = model.regroup.summary {
+                        GroupCard(summary: g)
+                    } else if model.navigator.route == nil, !model.friends.friends.isEmpty,
+                              model.map != nil, model.recorder.lastPoint != nil {
+                        Button {
+                            model.navigator.announce(model.regroup.start(), important: true)
+                        } label: {
+                            Label("Wait for the group here", systemImage: "person.3")
+                        }
+                        .buttonStyle(.bordered)
+                        .background(.thinMaterial, in: Capsule())
+                    }
                     RecordingCard()
                 }
                 .padding()
@@ -56,12 +68,26 @@ struct TodayView: View {
                 MapPolyline(coordinates: route.geometry.map(\.cl))
                     .stroke(Color.brandTeal, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
             }
-            ForEach(model.friends.friends) { f in
-                Annotation(f.name, coordinate: f.position.cl) {
-                    Image(systemName: f.activity.symbol)
-                        .padding(6)
-                        .background(Circle().fill(f.isStale() ? .gray : f.activity.color))
-                        .foregroundStyle(.white)
+            if let g = model.regroup.summary {
+                ForEach(g.members, id: \.id) { m in
+                    if let r = m.route {
+                        MapPolyline(coordinates: r.geometry.map(\.cl)).stroke(Color.brandNavy.opacity(0.35), lineWidth: 4)
+                    }
+                    Annotation(m.name, coordinate: m.position.cl) {
+                        Image(systemName: "figure.skiing.downhill")
+                            .padding(6)
+                            .background(Circle().fill(m.concern ? Color.red : Color.brandTeal))
+                            .foregroundStyle(.white)
+                    }
+                }
+            } else {
+                ForEach(model.friends.friends) { f in
+                    Annotation(f.name, coordinate: f.position.cl) {
+                        Image(systemName: f.activity.symbol)
+                            .padding(6)
+                            .background(Circle().fill(f.isStale() ? .gray : f.activity.color))
+                            .foregroundStyle(.white)
+                    }
                 }
             }
             ForEach(model.contributions.activeReports(for: model.map?.id)) { r in

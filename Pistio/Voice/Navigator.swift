@@ -112,6 +112,12 @@ final class Navigator {
         if model.settings.voiceGuidance { speaker.speak(a.text) }
     }
 
+    /// Something worth saying that isn't turn guidance (group news). `important` speaks even when muted.
+    func announce(_ text: String, important: Bool = false) {
+        publish(Announcement(text: text, kind: .info, turn: nil, short: nil))
+        if important || model.settings.voiceGuidance { speaker.speak(text) }
+    }
+
     private func answer(_ text: String) {
         lastReply = text
         publish(Announcement(text: text, kind: .info, turn: nil, short: nil))
@@ -142,6 +148,7 @@ final class Navigator {
     @discardableResult
     func handleVoice(_ text: String, speak: Bool = true) -> String {
         let cmd = PistioCore.shared.parseVoice(text: text, map: model.map)
+        recordUsage(cmd)
         let reply: String
         // Kotlin enums arrive as classes; the entry name is the stable thing to switch on.
         switch cmd.intent.name {
@@ -171,6 +178,8 @@ final class Navigator {
             reply = guide?.eta().text ?? "You're not following a route."
         case "WHERE_AM_I":
             reply = whereAmI()
+        case "GROUP_STATUS":
+            reply = model.regroup.status()
         case "MUTE":
             model.settings.voiceGuidance = false
             reply = cmd.reply
@@ -182,6 +191,18 @@ final class Navigator {
         }
         if speak { answer(reply) } else { lastReply = reply }
         return reply
+    }
+
+    /// Voice usage per month: handled on the phone vs. would need the (future, paid) cloud
+    /// assistant. See docs/voice-costs.md.
+    private func recordUsage(_ cmd: VoiceCommand) {
+        let d = UserDefaults.standard
+        let old = d.string(forKey: "assistantUsage").flatMap { try? PistioJson.shared.decodeUsage(s: $0) }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        let new = PistioCore.shared.recordVoiceUsage(usage: old, command: cmd, month: f.string(from: Date()))
+        d.set(PistioJson.shared.encodeUsage(usage: new), forKey: "assistantUsage")
     }
 
     private func whereAmI() -> String {

@@ -15,6 +15,8 @@ struct WatchHomeView: View {
                         .multilineTextAlignment(.center)
                 } else if s.navigating {
                     navigating(s)
+                } else if s.groupWaiting {
+                    group(s)
                 } else {
                     idle(s)
                 }
@@ -29,6 +31,9 @@ struct WatchHomeView: View {
                     if s.navigating {
                         Button { link.send(.stopNavigation) } label: { Image(systemName: "xmark") }
                             .accessibilityLabel("Stop navigation")
+                    } else if s.groupWaiting {
+                        Button { link.send(.groupStop) } label: { Image(systemName: "person.3.sequence") }
+                            .accessibilityLabel("Stop waiting for the group")
                     } else if s.recording {
                         Button { link.send(.stopRecording) } label: { Image(systemName: "stop.fill") }
                             .tint(.red)
@@ -68,14 +73,28 @@ struct WatchHomeView: View {
     }
 
     @ViewBuilder
+    private func group(_ s: WatchSnapshot) -> some View {
+        Text(s.groupHere == s.groupTotal ? "Everyone's here" : "\(s.groupHere) of \(s.groupTotal) here")
+            .font(.headline).foregroundStyle(teal)
+        if let t = s.groupTogetherIn, t > 0 {
+            Text("All in ~\(max(1, Int((t / 60).rounded()))) min").font(.title3.bold())
+        }
+        if let c = s.groupConcern {
+            Text(c).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+        }
+    }
+
+    @ViewBuilder
     private func idle(_ s: WatchSnapshot) -> some View {
         if s.recording {
             Text(activity(s.activity)).font(.headline).foregroundStyle(teal)
             Text("\(s.runs) runs · \(Int(s.verticalMetres.rounded())) m").font(.body.monospacedDigit())
             Text("Top \(Int((s.topSpeed * 3.6).rounded())) km/h").font(.caption2).foregroundStyle(.secondary)
         } else {
-            Text("Say “take me to slope 32”")
+            Text("Say “take me to slope 32” or “where is everyone?”")
                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button { link.send(.groupStart) } label: { Label("Wait for the group", systemImage: "person.3") }
+                .font(.footnote)
         }
     }
 

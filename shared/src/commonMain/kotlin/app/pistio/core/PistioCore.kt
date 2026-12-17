@@ -83,5 +83,12 @@ object PistioCore {
 
     fun parseVoice(text: String, map: ResortMap?): VoiceCommand = VoiceCommands.parse(text, map)
 
+    /** Counts a voice request against this month's usage (no cloud assistant yet: plan is LOCAL_ONLY). */
+    fun recordVoiceUsage(usage: app.pistio.core.assistant.AssistantUsage?, command: VoiceCommand, month: String): app.pistio.core.assistant.AssistantUsage {
+        val u = usage ?: app.pistio.core.assistant.AssistantUsage(month)
+        val route = app.pistio.core.assistant.AssistantPolicy.route(command, app.pistio.core.assistant.AssistantPlan.LOCAL_ONLY, u, online = true)
+        return app.pistio.core.assistant.AssistantPolicy.record(u, month, route)
+    }
+
     fun account(idToken: String, now: Double) = app.pistio.core.account.GoogleIdToken.account(idToken, now)
 }

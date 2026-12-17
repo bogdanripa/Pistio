@@ -12,6 +12,9 @@ import app.pistio.core.account.Account
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.watch.WatchPaths
 import app.pistio.core.watch.WatchState
+import app.pistio.core.watch.WatchGroup
+import app.pistio.core.group.RegroupStatus
+import app.pistio.core.group.RegroupSummary
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
@@ -34,6 +37,7 @@ class WatchBridge(
     tracker: StateFlow<RecordingState>,
     account: StateFlow<Account?>,
     resortName: StateFlow<String?>,
+    group: StateFlow<RegroupSummary?>,
 ) {
     private val data = Wearable.getDataClient(context)
     private var lastPush = 0L
@@ -43,7 +47,7 @@ class WatchBridge(
         scope.launch {
             combine(navigator.active, navigator.spoken, tracker, account, resortName) { route, spoken, rec, acct, resort ->
                 state(route, spoken, rec, acct, resort)
-            }.collect { push(it) }
+            }.combine(group) { s, g -> withGroup(s, g) }.collect { push(it) }
         }
     }
 
@@ -66,6 +70,14 @@ class WatchBridge(
         topSpeed = rec.liveStats.topSpeed,
         lastAnnouncement = spoken?.announcement?.text,
         announcementId = spoken?.id ?: 0,
+    )
+
+    private fun withGroup(s: WatchState, g: RegroupSummary?) = if (g == null) s else s.copy(
+        groupWaiting = true,
+        groupHere = g.members.count { it.status == RegroupStatus.HERE },
+        groupTotal = g.members.size,
+        groupTogetherIn = g.allTogetherIn?.let { (it / 30).roundToInt() * 30.0 },
+        groupConcern = WatchGroup.concern(g),
     )
 
     private suspend fun push(s: WatchState) {
@@ -97,6 +109,8 @@ class PhoneWearService : WearableListenerService() {
                     "START_RECORDING" -> if (!tracker.state.value.isRecording) tracker.startRecording()
                     "STOP_RECORDING" -> if (tracker.state.value.isRecording) tracker.stopRecording()
                     "REPEAT" -> navigator.handleVoice("repeat")
+                    "GROUP_START" -> navigator.handleVoice("where is everyone")
+                    "GROUP_STOP" -> app.container.regroup.stop()
                 }
             }
         }

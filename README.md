@@ -46,6 +46,8 @@ PISTIO_OSM_JSON=/path/to/resort.json ./gradlew :shared:jvmTest --tests '*RealDat
 | `community` | Contributions (permanent facts vs expiring reports), `ModerationPolicy`, `ContributionBook`, applying verified edits to map and routing |
 | `guidance` | Turn-by-turn maneuvers from a route (keep left/right, which lift and on which side, bubble/seats, community landmarks) and `VoiceGuide`, which decides *when* to speak |
 | `voice` | Voice command parser, English and Romanian ("take me to slope 32", "top of Kanzel", "how long", "mute") |
+| `group` | **Regroup** ("where is everyone?"): who's here, coming, took a wrong turn, stopped, or lost signal; time until the group is together; a better meeting point if someone went the wrong way. `DemoGroup` simulates friends until the backend exists |
+| `assistant` | When a voice request may use a cloud LLM (it never does today) and monthly usage metering, see [docs/voice-costs.md](docs/voice-costs.md) |
 | `account`, `watch` | Google ID token → `Account`; phone → watch state (`WatchState`) |
 | `PistioJson`, `PistioCore` | One on-disk JSON format for both apps; Swift-friendly entry points (Objective-C export has no default arguments) |
 
@@ -66,6 +68,33 @@ e.g. "the blue bubble") is always spoken. Without one, Pistio describes the lift
 You can talk to Pistio from the mic button, a **headset button** while guiding, **the watch**, or on iPhone with
 **Siri** ("Hey Siri, navigate with Pistio" → "Where to?"). Speech recognition runs on the device where the
 language supports it. Guidance audio ducks music, and a speaker button mutes it.
+
+Voice is free to run today: recognition, understanding and speech all happen on the device, with no LLM.
+How a future LLM fallback would be paid for (Pistio covers it at launch, then a free allowance plus a paid
+tier; safety features are never paywalled) is in [docs/voice-costs.md](docs/voice-costs.md).
+
+## Regroup: "where is everyone?"
+
+Whoever reaches the bottom first taps **Wait for the group here**, says "where is everyone?", asks Siri
+("Where's my group in Pistio"), or uses the watch. Pistio then shows each friend as here, *n* minutes away,
+took another way, stopped, or no signal, plus **"All together in ~4 min"**. The map shows everyone's way
+down. It speaks only when something changes:
+
+> "Mihai took a different way and is now 9 minutes away."
+> "Ioana hasn't moved for 6 minutes on black 7."
+> "No signal from Dan for 11 minutes. Last seen on red 53, Lupului."
+> "Everyone's here."
+
+- **Wrong turn:** the friend leaves the way they should take to you (same GPS-jitter filter as
+  navigation). Their ETA is then recomputed via whatever is open, lifts included.
+- **Stop:** no movement beyond 35 m. Shown after 2 minutes, announced after 5. Not raised next to a
+  restaurant or hut, and not while on a lift.
+- **No signal:** no update for 3 minutes. Announced after 10, because gaps are common on a mountain.
+
+If someone went down the wrong side, Pistio may suggest a meeting point that brings everyone together
+sooner. It ends by itself two minutes after everyone is together. Until the live-location backend exists,
+friends are simulated (`DemoGroup`): one arrives quickly, one takes a few minutes, one stops halfway for
+six minutes.
 
 ## Watches
 
@@ -138,6 +167,7 @@ rate-limited the build machine. Either works; reorder if you prefer.
 | Google sign-in (only method) | ✅ both apps — needs your OAuth clients; ⚠️ backend token verification still to build |
 | Voice guidance (Waze-style), voice requests, headset button, Siri | ✅ English guidance; requests in English + Romanian |
 | Wear OS + Apple Watch companions | ✅ instruction, haptics, dictation, record/stop |
+| Regroup: everyone coming, wrong turns, long stops, lost signal, time until together | ✅ logic + UI on phones and watches; ⚠️ demo friends until the live-location backend exists |
 | Passive gap detection, queue inference, 3D, Garmin/Strava, standalone watch | ⏭ next iterations |
 
 ## Things to verify early
@@ -165,9 +195,12 @@ rate-limited the build machine. Either works; reorder if you prefer.
 ## Next backend pieces
 
 1. Accounts (verify Google ID tokens, see docs/google-sign-in.md), friends, groups; live location relay (opt-in, per group, with expiry).
-2. Contribution sync + moderation API enforcing `ModerationPolicy` server-side (reuse `shared` on the JVM);
+   Regroup needs fixes every ~10–15 s while a group is together. Also push "the group is waiting at X" to those still coming.
+   A new meeting point chosen by one person should reach everyone.
+2. Cloud assistant endpoint (later): Google-token auth, per-user metering and limits, spend cap and kill switch (docs/voice-costs.md).
+3. Contribution sync + moderation API enforcing `ModerationPolicy` server-side (reuse `shared` on the JVM);
    resort override feeds.
-3. Pistio-hosted resort data service (pre-built graphs per resort, provenance, rollback).
+4. Pistio-hosted resort data service (pre-built graphs per resort, provenance, rollback).
 
 Trademark, store names and domain availability for “Pistio” are still to be verified; the ids
 `app.pistio.ios` and `app.pistio.android` are placeholders.

@@ -56,6 +56,13 @@ final class WatchBridge: NSObject {
         s.runs = Int(rec.liveStats.runs)
         s.verticalMetres = rec.liveStats.verticalDescent
         s.topSpeed = rec.liveStats.topSpeed
+        if let g = model.regroup?.summary {
+            s.groupWaiting = true
+            s.groupHere = g.members.filter { $0.status == .here }.count
+            s.groupTotal = g.members.count
+            s.groupTogetherIn = g.allTogetherIn.map { ($0.doubleValue / 30).rounded() * 30 }
+            s.groupConcern = WatchGroup.shared.concern(summary: g)
+        }
         s.lastAnnouncement = nav.lastSpoken?.text
         s.announcementId = nav.spokenId
         return s
@@ -71,6 +78,8 @@ final class WatchBridge: NSObject {
             case .startRecording: if !model.recorder.isRecording { model.recorder.startRecording() }
             case .stopRecording: if model.recorder.isRecording { model.recorder.stopRecording() }
             case .repeatInstruction: model.navigator.handleVoice("repeat")
+            case .groupStart: model.navigator.handleVoice("where is everyone")
+            case .groupStop: model.regroup.stop()
             }
         }
         push()

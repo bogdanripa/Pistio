@@ -10,10 +10,13 @@ import app.pistio.android.data.LocationTracker
 import app.pistio.android.data.LogbookRepository
 import app.pistio.android.data.ResortRepository
 import app.pistio.android.data.Settings
+import app.pistio.android.group.RegroupController
 import app.pistio.android.voice.HeadsetButton
 import app.pistio.android.voice.VoiceInput
 import app.pistio.android.voice.VoiceOutput
 import app.pistio.android.watch.WatchBridge
+import app.pistio.core.PistioCore
+import app.pistio.core.PistioJson
 import app.pistio.core.Time
 import app.pistio.core.community.applying
 import app.pistio.core.map.ResortMap
@@ -75,12 +78,21 @@ class AppContainer(app: Application) {
 
     val voiceOutput = VoiceOutput(app)
     val navigator = Navigator(tracker, settings, voiceOutput, VoiceInput(app), mapState, ::conditions)
+    val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator)
     val watch = WatchBridge(app, scope, navigator, tracker.state, account.account,
-        mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null))
+        mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary)
 
     init {
         tracker.onDayFinished = { day -> logbook.add(listOf(day)) }
         navigator.attachHeadset(HeadsetButton(app) { navigator.promptAndListen() })
+        // Voice usage per month: how many requests the on-device parser handled, and how many
+        // would have needed the (future, paid) cloud assistant. See docs/voice-costs.md.
+        val usagePrefs = app.getSharedPreferences("assistant", android.content.Context.MODE_PRIVATE)
+        navigator.onVoiceParsed = { cmd ->
+            val old = usagePrefs.getString("usage", null)?.let { runCatching { PistioJson.decodeUsage(it) }.getOrNull() }
+            val month = java.time.YearMonth.now().toString()
+            usagePrefs.edit().putString("usage", PistioJson.encodeUsage(PistioCore.recordVoiceUsage(old, cmd, month))).apply()
+        }
     }
 }
 
