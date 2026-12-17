@@ -10,7 +10,9 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import pg from 'pg';
+import zlib from 'node:zlib';
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
+import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox } from './overpass.js';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
   '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com,' +
@@ -103,6 +105,9 @@ CREATE TABLE IF NOT EXISTS locations (
 
 // --- Helpers --------------------------------------------------------------------------------------
 
+/** A handler that already wrote its own response. */
+const RAW = Symbol('raw');
+
 class HttpError extends Error {
   constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
 }
@@ -111,6 +116,14 @@ const now = () => Date.now() / 1000;
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const str = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** Raw JSON text (an Overpass answer can be several MB), gzipped when the client accepts it. */
+function sendRaw(req, res, text, headers = {}) {
+  const gzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  const data = gzip ? zlib.gzipSync(text) : Buffer.from(text);
+  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', ...(gzip ? { 'content-encoding': 'gzip' } : {}), ...headers });
+  res.end(data);
+}
 
 function send(res, status, body, headers = {}) {
   const data = body === undefined ? '' : JSON.stringify(body);
@@ -209,7 +222,7 @@ export const verifyAny = (idToken, provider) => (provider === 'apple' ? verifyAp
 
 // --- The app --------------------------------------------------------------------------------------
 
-export function createApp({ pool, verify = verifyAny, apple = { refreshToken: appleRefreshToken, revoke: appleRevoke } }) {
+export function createApp({ pool, verify = verifyAny, apple = { refreshToken: appleRefreshToken, revoke: appleRevoke }, overpass = createOverpass({ pool }) }) {
   const q = (text, params) => pool.query(text, params);
 
   async function auth(req) {
@@ -374,6 +387,25 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
 
     'GET /api/social': async (_req, me) => social(me),
 
+    /**
+     * A ski area's map data: { id, name, bbox: [minLat, minLon, maxLat, maxLon], query? } -> the raw
+     * Overpass JSON the apps would get from a public mirror. The query is built here from bbox (the
+     * client's is ignored), cached 7 days, then served stale while it refreshes.
+     */
+    'POST /api/area': async (req, _me, _params, res) => {
+      const b = await readJson(req);
+      const box = validBox(b.bbox);
+      if (!box) throw new HttpError(400, 'bad_bbox');
+      try {
+        const { body, cache } = await overpass.get(mapQuery(box));
+        sendRaw(req, res, body, { 'x-pistio-cache': cache });
+        return RAW;
+      } catch (e) {
+        console.error('area', str(b.id, 80), e.message);
+        throw new HttpError(502, 'overpass_unavailable');
+      }
+    },
+
     'DELETE /api/friends/:id': async (_req, me, params) => {
       await q('DELETE FROM friendships WHERE (user_id = $1 AND friend_id = $2) OR (user_id = $2 AND friend_id = $1)',
         [me, params.id]);
@@ -432,7 +464,7 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'POST /api/session', 'POST /api/auth/apple'].includes(key) };
+    return { method, re, names, handler, open: ['GET /api/health', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/area'].includes(key) };
   });
 
   return async function handle(req, res) {
@@ -447,7 +479,9 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
         if (r.method !== req.method) continue;
         const params = Object.fromEntries(r.names.map((n, i) => [n, decodeURIComponent(m[i + 1])]));
         const me = r.open ? null : await auth(req);
-        return send(res, 200, await r.handler(req, me, params));
+        const out = await r.handler(req, me, params, res);
+        if (out === RAW) return undefined;
+        return send(res, 200, out);
       }
       return send(res, 404, { error: 'not_found' });
     } catch (e) {
@@ -460,7 +494,7 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
 
 // --- Start ----------------------------------------------------------------------------------------
 
-export async function migrate(pool) { await pool.query(SCHEMA); }
+export async function migrate(pool) { await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const port = Number(process.env.PORT || 80);
@@ -468,7 +502,11 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   if (process.env.DATABASE_URL) {
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
     await migrate(pool);
-    handle = createApp({ pool });
+    const overpass = createOverpass({ pool });
+    handle = createApp({ pool, overpass });
+    // Keep the preset ski areas warm: now and once a day.
+    overpass.warm().catch(() => {});
+    setInterval(() => overpass.warm().catch(() => {}), 24 * 3600 * 1000).unref();
   } else {
     // No database attached yet (the platform attaches it after the first deploy): stay up and say so.
     console.error('DATABASE_URL is not set: answering 503 until a database is attached');

@@ -4,10 +4,12 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
+import { createOverpass, mapQuery } from '../overpass.js';
 
 const url = process.env.TEST_DATABASE_URL;
 let pool, server, base;
 const revoked = [];
+const upstreamCalls = [];
 const apple = { refreshToken: async (code) => `rt-${code}`, revoke: async (t) => { revoked.push(t); } };
 
 // Fake Google: the "ID token" is "<sub>|<name>".
@@ -22,7 +24,12 @@ before(async () => {
   pool = new pg.Pool({ connectionString: url });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(pool);
-  server = http.createServer(createApp({ pool, verify, apple }));
+  const overpass = createOverpass({ pool, log: { log() {}, error() {} }, fetchImpl: async (url, opts) => {
+    upstreamCalls.push(new URLSearchParams(opts.body).get('data'));
+    if (url.includes('overpass-api.de')) return new Response('busy', { status: 429 });
+    return new Response('{"elements":[{"type":"way","id":1}]}', { status: 200 });
+  } });
+  server = http.createServer(createApp({ pool, verify, apple, overpass }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -120,4 +127,21 @@ test('/api/auth/apple: name from the first sign-in, kept later; deletion revokes
   assert.equal(again.body.user.name, 'Mihai');
   await call('DELETE', '/api/me', again.body.token);
   assert.deepEqual(revoked, ['rt-c1']);
+});
+
+test('/api/area builds the query from bbox, falls through busy mirrors and caches', async () => {
+  const box = [46.15, 10.72, 46.33, 10.92];
+  const body = { id: 'madonna-di-campiglio', name: 'Madonna di Campiglio', bbox: box, query: 'out everything;' };
+  const first = await fetch(base + '/api/area', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('x-pistio-cache'), 'miss');
+  assert.deepEqual(await first.json(), { elements: [{ type: 'way', id: 1 }] });
+  assert.equal(upstreamCalls.at(-1), mapQuery(box));
+  const n = upstreamCalls.length;
+  const second = await fetch(base + '/api/area', { method: 'POST', headers: { 'content-type': 'application/json', 'accept-encoding': 'gzip' }, body: JSON.stringify(body) });
+  assert.equal(second.headers.get('x-pistio-cache'), 'hit');
+  assert.equal((await second.json()).elements.length, 1);
+  assert.equal(upstreamCalls.length, n);
+  const huge = await call('POST', '/api/area', null, { bbox: [40, 5, 48, 15] });
+  assert.equal(huge.status, 400);
 });
