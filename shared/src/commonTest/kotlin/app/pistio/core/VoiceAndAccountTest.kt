@@ -1,6 +1,7 @@
 package app.pistio.core
 
 import app.pistio.core.account.GoogleIdToken
+import app.pistio.core.i18n.Speech
 import app.pistio.core.voice.VoiceCommands
 import app.pistio.core.voice.VoiceIntent
 import kotlin.io.encoding.Base64
@@ -17,8 +18,21 @@ class VoiceAndAccountTest {
         val en = VoiceCommands.parse("Let's go to slope 12", map)
         assertEquals(VoiceIntent.NAVIGATE, en.intent)
         assertEquals("12", en.way?.ref)
-        assertEquals("Navigating to blue 12.", en.reply)
-        assertEquals("Blue 12", en.destinationName)
+        // Which end? Asked, then answered.
+        assertEquals("Top or bottom?", en.reply)
+        assertTrue(en.askEnd)
+        assertEquals(null, en.destination)
+        val top = VoiceCommands.answerEnd("the top", en.way!!, Speech.EN)!!
+        assertEquals("Navigating to the top of blue 12.", top.reply)
+        assertEquals(en.way?.geometry?.first(), top.destination)
+        val bottom = VoiceCommands.answerEnd("bottom", en.way!!, Speech.EN)!!
+        assertEquals(en.way?.geometry?.last(), bottom.destination)
+        assertEquals("the bottom of Blue 12", bottom.destinationName)
+        assertEquals(null, VoiceCommands.answerEnd("where am I", en.way!!, Speech.EN))
+        // Said in one go: no question.
+        val direct = VoiceCommands.parse("take me to the bottom of slope 12", map)
+        assertEquals(en.way?.geometry?.last(), direct.destination)
+        assertEquals(false, direct.askEnd)
 
         val ro = VoiceCommands.parse("du-mă la pârtia 53", map)
         assertEquals("53", ro.way?.ref)
@@ -29,9 +43,10 @@ class VoiceAndAccountTest {
 
     @Test
     fun navigateToLiftByNameAndToItsTop() {
-        val lift = VoiceCommands.parse("take me to the Fortini chair", map)
+        val lift = VoiceCommands.parse("take me to the base of the Fortini chair", map)
         assertEquals("Fortini", lift.way?.name)
         assertEquals(lift.way?.geometry?.first(), lift.destination)
+        assertTrue(VoiceCommands.parse("take me to the Fortini chair", map).askEnd)
 
         val top = VoiceCommands.parse("go to the top of Ursul", map)
         assertEquals("Ursul", top.way?.name)

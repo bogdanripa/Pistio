@@ -88,7 +88,8 @@ class SocialAndLanguageTest {
     fun romanianVoiceCommands() {
         val c = VoiceCommands.parse("du-mă la telescaunul Fortini", map, Speech.RO)
         assertEquals(VoiceIntent.NAVIGATE, c.intent)
-        assertEquals("Navighez spre telescaunul Fortini.", c.reply)
+        assertEquals("Sus sau jos?", c.reply)
+        assertEquals("Navighez spre telescaunul Fortini.", VoiceCommands.answerEnd("jos", c.way!!, Speech.RO)!!.reply)
         assertEquals("Navigarea s-a oprit.", VoiceCommands.parse("oprește navigarea", map, Speech.RO).reply)
     }
 

@@ -1,5 +1,8 @@
 package app.pistio.core.voice
 
+import app.pistio.core.routing.WayEnd
+import app.pistio.core.routing.WayEnds
+
 import app.pistio.core.Coordinate
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.Place
@@ -45,6 +48,8 @@ data class VoiceCommand(
     /** TEACH_ALIAS: the nickname, and who it's for. [way] null means "this one", the lift or slope I'm on. */
     val aliasPhrase: String? = null,
     val aliasScope: AliasScope = AliasScope.PERSONAL,
+    /** NAVIGATE: a slope or lift was named without saying which end: ask "Top or bottom?" (no [destination] yet). */
+    val askEnd: Boolean = false,
     /** NAVIGATE: the nickname that was understood, if any. */
     val alias: Alias? = null,
     /** FIND_TOILETS: only toilets known to be at slope level (no stairs in ski boots). */
@@ -81,7 +86,7 @@ object VoiceCommands {
         "lift", "chair", "chairlift", "chair lift", "gondola", "cable car", "drag", "draglift", "t-bar", "button",
         "telescaun", "telescaunul", "telegondola", "telegondolă", "teleschi", "teleschiul", "telecabina", "telecabină",
     )
-    private val filler = setOf("the", "a", "to", "number", "nr", "no", "please", "top", "bottom", "of", "la", "de", "numărul", "numarul", "sus", "jos")
+    private val filler = setOf("the", "a", "to", "number", "nr", "no", "please", "top", "bottom", "of", "la", "de", "numărul", "numarul", "sus", "jos", "base", "foot", "summit", "upper", "lower", "baza", "bază", "vârful", "varful")
     private val numbers = mapOf(
         "zero" to 0, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7,
         "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12, "thirteen" to 13, "fourteen" to 14,
@@ -153,19 +158,36 @@ object VoiceCommands {
 
     fun resolve(target: String, map: ResortMap): VoiceCommand = resolve(target, map, Speech.EN)
 
+    /**
+     * A slope or lift: straight there when the skier said which end ("top of red 77"), otherwise ask
+     * "Top or bottom?" ([VoiceCommand.askEnd]); the answer comes back through [answerEnd].
+     */
+    private fun endOf(way: MapWay, end: WayEnd?, target: String, s: Speech, said: String, alias: Alias? = null): VoiceCommand {
+        val spoken = s.name(way)
+        if (end == null) return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Top or bottom?", "Sus sau jos?"), target, way,
+            null, said, alias = alias, askEnd = true)
+        val name = if (end == WayEnd.TOP) s.t("the top of $said", "$said, sus") else if (way.isLift) said else s.t("the bottom of $said", "$said, jos")
+        val reply = if (end == WayEnd.TOP) s.t("Navigating to the top of $spoken.", "Navighez spre capătul de sus: $spoken.")
+            else if (way.isLift) s.t("Navigating to $spoken.", "Navighez spre $spoken.")
+            else s.t("Navigating to the bottom of $spoken.", "Navighez spre capătul de jos: $spoken.")
+        return VoiceCommand(VoiceIntent.NAVIGATE, reply, target, way, WayEnds.coordinate(way, end), name, alias = alias)
+    }
+
+    /** The skier's answer to "Top or bottom?" about [way]; null when it isn't one (then it's a new command). */
+    fun answerEnd(text: String, way: MapWay, s: Speech): VoiceCommand? {
+        val end = WayEnds.parse(text) ?: return null
+        return endOf(way, end, text, s, s.nickname(way) ?: s.shortName(way))
+    }
+
     /** Finds the slope, lift or meeting point the skier means, nicknames first. */
     fun resolve(target: String, map: ResortMap, speech: Speech): VoiceCommand {
         val s = speech
-        val toTop = Regex("\\b(top|sus|vârful|varful)\\b").containsMatchIn(target)
+        val end = WayEnds.parse(target)
+        val toTop = end == WayEnd.TOP
         val alias = s.aliases?.match(normaliseNumbers(target), map.id)
         val aliased = alias?.let { map.ways[it.wayId] }
         if (alias != null && aliased != null) {
-            val dest = if (toTop) aliased.geometry.last() else aliased.geometry.first()
-            val name = if (toTop) s.t("the top of ${alias.phrase}", "${alias.phrase}, sus") else alias.phrase
-            val spoken = s.name(aliased)
-            return VoiceCommand(VoiceIntent.NAVIGATE,
-                if (toTop) s.t("Navigating to the top of $spoken.", "Navighez spre capătul de sus: $spoken.") else s.t("Navigating to $spoken.", "Navighez spre $spoken."),
-                target, aliased, dest, name, alias = alias)
+            return endOf(aliased, end, target, s, alias.phrase, alias = alias)
         }
 
         val words = normaliseNumbers(target).split(' ', ',').filter { it.isNotBlank() }
@@ -182,8 +204,7 @@ object VoiceCommands {
             val top = place.toTop || toTop
             val dest = when {
                 top == place.toTop -> place.destination
-                top -> way.geometry.last()
-                else -> way.geometry.first()
+                else -> WayEnds.coordinate(way, if (top) WayEnd.TOP else WayEnd.BOTTOM)
             }
             val spoken = s.name(way)
             val reply = when {
@@ -211,15 +232,7 @@ object VoiceCommands {
             // Misheard names: "spinal express", "pradalgo".
             ?: terms.joinToString(" ").let { heard -> candidates.firstOrNull { w -> w.name?.let { Fuzzy.close(heard, it) } == true } }
 
-        if (way != null) {
-            val dest = if (toTop) way.geometry.last() else way.geometry.first()
-            val short = s.shortName(way)
-            val name = if (toTop) s.t("the top of $short", "$short, sus") else short
-            val spoken = s.name(way)
-            return VoiceCommand(VoiceIntent.NAVIGATE,
-                if (toTop) s.t("Navigating to the top of $spoken.", "Navighez spre capătul de sus: $spoken.") else s.t("Navigating to $spoken.", "Navighez spre $spoken."),
-                target, way, dest, name)
-        }
+        if (way != null) return endOf(way, end, target, s, s.shortName(way))
         val poi = map.pointsOfInterest.firstOrNull { p -> p.name?.lowercase()?.let { n -> terms.all { n.contains(it) } } == true }
         if (poi != null) {
             return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Navigating to ${poi.displayName}.", "Navighez spre ${poi.displayName}."), target, null, poi.coordinate, poi.displayName)

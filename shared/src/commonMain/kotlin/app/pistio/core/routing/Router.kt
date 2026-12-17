@@ -21,6 +21,12 @@ data class SkierProfile(
     val avoid: Set<PisteDifficulty> = emptySet(),
     /** "Prefer red over black": these only when they save a lot of time. */
     val preferAvoid: Set<PisteDifficulty> = emptySet(),
+    /** This skier's own pace per slope colour ([PaceBook.key]): 1.15 is 15% faster than the level's speed. */
+    val pace: Map<String, Double> = emptyMap(),
+    /** This skier's walking and skating pace on connectors, as a multiple of the default. */
+    val walkPace: Double = 1.0,
+    /** This skier's typical dead time at the bottom of each lift type (s), by [LiftType.osmValue]. */
+    val liftDeadTime: Map<String, Double> = emptyMap(),
 ) {
     fun accepts(d: PisteDifficulty?): Boolean =
         if (d == null) allowUnknownDifficulty else d <= maxDifficulty && d != PisteDifficulty.FREERIDE && d !in avoid
@@ -32,7 +38,10 @@ data class SkierProfile(
     fun relaxed(): SkierProfile = copy(avoid = emptySet(), preferAvoid = preferAvoid + avoid, maxDifficulty = PisteDifficulty.EXPERT)
 
     /** Slower on slopes near the skier's limit. */
-    fun speedOn(d: PisteDifficulty?): Double {
+    fun speedOn(d: PisteDifficulty?): Double = levelSpeedOn(d) * (pace[PaceBook.key(d)] ?: 1.0)
+
+    /** [speedOn] for the level alone, before this skier's own pace. */
+    fun levelSpeedOn(d: PisteDifficulty?): Double {
         if (d == null) return cruisingSpeed * 0.85
         return when (maxDifficulty.ordinal - d.ordinal) {
             in Int.MIN_VALUE..0 -> cruisingSpeed * 0.75
@@ -54,8 +63,10 @@ data class RoutingConditions(
     val now: Double,
     /** Lifts stop boarding at this time (null: no limit). */
     val liftsCloseAt: Double? = null,
-    /** Extra queue time (s) per lift way id. */
+    /** Reported or measured queue (s) per lift way id: replaces the default dead time when longer. */
     val queueDelay: Map<String, Double> = emptyMap(),
+    /** Lift ids whose [queueDelay] is live (skiers measured or reported it in the last half hour). */
+    val liveQueues: Set<String> = emptySet(),
     /** Closed by official status or verified reports, on top of [app.pistio.core.map.MapWay.status]. */
     val closedWays: Set<String> = emptySet(),
 )
@@ -75,6 +86,10 @@ data class RouteStep(
     /** Graph nodes where this step starts and ends (decision points for guidance). */
     val startNode: Int = -1,
     val endNode: Int = -1,
+    /** Lifts: the expected wait before boarding (s), part of [duration]. */
+    val wait: Double = 0.0,
+    /** Lifts: [wait] comes from skiers waiting there now, not a typical figure. */
+    val liveWait: Boolean = false,
 ) {
     val instruction: String
         get() = when (type) {
@@ -149,11 +164,11 @@ class Router(val map: ResortMap) {
                 var cost = e.length / t.lineSpeed
                 if (e.boardsLift) {
                     conditions.liftsCloseAt?.let { if (conditions.now + elapsed > it) return null }
-                    cost += t.boardingTime + (conditions.queueDelay[way.id] ?: 0.0)
+                    cost += LiftWaits.deadTime(way, t, profile, conditions) + LiftWaits.UNLOAD
                 }
                 cost
             }
-            WayType.CONNECTOR -> e.length / connectorSpeed
+            WayType.CONNECTOR -> e.length / (connectorSpeed * profile.walkPace)
         }
     }
 
@@ -272,8 +287,11 @@ class Router(val map: ResortMap) {
                 steps[steps.size - 1] = last.copy(distance = last.distance + e.length, duration = last.duration + dt,
                     endCoordinate = map.nodes[e.to], endIndex = geometry.size - 1, endNode = e.to)
             } else {
+                val board = e.boardsLift && way.liftType != null
                 steps += RouteStep(e.wayId, way.displayName, way.type, e.length, dt, map.nodes[e.to],
-                    startIndex = geometry.size - 2, endIndex = geometry.size - 1, startNode = e.from, endNode = e.to)
+                    startIndex = geometry.size - 2, endIndex = geometry.size - 1, startNode = e.from, endNode = e.to,
+                    wait = if (board) LiftWaits.deadTime(way, way.liftType!!, profile, conditions) else 0.0,
+                    liveWait = board && way.id in conditions.liveQueues && way.id in conditions.queueDelay)
             }
         }
         return Route(steps, elapsed, distance, geometry, to)

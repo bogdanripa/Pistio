@@ -28,7 +28,21 @@ data class ItineraryLeg(
     val difficulty: PisteDifficulty?,
     val liftType: LiftType?,
     val steps: List<RouteStep>,
-)
+) {
+    /** Lifts: the expected wait before boarding (s), included in [duration]. */
+    val wait: Double get() = steps.sumOf { it.wait }
+    /** Lifts: [wait] is what skiers there are measuring now. */
+    val liveWait: Boolean get() = steps.any { it.liveWait }
+
+    /** "~4 min wait · typical · ride 6 min" for a lift line; null for slopes and walks. */
+    fun rideLine(sp: app.pistio.core.i18n.Speech): String? {
+        if (kind != LegKind.RIDE) return null
+        val w = kotlin.math.max(1, kotlin.math.round(wait / 60).toInt())
+        val ride = kotlin.math.max(1, kotlin.math.round((duration - wait) / 60).toInt())
+        return if (liveWait) sp.t("~$w min wait · live · ride $ride min", "~$w min de așteptat · acum · urcare $ride min")
+        else sp.t("~$w min wait · typical · ride $ride min", "~$w min de așteptat · de obicei · urcare $ride min")
+    }
+}
 
 /** A stretch of the route line drawn one way: a lift cable, a slope in its colour, or a walk. */
 data class RouteSegment(

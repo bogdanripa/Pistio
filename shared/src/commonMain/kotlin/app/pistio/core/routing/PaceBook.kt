@@ -1,0 +1,172 @@
+package app.pistio.core.routing
+
+import app.pistio.core.activity.ActivityKind
+import app.pistio.core.activity.DayLeg
+import app.pistio.core.activity.DayOnMap
+import app.pistio.core.activity.SkiDay
+import app.pistio.core.activity.SkiDayStats
+import app.pistio.core.i18n.Speech
+import app.pistio.core.map.LiftType
+import app.pistio.core.map.PisteDifficulty
+import app.pistio.core.map.ResortMap
+import app.pistio.core.map.WayType
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** What we've learned about one kind of slope (or walking): how much faster or slower than the default. */
+@Serializable
+data class PaceStat(
+    /** Your speed over the level's default, smoothed over recent days. */
+    val factor: Double = 1.0,
+    val runs: Int = 0,
+    /** How much of it we've seen (s). */
+    val seconds: Double = 0.0,
+)
+
+/**
+ * Your own pace, Waze-style: learned from every recorded day and stored with your settings.
+ * - per slope colour: how fast you ski blues, reds, blacks compared with your level's default;
+ * - walking and skating on the flat bits between lifts;
+ * - the dead time you usually have at each lift type (your median measured wait plus getting on).
+ *
+ * Each day moves the numbers like an exponential moving average, so they follow you as you get faster, and
+ * the router leans on them only as far as there's data behind them (a single run barely moves anything).
+ */
+@Serializable
+data class PaceBook(
+    val slopes: Map<String, PaceStat> = emptyMap(),
+    val walk: PaceStat = PaceStat(),
+    /** Your recent measured dead times (s) per [LiftType.osmValue], newest last. */
+    val liftWaits: Map<String, List<Double>> = emptyMap(),
+    /** Days already learned from, so a day is never counted twice. */
+    val learnedDays: List<String> = emptyList(),
+) {
+    val isEmpty: Boolean get() = slopes.isEmpty() && walk.runs == 0 && liftWaits.isEmpty()
+
+    /** [base] with this skier's own pace on every colour, on the flat and at the lifts. */
+    fun apply(base: SkierProfile): SkierProfile = base.copy(
+        pace = slopes.mapValues { (_, s) -> effective(s, SLOPE_HALF_WEIGHT) },
+        walkPace = effective(walk, WALK_HALF_WEIGHT),
+        liftDeadTime = liftWaits.mapNotNull { (osm, waits) ->
+            val t = LiftType.fromOsm(osm) ?: return@mapNotNull null
+            if (waits.isEmpty()) return@mapNotNull null
+            val w = waits.size / (waits.size + LIFT_HALF_WEIGHT)
+            osm to t.boardingTime * (1 - w) + median(waits) * w
+        }.toMap(),
+    )
+
+    /** Learns from one recorded day placed on [map]. A day learned before is ignored. */
+    fun learn(day: SkiDay, map: ResortMap, base: SkierProfile): PaceBook {
+        if (day.id in learnedDays) return this
+        val legs = DayOnMap(map).legs(day.points, day.segments)
+        val waits = day.liftQueues.mapNotNull { q -> map.ways[q.liftId]?.liftType?.let { it to q.wait } }
+        return learn(legs, waits, base).copy(learnedDays = (learnedDays + day.id).takeLast(MAX_DAYS_KEPT))
+    }
+
+    /** Learns from a day's [legs] and the lift queues measured that day ([waits]: lift type and seconds). */
+    fun learn(legs: List<DayLeg>, waits: List<Pair<LiftType, Double>>, base: SkierProfile): PaceBook {
+        val newSlopes = slopes.toMutableMap()
+        legs.filter { it.kind == ActivityKind.SKIING && it.way?.type == WayType.PISTE && counts(it) }
+            .groupBy { key(it.way?.difficulty) }
+            .forEach { (k, ls) ->
+                val d = ls.first().way?.difficulty
+                val dur = ls.sumOf { it.duration }
+                val ratio = (ls.sumOf { it.distance } / dur * PersonalPace.MOVING_TO_CRUISING) / base.levelSpeedOn(d)
+                newSlopes[k] = step(newSlopes[k] ?: PaceStat(), ratio, dur, ls.size)
+            }
+        var newWalk = walk
+        val flat = legs.filter { it.kind == ActivityKind.SKIING && it.way?.type == WayType.CONNECTOR && counts(it) }
+        if (flat.isNotEmpty()) {
+            val dur = flat.sumOf { it.duration }
+            newWalk = step(walk, flat.sumOf { it.distance } / dur / DEFAULT_WALK_SPEED, dur, flat.size)
+        }
+        val newWaits = liftWaits.toMutableMap()
+        waits.groupBy({ it.first.osmValue }, { it.second + LiftWaits.LOADING }).forEach { (osm, samples) ->
+            newWaits[osm] = ((newWaits[osm] ?: emptyList()) + samples).takeLast(MAX_WAITS_KEPT)
+        }
+        return copy(slopes = newSlopes, walk = newWalk, liftWaits = newWaits)
+    }
+
+    /** "1.15× on reds (from 12 runs)", one line per colour with enough runs; the flat and lifts after. */
+    fun summary(sp: Speech): List<String> {
+        val out = mutableListOf<String>()
+        for (k in KEYS) {
+            val s = slopes[k] ?: continue
+            if (s.runs < MIN_RUNS_SHOWN) continue
+            val f = effective(s, SLOPE_HALF_WEIGHT)
+            out += sp.t("${times(f)} on ${plural(k, sp)} (from ${s.runs} runs)", "${times(f)} pe ${plural(k, sp)} (din ${s.runs} coborâri)")
+        }
+        if (walk.runs >= MIN_RUNS_SHOWN) out += sp.t("${times(effective(walk, WALK_HALF_WEIGHT))} on the flat", "${times(effective(walk, WALK_HALF_WEIGHT))} pe porțiunile plane")
+        val lifts = liftWaits.values.sumOf { it.size }
+        if (lifts >= MIN_RUNS_SHOWN) {
+            val m = median(liftWaits.values.flatten())
+            out += sp.t("About ${(m / 60).roundToInt()} min at a lift (from $lifts rides)", "Cam ${(m / 60).roundToInt()} min la o instalație (din $lifts urcări)")
+        }
+        return out
+    }
+
+    fun encode(): String = json.encodeToString(serializer(), this)
+
+    companion object {
+        /** Colours in the order Settings lists them. */
+        val KEYS = listOf("novice", "easy", "intermediate", "advanced", "expert", "unknown")
+        const val SLOPE_HALF_WEIGHT = 20 * 60.0
+        const val WALK_HALF_WEIGHT = 10 * 60.0
+        const val LIFT_HALF_WEIGHT = 3.0
+        /** Old days count as at most this much, so recent days keep moving the average (s). */
+        const val MEMORY = 3600.0
+        const val DEFAULT_WALK_SPEED = 1.5
+        const val MIN_RUNS_SHOWN = 3
+        const val MAX_WAITS_KEPT = 15
+        const val MAX_DAYS_KEPT = 60
+        private val json = Json { ignoreUnknownKeys = true }
+
+        fun key(d: PisteDifficulty?): String = d?.osmValue ?: "unknown"
+
+        fun decode(s: String?): PaceBook = s?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { json.decodeFromString(serializer(), it) }.getOrNull() } ?: PaceBook()
+
+        /**
+         * The profile the router uses: [base] with your pace from [book]; while the book has no slopes yet,
+         * your overall average speed from [days] stands in ([PersonalPace]).
+         */
+        fun profile(base: SkierProfile, book: PaceBook, days: List<SkiDayStats>): SkierProfile =
+            book.apply(if (book.slopes.isEmpty()) PersonalPace.apply(base, days) else base)
+
+        private fun counts(l: DayLeg) = l.duration >= 15 && l.distance >= 60
+
+        /** One day's evidence: an exponential moving average, the day weighed by how long it lasted. */
+        private fun step(s: PaceStat, ratio: Double, seconds: Double, runs: Int): PaceStat {
+            val r = ratio.coerceIn(0.4, 2.5)
+            val a = seconds / (seconds + min(s.seconds, MEMORY))
+            return PaceStat(s.factor * (1 - a) + r * a, s.runs + runs, s.seconds + seconds)
+        }
+
+        /** How far the router trusts it: halfway at [half] seconds of data. */
+        fun effective(s: PaceStat, half: Double): Double {
+            val w = s.seconds / (s.seconds + half)
+            return 1 + (s.factor - 1) * w
+        }
+
+        private fun median(v: List<Double>): Double {
+            val s = v.sorted()
+            return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
+        }
+
+        private fun times(f: Double): String {
+            val r = (f * 100).roundToInt()
+            return "${r / 100}.${(r % 100).toString().padStart(2, '0')}×"
+        }
+
+        private fun plural(k: String, sp: Speech): String = when (k) {
+            "novice" -> sp.t("greens", "verzi")
+            "easy" -> sp.t("blues", "albastre")
+            "intermediate" -> sp.t("reds", "roșii")
+            "advanced" -> sp.t("blacks", "negre")
+            "expert" -> sp.t("double blacks", "negre duble")
+            else -> sp.t("unmarked slopes", "pârtii nemarcate")
+        }
+    }
+}

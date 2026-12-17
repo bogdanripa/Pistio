@@ -32,11 +32,11 @@ class RouteAdviceTest {
         val viaLift = assertNotNull(router.route(SampleResort.top, bottom, SkierProfile.BEGINNER, RoutingConditions(now)))
         assertEquals("Blue 12 → Drag lift Ursul → Blue 14", viaLift.summary)
         val ursul = map.search("ursul").first().id
-        // 25 minutes at the drag lift: the ETA on the same way goes up by that much.
+        // 25 minutes at the drag lift: it replaces the usual 2 min dead time (plus a minute to get on).
         val busy = RoutingConditions(now, queueDelay = mapOf(ursul to 1500.0))
         val same = assertNotNull(router.route(SampleResort.top, bottom, SkierProfile.BEGINNER, busy))
         assertEquals(viaLift.summary, same.summary)
-        assertEquals(viaLift.duration + 1500, same.duration, 1.0)
+        assertEquals(viaLift.duration + 1500 + 60 - 120, same.duration, 1.0)
         // An intermediate can skip the lift via red 53: worth offering, with what's different and how much it saves.
         val red = assertNotNull(router.route(SampleResort.top, bottom, SkierProfile.INTERMEDIATE, busy))
         val saved = assertNotNull(RouteAdvice.savings(same.duration, same, red))

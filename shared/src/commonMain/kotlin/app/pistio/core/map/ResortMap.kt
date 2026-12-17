@@ -32,17 +32,19 @@ enum class PisteDifficulty(val colorName: String) {
 
 @Serializable
 enum class LiftType(val osmValue: String, val displayName: String, val lineSpeed: Double, val boardingTime: Double) {
-    CHAIR_LIFT("chair_lift", "chairlift", 4.0, 60.0),
-    GONDOLA("gondola", "gondola", 5.0, 60.0),
-    CABLE_CAR("cable_car", "cable car", 5.0, 300.0),
-    MIXED_LIFT("mixed_lift", "chair/gondola", 5.0, 60.0),
-    DRAG_LIFT("drag_lift", "drag lift", 3.0, 60.0),
-    T_BAR("t-bar", "drag lift", 3.0, 60.0),
-    J_BAR("j-bar", "drag lift", 3.0, 60.0),
-    PLATTER("platter", "drag lift", 3.0, 60.0),
+    // boardingTime: the dead time at the bottom even with no queue report (walk in, a short line, skis on),
+    // or for cable cars the average wait for the next departure.
+    CHAIR_LIFT("chair_lift", "chairlift", 4.0, 180.0),
+    GONDOLA("gondola", "gondola", 5.0, 240.0),
+    CABLE_CAR("cable_car", "cable car", 5.0, 420.0),
+    MIXED_LIFT("mixed_lift", "chair/gondola", 5.0, 240.0),
+    DRAG_LIFT("drag_lift", "drag lift", 3.0, 120.0),
+    T_BAR("t-bar", "drag lift", 3.0, 120.0),
+    J_BAR("j-bar", "drag lift", 3.0, 120.0),
+    PLATTER("platter", "drag lift", 3.0, 120.0),
     ROPE_TOW("rope_tow", "rope tow", 1.0, 60.0),
     MAGIC_CARPET("magic_carpet", "magic carpet", 1.0, 60.0),
-    FUNICULAR("funicular", "funicular", 6.0, 300.0);
+    FUNICULAR("funicular", "funicular", 6.0, 420.0);
 
     val isEnclosed: Boolean get() = this == GONDOLA || this == CABLE_CAR || this == MIXED_LIFT || this == FUNICULAR
 
