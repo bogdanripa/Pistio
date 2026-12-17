@@ -105,6 +105,28 @@ final class PistioServer {
         }
     }
 
+    // MARK: Shake to add a friend
+
+    struct ShakePerson: Identifiable, Hashable { let id: String; let name: String }
+
+    /// I shook my phone: who else shook at the same moment nearby (any platform). Waits up to ~10 s.
+    func shake(lat: Double?, lon: Double?, accuracy: Double?) async throws -> [ShakePerson] {
+        var body: [String: Any] = [:]
+        if let lat, let lon { body["lat"] = lat; body["lon"] = lon }
+        if let accuracy { body["accuracy"] = accuracy }
+        let data = try await raw("POST", "/api/shake", body, auth: true, timeout: 25)
+        let people = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["people"] as? [[String: Any]] ?? []
+        return people.compactMap { p in (p["id"] as? String).map { ShakePerson(id: $0, name: p["name"] as? String ?? "") } }
+    }
+
+    /// I confirmed them. Friends (the new graph) once they confirm me too within ~30 s, else nil.
+    func pickShake(_ id: String) async throws -> SocialGraph? {
+        let data = try await raw("POST", "/api/shake/pick", ["id": id], auth: true, timeout: 45)
+        let matched = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["matched"] as? Bool ?? false
+        guard matched, let s = String(data: data, encoding: .utf8) else { return nil }
+        return try PistioJson.shared.decodeServerSocial(s: s)
+    }
+
     // MARK: HTTP
 
     private func socialCall(_ method: String, _ path: String) async throws -> SocialGraph {
@@ -118,11 +140,11 @@ final class PistioServer {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
     }
 
-    private func raw(_ method: String, _ path: String, _ body: [String: Any]?, auth: Bool) async throws -> Data {
+    private func raw(_ method: String, _ path: String, _ body: [String: Any]?, auth: Bool, timeout: TimeInterval = 15) async throws -> Data {
         if auth && token == nil { throw ServerError(status: 401, code: "no_session") }
         var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
         req.httpMethod = method
-        req.timeoutInterval = 15
+        req.timeoutInterval = timeout
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if auth, let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body {

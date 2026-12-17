@@ -252,20 +252,31 @@ fun FriendsScreen(vm: AppViewModel) {
 @Composable
 fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modifier = Modifier, primary: Boolean = false) {
     val context = LocalContext.current
-    val onClick = {
+    var askNearby by remember { mutableStateOf(false) }
+    var shaking by remember { mutableStateOf(false) }
+    val shareLink: () -> Unit = {
         val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, group, vm.map?.id)
         val text = Invites.message(r.invite, r.link, sp.lang)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             .putExtra(Intent.EXTRA_SUBJECT, sp.t("Ski with me on Pistio", "Hai la schi cu Pistio"))
         context.startActivity(Intent.createChooser(send, sp.t("Invite with…", "Invită prin…")))
     }
+    // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
+    val onClick: () -> Unit = { if (group == null) { askNearby = true } else { shareLink() } }
     if (primary) {
         Button(onClick = onClick, modifier = modifier, colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-            Icon(Icons.Filled.PersonAdd, null); Text("  " + sp.t("Invite a friend", "Invită un prieten"), fontWeight = FontWeight.Bold)
+            Icon(Icons.Filled.PersonAdd, null); Text("  " + sp.t("Add a friend", "Adaugă un prieten"), fontWeight = FontWeight.Bold)
         }
     } else {
         TextButton(onClick = onClick, modifier = modifier) { Icon(Icons.Filled.Share, null); Text("  " + sp.t("Invite", "Invită")) }
     }
+    if (askNearby) AlertDialog(onDismissRequest = { askNearby = false },
+        title = { Text(sp.t("Is your friend next to you?", "Prietenul tău e lângă tine?")) },
+        text = { Text(sp.t("If they are, you both shake your phones and you're friends. If not, send them a link.",
+            "Dacă da, scuturați amândoi telefoanele și sunteți prieteni. Dacă nu, trimite-i un link.")) },
+        confirmButton = { TextButton(onClick = { askNearby = false; shaking = true }) { Text(sp.t("Yes, shake phones", "Da, scuturăm")) } },
+        dismissButton = { TextButton(onClick = { askNearby = false; shareLink() }) { Text(sp.t("No, send a link", "Nu, trimit un link")) } })
+    if (shaking) ShakeDialog(vm, sp, onDismiss = { shaking = false }, sendLink = { shareLink() })
 }
 
 @Composable

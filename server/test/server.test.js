@@ -5,6 +5,7 @@ import http from 'node:http';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
 import { createOverpass, mapQuery } from '../overpass.js';
+import { createShakeMatcher } from '../shake.js';
 
 const url = process.env.TEST_DATABASE_URL;
 let pool, server, base;
@@ -29,7 +30,7 @@ before(async () => {
     if (url.includes('overpass-api.de')) return new Response('busy', { status: 429 });
     return new Response('{"elements":[{"type":"way","id":1}]}', { status: 200 });
   } });
-  server = http.createServer(createApp({ pool, verify, apple, overpass }));
+  server = http.createServer(createApp({ pool, verify, apple, overpass, shakes: createShakeMatcher({ waitMs: 1500, gatherMs: 100, pickWaitMs: 1500 }) }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -144,4 +145,38 @@ test('/api/area builds the query from bbox, falls through busy mirrors and cache
   assert.equal(upstreamCalls.length, n);
   const huge = await call('POST', '/api/area', null, { bbox: [40, 5, 48, 15] });
   assert.equal(huge.status, 400);
+});
+
+test('shake: both see each other, friends only once both confirm (Apple and Google alike)', async () => {
+  const ios = (await call('POST', '/api/session', null, { idToken: 'shake-ios', provider: 'apple' })).body.token;
+  const android = await signIn('shake-android', 'Dan');
+  const [a, b] = await Promise.all([
+    call('POST', '/api/shake', ios, { lat: 46.2000, lon: 10.8000, accuracy: 20 }),
+    new Promise((r) => setTimeout(r, 300)).then(() => call('POST', '/api/shake', android, { lat: 46.2003, lon: 10.8002, accuracy: 15 })),
+  ]);
+  assert.deepEqual(a.body.people.map((p) => p.id), ['google:shake-android']);
+  assert.deepEqual(b.body.people.map((p) => p.id), ['apple:shake-ios']);
+  assert.equal(b.body.people[0].name, 'Skier');
+
+  // Picking someone who wasn't in my shake is refused.
+  assert.equal((await call('POST', '/api/shake/pick', ios, { id: 'google:1' })).status, 409);
+
+  // Not friends until both confirm.
+  const first = call('POST', '/api/shake/pick', ios, { id: 'google:shake-android' });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal((await call('GET', '/api/social', ios)).body.friends.length, 0);
+  const second = await call('POST', '/api/shake/pick', android, { id: 'apple:shake-ios' });
+  assert.equal(second.body.matched, true);
+  assert.equal((await first).body.matched, true);
+  assert.deepEqual(second.body.friends.map((f) => f.id), ['apple:shake-ios']);
+  assert.deepEqual((await call('GET', '/api/social', ios)).body.friends.map((f) => f.id), ['google:shake-android']);
+
+  // Far apart: nobody found.
+  const far = await signIn('shake-far', 'Far');
+  const [c, d] = await Promise.all([
+    call('POST', '/api/shake', android, { lat: 46.2, lon: 10.8 }),
+    call('POST', '/api/shake', far, { lat: 45.6, lon: 25.5 }),
+  ]);
+  assert.deepEqual(c.body.people, []);
+  assert.deepEqual(d.body.people, []);
 });

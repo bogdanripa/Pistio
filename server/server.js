@@ -7,6 +7,7 @@
 // Runs on Pironman next to the static site (same hostname): the site owns the files, every other
 // path lands here. Postgres comes in as DATABASE_URL.
 
+import { createShakeMatcher } from './shake.js';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import pg from 'pg';
@@ -222,7 +223,7 @@ export const verifyAny = (idToken, provider) => (provider === 'apple' ? verifyAp
 
 // --- The app --------------------------------------------------------------------------------------
 
-export function createApp({ pool, verify = verifyAny, apple = { refreshToken: appleRefreshToken, revoke: appleRevoke }, overpass = createOverpass({ pool }) }) {
+export function createApp({ pool, verify = verifyAny, apple = { refreshToken: appleRefreshToken, revoke: appleRevoke }, overpass = createOverpass({ pool }), shakes = createShakeMatcher() }) {
   const q = (text, params) => pool.query(text, params);
 
   async function auth(req) {
@@ -386,6 +387,45 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
     },
 
     'GET /api/social': async (_req, me) => social(me),
+
+    /**
+     * Shake to add a friend, step 1 { lat?, lon?, accuracy? }: waits up to ~10 s for others shaking
+     * at the same moment nearby, on any platform. -> { people: [{ id, name, picture? }] }
+     */
+    'POST /api/shake': async (req, me) => {
+      const b = await readJson(req);
+      const lat = num(b.lat); const lon = num(b.lon);
+      const pos = lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+        ? { lat, lon, acc: Math.max(0, Math.min(num(b.accuracy) ?? 0, 1000)) } : {};
+      const ids = await shakes.shake(me, pos);
+      if (!ids.length) return { people: [] };
+      const r = await q('SELECT id, name, picture FROM users WHERE id = ANY($1)', [ids]);
+      return { people: ids.map((id) => r.rows.find((u) => u.id === id)).filter(Boolean)
+        .map((u) => ({ id: u.id, name: u.name, picture: u.picture || undefined })) };
+    },
+
+    /**
+     * Step 2 { id }: I confirmed this person. Waits up to 30 s for them to confirm me too; only then
+     * are we friends (both ways). -> { matched: false } or { matched: true, joined, friend, friends, groups }
+     */
+    'POST /api/shake/pick': async (req, me) => {
+      const b = await readJson(req);
+      const them = str(b.id, 200);
+      if (!them) throw new HttpError(400, 'no_id');
+      let mutual;
+      try { mutual = await shakes.pick(me, them); } catch { throw new HttpError(409, 'not_shaken'); }
+      if (!mutual) return { matched: false };
+      const made = await q(
+        `INSERT INTO friendships (user_id, friend_id, since, via_invite)
+         VALUES ($1, $2, $3, 'shake'), ($2, $1, $3, 'shake') ON CONFLICT DO NOTHING`, [me, them, now()]);
+      const u = await q('SELECT id, name, picture FROM users WHERE id = $1', [them]);
+      if (!u.rowCount) return { matched: false };
+      return {
+        matched: true, joined: made.rowCount > 0,
+        friend: { id: u.rows[0].id, name: u.rows[0].name, picture: u.rows[0].picture || undefined },
+        ...(await social(me)),
+      };
+    },
 
     /**
      * A ski area's map data: { id, name, bbox: [minLat, minLon, maxLat, maxLon], query? } -> the raw
