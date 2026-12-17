@@ -1,5 +1,7 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.heightIn
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,49 +87,77 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
     val canSee = live != null && !live.sharingPaused
     var confirmRemove by remember { mutableStateOf(false) }
 
+    val fresh = canSee && live?.isStale(now) == false
+    // The way to them, for "≈ 6 min · 1.2 km · 1 lift" under the button.
+    val route = remember(live?.position, rec.lastPoint?.coordinate) {
+        val (map, router) = vm.mapState.value ?: return@remember null
+        val me = rec.lastPoint?.coordinate ?: return@remember null
+        val node = live?.takeIf { canSee }?.let { map.nearestNode(it.position) } ?: return@remember null
+        if (map.boundingBox?.contains(me) != true) null
+        else router.directions(me, node, vm.navigator.profile(), vm.container.conditions())
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 22.dp).padding(bottom = 18.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PersonAvatar(name, saved?.picture, 64, if (canSee && live?.isStale(now) == false) Brand.Teal else Color.Gray.copy(alpha = 0.4f))
+        Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 18.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Hero: who, and what they're doing right now.
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brand.hero).padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                PersonAvatar(name, saved?.picture, 68, if (fresh) Brand.Teal else Color.White.copy(alpha = 0.3f))
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text(name, fontFamily = PistioType.Display, fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurface)
-                    Text(when {
-                        live == null -> saved?.let { sp.t("Not sharing location right now · friends since ${Format.day(it.since)}",
-                            "Nu își partajează locația acum · prieteni din ${Format.day(it.since)}") }.orEmpty()
-                        live.sharingPaused -> sp.t("Location paused", "Locație pe pauză")
-                        live.isStale(now) -> sp.t("Last seen ${sp.minutes(now - live.updatedAt)} ago", "Văzut ultima dată acum ${sp.minutes(now - live.updatedAt)}")
-                        else -> sp.t("Live · updated ${sp.minutes(now - live.updatedAt)} ago", "Live · actualizat acum ${sp.minutes(now - live.updatedAt)}")
-                    }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(name.uppercase(), fontFamily = PistioType.Display, fontSize = 28.sp, color = Color.White, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (fresh) { Box(Modifier.size(8.dp).background(Brand.Teal, CircleShape)); Text("  ", fontSize = 4.sp) }
+                        Text(when {
+                            live == null -> saved?.let { sp.t("Not sharing location right now · friends since ${Format.day(it.since)}",
+                                "Nu își partajează locația acum · prieteni din ${Format.day(it.since)}") }.orEmpty()
+                            live.sharingPaused -> sp.t("Location paused", "Locație pe pauză")
+                            live.isStale(now) -> sp.t("Last seen ${sp.minutes(now - live.updatedAt)} ago", "Văzut ultima dată acum ${sp.minutes(now - live.updatedAt)}")
+                            else -> sp.t("Live · updated ${sp.minutes(now - live.updatedAt)} ago", "Live · actualizat acum ${sp.minutes(now - live.updatedAt)}")
+                        }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.8f))
+                    }
                 }
             }
             if (live != null && canSee) {
-                // The slope name gives way (ellipsis) so the distance and battery always show in full.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Fact(Icons.Filled.DownhillSkiing, Modifier.weight(1f, fill = false), live.currentWay ?: when (live.activity) {
+                // Facts: equal columns.
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                    .padding(vertical = 14.dp)) {
+                    FriendStat(Icons.Filled.DownhillSkiing, live.currentWay ?: when (live.activity) {
                         ActivityKind.SKIING -> sp.t("Skiing", "Schiază")
                         ActivityKind.LIFT -> sp.t("On a lift", "Pe teleschi")
-                        else -> sp.t("Stopped", "Oprit")
-                    })
-                    rec.lastPoint?.coordinate?.let { me -> Fact(Icons.Filled.NearMe, text = sp.distance(me.distanceTo(live.position))) }
-                    live.battery?.let { Fact(Icons.Filled.BatteryStd, text = "$it%") }
+                        else -> sp.t("Paused", "Pauză")
+                    }, sp.t("Now", "Acum"), Modifier.weight(1f))
+                    rec.lastPoint?.coordinate?.let { me ->
+                        FriendStat(Icons.Filled.NearMe, sp.distance(me.distanceTo(live.position)), sp.t("Away", "Distanță"), Modifier.weight(1f))
+                    }
+                    live.battery?.let {
+                        FriendStat(Icons.Filled.BatteryStd, "$it%", sp.t("Battery", "Baterie"), Modifier.weight(1f),
+                            if (it < 20) Brand.Signal else MaterialTheme.colorScheme.onSurface)
+                    }
                 }
                 Button(onClick = {
                     vm.tab.value = Tab.SKI
                     onDismiss()
                     vm.navigator.navigateTo(live.position, name, overview = true)
-                }, modifier = Modifier.fillMaxWidth().height(52.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-                    Icon(Icons.Filled.Directions, null)
-                    Text("  " + sp.t("Take me to $name", "Du-mă la $name"), fontWeight = FontWeight.Bold)
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Night)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Directions, null)
+                            Text("  " + sp.t("Take me to $name", "Du-mă la $name"), fontWeight = FontWeight.Bold)
+                        }
+                        route?.let {
+                            Text(app.pistio.core.routing.RouteAdvice.about(it.duration) + " · " + app.pistio.core.routing.RouteAdvice.detailLine(it, sp),
+                                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
             if (saved != null) {
-                TextButton(onClick = { confirmRemove = true }) {
-                    Icon(Icons.Filled.PersonRemove, null, tint = MaterialTheme.colorScheme.error)
-                    Text("  " + sp.t("Remove friend", "Șterge prietenul"), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { confirmRemove = true }, Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(sp.t("Remove friend", "Șterge prietenul"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Spacer(Modifier.height(4.dp))
         }
     }
     if (confirmRemove) AlertDialog(onDismissRequest = { confirmRemove = false },
@@ -139,11 +169,12 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun Fact(icon: ImageVector, modifier: Modifier = Modifier, text: String) {
-    Row(modifier.clip(RoundedCornerShape(50)).background(Brand.Blue.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
-        Text(" $text", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
+private fun FriendStat(icon: ImageVector, value: String, label: String, modifier: Modifier, tint: Color = MaterialTheme.colorScheme.onSurface) {
+    Column(modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, Modifier.size(18.dp), tint = Brand.Blue)
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tint, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -151,7 +151,7 @@ class Navigator(
 
     /** Recorded days, newest first: route times follow how fast you actually ski (see PersonalPace). */
     var recentDays: () -> List<app.pistio.core.activity.SkiDayStats> = { emptyList() }
-    private fun profile() = app.pistio.core.routing.PersonalPace.apply(settings.current.profile, recentDays().take(10))
+    fun profile() = app.pistio.core.routing.PersonalPace.apply(settings.current.profile, recentDays().take(10))
 
     /** "Take it" on the faster-route banner. */
     fun takeFaster() {

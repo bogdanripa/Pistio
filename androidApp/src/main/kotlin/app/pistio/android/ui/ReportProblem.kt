@@ -1,5 +1,32 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,49 +73,92 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
     var kind by remember { mutableStateOf<ProblemKind?>(if (contributionId != null) ProblemKind.BAD_REPORT else null) }
     var text by remember { mutableStateOf("") }
     var sent by remember { mutableStateOf(false) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()).navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(sp.t("Report a problem", "Raportează o problemă").uppercase(), style = MaterialTheme.typography.headlineMedium)
-        val about = way?.let { sp.shortName(it) } ?: poi?.let { it.name ?: it.displayName }
-        about?.let { Text(sp.t("About $it", "Despre $it"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (sent) {
-            Text(sp.t("Thanks! Reports like this keep Pistio right for everyone. We'll look at it.",
-                "Mulțumim! Rapoartele ca acesta țin Pistio corect pentru toți. Ne uităm."), style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 12.dp))
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(sp.t("Done", "Gata")) }
-            return@Column
-        }
-        kinds.forEach { k ->
-            Row(Modifier.fillMaxWidth().selectable(kind == k, onClick = { kind = k }).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(kind == k, onClick = { kind = k })
-                Column {
-                    Text(k.label(sp), style = MaterialTheme.typography.titleSmall)
-                    k.hint(sp).takeIf { it.isNotEmpty() && kind == k }?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = if (k == ProblemKind.DANGER) Brand.Signal else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Header like Contribute: kicker, title, what it's about.
+        Column {
+            Text(sp.t("Report a problem", "Raportează o problemă").uppercase(), style = MaterialTheme.typography.labelMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Brand.Blue, letterSpacing = 1.5.sp)
+            Text(sp.t("What's wrong?", "Ce nu e bine?").uppercase(), style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface)
+            if (way != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                Text(sp.t("About", "Despre"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)); WayBadge(way, sp)
+            } else poi?.let {
+                Text(sp.t("About ", "Despre ") + (it.name ?: it.displayName), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = 3,
-            label = { Text(sp.t("What's wrong? (optional)", "Ce nu e în regulă? (opțional)")) })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onDone) { Text(sp.t("Cancel", "Anulează")) }
-            Button(enabled = kind != null, onClick = {
-                val k = kind ?: return@Button
-                val map = vm.mapState.value?.first
-                vm.container.problems.submit(ProblemReport.create(k, text, vm.container.userId, Time.now(), map?.id, way?.id, poi?.id,
-                    contributionId, vm.tracker.state.value.lastPoint?.coordinate ?: poi?.coordinate ?: way?.geometry?.firstOrNull(),
-                    "android ${BuildConfigShim.VERSION}"))
-                // Something someone added is wrong or offensive: stop showing it to me right away.
-                if (contributionId != null && (k == ProblemKind.OFFENSIVE || k == ProblemKind.BAD_REPORT)) {
-                    vm.contributions.dispute(contributionId, vm.container.userId)
+        if (sent) {
+            val k = remember { androidx.compose.animation.core.Animatable(0.6f) }
+            LaunchedEffect(Unit) { k.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 400f)) }
+            Row(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(22.dp)).padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.CheckCircle, null, Modifier.size(44.dp).graphicsLayer { scaleX = k.value; scaleY = k.value }, tint = Brand.Teal)
+                androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(sp.t("Thanks", "Mulțumim").uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text(sp.t("Reports like this keep Pistio right for everyone. We read every one.",
+                        "Rapoartele ca acesta țin Pistio corect pentru toți. Le citim pe toate."),
+                        style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
                 }
-                sent = true
-            }) { Text(sp.t("Send report", "Trimite")) }
+            }
+            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.t("Done", "Gata"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+            return@Column
         }
-        Text(sp.t("Reports stay on your phone until Pistio's servers are live, then they're sent.",
-            "Rapoartele rămân pe telefon până pornesc serverele Pistio, apoi se trimit."),
+        kinds.forEach { k -> ProblemChoice(k, kind == k, sp) { kind = k; haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) } }
+        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = 3, shape = RoundedCornerShape(16.dp),
+            placeholder = { Text(sp.t("Tell us more (optional)", "Spune-ne mai multe (opțional)")) })
+        Button(enabled = kind != null, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue), onClick = {
+            val k = kind ?: return@Button
+            val map = vm.mapState.value?.first
+            vm.container.problems.submit(ProblemReport.create(k, text, vm.container.userId, Time.now(), map?.id, way?.id, poi?.id,
+                contributionId, vm.tracker.state.value.lastPoint?.coordinate ?: poi?.coordinate ?: way?.geometry?.firstOrNull(),
+                "android ${BuildConfigShim.VERSION}"))
+            // Something someone added is wrong or offensive: stop showing it to me right away.
+            if (contributionId != null && (k == ProblemKind.OFFENSIVE || k == ProblemKind.BAD_REPORT)) {
+                vm.contributions.dispute(contributionId, vm.container.userId)
+            }
+            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            sent = true
+        }) { Text(sp.t("Send report", "Trimite raportul"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+        Text(sp.t("Your location is attached so we can find the spot.", "Locația ta e atașată ca să găsim locul."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** One kind of problem as a card: icon, label, and (when picked) what it covers. */
+@Composable
+private fun ProblemChoice(kind: ProblemKind, selected: Boolean, sp: app.pistio.core.i18n.Speech, pick: () -> Unit) {
+    val icon = when (kind) {
+        ProblemKind.MAP_WRONG -> Icons.Filled.Map
+        ProblemKind.DANGER -> Icons.Filled.Warning
+        ProblemKind.HUT_INFO -> Icons.Filled.Home
+        ProblemKind.BAD_REPORT -> Icons.Filled.Flag
+        ProblemKind.OFFENSIVE -> Icons.Filled.Block
+        ProblemKind.APP_BUG -> Icons.Filled.BugReport
+        else -> Icons.Filled.MoreHoriz
+    }
+    val shape = RoundedCornerShape(18.dp)
+    Row(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface)
+        .border(if (selected) 2.dp else 1.dp, if (selected) Brand.Blue else MaterialTheme.colorScheme.outlineVariant, shape)
+        .selectable(selected, onClick = pick).padding(12.dp), verticalAlignment = Alignment.Top) {
+        Box(Modifier.size(38.dp).background(if (selected) Brand.Blue else Brand.Blue.copy(alpha = 0.1f), RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = if (selected) Color.White else if (kind == ProblemKind.DANGER) Brand.Signal else Brand.Blue)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(kind.label(sp), style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface)
+            kind.hint(sp).takeIf { it.isNotEmpty() && selected }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = if (kind == ProblemKind.DANGER) Brand.Signal else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Icon(if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null,
+            tint = if (selected) Brand.Blue else MaterialTheme.colorScheme.outline)
     }
 }
