@@ -139,6 +139,7 @@ class AppContainer(app: Application) {
     fun crewIds(): Set<String> = Crew.memberIds(social.graph.value, Time.now())
     private val voiceInput = VoiceInput(app)
     val navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
+        .also { n -> n.recentDays = { logbook.days.value.sortedByDescending { it.start }.map { it.stats } } }
     val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator, ::speech)
     val watch = WatchBridge(app, scope, navigator, tracker.state, account.account,
         mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary, ::speech)

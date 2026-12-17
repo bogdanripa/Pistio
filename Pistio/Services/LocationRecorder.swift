@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import CoreMotion
 import Observation
 import Shared
 
@@ -20,6 +21,10 @@ final class LocationRecorder: NSObject {
     private(set) var liveRuns: [RunSummary] = []
     /// This recording started from a made-up demo morning: never shared, never saved.
     private(set) var isDemo = false
+    /// Barometric altitude, which iOS anchors with GPS (iPhone 12 and later); nil elsewhere, where GPS altitude stands.
+    private(set) var altitude: Double?
+    @ObservationIgnored private let altimeter = CMAltimeter()
+    @ObservationIgnored private var altimeterOn = false
 
     var onLocation: ((TrackPoint) -> Void)?
     var onFinishDay: ((SkiDay) -> Void)?
@@ -58,7 +63,22 @@ final class LocationRecorder: NSObject {
     /// Location for the map, without recording.
     func startMonitoring() {
         manager.startUpdatingLocation()
-        if isRecording { beginBackgroundUpdates(); onStart?() }
+        if isRecording { beginBackgroundUpdates(); startAltimeter(); onStart?() }
+    }
+
+    private func startAltimeter() {
+        guard !altimeterOn, CMAltimeter.isAbsoluteAltitudeAvailable() else { return }
+        altimeterOn = true
+        altimeter.startAbsoluteAltitudeUpdates(to: .main) { [weak self] data, _ in
+            if let d = data, d.accuracy < 30 { self?.altitude = d.altitude }
+        }
+    }
+
+    private func stopAltimeter() {
+        guard altimeterOn else { return }
+        altimeter.stopAbsoluteAltitudeUpdates()
+        altimeterOn = false
+        altitude = nil
     }
 
     func startRecording() {
@@ -72,6 +92,7 @@ final class LocationRecorder: NSObject {
         isRecording = true
         beginBackgroundUpdates()
         manager.startUpdatingLocation()
+        startAltimeter()
         onStart?()
     }
 
@@ -89,6 +110,7 @@ final class LocationRecorder: NSObject {
 
     func stopRecording() {
         isRecording = false
+        stopAltimeter()
         manager.allowsBackgroundLocationUpdates = false
         manager.showsBackgroundLocationIndicator = false
         FileStore.remove(Self.checkpointURL)

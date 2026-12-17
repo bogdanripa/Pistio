@@ -104,7 +104,7 @@ class Navigator(
         val node = map.nearestNode(destination) ?: run { reply(s.t("I can't find $name on the map.", "Nu găsesc $name pe hartă.")); return false }
         val me = tracker.state.value.lastPoint?.coordinate
         if (inArea(me)) {
-            val route = router.directions(me!!, node, settings.current.profile, conditions())
+            val route = router.directions(me!!, node, profile(), conditions())
                 ?: run { reply(s.t("I can't find a way to $name from here.", "Nu găsesc o cale spre $name de aici.")); return false }
             pending = null
             if (overview) {
@@ -117,7 +117,7 @@ class Navigator(
                 "Singurul drum include ${route.avoidedSlopes.joinToString()}."))
             return true
         }
-        val route = router.routeFromBase(node, settings.current.profile, conditions())
+        val route = router.routeFromBase(node, profile(), conditions())
             ?: run { reply(s.t("I can't find a way to $name on the map.", "Nu găsesc o cale spre $name pe hartă.")); return false }
         stop()
         pending = destination to name
@@ -149,6 +149,10 @@ class Navigator(
 
     private var lastFasterCheck = 0.0
 
+    /** Recorded days, newest first: route times follow how fast you actually ski (see PersonalPace). */
+    var recentDays: () -> List<app.pistio.core.activity.SkiDayStats> = { emptyList() }
+    private fun profile() = app.pistio.core.routing.PersonalPace.apply(settings.current.profile, recentDays().take(10))
+
     /** "Take it" on the faster-route banner. */
     fun takeFaster() {
         val a = _active.value ?: return
@@ -171,7 +175,7 @@ class Navigator(
         if (current.faster != null || now - lastFasterCheck < 60) return
         lastFasterCheck = now
         val router = mapState.value?.second ?: return
-        val alt = router.route(here, current.route.destinationNode, settings.current.profile, conditions()) ?: return
+        val alt = router.route(here, current.route.destinationNode, profile(), conditions()) ?: return
         val A = app.pistio.core.routing.RouteAdvice
         val saved = A.savings(current.remainingSeconds, current.route, alt) ?: return
         _active.value = _active.value?.copy(faster = alt, fasterLine = A.fasterLine(saved, A.via(current.route, alt), speech()))
@@ -234,7 +238,7 @@ class Navigator(
             }
             RouteProgress.State.OFF_ROUTE -> {
                 val router = mapState.value?.second
-                val r = router?.route(point.coordinate, current.route.destinationNode, settings.current.profile, conditions())
+                val r = router?.route(point.coordinate, current.route.destinationNode, profile(), conditions())
                 if (r != null) {
                     guidance(VoiceGuide.rerouteIn(speech()))
                     follow(r, current.title, announce = false)
@@ -325,7 +329,7 @@ class Navigator(
         val inside = inArea(here)
         val me = (if (inside) here else map.boundingBox?.center)
             ?: return s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
-        val result = Nearby.find(router, me, need, settings.current.profile, conditions(), s, stepFree, if (list) 5 else 3)
+        val result = Nearby.find(router, me, need, profile(), conditions(), s, stepFree, if (list) 5 else 3)
         val area = map.name
         val spoken = when {
             inside -> result.spoken
@@ -336,7 +340,7 @@ class Navigator(
             _nearbyPanel.value = NearbyPanel(need, result.options, !inside, area, spoken)
         } else if (inside) {
             result.best?.let { best ->
-                router.route(me, best.poi.nodeId, settings.current.profile, conditions())
+                router.route(me, best.poi.nodeId, profile(), conditions())
                     ?.let { follow(it, best.poi.name ?: best.poi.displayName, announce = false) }
             }
         }

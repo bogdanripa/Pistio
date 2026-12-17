@@ -18,6 +18,11 @@ final class AppModel {
     let settings = AppSettings()
     let recorder = LocationRecorder()
     let logbook = LogbookStore()
+    /// The skier routes are planned for: level and colours from Settings, speed from the last recorded days (PersonalPace).
+    var routingProfile: SkierProfile {
+        let recent = logbook.days.sorted { $0.start > $1.start }.prefix(10).map(\.stats)
+        return PersonalPace.shared.apply(base: settings.profile, days: Array(recent))
+    }
     let resorts = ResortStore()
     let contributions = ContributionStore()
     /// The friends server: invites, friendships and live locations.

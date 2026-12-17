@@ -107,6 +107,8 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: >-
           Pistio keeps recording your ski day while your phone is in your pocket, and (if you turn on
           ski-day reminders) notices when you reach a ski area so it can remind you to start recording.
+        NSMotionUsageDescription: >-
+          Pistio uses the barometer for an accurate altitude while you ski.
         NSSupportsLiveActivities: true
         LSSupportsOpeningDocumentsInPlace: false
         UISupportsDocumentBrowser: false

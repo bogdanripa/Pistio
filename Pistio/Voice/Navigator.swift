@@ -64,7 +64,7 @@ final class Navigator {
         }
         let here = model.recorder.lastPoint?.coordinate
         if inArea(here), let me = here {
-            guard let r = router.directions(from: me, toNode: node.int32Value, profile: model.settings.profile, conditions: model.conditions) else {
+            guard let r = router.directions(from: me, toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions) else {
                 reply(sp.t(en: "I can't find a way to \(name) from here.", ro: "Nu găsesc o cale spre \(name) de aici.")); return false
             }
             pending = nil; previewArea = nil
@@ -78,7 +78,7 @@ final class Navigator {
             return true
         }
         let area = model.resorts.currentInfo?.name ?? map.name
-        guard let r = router.routeFromBase(toNode: node.int32Value, profile: model.settings.profile, conditions: model.conditions) else {
+        guard let r = router.routeFromBase(toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions) else {
             reply(sp.t(en: "I can't find a way to \(name) on the map.", ro: "Nu găsesc o cale spre \(name) pe hartă.")); return false
         }
         stop()
@@ -113,7 +113,7 @@ final class Navigator {
         guard let me = inside ? here : model.map?.boundingBox?.center else {
             return sp.t(en: "I don't know where you are yet. Wait for GPS.", ro: "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
         }
-        let result = Nearby.shared.find(router: router, from: me, need: need, profile: model.settings.profile,
+        let result = Nearby.shared.find(router: router, from: me, need: need, profile: model.routingProfile,
                                         conditions: model.conditions, speech: sp, stepFreeOnly: stepFree, limit: list ? 5 : 3)
         let area = model.resorts.currentInfo?.name ?? model.map?.name ?? sp.t(en: "the ski area", ro: "domeniu")
         var spoken = result.spoken
@@ -125,7 +125,7 @@ final class Navigator {
         if list {
             nearbyPanel = NearbyPanel(need: need, options: result.options, away: !inside, area: area, summary: spoken)
         } else if inside, let best = result.best,
-           let r = router.route(from: me, toNode: best.poi.nodeId, profile: model.settings.profile, conditions: model.conditions) {
+           let r = router.route(from: me, toNode: best.poi.nodeId, profile: model.routingProfile, conditions: model.conditions) {
             follow(r, title: best.poi.name ?? best.poi.displayName, announce: false)
         }
         return spoken
@@ -206,7 +206,7 @@ final class Navigator {
         case .offRoute:
             if let router = model.router,
                let r = router.route(from: point.coordinate, toNode: current.destinationNode,
-                                    profile: model.settings.profile, conditions: model.conditions) {
+                                    profile: model.routingProfile, conditions: model.conditions) {
                 guidance(VoiceGuide.companion.rerouteIn(speech: model.speech))
                 follow(r, title: title ?? "", announce: false)
             }
@@ -226,7 +226,7 @@ final class Navigator {
         guard faster == nil, let current = route, let router = model.router, Date().timeIntervalSince(lastFasterCheck) > 60 else { return }
         lastFasterCheck = Date()
         // Same profile and conditions, but on the current route the live queues count too.
-        guard let alt = router.route(from: here, toNode: current.destinationNode, profile: model.settings.profile, conditions: model.conditions),
+        guard let alt = router.route(from: here, toNode: current.destinationNode, profile: model.routingProfile, conditions: model.conditions),
               let saved = RouteAdvice.shared.savings(remaining: remainingSeconds, current: current, alternative: alt)?.doubleValue else { return }
         faster = (alt, RouteAdvice.shared.fasterLine(saved: saved, via: RouteAdvice.shared.via(current: current, alternative: alt), sp: model.speech))
     }

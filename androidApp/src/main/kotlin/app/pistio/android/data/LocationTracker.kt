@@ -62,6 +62,8 @@ data class RecordingState(
     val runs: List<app.pistio.core.activity.RunSummary> = emptyList(),
     /** Started from a made-up demo morning: nothing from it is shared. */
     val demo: Boolean = false,
+    /** Barometric altitude anchored by GPS (see AltitudeFusion), or GPS alone on phones without a barometer. */
+    val altitude: Double? = null,
 )
 
 /**
@@ -101,14 +103,32 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     val hasPermission: Boolean
         get() = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    // Barometer: smooth, quick altitude; GPS keeps it from drifting with the weather.
+    private val fusion = app.pistio.core.activity.AltitudeFusion()
+    private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+    private val baroListener = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            fusion.barometer(app.pistio.core.activity.AltitudeFusion.pressureAltitude(e.values[0].toDouble()))
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) = Unit
+    }
+    private var baroOn = false
+    private fun barometer(on: Boolean) {
+        if (on == baroOn) return
+        val sensor = sensors?.getDefaultSensor(android.hardware.Sensor.TYPE_PRESSURE) ?: return
+        if (on) sensors.registerListener(baroListener, sensor, 1_000_000) else sensors.unregisterListener(baroListener)
+        baroOn = on
+    }
+
     fun startRecording() {
         points.clear()
+        barometer(true)
         _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint, startedAt = System.currentTimeMillis() / 1000.0)
         updateService()
     }
 
     /** Resumes the foreground service after a restart if a recording was in progress. */
-    fun resumeIfNeeded() = updateService()
+    fun resumeIfNeeded() { if (_state.value.isRecording) barometer(true); updateService() }
 
     fun setNavigating(on: Boolean) {
         isNavigating = on
@@ -144,6 +164,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     }
 
     fun stopRecording() {
+        barometer(false)
         val recorded = points.toList()
         points.clear()
         checkpoint.delete()
@@ -173,7 +194,8 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
                 val last = points.lastOrNull()
                 if (last == null || p.time > last.time) points += p
             }
-            _state.update { it.copy(lastPoint = p, pointCount = points.size) }
+            p.altitude?.let { fusion.gps(it, if (android.os.Build.VERSION.SDK_INT >= 26 && loc.hasVerticalAccuracy()) loc.verticalAccuracyMeters.toDouble() else null) }
+            _state.update { it.copy(lastPoint = p, pointCount = points.size, altitude = fusion.altitude) }
             listeners.forEach { it(p) }
         }
         if (!_state.value.isRecording) return

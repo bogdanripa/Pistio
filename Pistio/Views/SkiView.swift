@@ -451,7 +451,7 @@ struct RecordingPanel: View {
                 Text(LiveStatus.shared.line(activity: recorder.currentActivity, map: model.map, at: recorder.lastPoint?.coordinate, sp: sp))
                     .font(.body(15, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 6)
-                if let alt = LiveStatus.shared.altitude(metres: recorder.lastPoint?.altitude) {
+                if let alt = LiveStatus.shared.altitude(metres: recorder.altitude.map { KotlinDouble(value: $0) } ?? recorder.lastPoint?.altitude) {
                     Text(alt).font(.body(15, .heavy)).foregroundStyle(Color.brandTeal).monospacedDigit()
                 }
             }
