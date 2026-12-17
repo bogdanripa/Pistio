@@ -13,6 +13,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import app.pistio.android.ui.PistioRoot
 import app.pistio.android.ui.PistioTheme
@@ -59,9 +61,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         startForegroundUpdates()
+        vm.friends.foreground = true
+        // Friends server session (silently, for accounts signed in before it existed), then sync.
+        val activity = this
+        lifecycleScope.launch { vm.container.connectServer(activity) }
     }
 
     override fun onStop() {
+        vm.friends.foreground = false
         // The recording service keeps its own updates; this one only feeds the visible map.
         client.removeLocationUpdates(callback)
         super.onStop()
@@ -97,7 +104,7 @@ class MainActivity : ComponentActivity() {
             if (vm.tracker.state.value.isRecording) vm.tracker.stopRecording()
             return
         }
-        // Invite links: https://pistio.app/i/… or pistio://invite/…
+        // Invite links: https://pistio-coolify.bogdanripa.com/i/… or pistio://invite/…
         val link = intent?.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme in setOf("https", "pistio") }
         if (link != null) { vm.openInvite(link.toString()); return }
         val uris: List<Uri> = when (intent?.action) {

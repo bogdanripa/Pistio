@@ -12,6 +12,7 @@ import app.pistio.core.PistioJson
 import app.pistio.core.Time
 import app.pistio.core.account.Account
 import app.pistio.core.account.GoogleIdToken
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,9 @@ class AccountRepository(private val context: Context) {
     /** Short-lived Google ID token for the backend (not stored; ask again when needed). */
     var idToken: String? = null
         private set
+
+    /** The friends server, told about sign-out and account deletion. */
+    var server: PistioServer? = null
 
     val webClientId: String = BuildConfig.GOOGLE_WEB_CLIENT_ID
     val isConfigured: Boolean get() = webClientId.endsWith(".apps.googleusercontent.com")
@@ -64,6 +68,24 @@ class AccountRepository(private val context: Context) {
         }
     }
 
+    /**
+     * A fresh Google ID token for the account already signed in, without the account picker (used
+     * once, to open a friends-server session for people who signed in before the server existed).
+     */
+    suspend fun silentIdToken(activityContext: Context): String? {
+        if (!isConfigured || account.value == null || isGuest) return null
+        return runCatching {
+            val option = GetGoogleIdOption.Builder()
+                .setServerClientId(webClientId)
+                .setFilterByAuthorizedAccounts(true)
+                .setAutoSelectEnabled(true)
+                .build()
+            val credential = CredentialManager.create(activityContext)
+                .getCredential(activityContext, GetCredentialRequest.Builder().addCredentialOption(option).build()).credential
+            (credential as? CustomCredential)?.let { GoogleIdTokenCredential.createFrom(it.data).idToken }
+        }.getOrNull()?.also { idToken = it }
+    }
+
     /** Use Pistio without a Google account: a local guest profile that stays on this device. */
     fun continueAsGuest() {
         save(Account("guest-" + java.util.UUID.randomUUID().toString().take(8), null, "Guest", null, Time.now()))
@@ -78,6 +100,7 @@ class AccountRepository(private val context: Context) {
     suspend fun signOut() {
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
         idToken = null
+        server?.signOut()
         prefs.edit().remove("account").apply()
         _account.value = null
     }
@@ -85,10 +108,12 @@ class AccountRepository(private val context: Context) {
     /**
      * Deletes the account from this phone: signs out of Google, then wipes everything Pistio stored
      * (logbook, friends, crew, outbox, settings, map cache, scheduled work). Android kills the app
-     * when the wipe completes, so it starts fresh. Pistio has no account server yet; anything
-     * shared with friends is covered by the privacy policy ([PRIVACY_URL]).
+     * when the wipe completes, so it starts fresh. The friends server forgets the account first
+     * (friendships, groups, shared location); see the privacy policy ([PRIVACY_URL]).
      */
     suspend fun deleteAccount() {
+        // Friends, groups and shared location on the server go first, while there's still a session.
+        server?.deleteAccount()
         signOut()
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         if (!am.clearApplicationUserData()) {

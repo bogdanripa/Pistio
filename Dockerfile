@@ -1,0 +1,16 @@
+# Pistio friends server (server/). Deployed to Pironman app `pistio` by .github/workflows/deploy.yml;
+# the static site (site/) is uploaded separately and shares the hostname.
+FROM node:22-slim
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /srv
+COPY server/package.json server/package-lock.json ./
+RUN npm ci --omit=dev
+COPY server/server.js ./
+ARG GIT_SHA=unknown
+ENV GIT_SHA=$GIT_SHA PORT=80
+EXPOSE 80
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s \
+  --start-interval=250ms \
+  CMD curl -fsS http://localhost:80/api/health || exit 1
+CMD ["node", "server.js"]

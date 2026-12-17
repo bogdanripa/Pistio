@@ -14,6 +14,8 @@ import app.pistio.core.social.AcceptOutcome
 import app.pistio.core.social.AliasBook
 import app.pistio.core.social.AliasScope
 import app.pistio.core.social.Invites
+import app.pistio.core.social.Friend
+import app.pistio.core.social.SkiGroup
 import app.pistio.core.social.SocialGraph
 import app.pistio.core.voice.VoiceCommands
 import app.pistio.core.voice.VoiceIntent
@@ -187,7 +189,32 @@ class SocialAndLanguageTest {
         val sent = SocialGraph().invite("ana", "Ana", null, null, now)
         assertEquals(AcceptOutcome.OWN_INVITE, SocialGraph().accept(sent.invite, "ana", now).outcome)
         assertEquals(AcceptOutcome.EXPIRED, SocialGraph().accept(sent.invite, "bob", now + Invites.VALID_FOR + 1).outcome)
-        assertNull(Invites.parse("https://pistio.app/i/not-an-invite"))
+        assertNull(Invites.parse("https://pistio-coolify.bogdanripa.com/i/not-an-invite"))
         assertNull(Invites.parse("hello"))
+    }
+
+    @Test
+    fun serverStateWinsForFriendsAndSharedGroups() {
+        val local = SocialGraph().newGroup("Just us", "me", now, null)
+            .copy(friends = listOf(Friend("old", "Old", now)))
+        val shared = SkiGroup("g1", "Poiana", "ana", listOf("ana", "me"), now, null)
+        val merged = local.withServer(listOf(Friend("ana", "Ana", now)), listOf(shared))
+        assertEquals(listOf("ana"), merged.friends.map { it.id })
+        assertEquals(listOf("Just us", "Poiana"), merged.groups.map { it.name })
+        val again = merged.withServer(listOf(Friend("ana", "Ana", now)), listOf(shared.copy(memberIds = listOf("ana", "me", "bob"))))
+        assertEquals(2, again.groups.size)
+        assertEquals(3, again.groups.last().memberIds.size)
+    }
+
+    @Test
+    fun readsTheServersAnswer() {
+        val json = """{"joined":true,"friend":{"id":"google:1","name":"Bogdan"},
+            "friends":[{"id":"google:1","name":"Bogdan","picture":"https://x","since":1.7E9,"viaInvite":"inv"}],
+            "groups":[{"id":"g","name":"Poiana","ownerId":"google:1","memberIds":["google:1","google:2"],"createdAt":1.7E9}]}"""
+        val st = app.pistio.core.PistioJson.decodeServerSocial(json)
+        assertEquals("Bogdan", st.friends.single().name)
+        assertEquals("inv", st.friends.single().viaInvite)
+        assertEquals(listOf("google:1", "google:2"), st.groups.single().memberIds)
+        assertNull(st.groups.single().expiresAt)
     }
 }

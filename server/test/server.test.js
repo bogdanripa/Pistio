@@ -1,0 +1,123 @@
+// Runs against a real Postgres: TEST_DATABASE_URL=postgres://... npm test
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import pg from 'pg';
+import { createApp, migrate } from '../server.js';
+
+const url = process.env.TEST_DATABASE_URL;
+let pool, server, base;
+const revoked = [];
+const apple = { refreshToken: async (code) => `rt-${code}`, revoke: async (t) => { revoked.push(t); } };
+
+// Fake Google: the "ID token" is "<sub>|<name>".
+const verify = async (t, provider) => {
+  const [sub, name] = t.split('|');
+  if (provider === 'apple') return { id: `apple:${sub}`, name: 'Skier' };
+  if (!sub || !name) { const e = new Error('bad'); e.status = 401; throw Object.assign(e, { code: 'bad_id_token' }); }
+  return { id: `google:${sub}`, name };
+};
+
+before(async () => {
+  pool = new pg.Pool({ connectionString: url });
+  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await migrate(pool);
+  server = http.createServer(createApp({ pool, verify, apple }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(async () => { server.close(); await pool.end(); });
+
+async function call(method, path, token, body) {
+  const r = await fetch(base + path, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: r.status, body: await r.json() };
+}
+const signIn = async (sub, name) => (await call('POST', '/api/session', null, { idToken: `${sub}|${name}` })).body.token;
+const later = Date.now() / 1000 + 7 * 86400;
+
+test('health and app links are open', async () => {
+  assert.equal((await call('GET', '/api/health')).status, 200);
+  const aasa = await call('GET', '/.well-known/apple-app-site-association');
+  assert.deepEqual(aasa.body.applinks.details[0].appIDs, ['Y6SUP9Q5H2.app.pistio.ios']);
+  assert.equal((await call('GET', '/api/social')).status, 401);
+});
+
+test('an opened invite makes friends on both sides and shares location', async () => {
+  const bogdan = await signIn('1', 'Bogdan');
+  const ana = await signIn('2', 'Ana');
+  assert.equal((await call('POST', '/api/invites', bogdan, { id: 'inv-1', expiresAt: later })).status, 200);
+
+  assert.equal((await call('POST', '/api/invites/inv-1/accept', bogdan)).body.error, 'own_invite');
+  assert.equal((await call('POST', '/api/invites/nope/accept', ana)).status, 404);
+
+  const acc = await call('POST', '/api/invites/inv-1/accept', ana);
+  assert.equal(acc.status, 200);
+  assert.equal(acc.body.joined, true);
+  assert.equal(acc.body.friend.name, 'Bogdan');
+  assert.deepEqual(acc.body.friends.map((f) => f.id), ['google:1']);
+  assert.equal((await call('POST', '/api/invites/inv-1/accept', ana)).body.joined, false);
+
+  // The inviter learns about it.
+  assert.deepEqual((await call('GET', '/api/social', bogdan)).body.friends.map((f) => f.name), ['Ana']);
+
+  // Locations go to friends only.
+  const carol = await signIn('3', 'Carol');
+  await call('PUT', '/api/location', bogdan, { lat: 46.2, lon: 10.8, activity: 'SKIING', way: 'Red 53', battery: 80 });
+  const seen = (await call('GET', '/api/locations', ana)).body.friends;
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].way, 'Red 53');
+  assert.equal((await call('GET', '/api/locations', carol)).body.friends.length, 0);
+
+  await call('PUT', '/api/location', bogdan, { paused: true });
+  assert.equal((await call('GET', '/api/locations', ana)).body.friends[0].paused, true);
+  assert.equal((await call('GET', '/api/locations', ana)).body.friends[0].lat, undefined);
+
+  // Unfriend removes both sides.
+  await call('DELETE', '/api/friends/google:1', ana);
+  assert.equal((await call('GET', '/api/social', bogdan)).body.friends.length, 0);
+});
+
+test('group invites put everyone in the group and befriend the whole crew', async () => {
+  const a = await signIn('10', 'A'), b = await signIn('11', 'B'), c = await signIn('12', 'C');
+  await call('POST', '/api/invites', a, { id: 'g-inv', groupId: 'grp', groupName: 'Poiana', expiresAt: later });
+  await call('POST', '/api/invites/g-inv/accept', b);
+  const r = await call('POST', '/api/invites/g-inv/accept', c);
+  assert.deepEqual(r.body.group.memberIds.sort(), ['google:10', 'google:11', 'google:12']);
+  assert.deepEqual((await call('GET', '/api/social', b)).body.friends.map((f) => f.name).sort(), ['A', 'C']);
+  // Someone else can't hijack the group or the invite id.
+  const d = await signIn('13', 'D');
+  assert.equal((await call('POST', '/api/invites', d, { id: 'g-inv', expiresAt: later })).status, 409);
+  assert.equal((await call('POST', '/api/invites', d, { id: 'x', groupId: 'grp', expiresAt: later })).status, 403);
+});
+
+test('expired invites and account deletion', async () => {
+  const a = await signIn('20', 'A'), b = await signIn('21', 'B');
+  await call('POST', '/api/invites', a, { id: 'old', expiresAt: Date.now() / 1000 - 1 });
+  assert.equal((await call('POST', '/api/invites/old/accept', b)).status, 410);
+  await call('POST', '/api/invites', a, { id: 'new', expiresAt: later });
+  await call('POST', '/api/invites/new/accept', b);
+  await call('DELETE', '/api/me', a);
+  assert.equal((await call('GET', '/api/social', a)).status, 401);
+  assert.equal((await call('GET', '/api/social', b)).body.friends.length, 0);
+});
+
+test('Sign in with Apple uses the name the app sends', async () => {
+  const r = await call('POST', '/api/session', null, { idToken: 'a1|x', provider: 'apple', name: 'Ioana' });
+  assert.equal(r.body.user.id, 'apple:a1');
+  assert.equal(r.body.user.name, 'Ioana');
+});
+
+test('/api/auth/apple: name from the first sign-in, kept later; deletion revokes Apple access', async () => {
+  const first = await call('POST', '/api/auth/apple', null, { identityToken: 'a2|x', authorizationCode: 'c1', fullName: 'Mihai Pop' });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.user.id, 'apple:a2');
+  assert.equal(first.body.user.name, 'Mihai');
+  const again = await call('POST', '/api/auth/apple', null, { identityToken: 'a2|x' });
+  assert.equal(again.body.user.name, 'Mihai');
+  await call('DELETE', '/api/me', again.body.token);
+  assert.deepEqual(revoked, ['rt-c1']);
+});

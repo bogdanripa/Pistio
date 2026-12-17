@@ -116,14 +116,28 @@ data class SocialGraph(
         copy(friends = friends.filter { it.id != id }, groups = groups.map { g -> g.copy(memberIds = g.memberIds - id) })
 
     fun leaveGroup(id: String): SocialGraph = copy(groups = groups.filter { it.id != id })
+
+    /**
+     * Folds in what the friends server knows. The server is the truth for friends (an invite
+     * accepted on another phone shows up here; someone who unfriended me goes away). Its groups
+     * replace my copies with the same id; groups that only exist on this phone stay.
+     */
+    fun withServer(serverFriends: List<Friend>, serverGroups: List<SkiGroup>): SocialGraph {
+        val ids = serverGroups.map { it.id }.toSet()
+        return copy(friends = serverFriends, groups = groups.filter { it.id !in ids } + serverGroups)
+    }
 }
 
 object Invites {
     /** A week: long enough to plan a trip. Life360's invite codes last 72 hours. */
     const val VALID_FOR = 7 * 24 * 3600.0
 
-    /** Web host that opens the app (needs assetlinks.json / apple-app-site-association) or the store. */
-    const val WEB = "https://pistio.app/i/"
+    /**
+     * Web host that opens the app (it serves assetlinks.json and apple-app-site-association) or,
+     * without the app, a landing page with the store links. Must match the Android intent filter
+     * and the iOS associated domain.
+     */
+    const val WEB = "https://pistio-coolify.bogdanripa.com/i/"
     const val SCHEME = "pistio://invite/"
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -140,6 +154,8 @@ object Invites {
             s.startsWith(WEB) -> s.removePrefix(WEB)
             s.startsWith(SCHEME) -> s.removePrefix(SCHEME)
             s.contains("/i/") -> s.substringAfter("/i/")
+            // The landing page the web link redirects to, if that's what got copied.
+            s.contains("invite.html?d=") -> s.substringAfter("invite.html?d=")
             else -> s
         }.substringBefore('?').substringBefore('#').trimEnd('/')
         return runCatching {
@@ -157,6 +173,21 @@ object Invites {
         } else {
             (if (g != null) "${invite.fromName} invited you to \"$g\" on Pistio." else "${invite.fromName} invited you to ski together on Pistio.") +
                 " Open the link and you're friends straight away: see each other on the map and regroup easily.\n$link"
+        }
+    }
+
+    /**
+     * The invite opened on this phone but the server couldn't connect us (the link is from an older
+     * app, expired, or the server is unreachable): what to tell the person instead.
+     */
+    fun notConnected(invite: Invite, error: String, lang: Lang): String {
+        val ro = lang == Lang.RO
+        val name = invite.fromName
+        return when (error) {
+            "expired" -> if (ro) "Invitația a expirat. Cere o invitație nouă de la $name." else "This invite has expired. Ask $name for a new one."
+            "unknown_invite" -> if (ro) "Invitația nu a putut fi confirmată. Roagă-l pe $name să actualizeze Pistio și să-ți trimită un link nou."
+                else "Couldn't confirm this invite. Ask $name to update Pistio and send you a new link."
+            else -> if (ro) "Nu am putut ajunge la server. Deschide linkul din nou când ai semnal." else "Couldn't reach Pistio. Open the link again when you have signal."
         }
     }
 
