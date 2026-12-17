@@ -280,9 +280,17 @@ rate-limited the build machine. Either works; reorder if you prefer.
 
 ## Things to verify early
 
-- **SKIZ format.** It is undocumented. The reader expects a ZIP with `Nodes.csv`
-  (`timestamp, lon, lat, alt, course, speed, hAcc, vAcc`) and handles header rows, millisecond
-  timestamps and swapped coordinates, with a GPX fallback. Test it against real exports, including older ones.
+- **SKIZ format.** Checked against real Ski Tracks 3 exports (2024 and 2026, Madonna di Campiglio). `Nodes.csv` has
+  no header and reads `timestamp, latitude, longitude, altitude, course, speed, hAcc, vAcc`. The reader still accepts
+  header rows, millisecond timestamps and a GPX fallback. Against those days:
+  - Vertical descent matches Ski Tracks within 1–2%.
+  - Lift rides on the map (`DayOnMap`) come out at 18/20/17 against Ski Tracks' 17/20/18. Gondolas that run level
+    mid-way (Fortini, Grostè, Pradalago) used to count as two or three rides.
+  - Modelled lift ride times are mostly within 15%. Queues were 0–2 minutes, with one of 7½.
+  - From a lift top to the next lift bottom, real descents took 1.3× the intermediate estimate (stops and waiting
+    for each other included). A personal pace factor learned from the logbook is the next step.
+  - `TrackReplayTest` replays your own days against a map. Tracks are personal, so they are never committed:
+    `PISTIO_TRACKS=dir PISTIO_OSM_JSON=… PISTIO_RESORT_ID=… ./gradlew :shared:jvmTest --tests '*TrackReplayTest*' -i`
 - **Map data licence.** OSM data is ODbL: keep the attribution (shown in both apps) and respect share-alike
   if the derived map database is redistributed. Use an own Overpass/tile service in production;
   the public instances have usage limits. The relief tiles come from OpenTopoMap (CC-BY-SA, credited on the map).

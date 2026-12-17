@@ -54,9 +54,10 @@ object GpxParser {
 
 /**
  * Reads Ski Tracks `.skiz` files: a ZIP whose `Nodes.csv` holds one fix per line.
- * The layout used below is the commonly observed one, **not** a published spec:
+ * There is no published spec. The layout below is what Ski Tracks 3 writes (checked against real
+ * exports from 2024 and 2026, which have no header row):
  *
- *     timestamp, longitude, latitude, altitude, course, speed, hAccuracy, vAccuracy
+ *     timestamp, latitude, longitude, altitude, course, speed, hAccuracy, vAccuracy
  *
  * with Unix-second timestamps. The reader is defensive (header rows, millisecond timestamps,
  * swapped coordinates, embedded GPX). Validate it against real backups.
@@ -76,7 +77,7 @@ object SkizParser {
         throw ImportException("File contains no timestamped GPS points")
     }
 
-    private data class Layout(val time: Int = 0, val lon: Int = 1, val lat: Int = 2, val alt: Int = 3,
+    private data class Layout(val time: Int = 0, val lat: Int = 1, val lon: Int = 2, val alt: Int = 3,
                               val speed: Int = 5, val hAcc: Int = 6)
 
     private fun layoutFor(header: List<String>): Layout? {
@@ -85,8 +86,8 @@ object SkizParser {
         val t = idx("time", "timestamp", "date") ?: return null
         val lat = idx("lat", "latitude") ?: return null
         val lon = idx("lon", "lng", "longitude") ?: return null
-        return Layout(t, lon, lat, idx("alt", "altitude", "elevation") ?: -1, idx("speed") ?: -1,
-            idx("hacc", "horizontalaccuracy", "haccuracy") ?: -1)
+        return Layout(time = t, lat = lat, lon = lon, alt = idx("alt", "altitude", "elevation") ?: -1, speed = idx("speed") ?: -1,
+            hAcc = idx("hacc", "horizontalaccuracy", "haccuracy") ?: -1)
     }
 
     fun parseNodesCsv(text: String): List<TrackPoint> {

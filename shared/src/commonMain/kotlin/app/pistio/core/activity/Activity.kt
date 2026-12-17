@@ -35,6 +35,9 @@ class ActivitySegmenter(val config: Config = Config()) {
         val minLiftDuration: Double = 90.0,
         val smoothingWindow: Double = 20.0,
         val maxGap: Double = 300.0,
+        /** Longest level/dipping stretch inside one cabin ride (seconds), and how far it may drop (metres). */
+        val maxCabinFlat: Double = 600.0,
+        val maxCabinDip: Double = 30.0,
     )
 
     fun segment(points: List<TrackPoint>): List<ActivitySegment> {
@@ -82,7 +85,39 @@ class ActivitySegmenter(val config: Config = Config()) {
             }
             segs = merge(segs).toMutableList()
         }
+
+        // Gondolas often run level or dip slightly mid-way (Fortini, Grostè, Pradalago in Campiglio). A short,
+        // straight, steady stretch without real descent between two lift parts is the same ride.
+        var k = 1
+        while (k < segs.size - 1) {
+            val s = segs[k]
+            if (s.kind == ActivityKind.SKIING && segs[k - 1].kind == ActivityKind.LIFT &&
+                segs[k + 1].kind == ActivityKind.LIFT && looksLikeCabin(points, alt, s)
+            ) {
+                segs[k] = s.copy(kind = ActivityKind.LIFT)
+                segs = merge(segs).toMutableList()
+                k = maxOf(1, k - 1)
+            } else k++
+        }
         return segs
+    }
+
+    private fun looksLikeCabin(p: List<TrackPoint>, alt: DoubleArray, s: ActivitySegment): Boolean {
+        if (s.duration <= 0 || s.duration > config.maxCabinFlat) return false
+        if (alt[s.endIndex] - alt[s.startIndex] < -config.maxCabinDip) return false
+        var path = 0.0
+        for (i in s.startIndex + 1..s.endIndex) path += p[i - 1].coordinate.distanceTo(p[i].coordinate)
+        if (path / s.duration < 2.5) return false
+        val straight = p[s.startIndex].coordinate.distanceTo(p[s.endIndex].coordinate)
+        if (path <= 0 || straight / path < 0.9) return false
+        // Longer level stretches (Grostè runs level for over 5 minutes) only at a cabin's steady speed.
+        if (s.duration > config.maxCabinFlat / 2) {
+            val v = speeds(p).copyOfRange(s.startIndex, s.endIndex + 1)
+            val mean = v.average()
+            val sd = kotlin.math.sqrt(v.sumOf { (it - mean) * (it - mean) } / v.size)
+            if (mean <= 0 || sd / mean > 0.25) return false
+        }
+        return true
     }
 
     fun smoothedAltitudes(p: List<TrackPoint>): DoubleArray {
