@@ -2,6 +2,11 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.Bolt
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,6 +102,12 @@ import app.pistio.core.routing.RouteProgress
 @Composable
 internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Unit, onClose: () -> Unit) {
     val settings by vm.settings.state.collectAsStateWithLifecycle()
+    // The clock keeps moving, so "arrive 14:32" slides later while you stand still.
+    val tick by androidx.compose.runtime.produceState(app.pistio.core.Time.now()) {
+        while (true) { kotlinx.coroutines.delay(30_000); value = app.pistio.core.Time.now() }
+    }
+    val sp = vm.container.speech()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (route.awaitingStart) Icons.Filled.Map else route.next?.turn.icon, null, tint = Brand.Blue, modifier = Modifier.size(36.dp))
@@ -106,7 +117,11 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                 when {
                     route.awaitingStart -> {
                         Text(route.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${Format.duration(route.route.duration)} · ${Format.distance(route.route.distance)}", style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.runtime.key(tick) {
+                            Text(vm.navigator.arrivalLine(route.route.duration), style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold, color = Brand.Blue)
+                        }
+                        Text(app.pistio.core.routing.RouteAdvice.detailLine(route.route, sp), style = MaterialTheme.typography.bodySmall)
                     }
                     route.previewArea != null -> {
                         Text(route.title, style = MaterialTheme.typography.titleMedium)
@@ -126,8 +141,10 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
                         Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Go")
                     }
-                } else Text("${route.title} · ${Format.duration(route.remainingSeconds)}",
-                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else androidx.compose.runtime.key(tick) {
+                    Text("${route.title} · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             IconButton(onClick = { vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {
                 Icon(if (settings.voiceGuidance) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
@@ -135,6 +152,21 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             }
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "End route") }
         }
+    }
+    // A clearly faster way showed up (busy lift, another turn taken): one tap to take it, never switched by itself.
+    route.fasterLine?.let { line ->
+        Row(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Bolt, null, tint = Brand.Teal, modifier = Modifier.size(26.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(line, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Button(onClick = { vm.navigator.takeFaster() },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Night)) {
+                Text(sp.t("Take it", "Da"), fontWeight = FontWeight.Bold)
+            }
+            IconButton(onClick = { vm.navigator.dismissFaster() }) { Icon(Icons.Filled.Close, sp.t("Not now", "Nu acum"), tint = Color.White) }
+        }
+    }
     }
 }
 
@@ -252,7 +284,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle("Privacy")
         ToggleRow("Share my live location with friends", s.shareLiveLocation) { v -> vm.settings.update { it.copy(shareLiveLocation = v) } }
         ToggleRow("Help improve the map with my tracks", s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
-        Text("Both are on by default. Your live location goes only to your Pistio friends (or just your crew on a trip), and only while you're recording a ski day. Map tracks are anonymous: runs and lifts without your name. Turn either off here any time.", style = MaterialTheme.typography.bodySmall)
+        Text("While you ski, friends at the same ski area as you see where you are. Map tracks are anonymous.", style = MaterialTheme.typography.bodySmall)
         SectionTitle("Pilot")
         ToggleRow("Moderator mode", s.moderatorMode) { v -> vm.settings.update { it.copy(moderatorMode = v) } }
         SectionTitle("Account")

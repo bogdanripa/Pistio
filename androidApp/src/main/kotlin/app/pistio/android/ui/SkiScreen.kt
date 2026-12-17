@@ -2,6 +2,9 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
+
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,6 +56,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.DownhillSkiing
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
@@ -353,7 +358,13 @@ fun SkiScreen(vm: AppViewModel) {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp).navigationBarsPadding()) {
                 Text(r.title, style = MaterialTheme.typography.titleLarge)
                 // The itinerary at a glance: how long, how far, and what it respects.
-                Text("${Format.duration(r.route.duration)} · ${Format.distance(r.route.distance)}",
+                // ETA before Go: "≈ 18 min · arrive 14:32", then "3.2 km · 2 lifts".
+                val tick by produceState(Time.now()) { while (true) { kotlinx.coroutines.delay(30_000); value = Time.now() } }
+                key(tick) {
+                    Text(vm.navigator.arrivalLine(if (r.awaitingStart) r.route.duration else r.remainingSeconds),
+                        fontFamily = PistioType.Display, fontSize = 28.sp, color = Brand.Blue)
+                }
+                Text(app.pistio.core.routing.RouteAdvice.detailLine(r.route, sp),
                     style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
                 val prefs = vm.settings.current.routePrefs.summary(sp)
                 if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
@@ -481,6 +492,31 @@ private fun StartPanel(vm: AppViewModel, sp: Speech, resortName: String?) {
 }
 
 /** Live day: what I'm doing, a big clock, poster numbers, and a deliberate Finish. */
+/** A live number with a smaller unit beside it; three equal columns. */
+@Composable
+private fun LiveStat(value: String, unit: String, label: String, modifier: Modifier, color: Color = Color.White) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, fontFamily = PistioType.Display, fontSize = 30.sp, color = color, maxLines = 1)
+            if (unit.isNotEmpty()) Text(" $unit", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                color = color.copy(alpha = 0.75f), modifier = Modifier.padding(bottom = 5.dp), maxLines = 1)
+        }
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
+            color = Color.White.copy(alpha = 0.6f), maxLines = 1)
+    }
+}
+
+/** Recording: a red dot that breathes. */
+@Composable
+private fun PulsingDot() {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "rec")
+    val k by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1400)), label = "pulse")
+    Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(10.dp).graphicsLayer { scaleX = 1 + 1.2f * k; scaleY = scaleX; alpha = 1 - k }.background(Brand.Signal.copy(alpha = 0.5f), CircleShape))
+        Box(Modifier.size(10.dp).background(Brand.Signal, CircleShape))
+    }
+}
+
 /** Live day, as a drawer: peek (what I'm doing, the clock, three numbers), half (all numbers, Finish), full (today's runs). */
 @Composable
 private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
@@ -512,35 +548,43 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
             contentAlignment = Alignment.Center) {
             Box(Modifier.size(44.dp, 5.dp).background(Color.White.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
         }
+        // One status line: pulsing dot, "Recording · Skiing" / "· On Chairlift 56" / "· Paused"; altitude on the right.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(9.dp).background(Brand.Signal, CircleShape))
-                    Spacer(Modifier.width(6.dp))
-                    Text(s.activity.label.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
-                }
-                val here = s.lastPoint?.let { p -> mapState?.first?.nearestWay(p.coordinate) }
-                Text(here?.let { sp.shortName(it) } ?: sp.t("Recording", "Se înregistrează"), style = MaterialTheme.typography.titleMedium,
-                    color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(s.startedAt?.let { Format.clock(now - it) } ?: "0:00",
-                    style = if (stop == 0) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displaySmall, color = Color.White)
-                s.startedAt?.let { Text(sp.t("SINCE ", "DIN ") + Format.time(it), style = MaterialTheme.typography.labelSmall, color = label, letterSpacing = 0.8.sp) }
+            PulsingDot()
+            Spacer(Modifier.width(8.dp))
+            Text(app.pistio.core.activity.LiveStatus.line(s.activity, mapState?.first, s.lastPoint?.coordinate, sp),
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            app.pistio.core.activity.LiveStatus.altitude(s.lastPoint?.altitude)?.let {
+                Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Brand.Teal)
             }
         }
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(s.startedAt?.let { Format.clock(now - it) } ?: "0:00",
+                style = if (stop == 0) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displaySmall, color = Color.White)
+            Spacer(Modifier.width(10.dp))
+            s.startedAt?.let { Text(sp.t("SINCE ", "DIN ") + Format.time(it), style = MaterialTheme.typography.labelSmall, color = label,
+                letterSpacing = 0.8.sp, modifier = Modifier.padding(bottom = 6.dp)) }
+        }
         Spacer(Modifier.height(10.dp))
-        Row {
-            BigStat("${st.runs}", sp.t("Runs", "Coborâri"), Modifier.weight(1f), Color.White, label)
-            BigStat(Format.speed(st.topSpeed), sp.t("Top speed", "Viteză max"), Modifier.weight(1f), Brand.Teal, label)
-            BigStat(Format.distance(st.downhillDistance), sp.t("Skied", "Schiat"), Modifier.weight(1f), Color.White, label)
+        if (st.runs == 0) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                Icon(Icons.Filled.DownhillSkiing, null, tint = Brand.Teal)
+                Spacer(Modifier.width(10.dp))
+                Text(sp.t("Your stats show up after your first run.", "Statisticile apar după prima coborâre."),
+                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f))
+            }
+        } else Row {
+            LiveStat("${st.runs}", "", sp.t("Runs", "Coborâri"), Modifier.weight(1f))
+            LiveStat(Format.speedNumber(st.topSpeed), "km/h", sp.t("Top speed", "Viteză max"), Modifier.weight(1f), Brand.Teal)
+            LiveStat(Format.distanceNumber(st.downhillDistance), Format.distanceUnit(st.downhillDistance), sp.t("Skied", "Schiat"), Modifier.weight(1f))
         }
         if (stop >= 1) {
             Spacer(Modifier.height(10.dp))
-            Row {
-                BigStat(Format.speed(st.averageSpeed), sp.t("Avg speed", "Viteză medie"), Modifier.weight(1f), Color.White, label)
-                BigStat(Format.distance(st.verticalDescent), sp.t("Vertical", "Diferență"), Modifier.weight(1f), Color.White, label)
-                BigStat("${st.liftRides}", sp.t("Lifts", "Instalații"), Modifier.weight(1f), Color.White, label)
+            if (st.runs > 0) Row {
+                LiveStat(Format.speedNumber(st.averageSpeed), "km/h", sp.t("Avg speed", "Viteză medie"), Modifier.weight(1f))
+                LiveStat(Format.distanceNumber(st.verticalDescent), Format.distanceUnit(st.verticalDescent), sp.t("Vertical", "Diferență"), Modifier.weight(1f))
+                LiveStat("${st.liftRides}", "", sp.t("Lifts", "Instalații"), Modifier.weight(1f))
             }
             val queue by vm.container.lastQueue.collectAsStateWithLifecycle()
             queue?.let { q ->

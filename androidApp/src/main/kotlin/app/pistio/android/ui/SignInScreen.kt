@@ -1,5 +1,8 @@
 package app.pistio.android.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.nativeCanvas
+
 import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -38,8 +41,73 @@ import app.pistio.android.AppViewModel
 import app.pistio.android.BuildConfig
 import app.pistio.android.R
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
 
-/** Pistio only offers Sign in with Google. */
+/** The website's night sky: navy gradient, a scatter of stars, two faint ridges. */
+@Composable
+fun NightSky(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.fillMaxSize()) {
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Brand.Night, Brand.Navy, Color(0xFF0A2F9E))))
+        val rnd = java.util.Random(7)
+        repeat(70) {
+            val x = rnd.nextFloat() * size.width
+            val y = rnd.nextFloat() * size.height * 0.6f
+            drawCircle(Color.White.copy(alpha = 0.25f + rnd.nextFloat() * 0.55f), radius = (0.5f + rnd.nextFloat() * 1.3f) * density, center = androidx.compose.ui.geometry.Offset(x, y))
+        }
+        listOf(0.62f to listOf(0.18f to -0.10f, 0.34f to -0.02f, 0.55f to -0.16f, 0.78f to -0.05f, 1f to -0.11f),
+            0.74f to listOf(0.12f to -0.04f, 0.40f to -0.12f, 0.63f to -0.03f, 0.86f to -0.10f, 1f to -0.02f)).forEachIndexed { i, (base, peaks) ->
+            val p = androidx.compose.ui.graphics.Path()
+            p.moveTo(0f, size.height * base)
+            peaks.forEach { (px, dy) -> p.lineTo(size.width * px, size.height * (base + dy)) }
+            p.lineTo(size.width, size.height); p.lineTo(0f, size.height); p.close()
+            drawPath(p, Color.White.copy(alpha = if (i == 0) 0.035f else 0.05f))
+        }
+    }
+}
+
+/** "Powered by" + La Monitori's logo on a white tile (their colours, readable on navy). */
+@Composable
+fun PoweredByLaMonitori(dark: Boolean = true, modifier: Modifier = Modifier) {
+    Row(modifier.semantics(mergeDescendants = true) { contentDescription = "Powered by La Monitori" },
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("POWERED BY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp,
+            color = if (dark) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.background(Color.White, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
+            Image(painterResource(R.drawable.lamonitori), contentDescription = null, Modifier.height(30.dp))
+        }
+    }
+}
+
+/** Cold-start splash (about 1.2 s): logo, tagline, "powered by La Monitori". */
+@Composable
+fun SplashScreen() {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val a by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(500), label = "splash")
+    Box(Modifier.fillMaxSize()) {
+        NightSky()
+        Column(Modifier.fillMaxSize().padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.weight(1f))
+            Image(painterResource(R.drawable.pistio_logo), "Pistio", Modifier.height(60.dp).graphicsLayer { alpha = a; scaleX = 0.85f + 0.15f * a; scaleY = scaleX },
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
+            Spacer(Modifier.height(18.dp))
+            Text("YOUR CREW. YOUR RUNS.", fontFamily = PistioType.Display, fontSize = 22.sp,
+                style = androidx.compose.ui.text.TextStyle(brush = Brand.glow), modifier = Modifier.graphicsLayer { alpha = a }.obliqueLikeTheSite())
+            Spacer(Modifier.weight(1f))
+            PoweredByLaMonitori(modifier = Modifier.graphicsLayer { alpha = a; translationY = (1 - a) * 30f })
+        }
+    }
+}
+
+/** Sign in with Google, on the website's night sky with its poster headline. */
 @Composable
 fun SignInScreen(vm: AppViewModel) {
     val context = LocalContext.current
@@ -47,19 +115,31 @@ fun SignInScreen(vm: AppViewModel) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(64.dp))
-            Text("Your crew, your runs, the whole mountain.", style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
-            Spacer(Modifier.height(24.dp))
-            Text("Sign in to meet your friends on the mountain and help improve the map.",
-                textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
+    Box(Modifier.fillMaxSize()) {
+        NightSky()
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 28.dp, vertical = 16.dp)) {
+            Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(40.dp),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
+            Spacer(Modifier.weight(1f))
+            Text("SKI & SNOWBOARD COMPANION", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp, color = Brand.Teal)
+            Spacer(Modifier.height(30.dp))
+            val big = androidx.compose.ui.text.TextStyle(fontFamily = PistioType.Display, fontSize = 60.sp, lineHeight = 62.sp)
+            Column(Modifier.obliqueLikeTheSite()) {
+                Text("YOUR CREW.", style = big, color = Color.White, maxLines = 1)
+                Text("YOUR RUNS.", style = big.copy(brush = Brand.glow), maxLines = 1)
+                Text("THE WHOLE", style = big, color = Color.White, maxLines = 1)
+                Text("MOUNTAIN.", style = big, color = Color.White, maxLines = 1)
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("Record your day, get voice directions to any slope, and always know where your friends are.",
+                style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f))
+            Spacer(Modifier.weight(1f))
             if (busy) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = Color.White)
             } else {
                 // Google's guidelines: white button, Google "G", "Sign in with Google".
-                OutlinedButton(
+                androidx.compose.material3.Button(
                     onClick = {
                         error = null
                         busy = true
@@ -70,22 +150,24 @@ fun SignInScreen(vm: AppViewModel) {
                             busy = false
                         }
                     },
-                    border = BorderStroke(1.dp, Color(0xFF747775)),
-                    modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1F1F1F)),
+                    shape = RoundedCornerShape(26.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        GoogleG()
-                        Spacer(Modifier.width(10.dp))
-                        Text("Sign in with Google", color = Color(0xFF1F1F1F), fontWeight = FontWeight.Medium)
-                    }
+                    GoogleG()
+                    Spacer(Modifier.width(10.dp))
+                    Text("Sign in with Google", fontWeight = FontWeight.Medium, fontSize = 17.sp)
                 }
             }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
-            if (BuildConfig.DEBUG) TextButton(onClick = { vm.account.signInDeveloper() }) { Text("Developer sign-in (debug builds only)") }
-            if (BuildConfig.DEBUG && !vm.account.isConfigured) {
-                Text("Google sign-in isn't configured in this build. See docs/google-sign-in.md.",
-                    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            error?.let { Text(it, color = Color(0xFFFFB3A6), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
+            if (BuildConfig.DEBUG) TextButton(onClick = { vm.account.signInDeveloper() }, Modifier.align(Alignment.CenterHorizontally)) {
+                Text("Developer sign-in (debug builds only)", color = Color.White.copy(alpha = 0.7f))
             }
+            Text("While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.",
+                style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+            PoweredByLaMonitori(modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 18.dp))
         }
     }
 }
@@ -106,4 +188,10 @@ private fun GoogleG() {
         drawRect(Color(0xFF4285F4), androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2 - stroke / 2),
             androidx.compose.ui.geometry.Size(size.width / 2, stroke))
     }
+}
+
+/** The website's headline slant (`transform: skewY(-4deg)`, origin left): the line climbs to the right. */
+fun Modifier.obliqueLikeTheSite(): Modifier = this.drawWithContent {
+    val c = drawContext.canvas.nativeCanvas
+    c.save(); c.skew(0f, kotlin.math.tan(Math.toRadians(-4.0)).toFloat()); drawContent(); c.restore()
 }

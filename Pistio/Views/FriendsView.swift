@@ -131,8 +131,8 @@ struct FriendsView: View {
                     @Bindable var settings = model.settings
                     Toggle(sp.t(en: "Share my live location", ro: "Partajează locația mea"), isOn: $settings.shareLiveLocation)
                 } footer: {
-                    Text(sp.t(en: "Friends see your position only while this is on. Turn it off anytime: they'll see “location paused”, not a worrying silence.",
-                              ro: "Prietenii îți văd poziția doar cât timp e pornit. O poți opri oricând: vor vedea „locație pe pauză”, nu o tăcere îngrijorătoare."))
+                    Text(sp.t(en: "While you ski, friends at the same ski area as you see where you are. Off anytime: they'll see “location paused”.",
+                              ro: "Cât schiezi, prietenii din aceeași zonă de schi văd unde ești. Oprește oricând: vor vedea „locație pe pauză”."))
                 }
             }
             .refreshable { await model.refreshFriends() }

@@ -24,7 +24,9 @@ struct PistioApp: App {
                 if splash {
                     SplashView().transition(.opacity)
                         .task {
-                            try? await Task.sleep(for: .seconds(1.2))
+                            // `-splashSeconds 6` (launch argument) holds it longer, for screenshots.
+                            let hold = UserDefaults.standard.double(forKey: "splashSeconds")
+                            try? await Task.sleep(for: .seconds(hold > 0 ? hold : 1.2))
                             withAnimation(.easeOut(duration: 0.35)) { splash = false }
                         }
                 }

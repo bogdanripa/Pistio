@@ -196,6 +196,9 @@ object Format {
     private val zone get() = ZoneId.systemDefault()
     fun day(epoch: Double): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         .format(Instant.ofEpochMilli((epoch * 1000).toLong()).atZone(zone))
+    fun speedNumber(mps: Double): String = "%.0f".format(mps * 3.6)
+    fun distanceNumber(m: Double): String = if (m >= 1000) "%.1f".format(m / 1000) else "${m.roundToInt()}"
+    fun distanceUnit(m: Double): String = if (m >= 1000) "km" else "m"
     fun time(epoch: Double): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
         .format(Instant.ofEpochMilli((epoch * 1000).toLong()).atZone(zone))
 }

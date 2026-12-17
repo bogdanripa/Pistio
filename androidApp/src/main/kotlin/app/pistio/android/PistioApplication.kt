@@ -87,6 +87,7 @@ class AppContainer(app: Application) {
         currentWay = { navigator.currentWay()?.displayName },
         battery = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)
             ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
+        currentArea = { mapState.value?.first?.id },
     )
     val presence = PresenceManager(app)
     val autoResort = AutoResort(resorts, scope, app.filesDir)

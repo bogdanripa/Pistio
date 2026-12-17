@@ -294,11 +294,10 @@ struct SkiView: View {
                 if let route = model.navigator.route {
                     Section {
                         // The itinerary at a glance: how long, how far, and what it respects.
-                        HStack(spacing: 16) {
-                            Label(Format.duration(route.duration), systemImage: "clock")
-                            Label(Format.distance(route.distance), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.navigator.arrivalLine).font(.display(28)).foregroundStyle(Color.brandNavy)
+                            Text(RouteAdvice.shared.detailLine(route: route, sp: model.speech)).font(.body(15, .bold)).foregroundStyle(.secondary)
                         }
-                        .font(.headline).foregroundStyle(Color.brandInk)
                         let prefs = model.settings.routePrefs.summary(s: model.speech)
                         if !prefs.isEmpty {
                             Label(prefs, systemImage: "slider.horizontal.3").font(.subheadline)

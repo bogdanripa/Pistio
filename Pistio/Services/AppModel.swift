@@ -96,6 +96,7 @@ final class AppModel {
         social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
         friends.sharing = { [weak self] in self?.settings.shareLiveLocation ?? false }
         friends.recording = { [weak self] in self?.recorder.isRecording ?? false }
+        friends.currentArea = { [weak self] in self?.map?.id }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
             return self.map?.nearestWay(to: p.coordinate, maxDistance: 40)?.displayName

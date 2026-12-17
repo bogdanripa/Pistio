@@ -2,6 +2,20 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,79 +76,115 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     var picking by remember { mutableStateOf(false) }
     var thanks by remember { mutableStateOf<String?>(null) }
     val map = mapState?.first
+    val sp = vm.container.speech()
+    val ink = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     fun submit(kind: ContributionKind, way: MapWay?, value: String) {
         vm.submit(kind, way, value)
-        thanks = "Thanks! Others nearby will be asked to confirm."
+        thanks = sp.t("Thanks! Others nearby will be asked to confirm.", "Mulțumim! Alți schiori din zonă vor confirma.")
     }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Improve the map") }, navigationIcon = { onBack?.let { b -> androidx.compose.material3.IconButton(onClick = b) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back") } } })
-        if (map == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Opens when you're at a ski area.") }
-            return
+    Column(Modifier.fillMaxSize().background(Brand.Powder).systemBarsPadding().verticalScroll(rememberScrollState())
+        .padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Header: kicker, title, where you are, close.
+        val p = rec.lastPoint
+        val pinned = remember(map, p?.coordinate) { if (map != null && p != null) app.pistio.core.community.LiveReports.pin(map, p.coordinate) else null }
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(sp.t("Contribute", "Contribuie").uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                    color = Brand.Blue, letterSpacing = 1.5.sp)
+                Text(sp.t("What's it like here?", "Cum e aici?").uppercase(), style = MaterialTheme.typography.headlineMedium, color = ink)
+                if (map != null) NearLine(p != null, pinned, sp)
+            }
+            onBack?.let { b ->
+                androidx.compose.material3.IconButton(onClick = b, Modifier.background(Color.White, CircleShape)) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.t("Close", "Închide"), tint = ink)
+                }
+            }
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            thanks?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        if (map == null) {
+            Text(sp.t("Opens when you're at a ski area.", "Se deschide când ești într-o zonă de schi."), color = muted)
+            return@Column
+        }
+        thanks?.let { Text(it, color = Brand.Blue, fontWeight = FontWeight.SemiBold) }
 
-            // Prompt only when stationary next to an unnamed feature.
-            val p = rec.lastPoint
-            val unnamed = p?.takeIf { (it.speed ?: 0.0) < 1.5 }?.let { map.nearestWay(it.coordinate, 40.0) }?.takeIf { !it.isNamed }
-            unnamed?.let { way ->
-                var value by remember(way.id) { mutableStateOf("") }
-                Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(if (way.isLift) "What is this lift called?" else "Which slope is this?", style = MaterialTheme.typography.titleMedium)
-                        OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(),
-                            placeholder = { Text(if (way.isLift) "Lift name, e.g. Fortini" else "Slope number or name, e.g. 53") })
-                        Button(onClick = { submit(ContributionKind.NAME, way, value.trim()); value = "" }, enabled = value.isNotBlank()) { Text("Send") }
-                        Text("You're next to an unnamed ${way.kindLabel}. Only answer while stopped.", style = MaterialTheme.typography.bodySmall)
+        // Hero prompt: only when stopped next to something unnamed.
+        val unnamed = p?.takeIf { (it.speed ?: 0.0) < 1.5 }?.let { map.nearestWay(it.coordinate, 40.0) }?.takeIf { !it.isNamed }
+        unnamed?.let { way ->
+            var value by remember(way.id) { mutableStateOf("") }
+            Column(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(22.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(sp.t("You can help", "Poți ajuta").uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(if (way.isLift) sp.t("What is this lift called?", "Cum se numește instalația?") else sp.t("Which slope is this?", "Ce pârtie e asta?"),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    placeholder = { Text(if (way.isLift) sp.t("e.g. Fortini", "ex. Fortini") else sp.t("e.g. 53 or Canalone", "ex. 53 sau Canalone")) },
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White))
+                Button(onClick = { submit(ContributionKind.NAME, way, value.trim()); value = "" }, enabled = value.isNotBlank(),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Night)) {
+                    Text(sp.t("Send", "Trimite"), fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        ReportTiles(vm, sp)
+        NearbyReports(vm, sp, sp.t("Live on the mountain", "Live pe munte"))
+
+        val pending = vm.contributions.pending(map.id)
+        if (pending.isNotEmpty()) {
+            SectionTitle(sp.t("Needs a second look", "Mai trebuie verificat"))
+            pending.forEach { c ->
+                val way = c.wayId?.let { map.ways[it] }
+                Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${c.kind.label}: ${c.value.ifEmpty { sp.t("reported", "raportat") }}", style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold, color = ink)
+                            Text("${Format.time(c.createdAt)} · " + sp.t("${c.confirmations.size} confirmed", "${c.confirmations.size} confirmări"),
+                                style = MaterialTheme.typography.bodySmall, color = muted)
+                        }
+                        way?.let { WayBadge(it, sp) }
                     }
-                }
-            }
-
-            val here = p?.let { map.nearestWay(it.coordinate, 60.0) }
-            SectionTitle(here?.let { "Report on ${it.displayName}" } ?: "Report a condition here")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ContributionKind.quickReports.forEach { k ->
-                    OutlinedButton(onClick = { submit(k, here, if (k == ContributionKind.LONG_QUEUE) "15 min" else "") }, enabled = p != null) { Text(k.label) }
-                }
-            }
-            Text("Reports expire automatically. Official resort closures always take priority.", style = MaterialTheme.typography.bodySmall)
-
-            val pending = vm.contributions.pending(map.id)
-            if (pending.isNotEmpty()) {
-                SectionTitle("Needs confirmation")
-                pending.forEach { c ->
-                    Column(Modifier.padding(vertical = 6.dp)) {
-                        Text("${c.kind.label}: ${c.value.ifEmpty { "reported" }}", style = MaterialTheme.typography.titleSmall)
-                        Text("${c.wayId?.let { map.ways[it]?.displayName } ?: "Location"} · ${Format.time(c.createdAt)} · ${c.confirmations.size} confirmed",
-                            style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TextButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, enabled = vm.userId !in c.confirmations) { Text("Confirm") }
-                            TextButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, enabled = vm.userId !in c.disputes) { Text("Wrong") }
-                            if (settings.moderatorMode) {
-                                TextButton(onClick = { vm.contributions.moderate(c.id, true) }) { Text("Approve", color = Color(0xFF2E7D32)) }
-                                TextButton(onClick = { vm.contributions.moderate(c.id, false) }) { Text("Reject", color = Color(0xFFD32F2F)) }
-                            }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, enabled = vm.userId !in c.confirmations) {
+                            Text(sp.t("Right", "Corect"))
+                        }
+                        OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, enabled = vm.userId !in c.disputes) {
+                            Text(sp.t("Wrong", "Greșit"))
+                        }
+                        if (settings.moderatorMode) {
+                            TextButton(onClick = { vm.contributions.moderate(c.id, true) }) { Text("Approve", color = Color(0xFF2E7D32)) }
+                            TextButton(onClick = { vm.contributions.moderate(c.id, false) }) { Text("Reject", color = Color(0xFFD32F2F)) }
                         }
                     }
-                    HorizontalDivider()
                 }
             }
-            val active = vm.contributions.activeReports(map.id)
-            if (active.isNotEmpty()) {
-                SectionTitle("Active reports")
-                active.forEach { c -> Text("${c.kind.label} · ${c.wayId?.let { map.ways[it]?.displayName } ?: Format.time(c.createdAt)}") }
-            }
-
-            SectionTitle("Corrections")
-            OutlinedButton(onClick = { picking = true }) { Text("Correct a slope or lift") }
-            Text("Names, numbers and difficulty change the map after independent confirmations (or moderator review). " +
-                "New paths are never added to routing until validated. ${(map.namedCoverage * 100).toInt()}% of this area is named.",
-                style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.height(24.dp))
         }
+
+        // Secondary: fix the map itself.
+        Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { picking = true }.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(Brand.Blue.copy(alpha = 0.12f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Edit, null, tint = Brand.Blue)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(sp.t("Correct a slope or lift", "Corectează o pârtie sau instalație"), style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold, color = ink)
+                Text(sp.t("Name, number or colour", "Nume, număr sau culoare"), style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = muted)
+        }
+        Text(sp.t("Reports expire on their own; map fixes go live once others confirm.",
+            "Rapoartele expiră singure; corecturile apar după ce le confirmă alții."),
+            style = MaterialTheme.typography.bodySmall, color = muted)
+        Spacer(Modifier.height(24.dp))
     }
 
     if (picking) ModalBottomSheet(onDismissRequest = { picking = false }) {

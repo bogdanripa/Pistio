@@ -222,8 +222,8 @@ fun FriendsScreen(vm: AppViewModel) {
             }
             if (map != null) OutlinedButton(onClick = { pickWay = true }) { Text(sp.t("Add a name", "Adaugă un nume")) }
 
-            Text(sp.t("Friends see your position only while \"Share my live location\" is on (Settings). Turn it off anytime: they'll see \"location paused\", not a worrying silence.",
-                "Prietenii îți văd poziția doar cât timp „Partajează locația” e pornit (Setări). O poți opri oricând: vor vedea „locație pe pauză”, nu o tăcere îngrijorătoare."),
+            Text(sp.t("While you ski, friends at the same ski area as you see where you are. Off anytime: they'll see \"location paused\".",
+                "Cât schiezi, prietenii din aceeași zonă de schi văd unde ești. Oprește oricând: vor vedea „locație pe pauză”."),
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp))
             if (!settings.shareLiveLocation) Button(onClick = { vm.settings.update { it.copy(shareLiveLocation = true) } }) {
                 Text(sp.t("Share my live location", "Partajează locația mea"))

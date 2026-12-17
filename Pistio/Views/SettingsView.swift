@@ -59,7 +59,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Only your friends see you, and only while you're recording. Map tracks are anonymous.")
+                    Text("While you ski, friends at the same ski area as you see where you are. Map tracks are anonymous.")
                 }
                 Section {
                     Toggle("Spoken guidance", isOn: $settings.voiceGuidance)

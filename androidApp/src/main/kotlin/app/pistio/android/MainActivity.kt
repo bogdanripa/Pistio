@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -43,7 +45,18 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
-        setContent { PistioTheme { PistioRoot(vm) } }
+        setContent {
+            PistioTheme {
+                // In-app splash with "powered by La Monitori", once per launch (not on rotation).
+                var splash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(savedInstanceState == null) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay((app.pistio.android.data.DemoSwitch.splashSeconds() * 1000).toLong()); splash = false }
+                androidx.compose.foundation.layout.Box {
+                    PistioRoot(vm)
+                    androidx.compose.animation.AnimatedVisibility(splash, enter = androidx.compose.animation.EnterTransition.None,
+                        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(350))) { app.pistio.android.ui.SplashScreen() }
+                }
+            }
+        }
         val wanted = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             add(Manifest.permission.ACCESS_COARSE_LOCATION)

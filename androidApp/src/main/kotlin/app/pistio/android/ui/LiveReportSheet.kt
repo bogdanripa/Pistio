@@ -1,5 +1,13 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import app.pistio.core.map.MapWay
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,12 +92,9 @@ val QueueLevel.color: Color get() = Color(LiveReportStyle.queueColor(this))
 @Composable
 fun LiveReportSheet(vm: AppViewModel, sp: Speech, onDone: () -> Unit) {
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
-    val all by vm.contributions.all.collectAsStateWithLifecycle()
     val map = vm.map
     val here = rec.lastPoint?.coordinate
     val pinned = remember(map, here) { if (map != null && here != null) LiveReports.pin(map, here) else null }
-    var sent by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(sent) { if (sent != null) { kotlinx.coroutines.delay(2_500); onDone() } }
 
     Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()).navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -98,80 +103,147 @@ fun LiveReportSheet(vm: AppViewModel, sp: Speech, onDone: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary, letterSpacing = 1.5.sp)
             Text(sp.t("What's happening?", "Ce se întâmplă?").uppercase(), style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            NearLine(here != null, pinned, sp)
+        }
+        ReportTiles(vm, sp, onSent = { onDone() })
+        NearbyReports(vm, sp, sp.t("Reported near you", "Raportat lângă tine"))
+        Text(sp.t("Reports expire on their own.", "Rapoartele expiră singure."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** "Near [lift badge]" under a sheet title. */
+@Composable
+internal fun NearLine(hasFix: Boolean, way: MapWay?, sp: Speech) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+        when {
+            !hasFix -> Text(sp.t("Waiting for GPS…", "Se caută GPS…"), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            way != null -> {
+                Text(sp.t("Near", "Lângă"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp)); WayBadge(way, sp)
+            }
+            else -> {
                 Icon(Icons.Filled.Place, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(4.dp))
-                Text(when {
-                    here == null -> sp.t("Waiting for GPS…", "Se caută GPS…")
-                    pinned != null -> sp.t("On ", "Pe ") + sp.shortName(pinned)
-                    else -> sp.t("At your spot", "Unde ești acum")
-                }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sp.t("At your spot", "Unde ești acum"), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
 
-        val done = sent
+/** A lift or slope as a small coloured pill: slope colour (or lift navy) with its short name. */
+@Composable
+internal fun WayBadge(way: MapWay, sp: Speech) {
+    Row(Modifier.background(way.color, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(way.icon, null, Modifier.size(14.dp), tint = Color.White)
+        Spacer(Modifier.width(4.dp))
+        Text(sp.shortName(way), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The 2-column one-tap tiles, with a haptic and a "Sent" card that replaces them for a moment. */
+@Composable
+internal fun ReportTiles(vm: AppViewModel, sp: Speech, onSent: (() -> Unit)? = null) {
+    val rec by vm.tracker.state.collectAsStateWithLifecycle()
+    val map = vm.map
+    val here = rec.lastPoint?.coordinate
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var sent by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(sent) { if (sent != null) { kotlinx.coroutines.delay(2_500); sent = null; onSent?.invoke() } }
+    androidx.compose.animation.AnimatedContent(sent, label = "tiles") { done ->
         if (done != null) {
+            val k = remember { androidx.compose.animation.core.Animatable(0.6f) }
+            LaunchedEffect(Unit) { k.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 400f)) }
             Row(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(22.dp)).padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CheckCircle, null, Modifier.size(40.dp), tint = Brand.Teal)
+                Icon(Icons.Filled.CheckCircle, null, Modifier.size(44.dp).graphicsLayer { scaleX = k.value; scaleY = k.value }, tint = Brand.Teal)
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(sp.t("Sent", "Trimis").uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White)
                     Text(done, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
                 }
             }
-        } else {
+        } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ContributionKind.liveReports.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { k ->
                         ReportTile(k, sp, enabled = here != null && map != null, modifier = Modifier.weight(1f)) {
                             val (ok, way) = vm.report(k)
                             if (ok) {
+                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 val mins = (k.lifetime / 60).toInt()
                                 sent = LiveReportStyle.title(k, sp) + (way?.let { " · " + sp.shortName(it) } ?: "") +
                                     sp.t(" · fades in $mins min unless others confirm", " · dispare în $mins min dacă nu confirmă alții")
                             }
                         }
                     }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
+    }
+}
 
-        val now = Time.now()
-        val nearby = remember(all, here, map?.id) { LiveReports.nearby(all, map?.id, here, now).take(6) }
-        if (nearby.isNotEmpty() && done == null) {
-            SectionTitle(sp.t("Reported near you", "Raportat lângă tine"))
-            nearby.forEach { c ->
-                val way = c.wayId?.let { map?.ways?.get(it) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).background(c.kind.reportColor, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(c.kind.reportIcon, null, Modifier.size(22.dp), tint = c.kind.onReportColor)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(LiveReportStyle.title(c.kind, sp), style = MaterialTheme.typography.titleMedium)
-                        Text(listOfNotNull(way?.let { sp.shortName(it) }, LiveReportStyle.age(now - c.createdAt, sp),
-                            if (c.confirmations.size > 1) sp.t("${c.confirmations.size} skiers", "${c.confirmations.size} schiori") else null)
-                            .joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (c.authorId != vm.userId) {
-                        FilledTonalButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp)) {
-                            Text(sp.t("Still there", "Încă e"))
+/** What others reported nearby, as cards: colour stripe, what and where, and "still true?" Yes / Gone. */
+@Composable
+internal fun NearbyReports(vm: AppViewModel, sp: Speech, title: String) {
+    val rec by vm.tracker.state.collectAsStateWithLifecycle()
+    val all by vm.contributions.all.collectAsStateWithLifecycle()
+    val map = vm.map
+    val here = rec.lastPoint?.coordinate
+    val now = Time.now()
+    val nearby = remember(all, here, map?.id) { LiveReports.nearby(all, map?.id, here, now).take(6) }
+    if (nearby.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle(title)
+        nearby.forEach { c ->
+            val way = c.wayId?.let { map?.ways?.get(it) }
+            val mine = c.authorId == vm.userId
+            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
+                .height(IntrinsicSize.Min)) {
+                Box(Modifier.width(6.dp).fillMaxHeight().background(c.kind.reportColor, RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp)))
+                Column(Modifier.padding(12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(36.dp).background(c.kind.reportColor, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(c.kind.reportIcon, null, Modifier.size(20.dp), tint = c.kind.onReportColor)
                         }
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(LiveReportStyle.title(c.kind, sp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface)
+                            Text(listOfNotNull(LiveReportStyle.age(now - c.createdAt, sp),
+                                if (c.confirmations.size > 1) sp.t("${c.confirmations.size} skiers", "${c.confirmations.size} schiori") else null)
+                                .joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        way?.let { WayBadge(it, sp) }
                     }
-                    OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp)) {
-                        Text(sp.t("Gone", "Nu mai e"))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (mine) {
+                            Text(sp.t("Your report", "Raportul tău"), style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 44.dp)) {
+                                Text(sp.t("Remove", "Șterge"))
+                            }
+                        } else {
+                            Text(sp.t("Still true?", "Încă e așa?"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                            FilledTonalButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, Modifier.heightIn(min = 44.dp),
+                                enabled = vm.userId !in c.confirmations) { Text(sp.t("Yes", "Da")) }
+                            Spacer(Modifier.width(8.dp))
+                            OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 44.dp),
+                                enabled = vm.userId !in c.disputes) { Text(sp.t("Gone", "Nu mai e")) }
+                        }
                     }
                 }
             }
         }
-        Text(sp.t("Reports are shared with skiers here and expire on their own. Wrong map data? Use Report a problem.",
-            "Rapoartele se văd de schiorii din zonă și expiră singure. Date greșite pe hartă? Folosește Raportează o problemă."),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -179,8 +251,11 @@ fun LiveReportSheet(vm: AppViewModel, sp: Speech, onDone: () -> Unit) {
 private fun ReportTile(kind: ContributionKind, sp: Speech, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val bg = kind.reportColor.copy(alpha = if (enabled) 1f else 0.4f)
     val fg = kind.onReportColor
-    Column(modifier.heightIn(min = 104.dp).background(bg, RoundedCornerShape(22.dp))
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(14.dp),
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else 1f, label = "press")
+    Column(modifier.graphicsLayer { scaleX = scale; scaleY = scale }.heightIn(min = 104.dp).background(bg, RoundedCornerShape(22.dp))
+        .clickable(press, indication = androidx.compose.material3.ripple(), enabled = enabled, role = Role.Button, onClick = onClick).padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween) {
         Icon(kind.reportIcon, null, Modifier.size(32.dp), tint = fg)
         Spacer(Modifier.height(8.dp))

@@ -68,7 +68,7 @@ struct SplashView: View {
                 Spacer()
                 Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 60).foregroundStyle(.white)
                     .scaleEffect(shown ? 1 : 0.85).opacity(shown ? 1 : 0)
-                Text("YOUR CREW. YOUR RUNS.").font(.display(22)).foregroundStyle(Brand.glow).padding(.top, 18)
+                Text("YOUR CREW. YOUR RUNS.").font(.display(22)).foregroundStyle(Brand.glow).obliqueLikeTheSite().padding(.top, 18)
                     .opacity(shown ? 1 : 0)
                 Spacer()
                 PoweredByLaMonitori().opacity(shown ? 1 : 0).offset(y: shown ? 0 : 12).padding(.bottom, 40)
@@ -99,8 +99,9 @@ struct SignInView: View {
                     Text("MOUNTAIN.").foregroundStyle(.white)
                 }
                 .font(.display(64)).minimumScaleFactor(0.6).lineLimit(1)
-                .padding(.top, 8)
-                Text("Record your day, get talked down any slope by voice, and always know where your friends are.")
+                .obliqueLikeTheSite()
+                .padding(.top, 30)
+                Text("Record your day, get voice directions to any slope, and always know where your friends are.")
                     .font(.body(16)).foregroundStyle(.white.opacity(0.8)).padding(.top, 14)
                 Spacer(minLength: 24)
                 VStack(spacing: 12) {
@@ -132,7 +133,7 @@ struct SignInView: View {
                     Button("Developer sign-in (debug builds only)") { account.continueAsDeveloper() }
                         .font(.caption).foregroundStyle(.white.opacity(0.7))
                     #endif
-                    Text("Friends see your live location while you ski. Off anytime in Settings.")
+                    Text("While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.")
                         .font(.body(12)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                 }
@@ -167,5 +168,13 @@ struct GoogleMark: View {
             ctx.stroke(bar, with: .color(Color(red: 0.26, green: 0.52, blue: 0.96)), lineWidth: line)
         }
         .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// The website's headline slant (`transform: skewY(-4deg)`, origin left): the line climbs to the right.
+    /// Leave room above it: the right end rises by about 7% of the width.
+    func obliqueLikeTheSite() -> some View {
+        transformEffect(CGAffineTransform(a: 1, b: CGFloat(tan(-4 * Double.pi / 180)), c: 0, d: 1, tx: 0, ty: 0))
     }
 }

@@ -60,11 +60,12 @@ class PistioServer(context: Context) {
 
     suspend fun leaveGroup(id: String) { call("POST", "/api/groups/${enc(id)}/leave") }
 
-    suspend fun putLocation(c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?) {
+    suspend fun putLocation(c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = null) {
         call("PUT", "/api/location", JSONObject().put("lat", c.latitude).put("lon", c.longitude).put("activity", activity.name).apply {
             altitude?.let { put("alt", it) }
             way?.let { put("way", it) }
             battery?.let { put("battery", it) }
+            area?.let { put("area", it) }
         })
     }
 

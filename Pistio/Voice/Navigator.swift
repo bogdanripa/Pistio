@@ -15,6 +15,9 @@ final class Navigator {
     private(set) var next: Maneuver?
     private(set) var distanceToNext: Double?
     private(set) var remainingSeconds: Double = 0
+    /// A clearly faster way than the one being followed (a lift got busy, you took another turn): offered, never switched to by itself.
+    private(set) var faster: (route: Route, line: String)?
+    @ObservationIgnored private var lastFasterCheck = Date.distantPast
     /// Last thing said, numbered so the watch taps the wrist once per announcement.
     private(set) var lastSpoken: Announcement?
     private(set) var spokenId: Int64 = 0
@@ -163,6 +166,7 @@ final class Navigator {
     func follow(_ r: Route?, title: String, announce: Bool = true) {
         guard let r else { stop(); return }
         if r != route { focusedLeg = nil }
+        faster = nil
         awaitingStart = false
         route = r
         self.title = title
@@ -193,7 +197,7 @@ final class Navigator {
         }
         guard let p = progress, let current = route else { return }
         if let a = guide?.update(position: point.coordinate, speed: point.speed) { guidance(a) }
-        state = p.update(position: point.coordinate)
+        state = p.update(position: point.coordinate, time: KotlinDouble(value: point.time))
         switch state {
         case .arrived:
             progress = nil
@@ -208,8 +212,33 @@ final class Navigator {
             }
         default:
             refresh()
+            checkForFasterRoute(from: point.coordinate)
         }
     }
+
+    /// "Arrive 14:32": now + what's left, so standing still pushes it back by itself.
+    var arrivalLine: String {
+        RouteAdvice.shared.etaLine(seconds: remainingSeconds, clock: Format.time(Date().addingTimeInterval(remainingSeconds)), sp: model.speech)
+    }
+
+    /// Once a minute while guiding: would another way now be clearly faster (live queues, closures, where you are)?
+    private func checkForFasterRoute(from here: Coordinate) {
+        guard faster == nil, let current = route, let router = model.router, Date().timeIntervalSince(lastFasterCheck) > 60 else { return }
+        lastFasterCheck = Date()
+        // Same profile and conditions, but on the current route the live queues count too.
+        guard let alt = router.route(from: here, toNode: current.destinationNode, profile: model.settings.profile, conditions: model.conditions),
+              let saved = RouteAdvice.shared.savings(remaining: remainingSeconds, current: current, alternative: alt)?.doubleValue else { return }
+        faster = (alt, RouteAdvice.shared.fasterLine(saved: saved, via: RouteAdvice.shared.via(current: current, alternative: alt), sp: model.speech))
+    }
+
+    /// "Take it" on the faster-route banner.
+    func takeFaster() {
+        guard let f = faster else { return }
+        faster = nil
+        follow(f.route, title: title ?? "", announce: false)
+    }
+
+    func dismissFaster() { faster = nil; lastFasterCheck = Date().addingTimeInterval(600) }
 
     private func refresh() {
         next = guide?.next

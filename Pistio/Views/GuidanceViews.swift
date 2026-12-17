@@ -19,7 +19,8 @@ struct GuidanceBanner: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if nav.awaitingStart {
                         Text(nav.title ?? "Route").font(.title3.bold()).lineLimit(1)
-                        Text("\(Format.duration(nav.remainingSeconds)) · \(Format.distance(nav.route?.distance ?? 0))").font(.subheadline)
+                        Text(nav.arrivalLine).font(.body(16, .heavy)).foregroundStyle(Color.brandBlue)
+                        if let r = nav.route { Text(RouteAdvice.shared.detailLine(route: r, sp: model.speech)).font(.caption).foregroundStyle(.secondary) }
                     } else if let area = nav.previewArea {
                         Text(nav.title ?? "Route").font(.title3.bold()).lineLimit(1)
                         Text("Directions start once you're at \(area).").font(.caption)
@@ -61,7 +62,7 @@ struct GuidanceBanner: View {
             Button { showSteps = true } label: {
                 HStack {
                     Text(nav.title ?? "Route").font(.caption.bold())
-                    Text("· \(Format.duration(nav.remainingSeconds)) left").font(.caption)
+                    Text("· " + nav.arrivalLine).font(.caption)
                     Spacer()
                     Image(systemName: "list.bullet").font(.caption)
                 }
@@ -73,6 +74,23 @@ struct GuidanceBanner: View {
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(alignment: .bottom) {
+            if let f = nav.faster {
+                HStack(spacing: 10) {
+                    Image(systemName: "bolt.fill").foregroundStyle(Color.brandTeal)
+                    Text(f.line).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(2)
+                    Spacer(minLength: 0)
+                    Button(model.speech.t(en: "Take it", ro: "Da")) { model.navigator.takeFaster() }
+                        .font(.body(14, .heavy)).buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
+                    Button { model.navigator.dismissFaster() } label: { Image(systemName: "xmark") }
+                        .foregroundStyle(.white.opacity(0.7)).accessibilityLabel(model.speech.t(en: "No thanks", ro: "Nu, mersi"))
+                }
+                .padding(12)
+                .background(Brand.hero, in: RoundedRectangle(cornerRadius: 14))
+                .offset(y: 64)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
     }
 
     private var symbol: String {

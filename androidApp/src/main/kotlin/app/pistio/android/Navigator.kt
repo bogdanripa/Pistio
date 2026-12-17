@@ -39,6 +39,9 @@ data class ActiveRoute(
     val previewArea: String? = null,
     /** Picked on screen: shown as an itinerary until the skier taps Go. */
     val awaitingStart: Boolean = false,
+    /** A clearly faster way (busy lift, you took another turn): offered with a banner, never switched to by itself. */
+    val faster: Route? = null,
+    val fasterLine: String? = null,
 )
 
 /** The last thing said, numbered so a watch can tap the wrist once per announcement. */
@@ -144,6 +147,36 @@ class Navigator(
         if (announce) guide?.start()?.let { guidance(it) }
     }
 
+    private var lastFasterCheck = 0.0
+
+    /** "Take it" on the faster-route banner. */
+    fun takeFaster() {
+        val a = _active.value ?: return
+        val f = a.faster ?: return
+        follow(f, a.title, announce = false)
+    }
+
+    fun dismissFaster() {
+        _active.value = _active.value?.copy(faster = null, fasterLine = null)
+        lastFasterCheck = app.pistio.core.Time.now() + 600
+    }
+
+    /** "≈ 18 min · arrive 14:32": now + what's left, so standing still pushes it back by itself. */
+    fun arrivalLine(seconds: Double): String =
+        app.pistio.core.routing.RouteAdvice.etaLine(seconds, app.pistio.android.ui.Format.time(app.pistio.core.Time.now() + seconds), speech())
+
+    /** Once a minute while guiding: would another way now be clearly faster (live queues, closures, where you are)? */
+    private fun checkForFasterRoute(here: Coordinate, current: ActiveRoute) {
+        val now = app.pistio.core.Time.now()
+        if (current.faster != null || now - lastFasterCheck < 60) return
+        lastFasterCheck = now
+        val router = mapState.value?.second ?: return
+        val alt = router.route(here, current.route.destinationNode, settings.current.profile, conditions()) ?: return
+        val A = app.pistio.core.routing.RouteAdvice
+        val saved = A.savings(current.remainingSeconds, current.route, alt) ?: return
+        _active.value = _active.value?.copy(faster = alt, fasterLine = A.fasterLine(saved, A.via(current.route, alt), speech()))
+    }
+
     fun stop() {
         pending = null
         progress = null
@@ -192,7 +225,7 @@ class Navigator(
         val p = progress ?: return
         val g = guide
         g?.update(point.coordinate, point.speed)?.let { guidance(it) }
-        when (p.update(point.coordinate)) {
+        when (p.update(point.coordinate, point.time)) {
             RouteProgress.State.ARRIVED -> {
                 progress = null
                 _active.value = current.copy(state = RouteProgress.State.ARRIVED, next = null, distanceToNext = null, remainingSeconds = 0.0)
@@ -209,10 +242,14 @@ class Navigator(
                     _active.value = current.copy(state = RouteProgress.State.OFF_ROUTE)
                 }
             }
-            RouteProgress.State.ON_ROUTE -> _active.value = current.copy(
-                state = RouteProgress.State.ON_ROUTE, next = g?.next, distanceToNext = g?.distanceToNext,
-                remainingSeconds = g?.remainingSeconds ?: current.remainingSeconds,
-            )
+            RouteProgress.State.ON_ROUTE -> {
+                val updated = current.copy(
+                    state = RouteProgress.State.ON_ROUTE, next = g?.next, distanceToNext = g?.distanceToNext,
+                    remainingSeconds = g?.remainingSeconds ?: current.remainingSeconds,
+                )
+                _active.value = updated
+                checkForFasterRoute(point.coordinate, updated)
+            }
         }
     }
 

@@ -6,4 +6,10 @@ object DemoSwitch {
         Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
             .invoke(null, "debug.pistio.demoday") as String == "1"
     }.getOrDefault(false)
+
+    /** `adb shell setprop debug.pistio.splash 8` holds the splash for 8 s, for screenshots. */
+    fun splashSeconds(): Double = runCatching {
+        (Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+            .invoke(null, "debug.pistio.splash") as String).toDouble()
+    }.getOrDefault(1.2)
 }

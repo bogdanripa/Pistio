@@ -27,6 +27,8 @@ class ServerFriendsService(
     private val recording: () -> Boolean,
     private val currentWay: () -> String?,
     private val battery: () -> Int?,
+    /** The ski area you're in: friends see you only when they're at the same one (the server compares). */
+    private val currentArea: () -> String? = { null },
 ) : LiveLocationService {
     private val _friends = MutableStateFlow<List<Friend>>(emptyList())
     override val friends: StateFlow<List<Friend>> = _friends.asStateFlow()
@@ -60,7 +62,7 @@ class ServerFriendsService(
         if (now - lastSent < 10) return
         lastSent = now
         scope.launch {
-            runCatching { server.putLocation(point.coordinate, point.altitude, activity, currentWay(), battery()) }
+            runCatching { server.putLocation(point.coordinate, point.altitude, activity, currentWay(), battery(), currentArea()) }
                 .onFailure { lastSent = 0.0 }
         }
     }
