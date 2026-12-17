@@ -1,8 +1,12 @@
 // Live lift waits measured by skiers' phones, and the apps' diagnostic logs.
 //
 // Queue samples: each phone measures how long its owner stood in a lift line (from the track) and sends
-// {liftId, wait, measuredAt}. Everyone at the same ski area then gets a live wait per lift: a median of
-// the last half hour, recent samples counting most. Raw samples stay 30 days (time-of-day defaults later).
+// {liftId, wait, measuredAt, ride, slot, dayType}. Everyone at the same ski area then gets, per lift:
+//  - a live wait: a median of the last half hour, recent samples counting most;
+//  - the usual wait for each half hour of the day (local time at the resort, which the phone sends as
+//    `slot` 0–47) on weekdays and on weekends/holidays, since queues follow the clock;
+//  - the median ride time (board to unload), so routes use real lift speeds.
+// Raw samples stay one season (120 days); nothing in them says who measured what beyond the user id.
 //
 // Logs: structured events the apps buffer on disk and send in batches. No raw GPS traces, no tokens or
 // emails (the apps strip them); kept 14 days to fix bugs and tune routing.
@@ -17,6 +21,9 @@ CREATE TABLE IF NOT EXISTS queue_samples (
   user_id text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE queue_samples ADD COLUMN IF NOT EXISTS ride_s integer;
+ALTER TABLE queue_samples ADD COLUMN IF NOT EXISTS slot smallint;
+ALTER TABLE queue_samples ADD COLUMN IF NOT EXISTS day_type text;
 CREATE INDEX IF NOT EXISTS queue_samples_area_time ON queue_samples (area, measured_at);
 CREATE TABLE IF NOT EXISTS logs (
   id bigserial PRIMARY KEY,
@@ -42,7 +49,11 @@ export const LIVE_WINDOW_S = 30 * 60;
 /** A sample's weight halves about every 10 minutes. */
 const DECAY_S = 600;
 export const MAX_WAIT_S = 90 * 60;
-export const QUEUE_RETENTION_DAYS = 30;
+export const QUEUE_RETENTION_DAYS = 120;
+/** Usual waits and ride times look this far back, older samples counting less (half weight per ~30 days). */
+export const HISTORY_DAYS = 120;
+const HISTORY_DECAY_S = 30 * 86400 / Math.LN2;
+export const DAY_TYPES = ['wd', 'we'];
 export const LOG_RETENTION_DAYS = 14;
 export const MAX_SAMPLES_PER_POST = 50;
 export const MAX_LOGS_PER_POST = 200;
@@ -59,7 +70,13 @@ export function cleanSamples(body, now) {
     if (!liftId || wait === null || at === null) return [];
     if (wait < 0 || wait > MAX_WAIT_S) return [];
     if (at > now + 300 || at < now - 12 * 3600) return [];
-    return [{ liftId, wait: Math.round(wait), measuredAt: at }];
+    let ride = n(x?.ride);
+    if (ride !== null && (ride < 20 || ride > 3600)) ride = null;
+    let slot = n(x?.slot);
+    if (slot !== null && (slot < 0 || slot > 47)) slot = null;
+    const dayType = DAY_TYPES.includes(x?.dayType) ? x.dayType : null;
+    return [{ liftId, wait: Math.round(wait), measuredAt: at, ride: ride === null ? null : Math.round(ride),
+      slot: slot === null ? null : Math.floor(slot), dayType }];
   });
   return { area, samples };
 }
@@ -86,6 +103,57 @@ export function liveWaits(rows, now) {
     out.push({ liftId, wait, samples: list.length, latestAt, lowConfidence: list.length < 2 });
   }
   return out.sort((a, b) => a.liftId.localeCompare(b.liftId));
+}
+
+function weightedMedian(list) {
+  list.sort((a, b) => a.v - b.v);
+  const total = list.reduce((t, x) => t + x.w, 0);
+  let acc = 0;
+  for (const x of list) { acc += x.w; if (acc >= total / 2) return x.v; }
+  return list[list.length - 1].v;
+}
+
+/** Per lift, the median ride time (s) over the season, recent rides counting more; needs 2 rides. */
+export function liftRides(rows, now) {
+  const by = new Map();
+  for (const r of rows) {
+    if (r.ride_s == null) continue;
+    const age = Math.max(0, now - r.measured_at);
+    if (age > HISTORY_DAYS * 86400) continue;
+    if (!by.has(r.lift_id)) by.set(r.lift_id, []);
+    by.get(r.lift_id).push({ v: r.ride_s, w: Math.exp(-age / HISTORY_DECAY_S) });
+  }
+  const out = {};
+  for (const [lift, list] of by) if (list.length >= 2) out[lift] = weightedMedian(list);
+  return out;
+}
+
+/**
+ * The usual wait per lift for each half hour of the day, by day type: {liftId: {"we-21": 420, …}}.
+ * A slot borrows its neighbours (half weight) so a few samples already say something; it needs 3 in all.
+ */
+export function typicalWaits(rows, now) {
+  const by = new Map();
+  for (const r of rows) {
+    if (r.slot == null || !DAY_TYPES.includes(r.day_type)) continue;
+    const age = Math.max(0, now - r.measured_at);
+    if (age > HISTORY_DAYS * 86400) continue;
+    const w = Math.exp(-age / HISTORY_DECAY_S);
+    for (const [d, f] of [[0, 1], [-1, 0.5], [1, 0.5]]) {
+      const slot = r.slot + d;
+      if (slot < 0 || slot > 47) continue;
+      const key = `${r.lift_id}|${r.day_type}-${slot}`;
+      if (!by.has(key)) by.set(key, []);
+      by.get(key).push({ v: r.wait_s, w: w * f, own: d === 0 });
+    }
+  }
+  const out = {};
+  for (const [key, list] of by) {
+    if (list.length < 3 || !list.some((x) => x.own)) continue;
+    const [lift, slot] = key.split('|');
+    (out[lift] ??= {})[slot] = weightedMedian(list);
+  }
+  return out;
 }
 
 /** The valid log events of one POST body, with the batch's device info on each. */

@@ -16,7 +16,7 @@ import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
 import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox } from './overpass.js';
 import { createApkResolver } from './apk.js';
 import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
-import { TELEMETRY_SCHEMA, cleanSamples, liveWaits, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
+import { TELEMETRY_SCHEMA, cleanSamples, liveWaits, liftRides, typicalWaits, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
   '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com,' +
@@ -576,20 +576,20 @@ export function createApp({
       const { area, samples } = cleanSamples(await readJson(req), now());
       if (!area) throw new HttpError(400, 'no_area');
       for (const x of samples) {
-        await q('INSERT INTO queue_samples (area, lift_id, wait_s, measured_at, user_id) VALUES ($1, $2, $3, $4, $5)',
-          [area, x.liftId, x.wait, x.measuredAt, me]);
+        await q('INSERT INTO queue_samples (area, lift_id, wait_s, measured_at, user_id, ride_s, slot, day_type) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+          [area, x.liftId, x.wait, x.measuredAt, me, x.ride, x.slot, x.dayType]);
       }
       return { ok: true, stored: samples.length };
     },
 
-    /** Live waits at a ski area, from everyone's measured queues in the last half hour. */
+    /** At a ski area: live waits (last half hour), usual waits by time of day, and median ride times per lift. */
     'GET /api/queues': async (req) => {
       const area = str(new URL(req.url, 'http://x').searchParams.get('area'), 80);
       if (!area) throw new HttpError(400, 'no_area');
       const t = now();
-      const r = await q('SELECT lift_id, wait_s, measured_at FROM queue_samples WHERE area = $1 AND measured_at > $2',
-        [area, t - LIVE_WINDOW_S]);
-      return { area, now: t, lifts: liveWaits(r.rows, t) };
+      const r = await q('SELECT lift_id, wait_s, measured_at, ride_s, slot, day_type FROM queue_samples WHERE area = $1 AND measured_at > $2',
+        [area, t - HISTORY_DAYS * 86400]);
+      return { area, now: t, lifts: liveWaits(r.rows, t), rides: liftRides(r.rows, t), typical: typicalWaits(r.rows, t) };
     },
 
     /**

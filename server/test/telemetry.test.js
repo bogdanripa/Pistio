@@ -14,7 +14,7 @@ test('queue samples: bad ones are dropped, good ones kept', () => {
     { wait: 60 },
   ] }, now);
   assert.equal(area, 'madonna');
-  assert.deepEqual(samples, [{ liftId: 'w1', wait: 240, measuredAt: now - 60 }]);
+  assert.deepEqual(samples, [{ liftId: 'w1', wait: 240, measuredAt: now - 60, ride: null, slot: null, dayType: null }]);
   assert.deepEqual(cleanSamples({ samples: [] }, now).samples, []);
   assert.equal(cleanSamples({ area: 'a', samples: Array(200).fill({ liftId: 'x', wait: 1, measuredAt: now }) }, now).samples.length,
     MAX_SAMPLES_PER_POST);
@@ -53,4 +53,35 @@ test('logs: fields are cleaned, sizes capped, bad timestamps replaced', () => {
   assert.equal(out[2].level, 'info');
   assert.ok(out[2].data.length < 4000);
   assert.equal(out[0].device, 'd1');
+});
+
+test('ride times: per-lift median, needs two rides, bad rides dropped', async () => {
+  const { liftRides, cleanSamples } = await import('../telemetry.js');
+  const now = 1_800_000_000;
+  const rows = [
+    { lift_id: 'a', ride_s: 400, measured_at: now - 86400 },
+    { lift_id: 'a', ride_s: 420, measured_at: now - 3600 },
+    { lift_id: 'a', ride_s: 900, measured_at: now - 100 * 86400 },
+    { lift_id: 'b', ride_s: 300, measured_at: now - 60 },
+    { lift_id: 'c', ride_s: null, measured_at: now - 60 },
+  ];
+  const r = liftRides(rows, now);
+  assert.ok(r.a >= 400 && r.a <= 420, JSON.stringify(r));
+  assert.equal(r.b, undefined);
+  const { samples } = cleanSamples({ area: 'x', samples: [
+    { liftId: 'a', wait: 60, measuredAt: now, ride: 5, slot: 99, dayType: 'nope' },
+    { liftId: 'a', wait: 60, measuredAt: now, ride: 410, slot: 21, dayType: 'we' }] }, now);
+  assert.deepEqual(samples.map((x) => [x.ride, x.slot, x.dayType]), [[null, null, null], [410, 21, 'we']]);
+});
+
+test('usual waits by half hour and day type, borrowing neighbours', async () => {
+  const { typicalWaits } = await import('../telemetry.js');
+  const now = 1_800_000_000;
+  const at = (slot, wait, day = 'we', age = 86400) => ({ lift_id: 'L', wait_s: wait, measured_at: now - age, slot, day_type: day });
+  const rows = [at(21, 600), at(21, 540), at(21, 660), at(22, 300), at(16, 60), at(21, 30, 'wd')];
+  const t = typicalWaits(rows, now);
+  assert.ok(t.L['we-21'] >= 540 && t.L['we-21'] <= 660, JSON.stringify(t));
+  assert.ok(t.L['we-22'] > 300, 'the 11:00 slot leans on the busy 10:30 samples');
+  assert.equal(t.L['we-16'], undefined, 'one sample is not a pattern');
+  assert.equal(t.L['wd-21'], undefined);
 });
