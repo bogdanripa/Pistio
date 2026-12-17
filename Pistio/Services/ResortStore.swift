@@ -49,7 +49,7 @@ final class ResortStore {
         let file = dir.appendingPathComponent("\(info.id).json")
         do {
             if forceRefresh || !FileManager.default.fileExists(atPath: file.path) {
-                let data = try await download(info.box)
+                let data = try await download(info)
                 try data.write(to: file, options: .atomic)
                 if !downloaded.contains(info) {
                     downloaded.append(info)
@@ -76,8 +76,25 @@ final class ResortStore {
         await select(ResortInfo.companion.around(c: c))
     }
 
-    private func download(_ box: BoundingBox) async throws -> Data {
-        try await overpass(OsmImporter.shared.overpassQuery(box: box), timeout: 180)
+    /// Pistio's server keeps a copy of each ski area's map; the public OpenStreetMap servers are the fallback.
+    private func download(_ info: ResortInfo) async throws -> Data {
+        let query = OsmImporter.shared.overpassQuery(box: info.box)
+        if let data = await fromPistio(info, query: query) { return data }
+        return try await overpass(query, timeout: 180)
+    }
+
+    private func fromPistio(_ info: ResortInfo, query: String) async -> Data? {
+        let b = info.box
+        let body: [String: Any] = ["id": info.id, "name": info.name,
+                                   "bbox": [b.minLatitude, b.minLongitude, b.maxLatitude, b.maxLongitude], "query": query]
+        var req = URLRequest(url: PistioServer.base.appendingPathComponent("api/area"), timeoutInterval: 10)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        guard let (data, response) = try? await URLSession.shared.data(for: req),
+              (response as? HTTPURLResponse)?.statusCode == 200, data.first == UInt8(ascii: "{") else { return nil }
+        return data
     }
 
     /// Runs an Overpass query against the public endpoints in turn, twice, backing off when a server
