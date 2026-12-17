@@ -7,10 +7,13 @@ import { createApp, migrate } from '../server.js';
 
 const url = process.env.TEST_DATABASE_URL;
 let pool, server, base;
+const revoked = [];
+const apple = { refreshToken: async (code) => `rt-${code}`, revoke: async (t) => { revoked.push(t); } };
 
 // Fake Google: the "ID token" is "<sub>|<name>".
-const verify = async (t) => {
+const verify = async (t, provider) => {
   const [sub, name] = t.split('|');
+  if (provider === 'apple') return { id: `apple:${sub}`, name: 'Skier' };
   if (!sub || !name) { const e = new Error('bad'); e.status = 401; throw Object.assign(e, { code: 'bad_id_token' }); }
   return { id: `google:${sub}`, name };
 };
@@ -19,7 +22,7 @@ before(async () => {
   pool = new pg.Pool({ connectionString: url });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(pool);
-  server = http.createServer(createApp({ pool, verify }));
+  server = http.createServer(createApp({ pool, verify, apple }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -100,4 +103,21 @@ test('expired invites and account deletion', async () => {
   await call('DELETE', '/api/me', a);
   assert.equal((await call('GET', '/api/social', a)).status, 401);
   assert.equal((await call('GET', '/api/social', b)).body.friends.length, 0);
+});
+
+test('Sign in with Apple uses the name the app sends', async () => {
+  const r = await call('POST', '/api/session', null, { idToken: 'a1|x', provider: 'apple', name: 'Ioana' });
+  assert.equal(r.body.user.id, 'apple:a1');
+  assert.equal(r.body.user.name, 'Ioana');
+});
+
+test('/api/auth/apple: name from the first sign-in, kept later; deletion revokes Apple access', async () => {
+  const first = await call('POST', '/api/auth/apple', null, { identityToken: 'a2|x', authorizationCode: 'c1', fullName: 'Mihai Pop' });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.user.id, 'apple:a2');
+  assert.equal(first.body.user.name, 'Mihai');
+  const again = await call('POST', '/api/auth/apple', null, { identityToken: 'a2|x' });
+  assert.equal(again.body.user.name, 'Mihai');
+  await call('DELETE', '/api/me', again.body.token);
+  assert.deepEqual(revoked, ['rt-c1']);
 });
