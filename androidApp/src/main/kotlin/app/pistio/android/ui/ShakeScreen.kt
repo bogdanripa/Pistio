@@ -39,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -75,6 +77,7 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     var phase by remember { mutableStateOf<ShakePhase>(ShakePhase.Ready) }
+    var qrLink by remember { mutableStateOf<String?>(null) }
 
     fun shook() {
         phase = ShakePhase.Searching
@@ -146,6 +149,11 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
             }
             Spacer(Modifier.weight(1f))
             if (phase !is ShakePhase.Friends) {
+                // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
+                TextButton(onClick = { qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
+                    Icon(Icons.Filled.QrCode, null, tint = Brand.Teal)
+                    Text("  " + sp.t("They don't have Pistio? Show a QR code", "N-are Pistio? Arată un cod QR"), color = Brand.Teal, fontWeight = FontWeight.Bold)
+                }
                 TextButton(onClick = { onDismiss(); sendLink() }) {
                     Icon(Icons.Filled.Link, null, tint = Color.White)
                     Text("  " + sp.t("Not next to you? Send a link", "Nu e lângă tine? Trimite un link"), color = Color.White, fontWeight = FontWeight.Bold)
@@ -153,6 +161,33 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
             }
         }
     }
+    // On top of the shake screen.
+    qrLink?.let { InviteQrDialog(it, sp) { qrLink = null } }
+}
+
+@Composable
+private fun InviteQrDialog(link: String, sp: Speech, onDismiss: () -> Unit) {
+    val bitmap = remember(link) { qrBitmap(link) }
+    androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss,
+        title = { Text(sp.t("Scan with the camera", "Scanează cu camera")) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.foundation.Image(bitmap.asImageBitmap(), null,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+                    modifier = Modifier.size(260.dp).background(Color.White).padding(12.dp))
+                Text(sp.t("Your friend points their phone camera at this code. Without Pistio they get the download page; once it's installed, they open the link again (or scan again) and you're friends on both phones.",
+                    "Prietenul tău îndreaptă camera telefonului spre cod. Fără Pistio ajunge la pagina de descărcare; după instalare deschide din nou linkul (sau scanează iar) și sunteți prieteni pe ambele telefoane."))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(sp.t("Done", "Gata")) } })
+}
+
+private fun qrBitmap(text: String): android.graphics.Bitmap {
+    val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0,
+        mapOf(com.google.zxing.EncodeHintType.MARGIN to 1, com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M))
+    val bmp = android.graphics.Bitmap.createBitmap(m.width, m.height, android.graphics.Bitmap.Config.RGB_565)
+    for (x in 0 until m.width) for (y in 0 until m.height) bmp.setPixel(x, y, if (m.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+    return bmp
 }
 
 private fun title(p: ShakePhase, sp: Speech): String = when (p) {

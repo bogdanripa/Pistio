@@ -1,6 +1,7 @@
 import SwiftUI
 import CoreMotion
 import CoreLocation
+import CoreImage.CIFilterBuiltins
 import Shared
 
 /// Shake to add a friend who's standing next to you: both open this screen and shake. The server
@@ -17,6 +18,7 @@ struct ShakeView: View {
     }
     @State private var phase: Phase = .ready
     @State private var shaker = ShakeDetector()
+    @State private var qrLink: String?
 
     var body: some View {
         let sp = model.speech
@@ -64,6 +66,18 @@ struct ShakeView: View {
             }
             Spacer()
             if !isFriends {
+                // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
+                Button {
+                    let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: nil,
+                                                      resortId: model.map?.id)
+                    qrLink = r.link
+                } label: {
+                    Label(sp.t(en: "They don't have Pistio? Show a QR code", ro: "N-are Pistio? Arată un cod QR"), systemImage: "qrcode")
+                        .font(.body(15, .bold))
+                }
+                .foregroundStyle(Color.brandTeal)
+            }
+            if !isFriends {
                 Button { dismiss(); sendLink() } label: {
                     Label(sp.t(en: "Not next to you? Send a link", ro: "Nu e lângă tine? Trimite un link"), systemImage: "link")
                         .font(.body(15, .bold))
@@ -74,6 +88,9 @@ struct ShakeView: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(LinearGradient(colors: [.brandNavy, .brandBlue], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .sheet(isPresented: Binding(get: { qrLink != nil }, set: { if !$0 { qrLink = nil } })) {
+            if let qrLink { InviteQRView(link: qrLink).presentationDetents([.large]) }
+        }
         .onAppear { shaker.start { if phase == .ready { shook() } } }
         .onDisappear { shaker.stop() }
     }
@@ -148,6 +165,38 @@ struct ShakeView: View {
                 }
             } catch { phase = .failed }
         }
+    }
+}
+
+/// A fresh invite as a QR code, for a friend standing next to you without the app.
+struct InviteQRView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let link: String
+
+    var body: some View {
+        let sp = model.speech
+        VStack(spacing: 20) {
+            Text(sp.t(en: "Scan with the camera", ro: "Scanează cu camera")).font(.display(28)).foregroundStyle(Color.brandNavy)
+            if let image = Self.qr(link) {
+                Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
+                    .frame(maxWidth: 280).padding(16).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+            Text(sp.t(en: "Your friend points their phone camera at this code. Without Pistio they get the download page; once it's installed, they open the link again (or scan again) and you're friends on both phones.",
+                      ro: "Prietenul tău îndreaptă camera telefonului spre cod. Fără Pistio ajunge la pagina de descărcare; după instalare deschide din nou linkul (sau scanează iar) și sunteți prieteni pe ambele telefoane."))
+                .font(.body(15)).multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Button(sp.t(en: "Done", ro: "Gata")) { dismiss() }.buttonStyle(.borderedProminent).tint(.brandBlue)
+        }
+        .padding(24)
+    }
+
+    static func qr(_ text: String) -> UIImage? {
+        let f = CIFilter.qrCodeGenerator()
+        f.message = Data(text.utf8)
+        f.correctionLevel = "M"
+        guard let out = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)),
+              let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
+        return UIImage(cgImage: cg)
     }
 }
 
