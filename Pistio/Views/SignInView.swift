@@ -10,7 +10,7 @@ struct SignInView: View {
         VStack(spacing: 20) {
             Spacer()
             Image("Logo").resizable().scaledToFit().frame(height: 64).accessibilityLabel("Pistio")
-            Text("Your crew, your runs, the whole mountain.").font(.title3).foregroundStyle(Color.brandNavy)
+            Text("Your crew, your runs, the whole mountain.").font(.title3).foregroundStyle(Color.brandInk)
             Text("Record your days, find your way down by voice and meet your friends on the mountain.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 .padding(.horizontal)

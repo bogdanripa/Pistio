@@ -34,7 +34,7 @@ struct FriendsView: View {
                 if let s = suggestion {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(s.title).font(.body(17, .bold)).foregroundStyle(Color.brandNavy)
+                            Text(s.title).font(.body(17, .bold)).foregroundStyle(Color.brandInk)
                             Text(s.text).font(.body(13)).foregroundStyle(.secondary)
                             Button(crew == nil ? sp.t(en: "Start a crew", ro: "Faceți gașcă") : sp.t(en: "Add to the crew", ro: "Adaugă în gașcă")) {
                                 model.social.startTrip(name: s.groupName, meId: model.userId, friendIds: s.friendIds)
@@ -51,12 +51,12 @@ struct FriendsView: View {
                     Button { meetUp = true } label: {
                         Label {
                             VStack(alignment: .leading) {
-                                Text(sp.t(en: "Plan where to meet", ro: "Alege unde vă întâlniți")).foregroundStyle(Color.brandBlue)
+                                Text(sp.t(en: "Plan where to meet", ro: "Alege unde vă întâlniți")).foregroundStyle(Color.brandLink)
                                 Text(sp.t(en: "A hut or lift everyone reaches at about the same time",
                                           ro: "O cabană sau instalație la care ajungeți toți cam în același timp"))
                                     .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                             }
-                        } icon: { Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.brandBlue) }
+                        } icon: { Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.brandLink) }
                     }
                 }
 
@@ -99,9 +99,19 @@ struct FriendsView: View {
 
                 Section {
                     ForEach(myAliases, id: \.id) { a in
-                        VStack(alignment: .leading) {
-                            Text("“\(a.phrase)”").fontWeight(.medium)
-                            Text(aliasDetail(a)).font(.caption).foregroundStyle(.secondary)
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text("“\(a.phrase)”").fontWeight(.medium)
+                                Text(aliasDetail(a)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if a.ownerId == model.userId {
+                                Button { model.social.removeAlias(a.id) } label: {
+                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel(sp.t(en: "Remove", ro: "Șterge"))
+                            }
                         }
                         .swipeActions {
                             if a.ownerId == model.userId {
@@ -276,6 +286,14 @@ private struct GroupRow: View {
             }
             Spacer()
             InviteButton(group: group)
+            // Visible, not only a swipe: nobody finds swipe actions.
+            Menu {
+                Button(sp.t(en: "Leave \(group.name)", ro: "Ieși din \(group.name)"), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                    model.social.leaveGroup(group.id)
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle").font(.title3).foregroundStyle(.secondary).padding(.leading, 4)
+            }
         }
         .swipeActions { Button(sp.t(en: "Leave", ro: "Ieși"), role: .destructive) { model.social.leaveGroup(group.id) } }
     }
@@ -296,6 +314,8 @@ private struct FriendRow: View {
                 Text(friend.name).fontWeight(.medium)
                 Text(status(sp, now)).font(.caption).foregroundStyle(.secondary)
             }
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
     }
 

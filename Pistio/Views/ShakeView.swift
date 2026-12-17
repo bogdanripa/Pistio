@@ -176,7 +176,7 @@ struct InviteQRView: View {
     var body: some View {
         let sp = model.speech
         VStack(spacing: 20) {
-            Text(sp.t(en: "Scan with the camera", ro: "Scanează cu camera")).font(.display(28)).foregroundStyle(Color.brandNavy)
+            Text(sp.t(en: "Scan with the camera", ro: "Scanează cu camera")).font(.display(28)).foregroundStyle(Color.brandInk)
             if let image = Self.qr(link) {
                 Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
                     .frame(maxWidth: 280).padding(16).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 16))

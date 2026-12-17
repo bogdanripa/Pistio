@@ -40,7 +40,7 @@ struct NearbySheet: View {
             HStack {
                 Label(title, systemImage: panel.need == .toilets ? "toilet" : "fork.knife")
                     .font(.title3.weight(.bold))
-                    .foregroundStyle(Color.brandNavy)
+                    .foregroundStyle(Color.brandInk)
                 Spacer()
                 Button { model.navigator.nearbyPanel = nil } label: {
                     Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary)
@@ -54,7 +54,7 @@ struct NearbySheet: View {
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
             }
             if panel.options.isEmpty {
-                Text(panel.summary).font(.body).foregroundStyle(Color.brandNavy)
+                Text(panel.summary).font(.body).foregroundStyle(Color.brandInk)
                 Spacer(minLength: 0)
             } else {
                 ScrollView {
@@ -83,7 +83,7 @@ struct NearbySheet: View {
                 .background(Color.brandBlue, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(Nearby.shared.title(option: o, s: sp))
-                    .font(.body.weight(.semibold)).foregroundStyle(Color.brandNavy).lineLimit(2)
+                    .font(.body.weight(.semibold)).foregroundStyle(Color.brandInk).lineLimit(2)
                 Text(Nearby.shared.detail(option: o, need: panel.need, s: sp, away: panel.away))
                     .font(.subheadline).foregroundStyle(Color(uiColor: .secondaryLabel))
             }

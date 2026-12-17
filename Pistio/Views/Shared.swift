@@ -106,7 +106,7 @@ extension HeroHeader where Trailing == EmptyView, Content == EmptyView {
 struct BigStat: View {
     var value: String
     var label: String
-    var color: Color = .brandNavy
+    var color: Color = .brandInk
     var labelColor: Color = .secondary
 
     var body: some View {
@@ -122,7 +122,7 @@ struct BigStat: View {
 struct SectionLabel: View {
     var text: String
     var body: some View {
-        Text(text.uppercased()).font(.body(13, .bold)).tracking(1.2).foregroundStyle(Color.brandBlue)
+        Text(text.uppercased()).font(.body(13, .bold)).tracking(1.2).foregroundStyle(Color.brandLink)
     }
 }
 
@@ -204,6 +204,13 @@ extension ActivityKind {
 }
 
 extension Color {
+    /// Brand navy for text on light surfaces, near-white in dark mode: use it for text and icons on
+    /// system backgrounds, sheets and materials (brandNavy stays for text on teal or white chips).
+    static let brandInk = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.95, alpha: 1) : UIColor(red: 5/255, green: 24/255, blue: 64/255, alpha: 1) })
+
+    /// Brand blue for text and icons: brighter in dark mode, where the brand blue is too dark to read.
+    static let brandLink = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.45, green: 0.62, blue: 1, alpha: 1) : UIColor(red: 0, green: 69/255, blue: 251/255, alpha: 1) })
+
     /// ARGB from the shared piste-map palette.
     init(argb: Int64) {
         let v = UInt32(truncatingIfNeeded: argb)

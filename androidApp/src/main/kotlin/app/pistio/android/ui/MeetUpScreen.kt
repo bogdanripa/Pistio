@@ -211,7 +211,7 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                                 Text("ETA ${Format.time(Time.now() + r.duration)}")
                             }
                             Text(r.summary.ifEmpty { "Already there" }, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                            if (expandedId == p.id) { Spacer(Modifier.height(8.dp)); RouteSteps(r) }
+                            if (expandedId == p.id) { Spacer(Modifier.height(8.dp)); RouteSteps(r, vm.map?.ways.orEmpty()) }
                         }
                     }
                 }

@@ -123,4 +123,25 @@ class ItineraryTest {
         assertEquals(listOf(PisteDifficulty.EASY, PisteDifficulty.INTERMEDIATE, PisteDifficulty.EASY), down)
         assertEquals(r.geometry.size, segs.sumOf { it.points.size - 1 } + 1)
     }
+
+    /** From the UI review: pieces of one slope merged, short links folded in, a long traverse kept. */
+    @Test
+    fun mergesPiecesAndFoldsShortLinks() {
+        add("c0", WayType.CONNECTOR, "Walk", 20.0, 4.0)
+        add("l1", WayType.LIFT, "Chairlift Fortini", 900.0, 180.0, lift = LiftType.CHAIR_LIFT)
+        add("c1", WayType.CONNECTOR, "Link", 15.0, 3.0)
+        add("p1", WayType.PISTE, "Red 53", 400.0, 80.0, PisteDifficulty.INTERMEDIATE)
+        add("c2", WayType.CONNECTOR, "Link", 10.0, 2.0)
+        add("p2", WayType.PISTE, "Red 53", 300.0, 60.0, PisteDifficulty.INTERMEDIATE)
+        add("c3", WayType.CONNECTOR, "Long traverse", 250.0, 50.0)
+        add("p3", WayType.PISTE, "Blue 12", 500.0, 100.0, PisteDifficulty.EASY)
+        val legs = Itinerary.legs(route(), ways)
+        assertEquals(listOf(LegKind.RIDE, LegKind.SKI, LegKind.WALK, LegKind.SKI), legs.map { it.kind })
+        assertEquals(listOf("Ski Red 53", "Ski Blue 12"), listOf(legs[1].title, legs[3].title))
+        assertEquals(0, legs[0].startIndex)
+        assertEquals(920.0, legs[0].distance)
+        assertEquals(725.0, legs[1].distance)
+        assertEquals(listOf("Red 53"), legs[1].via)
+        assertEquals(250.0, legs[2].distance)
+    }
 }

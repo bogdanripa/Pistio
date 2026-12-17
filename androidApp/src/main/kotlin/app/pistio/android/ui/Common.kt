@@ -42,6 +42,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -284,8 +287,8 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
                         Text("${leg.title} ${Format.distance(leg.distance)}", style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        Text(leg.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Brand.Navy)
-                        leg.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Navy.copy(alpha = 0.8f)) }
+                        Text(leg.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        leg.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)) }
                         Text(if (leg.kind == app.pistio.core.routing.LegKind.RIDE) "Ride · ${Format.duration(leg.duration)}"
                              else "${Format.distance(leg.distance)} · ${Format.duration(leg.duration)}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

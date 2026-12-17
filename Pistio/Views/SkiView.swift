@@ -111,10 +111,10 @@ struct SkiView: View {
     private var topBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(Color.brandNavy)
+                Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInk)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(model.map?.name ?? model.speech.t(en: "Pistio", ro: "Pistio"))
-                        .font(.body(17, .bold)).foregroundStyle(Color.brandNavy).lineLimit(1)
+                        .font(.body(17, .bold)).foregroundStyle(Color.brandInk).lineLimit(1)
                     if model.map != nil {
                         Text(model.speech.t(en: "Slopes, lifts, huts", ro: "Pârtii, instalații, cabane")).font(.caption).foregroundStyle(.secondary)
                     }
@@ -263,38 +263,38 @@ struct SkiView: View {
                             Label(Format.duration(route.duration), systemImage: "clock")
                             Label(Format.distance(route.distance), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                         }
-                        .font(.headline).foregroundStyle(Color.brandNavy)
+                        .font(.headline).foregroundStyle(Color.brandInk)
                         let prefs = model.settings.routePrefs.summary(s: model.speech)
                         if !prefs.isEmpty {
                             Label(prefs, systemImage: "slider.horizontal.3").font(.subheadline)
                         }
                         if !route.avoidedSlopes.isEmpty {
-                            Label("Only way there includes \(route.avoidedSlopes.joined(separator: ", ")).", systemImage: "exclamationmark.triangle.fill")
+                            Label(model.speech.t(en: "Only way there includes \(route.avoidedSlopes.joined(separator: ", ")).", ro: "Singura cale trece pe \(route.avoidedSlopes.joined(separator: ", "))."), systemImage: "exclamationmark.triangle.fill")
                                 .font(.subheadline).foregroundStyle(.orange)
                         }
                         if route.liftsClosed {
-                            Label("The lifts have closed for today: this is the way for when they open.", systemImage: "moon.zzz")
+                            Label(model.speech.t(en: "The lifts have closed for today: this is the way for when they open.", ro: "Instalațiile s-au închis azi: acesta e drumul pentru când se deschid."), systemImage: "moon.zzz")
                                 .font(.subheadline).foregroundStyle(.orange)
                         }
                         if let area = model.navigator.previewArea {
-                            Label("Directions start once you're at \(area).", systemImage: "location").font(.subheadline)
+                            Label(model.speech.t(en: "Directions start once you're at \(area).", ro: "Indicațiile încep când ajungi în \(area)."), systemImage: "location").font(.subheadline)
                         }
                         if model.navigator.awaitingStart {
                             Button { model.navigator.start(); showRoute = false } label: {
-                                Label("Go", systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
+                                Label(model.speech.t(en: "Go", ro: "Pornim"), systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
                             }
                             .buttonStyle(.borderedProminent)
                             .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                         }
                     }
-                    Section("Steps") {
+                    Section(model.speech.t(en: "Steps", ro: "Pași")) {
                         @Bindable var nav = model.navigator
                         RouteStepsView(route: route, focus: $nav.focusedLeg)
                     }
                 }
             }
-            .navigationTitle(model.navigator.title ?? "Route")
-            .toolbar { Button("Done") { showRoute = false } }
+            .navigationTitle(model.navigator.title ?? model.speech.t(en: "Route", ro: "Traseu"))
+            .toolbar { Button(model.speech.t(en: "Done", ro: "Gata")) { showRoute = false } }
         }
         .presentationDetents([.medium, .large])
                 .presentationBackground(Color(uiColor: .systemBackground))
@@ -448,13 +448,13 @@ struct ResortPickerPrompt: View {
             } else {
                 Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
                 Text(model.speech.t(en: "You're not at a ski area.", ro: "Nu ești într-o zonă de schi."))
-                    .font(.body(17, .bold)).foregroundStyle(Color.brandNavy).multilineTextAlignment(.center)
+                    .font(.body(17, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
                 Text(model.speech.t(en: "Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
                                     ro: "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure."))
                     .font(.body(14)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
                 if let n = model.autoResort.nearest {
                     Label(n.label(s: model.speech), systemImage: "mountain.2")
-                        .font(.body(14, .semibold)).foregroundStyle(Color.brandNavy).multilineTextAlignment(.center)
+                        .font(.body(14, .semibold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
                 }
                 if model.recorder.lastPoint == nil {
                     Text(model.speech.t(en: "Waiting for your location…", ro: "Se așteaptă locația…"))

@@ -312,14 +312,14 @@ fun SkiScreen(vm: AppViewModel) {
                     style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
                 val prefs = vm.settings.current.routePrefs.summary(sp)
                 if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
-                if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ Only way there includes ${r.route.avoidedSlopes.joinToString()}.",
+                if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ " + sp.t("Only way there includes ${r.route.avoidedSlopes.joinToString()}.", "Singura cale trece pe ${r.route.avoidedSlopes.joinToString()}."),
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
-                if (r.route.liftsClosed) Text("The lifts have closed for today: this is the way for when they open.",
+                if (r.route.liftsClosed) Text(sp.t("The lifts have closed for today: this is the way for when they open.", "Instalațiile s-au închis azi: acesta e drumul pentru când se deschid."),
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
                 if (r.awaitingStart) androidx.compose.material3.Button(onClick = { vm.startRoute(); showRoute = false },
                     Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text("Go") }
-                r.previewArea?.let { Text("Directions start once you're at $it.", style = MaterialTheme.typography.bodyMedium) }
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.t("Go", "Pornim"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                r.previewArea?.let { Text(sp.t("Directions start once you're at $it.", "Indicațiile încep când ajungi în $it."), style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
                 RouteSteps(r.route, map?.ways.orEmpty(), focusedLeg) { leg ->
                     focusedLeg = leg
@@ -578,7 +578,7 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.navigateTo(way); onDone() }, enabled = rec.lastPoint != null) {
+            Button(onClick = { vm.navigateTo(way); onDone() }) {
                 Text(if (way.isLift) sp.t("Take me to it", "Du-mă la ea") else sp.t("Take me there", "Du-mă acolo"))
             }
             OutlinedButton(onClick = { naming = true }) { Text(sp.t("Nickname", "Poreclă")) }

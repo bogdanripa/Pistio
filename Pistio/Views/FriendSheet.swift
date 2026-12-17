@@ -26,7 +26,7 @@ struct FriendSheet: View {
                 Avatar(name: name, picture: saved?.picture, size: 64,
                        ring: live.map { !$0.isStale(now: now) && canSee } ?? false ? Color.brandTeal : .gray.opacity(0.4))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(name).font(.display(26)).foregroundStyle(Color.brandNavy)
+                    Text(name).font(.display(26)).foregroundStyle(Color.brandInk)
                     Text(headline(sp, live, saved, now)).font(.body(15)).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -103,6 +103,6 @@ private struct Fact: View {
             .font(.body(14, .bold)).lineLimit(1)
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(Capsule().fill(Color.brandBlue.opacity(0.1)))
-            .foregroundStyle(Color.brandNavy)
+            .foregroundStyle(Color.brandInk)
     }
 }
