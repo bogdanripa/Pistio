@@ -223,6 +223,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
     Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         header()
         SectionTitle("You")
+        MyPhotoRow(vm)
         OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text("Display name") })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(a.label) }) }
@@ -306,3 +307,56 @@ fun DeleteAccountButton(vm: AppViewModel) {
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.t("Cancel", "Anulează")) } },
     )
 }
+
+/** My picture (from Google sign-in by default), with "Change photo" and "Use my Google photo". */
+@Composable
+private fun MyPhotoRow(vm: AppViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val s by vm.settings.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var picture by remember { mutableStateOf<String?>(null) }
+    var custom by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        runCatching { vm.container.server.me() }.getOrNull()?.let { (p, c) -> picture = p; custom = c }
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true; failed = false
+        scope.launch {
+            val jpeg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { squareJpeg(context, uri) }
+            val p = jpeg?.let { runCatching { vm.container.server.uploadPhoto(it) }.getOrNull() }
+            if (p != null) { app.pistio.android.data.Photos.forget(picture); picture = p; custom = true } else failed = true
+            busy = false
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            PersonAvatar(s.displayName, picture, 56)
+            if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp))
+        }
+        Column(Modifier.padding(start = 14.dp)) {
+            TextButton(onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                Text(if (picture == null) "Add a photo" else "Change photo")
+            }
+            if (custom) TextButton(onClick = {
+                busy = true
+                scope.launch {
+                    picture = runCatching { vm.container.server.deletePhoto() }.getOrNull()
+                    custom = false; busy = false
+                }
+            }) { Text("Use my Google photo") }
+            if (failed) Text("Couldn't upload. Check your connection.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Centre-cropped square, 512 px, JPEG: small enough to upload from the slopes. */
+private fun squareJpeg(context: android.content.Context, uri: android.net.Uri): ByteArray? = runCatching {
+    val src = context.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
+    val side = minOf(src.width, src.height)
+    val square = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+    val scaled = android.graphics.Bitmap.createScaledBitmap(square, 512, 512, true)
+    java.io.ByteArrayOutputStream().also { scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+}.getOrNull()

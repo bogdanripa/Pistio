@@ -105,9 +105,34 @@ final class PistioServer {
         }
     }
 
+    // MARK: Photo
+
+    /// A picture as the server gives it (an https URL, or a path to a photo someone uploaded) as a URL.
+    static func pictureURL(_ picture: String?) -> URL? {
+        guard let picture, !picture.isEmpty else { return nil }
+        return URL(string: picture, relativeTo: base)?.absoluteURL
+    }
+
+    /// My picture as friends see it, and whether it's one I uploaded (rather than Google's).
+    func me() async throws -> (picture: String?, custom: Bool) {
+        let o = try await call("GET", "/api/me")
+        return (o["picture"] as? String, o["customPhoto"] as? Bool ?? false)
+    }
+
+    /// Uploads my own photo (JPEG, ≤400 KB) instead of Google's; returns the new picture.
+    func uploadPhoto(_ jpeg: Data) async throws -> String? {
+        let data = try await raw("PUT", "/api/me/photo", ["image": jpeg.base64EncodedString()], auth: true, timeout: 40)
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["picture"] as? String
+    }
+
+    /// Back to the Google photo; returns it (nil if there's none).
+    func deletePhoto() async throws -> String? {
+        try await call("DELETE", "/api/me/photo")["picture"] as? String
+    }
+
     // MARK: Shake to add a friend
 
-    struct ShakePerson: Identifiable, Hashable { let id: String; let name: String }
+    struct ShakePerson: Identifiable, Hashable { let id: String; let name: String; var picture: String? = nil }
 
     /// I shook my phone: who else shook at the same moment nearby (any platform). Waits up to ~10 s.
     func shake(lat: Double?, lon: Double?, accuracy: Double?) async throws -> [ShakePerson] {
@@ -116,7 +141,7 @@ final class PistioServer {
         if let accuracy { body["accuracy"] = accuracy }
         let data = try await raw("POST", "/api/shake", body, auth: true, timeout: 25)
         let people = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["people"] as? [[String: Any]] ?? []
-        return people.compactMap { p in (p["id"] as? String).map { ShakePerson(id: $0, name: p["name"] as? String ?? "") } }
+        return people.compactMap { p in (p["id"] as? String).map { ShakePerson(id: $0, name: p["name"] as? String ?? "", picture: p["picture"] as? String) } }
     }
 
     /// I confirmed them. Friends (the new graph) once they confirm me too within ~30 s, else nil.

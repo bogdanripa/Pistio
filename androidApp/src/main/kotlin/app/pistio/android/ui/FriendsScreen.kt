@@ -83,6 +83,8 @@ fun FriendsScreen(vm: AppViewModel) {
     var pickWay by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<String?>(null) }
     var meetUp by remember { mutableStateOf(false) }
+    var friendSheet by remember { mutableStateOf<String?>(null) }
+    friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
     if (meetUp) { MeetUpScreen(vm, onBack = { meetUp = false }); return }
 
     val crew = Crew.of(graph, now)
@@ -112,7 +114,7 @@ fun FriendsScreen(vm: AppViewModel) {
                         val l = live.firstOrNull { it.id == f.id }
                         val on = l != null && !l.sharingPaused && !l.isStale(now)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Avatar(f.name, if (on) Brand.Teal else Color.White.copy(alpha = 0.3f), 52)
+                            PersonAvatar(f.name, f.picture, 52, if (on) Brand.Teal else Color.White.copy(alpha = 0.3f))
                             Text(f.name.substringBefore(' '), color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             Text(when {
                                 l == null -> sp.t("not sharing", "nu partajează")
@@ -183,8 +185,8 @@ fun FriendsScreen(vm: AppViewModel) {
                 style = MaterialTheme.typography.bodySmall)
             if (!folded) graph.friends.sortedBy { it.name }.forEach { f ->
                 val l = live.firstOrNull { it.id == f.id }
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(f.name, if (l == null || l.sharingPaused || l.isStale(now)) Color.Gray else Brand.Teal)
+                Row(Modifier.fillMaxWidth().clickable { friendSheet = f.id }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PersonAvatar(f.name, f.picture, 40, if (l == null || l.sharingPaused || l.isStale(now)) Color.Gray else Brand.Teal, 2)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(f.name, fontWeight = FontWeight.Medium)
                         Text(when {
@@ -291,13 +293,6 @@ private fun GroupRow(vm: AppViewModel, sp: Speech, g: SkiGroup) {
         }
         InviteButton(vm, sp, g)
         IconButton(onClick = { vm.social.leaveGroup(g.id) }) { Icon(Icons.Filled.Close, sp.t("Leave", "Ieși")) }
-    }
-}
-
-@Composable
-private fun Avatar(name: String, ring: Color, size: Int = 38) {
-    Box(Modifier.size(size.dp).background(ring, CircleShape).padding(if (size > 40) 3.dp else 2.dp).background(Brand.Blue, CircleShape), contentAlignment = Alignment.Center) {
-        Text(name.take(1).uppercase(), color = Color.White, fontFamily = PistioType.Display, fontSize = (size * 0.42).sp)
     }
 }
 

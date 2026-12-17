@@ -35,7 +35,8 @@ sealed interface MapItem {
     data class Numbered(val at: Coordinate, val number: Int, val title: String) : MapItem
     /** A friend: round avatar with initials, white ring, tail and a name pill (faded when stale). */
     data class Friend(val at: Coordinate, val name: String, val status: Color?, val stale: Boolean,
-                      val minutesAgo: Int = 0, val concern: Boolean = false) : MapItem
+                      val minutesAgo: Int = 0, val concern: Boolean = false, val id: String = "",
+                      val photo: android.graphics.Bitmap? = null) : MapItem
 }
 
 private fun Coordinate.geo() = GeoPoint(latitude, longitude)
@@ -53,10 +54,12 @@ fun SkiMap(
     modifier: Modifier = Modifier,
     onPoiTap: (PointOfInterest) -> Unit = {},
     onWayTap: (app.pistio.core.map.MapWay) -> Unit = {},
+    onFriendTap: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val tap = rememberUpdatedState(onPoiTap)
     val wayTap = rememberUpdatedState(onWayTap)
+    val friendTap = rememberUpdatedState(onFriendTap)
     val mapView = remember {
         MapView(context).apply {
             // Relief and contours, desaturated and washed towards white like a printed map.
@@ -81,7 +84,7 @@ fun SkiMap(
         view.tag = state
         view.overlays.clear()
         resort?.let { view.overlays += PisteMapOverlay(it, view.resources.displayMetrics.density, { poi -> tap.value(poi) }, { w -> wayTap.value(w) }) }
-        items.forEach { addItem(view, it) }
+        items.forEach { addItem(view, it) { id -> friendTap.value(id) } }
         if (focus != null && focus != previousFocus) {
             view.post {
                 if (focus.maxLatitude - focus.minLatitude < 1e-5) view.controller.animateTo(GeoPoint(focus.center.latitude, focus.center.longitude), 16.0, 600L)
@@ -93,7 +96,7 @@ fun SkiMap(
 }
 
 
-private fun addItem(view: MapView, item: MapItem) {
+private fun addItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit = {}) {
     val overlay: Overlay = when (item) {
         is MapItem.Line -> Polyline(view).apply {
             setPoints(item.points.map { it.geo() })
@@ -127,6 +130,7 @@ private fun addItem(view: MapView, item: MapItem) {
             icon = android.graphics.drawable.BitmapDrawable(view.resources, friendBubble(view.resources.displayMetrics.density, item))
             // Anchor at the tail's tip, which sits just above the name pill.
             setAnchor(Marker.ANCHOR_CENTER, FRIEND_TAIL_FRACTION)
+            if (item.id.isNotEmpty()) setOnMarkerClickListener { _, _ -> onFriendTap(item.id); true }
         }
     }
     view.overlays += overlay
@@ -191,8 +195,19 @@ private fun friendBubble(density: Float, f: MapItem.Friend): android.graphics.Bi
     // Ring and avatar
     c.drawCircle(cx, cy, r + 3f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
     c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (f.concern) 0xFFC62828.toInt() else friendColor(clean); this.alpha = alpha })
-    val ini = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15f * density; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER; this.alpha = alpha }
-    c.drawText(initials, cx, cy - (ini.descent() + ini.ascent()) / 2, ini)
+    val photo = f.photo
+    if (photo != null && !f.concern) {
+        // Their picture, centre-cropped into the circle.
+        val side = minOf(photo.width, photo.height)
+        val src = android.graphics.Rect((photo.width - side) / 2, (photo.height - side) / 2, (photo.width + side) / 2, (photo.height + side) / 2)
+        val save = c.save()
+        c.clipPath(android.graphics.Path().apply { addCircle(cx, cy, r, android.graphics.Path.Direction.CW) })
+        c.drawBitmap(photo, src, android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.alpha = alpha })
+        c.restoreToCount(save)
+    } else {
+        val ini = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15f * density; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER; this.alpha = alpha }
+        c.drawText(initials, cx, cy - (ini.descent() + ini.ascent()) / 2, ini)
+    }
     // Status dot
     f.status?.let { s ->
         val sx = cx + r * 0.75f; val sy = cy - r * 0.75f

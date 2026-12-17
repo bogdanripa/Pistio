@@ -180,3 +180,34 @@ test('shake: both see each other, friends only once both confirm (Apple and Goog
   assert.deepEqual(c.body.people, []);
   assert.deepEqual(d.body.people, []);
 });
+
+test('photos: Google picture by default, my upload wins, friends see it, delete goes back', async () => {
+  const pool2 = pool;
+  const a = await signIn('photo-a', 'Ana');
+  const b = await signIn('photo-b', 'Ben');
+  await pool2.query("UPDATE users SET picture = 'https://lh3.googleusercontent.com/a/x' WHERE id = 'google:photo-a'");
+  await call('POST', '/api/invites', a, { id: 'inv-photo', expiresAt: later });
+  await call('POST', '/api/invites/inv-photo/accept', b);
+  const seen = async () => (await call('GET', '/api/social', b)).body.friends.find((f) => f.id === 'google:photo-a').picture;
+  assert.equal(await seen(), 'https://lh3.googleusercontent.com/a/x');
+
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7)]);
+  assert.equal((await call('PUT', '/api/me/photo', a, { image: 'nope' })).status, 400);
+  const up = await call('PUT', '/api/me/photo', a, { image: jpeg.toString('base64') });
+  assert.equal(up.status, 200);
+  assert.match(up.body.picture, /^\/api\/photos\/google:photo-a\?v=\d+$/);
+  assert.equal(await seen(), up.body.picture);
+  assert.equal((await call('GET', '/api/me', a)).body.customPhoto, true);
+
+  const img = await fetch(base + up.body.picture);
+  assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  assert.equal(Buffer.from(await img.arrayBuffer()).length, jpeg.length);
+
+  // Signing in again keeps my upload.
+  await signIn('photo-a', 'Ana');
+  assert.equal(await seen(), up.body.picture);
+
+  assert.equal((await call('DELETE', '/api/me/photo', a)).body.picture, 'https://lh3.googleusercontent.com/a/x');
+  assert.equal(await seen(), 'https://lh3.googleusercontent.com/a/x');
+  assert.equal((await fetch(base + up.body.picture)).status, 404);
+});

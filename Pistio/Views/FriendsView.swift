@@ -9,6 +9,7 @@ struct FriendsView: View {
     @State private var naming: MapWay?
     @State private var picking = false
     @State private var removing: Shared.Friend?
+    @State private var friendSheet: FriendID?
 
     private var sp: Speech { model.speech }
 
@@ -81,6 +82,8 @@ struct FriendsView: View {
                     if crew == nil || showAll {
                         ForEach(model.social.graph.friends.sorted { $0.name < $1.name }, id: \.id) { f in
                             FriendRow(friend: f, live: model.friends.friends.first { $0.id == f.id })
+                                .contentShape(Rectangle())
+                                .onTapGesture { friendSheet = FriendID(id: f.id) }
                                 .swipeActions { Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { removing = f } }
                         }
                     }
@@ -125,6 +128,7 @@ struct FriendsView: View {
             .refreshable { await model.refreshFriends() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
+            .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id).presentationDetents([.medium]) }
             .sheet(isPresented: $newGroup) { NewGroupSheet() }
             .sheet(isPresented: $picking) { GroupWayPicker { picking = false; naming = $0 } }
             .sheet(item: Binding(get: { naming.map(IdentifiedWay.init) }, set: { naming = $0?.way })) { NicknameSheet(way: $0.way) }
@@ -180,9 +184,7 @@ struct CrewHero: View {
                             let l = model.friends.friends.first { $0.id == f.id }
                             let on = l.map { !$0.sharingPaused && !$0.isStale(now: now) } ?? false
                             VStack(spacing: 2) {
-                                Text(f.name.prefix(1).uppercased()).font(.display(22)).foregroundStyle(.white)
-                                    .frame(width: 50, height: 50).background(Circle().fill(Color.brandBlue))
-                                    .overlay(Circle().stroke(on ? Color.brandTeal : .white.opacity(0.3), lineWidth: 3))
+                                Avatar(name: f.name, picture: f.picture, size: 50, ring: on ? .brandTeal : .white.opacity(0.3))
                                 Text(f.name.components(separatedBy: " ").first ?? f.name).font(.body(12, .bold)).foregroundStyle(.white)
                                 Text(on ? (l?.currentWay ?? "live") : l == nil ? sp.t(en: "not sharing", ro: "nu partajează") : sp.t(en: "paused", ro: "pauză"))
                                     .font(.body(11, .bold)).foregroundStyle(on ? Color.brandTeal : .white.opacity(0.55)).lineLimit(1).frame(maxWidth: 72)
@@ -289,11 +291,7 @@ private struct FriendRow: View {
         let now = Date()
         let fresh = live.map { !$0.sharingPaused && !$0.isStale(now: now) } ?? false
         HStack(spacing: 12) {
-            Text(friend.name.prefix(1).uppercased())
-                .font(.headline).foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(Color.brandNavy, in: Circle())
-                .overlay(Circle().stroke(fresh ? Color.brandTeal : .gray, lineWidth: 2))
+            Avatar(name: friend.name, picture: friend.picture, size: 38, ring: fresh ? .brandTeal : .gray, ringWidth: 2)
             VStack(alignment: .leading) {
                 Text(friend.name).fontWeight(.medium)
                 Text(status(sp, now)).font(.caption).foregroundStyle(.secondary)

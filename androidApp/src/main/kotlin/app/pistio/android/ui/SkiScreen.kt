@@ -182,6 +182,13 @@ fun SkiScreen(vm: AppViewModel) {
         }
     }
 
+    // Friends' pictures on their map markers: load them, and redraw when one arrives.
+    val socialGraph by vm.social.graph.collectAsStateWithLifecycle()
+    @Suppress("UNUSED_VARIABLE") val photosVersion by app.pistio.android.data.Photos.version.collectAsStateWithLifecycle()
+    val pictureOf: (String) -> String? = { id -> socialGraph.friends.firstOrNull { it.id == id }?.picture }
+    LaunchedEffect(socialGraph.friends.map { it.picture }) { socialGraph.friends.forEach { app.pistio.android.data.Photos.load(it.picture) } }
+    var friendSheet by remember { mutableStateOf<String?>(null) }
+    friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
     val items = buildList {
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
         selectedWay?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
@@ -190,12 +197,14 @@ fun SkiScreen(vm: AppViewModel) {
         val g = group
         if (g != null) {
             g.members.forEach { m -> m.route?.let { add(MapItem.Line(it.geometry, Brand.Navy.copy(alpha = 0.35f), 6f)) } }
-            g.members.forEach { m -> add(MapItem.Friend(m.position, m.name, null, stale = false, concern = m.concern)) }
+            g.members.forEach { m -> add(MapItem.Friend(m.position, m.name, null, stale = false, concern = m.concern, id = m.id,
+                photo = app.pistio.android.data.Photos.cached(pictureOf(m.id)))) }
         } else {
             // On a trip, the map shows the crew, not all 100 Pistio friends.
             val crew = vm.container.crewIds()
             friends.filter { crew.isEmpty() || it.id in crew }
-                .forEach { f -> add(MapItem.Friend(f.position, f.name, f.activity.color, f.isStale(), ((app.pistio.core.Time.now() - f.updatedAt) / 60).toInt())) }
+                .forEach { f -> add(MapItem.Friend(f.position, f.name, f.activity.color, f.isStale(), ((app.pistio.core.Time.now() - f.updatedAt) / 60).toInt(),
+                    id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)))) }
         }
         rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
         if (contributions.isNotEmpty()) {
@@ -205,7 +214,8 @@ fun SkiScreen(vm: AppViewModel) {
 
     Box(Modifier.fillMaxSize()) {
         SkiMap(map, items, focus, Modifier.fillMaxSize(), onPoiTap = { vm.selectedPoi.value = it; vm.selectedWay.value = null },
-            onWayTap = { vm.selectedWay.value = it; vm.selectedPoi.value = null })
+            onWayTap = { vm.selectedWay.value = it; vm.selectedPoi.value = null },
+            onFriendTap = { friendSheet = it })
 
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {

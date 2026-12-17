@@ -56,6 +56,9 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS apple_refresh_token text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS photo bytea;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS photo_type text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS photo_version bigint;
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash text PRIMARY KEY,
   user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -108,6 +111,9 @@ CREATE TABLE IF NOT EXISTS locations (
 
 /** A handler that already wrote its own response. */
 const RAW = Symbol('raw');
+const MAX_PHOTO = 400 * 1024;
+/** A user's picture: their uploaded photo (served here) wins over the one from Google. */
+const PIC = (u) => `CASE WHEN ${u}.photo_version IS NOT NULL THEN '/api/photos/' || ${u}.id || '?v=' || ${u}.photo_version ELSE ${u}.picture END`;
 
 class HttpError extends Error {
   constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
@@ -132,12 +138,12 @@ function send(res, status, body, headers = {}) {
   res.end(data);
 }
 
-async function readJson(req) {
+async function readJson(req, limit = MAX_BODY) {
   let size = 0;
   const chunks = [];
   for await (const c of req) {
     size += c.length;
-    if (size > MAX_BODY) throw new HttpError(413, 'too_large');
+    if (size > limit) throw new HttpError(413, 'too_large');
     chunks.push(c);
   }
   if (!chunks.length) return {};
@@ -238,7 +244,7 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
 
   async function social(me) {
     const friends = await q(
-      `SELECT u.id, u.name, u.picture, f.since, f.via_invite
+      `SELECT u.id, u.name, ${PIC('u')} AS picture, f.since, f.via_invite
          FROM friendships f JOIN users u ON u.id = f.friend_id
         WHERE f.user_id = $1 ORDER BY f.since`, [me]);
     const groups = await q(
@@ -268,7 +274,8 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
                                       updated_at = now()`, [who.id, name, who.picture]);
     const token = crypto.randomBytes(32).toString('base64url');
     await q('INSERT INTO sessions (token_hash, user_id) VALUES ($1, $2)', [sha256(token), who.id]);
-    return { token, user: { id: who.id, name, picture: who.picture || undefined } };
+    const me = await q(`SELECT ${PIC('users')} AS picture FROM users WHERE id = $1`, [who.id]);
+    return { token, user: { id: who.id, name, picture: me.rows[0]?.picture || undefined } };
   }
 
   const routes = {
@@ -316,6 +323,45 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
       return { ok: true };
     },
 
+    /** Me as friends see me: { id, name, picture? } (picture: an https URL or a /api/photos path). */
+    'GET /api/me': async (_req, me) => {
+      const r = await q(`SELECT id, name, ${PIC('users')} AS picture, photo_version FROM users WHERE id = $1`, [me]);
+      const u = r.rows[0];
+      return { id: u.id, name: u.name, picture: u.picture || undefined, customPhoto: u.photo_version !== null };
+    },
+
+    /** My own photo instead of Google's: { image: base64 JPEG/PNG, ≤400 KB }. -> { picture } */
+    'PUT /api/me/photo': async (req, me) => {
+      const b = await readJson(req, MAX_PHOTO * 1.4 + 1024);
+      const bytes = typeof b.image === 'string' ? Buffer.from(b.image, 'base64') : null;
+      if (!bytes || bytes.length < 100 || bytes.length > MAX_PHOTO) throw new HttpError(400, 'bad_image');
+      const type = bytes[0] === 0xff && bytes[1] === 0xd8 ? 'image/jpeg'
+        : bytes[0] === 0x89 && bytes[1] === 0x50 ? 'image/png' : null;
+      if (!type) throw new HttpError(400, 'bad_image');
+      const r = await q(
+        `UPDATE users SET photo = $2, photo_type = $3, photo_version = $4, updated_at = now() WHERE id = $1
+         RETURNING ${PIC('users')} AS picture`, [me, bytes, type, Date.now()]);
+      return { picture: r.rows[0].picture };
+    },
+
+    /** Back to the Google photo (or none). */
+    'DELETE /api/me/photo': async (_req, me) => {
+      const r = await q(
+        `UPDATE users SET photo = NULL, photo_type = NULL, photo_version = NULL, updated_at = now() WHERE id = $1
+         RETURNING picture`, [me]);
+      return { picture: r.rows[0]?.picture || undefined };
+    },
+
+    /** An uploaded photo (open: friends' apps load it as an image; the URL changes with each upload). */
+    'GET /api/photos/:id': async (_req, _me, params, res) => {
+      const r = await q('SELECT photo, photo_type FROM users WHERE id = $1 AND photo IS NOT NULL', [params.id]);
+      if (!r.rowCount) throw new HttpError(404, 'no_photo');
+      res.writeHead(200, { 'content-type': r.rows[0].photo_type, 'cache-control': 'public, max-age=31536000, immutable',
+        'content-length': r.rows[0].photo.length });
+      res.end(r.rows[0].photo);
+      return RAW;
+    },
+
     /** Removes the account and everything tied to it (friendships, groups, location, invites). */
     'DELETE /api/me': async (_req, me) => {
       const u = await q('DELETE FROM users WHERE id = $1 RETURNING apple_refresh_token', [me]);
@@ -357,7 +403,7 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
     /** I opened someone's invite: friends on both sides, and in their group if it had one. */
     'POST /api/invites/:id/accept': async (_req, me, params) => {
       const r = await q(
-        `SELECT i.id, i.from_id, i.group_id, i.expires_at, u.name, u.picture
+        `SELECT i.id, i.from_id, i.group_id, i.expires_at, u.name, ${PIC('u')} AS picture
            FROM invites i JOIN users u ON u.id = i.from_id WHERE i.id = $1`, [params.id]);
       const inv = r.rows[0];
       if (!inv) throw new HttpError(404, 'unknown_invite');
@@ -399,7 +445,7 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
         ? { lat, lon, acc: Math.max(0, Math.min(num(b.accuracy) ?? 0, 1000)) } : {};
       const ids = await shakes.shake(me, pos);
       if (!ids.length) return { people: [] };
-      const r = await q('SELECT id, name, picture FROM users WHERE id = ANY($1)', [ids]);
+      const r = await q(`SELECT id, name, ${PIC('users')} AS picture FROM users WHERE id = ANY($1)`, [ids]);
       return { people: ids.map((id) => r.rows.find((u) => u.id === id)).filter(Boolean)
         .map((u) => ({ id: u.id, name: u.name, picture: u.picture || undefined })) };
     },
@@ -418,7 +464,7 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
       const made = await q(
         `INSERT INTO friendships (user_id, friend_id, since, via_invite)
          VALUES ($1, $2, $3, 'shake'), ($2, $1, $3, 'shake') ON CONFLICT DO NOTHING`, [me, them, now()]);
-      const u = await q('SELECT id, name, picture FROM users WHERE id = $1', [them]);
+      const u = await q(`SELECT id, name, ${PIC('users')} AS picture FROM users WHERE id = $1`, [them]);
       if (!u.rowCount) return { matched: false };
       return {
         matched: true, joined: made.rowCount > 0,
@@ -504,7 +550,7 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/area'].includes(key) };
+    return { method, re, names, handler, open: ['GET /api/health', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/area', 'GET /api/photos/:id'].includes(key) };
   });
 
   return async function handle(req, res) {
