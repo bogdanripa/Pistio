@@ -223,10 +223,21 @@ rate-limited the build machine. Either works; reorder if you prefer.
 - **Map data licence.** OSM data is ODbL: keep the attribution (shown in both apps) and respect share-alike
   if the derived map database is redistributed. Use an own Overpass/tile service in production;
   the public instances have usage limits.
-- **Pilot resort.** Poiana Brașov is preset. Against real OSM data the importer builds a 733-node network,
+- **Pilot resort: Madonna di Campiglio** (Skiarea Campiglio Dolomiti di Brenta: Campiglio, Folgarida-Marilleva
+  and Pinzolo). It is the first preset. Against real OSM data (December 2026) the importer builds a 2,966-node network
+  with 60 lifts and 220 slopes, 74% of them named, and every lift bottom reaches every other for an advanced
+  skier, Pinzolo included. Two fixes were needed to get there:
+  - consecutive lift sections that meet at one station but share no OSM node are now chained
+    (`OsmImporter.Options.liftTransferRadius`);
+  - the three Pinzolo–Campiglio Express sections are marked two-way in the preset (`ResortInfo.twoWayLifts`).
+    Section I is drawn top-to-bottom in OSM, and the link is ridden in both directions.
+
+  About a quarter of slopes have no name or number, so guidance says "the blue slope" there. Group nicknames and
+  the Contribute flow cover this. Check against the official piste map on the mountain.
+- **Second resort: Poiana Brașov.** Against real OSM data the importer builds a 733-node network,
   64% of slopes/lifts named; 7 of 10 lift bottoms reach each other for an advanced skier. The remaining gaps
   (e.g. the Slalom platter 400 m from anything, Bradul ending 106 m short of the base) are real gaps in OSM data,
-  which is what the Contribute flow is for. Check against the official resort map before the pilot.
+  which is what the Contribute flow is for.
 - **Routing heuristics** (speeds per ability, lift boarding times, station walking radius) are first guesses
   in `SkierProfile`, `LiftType` and `OsmImporter.Options`. Calibrate them with recorded days.
 

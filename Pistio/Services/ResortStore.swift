@@ -19,6 +19,7 @@ final class ResortStore {
     /// build should go through Pistio's own tile/data service instead.
     private let endpoints = [
         URL(string: "https://overpass-api.de/api/interpreter")!,
+        URL(string: "https://maps.mail.ru/osm/tools/overpass/api/interpreter")!,
         URL(string: "https://overpass.kumi.systems/api/interpreter")!,
     ]
 
@@ -74,7 +75,7 @@ final class ResortStore {
         let query = OsmImporter.shared.overpassQuery(box: box)
         var lastError: Error = URLError(.cannotConnectToHost)
         for endpoint in endpoints {
-            var req = URLRequest(url: endpoint, timeoutInterval: 90)
+            var req = URLRequest(url: endpoint, timeoutInterval: 180)
             req.httpMethod = "POST"
             req.setValue("Pistio-iOS/0.1", forHTTPHeaderField: "User-Agent")
             req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")

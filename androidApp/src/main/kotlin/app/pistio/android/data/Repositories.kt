@@ -199,7 +199,11 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     val error = MutableStateFlow<String?>(null)
 
     /** Public Overpass instances, tried in order. Production should use Pistio's own data service. */
-    private val endpoints = listOf("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
+    private val endpoints = listOf(
+        "https://overpass-api.de/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+    )
 
     fun openLast(id: String?) {
         val info = _downloaded.value.firstOrNull { it.id == id } ?: return
@@ -240,7 +244,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
                 val conn = URL(endpoint).openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"
                 conn.connectTimeout = 20_000
-                conn.readTimeout = 90_000
+                conn.readTimeout = 180_000 // big linked areas (Campiglio–Folgarida–Pinzolo) take a while
                 conn.doOutput = true
                 conn.setRequestProperty("User-Agent", "Pistio-Android/0.1")
                 conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")

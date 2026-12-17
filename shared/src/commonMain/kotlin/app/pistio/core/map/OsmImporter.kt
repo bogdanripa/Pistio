@@ -37,7 +37,16 @@ object OsmImporter {
         val snapRadius: Double = 40.0,
         /** Walking distance considered around lift stations (top-station exits are often long). */
         val stationRadius: Double = 250.0,
-    )
+        /** How far apart one lift's top and the next lift's bottom may be and still count as one station. */
+        val liftTransferRadius: Double = 120.0,
+        /** OSM way ids of lifts that run both ways; see [ResortInfo.twoWayLifts]. */
+        val twoWayLifts: Set<Long> = emptySet(),
+    ) {
+        companion object {
+            /** Defaults plus whatever is known about this resort. */
+            fun forResort(id: String) = Options(twoWayLifts = ResortInfo.preset(id)?.twoWayLifts.orEmpty().toSet())
+        }
+    }
 
     @Serializable
     private data class Element(
@@ -58,7 +67,7 @@ object OsmImporter {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun build(id: String, name: String, overpassJson: String, options: Options = Options()): ResortMap {
+    fun build(id: String, name: String, overpassJson: String, options: Options = Options.forResort(id)): ResortMap {
         val response = json.decodeFromString(Response.serializer(), overpassJson)
         val osmNodes = HashMap<Long, Coordinate>()
         val nodeTags = HashMap<Long, Map<String, String>>()
@@ -112,7 +121,8 @@ object OsmImporter {
                 ref = tags["piste:ref"] ?: tags["ref"],
                 status = if (closed) OperatingStatus.CLOSED else OperatingStatus.UNKNOWN,
                 geometry = coords,
-                bidirectional = draft.type == WayType.CONNECTOR || tags["piste:oneway"] == "no",
+                bidirectional = draft.type == WayType.CONNECTOR || tags["piste:oneway"] == "no" ||
+                    (draft.type == WayType.LIFT && (w.id in options.twoWayLifts || tags["oneway"] == "no")),
                 bubble = tags["aerialway:bubble"]?.let { it == "yes" },
                 occupancy = tags["aerialway:occupancy"]?.toIntOrNull(),
             )
@@ -121,7 +131,8 @@ object OsmImporter {
             for (i in 1 until ids.size) {
                 val len = coords[i - 1].distanceTo(coords[i])
                 g.edges += MapEdge(ids[i - 1], ids[i], wayId, len, boardsLift = way.isLift && i == 1)
-                if (way.bidirectional) g.edges += MapEdge(ids[i], ids[i - 1], wayId, len, boardsLift = false)
+                // Riding a two-way lift backwards boards at its far end.
+                if (way.bidirectional) g.edges += MapEdge(ids[i], ids[i - 1], wayId, len, boardsLift = way.isLift && i == ids.size - 1)
             }
             if (way.isLift) lifts += wayId to ids else pistes += wayId to ids
         }
@@ -139,8 +150,9 @@ object OsmImporter {
             g.edges += MapEdge(a, b, wid, d, boardsLift = false)
         }
         val pisteNodes = pistes.flatMap { it.second }.toSet()
-        val liftBottoms = lifts.map { it.second.first() }.toSet()
-        val liftTops = lifts.map { it.second.last() }.toSet()
+        val twoWay = lifts.filter { ways.getValue(it.first).bidirectional }.map { it.second }
+        val liftBottoms = lifts.map { it.second.first() }.toSet() + twoWay.map { it.last() }
+        val liftTops = lifts.map { it.second.last() }.toSet() + twoWay.map { it.first() }
         val outgoing = HashMap<Int, MutableSet<Int>>()
         val incoming = HashMap<Int, MutableSet<Int>>()
         for (e in g.edges) {
@@ -171,9 +183,20 @@ object OsmImporter {
                 if (n in nodes) null else nodes.filter { it in near }.minByOrNull { g.coords[it].distanceTo(here) }
             }
         }
-        for ((_, nodes) in lifts) {
-            nearestPerPiste(nodes.last()).forEach { connect(nodes.last(), it) }
-            nearestPerPiste(nodes.first()).forEach { connect(it, nodes.first()) }
+        for ((wayId, nodes) in lifts) {
+            val ends = if (ways.getValue(wayId).bidirectional) listOf(nodes.first(), nodes.last()) else listOf(nodes.last())
+            for (top in ends) nearestPerPiste(top).forEach { connect(top, it) }
+            val starts = if (ways.getValue(wayId).bidirectional) ends else listOf(nodes.first())
+            for (bottom in starts) nearestPerPiste(bottom).forEach { connect(it, bottom) }
+        }
+        // Multi-section lifts (Pinzolo–Campiglio Express) are separate ways meeting at one station:
+        // let riders stay on, or change to any lift that starts at the station they arrive at.
+        val liftGrid = SpatialGrid(g.coords, options.liftTransferRadius)
+        for ((wayId, nodes) in lifts) {
+            val arrivals = if (ways.getValue(wayId).bidirectional) listOf(nodes.first(), nodes.last()) else listOf(nodes.last())
+            for (top in arrivals) liftGrid.neighbours(g.coords[top], options.liftTransferRadius)
+                .filter { it in liftBottoms && it !in nodes }
+                .forEach { connect(top, it) }
         }
 
         // Points of interest: restaurants and lift stations, plus every lift bottom.

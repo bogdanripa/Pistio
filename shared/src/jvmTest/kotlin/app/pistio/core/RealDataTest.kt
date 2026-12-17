@@ -10,13 +10,13 @@ import kotlin.test.assertTrue
 
 /**
  * Smoke test against a real Overpass extract. Does nothing unless PISTIO_OSM_JSON points at one:
- * `PISTIO_OSM_JSON=/path/resort.json ./gradlew :shared:jvmTest --tests '*RealDataTest*' -i`
+ * `PISTIO_OSM_JSON=/path/resort.json [PISTIO_RESORT_ID=madonna-di-campiglio] ./gradlew :shared:jvmTest --tests '*RealDataTest*' -i`
  */
 class RealDataTest {
     @Test
     fun realResortExtract() {
         val path = System.getenv("PISTIO_OSM_JSON") ?: return
-        val map = OsmImporter.build("real", "Real", File(path).readText())
+        val map = OsmImporter.build(System.getenv("PISTIO_RESORT_ID") ?: "real", "Real", File(path).readText())
         val router = Router(map)
         val cond = RoutingConditions(Time.now())
         val lifts = map.catalog.filter { it.isLift }

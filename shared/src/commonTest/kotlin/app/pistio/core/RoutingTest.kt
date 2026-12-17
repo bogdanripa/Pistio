@@ -178,3 +178,46 @@ class RoutingTest {
         assertEquals(map, PistioJson.decodeMap(PistioJson.encodeMap(map)))
     }
 }
+
+/**
+ * A village link in three sections, like the Pinzolo–Campiglio Express: each section is its own
+ * OSM way, consecutive sections don't share a node, and the first is drawn top-to-bottom.
+ *
+ *   Village (10) ◄─ section I ─ (11) Plaza   (12) ─ section II ─► (13) Colarin   (14) ─ section III ─► (15) Resort
+ *   Resort (15) ── blue 1 ──► (16) further down in the resort
+ */
+class LiftLinkTest {
+    private val json = """
+    {"elements":[
+      {"type":"node","id":10,"lat":46.000,"lon":10.000},
+      {"type":"node","id":11,"lat":46.010,"lon":10.000},
+      {"type":"node","id":12,"lat":46.01002,"lon":10.00002},
+      {"type":"node","id":13,"lat":46.020,"lon":10.000},
+      {"type":"node","id":14,"lat":46.02001,"lon":10.00001},
+      {"type":"node","id":15,"lat":46.030,"lon":10.000},
+      {"type":"node","id":16,"lat":46.030,"lon":10.020},
+      {"type":"way","id":101,"nodes":[11,10],"tags":{"aerialway":"gondola","name":"Express I"}},
+      {"type":"way","id":102,"nodes":[12,13],"tags":{"aerialway":"gondola","name":"Express II"}},
+      {"type":"way","id":103,"nodes":[14,15],"tags":{"aerialway":"gondola","name":"Express III"}},
+      {"type":"way","id":201,"nodes":[15,16],"tags":{"piste:type":"downhill","piste:difficulty":"easy","piste:ref":"1"}}
+    ]}
+    """
+    private val village = Coordinate(46.000, 10.000)
+    private val resort = Coordinate(46.030, 10.020)
+    private val cond = RoutingConditions(1_700_000_000.0)
+
+    private fun route(options: OsmImporter.Options, from: Coordinate, to: Coordinate): String? {
+        val map = OsmImporter.build("link", "Link", json, options)
+        return Router(map).route(from, map.nearestNode(to)!!, SkierProfile.INTERMEDIATE, cond)?.summary
+    }
+
+    @Test
+    fun sectionsChainAtSharedStations() {
+        // Without knowing section I runs both ways, the village is stranded.
+        assertNull(route(OsmImporter.Options(), village, resort))
+        val twoWay = OsmImporter.Options(twoWayLifts = setOf(101, 102, 103))
+        assertEquals("Gondola Express I → Gondola Express II → Gondola Express III → Blue 1", route(twoWay, village, resort))
+        // And home again at the end of the day.
+        assertNotNull(route(twoWay, Coordinate(46.030, 10.000), village))
+    }
+}
