@@ -14,6 +14,8 @@ import pg from 'pg';
 import zlib from 'node:zlib';
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
 import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox } from './overpass.js';
+import { createApkResolver } from './apk.js';
+import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
   '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com,' +
@@ -132,6 +134,12 @@ function sendRaw(req, res, text, headers = {}) {
   res.end(data);
 }
 
+/** The visitor's address as the edge proxy saw it. */
+function clientIp(req) {
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return String(req.headers['cf-connecting-ip'] || '').trim() || xff || req.socket.remoteAddress || 'unknown';
+}
+
 function send(res, status, body, headers = {}) {
   const data = body === undefined ? '' : JSON.stringify(body);
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers });
@@ -229,7 +237,11 @@ export const verifyAny = (idToken, provider) => (provider === 'apple' ? verifyAp
 
 // --- The app --------------------------------------------------------------------------------------
 
-export function createApp({ pool, verify = verifyAny, apple = { refreshToken: appleRefreshToken, revoke: appleRevoke }, overpass = createOverpass({ pool }), shakes = createShakeMatcher() }) {
+export function createApp({
+  pool, verify = verifyAny, apple = { refreshToken: appleRefreshToken, revoke: appleRevoke }, overpass = createOverpass({ pool }),
+  shakes = createShakeMatcher(), latestApk = createApkResolver(), notifyTestflight = createNotifier(),
+  testflightLimit = createRateLimiter({ max: 5, windowMs: 3600 * 1000 }),
+}) {
   const q = (text, params) => pool.query(text, params);
 
   async function auth(req) {
@@ -280,6 +292,53 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
 
   const routes = {
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
+
+    /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
+    'GET /download/pistio.apk': async (_req, _me, _p, res) => {
+      const apk = await latestApk().catch(() => null);
+      if (!apk) throw new HttpError(503, 'no_apk');
+      res.writeHead(302, { location: apk.url, 'cache-control': 'no-store' });
+      res.end();
+      return RAW;
+    },
+
+    /** What the download button offers: { available, version?, size? }. */
+    'GET /api/android/latest': async () => {
+      const apk = await latestApk().catch(() => null);
+      return apk ? { available: true, version: apk.version, size: apk.size, url: '/download/pistio.apk' } : { available: false };
+    },
+
+    /**
+     * iOS beta request from the website: { email, name?, website (honeypot, must stay empty), t (ms the
+     * form was open) }. Stored, then Bogdan is told so he can add them to TestFlight. Bots get a quiet
+     * "ok" so they learn nothing.
+     */
+    'POST /api/testflight': async (req) => {
+      const body = await readJson(req, 4096);
+      const ip = clientIp(req);
+      if (!testflightLimit(ip)) throw new HttpError(429, 'too_many_requests');
+      if (str(body.website) || (typeof body.t === 'number' && body.t < 1500)) return { ok: true };
+      const email = str(body.email, 254)?.toLowerCase();
+      if (!validEmail(email)) throw new HttpError(400, 'bad_email');
+      const name = str(body.name, 80);
+      const dup = await q(
+        `SELECT 1 FROM testflight_requests WHERE lower(email) = $1 AND created_at > now() - interval '1 day' LIMIT 1`, [email]);
+      const r = await q(
+        `INSERT INTO testflight_requests (email, name, ip_hash, user_agent) VALUES ($1, $2, $3, $4) RETURNING id, created_at`,
+        [email, name, sha256(`testflight:${ip}`), str(req.headers['user-agent'], 300)]);
+      if (!dup.rowCount) {
+        const { id, created_at: createdAt } = r.rows[0];
+        // After answering: the visitor shouldn't wait on SMTP.
+        setImmediate(() => notifyTestflight({ email, name, createdAt })
+          .then((warn) => q('UPDATE testflight_requests SET notified_at = now(), notify_error = $2 WHERE id = $1', [id, warn]))
+          .catch((e) => {
+            console.error('testflight notify failed:', e.message);
+            return q('UPDATE testflight_requests SET notify_error = $2 WHERE id = $1', [id, String(e.message).slice(0, 500)]);
+          })
+          .catch(() => {}));
+      }
+      return { ok: true };
+    },
 
     /**
      * Google ID token or Apple identity token in ({ idToken, provider?: 'apple' }), a long-lived
@@ -550,7 +609,7 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/area', 'GET /api/photos/:id'].includes(key) };
+    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/area', 'GET /api/photos/:id'].includes(key) };
   });
 
   return async function handle(req, res) {
@@ -580,7 +639,9 @@ export function createApp({ pool, verify = verifyAny, apple = { refreshToken: ap
 
 // --- Start ----------------------------------------------------------------------------------------
 
-export async function migrate(pool) { await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); }
+export async function migrate(pool) {
+  await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
+}
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const port = Number(process.env.PORT || 80);
@@ -593,6 +654,9 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     // Keep the preset ski areas warm: now and once a day.
     overpass.warm().catch(() => {});
     setInterval(() => overpass.warm().catch(() => {}), 24 * 3600 * 1000).unref();
+    // Beta sign-ups are kept at most 12 months (privacy policy, section 10).
+    const purge = () => pool.query(`DELETE FROM testflight_requests WHERE created_at < now() - interval '12 months'`).catch(() => {});
+    purge(); setInterval(purge, 24 * 3600 * 1000).unref();
   } else {
     // No database attached yet (the platform attaches it after the first deploy): stay up and say so.
     console.error('DATABASE_URL is not set: answering 503 until a database is attached');

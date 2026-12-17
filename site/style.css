@@ -171,3 +171,47 @@ footer a:hover{color:#fff}
   .contact-cards{grid-template-columns:1fr}
   footer a{margin:0 16px 0 0}
 }
+
+/* ---------- download dialog ---------- */
+.nav-get{white-space:nowrap;padding:8px 16px;border-radius:999px;background:var(--glow);color:#fff!important;box-shadow:0 6px 20px rgba(0,216,204,.3)}
+.dl{width:min(560px,100% - 28px);max-height:calc(100% - 28px);border:0;padding:34px 30px 30px;border-radius:28px;color:#fff;overflow:auto;
+  background:radial-gradient(600px 260px at 100% 110%,rgba(0,216,204,.22),transparent 60%),linear-gradient(170deg,var(--night),var(--navy) 60%,var(--deep));
+  box-shadow:0 0 0 1px rgba(0,216,204,.35),0 30px 80px rgba(0,0,0,.55)}
+.dl::backdrop{background:rgba(2,11,34,.72);backdrop-filter:blur(6px)}
+.dl[open]{animation:dl-in .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes dl-in{from{opacity:0;transform:translateY(30px) scale(.96)}}
+.dl h2{font-size:clamp(40px,8vw,58px);margin:0 0 16px;transform:skewY(-4deg);transform-origin:left}
+.dl p{color:#c9d6f5;margin:0 0 18px}
+.dl .kicker{margin-bottom:10px}
+.dl-x{position:absolute;top:14px;right:16px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:#fff;font-size:26px;line-height:1;cursor:pointer}
+.dl-x:hover{background:rgba(255,255,255,.18)}
+.dl-back{border:0;background:none;color:var(--teal);font:800 14px Manrope,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:0;margin-bottom:14px;cursor:pointer}
+.dl-pick{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}
+.dl-tile{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:26px 20px 20px;min-height:150px;justify-content:flex-end;
+  border-radius:20px;border:2px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#fff;cursor:pointer;text-align:left;transition:transform .15s,border-color .15s,box-shadow .15s}
+.dl-tile::before{content:"";position:absolute;inset:auto -30% 55% -10%;height:120%;background:linear-gradient(120deg,transparent 40%,rgba(255,255,255,.07) 41%,rgba(255,255,255,.07) 60%,transparent 61%);transform:skewY(-14deg)}
+.dl-tile .display{font-size:40px;line-height:1}
+.dl-tile small{color:#8fa3d6;font-weight:700;font-size:13px}
+.dl-tile:hover,.dl-tile:focus-visible{transform:translateY(-3px) rotate(-1deg);border-color:var(--teal);box-shadow:0 14px 34px rgba(0,216,204,.25);outline:none}
+.dl-form{display:grid;gap:14px}
+.dl-form label{display:grid;gap:6px;font-weight:800;font-size:14px;color:#cfe0ff}
+.dl-form label small{font-weight:500;color:#8fa3d6}
+.dl-form input{font:600 17px Manrope,sans-serif;padding:14px 16px;border-radius:14px;border:2px solid rgba(255,255,255,.16);background:rgba(2,11,34,.55);color:#fff}
+.dl-form input:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 4px rgba(0,216,204,.18)}
+.dl-form .btn{justify-content:center;border:0;cursor:pointer;font-family:inherit}
+.dl-form .btn:disabled{opacity:.6;cursor:wait}
+.dl .hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+.dl-fine{font-size:13px;margin:0!important;color:#8fa3d6!important}
+.dl-fine a,.dl-steps a{color:var(--teal)}
+.dl-err{margin:0!important;color:#ffb3a5!important;font-weight:700}
+.dl-apk{justify-content:center;width:100%;font-size:18px}
+.dl-apk.off{background:rgba(255,255,255,.1);box-shadow:none;pointer-events:none}
+.dl-ver{font-size:14px;margin:10px 0 0!important;text-align:center;color:#8fa3d6!important}
+.dl-steps{margin:22px 0 22px;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px;color:#c9d6f5}
+.dl-steps li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start}
+.dl-steps li::before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--glow);color:#fff;font-weight:800;font-size:14px}
+.dl-steps b{color:#fff}
+@media (max-width:520px){.dl{padding:30px 20px 22px}.dl-tile .display{font-size:32px}.dl-tile{min-height:120px}}
+@media (prefers-reduced-motion:reduce){.dl[open]{animation:none}}
+@media (max-width:520px){.nav nav a.hide-xs{display:none}}
+.dl button.btn{font-family:inherit;cursor:pointer;background-color:transparent}.dl button.btn-ghost{color:#fff}
