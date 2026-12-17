@@ -1,0 +1,71 @@
+package app.pistio.android.data
+
+import android.content.Context
+import app.pistio.core.routing.SkierProfile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.Calendar
+import java.util.UUID
+
+enum class Ability(val label: String, val profile: SkierProfile) {
+    BEGINNER("Beginner", SkierProfile.BEGINNER),
+    INTERMEDIATE("Intermediate", SkierProfile.INTERMEDIATE),
+    ADVANCED("Advanced", SkierProfile.ADVANCED),
+}
+
+data class SettingsState(
+    val displayName: String = "Me",
+    val ability: Ability = Ability.INTERMEDIATE,
+    val shareLiveLocation: Boolean = false,
+    /** Separate opt-in for de-identified traces used in map discovery. */
+    val contributeTraces: Boolean = false,
+    val moderatorMode: Boolean = false,
+    val liftsCloseHour: Int = 16,
+    val lastResortId: String? = null,
+) {
+    /** Epoch seconds of today's lift closing time. */
+    fun liftsCloseToday(): Double {
+        val c = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, liftsCloseHour); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
+        }
+        return c.timeInMillis / 1000.0
+    }
+}
+
+/** User preferences backed by SharedPreferences, exposed as a StateFlow. */
+class Settings(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    val userId: String = prefs.getString("userId", null) ?: UUID.randomUUID().toString().also {
+        prefs.edit().putString("userId", it).apply()
+    }
+
+    private val _state = MutableStateFlow(
+        SettingsState(
+            displayName = prefs.getString("displayName", "Me") ?: "Me",
+            ability = runCatching { Ability.valueOf(prefs.getString("ability", "")!!) }.getOrDefault(Ability.INTERMEDIATE),
+            shareLiveLocation = prefs.getBoolean("shareLiveLocation", false),
+            contributeTraces = prefs.getBoolean("contributeTraces", false),
+            moderatorMode = prefs.getBoolean("moderatorMode", false),
+            liftsCloseHour = prefs.getInt("liftsCloseHour", 16),
+            lastResortId = prefs.getString("lastResort", null),
+        ),
+    )
+    val state: StateFlow<SettingsState> = _state.asStateFlow()
+    val current: SettingsState get() = _state.value
+
+    fun update(change: (SettingsState) -> SettingsState) {
+        val s = change(_state.value)
+        _state.value = s
+        prefs.edit()
+            .putString("displayName", s.displayName)
+            .putString("ability", s.ability.name)
+            .putBoolean("shareLiveLocation", s.shareLiveLocation)
+            .putBoolean("contributeTraces", s.contributeTraces)
+            .putBoolean("moderatorMode", s.moderatorMode)
+            .putInt("liftsCloseHour", s.liftsCloseHour)
+            .putString("lastResort", s.lastResortId)
+            .apply()
+    }
+}

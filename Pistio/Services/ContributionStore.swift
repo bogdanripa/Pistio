@@ -1,56 +1,50 @@
 import Foundation
 import Observation
-import PistioCore
+import Shared
 
-/// Community edits and reports. Stored locally for now; the sync API is the next backend step
-/// (see README). The moderation rules themselves live in `PistioCore.ModerationPolicy` so the
-/// server can enforce exactly the same ones.
+/// Community edits and reports, stored locally for now (the sync API is the next backend step,
+/// see README). Moderation rules live in the shared `ContributionBook` so Android, iOS and the
+/// future server apply exactly the same ones.
 @MainActor
 @Observable
 final class ContributionStore {
+    /// Snapshot of the book, refreshed after every change so SwiftUI notices.
     private(set) var all: [Contribution] = []
-    let policy = ModerationPolicy()
-    var onChange: (() -> Void)?
+    @ObservationIgnored private var book = PistioCore.shared.contributionBook(initial: [])
+    @ObservationIgnored var onChange: (() -> Void)?
 
     private var url: URL { FileStore.directory("community").appendingPathComponent("contributions.json") }
 
     func load() {
-        all = FileStore.read(url) ?? []
-        refreshStatuses()
+        let saved = FileStore.read(url) { try PistioJson.shared.decodeContributions(s: $0) } ?? []
+        book = PistioCore.shared.contributionBook(initial: saved)
+        changed()
     }
 
     func items(for resortID: String?) -> [Contribution] {
         guard let resortID else { return [] }
-        return all.filter { $0.resortID == resortID }
+        return all.filter { $0.resortId == resortID }
     }
 
     func pending(for resortID: String?) -> [Contribution] {
-        items(for: resortID).filter { $0.status == .pending }.sorted { $0.createdAt > $1.createdAt }
+        _ = all // observe
+        return book.pending(resortId: resortID)
     }
 
     func activeReports(for resortID: String?) -> [Contribution] {
-        items(for: resortID).filter { $0.kind.isTemporary && $0.status == .verified }
+        _ = all
+        return book.activeReports(resortId: resortID)
     }
 
-    func submit(_ c: Contribution) {
-        all.append(c)
-        refreshStatuses()
-    }
+    func submit(_ c: Contribution) { book.submit(c: c, now: Date().epoch); changed() }
+    func confirm(_ id: String, by user: String) { book.confirm(id: id, user: user, now: Date().epoch); changed() }
+    func dispute(_ id: String, by user: String) { book.dispute(id: id, user: user, now: Date().epoch); changed() }
+    func moderate(_ id: String, approve: Bool) { book.moderate(id: id, approve: approve, now: Date().epoch); changed() }
 
-    func confirm(_ id: UUID, by user: String) { mutate(id) { $0.confirmations.insert(user); $0.disputes.remove(user) } }
-    func dispute(_ id: UUID, by user: String) { mutate(id) { $0.disputes.insert(user); $0.confirmations.remove(user) } }
-    func moderate(_ id: UUID, approve: Bool) { mutate(id) { $0.status = approve ? .verified : .rejected } }
-
-    private func mutate(_ id: UUID, _ change: (inout Contribution) -> Void) {
-        guard let i = all.firstIndex(where: { $0.id == id }) else { return }
-        change(&all[i])
-        refreshStatuses()
-    }
-
-    private func refreshStatuses() {
-        let now = Date()
-        for i in all.indices { all[i].status = policy.evaluate(all[i], now: now) }
-        FileStore.write(all, to: url)
+    private func changed() {
+        book.refresh(now: Date().epoch)
+        all = book.all
+        FileStore.writeText(PistioJson.shared.encodeContributions(list: all), to: url)
         onChange?()
     }
 }

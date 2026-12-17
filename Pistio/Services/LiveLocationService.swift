@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import PistioCore
+import Shared
 
 /// A friend as seen on the group screen.
 struct Friend: Identifiable, Hashable {
@@ -16,7 +16,8 @@ struct Friend: Identifiable, Hashable {
     func isStale(now: Date = Date()) -> Bool { now.timeIntervalSince(updatedAt) > 180 }
 
     var participant: Participant {
-        Participant(id: id, displayName: name, position: position, profile: ability.profile, updatedAt: updatedAt)
+        Participant(id: id, displayName: name, position: position, profile: ability.profile,
+                    updatedAt: updatedAt.epoch)
     }
 }
 
@@ -39,7 +40,7 @@ final class DemoFriendsService: LiveLocationService {
 
     func publish(_ point: TrackPoint, activity: ActivityKind) {}
 
-    /// Places three demo friends on random slopes/lifts of the loaded resort.
+    /// Places three demo friends on slopes/lifts of the loaded resort.
     func refresh(around map: ResortMap?) {
         guard let map, !map.catalog.isEmpty else { friends = []; return }
         let catalog = map.catalog

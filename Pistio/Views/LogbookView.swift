@@ -1,6 +1,6 @@
 import SwiftUI
 import MapKit
-import PistioCore
+import Shared
 
 struct LogbookView: View {
     @Environment(AppModel.self) private var model
@@ -22,15 +22,14 @@ struct LogbookView: View {
                     Section("Lifetime · \(model.logbook.days.count) days") {
                         StatsGrid(stats: model.logbook.lifetime).padding(.vertical, 4)
                     }
-                    ForEach(model.logbook.seasons, id: \.season) { season in
+                    ForEach(model.logbook.seasons, id: \.label) { season in
                         Section {
                             ForEach(season.days) { d in
                                 NavigationLink { DayDetailView(summary: d) } label: { DayRow(day: d) }
                             }
                             .onDelete { idx in idx.map { season.days[$0].id }.forEach(model.logbook.delete) }
                         } header: {
-                            let s = SkiDayStats.combine(season.days.map(\.stats))
-                            Text("\(season.season) · \(season.days.count) days · \(Format.distance(s.verticalDescent)) vertical")
+                            Text("\(season.label) · \(season.days.count) days · \(Format.distance(season.totals.verticalDescent)) vertical")
                         }
                     }
                 }
@@ -72,8 +71,8 @@ struct DayRow: View {
                 Text(Format.day(day.start)).font(.headline)
                 if let n = day.name { Text(n).foregroundStyle(.secondary).lineLimit(1) }
                 Spacer()
-                if day.source != .recorded {
-                    Text(day.source.rawValue.uppercased()).font(.caption2.bold())
+                if day.source != TrackSource.recorded {
+                    Text(day.source.name).font(.caption2.bold())
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Capsule().fill(.quaternary))
                 }
@@ -95,7 +94,7 @@ struct DayDetailView: View {
                 Section {
                     Map(initialPosition: .automatic) {
                         ForEach(Array(day.segments.enumerated()), id: \.offset) { _, seg in
-                            MapPolyline(coordinates: day.points[seg.startIndex...seg.endIndex].map(\.coordinate.cl))
+                            MapPolyline(coordinates: day.points[Int(seg.startIndex)...Int(seg.endIndex)].map(\.coordinate.cl))
                                 .stroke(seg.kind.color, lineWidth: 3)
                         }
                     }
@@ -160,11 +159,11 @@ struct ImportView: View {
                 if !importer.results.isEmpty {
                     let s = importer.summary
                     Section {
-                        ForEach(importer.results) { r in
+                        ForEach(Array(importer.results.enumerated()), id: \.offset) { _, r in
                             HStack {
                                 Text(r.fileName).lineLimit(1)
                                 Spacer()
-                                status(r.status)
+                                status(r)
                             }
                         }
                     } header: {
@@ -191,11 +190,11 @@ struct ImportView: View {
         }
     }
 
-    @ViewBuilder private func status(_ s: ImportItemResult.Status) -> some View {
-        switch s {
-        case .imported(let n): Text("\(n) day\(n == 1 ? "" : "s")").foregroundStyle(.green)
+    @ViewBuilder private func status(_ r: ImportItemResult) -> some View {
+        switch r.status {
+        case .imported: Text("\(r.dayCount) day\(r.dayCount == 1 ? "" : "s")").foregroundStyle(.green)
         case .duplicate: Text("Already imported").foregroundStyle(.secondary)
-        case .failed(let why): Text(why).foregroundStyle(.red).lineLimit(2).font(.caption)
+        default: Text(r.message ?? "Could not read file").foregroundStyle(.red).lineLimit(2).font(.caption)
         }
     }
 }

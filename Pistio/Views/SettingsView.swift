@@ -1,5 +1,5 @@
 import SwiftUI
-import PistioCore
+import Shared
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
@@ -16,7 +16,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    ForEach(model.resorts.downloaded + ResortInfo.presets.filter { p in
+                    ForEach(model.resorts.downloaded + model.resorts.presets.filter { p in
                         !model.resorts.downloaded.contains(p)
                     }) { r in
                         Button {

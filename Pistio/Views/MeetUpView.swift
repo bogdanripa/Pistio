@@ -1,6 +1,6 @@
 import SwiftUI
 import MapKit
-import PistioCore
+import Shared
 
 /// Smart Meet Up: pick friends, pick (or get a recommended) meeting point, and everyone gets
 /// their own ordered slopes/lifts and ETA. Plans refresh live; the agreed meeting point never
@@ -103,7 +103,7 @@ struct MeetUpView: View {
             Map(initialPosition: .automatic) {
                 if let map = model.map {
                     ResortOverlay(map: map)
-                    Marker(plan.meetingName, systemImage: "flag.checkered", coordinate: map.nodes[plan.meetingNode].cl)
+                    Marker(plan.meetingName, systemImage: "flag.checkered", coordinate: map.nodes[Int(plan.meetingNode)].cl)
                 }
                 ForEach(Array(plan.routes.keys.sorted()), id: \.self) { id in
                     MapPolyline(coordinates: plan.routes[id]!.geometry.map(\.cl))
@@ -166,17 +166,18 @@ struct MeetUpView: View {
     }
 
     private var planner: MeetUpPlanner? {
-        model.router.map { MeetUpPlanner(router: $0, conditions: model.conditions) }
+        guard let router = model.router else { return nil }
+        return MeetUpPlanner(router: router, conditions: model.conditions)
     }
 
     private func makePlan() {
         guard let planner else { return }
         alerts = []
         if destination == Self.recommend {
-            options = planner.recommend(participants)
+            options = PistioCore.shared.recommend(planner: planner, group: participants)
             if options.isEmpty { alerts = ["No meeting point is reachable for everyone right now."] }
         } else if let poi = model.map?.pointsOfInterest.first(where: { $0.id == destination }) {
-            adopt(planner.plan(participants, to: poi.nodeID, name: poi.displayName))
+            adopt(planner.plan(group: participants, node: poi.nodeId, name: poi.displayName))
         }
     }
 
@@ -187,7 +188,8 @@ struct MeetUpView: View {
 
     private func proposeNewPoint() {
         guard let planner, let current = plan else { return }
-        let better = planner.recommend(participants).first { $0.meetingNode != current.meetingNode }
+        let better = PistioCore.shared.recommend(planner: planner, group: participants)
+            .first { $0.meetingNode != current.meetingNode }
         if let better, better.latestArrival + 120 < current.latestArrival {
             options = [better]
             plan = nil
@@ -204,11 +206,11 @@ struct MeetUpView: View {
             try? await Task.sleep(for: .seconds(15))
             guard let old = plan, let planner else { continue }
             model.friends.refresh(around: model.map)
-            let new = planner.plan(participants, to: old.meetingNode, name: old.meetingName)
+            let new = planner.plan(group: participants, node: old.meetingNode, name: old.meetingName)
             var notes: [String] = []
             for (id, route) in new.routes {
                 if let before = old.routes[id]?.duration,
-                   RouteProgress.isMaterialChange(old: before, new: route.duration) {
+                   RouteProgress.companion.isMaterialChange(old: before, new: route.duration) {
                     let delta = Int(((route.duration - before) / 60).rounded())
                     notes.append("\(name(id)): ETA \(delta > 0 ? "+" : "")\(delta) min")
                 }
@@ -216,7 +218,7 @@ struct MeetUpView: View {
             for id in new.unreachable where old.routes[id] != nil {
                 notes.append("\(name(id)) can no longer reach \(old.meetingName). Consider a new meeting point.")
             }
-            for p in planner.staleParticipants(participants) {
+            for p in planner.staleParticipants(group: participants) {
                 notes.append("\(p.displayName)'s location is out of date (no reception?)")
             }
             plan = new

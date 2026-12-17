@@ -1,5 +1,5 @@
 import SwiftUI
-import PistioCore
+import Shared
 
 /// Waze-style contributions: quick condition reports, "what is this called?" prompts for
 /// unnamed slopes/lifts nearby, corrections, and a confirm/dispute queue.
@@ -12,7 +12,7 @@ struct ContributeView: View {
         NavigationStack {
             List {
                 if let map = model.map {
-                    if let way = unnamedNearby(map) { NamePrompt(way: way) { submit(.name, way: way, value: $0) } }
+                    if let way = unnamedNearby(map) { NamePrompt(way: way) { submit(.nameFix, way: way, value: $0) } }
                     reportSection(map)
                     queueSection(map)
                     Section {
@@ -36,7 +36,7 @@ struct ContributeView: View {
 
     /// Only prompt when the skier is stationary next to an unnamed feature.
     private func unnamedNearby(_ map: ResortMap) -> MapWay? {
-        guard let p = model.recorder.lastPoint, (p.speed ?? 0) < 1.5,
+        guard let p = model.recorder.lastPoint, (p.speed?.doubleValue ?? 0) < 1.5,
               let way = map.nearestWay(to: p.coordinate, maxDistance: 40), !way.isNamed else { return nil }
         return way
     }
@@ -44,7 +44,7 @@ struct ContributeView: View {
     @ViewBuilder private func reportSection(_ map: ResortMap) -> some View {
         let here = model.recorder.lastPoint.flatMap { map.nearestWay(to: $0.coordinate, maxDistance: 60) }
         Section {
-            let kinds: [Contribution.Kind] = [.closure, .longQueue, .icy, .crowding, .hazard]
+            let kinds = ContributionKind.companion.quickReports
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 10) {
                 ForEach(kinds, id: \.self) { kind in
                     Button(kind.label) { submit(kind, way: here, value: kind == .longQueue ? "15 min" : "") }
@@ -68,7 +68,7 @@ struct ContributeView: View {
                 ForEach(pending) { c in
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(c.kind.label): \(c.value.isEmpty ? "reported" : c.value)").font(.headline)
-                        Text("\(c.wayID.flatMap { map.ways[$0]?.displayName } ?? "Location") · \(Format.time(c.createdAt)) · \(c.confirmations.count) confirmed")
+                        Text("\(c.wayId.flatMap { map.ways[$0]?.displayName } ?? "Location") · \(Format.time(c.createdAt)) · \(c.confirmations.count) confirmed")
                             .font(.caption).foregroundStyle(.secondary)
                         HStack {
                             Button("Confirm") { model.contributions.confirm(c.id, by: me) }
@@ -91,19 +91,19 @@ struct ContributeView: View {
         if !active.isEmpty {
             Section("Active reports") {
                 ForEach(active) { c in
-                    LabeledContent(c.kind.label, value: c.wayID.flatMap { map.ways[$0]?.displayName } ?? Format.time(c.createdAt))
+                    LabeledContent(c.kind.label, value: c.wayId.flatMap { map.ways[$0]?.displayName } ?? Format.time(c.createdAt))
                 }
             }
         }
     }
 
-    private func submit(_ kind: Contribution.Kind, way: MapWay?, value: String) {
+    private func submit(_ kind: ContributionKind, way: MapWay?, value: String) {
         guard let map = model.map else { return }
         let p = model.recorder.lastPoint
         let coord = p?.coordinate ?? way?.geometry.first ?? map.boundingBox?.center ?? Coordinate(latitude: 0, longitude: 0)
-        model.contributions.submit(Contribution(kind: kind, resortID: map.id, wayID: way?.id, coordinate: coord,
-                                                value: value, authorID: model.settings.userID,
-                                                reporterAccuracy: p?.horizontalAccuracy))
+        model.contributions.submit(Contribution.companion.create(
+            kind: kind, resortId: map.id, wayId: way?.id, coordinate: coord, value: value,
+            authorId: model.settings.userID, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy))
         thanks = "Thanks! Others nearby will be asked to confirm."
     }
 }
@@ -132,7 +132,7 @@ struct WayPicker: View {
     @State private var query = ""
 
     var body: some View {
-        List(map.search(query)) { way in
+        List(map.search(query: query)) { way in
             Button { onPick(way) } label: { SlopeRow(way: way) }.buttonStyle(.plain)
         }
         .searchable(text: $query)
@@ -142,9 +142,9 @@ struct WayPicker: View {
 
 struct CorrectionForm: View {
     let way: MapWay
-    var onSubmit: (Contribution.Kind, String) -> Void
+    var onSubmit: (ContributionKind, String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var kind: Contribution.Kind = .name
+    @State private var kind: ContributionKind = .nameFix
     @State private var value = ""
     @State private var difficulty: PisteDifficulty = .intermediate
 
@@ -153,13 +153,13 @@ struct CorrectionForm: View {
             Form {
                 Section { SlopeRow(way: way) }
                 Picker("What's wrong", selection: $kind) {
-                    Text("Name").tag(Contribution.Kind.name)
-                    Text("Number").tag(Contribution.Kind.number)
-                    if !way.isLift { Text("Difficulty").tag(Contribution.Kind.difficulty) }
+                    Text("Name").tag(ContributionKind.nameFix)
+                    Text("Number").tag(ContributionKind.number)
+                    if !way.isLift { Text("Difficulty").tag(ContributionKind.difficulty) }
                 }
                 if kind == .difficulty {
                     Picker("Difficulty", selection: $difficulty) {
-                        ForEach(PisteDifficulty.allCases, id: \.self) { Text($0.displayColorName.capitalized).tag($0) }
+                        ForEach(PistioCore.shared.difficulties, id: \.self) { Text($0.colorName.capitalized).tag($0) }
                     }
                 } else {
                     TextField(kind == .number ? "Official number" : "Correct name", text: $value)
@@ -170,7 +170,7 @@ struct CorrectionForm: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Send") {
-                        onSubmit(kind, kind == .difficulty ? difficulty.rawValue : value)
+                        onSubmit(kind, kind == .difficulty ? difficulty.osmValue : value)
                         dismiss()
                     }
                     .disabled(kind != .difficulty && value.trimmingCharacters(in: .whitespaces).isEmpty)

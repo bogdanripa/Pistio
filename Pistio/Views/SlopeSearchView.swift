@@ -1,5 +1,5 @@
 import SwiftUI
-import PistioCore
+import Shared
 
 /// Searchable catalog of slopes and lifts: by name, number or colour ("53", "red", "Kanzel").
 struct SlopeSearchView: View {
@@ -41,7 +41,7 @@ struct SlopeSearchView: View {
     }
 
     private func results(_ map: ResortMap) -> [MapWay] {
-        map.search(query).filter {
+        map.search(query: query).filter {
             switch filter {
             case .all: return true
             case .slopes: return !$0.isLift
@@ -65,7 +65,7 @@ struct SlopeRow: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if way.status == .closed {
+            if way.status == OperatingStatus.closed {
                 Text("Closed").font(.caption.bold()).foregroundStyle(.red)
             }
         }
@@ -82,7 +82,7 @@ struct SlopeDetailView: View {
         List {
             Section {
                 SlopeRow(way: way)
-                LabeledContent("Status", value: way.status.rawValue.capitalized)
+                LabeledContent("Status", value: way.status.name.capitalized)
                 LabeledContent("Source", value: sourceLabel)
                 if let ref = way.ref { LabeledContent("Number", value: ref) }
             }
@@ -103,10 +103,10 @@ struct SlopeDetailView: View {
 
     private var sourceLabel: String {
         switch way.provenance {
-        case .openStreetMap: return "OpenStreetMap"
         case .official: return "Resort"
         case .community: return "Pistio community (verified)"
         case .inferred: return "Inferred — not verified"
+        default: return "OpenStreetMap"
         }
     }
 }

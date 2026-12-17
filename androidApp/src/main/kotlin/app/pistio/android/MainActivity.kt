@@ -1,0 +1,83 @@
+package app.pistio.android
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.core.content.IntentCompat
+import app.pistio.android.ui.PistioRoot
+import app.pistio.android.ui.PistioTheme
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+
+class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels()
+    private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }
+    private val callback = object : LocationCallback() {
+        override fun onLocationResult(result: LocationResult) = vm.tracker.ingest(result.locations)
+    }
+
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        startForegroundUpdates()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent { PistioTheme { PistioRoot(vm) } }
+        val wanted = buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (!vm.tracker.hasPermission) permissions.launch(wanted.toTypedArray())
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        startForegroundUpdates()
+    }
+
+    override fun onStop() {
+        // The recording service keeps its own updates; this one only feeds the visible map.
+        client.removeLocationUpdates(callback)
+        super.onStop()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startForegroundUpdates() {
+        if (!vm.tracker.hasPermission) return
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000).build()
+        client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+    }
+
+    /** .gpx / .skiz opened or shared from another app go straight to import. */
+    private fun handleIntent(intent: Intent?) {
+        val uris: List<Uri> = when (intent?.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            else -> emptyList()
+        }
+        if (uris.isNotEmpty()) {
+            vm.importer.importUris(uris)
+            vm.tab.value = Tab.LOGBOOK
+        }
+    }
+}

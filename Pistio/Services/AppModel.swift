@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import CoreLocation
-import PistioCore
+import Shared
 
 /// App-wide state. Each service is itself @Observable so views can observe what they read.
 @MainActor
@@ -23,7 +23,7 @@ final class AppModel {
     var activeRoute: Route?
     var activeRouteTitle: String?
     var routeState: RouteProgress.State = .onRoute
-    private var progress: RouteProgress?
+    @ObservationIgnored private var progress: RouteProgress?
 
     init() {
         importer = ImportCoordinator(logbook: logbook)
@@ -45,9 +45,9 @@ final class AppModel {
 
     /// Routing conditions including fresh community reports for the current resort.
     var conditions: RoutingConditions {
-        var c = RoutingConditions(now: Date(), liftsCloseAt: settings.liftsCloseToday)
-        c.apply(contributions.items(for: resorts.current?.id))
-        return c
+        PistioCore.shared.conditions(now: Date().epoch,
+                                     liftsCloseAt: settings.liftsCloseToday.map { KotlinDouble(value: $0.epoch) },
+                                     contributions: contributions.items(for: resorts.current?.id))
     }
 
     /// The resort map with verified community corrections applied (rebuilt when either changes).
@@ -56,7 +56,8 @@ final class AppModel {
 
     private func refreshMap() {
         guard let base = resorts.current else { map = nil; router = nil; return }
-        let m = base.applying(contributions.items(for: base.id))
+        let m = PistioCore.shared.applyCorrections(map: base, contributions: contributions.items(for: base.id),
+                                                   now: Date().epoch)
         map = m
         router = Router(map: m)
         friends.refresh(around: m)
@@ -65,8 +66,8 @@ final class AppModel {
     func navigate(to way: MapWay) {
         guard let map, let router, let me = recorder.lastPoint?.coordinate else { return }
         // A lift is joined at its bottom station; a slope at its start.
-        guard let target = way.geometry.first, let node = map.nearestNode(to: target)?.node else { return }
-        follow(router.route(from: me, toNode: node, profile: settings.profile, conditions: conditions),
+        guard let target = way.geometry.first, let node = map.nearestNode(to: target) else { return }
+        follow(router.route(from: me, toNode: node.int32Value, profile: settings.profile, conditions: conditions),
                title: way.displayName)
     }
 
@@ -79,22 +80,17 @@ final class AppModel {
 
     private func handle(_ point: TrackPoint) {
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }
-        guard var p = progress else { return }
-        routeState = p.update(position: point.coordinate)
-        progress = p
-        switch routeState {
-        case .arrived:
-            progress = nil
-        case .offRoute:
+        guard let progress else { return }
+        routeState = progress.update(position: point.coordinate)
+        if routeState == .arrived {
+            self.progress = nil
+        } else if routeState == .offRoute, let router, let route = activeRoute {
             // Reroute from where the skier actually is, to the same destination.
-            if let router, let route = activeRoute {
-                let new = router.route(from: point.coordinate, toNode: route.destinationNode,
-                                       profile: settings.profile, conditions: conditions)
+            // If there's no way back, keep the old route and stay off-route.
+            if let new = router.route(from: point.coordinate, toNode: route.destinationNode,
+                                      profile: settings.profile, conditions: conditions) {
                 follow(new, title: activeRouteTitle ?? "")
-                if new != nil { routeState = .onRoute }
             }
-        case .onRoute:
-            break
         }
     }
 }
@@ -109,9 +105,9 @@ final class AppSettings {
         var label: String { rawValue.capitalized }
         var profile: SkierProfile {
             switch self {
-            case .beginner: return .beginner
-            case .intermediate: return .intermediate
-            case .advanced: return .advanced
+            case .beginner: return SkierProfile.companion.BEGINNER
+            case .intermediate: return SkierProfile.companion.INTERMEDIATE
+            case .advanced: return SkierProfile.companion.ADVANCED
             }
         }
     }

@@ -1,21 +1,9 @@
 import Foundation
 import Observation
-import PistioCore
+import Shared
 
-/// A resort the app knows how to download. Boxes are generous: the importer only keeps pistes/lifts.
-struct ResortInfo: Codable, Identifiable, Hashable {
-    var id: String
-    var name: String
-    var box: BoundingBox
-
-    /// Pilot candidates. Verify each network against official resort maps before relying on it.
-    static let presets: [ResortInfo] = [
-        ResortInfo(id: "poiana-brasov", name: "Poiana Brașov",
-                   box: BoundingBox(minLatitude: 45.565, minLongitude: 25.520, maxLatitude: 45.610, maxLongitude: 25.580)),
-    ]
-}
-
-/// Downloads OpenStreetMap piste/lift data, caches it for offline use and builds the routing graph.
+/// Downloads OpenStreetMap piste/lift data, caches it for offline use and builds the routing graph
+/// with `Shared.OsmImporter` (identical to Android).
 @MainActor
 @Observable
 final class ResortStore {
@@ -25,7 +13,7 @@ final class ResortStore {
     private(set) var isLoading = false
     private(set) var lastError: String?
 
-    var onChange: (() -> Void)?
+    @ObservationIgnored var onChange: (() -> Void)?
 
     /// Public Overpass instances, tried in order. Respect their usage policies; a production
     /// build should go through Pistio's own tile/data service instead.
@@ -37,8 +25,10 @@ final class ResortStore {
     private var dir: URL { FileStore.directory("resorts") }
     private var indexURL: URL { dir.appendingPathComponent("downloaded.json") }
 
+    var presets: [ResortInfo] { ResortInfo.companion.presets }
+
     func loadLastResort() async {
-        downloaded = FileStore.read(indexURL) ?? []
+        downloaded = FileStore.read(indexURL) { try PistioJson.shared.decodeResorts(s: $0) } ?? []
         if let id = UserDefaults.standard.string(forKey: "lastResort"),
            let info = downloaded.first(where: { $0.id == id }) {
             await select(info)
@@ -57,12 +47,13 @@ final class ResortStore {
                 try data.write(to: file, options: .atomic)
                 if !downloaded.contains(info) {
                     downloaded.append(info)
-                    FileStore.write(downloaded, to: indexURL)
+                    FileStore.writeText(PistioJson.shared.encodeResorts(list: downloaded), to: indexURL)
                 }
             }
-            let data = try Data(contentsOf: file)
+            let text = try String(contentsOf: file, encoding: .utf8)
+            let (id, name) = (info.id, info.name)
             let map = try await Task.detached(priority: .userInitiated) {
-                try OSMImporter.build(id: info.id, name: info.name, overpassJSON: data)
+                try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text)
             }.value
             guard !map.ways.isEmpty else { throw URLError(.zeroByteResource) }
             current = map
@@ -76,14 +67,11 @@ final class ResortStore {
 
     /// Downloads whatever ski area surrounds a position (≈ 7 × 7 km).
     func loadArea(around c: Coordinate) async {
-        let box = BoundingBox(minLatitude: c.latitude - 0.03, minLongitude: c.longitude - 0.045,
-                              maxLatitude: c.latitude + 0.03, maxLongitude: c.longitude + 0.045)
-        let id = String(format: "area-%.2f-%.2f", c.latitude, c.longitude)
-        await select(ResortInfo(id: id, name: "Ski area near you", box: box))
+        await select(ResortInfo.companion.around(c: c))
     }
 
     private func download(_ box: BoundingBox) async throws -> Data {
-        let query = OSMImporter.overpassQuery(for: box)
+        let query = OsmImporter.shared.overpassQuery(box: box)
         var lastError: Error = URLError(.cannotConnectToHost)
         for endpoint in endpoints {
             var req = URLRequest(url: endpoint, timeoutInterval: 90)

@@ -1,6 +1,6 @@
 import SwiftUI
 import MapKit
-import PistioCore
+import Shared
 
 enum Format {
     static func distance(_ m: Double) -> String {
@@ -15,6 +15,9 @@ enum Format {
     }
     static func day(_ d: Date) -> String { d.formatted(date: .abbreviated, time: .omitted) }
     static func time(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
+    /// Kotlin epoch seconds.
+    static func day(_ epoch: Double) -> String { day(epoch.date) }
+    static func time(_ epoch: Double) -> String { time(epoch.date) }
 }
 
 extension Coordinate {
@@ -29,54 +32,50 @@ extension BoundingBox {
     }
 }
 
+extension PisteDifficulty {
+    var color: Color {
+        switch self {
+        case .novice: return .green
+        case .easy: return .blue
+        case .intermediate: return .red
+        case .advanced, .expert: return .black
+        default: return .orange // freeride
+        }
+    }
+}
+
 extension MapWay {
     var color: Color {
-        switch kind {
+        switch type {
         case .lift: return .gray
         case .connector: return .secondary
-        case .piste(let d):
-            switch d {
-            case .novice: return .green
-            case .easy: return .blue
-            case .intermediate: return .red
-            case .advanced, .expert: return .black
-            case .freeride: return .orange
-            case nil: return .purple
-            }
+        default: return difficulty?.color ?? .purple
         }
     }
 
     var symbol: String {
-        switch kind {
-        case .lift(let t):
-            switch t {
-            case .gondola, .cableCar, .mixedLift, .funicular: return "cablecar"
-            case .chairLift: return "chair.lounge"
+        switch type {
+        case .lift:
+            switch liftType {
+            case .gondola?, .cableCar?, .mixedLift?, .funicular?: return "cablecar"
+            case .chairLift?: return "chair.lounge"
             default: return "arrow.up.forward"
             }
-        case .piste: return "figure.skiing.downhill"
         case .connector: return "figure.walk"
-        }
-    }
-
-    var kindLabel: String {
-        switch kind {
-        case .lift(let t): return t.displayName
-        case .piste(let d): return d.map { "\($0.displayColorName) slope" } ?? "slope (difficulty unknown)"
-        case .connector: return "connector"
+        default: return "figure.skiing.downhill"
         }
     }
 }
 
 extension ActivityKind {
     var label: String {
-        switch self { case .skiing: return "Skiing"; case .lift: return "On a lift"; case .stopped: return "Stopped" }
+        switch self { case .skiing: return "Skiing"; case .lift: return "On a lift"; default: return "Stopped" }
     }
     var symbol: String {
-        switch self { case .skiing: return "figure.skiing.downhill"; case .lift: return "cablecar"; case .stopped: return "pause.circle" }
+        switch self { case .skiing: return "figure.skiing.downhill"; case .lift: return "cablecar"; default: return "pause.circle" }
     }
     var color: Color {
-        switch self { case .skiing: return .blue; case .lift: return .orange; case .stopped: return .gray }
+        switch self { case .skiing: return .blue; case .lift: return .orange; default: return .gray }
     }
 }
 
@@ -126,7 +125,7 @@ struct StatsGrid: View {
             GridRow {
                 StatTile(title: "Skiing", value: Format.duration(stats.skiingTime))
                 StatTile(title: "Breaks", value: Format.duration(stats.breakTime))
-                StatTile(title: "Max altitude", value: Format.altitude(stats.maxAltitude))
+                StatTile(title: "Max altitude", value: Format.altitude(stats.maxAltitude?.doubleValue))
             }
         }
     }
@@ -141,19 +140,11 @@ struct RouteStepsView: View {
                 Text("\(i + 1)").font(.caption.bold()).frame(width: 22, height: 22)
                     .background(Circle().fill(.quaternary))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(stepTitle(step)).font(.body)
+                    Text(step.instruction).font(.body)
                     Text("\(Format.distance(step.distance)) · \(Format.duration(step.duration))")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-        }
-    }
-
-    private func stepTitle(_ s: RouteStep) -> String {
-        switch s.kind {
-        case .lift: return "Take \(s.title)"
-        case .piste: return "Ski \(s.title)"
-        case .connector: return s.title
         }
     }
 }

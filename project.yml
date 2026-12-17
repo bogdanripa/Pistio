@@ -7,10 +7,6 @@ options:
   createIntermediateGroups: true
   developmentLanguage: en
 
-packages:
-  PistioCore:
-    path: Packages/PistioCore
-
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -23,11 +19,20 @@ targets:
     platform: iOS
     sources:
       - path: Pistio
-    dependencies:
-      - package: PistioCore
+    # The shared Kotlin Multiplatform core (`shared/`) is compiled by Gradle into Shared.framework.
+    preBuildScripts:
+      - name: Build Kotlin shared framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT"
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pistio.ios
+        FRAMEWORK_SEARCH_PATHS: ["$(inherited)", "$(SRCROOT)/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"]
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared"]
+        # Gradle writes into shared/build, outside the script sandbox.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -68,6 +73,3 @@ schemes:
     build:
       targets:
         Pistio: all
-    test:
-      targets:
-        - package: PistioCore/PistioCoreTests

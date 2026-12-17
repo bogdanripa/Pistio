@@ -1,6 +1,6 @@
 import SwiftUI
 import MapKit
-import PistioCore
+import Shared
 
 struct TodayView: View {
     @Environment(AppModel.self) private var model
@@ -33,7 +33,7 @@ struct TodayView: View {
             .sheet(isPresented: $showSearch) {
                 SlopeSearchView { way in
                     showSearch = false
-                    camera = .region(BoundingBox.enclosing(way.geometry)!.region)
+                    if let box = BoundingBox.companion.enclosing(coords: way.geometry) { camera = .region(box.region) }
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
@@ -80,7 +80,7 @@ struct TodayView: View {
         HStack {
             Button { showRoute = true } label: {
                 HStack {
-                    Image(systemName: model.routeState == .offRoute ? "arrow.triangle.turn.up.right.circle" : "location.north.line")
+                    Image(systemName: model.routeState == RouteProgress.State.offRoute ? "arrow.triangle.turn.up.right.circle" : "location.north.line")
                     VStack(alignment: .leading) {
                         Text(model.activeRouteTitle ?? "Route").font(.headline)
                         Text("\(route.summary) · \(Format.duration(route.duration))")
@@ -122,7 +122,7 @@ struct RecordingCard: View {
                     Label(recorder.currentActivity.label, systemImage: recorder.currentActivity.symbol)
                         .foregroundStyle(recorder.currentActivity.color)
                     Spacer()
-                    if let p = recorder.lastPoint, let way = model.map?.nearestWay(to: p.coordinate) {
+                    if let p = recorder.lastPoint, let way = model.map?.nearestWay(to: p.coordinate, maxDistance: 50) {
                         Text(way.displayName).font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -162,7 +162,7 @@ struct ResortPickerPrompt: View {
                 ProgressView("Downloading slopes and lifts…")
             } else {
                 Text("Choose a ski area").font(.headline)
-                ForEach(ResortInfo.presets) { r in
+                ForEach(model.resorts.presets) { r in
                     Button(r.name) { Task { await model.resorts.select(r) } }
                         .buttonStyle(.bordered)
                 }

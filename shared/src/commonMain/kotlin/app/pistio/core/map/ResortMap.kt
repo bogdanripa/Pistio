@@ -1,0 +1,213 @@
+package app.pistio.core.map
+
+import app.pistio.core.BoundingBox
+import app.pistio.core.Coordinate
+import app.pistio.core.Geo
+import kotlinx.serialization.Serializable
+
+/** Piste difficulty following OSM `piste:difficulty`; [colorName] gives the European convention. */
+@Serializable
+enum class PisteDifficulty(val colorName: String) {
+    NOVICE("green"), EASY("blue"), INTERMEDIATE("red"), ADVANCED("black"), EXPERT("double black"), FREERIDE("freeride");
+
+    val osmValue: String get() = name.lowercase()
+
+    companion object {
+        fun fromOsm(v: String?): PisteDifficulty? = entries.firstOrNull { it.osmValue == v }
+
+        /** Parses OSM values and everyday input in a few languages ("red", "53 roșie", "albastră"). */
+        fun parse(s: String): PisteDifficulty? {
+            val v = s.lowercase()
+            fromOsm(v)?.let { return it }
+            val table = listOf(
+                "green" to NOVICE, "verde" to NOVICE, "blue" to EASY, "albastr" to EASY, "blau" to EASY,
+                "red" to INTERMEDIATE, "roși" to INTERMEDIATE, "rosi" to INTERMEDIATE, "rot" to INTERMEDIATE,
+                "rouge" to INTERMEDIATE, "black" to ADVANCED, "neagr" to ADVANCED, "schwarz" to ADVANCED,
+                "noir" to ADVANCED, "extreme" to FREERIDE, "off-piste" to FREERIDE,
+            )
+            return table.firstOrNull { v.contains(it.first) }?.second
+        }
+    }
+}
+
+@Serializable
+enum class LiftType(val osmValue: String, val displayName: String, val lineSpeed: Double, val boardingTime: Double) {
+    CHAIR_LIFT("chair_lift", "chairlift", 4.0, 60.0),
+    GONDOLA("gondola", "gondola", 5.0, 60.0),
+    CABLE_CAR("cable_car", "cable car", 5.0, 300.0),
+    MIXED_LIFT("mixed_lift", "chair/gondola", 5.0, 60.0),
+    DRAG_LIFT("drag_lift", "drag lift", 3.0, 60.0),
+    T_BAR("t-bar", "drag lift", 3.0, 60.0),
+    J_BAR("j-bar", "drag lift", 3.0, 60.0),
+    PLATTER("platter", "drag lift", 3.0, 60.0),
+    ROPE_TOW("rope_tow", "rope tow", 1.0, 60.0),
+    MAGIC_CARPET("magic_carpet", "magic carpet", 1.0, 60.0),
+    FUNICULAR("funicular", "funicular", 6.0, 300.0);
+
+    val isEnclosed: Boolean get() = this == GONDOLA || this == CABLE_CAR || this == MIXED_LIFT || this == FUNICULAR
+
+    companion object {
+        fun fromOsm(v: String?): LiftType? = entries.firstOrNull { it.osmValue == v }
+    }
+}
+
+@Serializable
+enum class WayType { PISTE, LIFT, CONNECTOR }
+
+@Serializable
+enum class OperatingStatus { OPEN, CLOSED, UNKNOWN }
+
+@Serializable
+enum class Provenance { OPEN_STREET_MAP, OFFICIAL, COMMUNITY, INFERRED }
+
+/** A named feature in the resort catalog: a slope, a lift, or a connector between them. */
+@Serializable
+data class MapWay(
+    val id: String,
+    val type: WayType,
+    /** Set for pistes when known. */
+    val difficulty: PisteDifficulty? = null,
+    /** Set for lifts. */
+    val liftType: LiftType? = null,
+    val name: String? = null,
+    /** Official number / reference, e.g. "53". */
+    val ref: String? = null,
+    val status: OperatingStatus = OperatingStatus.UNKNOWN,
+    val provenance: Provenance = Provenance.OPEN_STREET_MAP,
+    val geometry: List<Coordinate>,
+    /** Can be travelled both ways (connectors, `piste:oneway=no`). */
+    val bidirectional: Boolean = false,
+) {
+    val length: Double get() = Geo.pathLength(geometry)
+    val isLift: Boolean get() = type == WayType.LIFT
+    val isNamed: Boolean get() = name != null || ref != null
+
+    /** "Red 53 Lupului", "Chairlift Fortini", "Unnamed blue slope". */
+    val displayName: String
+        get() {
+            val label = listOfNotNull(ref, name).joinToString(" ")
+            return when (type) {
+                WayType.PISTE -> {
+                    val colour = difficulty?.colorName ?: "slope"
+                    when {
+                        label.isEmpty() -> "Unnamed $colour slope"
+                        difficulty == null -> "Slope $label"
+                        else -> "${colour.capitalizeFirst()} $label"
+                    }
+                }
+                WayType.LIFT -> {
+                    val t = liftType?.displayName ?: "lift"
+                    if (label.isEmpty()) "Unnamed $t" else "${t.capitalizeFirst()} $label"
+                }
+                WayType.CONNECTOR -> name ?: "Walk / skate"
+            }
+        }
+
+    /** "red slope", "chairlift", "connector". */
+    val kindLabel: String
+        get() = when (type) {
+            WayType.PISTE -> difficulty?.let { "${it.colorName} slope" } ?: "slope (difficulty unknown)"
+            WayType.LIFT -> liftType?.displayName ?: "lift"
+            WayType.CONNECTOR -> "connector"
+        }
+}
+
+internal fun String.capitalizeFirst() = replaceFirstChar { it.uppercaseChar() }
+
+/** A place a group can meet: lift station, restaurant, junction. */
+@Serializable
+data class PointOfInterest(
+    val id: String,
+    val kind: Kind,
+    val name: String?,
+    val coordinate: Coordinate,
+    val nodeId: Int,
+) {
+    @Serializable
+    enum class Kind { RESTAURANT, LIFT_STATION, MEETING_POINT, JUNCTION, OTHER }
+
+    val displayName: String get() = name ?: kind.name.lowercase().replace('_', ' ')
+}
+
+/** A directed stretch of one [MapWay] in the routing graph. */
+@Serializable
+data class MapEdge(
+    val from: Int,
+    val to: Int,
+    val wayId: String,
+    val length: Double,
+    /** First edge of a lift, where boarding/queue time is charged. */
+    val boardsLift: Boolean,
+)
+
+/** The directed piste/lift network of one resort. */
+@Serializable
+data class ResortMap(
+    val id: String,
+    val name: String,
+    val nodes: List<Coordinate>,
+    val edges: List<MapEdge>,
+    val ways: Map<String, MapWay>,
+    val pointsOfInterest: List<PointOfInterest> = emptyList(),
+    /** Must be displayed wherever the map is shown. */
+    val attribution: String,
+) {
+    val boundingBox: BoundingBox? get() = BoundingBox.enclosing(nodes)
+
+    /** Slopes and lifts, sorted by name (connectors excluded). */
+    val catalog: List<MapWay> by lazy {
+        ways.values.filter { it.type != WayType.CONNECTOR }.sortedWith(compareBy(NaturalOrder) { it.displayName })
+    }
+
+    /** Search by name, number or colour ("53", "red", "Kanzel", "red 53"). */
+    fun search(query: String): List<MapWay> {
+        val terms = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
+        if (terms.isEmpty()) return catalog
+        return catalog.filter { way ->
+            val hay = listOf(way.displayName, way.name.orEmpty(), way.ref.orEmpty(), way.difficulty?.osmValue.orEmpty())
+                .joinToString(" ").lowercase()
+            terms.all { t -> hay.contains(t) || (PisteDifficulty.parse(t)?.let { it == way.difficulty } ?: false) }
+        }
+    }
+
+    /** Share of catalog entries that have a name or number. */
+    val namedCoverage: Double
+        get() = if (catalog.isEmpty()) 0.0 else catalog.count { it.isNamed }.toDouble() / catalog.size
+
+    fun nearestNode(to: Coordinate): Int? = nodes.indices.minByOrNull { nodes[it].distanceTo(to) }
+
+    fun nearestNodeDistance(to: Coordinate): Double = nearestNode(to)?.let { nodes[it].distanceTo(to) } ?: Double.POSITIVE_INFINITY
+
+    /** The slope or lift passing closest to a coordinate, within [maxDistance] metres. */
+    fun nearestWay(to: Coordinate, maxDistance: Double = 50.0): MapWay? {
+        var best: MapWay? = null
+        var bestD = maxDistance
+        for (e in edges) {
+            val way = ways[e.wayId] ?: continue
+            if (way.type == WayType.CONNECTOR) continue
+            val d = Geo.distanceToSegment(to, nodes[e.from], nodes[e.to])
+            if (d <= bestD) { bestD = d; best = way }
+        }
+        return best
+    }
+}
+
+/** "Slope 2" < "Slope 10". */
+internal object NaturalOrder : Comparator<String> {
+    private val chunk = Regex("""\d+|\D+""")
+    override fun compare(a: String, b: String): Int {
+        val ca = chunk.findAll(a.lowercase()).map { it.value }.toList()
+        val cb = chunk.findAll(b.lowercase()).map { it.value }.toList()
+        for (i in 0 until minOf(ca.size, cb.size)) {
+            val x = ca[i]
+            val y = cb[i]
+            val c = if (x[0].isDigit() && y[0].isDigit()) {
+                (x.toBigIntegerLike()).compareTo(y.toBigIntegerLike())
+            } else x.compareTo(y)
+            if (c != 0) return c
+        }
+        return ca.size.compareTo(cb.size)
+    }
+
+    private fun String.toBigIntegerLike(): Long = take(18).toLongOrNull() ?: Long.MAX_VALUE
+}

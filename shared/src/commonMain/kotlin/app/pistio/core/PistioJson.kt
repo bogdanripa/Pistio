@@ -1,0 +1,54 @@
+package app.pistio.core
+
+import app.pistio.core.activity.DaySummary
+import app.pistio.core.activity.SkiDay
+import app.pistio.core.community.Contribution
+import app.pistio.core.map.ResortInfo
+import app.pistio.core.map.ResortMap
+import kotlinx.datetime.Clock
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+
+/**
+ * One storage format for both apps (and the future backend). Non-generic functions so they are
+ * easy to call from Swift.
+ */
+object PistioJson {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = false
+        allowSpecialFloatingPointValues = true
+    }
+
+    fun encodeDay(day: SkiDay): String = json.encodeToString(SkiDay.serializer(), day)
+    @Throws(Exception::class)
+    fun decodeDay(s: String): SkiDay = json.decodeFromString(SkiDay.serializer(), s)
+
+    fun encodeSummaries(list: List<DaySummary>): String = json.encodeToString(ListSerializer(DaySummary.serializer()), list)
+    @Throws(Exception::class)
+    fun decodeSummaries(s: String): List<DaySummary> = json.decodeFromString(ListSerializer(DaySummary.serializer()), s)
+
+    fun encodeContributions(list: List<Contribution>): String = json.encodeToString(ListSerializer(Contribution.serializer()), list)
+    @Throws(Exception::class)
+    fun decodeContributions(s: String): List<Contribution> = json.decodeFromString(ListSerializer(Contribution.serializer()), s)
+
+    fun encodePoints(list: List<TrackPoint>): String = json.encodeToString(ListSerializer(TrackPoint.serializer()), list)
+    @Throws(Exception::class)
+    fun decodePoints(s: String): List<TrackPoint> = json.decodeFromString(ListSerializer(TrackPoint.serializer()), s)
+
+    fun encodeMap(map: ResortMap): String = json.encodeToString(ResortMap.serializer(), map)
+    @Throws(Exception::class)
+    fun decodeMap(s: String): ResortMap = json.decodeFromString(ResortMap.serializer(), s)
+
+    fun encodeResorts(list: List<ResortInfo>): String = json.encodeToString(ListSerializer(ResortInfo.serializer()), list)
+    @Throws(Exception::class)
+    fun decodeResorts(s: String): List<ResortInfo> = json.decodeFromString(ListSerializer(ResortInfo.serializer()), s)
+
+    fun encodeStrings(list: List<String>): String = json.encodeToString(ListSerializer(String.serializer()), list)
+}
+
+/** Current time as epoch seconds (shared clock helper). */
+object Time {
+    fun now(): Double = Clock.System.now().toEpochMilliseconds() / 1000.0
+}

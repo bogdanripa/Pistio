@@ -1,0 +1,330 @@
+package app.pistio.android.data
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.documentfile.provider.DocumentFile
+import app.pistio.core.PistioJson
+import app.pistio.core.Time
+import app.pistio.core.TrackPoint
+import app.pistio.core.activity.ActivityKind
+import app.pistio.core.activity.DaySummary
+import app.pistio.core.activity.Logbook
+import app.pistio.core.activity.SkiDay
+import app.pistio.core.community.Contribution
+import app.pistio.core.community.ContributionBook
+import app.pistio.core.importing.ImportFile
+import app.pistio.core.importing.ImportItemResult
+import app.pistio.core.importing.ImportStatus
+import app.pistio.core.importing.TrackImporter
+import app.pistio.core.map.OsmImporter
+import app.pistio.core.map.ResortInfo
+import app.pistio.core.map.ResortMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Day index plus one JSON file per day (full points), so 15 seasons stay fast to list. */
+class LogbookRepository(filesDir: File, private val scope: CoroutineScope) {
+    private val dir = File(filesDir, "logbook").apply { mkdirs() }
+    private val index = File(dir, "index.json")
+    private val _days = MutableStateFlow<List<DaySummary>>(emptyList())
+    val days: StateFlow<List<DaySummary>> = _days.asStateFlow()
+
+    init {
+        scope.launch {
+            _days.value = withContext(Dispatchers.IO) {
+                runCatching { PistioJson.decodeSummaries(index.readText()) }.getOrDefault(emptyList())
+            }.sortedByDescending { it.start }
+        }
+    }
+
+    val fingerprints: Set<String> get() = _days.value.map { it.fingerprint }.toSet()
+
+    fun add(new: List<SkiDay>) {
+        val known = fingerprints
+        val fresh = new.filter { it.fingerprint !in known }
+        if (fresh.isEmpty()) return
+        _days.update { (it + fresh.map(DaySummary::of)).sortedByDescending { d -> d.start } }
+        val snapshot = _days.value
+        scope.launch(Dispatchers.IO) {
+            fresh.forEach { File(dir, "${it.id}.json").writeText(PistioJson.encodeDay(it)) }
+            index.writeText(PistioJson.encodeSummaries(snapshot))
+        }
+    }
+
+    suspend fun day(id: String): SkiDay? = withContext(Dispatchers.IO) {
+        runCatching { PistioJson.decodeDay(File(dir, "$id.json").readText()) }.getOrNull()
+    }
+
+    fun delete(id: String) {
+        _days.update { list -> list.filter { it.id != id } }
+        val snapshot = _days.value
+        scope.launch(Dispatchers.IO) {
+            File(dir, "$id.json").delete()
+            index.writeText(PistioJson.encodeSummaries(snapshot))
+        }
+    }
+
+    /** Re-derive stats for every day with the current algorithms; original points untouched. */
+    suspend fun recomputeAll() {
+        val updated = withContext(Dispatchers.Default) {
+            _days.value.mapNotNull { s ->
+                val f = File(dir, "${s.id}.json")
+                val day = runCatching { PistioJson.decodeDay(f.readText()) }.getOrNull()?.recomputed() ?: return@mapNotNull null
+                f.writeText(PistioJson.encodeDay(day))
+                DaySummary.of(day)
+            }
+        }
+        _days.value = updated.sortedByDescending { it.start }
+        withContext(Dispatchers.IO) { index.writeText(PistioJson.encodeSummaries(_days.value)) }
+    }
+
+    /** Writes every day as GPX into [target] (a folder chosen by the user). */
+    suspend fun exportAll(context: Context, target: Uri): Int = withContext(Dispatchers.IO) {
+        val folder = DocumentFile.fromTreeUri(context, target) ?: return@withContext 0
+        var n = 0
+        for (s in _days.value) {
+            val day = day(s.id) ?: continue
+            val name = java.time.Instant.ofEpochMilli((s.start * 1000).toLong()).toString().replace(':', '-')
+            val file = folder.createFile("application/gpx+xml", "$name.gpx") ?: continue
+            context.contentResolver.openOutputStream(file.uri)?.use { it.write(Logbook.toGpx(day).toByteArray()) }
+            n++
+        }
+        n
+    }
+}
+
+data class ImportState(
+    val isImporting: Boolean = false,
+    val processed: Int = 0,
+    val total: Int = 0,
+    val results: List<ImportItemResult> = emptyList(),
+) {
+    val imported: Int get() = results.sumOf { it.dayCount }
+    val duplicates: Int get() = results.count { it.status == ImportStatus.DUPLICATE }
+    val failed: Int get() = results.count { it.status == ImportStatus.FAILED }
+}
+
+/** Bulk import of hundreds of .skiz/.gpx files in batches, off the main thread. */
+class ImportRepository(private val context: Context, private val logbook: LogbookRepository, private val scope: CoroutineScope) {
+    private val _state = MutableStateFlow(ImportState())
+    val state: StateFlow<ImportState> = _state.asStateFlow()
+    private val inbox = File(context.filesDir, "inbox").apply { mkdirs() }
+
+    fun importUris(uris: List<Uri>) = scope.launch {
+        val files = withContext(Dispatchers.IO) { uris.mapNotNull(::copyToInbox) }
+        run(files)
+    }
+
+    /** A folder picked with OpenDocumentTree: scanned recursively for track files. */
+    fun importTree(tree: Uri) = scope.launch {
+        val files = withContext(Dispatchers.IO) {
+            val root = DocumentFile.fromTreeUri(context, tree) ?: return@withContext emptyList()
+            val found = mutableListOf<Uri>()
+            fun walk(d: DocumentFile) {
+                for (f in d.listFiles()) {
+                    if (f.isDirectory) walk(f)
+                    else if (f.name?.substringAfterLast('.')?.lowercase() in setOf("gpx", "skiz")) found += f.uri
+                }
+            }
+            walk(root)
+            found.mapNotNull(::copyToInbox)
+        }
+        run(files)
+    }
+
+    fun retryFailed() = scope.launch {
+        val failed = _state.value.results.filter { it.status == ImportStatus.FAILED }.map { it.fileName }.toSet()
+        _state.update { s -> s.copy(results = s.results.filterNot { it.fileName in failed }) }
+        run(failed.map { File(inbox, it) }.filter { it.exists() })
+    }
+
+    fun clear() = _state.update { ImportState() }
+
+    private fun copyToInbox(uri: Uri): File? = runCatching {
+        val name = displayName(uri) ?: "track-${System.nanoTime()}"
+        val dest = File(inbox, name)
+        context.contentResolver.openInputStream(uri)!!.use { input -> dest.outputStream().use { input.copyTo(it) } }
+        dest
+    }.getOrNull()
+
+    private fun displayName(uri: Uri): String? =
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: uri.lastPathSegment?.substringAfterLast('/')
+
+    private suspend fun run(files: List<File>) {
+        if (files.isEmpty()) return
+        _state.update { it.copy(isImporting = true, processed = 0, total = files.size) }
+        val importer = TrackImporter()
+        for (batch in files.chunked(10)) {
+            val known = logbook.fingerprints
+            val results = withContext(Dispatchers.Default) {
+                importer.importFiles(batch.map { ImportFile(it.name, it.readBytes()) }, known, Time.now())
+            }
+            for (r in results) {
+                logbook.add(r.days)
+                if (r.status != ImportStatus.FAILED) File(inbox, r.fileName).delete() // keep failures for retry
+            }
+            _state.update { it.copy(processed = it.processed + batch.size, results = it.results + results.map { r -> r.withoutPoints() }) }
+        }
+        _state.update { it.copy(isImporting = false) }
+    }
+}
+
+/** Downloads OpenStreetMap piste/lift data, caches it for offline use and builds the graph. */
+class ResortRepository(context: Context, private val scope: CoroutineScope) {
+    private val dir = File(context.filesDir, "resorts").apply { mkdirs() }
+    private val downloadedFile = File(dir, "downloaded.json")
+
+    private val _current = MutableStateFlow<ResortMap?>(null)
+    val current: StateFlow<ResortMap?> = _current.asStateFlow()
+    private val _info = MutableStateFlow<ResortInfo?>(null)
+    val info: StateFlow<ResortInfo?> = _info.asStateFlow()
+    private val _downloaded = MutableStateFlow(
+        runCatching { PistioJson.decodeResorts(downloadedFile.readText()) }.getOrDefault(emptyList()),
+    )
+    val downloaded: StateFlow<List<ResortInfo>> = _downloaded.asStateFlow()
+    val loading = MutableStateFlow(false)
+    val error = MutableStateFlow<String?>(null)
+
+    /** Public Overpass instances, tried in order. Production should use Pistio's own data service. */
+    private val endpoints = listOf("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
+
+    fun openLast(id: String?) {
+        val info = _downloaded.value.firstOrNull { it.id == id } ?: return
+        select(info)
+    }
+
+    fun select(info: ResortInfo, forceRefresh: Boolean = false, onLoaded: (ResortInfo) -> Unit = {}) = scope.launch {
+        loading.value = true
+        error.value = null
+        try {
+            val map = withContext(Dispatchers.IO) {
+                val file = File(dir, "${info.id}.json")
+                if (forceRefresh || !file.exists()) {
+                    file.writeText(download(info))
+                    if (_downloaded.value.none { it.id == info.id }) {
+                        _downloaded.value = _downloaded.value + info
+                        downloadedFile.writeText(PistioJson.encodeResorts(_downloaded.value))
+                    }
+                }
+                OsmImporter.build(info.id, info.name, file.readText())
+            }
+            if (map.ways.isEmpty()) throw IllegalStateException("no slopes or lifts found here")
+            _current.value = map
+            _info.value = info
+            onLoaded(info)
+        } catch (e: Exception) {
+            error.value = "Couldn't load ${info.name}: ${e.message}"
+        } finally {
+            loading.value = false
+        }
+    }
+
+    private fun download(info: ResortInfo): String {
+        val body = "data=" + URLEncoder.encode(OsmImporter.overpassQuery(info.box), "UTF-8")
+        var last: Exception = IllegalStateException("no endpoint reachable")
+        for (endpoint in endpoints) {
+            try {
+                val conn = URL(endpoint).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 20_000
+                conn.readTimeout = 90_000
+                conn.doOutput = true
+                conn.setRequestProperty("User-Agent", "Pistio-Android/0.1")
+                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                conn.outputStream.use { it.write(body.toByteArray()) }
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                if (conn.responseCode == 200 && text.trimStart().startsWith("{")) return text
+                last = IllegalStateException("server error ${conn.responseCode}")
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw last
+    }
+}
+
+/** Community contributions, stored locally until the sync backend exists. */
+class ContributionRepository(filesDir: File, private val scope: CoroutineScope) {
+    private val file = File(filesDir, "community/contributions.json").apply { parentFile?.mkdirs() }
+    private val book = ContributionBook(runCatching { PistioJson.decodeContributions(file.readText()) }.getOrDefault(emptyList()))
+    private val _all = MutableStateFlow(book.all)
+    val all: StateFlow<List<Contribution>> = _all.asStateFlow()
+
+    init { change { refresh(Time.now()) } }
+
+    fun pending(resortId: String?) = book.pending(resortId)
+    fun activeReports(resortId: String?) = book.activeReports(resortId)
+    fun forResort(resortId: String?) = book.forResort(resortId)
+
+    fun submit(c: Contribution) = change { submit(c, Time.now()) }
+    fun confirm(id: String, user: String) = change { confirm(id, user, Time.now()) }
+    fun dispute(id: String, user: String) = change { dispute(id, user, Time.now()) }
+    fun moderate(id: String, approve: Boolean) = change { moderate(id, approve, Time.now()) }
+
+    private fun change(block: ContributionBook.() -> Unit) {
+        book.block()
+        _all.value = book.all
+        val json = PistioJson.encodeContributions(book.all)
+        scope.launch(Dispatchers.IO) { file.writeText(json) }
+    }
+}
+
+/** A friend on the group screen. */
+data class Friend(
+    val id: String,
+    val name: String,
+    val ability: Ability,
+    val position: app.pistio.core.Coordinate,
+    val updatedAt: Double,
+    val activity: ActivityKind,
+    val currentWay: String?,
+) {
+    fun isStale(now: Double = Time.now()) = now - updatedAt > 180
+    fun participant() = app.pistio.core.routing.Participant(id, name, position, ability.profile, updatedAt)
+}
+
+/**
+ * Live location sharing: opt-in, only with the chosen group. Needs the Pistio backend; the demo
+ * implementation lets the UI and meet-up logic be exercised on the mountain or in an emulator.
+ */
+interface LiveLocationService {
+    val friends: StateFlow<List<Friend>>
+    val isDemo: Boolean
+    fun publish(point: TrackPoint, activity: ActivityKind)
+    fun refresh(map: ResortMap?)
+}
+
+class DemoFriendsService : LiveLocationService {
+    private val _friends = MutableStateFlow<List<Friend>>(emptyList())
+    override val friends: StateFlow<List<Friend>> = _friends.asStateFlow()
+    override val isDemo = true
+
+    override fun publish(point: TrackPoint, activity: ActivityKind) {}
+
+    override fun refresh(map: ResortMap?) {
+        val catalog = map?.catalog.orEmpty()
+        if (catalog.isEmpty()) { _friends.value = emptyList(); return }
+        val now = Time.now()
+        val demo = listOf("Ana" to Ability.ADVANCED, "Mihai" to Ability.INTERMEDIATE, "Ioana" to Ability.BEGINNER)
+        _friends.value = demo.mapIndexed { i, (name, ability) ->
+            val way = catalog[(i * 7 + 3) % catalog.size]
+            Friend("demo-$i", name, ability, way.geometry[way.geometry.size / 2],
+                updatedAt = now - if (i == 2) 400 else 20,
+                activity = if (way.isLift) ActivityKind.LIFT else if (i == 1) ActivityKind.STOPPED else ActivityKind.SKIING,
+                currentWay = way.displayName)
+        }
+    }
+}

@@ -1,9 +1,9 @@
 import Foundation
 import Observation
-import PistioCore
+import Shared
 
 /// Runs bulk imports of hundreds of .skiz / .gpx files off the main thread, in batches,
-/// and keeps a report the user can review.
+/// and keeps a report the user can review. Parsing and de-duplication are in `Shared.TrackImporter`.
 @MainActor
 @Observable
 final class ImportCoordinator {
@@ -15,16 +15,16 @@ final class ImportCoordinator {
     private(set) var results: [ImportItemResult] = []
 
     private let logbook: LogbookStore
-    private var queue: [URL] = []
+    @ObservationIgnored private var queue: [URL] = []
 
     init(logbook: LogbookStore) { self.logbook = logbook }
 
     var summary: Summary {
         results.reduce(into: Summary()) { s, r in
             switch r.status {
-            case .imported(let n): s.imported += n
+            case .imported: s.imported += Int(r.dayCount)
             case .duplicate: s.duplicates += 1
-            case .failed: s.failed += 1
+            default: s.failed += 1
             }
         }
     }
@@ -52,7 +52,7 @@ final class ImportCoordinator {
 
     /// Retry only the files that failed (duplicates are skipped automatically by fingerprint).
     func retryFailed() {
-        let failed = results.filter { if case .failed = $0.status { return true }; return false }.map(\.fileName)
+        let failed = results.filter { $0.status == .failed }.map(\.fileName)
         results.removeAll { failed.contains($0.fileName) }
         let inbox = FileStore.directory("inbox")
         enqueue(urls: failed.map { inbox.appendingPathComponent($0) })
@@ -60,10 +60,11 @@ final class ImportCoordinator {
 
     private func copyToInbox(_ url: URL) -> URL? {
         let dest = FileStore.directory("inbox").appendingPathComponent(url.lastPathComponent)
-        if dest == url { return url }
+        if dest.standardizedFileURL == url.standardizedFileURL { return url }
         try? FileManager.default.removeItem(at: dest)
         do { try FileManager.default.copyItem(at: url, to: dest); return dest } catch {
-            results.append(ImportItemResult(fileName: url.lastPathComponent, status: .failed("Could not read file"), days: []))
+            results.append(ImportItemResult(fileName: url.lastPathComponent, status: .failed, days: [],
+                                            message: "Could not read file"))
             return nil
         }
     }
@@ -72,30 +73,28 @@ final class ImportCoordinator {
         isImporting = true
         processed = 0
         total = queue.count
-        let importer = TrackImporter()
+        let importer = PistioCore.shared.trackImporter()
         while !queue.isEmpty {
             let batch = Array(queue.prefix(10))
             queue.removeFirst(batch.count)
             total = max(total, processed + batch.count + queue.count)
             let known = logbook.fingerprints
             let batchResults = await Task.detached(priority: .userInitiated) {
-                let files = batch.compactMap { url -> (name: String, data: Data)? in
+                let files = batch.compactMap { url -> ImportFile? in
                     guard let data = try? Data(contentsOf: url) else { return nil }
-                    return (url.lastPathComponent, data)
+                    return IosInterop.shared.importFile(name: url.lastPathComponent, data: data)
                 }
-                return importer.importFiles(files, existingFingerprints: known)
+                return importer.importFiles(files: files, existingFingerprints: known, now: Date().epoch)
             }.value
             for r in batchResults {
                 logbook.add(r.days)
                 // Keep failed files around for retry; clear the rest from the inbox.
-                if case .failed = r.status {} else {
+                if r.status != .failed {
                     FileStore.remove(FileStore.directory("inbox").appendingPathComponent(r.fileName))
                 }
             }
             // Strip points from the report to keep memory low.
-            results.append(contentsOf: batchResults.map {
-                ImportItemResult(fileName: $0.fileName, status: $0.status, days: [])
-            })
+            results.append(contentsOf: batchResults.map { $0.withoutPoints() })
             processed += batch.count
         }
         isImporting = false

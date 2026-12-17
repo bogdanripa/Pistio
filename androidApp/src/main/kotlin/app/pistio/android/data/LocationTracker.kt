@@ -1,0 +1,209 @@
+package app.pistio.android.data
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.location.Location
+import android.os.Build
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleService
+import app.pistio.android.MainActivity
+import app.pistio.android.PistioApplication
+import app.pistio.android.R
+import app.pistio.core.Coordinate
+import app.pistio.core.PistioJson
+import app.pistio.core.TrackPoint
+import app.pistio.core.activity.ActivityKind
+import app.pistio.core.activity.ActivitySegmenter
+import app.pistio.core.activity.SkiDay
+import app.pistio.core.activity.SkiDayStats
+import app.pistio.core.activity.StatsCalculator
+import app.pistio.core.activity.TrackSource
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+data class RecordingState(
+    val isRecording: Boolean = false,
+    val pointCount: Int = 0,
+    val liveStats: SkiDayStats = SkiDayStats(),
+    val activity: ActivityKind = ActivityKind.STOPPED,
+    val lastPoint: TrackPoint? = null,
+)
+
+/**
+ * Collects GPS fixes (from the foreground map or the recording service), computes live stats and
+ * checkpoints the in-progress day to disk so a crash or a killed process doesn't lose it.
+ */
+class LocationTracker(private val context: Context, private val scope: CoroutineScope) {
+    private val _state = MutableStateFlow(RecordingState())
+    val state: StateFlow<RecordingState> = _state.asStateFlow()
+
+    var onDayFinished: ((SkiDay) -> Unit)? = null
+    /** Every accepted fix (recording or not), for route progress and live sharing. */
+    val listeners = mutableListOf<(TrackPoint) -> Unit>()
+
+    private val points = mutableListOf<TrackPoint>()
+    private var lastStats = 0L
+    private var lastCheckpoint = 0L
+    private val checkpoint = File(context.filesDir, "recording/in-progress.json")
+
+    init {
+        // Resume a recording interrupted by the process being killed.
+        if (checkpoint.exists()) {
+            runCatching { PistioJson.decodePoints(checkpoint.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
+                points += it
+                _state.value = RecordingState(isRecording = true, pointCount = it.size, lastPoint = it.last())
+            }
+        }
+    }
+
+    val hasPermission: Boolean
+        get() = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    fun startRecording() {
+        points.clear()
+        _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint)
+        RecordingService.start(context)
+    }
+
+    /** Resumes the foreground service after a restart if a recording was in progress. */
+    fun resumeIfNeeded() {
+        if (_state.value.isRecording && hasPermission) RecordingService.start(context)
+    }
+
+    fun stopRecording() {
+        RecordingService.stop(context)
+        val recorded = points.toList()
+        points.clear()
+        checkpoint.delete()
+        _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats()) }
+        if (recorded.size >= 20) {
+            scope.launch {
+                val day = withContext(Dispatchers.Default) { SkiDay.create(null, TrackSource.RECORDED, null, recorded) }
+                onDayFinished?.invoke(day)
+            }
+        }
+    }
+
+    fun ingest(locations: List<Location>) {
+        for (loc in locations) {
+            // Discard poor fixes; they ruin speeds and run detection.
+            if (!loc.hasAccuracy() || loc.accuracy > 50f) continue
+            val p = TrackPoint(
+                time = loc.time / 1000.0,
+                coordinate = Coordinate(loc.latitude, loc.longitude),
+                altitude = if (loc.hasAltitude()) loc.altitude else null,
+                horizontalAccuracy = loc.accuracy.toDouble(),
+                speed = if (loc.hasSpeed()) loc.speed.toDouble() else null,
+            )
+            if (_state.value.isRecording) {
+                val last = points.lastOrNull()
+                if (last == null || p.time > last.time) points += p
+            }
+            _state.update { it.copy(lastPoint = p, pointCount = points.size) }
+            listeners.forEach { it(p) }
+        }
+        if (!_state.value.isRecording) return
+        val now = System.currentTimeMillis()
+        if (now - lastStats > 10_000 && points.size > 10) {
+            lastStats = now
+            val snapshot = points.toList()
+            scope.launch {
+                val (stats, kind) = withContext(Dispatchers.Default) {
+                    val seg = ActivitySegmenter()
+                    val segs = seg.segment(snapshot)
+                    StatsCalculator.compute(snapshot, segs, seg) to (segs.lastOrNull()?.kind ?: ActivityKind.STOPPED)
+                }
+                _state.update { it.copy(liveStats = stats, activity = kind) }
+            }
+        }
+        if (now - lastCheckpoint > 60_000) {
+            lastCheckpoint = now
+            val snapshot = points.toList()
+            scope.launch(Dispatchers.IO) {
+                checkpoint.parentFile?.mkdirs()
+                checkpoint.writeText(PistioJson.encodePoints(snapshot))
+            }
+        }
+    }
+}
+
+/** Foreground service that keeps GPS running with the screen off. No reception needed. */
+class RecordingService : LifecycleService() {
+    private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }
+    private val tracker by lazy { (application as PistioApplication).container.tracker }
+    private val callback = object : LocationCallback() {
+        override fun onLocationResult(result: LocationResult) = tracker.ingest(result.locations)
+    }
+
+    @SuppressLint("MissingPermission")
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        if (intent?.action == ACTION_STOP || !tracker.hasPermission) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(),
+            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000)
+            .setMinUpdateDistanceMeters(3f)
+            .setWaitForAccurateLocation(false)
+            .build()
+        client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        client.removeLocationUpdates(callback)
+        super.onDestroy()
+    }
+
+    private fun notification(): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.recording_channel), NotificationManager.IMPORTANCE_LOW))
+        }
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_ski)
+            .setContentTitle(getString(R.string.recording_title))
+            .setOngoing(true)
+            .setContentIntent(open)
+            .build()
+    }
+
+    companion object {
+        private const val CHANNEL = "recording"
+        private const val NOTIFICATION_ID = 1
+        private const val ACTION_STOP = "stop"
+
+        fun start(context: Context) =
+            ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, RecordingService::class.java))
+        }
+    }
+}

@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 import Observation
-import PistioCore
+import Shared
 
 /// Background GPS recording. Keeps working without reception (GPS needs no network) and
 /// saves in-progress points to disk so a crash or force-quit doesn't lose the day.
@@ -13,7 +13,7 @@ final class LocationRecorder: NSObject {
     private(set) var lastPoint: TrackPoint?
     private(set) var points: [TrackPoint] = []
     /// Live statistics for the current recording (refreshed every few fixes).
-    private(set) var liveStats = SkiDayStats()
+    private(set) var liveStats = SkiDayStats.empty
     private(set) var currentActivity: ActivityKind = .stopped
 
     var onLocation: ((TrackPoint) -> Void)?
@@ -36,7 +36,7 @@ final class LocationRecorder: NSObject {
         manager.pausesLocationUpdatesAutomatically = false
         authorization = manager.authorizationStatus
         // Resume a recording interrupted by the app being killed.
-        if let saved: [TrackPoint] = FileStore.read(Self.checkpointURL), !saved.isEmpty {
+        if let saved = FileStore.read(Self.checkpointURL, { try PistioJson.shared.decodePoints(s: $0) }), !saved.isEmpty {
             points = saved
             isRecording = true
         }
@@ -56,7 +56,7 @@ final class LocationRecorder: NSObject {
         // "Always" lets iOS relaunch us; when-in-use plus the background indicator also works.
         if manager.authorizationStatus == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
         points = []
-        liveStats = SkiDayStats()
+        liveStats = .empty
         isRecording = true
         beginBackgroundUpdates()
         manager.startUpdatingLocation()
@@ -70,7 +70,7 @@ final class LocationRecorder: NSObject {
         let recorded = points
         points = []
         guard recorded.count >= 20 else { return }
-        onFinishDay?(SkiDay(source: .recorded, points: recorded))
+        onFinishDay?(PistioCore.shared.recordedDay(points: recorded))
     }
 
     private func beginBackgroundUpdates() {
@@ -82,11 +82,11 @@ final class LocationRecorder: NSObject {
         for loc in locations {
             // Discard poor fixes; they ruin speeds and run detection.
             guard loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 50 else { continue }
-            let point = TrackPoint(time: loc.timestamp,
+            let point = TrackPoint(time: loc.timestamp.epoch,
                                    coordinate: Coordinate(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude),
-                                   altitude: loc.verticalAccuracy >= 0 ? loc.altitude : nil,
-                                   horizontalAccuracy: loc.horizontalAccuracy,
-                                   speed: loc.speed >= 0 ? loc.speed : nil)
+                                   altitude: loc.verticalAccuracy >= 0 ? KotlinDouble(value: loc.altitude) : nil,
+                                   horizontalAccuracy: KotlinDouble(value: loc.horizontalAccuracy),
+                                   speed: loc.speed >= 0 ? KotlinDouble(value: loc.speed) : nil)
             lastPoint = point
             if isRecording {
                 if let last = points.last, point.time <= last.time { continue }
@@ -98,14 +98,13 @@ final class LocationRecorder: NSObject {
         let now = Date()
         if now.timeIntervalSince(lastStatsUpdate) > 10, points.count > 10 {
             lastStatsUpdate = now
-            let segmenter = ActivitySegmenter()
-            let segs = segmenter.segment(points)
-            liveStats = StatsCalculator.compute(points: points, segments: segs, segmenter: segmenter)
-            currentActivity = segs.last?.kind ?? .stopped
+            let analysis = PistioCore.shared.analyse(points: points)
+            liveStats = analysis.stats
+            currentActivity = analysis.activity
         }
         if now.timeIntervalSince(lastCheckpoint) > 60 {
             lastCheckpoint = now
-            FileStore.write(points, to: Self.checkpointURL)
+            FileStore.writeText(PistioJson.shared.encodePoints(list: points), to: Self.checkpointURL)
         }
     }
 
