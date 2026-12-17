@@ -46,6 +46,24 @@ struct SettingsView: View {
                 } footer: {
                     Text("Live location is shared only with the groups you choose, only while this is on.")
                 }
+                Section {
+                    Toggle("Spoken guidance", isOn: $settings.voiceGuidance)
+                } header: {
+                    Text("Voice")
+                } footer: {
+                    Text("Pistio stays quiet until a junction or lift is coming up. Tap the mic, press your headset button while guiding, "
+                         + "or say “Hey Siri, navigate with Pistio”. Try “take me to slope 32”, “repeat”, “how long”, “mute”.")
+                }
+                if let a = model.account.account {
+                    Section("Account") {
+                        LabeledContent("Google", value: a.email ?? a.name ?? "Signed in")
+                        Button("Sign out", role: .destructive) {
+                            model.navigator.stop()
+                            model.account.signOut()
+                            dismiss()
+                        }
+                    }
+                }
                 Section("Pilot") {
                     Toggle("Moderator mode", isOn: $settings.moderatorMode)
                 }

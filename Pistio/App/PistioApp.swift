@@ -2,14 +2,29 @@ import SwiftUI
 
 @main
 struct PistioApp: App {
-    @State private var model = AppModel()
+    @State private var model = AppModel.shared
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(model)
-                .task { await model.start() }
-                .onOpenURL { url in model.importer.enqueue(urls: [url]) }
+            Group {
+                if model.account.account == nil {
+                    SignInView()
+                } else {
+                    RootView()
+                }
+            }
+            .environment(model)
+            .task { await model.start() }
+            .onChange(of: model.account.account?.id) { _, _ in
+                // Use the Google first name until the skier picks their own.
+                if let a = model.account.account, model.settings.displayName == "Me" {
+                    model.settings.displayName = a.firstName
+                }
+            }
+            .onOpenURL { url in
+                // Google sign-in redirect first; anything else is a shared track file.
+                if !model.account.handle(url) { model.importer.enqueue(urls: [url]) }
+            }
         }
     }
 }

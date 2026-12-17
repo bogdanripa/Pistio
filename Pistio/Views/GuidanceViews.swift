@@ -1,0 +1,120 @@
+import SwiftUI
+import Shared
+
+/// Next instruction, Waze-style: turn arrow, distance, what to do, time left.
+struct GuidanceBanner: View {
+    @Environment(AppModel.self) private var model
+    @Binding var showSteps: Bool
+
+    var body: some View {
+        let nav = model.navigator
+        @Bindable var settings = model.settings
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    if nav.state == .arrived {
+                        Text("You've arrived").font(.title3.bold())
+                    } else if nav.state == .offRoute {
+                        Text("Off route").font(.title3.bold()).foregroundStyle(.orange)
+                        Text("No open way back from here. Head towards the route.").font(.caption)
+                    } else {
+                        if let d = nav.distanceToNext {
+                            Text("\(VoiceGuide.companion.roundDistance(m: d)) m").font(.title2.bold().monospacedDigit())
+                        }
+                        Text(nav.next?.short ?? "Follow the route to \(nav.title ?? "your destination")")
+                            .font(.subheadline.weight(.medium)).lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 0)
+                VStack(spacing: 10) {
+                    Button { model.navigator.stop() } label: { Image(systemName: "xmark.circle.fill").font(.title2) }
+                        .accessibilityLabel("End route")
+                    Button { settings.voiceGuidance.toggle() } label: {
+                        Image(systemName: settings.voiceGuidance ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                    }
+                    .accessibilityLabel(settings.voiceGuidance ? "Mute guidance" : "Unmute guidance")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            }
+            Button { showSteps = true } label: {
+                HStack {
+                    Text(nav.title ?? "Route").font(.caption.bold())
+                    Text("· \(Format.duration(nav.remainingSeconds)) left").font(.caption)
+                    Spacer()
+                    Image(systemName: "list.bullet").font(.caption)
+                }
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var symbol: String {
+        let nav = model.navigator
+        if nav.state == .arrived { return "flag.checkered" }
+        if nav.state == .offRoute { return "arrow.uturn.backward" }
+        guard let m = nav.next else { return "arrow.up" }
+        if m.isLift { return "cablecar" }
+        switch m.turn.name {
+        case "LEFT": return "arrow.turn.up.left"
+        case "RIGHT": return "arrow.turn.up.right"
+        case "KEEP_LEFT": return "arrow.up.left"
+        case "KEEP_RIGHT": return "arrow.up.right"
+        default: return "arrow.up"
+        }
+    }
+}
+
+/// "Take me to slope 32": tap, speak, Pistio answers out loud.
+struct VoiceButton: View {
+    @Environment(AppModel.self) private var model
+    @State private var denied = false
+
+    var body: some View {
+        let nav = model.navigator
+        let input = nav.voiceInput
+        HStack(alignment: .bottom, spacing: 8) {
+            if input.listening || nav.lastReply != nil || denied {
+                Text(bubble)
+                    .font(.callout)
+                    .padding(10)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .transition(.opacity)
+                    .frame(maxWidth: 260, alignment: .trailing)
+            }
+            Button {
+                if input.listening { input.cancel(); return }
+                Task {
+                    if await VoiceInput.requestPermission() { denied = false; nav.listen() } else { denied = true }
+                }
+            } label: {
+                Image(systemName: input.listening ? "waveform" : "mic.fill")
+                    .font(.title2)
+                    .symbolEffect(.variableColor.iterative, isActive: input.listening)
+                    .foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
+                    .background(input.listening ? Color.brandTeal : Color.brandBlue, in: Circle())
+                    .shadow(radius: 3)
+            }
+            .accessibilityLabel(input.listening ? "Stop listening" : "Speak to Pistio")
+            .disabled(model.map == nil)
+        }
+        .animation(.easeInOut, value: input.listening)
+    }
+
+    private var bubble: String {
+        let input = model.navigator.voiceInput
+        if denied { return "Allow microphone and speech recognition in Settings to talk to Pistio." }
+        if input.listening { return input.heard.isEmpty ? "Listening… try “take me to slope 32”" : input.heard }
+        return model.navigator.lastReply ?? ""
+    }
+}

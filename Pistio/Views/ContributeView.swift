@@ -62,7 +62,7 @@ struct ContributeView: View {
 
     @ViewBuilder private func queueSection(_ map: ResortMap) -> some View {
         let pending = model.contributions.pending(for: map.id)
-        let me = model.settings.userID
+        let me = model.userId
         if !pending.isEmpty {
             Section("Needs confirmation") {
                 ForEach(pending) { c in
@@ -103,7 +103,7 @@ struct ContributeView: View {
         let coord = p?.coordinate ?? way?.geometry.first ?? map.boundingBox?.center ?? Coordinate(latitude: 0, longitude: 0)
         model.contributions.submit(Contribution.companion.create(
             kind: kind, resortId: map.id, wayId: way?.id, coordinate: coord, value: value,
-            authorId: model.settings.userID, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy))
+            authorId: model.userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy))
         thanks = "Thanks! Others nearby will be asked to confirm."
     }
 }
@@ -142,6 +142,13 @@ struct WayPicker: View {
 
 struct CorrectionForm: View {
     let way: MapWay
+    private var placeholder: String {
+        switch kind {
+        case .number: return "Official number"
+        case .landmark: return way.isLift ? "e.g. the blue bubble" : "e.g. the red hut at the start"
+        default: return "Correct name"
+        }
+    }
     var onSubmit: (ContributionKind, String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var kind: ContributionKind = .nameFix
@@ -156,16 +163,21 @@ struct CorrectionForm: View {
                     Text("Name").tag(ContributionKind.nameFix)
                     Text("Number").tag(ContributionKind.number)
                     if !way.isLift { Text("Difficulty").tag(ContributionKind.difficulty) }
+                    Text("How to recognise it").tag(ContributionKind.landmark)
                 }
                 if kind == .difficulty {
                     Picker("Difficulty", selection: $difficulty) {
                         ForEach(PistioCore.shared.difficulties, id: \.self) { Text($0.colorName.capitalized).tag($0) }
                     }
                 } else {
-                    TextField(kind == .number ? "Official number" : "Correct name", text: $value)
+                    TextField(placeholder, text: $value)
+                }
+                if kind == .landmark {
+                    Text("Voice guidance says this when you get close, e.g. “the blue bubble” or “the red hut at the start”.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Correction")
+            .navigationTitle(kind == .landmark ? "Landmark" : "Correction")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

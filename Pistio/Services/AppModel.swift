@@ -19,25 +19,38 @@ final class AppModel {
     let friends: LiveLocationService = DemoFriendsService()
     let importer: ImportCoordinator
 
-    /// Route the user is currently following (from search or a meet-up).
-    var activeRoute: Route?
-    var activeRouteTitle: String?
-    var routeState: RouteProgress.State = .onRoute
-    @ObservationIgnored private var progress: RouteProgress?
+    let account = AccountStore()
+    /// Voice guidance and voice requests; set up in init (needs `self`).
+    @ObservationIgnored private(set) var navigator: Navigator!
+    @ObservationIgnored private(set) var watch: WatchBridge!
 
-    init() {
+    /// One model per app: Siri / Shortcuts intents reach it too.
+    static let shared = AppModel()
+
+    /// Author id for contributions and live location: the Google account.
+    var userId: String { account.account?.userId ?? "device:\(settings.deviceID)" }
+
+    private init() {
         importer = ImportCoordinator(logbook: logbook)
+        navigator = Navigator(model: self)
+        watch = WatchBridge(model: self)
         recorder.onLocation = { [weak self] point in self?.handle(point) }
         recorder.onFinishDay = { [weak self] day in self?.logbook.add([day]) }
         resorts.onChange = { [weak self] in self?.refreshMap() }
         contributions.onChange = { [weak self] in self?.refreshMap() }
     }
 
+    @ObservationIgnored private var started = false
+
+    /// Once per launch (the UI and Siri intents both call it).
     func start() async {
+        guard !started else { return }
+        started = true
         recorder.requestAuthorization()
         recorder.startMonitoring()
         logbook.load()
         contributions.load()
+        await account.restore()
         await resorts.loadLastResort()
     }
 
@@ -63,35 +76,10 @@ final class AppModel {
         friends.refresh(around: m)
     }
 
-    func navigate(to way: MapWay) {
-        guard let map, let router, let me = recorder.lastPoint?.coordinate else { return }
-        // A lift is joined at its bottom station; a slope at its start.
-        guard let target = way.geometry.first, let node = map.nearestNode(to: target) else { return }
-        follow(router.route(from: me, toNode: node.int32Value, profile: settings.profile, conditions: conditions),
-               title: way.displayName)
-    }
-
-    func follow(_ route: Route?, title: String) {
-        activeRoute = route
-        activeRouteTitle = route == nil ? nil : title
-        progress = route.map { RouteProgress(route: $0) }
-        routeState = .onRoute
-    }
-
     private func handle(_ point: TrackPoint) {
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }
-        guard let progress else { return }
-        routeState = progress.update(position: point.coordinate)
-        if routeState == .arrived {
-            self.progress = nil
-        } else if routeState == .offRoute, let router, let route = activeRoute {
-            // Reroute from where the skier actually is, to the same destination.
-            // If there's no way back, keep the old route and stay off-route.
-            if let new = router.route(from: point.coordinate, toNode: route.destinationNode,
-                                      profile: settings.profile, conditions: conditions) {
-                follow(new, title: activeRouteTitle ?? "")
-            }
-        }
+        navigator.update(point)
+        watch.push()
     }
 }
 
@@ -129,10 +117,15 @@ final class AppSettings {
     var moderatorMode: Bool {
         didSet { UserDefaults.standard.set(moderatorMode, forKey: "moderatorMode") }
     }
+    /// Spoken turn-by-turn guidance (answers to voice requests are always spoken).
+    var voiceGuidance: Bool {
+        didSet { UserDefaults.standard.set(voiceGuidance, forKey: "voiceGuidance") }
+    }
     var liftsCloseHour: Int {
         didSet { UserDefaults.standard.set(liftsCloseHour, forKey: "liftsCloseHour") }
     }
-    let userID: String
+    /// Install id, used only before sign-in.
+    let deviceID: String
 
     init() {
         let d = UserDefaults.standard
@@ -141,10 +134,11 @@ final class AppSettings {
         shareLiveLocation = d.bool(forKey: "shareLiveLocation")
         contributeTraces = d.bool(forKey: "contributeTraces")
         moderatorMode = d.bool(forKey: "moderatorMode")
+        voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
         liftsCloseHour = d.object(forKey: "liftsCloseHour") as? Int ?? 16
-        if let id = d.string(forKey: "userID") { userID = id } else {
-            userID = UUID().uuidString
-            d.set(userID, forKey: "userID")
+        if let id = d.string(forKey: "userID") { deviceID = id } else {
+            deviceID = UUID().uuidString
+            d.set(deviceID, forKey: "userID")
         }
     }
 

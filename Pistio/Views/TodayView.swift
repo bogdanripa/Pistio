@@ -14,7 +14,8 @@ struct TodayView: View {
             ZStack(alignment: .bottom) {
                 map
                 VStack(spacing: 8) {
-                    if let route = model.activeRoute { routeBanner(route) }
+                    HStack { Spacer(); VoiceButton() }
+                    if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
                     RecordingCard()
                 }
                 .padding()
@@ -51,7 +52,7 @@ struct TodayView: View {
         Map(position: $camera) {
             UserAnnotation()
             if let resort = model.map { ResortOverlay(map: resort) }
-            if let route = model.activeRoute {
+            if let route = model.navigator.route {
                 MapPolyline(coordinates: route.geometry.map(\.cl))
                     .stroke(Color.brandTeal, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
             }
@@ -76,35 +77,12 @@ struct TodayView: View {
         }
     }
 
-    private func routeBanner(_ route: Route) -> some View {
-        HStack {
-            Button { showRoute = true } label: {
-                HStack {
-                    Image(systemName: model.routeState == RouteProgress.State.offRoute ? "arrow.triangle.turn.up.right.circle" : "location.north.line")
-                    VStack(alignment: .leading) {
-                        Text(model.activeRouteTitle ?? "Route").font(.headline)
-                        Text("\(route.summary) · \(Format.duration(route.duration))")
-                            .font(.caption).lineLimit(1)
-                    }
-                    Spacer()
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Button { model.follow(nil, title: "") } label: { Image(systemName: "xmark.circle.fill") }
-                .buttonStyle(.plain)
-                .accessibilityLabel("End route")
-        }
-        .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
-    }
-
     private var routeSheet: some View {
         NavigationStack {
             List {
-                if let route = model.activeRoute { RouteStepsView(route: route) }
+                if let route = model.navigator.route { RouteStepsView(route: route) }
             }
-            .navigationTitle(model.activeRouteTitle ?? "Route")
+            .navigationTitle(model.navigator.title ?? "Route")
             .toolbar { Button("Done") { showRoute = false } }
         }
         .presentationDetents([.medium, .large])

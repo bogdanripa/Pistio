@@ -144,7 +144,7 @@ struct MeetUpView: View {
         Section {
             if let mine = plan.routes[Self.meID] {
                 Button("Navigate me there") {
-                    model.follow(mine, title: plan.meetingName)
+                    model.navigator.follow(mine, title: plan.meetingName)
                     model.selectedTab = .today
                 }
             }

@@ -1,0 +1,9 @@
+// Build settings for the iOS app. Google client ids are NOT committed: put them in
+// Config/Secrets.xcconfig (gitignored; copy Secrets.xcconfig.example). See docs/google-sign-in.md.
+// Without them, Debug builds offer a local developer account and Release builds can't sign in.
+
+PISTIO_GOOGLE_IOS_CLIENT_ID =
+PISTIO_GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.not-configured
+PISTIO_GOOGLE_WEB_CLIENT_ID =
+
+#include? "Secrets.xcconfig"

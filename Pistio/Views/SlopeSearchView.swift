@@ -89,7 +89,7 @@ struct SlopeDetailView: View {
             Section {
                 Button("Show on map") { onShow(way) }
                 Button("Navigate here") {
-                    model.navigate(to: way)
+                    model.navigator.navigate(to: way)
                     onShow(way)
                 }
                 .disabled(model.recorder.lastPoint == nil)

@@ -177,7 +177,7 @@ private fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) -> 
             OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(),
                 label = { Text(when (kind) {
                     ContributionKind.NUMBER -> "Official number"
-                    ContributionKind.LANDMARK -> if (way.isLift) "e.g. the blue bubble" else "e.g. starts behind the restaurant"
+                    ContributionKind.LANDMARK -> if (way.isLift) "e.g. the blue bubble" else "e.g. the red hut at the start"
                     else -> "Correct name"
                 }) },
                 supportingText = if (kind == ContributionKind.LANDMARK) {

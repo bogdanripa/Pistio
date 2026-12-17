@@ -1,0 +1,44 @@
+import Foundation
+
+/// Phone → watch state, compiled into both the iPhone and the Apple Watch app.
+/// Mirrors the Kotlin `WatchState` (shared/…/watch/WatchLink.kt) field for field, so the
+/// JSON is the same on Wear OS and watchOS.
+struct WatchSnapshot: Codable, Equatable {
+    var signedIn = false
+    var resort: String?
+    var navigating = false
+    var destination: String?
+    var nextShort: String?
+    var nextText: String?
+    /// "STRAIGHT", "KEEP_LEFT", "KEEP_RIGHT", "LEFT", "RIGHT".
+    var nextTurn: String?
+    var distanceToNext: Double?
+    var remainingSeconds: Double?
+    var offRoute = false
+    var recording = false
+    /// "SKIING", "LIFT", "STOPPED".
+    var activity: String?
+    var runs = 0
+    var verticalMetres = 0.0
+    var topSpeed = 0.0
+    var lastAnnouncement: String?
+    var announcementId: Int64 = 0
+
+    static let stateKey = "state"
+    /// Watch → phone message keys.
+    static let voiceKey = "voice"
+    static let actionKey = "action"
+
+    var json: String { (try? JSONEncoder().encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" }
+
+    static func decode(_ s: String) -> WatchSnapshot? {
+        s.data(using: .utf8).flatMap { try? JSONDecoder().decode(WatchSnapshot.self, from: $0) }
+    }
+}
+
+enum WatchAction: String {
+    case stopNavigation = "STOP_NAVIGATION"
+    case startRecording = "START_RECORDING"
+    case stopRecording = "STOP_RECORDING"
+    case repeatInstruction = "REPEAT"
+}

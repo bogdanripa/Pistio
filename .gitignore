@@ -22,3 +22,6 @@ local.properties
 captures/
 .idea/
 *.iml
+
+# Google client ids (see docs/google-sign-in.md)
+Config/Secrets.xcconfig
