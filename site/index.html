@@ -20,8 +20,9 @@
     <nav>
       <a class="hide-sm" href="#features">Features</a>
       <a class="hide-sm" href="#crew">Crew</a>
-      <a href="support.html">Support</a>
-      <a href="privacy.html">Privacy</a>
+      <a class="hide-xs" href="support.html">Support</a>
+      <a class="hide-xs" href="privacy.html">Privacy</a>
+      <a class="nav-get" href="#download" data-download>Get the app</a>
     </nav>
   </div>
 </header>
@@ -35,10 +36,10 @@
       <h1 class="display"><span>Drop in.</span><span class="glow-text">Never lose</span><span>your crew.</span></h1>
       <p class="lead">Pistio records your day, talks you to any slope, lift or hut, and tells you where everyone is when the group splits up. Phone in pocket, gloves on.</p>
       <div class="cta">
-        <a class="btn btn-glow" href="#features">See what it does ↓</a>
-        <a class="btn btn-ghost" href="support.html">Get help</a>
+        <a class="btn btn-glow" href="#download" data-download>Download Pistio</a>
+        <a class="btn btn-ghost" href="#features">See what it does ↓</a>
       </div>
-      <p class="store-note">Coming this season to the App Store and Google Play.</p>
+      <p class="store-note">Beta is open: TestFlight on iPhone, direct download on Android. Stores coming this season.</p>
     </div>
 
     <div class="phone" aria-hidden="true">
@@ -170,10 +171,59 @@
   <div class="wrap" style="position:relative">
     <h2 class="display reveal">See you <span class="glow-text">up top.</span></h2>
     <p class="reveal">Pistio is launching this winter on iPhone, Android, Apple Watch and Wear OS. Sign in with Google and you're ready to ride.</p>
-    <div class="cta"><a class="btn btn-glow" href="support.html">Questions? Visit support</a></div>
+    <div class="cta"><a class="btn btn-glow" href="#download" data-download>Get the beta</a><a class="btn btn-ghost" href="support.html">Questions? Visit support</a></div>
   </div>
 </section>
 </main>
+
+<dialog class="dl" id="download" aria-labelledby="dl-title">
+  <button class="dl-x" type="button" data-close aria-label="Close">×</button>
+  <div class="dl-step" data-step="pick">
+    <div class="kicker">Join the beta</div>
+    <h2 class="display" id="dl-title">What do you <span class="glow-text">ride with?</span></h2>
+    <div class="dl-pick">
+      <button type="button" class="dl-tile" data-go="ios"><span class="display">iPhone</span><small>iOS · via TestFlight</small></button>
+      <button type="button" class="dl-tile" data-go="android"><span class="display">Android</span><small>Direct APK download</small></button>
+    </div>
+  </div>
+
+  <div class="dl-step" data-step="ios" hidden>
+    <button class="dl-back" type="button" data-go="pick">← Back</button>
+    <h2 class="display">iPhone <span class="glow-text">beta</span></h2>
+    <p>Pistio's iPhone beta runs through Apple's TestFlight. Leave the email of your Apple account and we'll send you an invite.</p>
+    <form class="dl-form" novalidate>
+      <label><span>Apple account email</span><input type="email" name="email" autocomplete="email" inputmode="email" required placeholder="you@icloud.com"></label>
+      <label><span>Your name <small>(optional)</small></span><input type="text" name="name" autocomplete="given-name" maxlength="80"></label>
+      <label class="hp" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+      <p class="dl-fine">We only use this to invite you to TestFlight. <a href="privacy.html#testflight">Privacy</a></p>
+      <p class="dl-err" role="alert" hidden></p>
+      <button class="btn btn-glow" type="submit">Send me the invite</button>
+    </form>
+  </div>
+
+  <div class="dl-step" data-step="ios-done" hidden>
+    <h2 class="display">You're <span class="glow-text">on the list.</span></h2>
+    <ol class="dl-steps">
+      <li><span>Install <b>TestFlight</b> from the App Store.</span></li>
+      <li><span>Watch your inbox for the invite from TestFlight. We add testers by hand, so give it a day.</span></li>
+      <li><span>Tap the invite, install Pistio, drop in.</span></li>
+    </ol>
+    <button class="btn btn-ghost" type="button" data-close>Done</button>
+  </div>
+
+  <div class="dl-step" data-step="android" hidden>
+    <button class="dl-back" type="button" data-go="pick">← Back</button>
+    <h2 class="display">Android <span class="glow-text">beta</span></h2>
+    <p>Grab the latest build straight from us. Google Play is coming soon, and then updates arrive by themselves.</p>
+    <a class="btn btn-glow dl-apk" href="/download/pistio.apk" download>Download the APK</a>
+    <p class="dl-ver" hidden></p>
+    <ol class="dl-steps">
+      <li><span>Open the downloaded <b>Pistio APK</b> file.</span></li>
+      <li><span>If Android asks, allow installs from your browser (“Install unknown apps”).</span></li>
+      <li><span>Tap <b>Install</b>. To update later, come back here and install over it.</span></li>
+    </ol>
+  </div>
+</dialog>
 
 <footer>
   <div class="wrap">
@@ -185,6 +235,45 @@
 <script>
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+// Download dialog: pick a platform, then TestFlight request (iPhone) or the latest APK (Android).
+(()=>{
+  const dlg=document.getElementById('download');
+  if(!dlg||!dlg.showModal)return;
+  const form=dlg.querySelector('form'),err=dlg.querySelector('.dl-err');
+  let openedAt=0,apkChecked=false;
+  const show=step=>{dlg.querySelectorAll('.dl-step').forEach(s=>s.hidden=s.dataset.step!==step);
+    const f=dlg.querySelector(`[data-step="${step}"] input:not([tabindex]),[data-step="${step}"] .dl-tile`);f&&f.focus();
+    if(step==='android')checkApk();};
+  const open=(step='pick')=>{if(!dlg.open){dlg.showModal();openedAt=Date.now()}show(step);
+    if(location.hash!=='#download')history.replaceState(null,'','#download')};
+  const close=()=>dlg.close();
+  dlg.addEventListener('close',()=>{if(location.hash==='#download')history.replaceState(null,'',location.pathname+location.search)});
+  document.querySelectorAll('[data-download]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();
+    const ua=navigator.userAgent;open(/iPhone|iPad|iPod/.test(ua)?'ios':/Android/.test(ua)?'android':'pick')}));
+  dlg.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-close]');
+    if(t){t.dataset.close!==undefined?close():show(t.dataset.go);return}
+    if(e.target===dlg)close()});
+  async function checkApk(){if(apkChecked)return;apkChecked=true;
+    const ver=dlg.querySelector('.dl-ver'),btn=dlg.querySelector('.dl-apk');
+    try{const r=await(await fetch('/api/android/latest')).json();
+      if(r.available){ver.textContent=`Version ${r.version}${r.size?` · ${(r.size/1048576).toFixed(1)} MB`:''}`;ver.hidden=false}
+      else{btn.classList.add('off');btn.removeAttribute('href');btn.textContent='New build landing soon';
+        ver.textContent='No Android build is up right now. Check back in a bit.';ver.hidden=false}
+    }catch{/* the link still works without the version line */}}
+  form.addEventListener('submit',async e=>{e.preventDefault();err.hidden=true;
+    const d=Object.fromEntries(new FormData(form)),btn=form.querySelector('button');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email.trim())){err.textContent='That email doesn\u2019t look right.';err.hidden=false;return}
+    btn.disabled=true;btn.textContent='Sending…';
+    try{const r=await fetch('/api/testflight',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({...d,t:Date.now()-openedAt})});
+      if(r.status===429)throw new Error('Too many tries from here. Give it an hour, or write to pistio@bogdanripa.com.');
+      if(!r.ok)throw new Error(r.status===400?'That email doesn\u2019t look right.':'Something went wrong. Try again in a minute.');
+      form.reset();show('ios-done');
+    }catch(x){err.textContent=x.message.startsWith('Failed')?'No connection. Try again in a minute.':x.message;err.hidden=false}
+    finally{btn.disabled=false;btn.textContent='Send me the invite'}});
+  if(location.hash==='#download')open();
+})();
 </script>
 </body>
 </html>
