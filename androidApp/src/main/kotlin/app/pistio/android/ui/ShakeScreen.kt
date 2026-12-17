@@ -123,9 +123,7 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                         Button(onClick = { confirm(person) }, modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(38.dp).background(Brand.Blue, CircleShape), contentAlignment = Alignment.Center) {
-                                    Text(person.name.take(1).uppercase(), color = Color.White, fontFamily = PistioType.Display, fontSize = 18.sp)
-                                }
+                                PersonAvatar(person.name, person.picture, 38)
                                 Text("  " + if (p.people.size == 1) sp.t("Add ${person.name}", "Adaugă pe ${person.name}") else person.name,
                                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                 Icon(Icons.Filled.PersonAdd, null)

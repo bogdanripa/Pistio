@@ -35,8 +35,7 @@ struct ShakeView: View {
                     ForEach(people) { p in
                         Button { confirm(p) } label: {
                             HStack {
-                                Text(p.name.prefix(1).uppercased()).font(.display(20)).foregroundStyle(.white)
-                                    .frame(width: 42, height: 42).background(Circle().fill(Color.brandBlue))
+                                Avatar(name: p.name, picture: p.picture, size: 42)
                                 Text(people.count == 1 ? sp.t(en: "Add \(p.name)", ro: "Adaugă pe \(p.name)") : p.name)
                                     .font(.body(18, .bold))
                                 Spacer()

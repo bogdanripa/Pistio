@@ -13,6 +13,7 @@ struct SkiView: View {
     @State private var metresPerPoint: Double = 10
     @State private var selectedPoi: PointOfInterest?
     @State private var reporting = false
+    @State private var friendSheet: FriendID?
 
     var body: some View {
         @Bindable var model = model
@@ -41,6 +42,9 @@ struct SkiView: View {
         .onChange(of: model.navigator.awaitingStart) { _, waiting in
             // After the slope/place sheet has gone.
             if waiting { Task { try? await Task.sleep(for: .milliseconds(650)); if model.navigator.awaitingStart { showRoute = true } } }
+        }
+        .sheet(item: $friendSheet) { f in
+            FriendSheet(friendId: f.id).presentationDetents([.medium]).presentationBackground(Color(uiColor: .systemBackground))
         }
         .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color(uiColor: .systemBackground)) }
         .sheet(item: Binding(get: { model.navigator.nearbyPanel }, set: { model.navigator.nearbyPanel = $0 })) { panel in
@@ -191,6 +195,8 @@ struct SkiView: View {
         }
     }
 
+    private func picture(_ id: String) -> String? { model.social.graph.friends.first { $0.id == id }?.picture }
+
     @MapContentBuilder private var mapExtras: some MapContent {
             if let route = model.navigator.route {
                 MapPolyline(coordinates: route.geometry.map(\.cl))
@@ -202,15 +208,17 @@ struct SkiView: View {
                         MapPolyline(coordinates: r.geometry.map(\.cl)).stroke(Color.brandNavy.opacity(0.35), lineWidth: 4)
                     }
                     Annotation("", coordinate: m.position.cl, anchor: .bottom) {
-                        FriendBubble(name: m.name, concern: m.concern)
+                        FriendBubble(name: m.name, picture: picture(m.id), concern: m.concern)
+                            .onTapGesture { friendSheet = FriendID(id: m.id) }
                     }
                 }
             } else {
                 // On a trip, the map shows the crew, not all 100 Pistio friends.
                 ForEach(model.friends.friends.filter { model.crewIds.isEmpty || model.crewIds.contains($0.id) }) { f in
                     Annotation("", coordinate: f.position.cl, anchor: .bottom) {
-                        FriendBubble(name: f.name, status: f.activity.color, statusSymbol: f.activity.symbol,
+                        FriendBubble(name: f.name, picture: picture(f.id), status: f.activity.color, statusSymbol: f.activity.symbol,
                                      updatedAt: f.updatedAt, stale: f.isStale())
+                            .onTapGesture { friendSheet = FriendID(id: f.id) }
                     }
                 }
             }

@@ -11,6 +11,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("You") {
+                    MyPhotoRow()
                     TextField("Display name", text: $settings.displayName)
                     Picker("Ability", selection: Binding(get: { settings.ability }, set: { settings.setLevel($0) })) {
                         ForEach(AppSettings.Ability.allCases) { Text($0.label).tag($0) }
