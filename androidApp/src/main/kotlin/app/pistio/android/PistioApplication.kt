@@ -89,7 +89,7 @@ class AppContainer(app: Application) {
             ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
     )
     val presence = PresenceManager(app)
-    val autoResort = AutoResort(resorts, scope)
+    val autoResort = AutoResort(resorts, scope, app.filesDir)
     val problems = ProblemRepository(app.filesDir, scope)
     private val queueWatcher = LiveQueueWatcher()
     /** The last lift queue measured today, for the live panel. */

@@ -14,6 +14,8 @@ struct SkiView: View {
     @State private var selectedPoi: PointOfInterest?
     @State private var reporting = false
     @State private var friendSheet: FriendID?
+    @State private var settle: Task<Void, Never>?
+    @State private var awayDismissed = false
 
     var body: some View {
         @Bindable var model = model
@@ -24,7 +26,9 @@ struct SkiView: View {
                 VStack(spacing: 8) {
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
                     if let g = model.regroup.summary { GroupCard(summary: g) }
-                    if model.map == nil { ResortPickerPrompt() }
+                    if (model.map == nil || model.autoResort.away) && !awayDismissed {
+                        ResortPickerPrompt { withAnimation { awayDismissed = true } }
+                    }
                 }
                 .padding(.horizontal)
                 if model.recorder.isRecording { RecordingPanel() } else { StartPanel() }
@@ -100,7 +104,10 @@ struct SkiView: View {
                 withAnimation { camera = .region(box.region) }
             }
         }
+        .onChange(of: model.autoResort.away) { _, away in if away { awayDismissed = false } }
         .onChange(of: model.map?.id) { _, _ in
+            // An area you zoomed into: the camera stays where you put it.
+            if model.autoResort.browsing { return }
             // Open on where I am if I'm in this ski area, otherwise the whole area.
             if let me = model.recorder.lastPoint?.coordinate, model.map?.boundingBox?.contains(c: me) == true {
                 camera = .region(BoundingBox.companion.around(c: me, metres: 1500).region)
@@ -155,6 +162,12 @@ struct SkiView: View {
                 }
                 .scrollClipDisabled()
             }
+            if let name = model.resorts.loadingName, model.map != nil || model.autoResort.browsing {
+                Label(model.speech.t(en: "Loading \(name)…", ro: "Se încarcă \(name)…"), systemImage: "arrow.down.circle")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(.regularMaterial, in: Capsule())
+            }
             NearbyBanner()
         }
         .padding(.horizontal)
@@ -183,6 +196,15 @@ struct SkiView: View {
             .onMapCameraChange(frequency: .onEnd) { ctx in
                 zoom = MapZoom.of(ctx.region, width: geo.size.width)
                 metresPerPoint = ctx.region.span.longitudeDelta * 111_320 * cos(ctx.region.center.latitude * .pi / 180) / max(geo.size.width, 1)
+                // Once the map has been still for a second: name the ski areas in sight, or open the one zoomed into.
+                let r = ctx.region
+                let view = BoundingBox(minLatitude: r.center.latitude - r.span.latitudeDelta / 2, minLongitude: r.center.longitude - r.span.longitudeDelta / 2,
+                                       maxLatitude: r.center.latitude + r.span.latitudeDelta / 2, maxLongitude: r.center.longitude + r.span.longitudeDelta / 2)
+                settle?.cancel()
+                settle = Task {
+                    try? await Task.sleep(for: .seconds(1))
+                    if !Task.isCancelled { model.autoResort.cameraSettled(view) }
+                }
             }
             // Tap a slope or lift (within ~22 points of the line) for its details.
             .onTapGesture { point in
@@ -217,6 +239,15 @@ struct SkiView: View {
     private func picture(_ id: String) -> String? { model.social.graph.friends.first { $0.id == id }?.picture }
 
     @MapContentBuilder private var mapExtras: some MapContent {
+            // Zoomed out: the ski areas around, by name. Tap one to fly there; its slopes load as you arrive.
+            ForEach(model.autoResort.names.filter { $0.id != model.map?.id }, id: \.id) { a in
+                Annotation("", coordinate: a.box.center.cl, anchor: .center) {
+                    AreaName(name: a.name).onTapGesture {
+                        let c = a.box.center
+                        withAnimation { camera = .region(BoundingBox.companion.around(c: c, metres: 3_500).region) }
+                    }
+                }
+            }
             if let route = model.navigator.route {
                 RouteOverlay(route: route, ways: model.map?.ways ?? [:], focus: model.navigator.focusedLeg)
             }
@@ -308,11 +339,12 @@ struct StartPanel: View {
 
     var body: some View {
         let sp = model.speech
-        let welcome = model.autoResort.welcome
+        let exploring = model.autoResort.browsing
+        let welcome = exploring ? nil : model.autoResort.welcome
         let name = welcome ?? model.map?.name
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text((welcome != nil ? sp.t(en: "Welcome to", ro: "Bun venit la") : name != nil ? sp.t(en: "Today at", ro: "Azi la")
+                Text((exploring ? sp.t(en: "Exploring", ro: "Explorezi") : welcome != nil ? sp.t(en: "Welcome to", ro: "Bun venit la") : name != nil ? sp.t(en: "Today at", ro: "Azi la")
                       : sp.t(en: "Ready to ride?", ro: "Gata de pârtie?")).uppercased())
                     .font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                 Text((name ?? sp.t(en: "Let's go", ro: "Hai pe pârtie")).uppercased())
@@ -440,6 +472,7 @@ struct NearbyBanner: View {
 
 struct ResortPickerPrompt: View {
     @Environment(AppModel.self) private var model
+    var onClose: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 12) {
@@ -466,5 +499,29 @@ struct ResortPickerPrompt: View {
         .padding(24)
         .frame(maxWidth: .infinity)
         .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 20))
+        .overlay(alignment: .topTrailing) {
+            // Look around the map anyway: zoom into any ski area to see its slopes.
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
+                }
+                .padding(10)
+                .accessibilityLabel(model.speech.t(en: "Close", ro: "Închide"))
+            }
+        }
+    }
+}
+
+/// A ski area's name on the zoomed-out map.
+struct AreaName: View {
+    let name: String
+    var body: some View {
+        Label(name, systemImage: "mountain.2.fill")
+            .font(.body(12, .bold)).foregroundStyle(.white).lineLimit(1).truncationMode(.tail)
+            .frame(maxWidth: 150)
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(Capsule().fill(Color.brandNavy))
+            .overlay(Capsule().stroke(.white, lineWidth: 1.5))
+            .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
     }
 }

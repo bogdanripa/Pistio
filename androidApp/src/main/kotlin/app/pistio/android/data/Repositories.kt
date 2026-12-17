@@ -200,7 +200,13 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     )
     val downloaded: StateFlow<List<ResortInfo>> = _downloaded.asStateFlow()
     val loading = MutableStateFlow(false)
+    /** The area being opened, for "Loading Paganella…". */
+    val loadingName = MutableStateFlow<String?>(null)
     val error = MutableStateFlow<String?>(null)
+    /** Areas opened lately, ready to show again at once (panning back and forth). */
+    private val recent = object : LinkedHashMap<String, ResortMap>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResortMap>?) = size > 4
+    }
 
     /** Public Overpass instances, tried in order. Production should use Pistio's own data service. */
     private val endpoints = listOf(
@@ -218,7 +224,14 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     }
 
     fun select(info: ResortInfo, forceRefresh: Boolean = false, onLoaded: (ResortInfo) -> Unit = {}) = scope.launch {
+        if (!forceRefresh) synchronized(recent) { recent[info.id] }?.let { map ->
+            _current.value = map
+            _info.value = info
+            onLoaded(info)
+            return@launch
+        }
         loading.value = true
+        loadingName.value = info.name
         error.value = null
         try {
             val map = withContext(Dispatchers.IO) {
@@ -233,6 +246,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
                 OsmImporter.build(info.id, info.name, file.readText())
             }
             if (map.ways.isEmpty()) throw IllegalStateException("no slopes or lifts found here")
+            synchronized(recent) { recent[info.id] = map }
             _current.value = map
             _info.value = info
             onLoaded(info)
@@ -240,6 +254,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             error.value = "Couldn't load ${info.name}. ${describe(e)}"
         } finally {
             loading.value = false
+            loadingName.value = null
         }
     }
 

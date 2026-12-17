@@ -2,6 +2,10 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.material.icons.filled.Close
+
+import androidx.compose.material.icons.filled.Close
+
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -165,9 +169,17 @@ fun SkiScreen(vm: AppViewModel) {
     val selectedPoi = selectedPoiState
     val selectedWay = selectedWayState
     val map = mapState?.first
+    val auto = vm.container.autoResort
+    val browsing by auto.browsing.collectAsStateWithLifecycle()
+    val away by auto.away.collectAsStateWithLifecycle()
+    val areaNames by auto.names.collectAsStateWithLifecycle()
+    val loadingName by vm.resorts.loadingName.collectAsStateWithLifecycle()
+    var awayDismissed by remember { mutableStateOf(false) }
+    LaunchedEffect(away) { if (away) awayDismissed = false }
 
-    // Open on where I am (if I'm in this ski area), otherwise the whole area.
+    // Open on where I am (if I'm in this ski area), otherwise the whole area. Not when you zoomed in there yourself.
     LaunchedEffect(map?.id) {
+        if (browsing) return@LaunchedEffect
         val me = rec.lastPoint?.coordinate
         focus = if (map != null && me != null && map.boundingBox?.contains(me) == true) BoundingBox.around(me, 1_500.0) else map?.boundingBox
     }
@@ -211,12 +223,15 @@ fun SkiScreen(vm: AppViewModel) {
         if (contributions.isNotEmpty()) {
             vm.contributions.activeReports(map?.id).forEach { add(MapItem.Pin(it.coordinate, it.kind.label)) }
         }
+        areaNames.filter { it.id != map?.id }.forEach { add(MapItem.Area(it.box.center, it.name, it.id)) }
     }
 
     Box(Modifier.fillMaxSize()) {
         SkiMap(map, items, focus, Modifier.fillMaxSize(), onPoiTap = { vm.selectedPoi.value = it; vm.selectedWay.value = null },
             onWayTap = { vm.selectedWay.value = it; vm.selectedPoi.value = null },
-            onFriendTap = { friendSheet = it })
+            onFriendTap = { friendSheet = it },
+            onAreaTap = { id -> areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
+            onCameraSettled = { auto.cameraSettled(it) })
 
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -236,6 +251,15 @@ fun SkiScreen(vm: AppViewModel) {
                 MapChip(sp.t("Food", "Mâncare"), Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }
                 if (group == null && route == null && friends.isNotEmpty() && rec.lastPoint != null) {
                     MapChip(sp.t("Wait for group", "Așteaptă grupul"), Icons.Filled.Groups) { vm.waitForGroup() }
+                }
+            }
+            loadingName?.takeIf { map != null || browsing }?.let { name ->
+                Row(Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(sp.t("Loading $name…", "Se încarcă $name…"), style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 }
             }
             NearbyBanner(vm)
@@ -261,7 +285,7 @@ fun SkiScreen(vm: AppViewModel) {
                         }
                     })
                 }
-                if (map == null) WelcomeCard(vm, sp)
+                if ((map == null || away) && !awayDismissed) WelcomeCard(vm, sp, onClose = if (map != null) ({ awayDismissed = true }) else null)
             }
             if (rec.isRecording) RecordingPanel(vm, sp) else StartPanel(vm, sp, map?.name)
         }
@@ -386,7 +410,9 @@ private fun NightPanel(content: @Composable androidx.compose.foundation.layout.C
 @Composable
 private fun StartPanel(vm: AppViewModel, sp: Speech, resortName: String?) {
     val settings by vm.settings.state.collectAsStateWithLifecycle()
-    val welcome by vm.container.autoResort.welcome.collectAsStateWithLifecycle()
+    val welcomeRaw by vm.container.autoResort.welcome.collectAsStateWithLifecycle()
+    val exploring by vm.container.autoResort.browsing.collectAsStateWithLifecycle()
+    val welcome = welcomeRaw.takeIf { !exploring }
     var denied by remember { mutableStateOf(false) }
     val start = { vm.container.autoResort.dismissWelcome(); vm.tracker.startRecording() }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -396,7 +422,7 @@ private fun StartPanel(vm: AppViewModel, sp: Speech, resortName: String?) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val name = welcome ?: resortName
-                Text((if (welcome != null) sp.t("Welcome to", "Bun venit la") else if (name != null) sp.t("Today at", "Azi la")
+                Text((if (exploring) sp.t("Exploring", "Explorezi") else if (welcome != null) sp.t("Welcome to", "Bun venit la") else if (name != null) sp.t("Today at", "Azi la")
                     else sp.t("Ready to ride?", "Gata de pârtie?")).uppercase(),
                     style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
                 Text((name ?: sp.t("Let's go", "Hai pe pârtie")).uppercase(), style = MaterialTheme.typography.headlineMedium,
@@ -509,11 +535,16 @@ private fun NearbyBanner(vm: AppViewModel) {
 
 /** No ski area yet. Pistio normally picks it from where you are; this is the fallback. */
 @Composable
-private fun WelcomeCard(vm: AppViewModel, sp: Speech) {
+private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = null) {
     val loading by vm.resorts.loading.collectAsStateWithLifecycle()
     val error by vm.resorts.error.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth()) { Box {
+        onClose?.let { close ->
+            IconButton(onClick = close, Modifier.align(Alignment.TopEnd)) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = sp.t("Close", "Închide"), tint = Color(0xFF5B6475))
+            }
+        }
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (loading) {
                 CircularProgressIndicator()
@@ -533,7 +564,7 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech) {
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
             error?.let { Text(it, color = Brand.Signal, style = MaterialTheme.typography.bodySmall) }
         }
-    }
+    } }
 }
 
 

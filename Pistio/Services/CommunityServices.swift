@@ -12,11 +12,23 @@ final class AutoResort {
     var welcome: String?
     /// Away from the slopes: the nearest ski area, for the "You're not at a ski area" card.
     var nearest: NearestArea?
+    /// Where you are isn't a ski area (the map may still show one you're looking at).
+    var away = false
+    /// Ski areas to name on the map, zoomed out.
+    var names: [ResortInfo] = []
+    /// The open area is one you zoomed into, not the one you're in: the camera stays where you put it.
+    private(set) var browsing = false
     @ObservationIgnored private var lastNearestLookup: Coordinate?
     @ObservationIgnored private let resorts: ResortStore
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var manualUntil: Double = 0
+    @ObservationIgnored private var browseUntil: Double = 0
     @ObservationIgnored private var lastLookup: (Coordinate, Double)?
+    /// Ski areas OpenStreetMap lists, by 1° tile, kept on the phone.
+    @ObservationIgnored private var tiles: [String: [ResortInfo]] = [:]
+    @ObservationIgnored private var fetching: Set<String> = []
+    @ObservationIgnored private var lastView: BoundingBox?
+    @ObservationIgnored private var here: Coordinate?
 
     init(resorts: ResortStore) { self.resorts = resorts }
 
@@ -26,13 +38,23 @@ final class AutoResort {
         resorts.downloaded + resorts.presets.filter { p in !resorts.downloaded.contains { $0.id == p.id } }
     }
 
+    private var listed: [ResortInfo] { tiles.values.flatMap { $0 } }
+
     func onLocation(_ c: Coordinate) {
         let now = Date().epoch
-        guard !busy, now >= manualUntil, !resorts.isLoading else { return }
-        if let open = resorts.currentInfo {
-            if open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) { return }
-            // Well away from it (driving home): close it; the ski area always follows where you are.
-            if !open.box.expanded(metres: 15_000).contains(c: c) { resorts.close(); welcome = nil }
+        here = c
+        guard !busy, !resorts.isLoading else { return }
+        if let open = resorts.currentInfo, open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) {
+            away = false
+            browsing = false
+            return
+        }
+        // Looking around another area: leave the map alone for a while.
+        guard now >= manualUntil, now >= browseUntil else { return }
+        if let open = resorts.currentInfo, !open.box.expanded(metres: 15_000).contains(c: c) {
+            // Well away from it (driving home): the map stays, the card says you're not at a ski area.
+            away = true
+            welcome = nil
         }
         if let k = ResortFinder.shared.known(c: c, areas: known) { open(k); return }
         if let (at, when) = lastLookup, at.distanceTo(other: c) < 3_000, now - when < 30 * 60 { return }
@@ -43,6 +65,7 @@ final class AutoResort {
             guard let data = try? await resorts.overpass(ResortFinder.shared.query(c: c)),
                   let json = String(data: data, encoding: .utf8),
                   let found = ResortFinder.shared.parse(json: json, c: c, minWays: 8) else {
+                away = true
                 await findNearest(c)
                 return
             }
@@ -52,7 +75,6 @@ final class AutoResort {
 
     /// Not at a ski area: which one is closest (once every 20 km).
     private func findNearest(_ c: Coordinate) async {
-        guard resorts.currentInfo == nil else { return }
         if let last = lastNearestLookup, last.distanceTo(other: c) < 20_000, nearest != nil { return }
         lastNearestLookup = c
         nearest = ResortFinder.shared.nearest(json: nil, c: c, known: known)
@@ -63,13 +85,65 @@ final class AutoResort {
     }
 
     func open(_ info: ResortInfo) {
-        guard resorts.currentInfo?.id != info.id else { return }
+        guard resorts.currentInfo?.id != info.id else { away = false; return }
         busy = true
         Task {
+            browsing = false
             await resorts.select(info)
-            if resorts.currentInfo?.id == info.id { welcome = info.name; nearest = nil }
+            if resorts.currentInfo?.id == info.id { welcome = info.name; nearest = nil; away = false }
             busy = false
         }
+    }
+
+    /// The map came to rest on [view]. Zoomed out: name the ski areas in sight. Zoomed in over
+    /// another area: open its slopes and lifts (the phone's copy, the server's, then OpenStreetMap).
+    func cameraSettled(_ view: BoundingBox) {
+        lastView = view
+        let browser = AreaBrowser.shared
+        guard browser.showsNames(view: view) else { names = []; return }
+        refreshNames(view)
+        if browser.shouldLoad(view: view), !(resorts.currentInfo?.box.contains(c: view.center) ?? false),
+           let a = browser.areaAt(c: view.center, known: known, listed: listed) {
+            browse(a)
+        }
+        let missing = browser.tiles(view: view).filter { tiles[$0] == nil && !fetching.contains($0) }.prefix(6)
+        guard !missing.isEmpty else { return }
+        Task {
+            for tile in missing { await loadTile(tile) }
+            guard lastView == view else { return }
+            refreshNames(view)
+            if browser.shouldLoad(view: view), !(resorts.currentInfo?.box.contains(c: view.center) ?? false),
+               let a = browser.areaAt(c: view.center, known: known, listed: listed) {
+                browse(a)
+            }
+        }
+    }
+
+    private func refreshNames(_ view: BoundingBox) {
+        names = AreaBrowser.shared.names(view: view, known: known, listed: listed, openId: resorts.currentInfo?.id)
+    }
+
+    private func browse(_ info: ResortInfo) {
+        browseUntil = Date().epoch + 15 * 60
+        // Back over the area you're in: that's not exploring.
+        let mine = here.map { info.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: $0) } ?? false
+        guard resorts.currentInfo?.id != info.id, !resorts.isLoading else { browsing = !mine && browsing; return }
+        browsing = !mine
+        Task { await resorts.select(info) }
+    }
+
+    private func loadTile(_ tile: String) async {
+        fetching.insert(tile)
+        defer { fetching.remove(tile) }
+        let file = FileStore.directory("areas").appendingPathComponent("\(tile).json")
+        if let text = try? String(contentsOf: file, encoding: .utf8) {
+            tiles[tile] = AreaBrowser.shared.parse(json: text)
+            return
+        }
+        guard let data = try? await resorts.overpass(AreaBrowser.shared.tileQuery(tile: tile)),
+              let text = String(data: data, encoding: .utf8), text.contains("\"elements\"") else { return }
+        try? data.write(to: file, options: .atomic)
+        tiles[tile] = AreaBrowser.shared.parse(json: text)
     }
 }
 

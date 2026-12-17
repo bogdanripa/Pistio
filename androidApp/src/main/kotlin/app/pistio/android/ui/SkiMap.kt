@@ -31,6 +31,8 @@ sealed interface MapItem {
     data class Line(val points: List<Coordinate>, val color: Color, val width: Float = 8f, val dash: FloatArray? = null, val round: Boolean = true) : MapItem
     data class Dot(val at: Coordinate, val color: Color, val title: String, val radius: Double = 6.0) : MapItem
     data class Pin(val at: Coordinate, val title: String) : MapItem
+    /** A ski area's name on the zoomed-out map; tapping it flies there. */
+    data class Area(val at: Coordinate, val name: String, val id: String) : MapItem
     /** A numbered Toilets / Food result, matching its row in the list. */
     data class Numbered(val at: Coordinate, val number: Int, val title: String) : MapItem
     /** A friend: round avatar with initials, white ring, tail and a name pill (faded when stale). */
@@ -55,11 +57,16 @@ fun SkiMap(
     onPoiTap: (PointOfInterest) -> Unit = {},
     onWayTap: (app.pistio.core.map.MapWay) -> Unit = {},
     onFriendTap: (String) -> Unit = {},
+    onAreaTap: (String) -> Unit = {},
+    /** The camera has been still for a second on this view. */
+    onCameraSettled: (BoundingBox) -> Unit = {},
 ) {
     val context = LocalContext.current
     val tap = rememberUpdatedState(onPoiTap)
     val wayTap = rememberUpdatedState(onWayTap)
     val friendTap = rememberUpdatedState(onFriendTap)
+    val areaTap = rememberUpdatedState(onAreaTap)
+    val settled = rememberUpdatedState(onCameraSettled)
     val mapView = remember {
         MapView(context).apply {
             // Relief and contours, desaturated and washed towards white like a printed map.
@@ -71,6 +78,15 @@ fun SkiMap(
             isTilesScaledToDpi = true
             zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
             controller.setZoom(14.0)
+            // Report where the map came to rest, a second after the last scroll or zoom.
+            val report = Runnable {
+                val b = boundingBox
+                if (b.latNorth > b.latSouth) settled.value(BoundingBox(b.latSouth, b.lonWest, b.latNorth, b.lonEast))
+            }
+            addMapListener(object : org.osmdroid.events.MapListener {
+                override fun onScroll(event: org.osmdroid.events.ScrollEvent?): Boolean { removeCallbacks(report); postDelayed(report, 1000); return false }
+                override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean { removeCallbacks(report); postDelayed(report, 1000); return false }
+            })
         }
     }
     DisposableEffect(Unit) {
@@ -84,7 +100,7 @@ fun SkiMap(
         view.tag = state
         view.overlays.clear()
         resort?.let { view.overlays += PisteMapOverlay(it, view.resources.displayMetrics.density, { poi -> tap.value(poi) }, { w -> wayTap.value(w) }) }
-        items.forEach { addItem(view, it) { id -> friendTap.value(id) } }
+        items.forEach { addItem(view, it, { id -> friendTap.value(id) }, { id -> areaTap.value(id) }) }
         if (focus != null && focus != previousFocus) {
             view.post {
                 if (focus.maxLatitude - focus.minLatitude < 1e-5) view.controller.animateTo(GeoPoint(focus.center.latitude, focus.center.longitude), 16.0, 600L)
@@ -96,7 +112,7 @@ fun SkiMap(
 }
 
 
-private fun addItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit = {}) {
+private fun addItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit = {}, onAreaTap: (String) -> Unit = {}) {
     val overlay: Overlay = when (item) {
         is MapItem.Line -> Polyline(view).apply {
             setPoints(item.points.map { it.geo() })
@@ -123,6 +139,13 @@ private fun addItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit 
             title = item.title
             icon = android.graphics.drawable.BitmapDrawable(view.resources, numberPin(view.resources.displayMetrics.density, item.number))
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+        }
+        is MapItem.Area -> Marker(view).apply {
+            position = item.at.geo()
+            title = item.name
+            icon = android.graphics.drawable.BitmapDrawable(view.resources, areaPill(view.resources.displayMetrics.density, item.name))
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            setOnMarkerClickListener { _, _ -> onAreaTap(item.id); true }
         }
         is MapItem.Friend -> Marker(view).apply {
             position = item.at.geo()
@@ -156,6 +179,22 @@ private fun numberPin(d: Float, n: Int): android.graphics.Bitmap {
     p.color = android.graphics.Color.WHITE
     p.textSize = 16 * d; p.isFakeBoldText = true; p.textAlign = Paint.Align.CENTER
     c.drawText(n.toString(), cx, cy - (p.descent() + p.ascent()) / 2, p)
+    return bmp
+}
+
+/** Navy pill with a white outline and the area's name (cut short past ~22 letters). */
+private fun areaPill(d: Float, name: String): android.graphics.Bitmap {
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13 * d; isFakeBoldText = true; color = android.graphics.Color.WHITE }
+    val text = if (name.length > 22) name.take(21).trimEnd() + "…" else name
+    val w = (p.measureText("▲ $text") + 20 * d).toInt(); val h = (28 * d).toInt()
+    val bmp = android.graphics.Bitmap.createBitmap(w + (4 * d).toInt(), h + (4 * d).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val rect = android.graphics.RectF(2 * d, 2 * d, w + 2 * d, h + 2 * d)
+    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Brand.Navy.toArgb(); setShadowLayer(2 * d, 0f, d, 0x55000000) }
+    c.drawRoundRect(rect, h / 2f, h / 2f, bg)
+    val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * d; color = android.graphics.Color.WHITE }
+    c.drawRoundRect(rect, h / 2f, h / 2f, ring)
+    c.drawText("▲ $text", rect.left + 10 * d, rect.centerY() - (p.descent() + p.ascent()) / 2, p)
     return bmp
 }
 
