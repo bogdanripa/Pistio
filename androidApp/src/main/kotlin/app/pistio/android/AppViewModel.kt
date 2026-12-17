@@ -96,6 +96,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         contributions.submit(Contribution.toilets(poi, level, map.id, userId, Time.now()))
     }
 
+    /**
+     * One-tap live report ("crowded", "accident", …) where I am, pinned to the lift or slope I'm on.
+     * Returns what it was pinned to (null: just this spot), or false when there's no map or position.
+     */
+    fun report(kind: ContributionKind): Pair<Boolean, MapWay?> {
+        val map = map ?: return false to null
+        val p = tracker.state.value.lastPoint ?: return false to null
+        val way = app.pistio.core.community.LiveReports.pin(map, p.coordinate)
+        contributions.submit(Contribution.create(kind, map.id, way?.id, p.coordinate,
+            if (kind == ContributionKind.LONG_QUEUE) "15 min" else "", userId, Time.now(), p.horizontalAccuracy))
+        return true to way
+    }
+
     fun submit(kind: ContributionKind, way: MapWay?, value: String) {
         val map = map ?: return
         val p = tracker.state.value.lastPoint

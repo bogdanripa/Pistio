@@ -93,7 +93,7 @@ fun LogbookScreen(vm: AppViewModel) {
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Import tracks") }, { menu = false; showImport = true })
                     DropdownMenuItem({ Text("Export all as GPX") }, { menu = false; exportFolder.launch(null) })
-                    DropdownMenuItem({ Text("Recalculate statistics") }, { menu = false; scope.launch { vm.logbook.recomputeAll() } })
+                    DropdownMenuItem({ Text("Recalculate statistics") }, { menu = false; scope.launch { vm.logbook.recomputeAll(vm.map) } })
                 }
             }
         }) {
@@ -144,8 +144,10 @@ private fun DayRow(d: DaySummary, modifier: Modifier) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(d.name ?: Format.day(d.start), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${d.stats.runs} runs · ${Format.distance(d.stats.verticalDescent)} vertical",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${d.stats.runs} runs · ${Format.distance(d.stats.verticalDescent)} vertical" +
+                    if (d.queueTime >= 60) " · ${Format.duration(d.queueTime)} in queues" else "",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (d.source != TrackSource.RECORDED) Text(d.source.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = Brand.Blue)
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -172,6 +174,7 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
             SkiMap(vm.map, lines, BoundingBox.enclosing(d.points.map { it.coordinate }), Modifier.fillMaxWidth().height(280.dp))
             SectionTitle("Stats")
             StatsGrid(d.stats)
+            if (d.liftQueues.isNotEmpty()) LiftQueuesCard(d.liftQueues, vm.container.speech())
             SectionTitle("Timeline")
             d.segments.forEach { s ->
                 Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -236,5 +239,49 @@ private fun ImportSheet(vm: AppViewModel) {
         Text("Optional. Aggregated, de-identified traces help find unmapped slopes and connections. Old tracks are never used " +
             "to decide what is open or safe today. You can turn this off at any time.", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/**
+ * The day's lift queues: a dark lift-ticket header with the totals, then one bar per ride, coloured from
+ * walk-on green to long-wait red, scaled to the longest wait of the day.
+ */
+@Composable
+private fun LiftQueuesCard(queues: List<app.pistio.core.activity.LiftQueue>, sp: app.pistio.core.i18n.Speech) {
+    val totals = remember(queues) { app.pistio.core.activity.QueueTotals.of(queues) }
+    SectionTitle(sp.t("Lift queues", "Cozi la lift"))
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.RoundedCornerShape(22.dp))) {
+        Row(Modifier.fillMaxWidth().background(Brand.hero, androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+            .padding(horizontal = 18.dp, vertical = 14.dp)) {
+            val label = Color.White.copy(alpha = 0.65f)
+            BigStat(Format.duration(totals.total), sp.t("Queuing", "La coadă"), Modifier.weight(1f), Color.White, label)
+            BigStat(totals.longest?.let { app.pistio.core.community.LiveReportStyle.wait(it.wait, sp) } ?: "–", sp.t("Longest", "Cea mai lungă"),
+                Modifier.weight(1f), totals.longest?.level?.color ?: Color.White, label)
+            BigStat("${totals.queued}/${totals.rides}", sp.t("Rides with a wait", "Cu așteptare"), Modifier.weight(1f), Color.White, label)
+        }
+        val longest = (totals.longest?.wait ?: 0.0).coerceAtLeast(60.0)
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            queues.forEach { q ->
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(q.liftName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(Format.time(q.boardedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(10.dp))
+                        Text(app.pistio.core.community.LiveReportStyle.wait(q.wait, sp).uppercase(), style = MaterialTheme.typography.titleMedium,
+                            fontFamily = PistioType.Display, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.CircleShape)) {
+                        Box(Modifier.fillMaxWidth((q.wait / longest).toFloat().coerceIn(0.04f, 1f)).height(8.dp)
+                            .background(q.level.color, androidx.compose.foundation.shape.CircleShape))
+                    }
+                }
+            }
+            Text(sp.t("Measured from your track: from slowing down near the bottom station until the ride started. " +
+                "Shared as live queue times with skiers at the resort.",
+                "Măsurat din traseul tău: de când ai încetinit lângă stația de jos până a pornit urcarea. " +
+                "Trimis ca timp de așteptare live pentru schiorii din stațiune."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

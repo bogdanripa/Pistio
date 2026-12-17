@@ -89,6 +89,9 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         }
     }
 
+    /** The points recorded so far today (a copy; call on the main thread). */
+    fun recordedPoints(): List<TrackPoint> = points.toList()
+
     val hasPermission: Boolean
         get() = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 

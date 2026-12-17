@@ -40,6 +40,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
+import app.pistio.core.community.Contribution
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +78,9 @@ class AppContainer(app: Application) {
     val presence = PresenceManager(app)
     val autoResort = AutoResort(resorts, scope)
     val problems = ProblemRepository(app.filesDir, scope)
+    private val queueWatcher = app.pistio.core.activity.LiveQueueWatcher()
+    /** The last lift queue measured today, for the live panel. */
+    val lastQueue = MutableStateFlow<app.pistio.core.activity.LiftQueue?>(null)
 
     /** Resort map with verified community corrections applied, plus its router. */
     val mapState: StateFlow<Pair<ResortMap, Router>?> =
@@ -145,7 +152,27 @@ class AppContainer(app: Application) {
                 nearby.check(me, sightings, active, speech())
             }
         }
-        tracker.onDayFinished = { day -> logbook.add(listOf(day)); presence.cancelNotification() }
+        tracker.onDayFinished = { day ->
+            presence.cancelNotification()
+            val map = mapState.value?.first
+            scope.launch {
+                logbook.add(listOf(withContext(Dispatchers.Default) { PistioCore.withLiftQueues(day, map) }))
+            }
+        }
+        scope.launch { tracker.state.map { it.startedAt }.distinctUntilChanged().collect { lastQueue.value = null } }
+        // Lift queues, measured while recording and shared as soon as the ride after them is recognised.
+        scope.launch {
+            tracker.state.map { it.liveStats }.distinctUntilChanged().collect {
+                val map = mapState.value?.first ?: return@collect
+                if (!tracker.state.value.isRecording) return@collect
+                val points = tracker.recordedPoints()
+                val fresh = withContext(Dispatchers.Default) { queueWatcher.update(points, map) }
+                for (q in fresh) {
+                    contributions.submit(Contribution.queueTime(q, map.id, userId, tracker.state.value.lastPoint?.horizontalAccuracy))
+                    lastQueue.value = q
+                }
+            }
+        }
         navigator.attachHeadset(HeadsetButton(app) { navigator.promptAndListen() })
         // Voice usage per month: how many requests the on-device parser handled, and how many
         // would have needed the (future, paid) cloud assistant. See docs/voice-costs.md.

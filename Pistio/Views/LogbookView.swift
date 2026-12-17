@@ -53,7 +53,7 @@ struct LogbookView: View {
                             Task { export = (try? await model.logbook.exportAll()).map(ExportItem.init) }
                         }
                         Button("Recalculate statistics", systemImage: "arrow.clockwise") {
-                            Task { await model.logbook.recomputeAll() }
+                            Task { await model.logbook.recomputeAll(map: model.map) }
                         }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }
@@ -87,7 +87,9 @@ struct DayRow: View {
             .background(Brand.hero, in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.name ?? Format.day(day.start)).font(.body(16, .bold)).lineLimit(1)
-                Text("\(day.stats.runs) runs · \(Format.distance(day.stats.verticalDescent)) vertical").font(.body(13)).foregroundStyle(.secondary)
+                Text("\(day.stats.runs) runs · \(Format.distance(day.stats.verticalDescent)) vertical"
+                     + (day.queueTime >= 60 ? " · \(Format.duration(day.queueTime)) in queues" : ""))
+                    .font(.body(13)).foregroundStyle(.secondary).lineLimit(1)
                 if day.source != TrackSource.recorded { Text(day.source.name).font(.body(11, .bold)).foregroundStyle(Color.brandBlue) }
             }
             Spacer(minLength: 0)
@@ -119,6 +121,16 @@ struct DayDetailView: View {
                     .listRowInsets(EdgeInsets())
                 }
                 Section("Stats") { StatsGrid(stats: day.stats).padding(.vertical, 4) }
+                if !day.liftQueues.isEmpty {
+                    Section {
+                        LiftQueuesCard(queues: day.liftQueues)
+                    } header: {
+                        Text(model.speech.t(en: "Lift queues", ro: "Cozi la lift"))
+                    } footer: {
+                        Text(model.speech.t(en: "Measured from your track: from slowing down near the bottom station until the ride started. Shared as live queue times with skiers at the resort.",
+                                            ro: "Măsurat din traseul tău: de când ai încetinit lângă stația de jos până a pornit urcarea. Trimis ca timp de așteptare live pentru schiorii din stațiune."))
+                    }
+                }
                 Section("Timeline") {
                     ForEach(Array(day.segments.enumerated()), id: \.offset) { _, seg in
                         HStack {
@@ -213,5 +225,48 @@ struct ImportView: View {
         case .duplicate: Text("Already imported").foregroundStyle(.secondary)
         default: Text(r.message ?? "Could not read file").foregroundStyle(.red).lineLimit(2).font(.caption)
         }
+    }
+}
+
+/// The day's lift queues: a dark lift-ticket header with the totals, then one bar per ride, coloured from
+/// walk-on green to long-wait red and scaled to the longest wait of the day.
+struct LiftQueuesCard: View {
+    @Environment(AppModel.self) private var model
+    let queues: [LiftQueue]
+
+    var body: some View {
+        let sp = model.speech
+        let totals = PistioCore.shared.queueTotals(queues: queues)
+        let label = Color.white.opacity(0.65)
+        let longest = max(totals.longest?.wait ?? 0, 60)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                BigStat(value: Format.duration(totals.total), label: sp.t(en: "Queuing", ro: "La coadă"), color: .white, labelColor: label)
+                BigStat(value: totals.longest.map { LiveReportStyle.shared.wait(seconds: $0.wait, sp: sp) } ?? "–",
+                        label: sp.t(en: "Longest", ro: "Cea mai lungă"), color: totals.longest?.color ?? .white, labelColor: label)
+                BigStat(value: "\(totals.queued)/\(totals.rides)", label: sp.t(en: "Rides with a wait", ro: "Cu așteptare"),
+                        color: .white, labelColor: label)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 14)
+            .background(Brand.hero, in: RoundedRectangle(cornerRadius: 18))
+            ForEach(Array(queues.enumerated()), id: \.offset) { _, q in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(q.liftName).font(.body(15, .bold)).lineLimit(1)
+                        Spacer()
+                        Text(Format.time(q.boardedAt)).font(.caption).foregroundStyle(.secondary)
+                        Text(LiveReportStyle.shared.wait(seconds: q.wait, sp: sp).uppercased()).font(.display(18))
+                    }
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color(.tertiarySystemFill))
+                            Capsule().fill(q.color).frame(width: geo.size.width * min(1, max(0.04, q.wait / longest)))
+                        }
+                    }
+                    .frame(height: 8)
+                }
+            }
+        }
+        .padding(.vertical, 6)
     }
 }
