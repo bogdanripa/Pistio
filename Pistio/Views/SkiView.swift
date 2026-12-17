@@ -129,6 +129,9 @@ struct SkiView: View {
             }
             // Muted base with real relief: tilt the map for a panorama like the printed one.
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
+            // The map runs under the status bar and the search bar; keep its controls (and its
+            // centre) below them instead of under the clock.
+            .safeAreaPadding(.top, 170)
             .mapControls {
                 MapUserLocationButton()
                 MapCompass()
