@@ -65,6 +65,8 @@ targets:
     info:
       path: Pistio/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Pistio
         # Night background, Pistio icon, "powered by La Monitori" (art: docs/brand/make_splash.py).
         UILaunchScreen:
@@ -128,6 +130,8 @@ targets:
     info:
       path: PistioWidgets/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Pistio
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -147,6 +151,8 @@ targets:
     info:
       path: PistioWatch/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Pistio
         WKApplication: true
         WKCompanionAppBundleIdentifier: app.pistio.ios
