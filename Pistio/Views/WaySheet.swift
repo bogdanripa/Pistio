@@ -37,6 +37,18 @@ struct WaySheet: View {
                             }
                         }
                     }
+                    if way.isLift, let e = PistioCore.shared.queueEstimate(contributions: model.contributions.all, liftId: way.id, now: Date().epoch) {
+                        // "Typical queue now", from skiers' measured waits and reports in the last half hour.
+                        HStack(spacing: 8) {
+                            Circle().fill(Color(argb: LiveReportStyle.shared.queueColor(level: QueueLevel.companion.of(seconds: e.seconds))))
+                                .frame(width: 10, height: 10)
+                            Text(sp.t(en: "Queue now: ", ro: "Coada acum: ") + LiveReportStyle.shared.wait(seconds: e.seconds, sp: sp))
+                                .font(.body(16, .bold))
+                            Text(LiveReportStyle.shared.age(seconds: Date().epoch - e.latestAt, sp: sp)
+                                 + (e.samples > 1 ? sp.t(en: " · \(e.samples) skiers", ro: " · \(e.samples) schiori") : ""))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     HStack {
                         Button(way.isLift ? sp.t(en: "Take me to it", ro: "Du-mă la ea") : sp.t(en: "Take me there", ro: "Du-mă acolo")) {
                             _ = model.navigator.navigate(to: way)
@@ -66,7 +78,7 @@ struct WaySheet: View {
                 }
                 Section {
                     ForEach(ContributionKind.companion.quickReports, id: \.self) { k in
-                        Button(k.label) {
+                        Button(LiveReportStyle.shared.title(kind: k, sp: sp)) {
                             model.submit(k, way: way, value: k == .longQueue ? "15 min" : "")
                             thanks = sp.t(en: "Thanks! Others nearby will be asked to confirm.", ro: "Mulțumim! Alții din zonă vor fi rugați să confirme.")
                         }

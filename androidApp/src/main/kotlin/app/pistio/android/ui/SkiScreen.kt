@@ -99,6 +99,9 @@ import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.WayDetails
 import app.pistio.core.routing.Need
+import app.pistio.core.community.LiveReportStyle
+import app.pistio.core.community.QueueTimes
+import androidx.compose.material.icons.filled.Campaign
 
 /** Four tabs: the map is home; friends, the logbook and everything else are one tap away. */
 @Composable
@@ -152,6 +155,7 @@ fun SkiScreen(vm: AppViewModel) {
     var showRoute by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf<BoundingBox?>(null) }
     var problemPoi by remember { mutableStateOf<PointOfInterest?>(null) }
+    var reporting by remember { mutableStateOf(false) }
     val selectedPoiState by vm.selectedPoi.collectAsStateWithLifecycle()
     val selectedWayState by vm.selectedWay.collectAsStateWithLifecycle()
     val selectedPoi = selectedPoiState
@@ -200,6 +204,7 @@ fun SkiScreen(vm: AppViewModel) {
                 },
             )
             if (map != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ReportChip(sp.t("Report", "Raportează")) { reporting = true }
                 MapChip(sp.t("Toilets", "Toalete"), Icons.Filled.Wc) { vm.findNearby(Need.TOILETS) }
                 MapChip(sp.t("Food", "Mâncare"), Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }
                 if (group == null && route == null && friends.isNotEmpty() && rec.lastPoint != null) {
@@ -261,6 +266,9 @@ fun SkiScreen(vm: AppViewModel) {
                 onProblem = { problemPoi = current; vm.selectedPoi.value = null })
         }
     }
+    if (reporting) ModalBottomSheet(onDismissRequest = { reporting = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        LiveReportSheet(vm, sp) { reporting = false }
+    }
     problemPoi?.let { p ->
         ModalBottomSheet(onDismissRequest = { problemPoi = null }) { ReportProblemSheet(vm, poi = p) { problemPoi = null } }
     }
@@ -289,6 +297,15 @@ private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLoca
             IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, "Show where I am", tint = Brand.Blue) }
         }
     }
+}
+
+/** The Waze-style report button: warm and loud against the cold map so it's easy to find with gloves on. */
+@Composable
+private fun ReportChip(label: String, onClick: () -> Unit) {
+    AssistChip(onClick = onClick, label = { Text(label, fontWeight = FontWeight.ExtraBold) },
+        leadingIcon = { Icon(Icons.Filled.Campaign, null, Modifier.size(18.dp)) },
+        colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFC2410C), labelColor = Color.White, leadingIconContentColor = Color.White),
+        elevation = AssistChipDefaults.assistChipElevation(elevation = 3.dp), border = null)
 }
 
 @Composable
@@ -385,6 +402,18 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
             BigStat(Format.speed(s.liveStats.topSpeed), sp.t("Top", "Maxim"), Modifier.weight(1.1f), Brand.Teal, label)
             BigStat(Format.distance(s.liveStats.verticalDescent), sp.t("Vertical", "Diferență"), Modifier.weight(1f), Color.White, label)
         }
+        val queue by vm.container.lastQueue.collectAsStateWithLifecycle()
+        queue?.let { q ->
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(9.dp).background(q.level.color, CircleShape))
+                Spacer(Modifier.width(8.dp))
+                Text(sp.t("Queue at ", "Coadă la ") + q.liftName + ": " + LiveReportStyle.wait(q.wait, sp),
+                    style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f))
+                Text(sp.t("SHARED", "TRIMIS"), style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
+            }
+        }
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = { confirm = true }, Modifier.fillMaxWidth(),
             border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Signal),
@@ -480,6 +509,21 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
                     style = MaterialTheme.typography.bodySmall, color = Brand.Blue)
             }
         }
+        if (way.isLift) {
+            val all by vm.contributions.all.collectAsStateWithLifecycle()
+            val now = app.pistio.core.Time.now()
+            QueueTimes.estimate(all, way.id, now)?.let { e ->
+                val level = app.pistio.core.activity.QueueLevel.of(e.seconds)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).background(level.color, CircleShape))
+                    Spacer(Modifier.width(8.dp))
+                    Text(sp.t("Queue now: ", "Coada acum: ") + LiveReportStyle.wait(e.seconds, sp), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.width(8.dp))
+                    Text(LiveReportStyle.age(now - e.latestAt, sp) + if (e.samples > 1) sp.t(" · ${e.samples} skiers", " · ${e.samples} schiori") else "",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { vm.navigateTo(way); onDone() }, enabled = rec.lastPoint != null) {
                 Text(if (way.isLift) sp.t("Take me to it", "Du-mă la ea") else sp.t("Take me there", "Du-mă acolo"))
@@ -524,7 +568,7 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
                 OutlinedButton(onClick = {
                     vm.submit(k, way, if (k == ContributionKind.LONG_QUEUE) "15 min" else "")
                     thanks = sp.t("Thanks! Others nearby will be asked to confirm.", "Mulțumim! Alții din zonă vor fi rugați să confirme.")
-                }) { Text(k.label) }
+                }) { Text(LiveReportStyle.title(k, sp)) }
             }
         }
         thanks?.let { Text(it, color = Brand.Blue, style = MaterialTheme.typography.bodySmall) }

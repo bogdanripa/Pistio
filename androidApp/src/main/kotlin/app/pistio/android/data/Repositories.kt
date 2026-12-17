@@ -75,12 +75,16 @@ class LogbookRepository(filesDir: File, private val scope: CoroutineScope) {
         }
     }
 
-    /** Re-derive stats for every day with the current algorithms; original points untouched. */
-    suspend fun recomputeAll() {
+    /**
+     * Re-derive stats for every day with the current algorithms; original points untouched. Days in [map]'s ski
+     * area also get their lift queues measured again.
+     */
+    suspend fun recomputeAll(map: ResortMap? = null) {
         val updated = withContext(Dispatchers.Default) {
             _days.value.mapNotNull { s ->
                 val f = File(dir, "${s.id}.json")
-                val day = runCatching { PistioJson.decodeDay(f.readText()) }.getOrNull()?.recomputed() ?: return@mapNotNull null
+                val day = runCatching { PistioJson.decodeDay(f.readText()) }.getOrNull()?.recomputed()
+                    ?.let { if (map != null) it.withLiftQueues(map) else it } ?: return@mapNotNull null
                 f.writeText(PistioJson.encodeDay(day))
                 DaySummary.of(day)
             }

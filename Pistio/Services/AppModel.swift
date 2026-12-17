@@ -71,18 +71,32 @@ final class AppModel {
         _presence = PresenceMonitor(model: self)
         _liveActivity = LiveActivityController(model: self)
         _nearby = NearbyAnnouncer { [weak self] text in self?.navigator.announce(text, important: true) }
-        recorder.onStart = { [weak self] in self?.liveActivity.start() }
         recorder.onStop = { [weak self] in self?.liveActivity.end() }
         recorder.onLocation = { [weak self] point in self?.handle(point) }
         recorder.onFinishDay = { [weak self] day in
-            self?.logbook.add([day])
             self?.presence.clearNotifications()
+            let map = self?.map
+            // Measure the day's lift queues on the resort map off the main thread, then file it.
+            Task.detached(priority: .utility) {
+                let measured = PistioCore.shared.withLiftQueues(day: day, map: map)
+                await MainActor.run { self?.logbook.add([measured]) }
+            }
+        }
+        recorder.onStart = { [weak self] in
+            self?.liveActivity.start()
+            self?.lastQueue = nil
         }
         resorts.onChange = { [weak self] in self?.refreshMap() }
         contributions.onChange = { [weak self] in self?.refreshMap() }
     }
 
     @ObservationIgnored private var started = false
+
+    /// The last lift queue measured today (shown on the live panel, shared as a live queue time).
+    private(set) var lastQueue: LiftQueue?
+    @ObservationIgnored private let queueWatcher = PistioCore.shared.liveQueueWatcher()
+    @ObservationIgnored private var queueCheck: Task<Void, Never>?
+    @ObservationIgnored private var lastQueueCheck = Date.distantPast
 
     static let privacyURL = URL(string: "https://pistio-coolify.bogdanripa.com/privacy.html")!
 
@@ -163,6 +177,38 @@ final class AppModel {
             authorId: userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy, poiId: nil))
     }
 
+    /// One-tap live report ("crowded", "accident", …) where I am, pinned to the lift or slope I'm on.
+    /// Returns false when there's no map or position yet; otherwise what it was pinned to (nil: just this spot).
+    func report(_ kind: ContributionKind) -> (sent: Bool, way: MapWay?) {
+        guard let map, let p = recorder.lastPoint else { return (false, nil) }
+        let way = PistioCore.shared.liveReportPin(map: map, at: p.coordinate)
+        contributions.submit(Contribution.companion.create(
+            kind: kind, resortId: map.id, wayId: way?.id, coordinate: p.coordinate, value: kind == .longQueue ? "15 min" : "",
+            authorId: userId, now: Date().epoch, reporterAccuracy: p.horizontalAccuracy, poiId: nil))
+        return (true, way)
+    }
+
+    /// While recording: measure lift queues as they happen and share each wait once its ride is recognised.
+    private func checkQueues() {
+        guard recorder.isRecording, let map, queueCheck == nil, Date().timeIntervalSince(lastQueueCheck) > 10 else { return }
+        lastQueueCheck = Date()
+        let points = recorder.points
+        let watcher = queueWatcher
+        let accuracy = recorder.lastPoint?.horizontalAccuracy
+        queueCheck = Task.detached(priority: .utility) { [weak self] in
+            let fresh = watcher.update(points: points, map: map)
+            await MainActor.run {
+                guard let self else { return }
+                self.queueCheck = nil
+                for q in fresh {
+                    self.contributions.submit(Contribution.companion.queueTime(queue: q, resortId: map.id, authorId: self.userId,
+                                                                               reporterAccuracy: accuracy))
+                    self.lastQueue = q
+                }
+            }
+        }
+    }
+
     func teach(phrase: String, way: MapWay?, scope: AliasScope, groupId: String?) -> String {
         let target = way ?? recorder.lastPoint.flatMap { p in map?.nearestWay(to: p.coordinate, maxDistance: 40) }
         if let target, let map {
@@ -213,6 +259,7 @@ final class AppModel {
         checkNearby(point.coordinate)
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }
         navigator.update(point)
+        checkQueues()
         watch.push()
         liveActivity.refresh()
     }

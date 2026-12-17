@@ -1,6 +1,7 @@
 package app.pistio.core.activity
 
 import app.pistio.core.TrackPoint
+import app.pistio.core.map.ResortMap
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -23,13 +24,25 @@ data class SkiDay(
     val stats: SkiDayStats,
     val resortId: String? = null,
     val importedAt: Double? = null,
+    /** Lift queue waits, measured against the resort map (empty when the day isn't on a downloaded map). */
+    val liftQueues: List<LiftQueue> = emptyList(),
 ) {
     val start: Double get() = points.firstOrNull()?.time ?: 0.0
     val end: Double get() = points.lastOrNull()?.time ?: 0.0
     val fingerprint: String get() = fingerprint(points)
 
     /** Re-derive segments and stats with the current algorithms; points are untouched. */
-    fun recomputed(): SkiDay = create(name, source, originalFileName, points, resortId, importedAt, id)
+    fun recomputed(): SkiDay = create(name, source, originalFileName, points, resortId, importedAt, id).copy(liftQueues = liftQueues)
+
+    /**
+     * Measures the day's lift queues on [map] when the track is in that ski area (and tags the day with it).
+     * Days elsewhere are returned unchanged.
+     */
+    fun withLiftQueues(map: ResortMap): SkiDay {
+        val box = map.boundingBox ?: return this
+        if (points.isEmpty() || points.count { box.contains(it.coordinate) } * 2 < points.size) return this
+        return copy(liftQueues = LiftQueueDetector(map).detect(points, segments), resortId = resortId ?: map.id)
+    }
 
     companion object {
         fun create(
@@ -69,6 +82,9 @@ data class DaySummary(
     val stats: SkiDayStats,
     val resortId: String?,
     val fingerprint: String,
+    /** Seconds spent in lift queues, and the longest single wait. */
+    val queueTime: Double = 0.0,
+    val longestQueue: Double = 0.0,
 ) {
     /** Ski season label, e.g. "2024/25" (seasons start in July so northern winters stay together). */
     fun season(timeZone: TimeZone = TimeZone.currentSystemDefault()): String {
@@ -79,7 +95,8 @@ data class DaySummary(
 
     companion object {
         fun of(day: SkiDay) = DaySummary(day.id, day.name, day.start, day.end, day.source,
-            day.originalFileName, day.stats, day.resortId, day.fingerprint)
+            day.originalFileName, day.stats, day.resortId, day.fingerprint,
+            day.liftQueues.sumOf { it.wait }, day.liftQueues.maxOfOrNull { it.wait } ?: 0.0)
     }
 }
 
