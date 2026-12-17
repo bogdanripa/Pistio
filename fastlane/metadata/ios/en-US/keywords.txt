@@ -1,0 +1,1 @@
+ski,snowboard,tracker,piste,map,slopes,lifts,resort,friends,navigation,gps,vertical,speed,logbook

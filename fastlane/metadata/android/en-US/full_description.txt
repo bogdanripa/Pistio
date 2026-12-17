@@ -1,0 +1,29 @@
+Pistio is the Waze for skiing. Record your ski day, find your way around the mountain, and meet your friends at the bottom of the run.
+
+RECORD YOUR DAY
+• Start a ski day and put your phone in your pocket. Pistio tells runs from lifts and breaks by itself.
+• Runs, vertical, distance, top speed and time on snow, for the day, the season and all time.
+• Your day on the Lock Screen while you ski.
+• Import your history from Ski Tracks (.skiz) and GPX files, with duplicates detected for you.
+
+NAVIGATE THE MOUNTAIN
+• Piste map with slopes, lifts, huts and toilets, from OpenStreetMap.
+• Routes that match your level: say "take me to slope 32" and get turn-by-turn voice guidance.
+• Voice stays quiet until a fork or a lift is coming up, then tells you which lift and on which side.
+• Works in English and Romanian, with speech recognition on your phone.
+
+SKI WITH FRIENDS
+• "Where is everyone?" shows who is already here, who is a few minutes away and who took another way.
+• Smart Meet Up picks the place where your whole group gets together soonest.
+• Share your location only with the crew you choose, and pause it at any time.
+
+IMPROVE THE MAP TOGETHER
+• Report a closed slope, an icy patch or a lift that is down. Reports expire on their own.
+• Add landmarks ("the lift with the blue bubble") so the voice guidance gets better for everyone.
+
+WATCH
+• Your stats and directions on Wear OS.
+
+Pistio is powered by La Monitori.
+
+Pistio uses your location while you record a ski day or follow a route, including when the screen is off, so it can keep recording and guiding you. It never sells your location.
