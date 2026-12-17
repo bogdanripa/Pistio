@@ -103,7 +103,7 @@ struct ContributeView: View {
         let coord = p?.coordinate ?? way?.geometry.first ?? map.boundingBox?.center ?? Coordinate(latitude: 0, longitude: 0)
         model.contributions.submit(Contribution.companion.create(
             kind: kind, resortId: map.id, wayId: way?.id, coordinate: coord, value: value,
-            authorId: model.userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy))
+            authorId: model.userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy, poiId: nil))
         thanks = "Thanks! Others nearby will be asked to confirm."
     }
 }

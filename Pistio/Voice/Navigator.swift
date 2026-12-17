@@ -85,7 +85,7 @@ final class Navigator {
         refresh()
         setNowPlaying(true)
         if announce, let a = guide?.start() { guidance(a) }
-        model.watch?.push()
+        model.watchIfReady?.push()
     }
 
     func stop() {
@@ -93,7 +93,7 @@ final class Navigator {
         next = nil; distanceToNext = nil
         speaker.stop()
         setNowPlaying(false)
-        model.watch?.push()
+        model.watchIfReady?.push()
     }
 
     /// Called for every GPS fix.
@@ -147,7 +147,7 @@ final class Navigator {
     private func publish(_ a: Announcement) {
         lastSpoken = a
         spokenId += 1
-        model.watch?.push()
+        model.watchIfReady?.push()
     }
 
     // MARK: Voice requests

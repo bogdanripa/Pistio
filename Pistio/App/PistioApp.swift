@@ -7,7 +7,9 @@ struct PistioApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if model.account.account == nil {
+                if model.account.deleted {
+                    AccountDeletedView()
+                } else if model.account.account == nil {
                     SignInView()
                 } else {
                     RootView()

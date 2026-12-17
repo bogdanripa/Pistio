@@ -12,6 +12,9 @@ final class AccountStore {
     private(set) var account: Account?
     private(set) var error: String?
     private(set) var busy = false
+    /// Set once the account was deleted on this launch: the app shows a final screen until relaunch,
+    /// because the in-memory stores still hold data that is already gone from disk.
+    private(set) var deleted = false
     /// The latest Google ID token, to send to the Pistio backend (which must verify it).
     @ObservationIgnored private(set) var idToken: String?
 
@@ -68,6 +71,13 @@ final class AccountStore {
         idToken = nil
         account = nil
         UserDefaults.standard.removeObject(forKey: Self.key)
+    }
+
+    /// Revokes Pistio's Google access and forgets the account. AppModel.deleteAccount() wipes the rest.
+    func deleteAccount() async {
+        if isConfigured { try? await GIDSignIn.sharedInstance.disconnect() }
+        signOut()
+        deleted = true
     }
 
     private func accept(_ user: GIDGoogleUser) {

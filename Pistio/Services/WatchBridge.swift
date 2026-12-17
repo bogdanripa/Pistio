@@ -44,7 +44,7 @@ final class WatchBridge: NSObject {
         s.resort = model.map?.name
         s.navigating = nav.isNavigating
         s.destination = nav.title
-        s.nextShort = nav.next?.short
+        s.nextShort = nav.next?.short_
         s.nextText = nav.next?.text
         s.nextTurn = nav.next?.turn.name
         // Rounded so the watch isn't woken for every metre.
@@ -56,7 +56,7 @@ final class WatchBridge: NSObject {
         s.runs = Int(rec.liveStats.runs)
         s.verticalMetres = rec.liveStats.verticalDescent
         s.topSpeed = rec.liveStats.topSpeed
-        if let g = model.regroup?.summary {
+        if let g = model.regroupIfReady?.summary {
             s.groupWaiting = true
             s.groupHere = g.members.filter { $0.status == .here }.count
             s.groupTotal = g.members.count

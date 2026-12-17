@@ -36,7 +36,7 @@ final class RegroupController {
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.step() }
         }
-        model.watch?.push()
+        model.watchIfReady?.push()
         return sp.t(en: "Waiting for the group at \(r.meetingName). ", ro: "Așteptăm grupul la \(r.meetingName). ") + first.spoken
     }
 
@@ -47,7 +47,7 @@ final class RegroupController {
         demo = nil
         summary = nil
         togetherSince = nil
-        model.watch?.push()
+        model.watchIfReady?.push()
     }
 
     /// "Where is everyone?": starts waiting if not yet, otherwise reports.
@@ -67,7 +67,7 @@ final class RegroupController {
         } else {
             togetherSince = nil
         }
-        model.watch?.push()
+        model.watchIfReady?.push()
     }
 
     @discardableResult

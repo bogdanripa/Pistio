@@ -125,7 +125,7 @@ struct FriendsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
             .sheet(isPresented: $newGroup) { NewGroupSheet() }
-            .sheet(isPresented: $picking) { WayPicker { picking = false; naming = $0 } }
+            .sheet(isPresented: $picking) { GroupWayPicker { picking = false; naming = $0 } }
             .sheet(item: Binding(get: { naming.map(IdentifiedWay.init) }, set: { naming = $0?.way })) { NicknameSheet(way: $0.way) }
             .confirmationDialog(sp.t(en: "Remove \(removing?.name ?? "")?", ro: "Ștergi pe \(removing?.name ?? "")?"),
                                 isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
@@ -324,7 +324,7 @@ private struct NewGroupSheet: View {
     }
 }
 
-private struct WayPicker: View {
+private struct GroupWayPicker: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     var onPick: (MapWay) -> Void

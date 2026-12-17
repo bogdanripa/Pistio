@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import CoreLocation
+import UserNotifications
 import Shared
 
 /// App-wide state. Each service is itself @Observable so views can observe what they read.
@@ -26,20 +27,30 @@ final class AppModel {
     let social = SocialStore()
     let problems = ProblemStore()
     /// Where you ski is picked from where you are.
-    @ObservationIgnored private(set) var autoResort: AutoResort!
+    @ObservationIgnored private var _autoResort: AutoResort?
+    var autoResort: AutoResort { _autoResort! }
     /// "George is nearby".
-    @ObservationIgnored private(set) var nearby: NearbyAnnouncer!
+    @ObservationIgnored private var _nearby: NearbyAnnouncer?
+    var nearby: NearbyAnnouncer { _nearby! }
     /// Ski-day reminders ("Skiing at Campiglio? Start recording"); set up in init (needs `self`).
-    @ObservationIgnored private(set) var presence: PresenceMonitor!
+    @ObservationIgnored private var _presence: PresenceMonitor?
+    var presence: PresenceMonitor { _presence! }
     /// The recording on the Lock Screen and in the Dynamic Island.
-    @ObservationIgnored private(set) var liveActivity: LiveActivityController!
+    @ObservationIgnored private var _liveActivity: LiveActivityController?
+    var liveActivity: LiveActivityController { _liveActivity! }
     /// An invite opened before sign-in; handled once the Google account is known.
     @ObservationIgnored private var pendingInvite: String?
     /// Voice guidance and voice requests; set up in init (needs `self`).
-    @ObservationIgnored private(set) var navigator: Navigator!
-    @ObservationIgnored private(set) var watch: WatchBridge!
+    @ObservationIgnored private var _navigator: Navigator?
+    var navigator: Navigator { _navigator! }
+    @ObservationIgnored private var _watch: WatchBridge?
+    var watch: WatchBridge { _watch! }
+    /// nil while AppModel is still being set up.
+    var watchIfReady: WatchBridge? { _watch }
     /// "Waiting for the group" (observable itself).
-    @ObservationIgnored private(set) var regroup: RegroupController!
+    @ObservationIgnored private var _regroup: RegroupController?
+    var regroup: RegroupController { _regroup! }
+    var regroupIfReady: RegroupController? { _regroup }
 
     /// One model per app: Siri / Shortcuts intents reach it too.
     static let shared = AppModel()
@@ -49,13 +60,13 @@ final class AppModel {
 
     private init() {
         importer = ImportCoordinator(logbook: logbook)
-        autoResort = AutoResort(resorts: resorts)
-        navigator = Navigator(model: self)
-        regroup = RegroupController(model: self)
-        watch = WatchBridge(model: self)
-        presence = PresenceMonitor(model: self)
-        liveActivity = LiveActivityController(model: self)
-        nearby = NearbyAnnouncer { [weak self] text in self?.navigator.announce(text, important: true) }
+        _autoResort = AutoResort(resorts: resorts)
+        _navigator = Navigator(model: self)
+        _regroup = RegroupController(model: self)
+        _watch = WatchBridge(model: self)
+        _presence = PresenceMonitor(model: self)
+        _liveActivity = LiveActivityController(model: self)
+        _nearby = NearbyAnnouncer { [weak self] text in self?.navigator.announce(text, important: true) }
         recorder.onStart = { [weak self] in self?.liveActivity.start() }
         recorder.onStop = { [weak self] in self?.liveActivity.end() }
         recorder.onLocation = { [weak self] point in self?.handle(point) }
@@ -68,6 +79,30 @@ final class AppModel {
     }
 
     @ObservationIgnored private var started = false
+
+    static let privacyURL = URL(string: "https://pistio-coolify.bogdanripa.com/privacy.html")!
+
+    /// "Delete account" (App Store 5.1.1(v)). Pistio has no account server yet, so deleting means:
+    /// revoke Google access, stop everything running, and erase all data on this iPhone
+    /// (logbook, friends, crew, outbox, contributions, settings, caches).
+    func deleteAccount() async {
+        navigator.stop()
+        if recorder.isRecording { recorder.stopRecording() }
+        liveActivity.end()
+        presence.clearNotifications()
+        await account.deleteAccount()
+        let fm = FileManager.default
+        for dir in [FileManager.SearchPathDirectory.applicationSupportDirectory, .cachesDirectory, .documentDirectory] {
+            for url in fm.urls(for: dir, in: .userDomainMask) {
+                for item in (try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? [] {
+                    try? fm.removeItem(at: item)
+                }
+            }
+        }
+        if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
 
     /// Once per launch (the UI and Siri intents both call it).
     func start() async {
@@ -121,7 +156,7 @@ final class AppModel {
         let coord = p?.coordinate ?? way?.geometry.first ?? map.boundingBox?.center ?? Coordinate(latitude: 0, longitude: 0)
         contributions.submit(Contribution.companion.create(
             kind: kind, resortId: map.id, wayId: way?.id, coordinate: coord, value: value,
-            authorId: userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy))
+            authorId: userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy, poiId: nil))
     }
 
     func teach(phrase: String, way: MapWay?, scope: AliasScope, groupId: String?) -> String {

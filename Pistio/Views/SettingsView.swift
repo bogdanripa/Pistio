@@ -4,6 +4,7 @@ import Shared
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmDelete = false
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -60,13 +61,18 @@ struct SettingsView: View {
                          + "or say “Hey Siri, navigate with Pistio”. Try “take me to slope 32”, “repeat”, “how long”, “mute”.")
                 }
                 if let a = model.account.account {
-                    Section("Account") {
+                    Section {
                         LabeledContent("Google", value: a.email ?? a.name ?? "Signed in")
                         Button("Sign out", role: .destructive) {
                             model.navigator.stop()
                             model.account.signOut()
                             dismiss()
                         }
+                        Button("Delete account", role: .destructive) { confirmDelete = true }
+                    } header: {
+                        Text("Account")
+                    } footer: {
+                        Text("Deleting your account signs you out and erases everything Pistio keeps on this iPhone.")
                     }
                 }
                 Section("Pilot") {
@@ -74,7 +80,32 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .alert("Delete your account?", isPresented: $confirmDelete) {
+                Button("Delete", role: .destructive) {
+                    Task { await model.deleteAccount() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This signs you out of Google and erases everything Pistio keeps on this iPhone: your logbook and ski days, "
+                     + "friends, crew, unsent reports and settings. It can't be undone. Data you shared with others is handled "
+                     + "as described in the privacy policy.")
+            }
             .toolbar { Button("Done") { dismiss() } }
         }
+    }
+}
+
+/// Shown after "Delete account" until Pistio is opened again.
+struct AccountDeletedView: View {
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "checkmark.circle").font(.system(size: 56)).foregroundStyle(.secondary)
+            Text("Your account is deleted").font(.title2.bold())
+            Text("Pistio signed you out, removed its access to your Google account and erased its data on this iPhone. "
+                 + "Next time you open Pistio it starts fresh.")
+                .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Link("Privacy policy", destination: AppModel.privacyURL)
+        }
+        .padding(32)
     }
 }

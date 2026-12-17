@@ -56,7 +56,7 @@ final class PresenceMonitor: NSObject {
     private var memory: PresenceMemory {
         get {
             UserDefaults.standard.string(forKey: Self.memoryKey).flatMap { try? PistioJson.shared.decodePresence(s: $0) }
-                ?? PresenceMemory(last: nil, overnight: nil, overnightDay: nil, nudgedDay: nil, quietDay: nil, finishNudgedDay: nil, stillSince: nil)
+                ?? PresenceMemory(last: nil, overnight: nil, overnightDay: nil, nudgedDay: nil, quietDay: nil, finishNudgedDay: nil, stillSince: nil, welcomedResort: nil, welcomedDay: nil)
         }
         set { UserDefaults.standard.set(PistioJson.shared.encodePresence(m: newValue), forKey: Self.memoryKey) }
     }

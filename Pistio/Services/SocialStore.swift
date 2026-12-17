@@ -52,7 +52,7 @@ final class SocialStore {
 
     func newGroup(name: String, meId: String, endOfToday: Bool) {
         let midnight = Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400)
-        save(graph.newGroup(name: name, meId: meId, now: Date().epoch,
+        save(graph.doNewGroup(name: name, meId: meId, now: Date().epoch,
                             expiresAt: endOfToday ? KotlinDouble(value: midnight.epoch) : nil))
     }
 
