@@ -5,6 +5,7 @@ import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.telemetry.LogBuffer
 import app.pistio.core.telemetry.Telemetry
 import app.pistio.core.telemetry.withLiveWaits
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -41,6 +42,7 @@ class TelemetryTest {
         assertEquals(setOf("w1", "w2"), c.liveQueues)
         assertEquals(emptyMap(), Telemetry.parseLiveWaits("<html>404</html>"))
         val q = LiftQueue("w1", "Spinale", 100.0, 340.0, 800.0, Coordinate(46.0, 10.0))
-        assertEquals("""{"area":"m","samples":[{"liftId":"w1","wait":240.0,"measuredAt":340.0}]}""", Telemetry.queuesBody("m", listOf(q)))
+        assertEquals("""{"area":"m","samples":[{"liftId":"w1","wait":240.0,"measuredAt":340.0,"ride":460.0,"slot":0,"dayType":"wd"}]}""",
+            Telemetry.queuesBody("m", listOf(q), emptyMap(), TimeZone.UTC))
     }
 }

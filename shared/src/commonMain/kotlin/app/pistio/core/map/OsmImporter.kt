@@ -2,6 +2,7 @@ package app.pistio.core.map
 
 import app.pistio.core.BoundingBox
 import app.pistio.core.Coordinate
+import app.pistio.core.Geo
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.cos
@@ -139,6 +140,8 @@ object OsmImporter {
                     (draft.type == WayType.LIFT && (w.id in options.twoWayLifts || tags["oneway"] == "no")),
                 bubble = tags["aerialway:bubble"]?.let { it == "yes" },
                 occupancy = tags["aerialway:occupancy"]?.toIntOrNull(),
+                rideTime = if (draft.type == WayType.LIFT) parseDuration(tags["aerialway:duration"])
+                    ?.takeIf { Geo.pathLength(coords) / it in 0.3..12.0 } else null,
             )
             ways[wayId] = way
             val ids = refs.map { g.node(it, osmNodes.getValue(it)) }
@@ -305,6 +308,23 @@ object OsmImporter {
             lvl.trim() == "0" -> ToiletLevel.UNKNOWN // ground floor isn't necessarily the slope side
             else -> ToiletLevel.STAIRS
         }
+    }
+
+    /**
+     * OSM `aerialway:duration` in seconds: minutes ("12", "2.5"), "mm:ss" ("6:10", "6:30 min") or "hh:mm:ss";
+     * null when unreadable.
+     */
+    fun parseDuration(v: String?): Double? {
+        val s = v?.lowercase()?.replace("minutes", "")?.replace("min", "")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (':' in s) {
+            val p = s.split(':').map { it.trim().toDoubleOrNull() ?: return null }
+            return when (p.size) {
+                2 -> p[0] * 60 + p[1]
+                3 -> p[0] * 3600 + p[1] * 60 + p[2]
+                else -> null
+            }?.takeIf { it > 0 }
+        }
+        return s.toDoubleOrNull()?.takeIf { it > 0 }?.let { it * 60 }
     }
 
     private fun wayFromTags(tags: Map<String, String>): MapWay? {

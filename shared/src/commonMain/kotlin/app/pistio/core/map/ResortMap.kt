@@ -34,10 +34,13 @@ enum class PisteDifficulty(val colorName: String) {
 enum class LiftType(val osmValue: String, val displayName: String, val lineSpeed: Double, val boardingTime: Double) {
     // boardingTime: the dead time at the bottom even with no queue report (walk in, a short line, skis on),
     // or for cable cars the average wait for the next departure.
+    // lineSpeed: average over the ride, slowing through the stations. Detachable gondolas measured ~4.3 m/s at
+    // Campiglio (OSM durations agree), chairlifts ~4.0 (EtaCalibrationTest). A lift's own measured or mapped
+    // ride time beats these (Router.rideTime).
     CHAIR_LIFT("chair_lift", "chairlift", 4.0, 180.0),
-    GONDOLA("gondola", "gondola", 5.0, 240.0),
+    GONDOLA("gondola", "gondola", 4.5, 240.0),
     CABLE_CAR("cable_car", "cable car", 5.0, 420.0),
-    MIXED_LIFT("mixed_lift", "chair/gondola", 5.0, 240.0),
+    MIXED_LIFT("mixed_lift", "chair/gondola", 4.5, 240.0),
     DRAG_LIFT("drag_lift", "drag lift", 3.0, 120.0),
     T_BAR("t-bar", "drag lift", 3.0, 120.0),
     J_BAR("j-bar", "drag lift", 3.0, 120.0),
@@ -85,6 +88,8 @@ data class MapWay(
     val occupancy: Int? = null,
     /** How to recognise it on the mountain, from the community ("the one with the blue bubble"). */
     val hint: String? = null,
+    /** Lifts: the ride from bottom to top (s), from OSM `aerialway:duration` when mapped. */
+    val rideTime: Double? = null,
 ) {
     val length: Double get() = Geo.pathLength(geometry)
     val isLift: Boolean get() = type == WayType.LIFT

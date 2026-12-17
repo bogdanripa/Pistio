@@ -34,13 +34,29 @@ data class ItineraryLeg(
     /** Lifts: [wait] is what skiers there are measuring now. */
     val liveWait: Boolean get() = steps.any { it.liveWait }
 
-    /** "~4 min wait · typical · ride 6 min" for a lift line; null for slopes and walks. */
-    fun rideLine(sp: app.pistio.core.i18n.Speech): String? {
+    /** Lifts: where [wait] comes from ([WaitSource.key]). */
+    val waitSource: String get() = steps.firstOrNull { it.waitSource.isNotEmpty() }?.waitSource ?: ""
+    /** Lifts: when the skier reaches the lift (epoch s). */
+    val waitAt: Double get() = steps.firstOrNull { it.waitSource.isNotEmpty() }?.waitAt ?: 0.0
+
+    /**
+     * "~6 min wait · live · ride 6 min", "~8 min wait · usual at 11:00 · ride 6 min" or "~4 min wait · typical ·
+     * ride 6 min" for a lift line; null for slopes and walks. [zone]: the resort's time zone, for the clock.
+     */
+    fun rideLine(sp: app.pistio.core.i18n.Speech): String? = rideLine(sp, kotlinx.datetime.TimeZone.currentSystemDefault())
+
+    fun rideLine(sp: app.pistio.core.i18n.Speech, zone: kotlinx.datetime.TimeZone): String? {
         if (kind != LegKind.RIDE) return null
         val w = kotlin.math.max(1, kotlin.math.round(wait / 60).toInt())
         val ride = kotlin.math.max(1, kotlin.math.round((duration - wait) / 60).toInt())
-        return if (liveWait) sp.t("~$w min wait · live · ride $ride min", "~$w min de așteptat · acum · urcare $ride min")
-        else sp.t("~$w min wait · typical · ride $ride min", "~$w min de așteptat · de obicei · urcare $ride min")
+        return when {
+            liveWait -> sp.t("~$w min wait · live · ride $ride min", "~$w min de așteptat · acum · urcare $ride min")
+            waitSource == WaitSource.USUAL.key -> {
+                val at = LiftWaits.slotClock(waitAt, zone)
+                sp.t("~$w min wait · usual at $at · ride $ride min", "~$w min de așteptat · de obicei la $at · urcare $ride min")
+            }
+            else -> sp.t("~$w min wait · typical · ride $ride min", "~$w min de așteptat · de obicei · urcare $ride min")
+        }
     }
 }
 

@@ -2,7 +2,10 @@ package app.pistio.core.telemetry
 
 import app.pistio.core.Coordinate
 import app.pistio.core.activity.LiftQueue
+import app.pistio.core.routing.LiftWaits
 import app.pistio.core.routing.RoutingConditions
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -98,12 +101,29 @@ object Telemetry {
             "events" to JsonArray(events.map { json.encodeToJsonElement(LogEvent.serializer(), it) }),
         )))
 
-    /** POST /api/queues body: the waits this phone measured. */
-    fun queuesBody(area: String, queues: List<LiftQueue>): String =
+    /** POST /api/queues body: the waits this phone measured, in this device's time zone. */
+    fun queuesBody(area: String, queues: List<LiftQueue>): String = queuesBody(area, queues, emptyMap(), TimeZone.currentSystemDefault())
+
+    /**
+     * POST /api/queues body: the waits this phone measured, each with the ride (s, bottom to top) when known,
+     * the local half hour it was measured in (`slot`, 0–47) and whether that was a weekday or the weekend
+     * (`dayType` "wd"/"we"), so the server can learn each lift's usual wait by time of day.
+     * [rides] (lift id → s) fills in a ride the queue itself doesn't know.
+     */
+    fun queuesBody(area: String, queues: List<LiftQueue>, rides: Map<String, Double>, zone: TimeZone): String =
         json.encodeToString(JsonObject.serializer(), JsonObject(mapOf(
             "area" to JsonPrimitive(area),
             "samples" to JsonArray(queues.map {
-                JsonObject(mapOf("liftId" to JsonPrimitive(it.liftId), "wait" to JsonPrimitive(it.wait), "measuredAt" to JsonPrimitive(it.boardedAt)))
+                val ride = (it.rideEnd - it.boardedAt).takeIf { r -> r > 0 } ?: rides[it.liftId]
+                val (day, slot) = LiftWaits.slot(it.boardedAt, zone)
+                JsonObject(buildMap {
+                    put("liftId", JsonPrimitive(it.liftId))
+                    put("wait", JsonPrimitive(it.wait))
+                    put("measuredAt", JsonPrimitive(it.boardedAt))
+                    if (ride != null) put("ride", JsonPrimitive(ride))
+                    put("slot", JsonPrimitive(slot))
+                    put("dayType", JsonPrimitive(day))
+                })
             }),
         )))
 
@@ -116,6 +136,73 @@ object Telemetry {
             id to wait
         }.toMap()
     }.getOrDefault(emptyMap())
+
+    /** GET /api/queues answer → when each live wait was last measured (epoch s), from `lifts[].latestAt`. */
+    fun parseLiveWaitTimes(body: String): Map<String, Double> = runCatching {
+        json.parseToJsonElement(body).jsonObject["lifts"]!!.jsonArray.mapNotNull { e ->
+            val o = e.jsonObject
+            val id = o["liftId"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            val at = o["latestAt"]?.jsonPrimitive ?: return@mapNotNull null
+            val t = at.doubleOrNull?.let { if (it > 1e11) it / 1000 else it } // ms or s
+                ?: runCatching { Instant.parse(at.content).toEpochMilliseconds() / 1000.0 }.getOrNull()
+                ?: return@mapNotNull null
+            id to t
+        }.toMap()
+    }.getOrDefault(emptyMap())
+
+    /** GET /api/queues answer → the crowd's median ride (s) per lift id, from `rides: {liftId: seconds}`. */
+    fun parseLiftRides(body: String): Map<String, Double> = runCatching {
+        json.parseToJsonElement(body).jsonObject["rides"]!!.jsonObject.mapNotNull { (id, v) ->
+            v.jsonPrimitive.doubleOrNull?.takeIf { it > 0 }?.let { id to it }
+        }.toMap()
+    }.getOrDefault(emptyMap())
+
+    /** GET /api/queues answer → usual wait (s) per lift id per slot key ("we-21"), from `typical`. */
+    fun parseTypical(body: String): Map<String, Map<String, Double>> = runCatching {
+        slotTable(json.parseToJsonElement(body).jsonObject["typical"]!!.jsonObject)
+    }.getOrDefault(emptyMap())
+
+    /** GET /api/queues answer → `today`: how busy today is against usual, and the forecast for the rest of it. */
+    fun parseToday(body: String): TodayQueues = runCatching {
+        val o = json.parseToJsonElement(body).jsonObject["today"]!!.jsonObject
+        TodayQueues(
+            factor = o["factor"]?.jsonPrimitive?.doubleOrNull?.takeIf { it > 0 },
+            samples = o["samples"]?.jsonPrimitive?.intOrNull ?: 0,
+            lifts = (o["lifts"] as? JsonObject)?.mapNotNull { (id, v) -> v.jsonPrimitive.doubleOrNull?.takeIf { it > 0 }?.let { id to it } }?.toMap() ?: emptyMap(),
+            forecast = (o["forecast"] as? JsonObject)?.let { slotTable(it) } ?: emptyMap(),
+        )
+    }.getOrDefault(TodayQueues())
+
+    private fun slotTable(o: JsonObject): Map<String, Map<String, Double>> = o.mapNotNull { (id, v) ->
+        val slots = (v as? JsonObject)?.mapNotNull { (k, w) -> (w as? JsonPrimitive)?.doubleOrNull?.let { k to it } }?.toMap()
+        slots?.takeIf { it.isNotEmpty() }?.let { id to it }
+    }.toMap()
+}
+
+/** Today's adjustment from GET /api/queues `today`: area factor, per-lift factors, forecast per lift per slot. */
+data class TodayQueues(
+    val factor: Double? = null,
+    val samples: Int = 0,
+    val lifts: Map<String, Double> = emptyMap(),
+    val forecast: Map<String, Map<String, Double>> = emptyMap(),
+)
+
+/**
+ * [this] with everything GET /api/queues said: live waits (with when they were measured, older than
+ * [LiftWaits.LIVE_HORIZON] dropped), the crowd's ride times and the usual waits by time of day.
+ */
+fun RoutingConditions.withServerQueues(body: String, now: Double): RoutingConditions {
+    val at = Telemetry.parseLiveWaitTimes(body)
+    val live = Telemetry.parseLiveWaits(body).filterKeys { id -> at[id]?.let { now - it < LiftWaits.LIVE_HORIZON } ?: true }
+    return withLiveWaits(live).copy(
+        liveWaitAt = liveWaitAt + at.filterKeys { it in live },
+        liftRides = liftRides + Telemetry.parseLiftRides(body),
+        typicalWaits = typicalWaits + Telemetry.parseTypical(body),
+    ).let { c ->
+        val today = Telemetry.parseToday(body)
+        c.copy(todayFactor = today.factor ?: c.todayFactor, liftTodayFactors = c.liftTodayFactors + today.lifts,
+            forecastWaits = c.forecastWaits + today.forecast)
+    }
 }
 
 /**

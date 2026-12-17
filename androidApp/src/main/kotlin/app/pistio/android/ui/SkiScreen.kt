@@ -741,6 +741,10 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
                 }
             }
         }
+        // "Busier than usual today (×1.4)", from today's waits against the usual ones.
+        if (way.type == app.pistio.core.map.WayType.LIFT) vm.conditions().busyLine(way.id, sp)?.let {
+            Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        }
         // Top or bottom? Each with how long it takes from here.
         val ends by produceState(emptyList<app.pistio.core.routing.EndOption>(), way.id) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.navigator.endOptions(way) }

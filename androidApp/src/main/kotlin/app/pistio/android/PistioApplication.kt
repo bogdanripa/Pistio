@@ -41,7 +41,7 @@ import app.pistio.core.activity.SkiDay
 import app.pistio.core.routing.PaceBook
 import app.pistio.core.telemetry.Telemetry
 import kotlinx.coroutines.flow.asStateFlow
-import app.pistio.core.telemetry.withLiveWaits
+import app.pistio.core.telemetry.withServerQueues
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -117,10 +117,10 @@ class AppContainer(app: Application) {
     fun conditions(): RoutingConditions =
         RoutingConditions(Time.now(), liftsCloseAt = settings.current.liftsCloseToday())
             .applying(contributions.forResort(mapState.value?.first?.id))
-            .withLiveWaits(liveWaits.value?.takeIf { it.first == mapState.value?.first?.id && Time.now() - it.third < 15 * 60 }?.second ?: emptyMap())
+            .let { c -> liveWaits.value?.takeIf { it.first == mapState.value?.first?.id && Time.now() - it.third < 6 * 3600 }?.let { c.withServerQueues(it.second, Time.now()) } ?: c }
 
     /** Live lift waits from everyone at this ski area (area id, lift id → seconds, fetched at). */
-    val liveWaits = MutableStateFlow<Triple<String, Map<String, Double>, Double>?>(null)
+    val liveWaits = MutableStateFlow<Triple<String, String, Double>?>(null)
 
     private val pacePrefs = app.getSharedPreferences("pace", android.content.Context.MODE_PRIVATE)
     private val _pace = MutableStateFlow(PaceBook.decode(pacePrefs.getString("book", null)))
@@ -302,7 +302,7 @@ class AppContainer(app: Application) {
                     val body = server.liveQueues(id)
                     if (body != null) {
                         val waits = Telemetry.parseLiveWaits(body)
-                        liveWaits.value = Triple(id, waits, Time.now())
+                        liveWaits.value = Triple(id, body, Time.now())
                         Diag.log("queues", "live_fetched", mapOf("lifts" to waits.size, "waits" to waits.entries.joinToString { "${it.key}:${it.value.toInt()}" }))
                     } else Diag.log("queues", "live_unavailable", level = "warn")
                 }

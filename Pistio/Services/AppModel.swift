@@ -54,7 +54,7 @@ final class AppModel {
     }
 
     /// Live lift waits from everyone at this ski area: area id, lift id → seconds, when fetched.
-    @ObservationIgnored private var liveWaits: (area: String, waits: [String: KotlinDouble], at: Date)?
+    @ObservationIgnored private var liveWaits: (area: String, body: String, at: Date)?
     let resorts = ResortStore()
     let contributions = ContributionStore()
     /// The friends server: invites, friendships and live locations.
@@ -358,8 +358,9 @@ final class AppModel {
         let c = PistioCore.shared.conditions(now: Date().epoch,
                                      liftsCloseAt: settings.liftsCloseToday.map { KotlinDouble(value: $0.epoch) },
                                      contributions: contributions.items(for: resorts.current?.id))
-        guard let live = liveWaits, live.area == resorts.current?.id, Date().timeIntervalSince(live.at) < 15 * 60 else { return c }
-        return c.withLiveWaits(waits: live.waits)
+        // Live waits fade by themselves; usual waits, today's factor and ride times stay good for hours.
+        guard let live = liveWaits, live.area == resorts.current?.id, Date().timeIntervalSince(live.at) < 6 * 3600 else { return c }
+        return c.withServerQueues(body: live.body, now: Date().epoch)
     }
 
     /// The resort map with verified community corrections applied (rebuilt when either changes).
@@ -397,7 +398,7 @@ final class AppModel {
                 if let id = map?.id, server.hasSession {
                     if let body = await server.liveQueues(area: id) {
                         let waits = Telemetry.shared.parseLiveWaits(body: body)
-                        liveWaits = (id, waits, Date())
+                        liveWaits = (id, body, Date())
                         Diag.log("queues", "live_fetched", ["lifts": waits.count,
                             "waits": waits.map { "\($0.key):\(Int($0.value.doubleValue))" }.joined(separator: ", ")])
                     } else { Diag.log("queues", "live_unavailable", level: "warn") }

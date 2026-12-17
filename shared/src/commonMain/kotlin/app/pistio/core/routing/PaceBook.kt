@@ -42,8 +42,14 @@ data class PaceBook(
     val liftWaits: Map<String, List<Double>> = emptyMap(),
     /** Days already learned from, so a day is never counted twice. */
     val learnedDays: List<String> = emptyList(),
+    /** Your recent rides bottom to top (s) per lift way id, newest last: each lift's own speed. */
+    val liftRides: Map<String, List<Double>> = emptyMap(),
 ) {
-    val isEmpty: Boolean get() = slopes.isEmpty() && walk.runs == 0 && liftWaits.isEmpty()
+    /** For the apps (Swift sees no default arguments): a book without lift rides. */
+    constructor(slopes: Map<String, PaceStat>, walk: PaceStat, liftWaits: Map<String, List<Double>>, learnedDays: List<String>) :
+        this(slopes, walk, liftWaits, learnedDays, emptyMap())
+
+    val isEmpty: Boolean get() = slopes.isEmpty() && walk.runs == 0 && liftWaits.isEmpty() && liftRides.isEmpty()
 
     /** [base] with this skier's own pace on every colour, on the flat and at the lifts. */
     fun apply(base: SkierProfile): SkierProfile = base.copy(
@@ -55,6 +61,7 @@ data class PaceBook(
             val w = waits.size / (waits.size + LIFT_HALF_WEIGHT)
             osm to t.boardingTime * (1 - w) + median(waits) * w
         }.toMap(),
+        liftRide = liftRides.filterValues { it.isNotEmpty() }.mapValues { (_, r) -> median(r) },
     )
 
     /** Learns from one recorded day placed on [map]. A day learned before is ignored. */
@@ -86,7 +93,18 @@ data class PaceBook(
         waits.groupBy({ it.first.osmValue }, { it.second + LiftWaits.LOADING }).forEach { (osm, samples) ->
             newWaits[osm] = ((newWaits[osm] ?: emptyList()) + samples).takeLast(MAX_WAITS_KEPT)
         }
-        return copy(slopes = newSlopes, walk = newWalk, liftWaits = newWaits)
+        val newRides = liftRides.toMutableMap()
+        for (l in legs) {
+            val way = l.way ?: continue
+            val t = way.liftType ?: continue
+            if (l.kind != ActivityKind.LIFT || way.geometry.size < 2) continue
+            // Whole rides only: boarded at the bottom, off at the top, at a plausible speed for the lift type.
+            if (l.from.distanceTo(way.geometry.first()) > RIDE_END_RADIUS || l.to.distanceTo(way.geometry.last()) > RIDE_END_RADIUS) continue
+            val nominal = way.length / t.lineSpeed
+            if (l.duration !in nominal / 3..nominal * 3) continue
+            newRides[way.id] = ((newRides[way.id] ?: emptyList()) + l.duration).takeLast(MAX_RIDES_KEPT)
+        }
+        return copy(slopes = newSlopes, walk = newWalk, liftWaits = newWaits, liftRides = newRides)
     }
 
     /** "1.15× on reds (from 12 runs)", one line per colour with enough runs; the flat and lifts after. */
@@ -117,9 +135,12 @@ data class PaceBook(
         const val LIFT_HALF_WEIGHT = 3.0
         /** Old days count as at most this much, so recent days keep moving the average (s). */
         const val MEMORY = 3600.0
-        const val DEFAULT_WALK_SPEED = 1.5
+        const val DEFAULT_WALK_SPEED = Router.CONNECTOR_SPEED
         const val MIN_RUNS_SHOWN = 3
         const val MAX_WAITS_KEPT = 15
+        const val MAX_RIDES_KEPT = 10
+        /** A ride counts as whole when it starts and ends this close to the lift's ends (m). */
+        const val RIDE_END_RADIUS = 150.0
         const val MAX_DAYS_KEPT = 60
         private val json = Json { ignoreUnknownKeys = true }
 

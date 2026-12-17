@@ -27,6 +27,8 @@ data class SkierProfile(
     val walkPace: Double = 1.0,
     /** This skier's typical dead time at the bottom of each lift type (s), by [LiftType.osmValue]. */
     val liftDeadTime: Map<String, Double> = emptyMap(),
+    /** This skier's own measured ride, bottom to top (s), per lift way id ([PaceBook.liftRides]). */
+    val liftRide: Map<String, Double> = emptyMap(),
 ) {
     fun accepts(d: PisteDifficulty?): Boolean =
         if (d == null) allowUnknownDifficulty else d <= maxDifficulty && d != PisteDifficulty.FREERIDE && d !in avoid
@@ -51,9 +53,12 @@ data class SkierProfile(
     }
 
     companion object {
+        // Speeds along the mapped slope line, turns and short stops included. ADVANCED was calibrated on recorded
+        // days at Madonna di Campiglio (EtaCalibrationTest): blues and reds ~7.5–7.8 m/s, blacks ~6.2, moved halfway
+        // from the old 9.0; INTERMEDIATE moved by half as much, as nobody has measured it yet.
         val BEGINNER = SkierProfile(PisteDifficulty.EASY, 3.5, allowUnknownDifficulty = false)
-        val INTERMEDIATE = SkierProfile(PisteDifficulty.INTERMEDIATE, 6.0)
-        val ADVANCED = SkierProfile(PisteDifficulty.EXPERT, 9.0)
+        val INTERMEDIATE = SkierProfile(PisteDifficulty.INTERMEDIATE, 5.5)
+        val ADVANCED = SkierProfile(PisteDifficulty.EXPERT, 7.8)
         const val PREFER_AVOID_FACTOR = 4.0
     }
 }
@@ -61,6 +66,8 @@ data class SkierProfile(
 /** Live conditions that affect routing. Times are epoch seconds. */
 data class RoutingConditions(
     val now: Double,
+    /** When the skier sets off: lift waits are looked up for the time each lift is reached. */
+    val departAt: Double = now,
     /** Lifts stop boarding at this time (null: no limit). */
     val liftsCloseAt: Double? = null,
     /** Reported or measured queue (s) per lift way id: replaces the default dead time when longer. */
@@ -69,7 +76,37 @@ data class RoutingConditions(
     val liveQueues: Set<String> = emptySet(),
     /** Closed by official status or verified reports, on top of [app.pistio.core.map.MapWay.status]. */
     val closedWays: Set<String> = emptySet(),
-)
+    /** When each live wait in [queueDelay] was measured (lift way id → epoch s); unknown means just now. */
+    val liveWaitAt: Map<String, Double> = emptyMap(),
+    /** The usual wait (s) per lift way id per [LiftWaits.slotKey] ("we-21"), from what skiers measured before. */
+    val typicalWaits: Map<String, Map<String, Double>> = emptyMap(),
+    /** The crowd's median ride, bottom to top (s), per lift way id. */
+    val liftRides: Map<String, Double> = emptyMap(),
+    /** Time zone for [typicalWaits] slots (the resort's); null: this device's. */
+    val timeZone: String? = null,
+    /** How busy the area is today against usual (1.4: waits 40% longer), from today's live samples. */
+    val todayFactor: Double? = null,
+    /** The same per lift, where that lift has its own samples today. */
+    val liftTodayFactors: Map<String, Double> = emptyMap(),
+    /** Today's remaining half hours: the usual wait × today's factor, per lift id per slot key; beats [typicalWaits]. */
+    val forecastWaits: Map<String, Map<String, Double>> = emptyMap(),
+) {
+    /** How much busier than usual [liftId] is today (its own factor, else the area's); null when nobody knows. */
+    fun todayFactorFor(liftId: String): Double? = liftTodayFactors[liftId] ?: todayFactor
+
+    /** "Busier than usual today (×1.4)" / "Quieter than usual today (×0.7)"; null within 15% of usual. */
+    fun busyLine(liftId: String, sp: app.pistio.core.i18n.Speech): String? {
+        val f = todayFactorFor(liftId) ?: return null
+        if (kotlin.math.abs(f - 1) < 0.15) return null
+        val r = kotlin.math.round(f * 10).toInt()
+        val x = "×${r / 10}.${r % 10}"
+        return if (f > 1) sp.t("Busier than usual today ($x)", "Mai aglomerat ca de obicei azi ($x)")
+        else sp.t("Quieter than usual today ($x)", "Mai liniștit ca de obicei azi ($x)")
+    }
+
+    val zone: kotlinx.datetime.TimeZone
+        get() = timeZone?.let { runCatching { kotlinx.datetime.TimeZone.of(it) }.getOrNull() } ?: kotlinx.datetime.TimeZone.currentSystemDefault()
+}
 
 /** One instruction: "Ski Red 53 — 1.2 km, ~4 min". */
 @Serializable
@@ -90,6 +127,10 @@ data class RouteStep(
     val wait: Double = 0.0,
     /** Lifts: [wait] comes from skiers waiting there now, not a typical figure. */
     val liveWait: Boolean = false,
+    /** Lifts: where [wait] comes from, a [WaitSource.key] ("live", "usual", "personal", "default"). */
+    val waitSource: String = "",
+    /** Lifts: when the skier gets there (epoch s); a "usual" wait is the one for this half hour. */
+    val waitAt: Double = 0.0,
 ) {
     val instruction: String
         get() = when (type) {
@@ -140,10 +181,15 @@ class Router(val map: ResortMap) {
         const val VILLAGE_WALK_SPEED = 1.1
         /** through streets rather than in a straight line. */
         const val STREET_DETOUR = 1.3
+        /**
+         * Walking / skating on connectors (m/s). Mapped connectors are mostly short gaps skied or skated through:
+         * measured ~1.8 m/s on recorded days, so up from 1.5 halfway.
+         */
+        const val CONNECTOR_SPEED = 1.7
     }
 
     /** Walking / skating speed on connectors (m/s). */
-    var connectorSpeed = 1.5
+    var connectorSpeed = CONNECTOR_SPEED
     private val outgoing: Array<MutableList<Int>> = Array(map.nodes.size) { mutableListOf() }
 
     init {
@@ -161,15 +207,33 @@ class Router(val map: ResortMap) {
             WayType.PISTE -> if (!profile.accepts(way.difficulty)) null else e.length / profile.speedOn(way.difficulty) * (if (weighted) profile.weight(way.difficulty) else 1.0)
             WayType.LIFT -> {
                 val t = way.liftType ?: return null
-                var cost = e.length / t.lineSpeed
+                var cost = rideTime(way, t, e, profile, conditions)
                 if (e.boardsLift) {
                     conditions.liftsCloseAt?.let { if (conditions.now + elapsed > it) return null }
-                    cost += LiftWaits.deadTime(way, t, profile, conditions) + LiftWaits.UNLOAD
+                    cost += LiftWaits.estimate(way, t, profile, conditions, elapsed).seconds + LiftWaits.UNLOAD
                 }
                 cost
             }
             WayType.CONNECTOR -> e.length / (connectorSpeed * profile.walkPace)
         }
+    }
+
+    private val wayLength = HashMap<String, Double>()
+
+    /**
+     * Riding edge [e] of lift [way]: its share of the whole ride, which is the crowd's median ride, else yours,
+     * else the map's `aerialway:duration`, else length / the type's line speed. A ride far off the line speed
+     * (a mis-tagged duration, a stop mid-ride) is not trusted.
+     */
+    private fun rideTime(way: app.pistio.core.map.MapWay, t: app.pistio.core.map.LiftType, e: MapEdge,
+                         profile: SkierProfile, conditions: RoutingConditions): Double {
+        val known = conditions.liftRides[way.id] ?: profile.liftRide[way.id] ?: way.rideTime
+            ?: return e.length / t.lineSpeed
+        val total = wayLength.getOrPut(way.id) { way.length }
+        if (total <= 0) return e.length / t.lineSpeed
+        val nominal = total / t.lineSpeed
+        if (known < nominal / 3 || known > nominal * 3) return e.length / t.lineSpeed
+        return known * e.length / total
     }
 
     /** Tree from a GPS position; the skier is snapped onto the nearby network. */
@@ -288,10 +352,12 @@ class Router(val map: ResortMap) {
                     endCoordinate = map.nodes[e.to], endIndex = geometry.size - 1, endNode = e.to)
             } else {
                 val board = e.boardsLift && way.liftType != null
+                val w = if (board) LiftWaits.estimate(way, way.liftType!!, profile, conditions, elapsed - dt) else null
                 steps += RouteStep(e.wayId, way.displayName, way.type, e.length, dt, map.nodes[e.to],
                     startIndex = geometry.size - 2, endIndex = geometry.size - 1, startNode = e.from, endNode = e.to,
-                    wait = if (board) LiftWaits.deadTime(way, way.liftType!!, profile, conditions) else 0.0,
-                    liveWait = board && way.id in conditions.liveQueues && way.id in conditions.queueDelay)
+                    wait = w?.seconds ?: 0.0,
+                    liveWait = w?.source == WaitSource.LIVE,
+                    waitSource = w?.source?.key ?: "", waitAt = w?.at ?: 0.0)
             }
         }
         return Route(steps, elapsed, distance, geometry, to)

@@ -147,6 +147,10 @@ struct EndChoice: View {
     var body: some View {
         let sp = model.speech
         VStack(alignment: .leading, spacing: 6) {
+            // "Busier than usual today (×1.4)", from today's waits against the usual ones.
+            if way.isLift, let busy = model.conditions.busyLine(liftId: way.id, sp: sp) {
+                Label(busy, systemImage: "person.3.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
+            }
             Text(sp.t(en: "TAKE ME TO…", ro: "DU-MĂ LA…")).font(.caption.weight(.bold)).tracking(1.2).foregroundStyle(Color.brandBlue)
             HStack(spacing: 8) {
                 ForEach([WayEnd.top, WayEnd.bottom], id: \.self) { end in

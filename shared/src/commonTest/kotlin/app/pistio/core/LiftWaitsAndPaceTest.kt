@@ -47,7 +47,14 @@ class LiftWaitsAndPaceTest {
         val busy = RoutingConditions(now, queueDelay = mapOf(ursul.id to 540.0), liveQueues = setOf(ursul.id))
         val live = assertNotNull(router.route(SampleResort.top, bottom, SkierProfile.BEGINNER, busy))
         val r2 = Itinerary.legs(live, map.ways).first { it.liftType != null }
-        assertTrue(r2.rideLine(Speech.EN)!!.startsWith("~10 min wait · live"), r2.rideLine(Speech.EN))
+        // The live 9-min queue (+1 min getting on) counts in full only right away: by the time this skier gets
+        // down to the lift it has partly faded toward the usual wait.
+        val w = 1 - (r2.waitAt - now) / LiftWaits.LIVE_HORIZON
+        assertEquals(600.0 * w + ursul.liftType!!.boardingTime * (1 - w), r2.wait, 1e-6)
+        assertTrue(r2.rideLine(Speech.EN)!!.contains("min wait · live"), r2.rideLine(Speech.EN))
+        // Standing at the bottom: the live wait as it is.
+        val atOnce = assertNotNull(router.route(ursul.geometry.first(), map.nearestNode(ursul.geometry.last())!!, SkierProfile.BEGINNER, busy))
+        assertTrue(Itinerary.legs(atOnce, map.ways).first { it.liftType != null }.rideLine(Speech.EN)!!.startsWith("~10 min wait · live"))
     }
 
     private val red = map.ways.values.first { it.type == WayType.PISTE && it.difficulty == PisteDifficulty.INTERMEDIATE }
