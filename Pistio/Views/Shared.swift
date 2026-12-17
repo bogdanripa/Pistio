@@ -365,20 +365,128 @@ struct StatsGrid: View {
     }
 }
 
-/// Ordered slope/lift instructions.
+/// The itinerary as people read it: ride, ski down, ride, ski down. Lifts, slopes and walks look different;
+/// with `focus` the lines can be tapped to show that part on the map.
 struct RouteStepsView: View {
+    @Environment(AppModel.self) private var model
     let route: Route
+    var focus: Binding<Int?>? = nil
+
     var body: some View {
-        ForEach(Array(route.steps.enumerated()), id: \.offset) { i, step in
-            HStack(alignment: .top, spacing: 12) {
-                Text("\(i + 1)").font(.caption.bold()).frame(width: 22, height: 22)
-                    .background(Circle().fill(.quaternary))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(step.instruction).font(.body)
-                    Text("\(Format.distance(step.distance)) · \(Format.duration(step.duration))")
+        let legs = Itinerary.shared.legs(route: route, ways: model.map?.ways ?? [:])
+        ForEach(Array(legs.enumerated()), id: \.offset) { i, leg in
+            let selected = focus?.wrappedValue == i
+            if let focus {
+                Button { withAnimation { focus.wrappedValue = selected ? nil : i } } label: { LegRow(leg: leg, selected: selected) }
+                    .buttonStyle(.plain)
+                    .listRowBackground(selected ? Color.brandBlue.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground))
+                    .accessibilityHint(selected ? "Shows the whole route" : "Shows this part on the map")
+            } else {
+                LegRow(leg: leg, selected: false)
+            }
+        }
+    }
+}
+
+struct LegRow: View {
+    let leg: ItineraryLeg
+    let selected: Bool
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            LegIcon(leg: leg)
+            VStack(alignment: .leading, spacing: 2) {
+                if leg.kind == .walk {
+                    Text("\(leg.title) \(Format.distance(leg.distance))").font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    Text(leg.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandNavy)
+                    if let sub = leg.subtitle { Text(sub).font(.subheadline).foregroundStyle(Color.brandNavy.opacity(0.8)) }
+                    Text(leg.kind == .ride ? "Ride · \(Format.duration(leg.duration))"
+                         : "\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            Spacer(minLength: 0)
+            if selected { Image(systemName: "scope").foregroundStyle(Color.brandBlue) }
         }
+        .padding(.vertical, leg.kind == .walk ? 0 : 3)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Lifts: dark tile with the lift's symbol. Slopes: a disc in the slope's colour. Walks: small and grey.
+struct LegIcon: View {
+    let leg: ItineraryLeg
+    var body: some View {
+        switch leg.kind {
+        case .ride:
+            Image(systemName: Self.liftSymbol(leg.liftType)).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color(argb: PisteMapStyle.shared.LIFT)))
+        case .ski:
+            Image(systemName: "figure.skiing.downhill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(Color(argb: PisteMapStyle.shared.pisteColor(d: leg.difficulty))))
+                .overlay(Circle().stroke(.white, lineWidth: 1.5))
+        default:
+            Image(systemName: "figure.walk").font(.system(size: 13)).foregroundStyle(.secondary).frame(width: 32, height: 22)
+        }
+    }
+
+    static func liftSymbol(_ t: LiftType?) -> String {
+        switch t {
+        case .chairLift: return "chair.fill"
+        case .dragLift, .tBar, .jBar, .platter, .ropeTow, .magicCarpet: return "arrow.up.forward"
+        default: return "cablecar.fill"
+        }
+    }
+}
+
+/// The route on the map: lifts as a dark cable with white dashes, slopes in their colours, walks dotted,
+/// all on a teal band so the way stands out from the piste map. A focused leg stays bright, the rest dims.
+struct RouteOverlay: MapContent {
+    let route: Route
+    let ways: [String: MapWay]
+    let focus: Int?
+
+    var body: some MapContent {
+        let legs = Itinerary.shared.legs(route: route, ways: ways)
+        let segs = Array(Itinerary.shared.segments(route: route, ways: ways, legs: legs).enumerated())
+        ForEach(segs, id: \.offset) { _, seg in
+            RouteSegmentLine(seg: seg, dim: focus != nil && focus != Int(seg.leg))
+        }
+        ForEach(segs.filter { $0.element.kind == .ride }, id: \.offset) { _, seg in
+            let dim = focus != nil && focus != Int(seg.leg)
+            if let a = seg.points.first { Annotation("", coordinate: a.cl) { LiftStation().opacity(dim ? 0.4 : 1) } }
+            if let b = seg.points.last { Annotation("", coordinate: b.cl) { LiftStation().opacity(dim ? 0.4 : 1) } }
+        }
+    }
+}
+
+struct RouteSegmentLine: MapContent {
+    let seg: RouteSegment
+    let dim: Bool
+    var body: some MapContent {
+        let line = seg.points.map(\.cl)
+        let o = dim ? 0.35 : 1.0
+        let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
+        MapPolyline(coordinates: line).stroke(Color.brandTeal.opacity(dim ? 0.2 : 0.9), style: round(seg.kind == .walk ? 9 : 15))
+        switch seg.kind {
+        case .ride:
+            MapPolyline(coordinates: line).stroke(Color(argb: PisteMapStyle.shared.LIFT).opacity(o), lineWidth: 5)
+            MapPolyline(coordinates: line).stroke(.white.opacity(o), style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
+        case .ski:
+            MapPolyline(coordinates: line).stroke(.white.opacity(o), style: round(10))
+            MapPolyline(coordinates: line).stroke(Color(argb: PisteMapStyle.shared.pisteColor(d: seg.difficulty)).opacity(o), style: round(6))
+        default:
+            MapPolyline(coordinates: line).stroke(Color.gray.opacity(o), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 7]))
+        }
+    }
+}
+
+struct LiftStation: View {
+    var body: some View {
+        Circle().fill(.white).frame(width: 10, height: 10)
+            .overlay(Circle().stroke(Color(argb: PisteMapStyle.shared.LIFT), lineWidth: 3))
     }
 }

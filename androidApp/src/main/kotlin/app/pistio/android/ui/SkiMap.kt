@@ -28,7 +28,7 @@ import org.osmdroid.views.overlay.Overlay
 
 /** Something to draw on top of the resort: a route, a track, a person, a report. */
 sealed interface MapItem {
-    data class Line(val points: List<Coordinate>, val color: Color, val width: Float = 8f) : MapItem
+    data class Line(val points: List<Coordinate>, val color: Color, val width: Float = 8f, val dash: FloatArray? = null, val round: Boolean = true) : MapItem
     data class Dot(val at: Coordinate, val color: Color, val title: String, val radius: Double = 6.0) : MapItem
     data class Pin(val at: Coordinate, val title: String) : MapItem
     /** A numbered Toilets / Food result, matching its row in the list. */
@@ -99,7 +99,9 @@ private fun addItem(view: MapView, item: MapItem) {
             setPoints(item.points.map { it.geo() })
             outlinePaint.color = item.color.toArgb()
             outlinePaint.strokeWidth = item.width
-            outlinePaint.strokeCap = Paint.Cap.ROUND
+            outlinePaint.strokeCap = if (item.round) Paint.Cap.ROUND else Paint.Cap.BUTT
+            outlinePaint.strokeJoin = Paint.Join.ROUND
+            item.dash?.let { outlinePaint.pathEffect = android.graphics.DashPathEffect(it, 0f) }
         }
         is MapItem.Dot -> Polygon(view).apply {
             points = Polygon.pointsAsCircle(item.at.geo(), item.radius * 4)

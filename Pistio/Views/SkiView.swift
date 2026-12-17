@@ -42,6 +42,25 @@ struct SkiView: View {
             // After the slope/place sheet has gone.
             if waiting { Task { try? await Task.sleep(for: .milliseconds(650)); if model.navigator.awaitingStart { showRoute = true } } }
         }
+        // A tapped itinerary line: show that part above the sheet; tapped again, the whole way.
+        .onChange(of: model.navigator.focusedLeg) { _, leg in
+            guard let route = model.navigator.route else { return }
+            var points = route.geometry
+            if let leg, let map = model.map {
+                let legs = Itinerary.shared.legs(route: route, ways: map.ways)
+                if leg < legs.count {
+                    let l = legs[leg]
+                    points = Array(route.geometry[Int(l.startIndex)...min(Int(l.endIndex), route.geometry.count - 1)])
+                }
+            }
+            guard let box = BoundingBox.companion.enclosing(coords: points) else { return }
+            var r = box.region
+            // The sheet covers the lower half: keep the leg in the upper half.
+            r.span.latitudeDelta = max(r.span.latitudeDelta * 2.2, 0.004)
+            r.span.longitudeDelta = max(r.span.longitudeDelta * 1.2, 0.004)
+            r.center.latitude -= r.span.latitudeDelta * 0.25
+            withAnimation { camera = .region(r) }
+        }
         .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color(uiColor: .systemBackground)) }
         .sheet(item: Binding(get: { model.navigator.nearbyPanel }, set: { model.navigator.nearbyPanel = $0 })) { panel in
             NearbySheet(panel: panel).presentationDetents([.fraction(0.42), .large])
@@ -193,8 +212,7 @@ struct SkiView: View {
 
     @MapContentBuilder private var mapExtras: some MapContent {
             if let route = model.navigator.route {
-                MapPolyline(coordinates: route.geometry.map(\.cl))
-                    .stroke(Color.brandTeal, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                RouteOverlay(route: route, ways: model.map?.ways ?? [:], focus: model.navigator.focusedLeg)
             }
             if let g = model.regroup.summary {
                 ForEach(g.members, id: \.id) { m in
@@ -261,7 +279,10 @@ struct SkiView: View {
                             .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                         }
                     }
-                    Section("Steps") { RouteStepsView(route: route) }
+                    Section("Steps") {
+                        @Bindable var nav = model.navigator
+                        RouteStepsView(route: route, focus: $nav.focusedLeg)
+                    }
                 }
             }
             .navigationTitle(model.navigator.title ?? "Route")

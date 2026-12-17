@@ -156,6 +156,7 @@ fun SkiScreen(vm: AppViewModel) {
     var showSearch by remember { mutableStateOf(false) }
     var showRoute by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf<BoundingBox?>(null) }
+    var focusedLeg by remember { mutableStateOf<Int?>(null) }
     var problemPoi by remember { mutableStateOf<PointOfInterest?>(null) }
     var reporting by remember { mutableStateOf(false) }
     val selectedPoiState by vm.selectedPoi.collectAsStateWithLifecycle()
@@ -184,7 +185,7 @@ fun SkiScreen(vm: AppViewModel) {
     val items = buildList {
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
         selectedWay?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
-        route?.let { add(MapItem.Line(it.route.geometry, Brand.Teal.copy(alpha = 0.9f), 14f)) }
+        route?.let { r -> addAll(routeItems(r.route, map?.ways.orEmpty(), focusedLeg)) }
         nearbyPanel?.options?.forEachIndexed { i, o -> add(MapItem.Numbered(o.poi.coordinate, i + 1, o.poi.name ?: o.poi.displayName)) }
         val g = group
         if (g != null) {
@@ -291,9 +292,10 @@ fun SkiScreen(vm: AppViewModel) {
     }
     // A route picked on screen opens as an itinerary first (time, distance, steps, Go).
     LaunchedEffect(route?.awaitingStart) { if (route?.awaitingStart == true) showRoute = true }
+    LaunchedEffect(route?.route) { focusedLeg = null }
     if (showRoute) route?.let { r ->
         ModalBottomSheet(onDismissRequest = { showRoute = false }) {
-            Column(Modifier.padding(16.dp).navigationBarsPadding()) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp).navigationBarsPadding()) {
                 Text(r.title, style = MaterialTheme.typography.titleLarge)
                 // The itinerary at a glance: how long, how far, and what it respects.
                 Text("${Format.duration(r.route.duration)} · ${Format.distance(r.route.distance)}",
@@ -309,7 +311,16 @@ fun SkiScreen(vm: AppViewModel) {
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text("Go") }
                 r.previewArea?.let { Text("Directions start once you're at $it.", style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
-                RouteSteps(r.route)
+                RouteSteps(r.route, map?.ways.orEmpty(), focusedLeg) { leg ->
+                    focusedLeg = leg
+                    // That part of the way above the sheet; tapped again, the whole way.
+                    val pts = leg?.let { i -> app.pistio.core.routing.Itinerary.legs(r.route, map?.ways.orEmpty()).getOrNull(i) }
+                        ?.let { l -> r.route.geometry.subList(l.startIndex, minOf(l.endIndex + 1, r.route.geometry.size)) } ?: r.route.geometry
+                    BoundingBox.enclosing(pts)?.let { b ->
+                        val dLat = maxOf(b.maxLatitude - b.minLatitude, 0.003)
+                        focus = BoundingBox(b.minLatitude - dLat * 1.4, b.minLongitude - 0.001, b.maxLatitude + dLat * 0.2, b.maxLongitude + 0.001)
+                    }
+                }
             }
         }
     }
@@ -700,4 +711,34 @@ private fun ReminderSettings(vm: AppViewModel, sp: Speech) {
         }) { Text(sp.t("Continue", "Continuă")) } },
         dismissButton = { TextButton(onClick = { explain = false }) { Text(sp.t("Not now", "Nu acum")) } },
     )
+}
+
+/**
+ * The route on the map: lifts as a dark cable with white dashes and station dots, slopes in their colours with
+ * a white edge, walks dotted grey, all on a teal band so the way stands out. A focused leg stays bright.
+ */
+private fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, app.pistio.core.map.MapWay>, focus: Int?): List<MapItem> {
+    val style = app.pistio.core.map.PisteMapStyle
+    val out = mutableListOf<MapItem>()
+    val segs = app.pistio.core.routing.Itinerary.segments(route, ways)
+    for (s in segs) {
+        val a = if (focus != null && focus != s.leg) 0.35f else 1f
+        out += MapItem.Line(s.points, Brand.Teal.copy(alpha = 0.85f * a), if (s.kind == app.pistio.core.routing.LegKind.WALK) 26f else 46f)
+        when (s.kind) {
+            app.pistio.core.routing.LegKind.RIDE -> {
+                out += MapItem.Line(s.points, Color(style.LIFT.toInt()).copy(alpha = a), 16f)
+                out += MapItem.Line(s.points, Color.White.copy(alpha = a), 6f, dash = floatArrayOf(28f, 24f), round = false)
+            }
+            app.pistio.core.routing.LegKind.SKI -> {
+                out += MapItem.Line(s.points, Color.White.copy(alpha = a), 30f)
+                out += MapItem.Line(s.points, Color(style.pisteColor(s.difficulty).toInt()).copy(alpha = a), 20f)
+            }
+            else -> out += MapItem.Line(s.points, Color(0xFF6B7280).copy(alpha = a), 12f, dash = floatArrayOf(4f, 26f))
+        }
+    }
+    for (s in segs) if (s.kind == app.pistio.core.routing.LegKind.RIDE) {
+        val a = if (focus != null && focus != s.leg) 0.35f else 1f
+        listOfNotNull(s.points.firstOrNull(), s.points.lastOrNull()).forEach { out += MapItem.Dot(it, Color(style.LIFT.toInt()).copy(alpha = a), "", 6.0) }
+    }
+    return out
 }

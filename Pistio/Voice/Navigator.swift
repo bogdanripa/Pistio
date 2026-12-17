@@ -143,6 +143,9 @@ final class Navigator {
     }
 
     /// The itinerary, not yet followed: no progress, no voice until [start].
+    /// The itinerary line tapped in the list: highlighted on the map, the rest dimmed.
+    var focusedLeg: Int?
+
     private func showOverview(_ r: Route, title: String) {
         stop()
         route = r; self.title = title; state = .onRoute
@@ -159,6 +162,7 @@ final class Navigator {
 
     func follow(_ r: Route?, title: String, announce: Bool = true) {
         guard let r else { stop(); return }
+        if r != route { focusedLeg = nil }
         awaitingStart = false
         route = r
         self.title = title
@@ -173,7 +177,7 @@ final class Navigator {
     }
 
     func stop() {
-        route = nil; title = nil; progress = nil; guide = nil
+        route = nil; title = nil; progress = nil; guide = nil; focusedLeg = nil
         pending = nil; previewArea = nil; awaitingStart = false
         next = nil; distanceToNext = nil
         speaker.stop()
