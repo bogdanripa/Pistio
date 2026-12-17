@@ -16,6 +16,7 @@ import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
 import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox } from './overpass.js';
 import { createApkResolver } from './apk.js';
 import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
+import { TELEMETRY_SCHEMA, cleanSamples, liveWaits, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
   '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com,' +
@@ -244,6 +245,8 @@ export function createApp({
   pool, verify = verifyAny, apple = { refreshToken: appleRefreshToken, revoke: appleRevoke }, overpass = createOverpass({ pool }),
   shakes = createShakeMatcher(), latestApk = createApkResolver(), notifyTestflight = createNotifier(),
   testflightLimit = createRateLimiter({ max: 5, windowMs: 3600 * 1000 }),
+  queueLimit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }),
+  logLimit = createRateLimiter({ max: 240, windowMs: 3600 * 1000 }),
 }) {
   const q = (text, params) => pool.query(text, params);
 
@@ -567,6 +570,48 @@ export function createApp({
       return { ok: true };
     },
 
+    /** Lift waits my phone measured from my track: {area, samples: [{liftId, wait, measuredAt}]}. */
+    'POST /api/queues': async (req, me) => {
+      if (!queueLimit(me)) throw new HttpError(429, 'slow_down');
+      const { area, samples } = cleanSamples(await readJson(req), now());
+      if (!area) throw new HttpError(400, 'no_area');
+      for (const x of samples) {
+        await q('INSERT INTO queue_samples (area, lift_id, wait_s, measured_at, user_id) VALUES ($1, $2, $3, $4, $5)',
+          [area, x.liftId, x.wait, x.measuredAt, me]);
+      }
+      return { ok: true, stored: samples.length };
+    },
+
+    /** Live waits at a ski area, from everyone's measured queues in the last half hour. */
+    'GET /api/queues': async (req) => {
+      const area = str(new URL(req.url, 'http://x').searchParams.get('area'), 80);
+      if (!area) throw new HttpError(400, 'no_area');
+      const t = now();
+      const r = await q('SELECT lift_id, wait_s, measured_at FROM queue_samples WHERE area = $1 AND measured_at > $2',
+        [area, t - LIVE_WINDOW_S]);
+      return { area, now: t, lifts: liveWaits(r.rows, t) };
+    },
+
+    /**
+     * Diagnostic logs from the apps, in batches. Works before sign-in too (the token is optional);
+     * rate-limited per device and capped in size.
+     */
+    'POST /api/logs': async (req) => {
+      let me = null;
+      if ((req.headers.authorization || '').startsWith('Bearer ')) me = await auth(req).catch(() => null);
+      const b = await readJson(req, 256 * 1024);
+      const key = me || str(b.deviceId, 80) || req.socket.remoteAddress || 'anon';
+      if (!logLimit(key)) throw new HttpError(429, 'slow_down');
+      const events = cleanLogs(b, now());
+      for (const e of events) {
+        await q(
+          `INSERT INTO logs (ts, user_id, device_id, platform, app_version, build, level, category, event, area, data)
+           VALUES (to_timestamp($1), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)`,
+          [e.ts, me, e.device, e.platform, e.appVersion, e.build, e.level, e.category, e.event, e.area, e.data]);
+      }
+      return { ok: true, stored: events.length };
+    },
+
     /** My latest position, or `paused: true` when I've turned sharing off. */
     'PUT /api/location': async (req, me) => {
       const b = await readJson(req);
@@ -623,7 +668,7 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/area', 'GET /api/photos/:id'].includes(key) };
+    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs'].includes(key) };
   });
 
   return async function handle(req, res) {
@@ -655,6 +700,7 @@ export function createApp({
 
 export async function migrate(pool) {
   await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
+  await pool.query(TELEMETRY_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -668,9 +714,15 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     // Keep the preset ski areas warm: now and once a day.
     overpass.warm().catch(() => {});
     setInterval(() => overpass.warm().catch(() => {}), 24 * 3600 * 1000).unref();
-    // Beta sign-ups are kept at most 12 months (privacy policy, section 10).
+    // Beta sign-ups are kept at most 12 months (privacy policy, section 12).
     const purge = () => pool.query(`DELETE FROM testflight_requests WHERE created_at < now() - interval '12 months'`).catch(() => {});
     purge(); setInterval(purge, 24 * 3600 * 1000).unref();
+    // Diagnostic logs 14 days, raw lift-queue samples 30 days.
+    const purgeTelemetry = () => Promise.all([
+      pool.query(`DELETE FROM logs WHERE ts < now() - interval '${LOG_RETENTION_DAYS} days'`),
+      pool.query('DELETE FROM queue_samples WHERE measured_at < $1', [Date.now() / 1000 - QUEUE_RETENTION_DAYS * 86400]),
+    ]).catch(() => {});
+    purgeTelemetry(); setInterval(purgeTelemetry, 24 * 3600 * 1000).unref();
   } else {
     // No database attached yet (the platform attaches it after the first deploy): stay up and say so.
     console.error('DATABASE_URL is not set: answering 503 until a database is attached');
