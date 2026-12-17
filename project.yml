@@ -65,6 +65,7 @@ targets:
     info:
       path: Pistio/Info.plist
       properties:
+        ITSAppUsesNonExemptEncryption: false
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Pistio
