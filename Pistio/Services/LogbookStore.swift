@@ -43,13 +43,14 @@ final class LogbookStore {
         saveIndex()
     }
 
-    /// Re-derive stats for every day with the current algorithms; original points untouched.
-    func recomputeAll() async {
+    /// Re-derive stats for every day with the current algorithms; original points untouched. Days in
+    /// `map`'s ski area also get their lift queues measured again.
+    func recomputeAll(map: ResortMap? = nil) async {
         let urls = days.map { url(for: $0.id) }
         let updated: [DaySummary] = await Task.detached(priority: .utility) {
             urls.compactMap { u -> DaySummary? in
                 guard let day = FileStore.read(u, { try PistioJson.shared.decodeDay(s: $0) }) else { return nil }
-                let fresh = day.recomputed()
+                let fresh = PistioCore.shared.withLiftQueues(day: day.recomputed(), map: map)
                 FileStore.writeText(PistioJson.shared.encodeDay(day: fresh), to: u)
                 return DaySummary.companion.of(day: fresh)
             }

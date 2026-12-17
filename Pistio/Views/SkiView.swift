@@ -12,6 +12,7 @@ struct SkiView: View {
     @State private var zoom: Double = 14
     @State private var metresPerPoint: Double = 10
     @State private var selectedPoi: PointOfInterest?
+    @State private var reporting = false
 
     var body: some View {
         @Bindable var model = model
@@ -36,6 +37,7 @@ struct SkiView: View {
             }
         }
         .sheet(isPresented: $showRoute) { routeSheet }
+        .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]) }
         .sheet(item: $model.selectedWay) { way in
             if let map = model.map {
                 WaySheet(way: way, map: map) { poi in
@@ -77,6 +79,12 @@ struct SkiView: View {
             .onTapGesture { if model.map != nil { showSearch = true } }
             if model.map != nil {
                 HStack {
+                    // Waze-style live report: warm and loud against the cold map, easy to hit with gloves on.
+                    Button { reporting = true } label: {
+                        Label(model.speech.t(en: "Report", ro: "Raportează"), systemImage: "megaphone.fill").fontWeight(.heavy)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color(argb: LiveReportStyle.shared.color(kind: .crowding)))
                     Button { model.navigator.announce(model.navigator.findNearby(.toilets), important: true) } label: {
                         Label(model.speech.t(en: "Toilets", ro: "Toalete"), systemImage: "toilet")
                     }
@@ -277,6 +285,15 @@ struct RecordingPanel: View {
                 BigStat(value: "\(recorder.liveStats.runs)", label: sp.t(en: "Runs", ro: "Coborâri"), color: .white, labelColor: label)
                 BigStat(value: Format.speed(recorder.liveStats.topSpeed), label: sp.t(en: "Top", ro: "Maxim"), color: .brandTeal, labelColor: label)
                 BigStat(value: Format.distance(recorder.liveStats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"), color: .white, labelColor: label)
+            }
+            if let q = model.lastQueue {
+                HStack(spacing: 8) {
+                    Circle().fill(q.color).frame(width: 9, height: 9)
+                    Text(sp.t(en: "Queue at ", ro: "Coadă la ") + q.liftName + ": " + LiveReportStyle.shared.wait(seconds: q.wait, sp: sp))
+                        .font(.body(14, .heavy)).foregroundStyle(.white).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(sp.t(en: "SHARED", ro: "TRIMIS")).font(.body(11, .bold)).tracking(0.8).foregroundStyle(Color.brandTeal)
+                }
             }
             Button { confirm = true } label: {
                 Text(sp.t(en: "Finish ski day", ro: "Încheie ziua de schi")).font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)

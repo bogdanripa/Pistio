@@ -54,6 +54,29 @@ object PistioCore {
     fun recordedDay(points: List<TrackPoint>): SkiDay =
         SkiDay.create(name = null, source = TrackSource.RECORDED, originalFileName = null, points = points)
 
+    /** A finished day with its lift queues measured on [map] (unchanged without a map, or away from it). */
+    fun withLiftQueues(day: SkiDay, map: ResortMap?): SkiDay = map?.let { day.withLiftQueues(it) } ?: day
+
+    fun liveQueueWatcher(): app.pistio.core.activity.LiveQueueWatcher = app.pistio.core.activity.LiveQueueWatcher()
+
+    fun queueTotals(queues: List<app.pistio.core.activity.LiftQueue>): app.pistio.core.activity.QueueTotals =
+        app.pistio.core.activity.QueueTotals.of(queues)
+
+    /** "Typical queue now" for a lift, from recent measured waits and reports; null when nobody said anything lately. */
+    fun queueEstimate(contributions: List<Contribution>, liftId: String, now: Double): app.pistio.core.community.QueueEstimate? =
+        app.pistio.core.community.QueueTimes.estimate(contributions, liftId, now)
+
+    /** One-tap live reports, in the order of the report grid. */
+    val liveReportKinds: List<ContributionKind> = ContributionKind.liveReports
+
+    /** Active live reports near [at] (anywhere in the resort when null), nearest first. */
+    fun liveReportsNearby(contributions: List<Contribution>, resortId: String?, at: app.pistio.core.Coordinate?, now: Double): List<Contribution> =
+        app.pistio.core.community.LiveReports.nearby(contributions, resortId, at, now)
+
+    /** The lift or slope a one-tap report at [at] is about, if the skier is on one. */
+    fun liveReportPin(map: ResortMap, at: app.pistio.core.Coordinate): app.pistio.core.map.MapWay? =
+        app.pistio.core.community.LiveReports.pin(map, at)
+
     fun trackImporter(): TrackImporter = TrackImporter()
 
     /** Builds the routing graph from an Overpass JSON response. */

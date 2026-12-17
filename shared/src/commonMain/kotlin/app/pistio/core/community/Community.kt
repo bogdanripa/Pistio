@@ -30,15 +30,29 @@ enum class ContributionKind(val label: String, val isTemporary: Boolean, /** Sec
     LONG_QUEUE("Long queue", true, 45 * 60.0),
     CROWDING("Crowded", true, 45 * 60.0),
     ICY("Icy", true, 4 * 3600.0),
-    HAZARD("Hazard", true, 4 * 3600.0);
+    HAZARD("Hazard", true, 4 * 3600.0),
+    ACCIDENT("Accident", true, 60 * 60.0),
+    FOG("Poor visibility", true, 2 * 3600.0),
+    GREAT_SNOW("Great snow", true, 4 * 3600.0),
+    /** A wait measured automatically from a recorded track ([measuredSeconds]); see LiftQueueDetector. */
+    QUEUE_TIME("Queue time", true, 30 * 60.0);
 
     /** Low-stakes facts show after one report; a wrong one costs a walk, not a fall. */
     val appliesOnOneReport: Boolean get() = isTemporary || this == TOILETS
 
+    /** Live, Waze-style conditions a skier reports with one tap. */
+    val isLiveReport: Boolean get() = this in liveReports
+
     companion object {
-        val quickReports = listOf(CLOSURE, LONG_QUEUE, ICY, CROWDING, HAZARD)
+        /** One-tap live reports, most common first (the order of the report grid). */
+        val liveReports = listOf(CROWDING, LONG_QUEUE, ACCIDENT, ICY, CLOSURE, FOG, GREAT_SNOW, HAZARD)
+        val quickReports = liveReports
     }
 }
+
+/** Whether a person reported it or the app measured it (queue times from the track). */
+@Serializable
+enum class ReportSource { MANUAL, AUTO }
 
 @Serializable
 enum class ContributionStatus { PENDING, VERIFIED, REJECTED, EXPIRED }
@@ -65,6 +79,11 @@ data class Contribution(
     val reporterAccuracy: Double? = null,
     /** The hut or bar it is about, for facts about places rather than slopes. */
     val poiId: String? = null,
+    val source: ReportSource = ReportSource.MANUAL,
+    /** Measured value in seconds ([ContributionKind.QUEUE_TIME]: the wait). */
+    val measuredSeconds: Double? = null,
+    /** When the server accepted it; null while it waits in the local outbox. */
+    val syncedAt: Double? = null,
 ) {
     val expiresAt: Double? get() = if (kind.isTemporary) createdAt + kind.lifetime else null
 
@@ -76,6 +95,17 @@ data class Contribution(
                    authorId: String, now: Double, reporterAccuracy: Double? = null, poiId: String? = null) =
             Contribution(Uuid.random().toString(), kind, resortId, wayId, coordinate, value, authorId, now,
                 confirmations = setOf(authorId), reporterAccuracy = reporterAccuracy, poiId = poiId)
+
+        /**
+         * A lift queue measured from the track, shared as live community data ("typical queue now at Spinale").
+         * Pinned to the bottom station and timestamped at boarding, so it describes the line as it was then.
+         */
+        fun queueTime(queue: app.pistio.core.activity.LiftQueue, resortId: String, authorId: String,
+                      reporterAccuracy: Double? = null): Contribution {
+            val minutes = kotlin.math.round(queue.wait / 60).toInt()
+            return create(ContributionKind.QUEUE_TIME, resortId, queue.liftId, queue.bottom, "$minutes min", authorId,
+                queue.boardedAt, reporterAccuracy).copy(source = ReportSource.AUTO, measuredSeconds = queue.wait)
+        }
 
         /** "The toilets at this hut are at slope level / down the stairs / there are none." */
         fun toilets(poi: PointOfInterest, level: ToiletLevel?, resortId: String, authorId: String, now: Double) =
@@ -166,7 +196,58 @@ fun RoutingConditions.applying(contributions: List<Contribution>, policy: Modera
             else -> {}
         }
     }
+    // Measured waits: the typical one now, so one unlucky skier doesn't reroute everyone.
+    for (wid in contributions.filter { it.kind == ContributionKind.QUEUE_TIME }.mapNotNull { it.wayId }.toSet()) {
+        val estimate = QueueTimes.estimate(contributions, wid, now, policy) ?: continue
+        queues[wid] = maxOf(queues[wid] ?: 0.0, estimate.seconds)
+    }
     return copy(closedWays = closed, queueDelay = queues)
+}
+
+/** "Typical queue now": what the community's recent measurements and reports say about one lift. */
+data class QueueEstimate(val liftId: String, val seconds: Double, val samples: Int, val latestAt: Double) {
+    val minutes: Int get() = kotlin.math.round(seconds / 60).toInt()
+}
+
+object QueueTimes {
+    /** How far back measurements count for "now". */
+    const val WINDOW = 30 * 60.0
+
+    /**
+     * The median of measured waits for [liftId] boarded in the last [window] seconds. Manual "long queue"
+     * reports count too, at the minutes they give (10 if none). Null when nobody has said anything lately.
+     */
+    fun estimate(contributions: List<Contribution>, liftId: String, now: Double,
+                 policy: ModerationPolicy = ModerationPolicy(), window: Double = WINDOW): QueueEstimate? {
+        val recent = contributions.filter {
+            it.wayId == liftId && now - it.createdAt in 0.0..window &&
+                (it.kind == ContributionKind.QUEUE_TIME || it.kind == ContributionKind.LONG_QUEUE) &&
+                policy.evaluate(it, now) == ContributionStatus.VERIFIED
+        }
+        if (recent.isEmpty()) return null
+        val waits = recent.map { c ->
+            c.measuredSeconds ?: ((c.value.filter { it.isDigit() }.toDoubleOrNull() ?: 10.0) * 60)
+        }.sorted()
+        val mid = waits.size / 2
+        val median = if (waits.size % 2 == 1) waits[mid] else (waits[mid - 1] + waits[mid]) / 2
+        return QueueEstimate(liftId, median, waits.size, recent.maxOf { it.createdAt })
+    }
+}
+
+/** Pinning a one-tap live report: to the lift or slope the skier is on, else just the spot. */
+object LiveReports {
+    /** Further than this from every lift and slope, a report is about the place, not a way. */
+    const val PIN_DISTANCE = 60.0
+
+    fun pin(map: ResortMap, at: Coordinate): app.pistio.core.map.MapWay? = map.nearestWay(at, PIN_DISTANCE)
+
+    /** Active live reports (and recent measured queues) near [at], nearest first. */
+    fun nearby(contributions: List<Contribution>, resortId: String?, at: Coordinate?, now: Double,
+               radius: Double = 3_000.0, policy: ModerationPolicy = ModerationPolicy()): List<Contribution> =
+        contributions.filter {
+            it.resortId == resortId && it.kind.isLiveReport && policy.evaluate(it, now) == ContributionStatus.VERIFIED &&
+                (at == null || it.coordinate.distanceTo(at) <= radius)
+        }.sortedWith(compareBy({ at?.let { a -> it.coordinate.distanceTo(a) } ?: 0.0 }, { -it.createdAt }))
 }
 
 /** In-memory set of contributions with the moderation workflow; serialise it with [app.pistio.core.PistioJson]. */
@@ -184,6 +265,13 @@ class ContributionBook(initial: List<Contribution> = emptyList(), val policy: Mo
         forResort(resortId).filter { it.kind.isTemporary && it.status == ContributionStatus.VERIFIED }
 
     fun submit(c: Contribution, now: Double) { items += c; refresh(now) }
+
+    /** What still has to go to the server once it exists, oldest first. */
+    fun outbox(): List<Contribution> = items.filter { it.syncedAt == null }.sortedBy { it.createdAt }
+
+    fun markSynced(ids: Collection<String>, at: Double) {
+        for (i in items.indices) if (items[i].id in ids) items[i] = items[i].copy(syncedAt = at)
+    }
 
     fun confirm(id: String, user: String, now: Double) =
         mutate(id, now) { it.copy(confirmations = it.confirmations + user, disputes = it.disputes - user) }
