@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import app.pistio.core.community.Contribution
+import app.pistio.core.activity.LiftQueue
+import app.pistio.core.activity.LiveQueueWatcher
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
@@ -78,9 +80,9 @@ class AppContainer(app: Application) {
     val presence = PresenceManager(app)
     val autoResort = AutoResort(resorts, scope)
     val problems = ProblemRepository(app.filesDir, scope)
-    private val queueWatcher = app.pistio.core.activity.LiveQueueWatcher()
+    private val queueWatcher = LiveQueueWatcher()
     /** The last lift queue measured today, for the live panel. */
-    val lastQueue = MutableStateFlow<app.pistio.core.activity.LiftQueue?>(null)
+    val lastQueue = MutableStateFlow<LiftQueue?>(null)
 
     /** Resort map with verified community corrections applied, plus its router. */
     val mapState: StateFlow<Pair<ResortMap, Router>?> =
