@@ -13,6 +13,9 @@ export const MIRRORS = (process.env.OVERPASS_MIRRORS ||
   .split(',').map((s) => s.trim()).filter(Boolean);
 
 const FRESH_S = 7 * 86400;
+/** Areas opened within this many days are kept fresh; at most [MAX_WARM] per run, busiest first. */
+const ACTIVE_DAYS = 30;
+const MAX_WARM = 40;
 const USER_AGENT = 'Pistio-Server/1.0 (pistio@bogdanripa.com)';
 
 export const OVERPASS_SCHEMA = `
@@ -23,6 +26,7 @@ CREATE TABLE IF NOT EXISTS overpass_cache (
   fetched_at double precision NOT NULL,
   hits integer NOT NULL DEFAULT 0
 );
+ALTER TABLE overpass_cache ADD COLUMN IF NOT EXISTS last_hit double precision;
 `;
 
 /** The app's ski-area map query for a box (same text as OsmImporter.overpassQuery in shared/). */
@@ -107,7 +111,7 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console }) {
   /** Cached answer (refreshing it in the background when older than 7 days), or a fresh fetch. */
   async function get(query) {
     const r = await pool.query(
-      'UPDATE overpass_cache SET hits = hits + 1 WHERE key = $1 RETURNING body, fetched_at', [key(query)]);
+      'UPDATE overpass_cache SET hits = hits + 1, last_hit = $2 WHERE key = $1 RETURNING body, fetched_at', [key(query), now()]);
     const row = r.rows[0];
     if (row) {
       if (now() - row.fetched_at > FRESH_S) refresh(query).catch((e) => log.error('overpass refresh', e.message));
@@ -116,10 +120,17 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console }) {
     return { body: await refresh(query), cache: 'miss' };
   }
 
-  /** Keeps the preset ski areas cached (at start and then daily). */
+  /**
+   * Keeps ski areas cached (at start and then daily): the presets, and every area someone opened in the
+   * last [ACTIVE_DAYS] days (refreshed a day before they'd go stale), so nobody waits on Overpass twice.
+   */
   async function warm() {
-    for (const [id, box] of Object.entries(PRESETS)) {
-      const q = mapQuery(box);
+    const todo = Object.entries(PRESETS).map(([id, box]) => ({ id, q: mapQuery(box) }));
+    const active = await pool.query(
+      `SELECT query FROM overpass_cache WHERE last_hit > $1 AND fetched_at < $2 ORDER BY hits DESC LIMIT $3`,
+      [now() - ACTIVE_DAYS * 86400, now() - (FRESH_S - 86400), MAX_WARM]);
+    for (const row of active.rows) todo.push({ id: 'active', q: row.query });
+    for (const { id, q } of todo) {
       const r = await pool.query('SELECT fetched_at FROM overpass_cache WHERE key = $1', [key(q)]);
       if (r.rows[0] && now() - r.rows[0].fetched_at < FRESH_S - 86400) continue;
       try { await refresh(q); log.log(`overpass: warmed ${id}`); } catch (e) { log.error(`overpass: warming ${id} failed`, e.message); }
