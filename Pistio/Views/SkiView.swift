@@ -183,13 +183,17 @@ struct SkiView: View {
                     MapPolyline(coordinates: way.geometry.map(\.cl))
                         .stroke(Color.brandTeal.opacity(0.6), style: StrokeStyle(lineWidth: 14, lineCap: .round, lineJoin: .round))
                 }
+                let tracking = model.recorder.isRecording && model.recorder.liveSegments.contains { $0.kind != .stopped }
                 if let resort = model.map {
-                    ResortOverlay(map: resort, zoom: zoom)
+                    ResortOverlay(map: resort, zoom: zoom, faded: tracking)
                     PisteLabels(labels: PisteMapStyle.shared.visible(labels: model.mapLabels, zoom: zoom)) { id in
                         selectedPoi = resort.pointsOfInterest.first { $0.id == id }
                     } onWay: { id in
                         model.selectedWay = resort.ways[id]
                     }
+                }
+                if tracking {
+                    TrackOverlay(points: model.recorder.points, segments: model.recorder.liveSegments)
                 }
                 mapExtras
             }
@@ -365,6 +369,10 @@ struct StartPanel: View {
             Button {
                 model.autoResort.welcome = nil
                 model.recorder.startRecording()
+                // Developer demo (launch with -demoDay YES): a made-up morning on the open map.
+                if UserDefaults.standard.bool(forKey: "demoDay"), let resort = model.map, let here = model.recorder.lastPoint?.coordinate {
+                    model.recorder.loadDemo(DemoDay.shared.track(map: resort, from: here, end: Date().epoch))
+                }
             } label: {
                 Text("START").font(.display(26)).tracking(1.5).foregroundStyle(.white)
                     .frame(width: 96, height: 96)
@@ -388,17 +396,27 @@ extension View {
     }
 }
 
-/// Live day: what I'm doing, a big clock, poster numbers, and a deliberate Finish.
+/// Live day, as a drawer: peek (what I'm doing, the clock, three numbers), half (all the numbers, Finish),
+/// full (today's runs). Drag it up or down, or tap the handle.
 struct RecordingPanel: View {
+    enum Stop: Int { case peek, half, full }
     @Environment(AppModel.self) private var model
     @State private var confirm = false
+    @State private var stop: Stop = .half
+    @State private var drag: CGFloat = 0
 
     var body: some View {
         let recorder = model.recorder
         let sp = model.speech
+        let stats = recorder.liveStats
         let label = Color.white.opacity(0.6)
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            Capsule().fill(.white.opacity(0.4)).frame(width: 44, height: 5)
+                .frame(maxWidth: .infinity).padding(.top, -8).padding(.bottom, -2)
+                .contentShape(Rectangle().inset(by: -14))
+                .onTapGesture { withAnimation(.snappy) { stop = stop == .peek ? .half : stop == .half ? .full : .peek } }
+                .accessibilityLabel(sp.t(en: "Show more or less", ro: "Arată mai mult sau mai puțin"))
+            HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Circle().fill(Color.brandSignal).frame(width: 9, height: 9)
@@ -410,36 +428,93 @@ struct RecordingPanel: View {
                 }
                 Spacer()
                 if let start = recorder.points.first?.time {
-                    Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(40).monospacedDigit()).foregroundStyle(.white)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(stop == .peek ? 34 : 44).monospacedDigit()).foregroundStyle(.white)
+                        Text(sp.t(en: "SINCE ", ro: "DIN ") + Format.time(start)).font(.body(11, .bold)).tracking(0.8).foregroundStyle(label)
+                    }
                 }
             }
             HStack {
-                BigStat(value: Format.distance(recorder.liveStats.downhillDistance), label: sp.t(en: "Downhill", ro: "Coborâre"), color: .white, labelColor: label)
-                BigStat(value: "\(recorder.liveStats.runs)", label: sp.t(en: "Runs", ro: "Coborâri"), color: .white, labelColor: label)
-                BigStat(value: Format.speed(recorder.liveStats.topSpeed), label: sp.t(en: "Top", ro: "Maxim"), color: .brandTeal, labelColor: label)
-                BigStat(value: Format.distance(recorder.liveStats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"), color: .white, labelColor: label)
+                BigStat(value: "\(stats.runs)", label: sp.t(en: "Runs", ro: "Coborâri"), color: .white, labelColor: label)
+                BigStat(value: Format.speed(stats.topSpeed), label: sp.t(en: "Top speed", ro: "Viteză max"), color: .brandTeal, labelColor: label)
+                BigStat(value: Format.distance(stats.downhillDistance), label: sp.t(en: "Skied", ro: "Schiat"), color: .white, labelColor: label)
             }
-            if let q = model.lastQueue {
-                HStack(spacing: 8) {
-                    Circle().fill(q.color).frame(width: 9, height: 9)
-                    Text(sp.t(en: "Queue at ", ro: "Coadă la ") + q.liftName + ": " + LiveReportStyle.shared.wait(seconds: q.wait, sp: sp))
-                        .font(.body(14, .heavy)).foregroundStyle(.white).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(sp.t(en: "SHARED", ro: "TRIMIS")).font(.body(11, .bold)).tracking(0.8).foregroundStyle(Color.brandTeal)
+            if stop != .peek {
+                HStack {
+                    BigStat(value: Format.speed(stats.averageSpeed), label: sp.t(en: "Avg speed", ro: "Viteză medie"), color: .white, labelColor: label)
+                    BigStat(value: Format.distance(stats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"), color: .white, labelColor: label)
+                    BigStat(value: "\(stats.liftRides)", label: sp.t(en: "Lifts", ro: "Instalații"), color: .white, labelColor: label)
+                }
+                if let q = model.lastQueue {
+                    HStack(spacing: 8) {
+                        Circle().fill(q.color).frame(width: 9, height: 9)
+                        Text(sp.t(en: "Queue at ", ro: "Coadă la ") + q.liftName + ": " + LiveReportStyle.shared.wait(seconds: q.wait, sp: sp))
+                            .font(.body(14, .heavy)).foregroundStyle(.white).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Text(sp.t(en: "SHARED", ro: "TRIMIS")).font(.body(11, .bold)).tracking(0.8).foregroundStyle(Color.brandTeal)
+                    }
                 }
             }
-            Button { confirm = true } label: {
-                Text(sp.t(en: "Finish ski day", ro: "Încheie ziua de schi")).font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
-                    .overlay(Capsule().stroke(Color.brandSignal, lineWidth: 1))
-                    .foregroundStyle(Color.brandSignal)
+            if stop == .full {
+                Text(sp.t(en: "TODAY'S RUNS", ro: "COBORÂRILE DE AZI")).font(.body(12, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
+                if recorder.liveRuns.isEmpty {
+                    Text(sp.t(en: "Your runs show up here as you ski.", ro: "Coborârile apar aici pe măsură ce schiezi."))
+                        .font(.body(15)).foregroundStyle(.white.opacity(0.75))
+                } else {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(recorder.liveRuns.reversed(), id: \.number) { run in
+                                LiveRunRow(run: run)
+                                Divider().overlay(.white.opacity(0.15))
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 260)
+                }
             }
-            .buttonStyle(.plain)
+            if stop != .peek {
+                Button { confirm = true } label: {
+                    Text(sp.t(en: "Finish ski day", ro: "Încheie ziua de schi")).font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .overlay(Capsule().stroke(Color.brandSignal, lineWidth: 1))
+                        .foregroundStyle(Color.brandSignal)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .nightPanel()
+        .offset(y: max(drag, -24))
+        .gesture(DragGesture(minimumDistance: 8)
+            .onChanged { drag = $0.translation.height }
+            .onEnded { v in
+                let h = v.predictedEndTranslation.height
+                withAnimation(.snappy) {
+                    if h < -60 { stop = Stop(rawValue: min(stop.rawValue + (h < -320 ? 2 : 1), 2)) ?? .full }
+                    else if h > 60 { stop = Stop(rawValue: max(stop.rawValue - (h > 320 ? 2 : 1), 0)) ?? .peek }
+                    drag = 0
+                }
+            })
         .confirmationDialog(sp.t(en: "Finish your ski day?", ro: "Închei ziua de schi?"), isPresented: $confirm, titleVisibility: .visible) {
             Button(sp.t(en: "Finish and save", ro: "Închei și salvezi")) { recorder.stopRecording() }
             Button(sp.t(en: "Keep recording", ro: "Continui"), role: .cancel) {}
         }
+    }
+}
+
+/// "3  1.2 km · 340 m down · 4 min   62 km/h"
+struct LiveRunRow: View {
+    let run: RunSummary
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("\(run.number)").font(.display(22)).foregroundStyle(Color.track)
+                .frame(width: 36, height: 36).background(Circle().fill(.white))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(Format.distance(run.distance)) · \(Format.distance(run.vertical)) ↓").font(.body(16, .bold)).foregroundStyle(.white)
+                Text("\(Format.time(run.start)) · \(Format.duration(run.duration))").font(.body(13)).foregroundStyle(.white.opacity(0.65))
+            }
+            Spacer()
+            Text(Format.speed(run.topSpeed)).font(.display(22)).foregroundStyle(Color.brandTeal)
+        }
+        .padding(.vertical, 8)
     }
 }
 

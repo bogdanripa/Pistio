@@ -224,6 +224,8 @@ extension Color {
 struct ResortOverlay: MapContent {
     let map: ResortMap
     var zoom: Double = 14
+    /// Your own track is on top: slopes and lifts step back (thinner, see-through).
+    var faded: Bool = false
 
     private var style: PisteMapStyle { PisteMapStyle.shared }
     private var pistes: [MapWay] {
@@ -232,19 +234,60 @@ struct ResortOverlay: MapContent {
     private var lifts: [MapWay] { map.catalog.filter(\.isLift) }
 
     var body: some MapContent {
-        let pw = style.pisteWidth(zoom: zoom), lw = style.liftWidth(zoom: zoom), cw = style.casingWidth(zoom: zoom)
+        let k = faded ? 0.6 : 1.0, a = faded ? 0.4 : 1.0
+        let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
         let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
         ForEach(pistes) { way in
-            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.CASING), style: round(pw + 2 * cw))
+            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.CASING).opacity(a), style: round(pw + 2 * cw))
         }
         ForEach(pistes) { way in
-            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.pisteColor(d: way.difficulty)), style: round(pw))
+            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.pisteColor(d: way.difficulty)).opacity(a), style: round(pw))
         }
         ForEach(lifts) { way in
-            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.CASING), style: round(lw + 2 * cw))
-            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.LIFT), lineWidth: lw)
+            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.CASING).opacity(a), style: round(lw + 2 * cw))
+            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.LIFT).opacity(a), lineWidth: lw)
         }
     }
+}
+
+/// Where you skied: a thick bright line with a white edge on top of everything; lifts you rode dashed.
+struct TrackOverlay: MapContent {
+    let points: [TrackPoint]
+    let segments: [ActivitySegment]
+    var width: Double = 7
+
+    private struct Piece: Identifiable { let id: Int; let lift: Bool; let coords: [CLLocationCoordinate2D] }
+
+    private var pieces: [Piece] {
+        guard points.count > 1 else { return [] }
+        // Thin out very long days so the map stays smooth (~3000 points drawn at most).
+        let step = max(1, points.count / 3000)
+        return segments.enumerated().compactMap { i, seg in
+            guard seg.kind != .stopped else { return nil }
+            let a = Int(seg.startIndex), b = min(Int(seg.endIndex), points.count - 1)
+            guard b > a else { return nil }
+            var idx = Array(stride(from: a, through: b, by: step)); if idx.last != b { idx.append(b) }
+            return Piece(id: i, lift: seg.kind == .lift, coords: idx.map { points[$0].coordinate.cl })
+        }
+    }
+
+    var body: some MapContent {
+        let all = pieces
+        ForEach(all.filter { !$0.lift }) { p in
+            MapPolyline(coordinates: p.coords).stroke(.white, style: StrokeStyle(lineWidth: width + 5, lineCap: .round, lineJoin: .round))
+        }
+        ForEach(all.filter { !$0.lift }) { p in
+            MapPolyline(coordinates: p.coords).stroke(Color.track, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        }
+        ForEach(all.filter(\.lift)) { p in
+            MapPolyline(coordinates: p.coords).stroke(Color.track, style: StrokeStyle(lineWidth: width * 0.5, lineCap: .round, dash: [6, 6]))
+        }
+    }
+}
+
+extension Color {
+    /// Your own track: magenta, unlike any piste colour (green, blue, red, black) or lift.
+    static let track = Color(red: 0.93, green: 0.11, blue: 0.62)
 }
 
 /// Run numbers, lift names, station blocks, area names, huts and WCs, already decluttered for the zoom.
