@@ -110,6 +110,7 @@ class PistioServer(context: Context) {
 
     /** I shook my phone: who else shook at the same moment nearby (iPhone or Android). Waits up to ~10 s. */
     suspend fun shake(lat: Double?, lon: Double?, accuracy: Double?): List<ShakePerson> {
+        app.pistio.android.Diag.log("shake", "shake", mapOf("accuracy" to accuracy))
         val body = JSONObject().apply {
             if (lat != null && lon != null) { put("lat", lat); put("lon", lon) }
             accuracy?.let { put("accuracy", it) }
@@ -141,6 +142,36 @@ class PistioServer(context: Context) {
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    /** Diagnostic logs: sent with the session when there is one, without before sign-in. True once stored. */
+    suspend fun postLogs(body: String): Boolean = raw("POST", "/api/logs", body, token)?.first in 200..299
+
+    /** Lift waits measured from my track. True once stored. */
+    suspend fun postQueues(body: String): Boolean = token?.let { raw("POST", "/api/queues", body, it)?.first in 200..299 } ?: false
+
+    /** Live waits at [area] (GET /api/queues), the raw JSON; null when unreachable or not deployed yet. */
+    suspend fun liveQueues(area: String): String? = token?.let { t ->
+        raw("GET", "/api/queues?area=${enc(area)}", null, t)?.takeIf { it.first in 200..299 }?.second
+    }
+
+    private suspend fun raw(method: String, path: String, body: String?, auth: String?): Pair<Int, String>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val c = URL(BASE + path).openConnection() as HttpURLConnection
+            try {
+                c.requestMethod = method
+                c.connectTimeout = 10_000; c.readTimeout = 15_000
+                c.setRequestProperty("Accept", "application/json")
+                if (auth != null) c.setRequestProperty("Authorization", "Bearer $auth")
+                if (body != null) {
+                    c.doOutput = true
+                    c.setRequestProperty("Content-Type", "application/json")
+                    c.outputStream.use { it.write(body.toByteArray()) }
+                }
+                val code = c.responseCode
+                code to ((if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty())
+            } finally { c.disconnect() }
+        }.getOrNull()
+    }
 
     private suspend fun call(method: String, path: String, body: JSONObject? = null, auth: Boolean = true, timeoutMs: Int = 15_000): JSONObject =
         withContext(Dispatchers.IO) {

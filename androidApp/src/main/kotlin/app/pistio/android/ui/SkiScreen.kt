@@ -377,7 +377,7 @@ fun SkiScreen(vm: AppViewModel) {
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.t("Go", "Pornim"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                 r.previewArea?.let { Text(sp.t("Directions start once you're at $it.", "Indicațiile încep când ajungi în $it."), style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
-                RouteSteps(r.route, map?.ways.orEmpty(), focusedLeg) { leg ->
+                RouteSteps(r.route, map?.ways.orEmpty(), focusedLeg, sp) { leg ->
                     focusedLeg = leg
                     // That part of the way above the sheet; tapped again, the whole way.
                     val pts = leg?.let { i -> app.pistio.core.routing.Itinerary.legs(r.route, map?.ways.orEmpty()).getOrNull(i) }
@@ -741,12 +741,31 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.navigateTo(way); onDone() }) {
-                Text(if (way.isLift) sp.t("Take me to it", "Du-mă la ea") else sp.t("Take me there", "Du-mă acolo"))
-            }
-            OutlinedButton(onClick = { naming = true }) { Text(sp.t("Nickname", "Poreclă")) }
+        // Top or bottom? Each with how long it takes from here.
+        val ends by produceState(emptyList<app.pistio.core.routing.EndOption>(), way.id) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.navigator.endOptions(way) }
         }
+        Text(sp.t("Take me to…", "Du-mă la…").uppercase(), style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold, color = Brand.Blue, letterSpacing = 1.2.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (end in listOf(app.pistio.core.routing.WayEnd.TOP, app.pistio.core.routing.WayEnd.BOTTOM)) {
+                val o = ends.firstOrNull { it.end == end }
+                val primary = if (way.isLift) end == app.pistio.core.routing.WayEnd.BOTTOM else end == app.pistio.core.routing.WayEnd.TOP
+                val label = o?.label ?: app.pistio.core.routing.WayEnds.label(way, end, sp)
+                val time = o?.route?.let { app.pistio.core.routing.RouteAdvice.about(it.duration) }
+                val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(label, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(time ?: if (ends.isEmpty()) "…" else sp.t("from the lifts", "de la instalații"), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                val m = Modifier.weight(1f).heightIn(min = 60.dp)
+                val go = { vm.navigateTo(way, end); onDone() }
+                if (primary) Button(onClick = go, modifier = m, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue), content = content)
+                else OutlinedButton(onClick = go, modifier = m, content = content)
+            }
+        }
+        TextButton(onClick = { naming = true }) { Text(sp.t("Give it a nickname", "Dă-i o poreclă")) }
 
         listOf(d.leadsToLabel to d.leadsTo, d.reachedFromLabel to d.reachedFrom).filter { it.second.isNotEmpty() }.forEach { (label, ways) ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

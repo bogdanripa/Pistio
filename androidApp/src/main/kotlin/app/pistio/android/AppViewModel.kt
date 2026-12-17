@@ -74,7 +74,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun conditions(): RoutingConditions = container.conditions()
 
-    fun navigateTo(way: MapWay) = navigator.navigateTo(way)
+    fun navigateTo(way: MapWay, end: app.pistio.core.routing.WayEnd) = navigator.navigateTo(way, end)
 
     fun follow(route: Route?, title: String) = navigator.follow(route, title)
 

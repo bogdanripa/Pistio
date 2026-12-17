@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Diag.log("app", "foreground")
         startForegroundUpdates()
         vm.friends.foreground = true
         // Friends server session (silently, for accounts signed in before it existed), then sync.
@@ -81,6 +82,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        Diag.log("app", "background")
+        Diag.flushSoon()
         vm.friends.foreground = false
         // The recording service keeps its own updates; this one only feeds the visible map.
         client.removeLocationUpdates(callback)

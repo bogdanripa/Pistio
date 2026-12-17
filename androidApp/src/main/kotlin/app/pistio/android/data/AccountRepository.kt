@@ -62,10 +62,13 @@ class AccountRepository(private val context: Context) {
                 ?.let { it.copy(name = it.name ?: google.displayName, pictureUrl = it.pictureUrl ?: google.profilePictureUri?.toString()) }
                 ?: return Result.failure(IllegalStateException("Couldn't read the Google account"))
             save(account)
+            app.pistio.android.Diag.log("auth", "google_ok")
             Result.success(account)
         } catch (e: GetCredentialCancellationException) {
+            app.pistio.android.Diag.log("auth", "google_cancelled")
             Result.failure(e)
         } catch (e: GetCredentialException) {
+            app.pistio.android.Diag.error("auth", "google_failed", e)
             Result.failure(IllegalStateException(e.message ?: "Google sign-in failed", e))
         }
     }

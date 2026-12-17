@@ -104,8 +104,15 @@ class Navigator(
         val node = map.nearestNode(destination) ?: run { reply(s.t("I can't find $name on the map.", "Nu găsesc $name pe hartă.")); return false }
         val me = tracker.state.value.lastPoint?.coordinate
         if (inArea(me)) {
+            val t0 = System.nanoTime()
             val route = router.directions(me!!, node, profile(), conditions())
-                ?: run { reply(s.t("I can't find a way to $name from here.", "Nu găsesc o cale spre $name de aici.")); return false }
+                ?: run {
+                    Diag.log("routing", "no_route", mapOf("to" to name, "toNode" to node, "from" to me, "profile" to profileTag()), "warn")
+                    reply(s.t("I can't find a way to $name from here.", "Nu găsesc o cale spre $name de aici.")); return false
+                }
+            Diag.log("routing", "route", mapOf("to" to name, "toNode" to node, "from" to me, "eta" to route.duration,
+                "distance" to route.distance, "steps" to route.steps.map { it.wayId }, "waits" to route.steps.filter { it.wait > 0 }.map { "${it.wayId}:${it.wait.toInt()}${if (it.liveWait) "L" else ""}" },
+                "liftsClosed" to route.liftsClosed, "avoided" to route.avoidedSlopes, "profile" to profileTag(), "ms" to (System.nanoTime() - t0) / 1_000_000))
             pending = null
             if (overview) {
                 stop()
@@ -127,9 +134,22 @@ class Navigator(
         return true
     }
 
-    /** A lift is joined at its bottom station, a slope at its start. */
-    fun navigateTo(way: MapWay, overview: Boolean = true): Boolean =
-        speech().let { s -> navigateTo(way.geometry.first(), s.nickname(way) ?: s.shortName(way), overview = overview) }
+    /** To the [end] the skier picked: a slope's top or bottom, a lift's bottom station or (riding it) its top. */
+    fun navigateTo(way: MapWay, end: app.pistio.core.routing.WayEnd, overview: Boolean = true): Boolean =
+        speech().let { s ->
+            Diag.log("routing", "way_end_chosen", mapOf("way" to way.id, "end" to end.name))
+            navigateTo(app.pistio.core.routing.WayEnds.coordinate(way, end), app.pistio.core.routing.WayEnds.name(way, end, s), overview = overview)
+        }
+
+    /** Top and bottom with their times from here, for the "Top or bottom?" buttons. */
+    fun endOptions(way: MapWay): List<app.pistio.core.routing.EndOption> {
+        val (map, router) = mapState.value ?: return emptyList()
+        val me = tracker.state.value.lastPoint?.coordinate?.takeIf { inArea(it) }
+        return app.pistio.core.routing.WayEnds.options(way, map, router, me, profile(), conditions(), speech())
+    }
+
+    /** A slope or lift named by voice without its end: the next answer ("top", "jos") picks it. */
+    private var askedEnd: MapWay? = null
 
     /** "Go" on the itinerary: guidance starts. */
     fun start() {
@@ -137,8 +157,17 @@ class Navigator(
         if (a.awaitingStart) follow(a.route, a.title, announce = !a.route.liftsClosed)
     }
 
+    /** When guidance started and what it promised, to log the real arrival against it. */
+    private var guidedSince: Pair<Double, Double>? = null
+
+    private fun profileTag(): String = profile().let { p ->
+        "${settings.current.ability.name.lowercase()} cruise=${"%.2f".format(p.cruisingSpeed)} pace=${p.pace.entries.joinToString { "${it.key}:${"%.2f".format(it.value)}" }} walk=${"%.2f".format(p.walkPace)} lifts=${p.liftDeadTime.entries.joinToString { "${it.key}:${it.value.toInt()}" }}"
+    }
+
     fun follow(route: Route?, title: String, announce: Boolean = true) {
         if (route == null) { stop(); return }
+        if (guidedSince == null) guidedSince = app.pistio.core.Time.now() to route.duration
+        Diag.log("guidance", "follow", mapOf("to" to title, "eta" to route.duration, "steps" to route.steps.size))
         progress = RouteProgress(route)
         guide = mapState.value?.first?.let { VoiceGuide.create(route, it, title, speech()) }
         _active.value = ActiveRoute(route, title, next = guide?.next, distanceToNext = guide?.distanceToNext)
@@ -151,16 +180,20 @@ class Navigator(
 
     /** Recorded days, newest first: route times follow how fast you actually ski (see PersonalPace). */
     var recentDays: () -> List<app.pistio.core.activity.SkiDayStats> = { emptyList() }
-    fun profile() = app.pistio.core.routing.PersonalPace.apply(settings.current.profile, recentDays().take(10))
+    /** Your own pace per colour, walking and lift waits (Waze-style), learned from every recorded day. */
+    var paceBook: () -> app.pistio.core.routing.PaceBook = { app.pistio.core.routing.PaceBook() }
+    fun profile() = app.pistio.core.routing.PaceBook.profile(settings.current.profile, paceBook(), recentDays().take(10))
 
     /** "Take it" on the faster-route banner. */
     fun takeFaster() {
         val a = _active.value ?: return
         val f = a.faster ?: return
+        Diag.log("routing", "faster_taken", mapOf("saved" to a.remainingSeconds - f.duration, "via" to a.fasterLine))
         follow(f, a.title, announce = false)
     }
 
     fun dismissFaster() {
+        Diag.log("routing", "faster_dismissed", mapOf("line" to _active.value?.fasterLine))
         _active.value = _active.value?.copy(faster = null, fasterLine = null)
         lastFasterCheck = app.pistio.core.Time.now() + 600
     }
@@ -179,9 +212,13 @@ class Navigator(
         val A = app.pistio.core.routing.RouteAdvice
         val saved = A.savings(current.remainingSeconds, current.route, alt) ?: return
         _active.value = _active.value?.copy(faster = alt, fasterLine = A.fasterLine(saved, A.via(current.route, alt), speech()))
+        Diag.log("routing", "faster_offered", mapOf("saved" to saved, "remaining" to current.remainingSeconds, "alt" to alt.duration, "via" to A.via(current.route, alt)))
     }
 
     fun stop() {
+        if (_active.value != null && progress != null) Diag.log("guidance", "stopped", mapOf("to" to _active.value?.title,
+            "remaining" to _active.value?.remainingSeconds, "elapsed" to guidedSince?.let { app.pistio.core.Time.now() - it.first }))
+        guidedSince = null
         pending = null
         progress = null
         guide = null
@@ -231,6 +268,13 @@ class Navigator(
         g?.update(point.coordinate, point.speed)?.let { guidance(it) }
         when (p.update(point.coordinate, point.time)) {
             RouteProgress.State.ARRIVED -> {
+                // The number that tunes the ETAs: what we promised vs how long it really took.
+                guidedSince?.let { (t0, eta) ->
+                    val actual = point.time - t0
+                    Diag.log("guidance", "arrived", mapOf("to" to current.title, "eta" to eta, "actual" to actual,
+                        "ratio" to if (eta > 0) actual / eta else null, "profile" to profileTag()))
+                }
+                guidedSince = null
                 progress = null
                 _active.value = current.copy(state = RouteProgress.State.ARRIVED, next = null, distanceToNext = null, remainingSeconds = 0.0)
                 tracker.setNavigating(false)
@@ -239,6 +283,7 @@ class Navigator(
             RouteProgress.State.OFF_ROUTE -> {
                 val router = mapState.value?.second
                 val r = router?.route(point.coordinate, current.route.destinationNode, profile(), conditions())
+                Diag.log("routing", "off_route", mapOf("at" to point.coordinate, "rerouted" to (r != null), "eta" to r?.duration))
                 if (r != null) {
                     guidance(VoiceGuide.rerouteIn(speech()))
                     follow(r, current.title, announce = false)
@@ -273,13 +318,18 @@ class Navigator(
     fun handleVoice(text: String): String {
         val map = mapState.value?.first
         val s = speech()
-        val cmd = VoiceCommands.parse(text, map, s)
+        // The answer to "Top or bottom?"
+        val asked = askedEnd
+        askedEnd = null
+        val cmd = asked?.let { VoiceCommands.answerEnd(text, it, s) } ?: VoiceCommands.parse(text, map, s)
         onVoiceParsed?.invoke(cmd)
+        Diag.log("voice", "command", mapOf("text" to text, "intent" to cmd.intent.name, "way" to cmd.way?.id, "askEnd" to cmd.askEnd, "dest" to cmd.destinationName))
         val notFollowing = s.t("You're not following a route.", "Nu urmați niciun traseu.")
         val reply: String = when (cmd.intent) {
             VoiceIntent.NAVIGATE -> {
                 val dest = cmd.destination
                 when {
+                    cmd.askEnd && cmd.way != null -> { askedEnd = cmd.way; cmd.reply }
                     dest == null -> cmd.reply
                     tracker.state.value.lastPoint == null -> s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
                     navigateTo(dest, cmd.destinationName ?: "your destination", announce = false) ->
@@ -310,7 +360,8 @@ class Navigator(
             VoiceIntent.FIND_TOILETS, VoiceIntent.FIND_FOOD, VoiceIntent.FIND_DRINK -> findNearby(cmd.need!!, cmd.stepFree)
             VoiceIntent.UNKNOWN -> cmd.reply
         }
-        answer(reply)
+        // "Top or bottom?" waits for the answer right away.
+        if (askedEnd != null) answer(reply) { main.post { listen() } } else answer(reply)
         return reply
     }
 

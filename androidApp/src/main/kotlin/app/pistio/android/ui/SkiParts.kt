@@ -264,6 +264,16 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         RoutePrefsRows(vm)
         Text("\"Avoid\" keeps a colour off your routes unless there's no other way (then Pistio warns you). \"Rather not\" takes it only when it saves a lot of time.",
             style = MaterialTheme.typography.bodySmall)
+        SectionTitle("Your pace")
+        val pace by vm.container.pace.collectAsStateWithLifecycle()
+        val lines = pace.summary(vm.container.speech())
+        if (lines.isEmpty()) Text("Pistio learns how fast you ski each colour, walk, and wait at lifts from the days you record, so times fit you. Record a day to start.",
+            style = MaterialTheme.typography.bodySmall)
+        else {
+            lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
+            Text("Learned from your recorded days; recent days count most.", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { vm.container.resetPace() }) { Text("Reset my pace") }
+        }
         SectionTitle("Ski area")
         // The ski area follows where you are; nothing to pick.
         Text(info?.name ?: "Not at a ski area", Modifier.padding(vertical = 6.dp))
@@ -282,7 +292,10 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         Text("Quiet until a junction or lift is close. Ask with the mic button, a headset button press or your watch: " +
             "\"let's go to slope 32\", \"what's next\", \"how long\", \"stop navigation\".", style = MaterialTheme.typography.bodySmall)
         SectionTitle("Privacy")
-        ToggleRow("Share my live location with friends", s.shareLiveLocation) { v -> vm.settings.update { it.copy(shareLiveLocation = v) } }
+        ToggleRow("Share my live location with friends", s.shareLiveLocation) { v ->
+            app.pistio.android.Diag.log("sharing", "toggled", mapOf("on" to v))
+            vm.settings.update { it.copy(shareLiveLocation = v) }
+        }
         ToggleRow("Help improve the map with my tracks", s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
         Text("While you ski, friends at the same ski area as you see where you are. Map tracks are anonymous.", style = MaterialTheme.typography.bodySmall)
         SectionTitle("Pilot")

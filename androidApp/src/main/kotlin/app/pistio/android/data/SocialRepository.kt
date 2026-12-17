@@ -60,6 +60,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
 
     /** Handles a link opened from a message. Returns false if it isn't an invite. */
     fun open(link: String, meId: String, lang: Lang): Boolean {
+        app.pistio.android.Diag.log("invite", "opened")
         val invite = Invites.parse(link) ?: return false
         val result = _graph.value.accept(invite, meId, Time.now())
         val local = result.outcome == AcceptOutcome.OWN_INVITE || result.outcome == AcceptOutcome.EXPIRED

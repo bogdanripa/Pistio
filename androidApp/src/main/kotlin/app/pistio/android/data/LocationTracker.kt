@@ -121,6 +121,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     }
 
     fun startRecording() {
+        app.pistio.android.Diag.log("recording", "start")
         points.clear()
         barometer(true)
         _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint, startedAt = System.currentTimeMillis() / 1000.0)
@@ -164,6 +165,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     }
 
     fun stopRecording() {
+        app.pistio.android.Diag.log("recording", "stop", mapOf("points" to points.size))
         barometer(false)
         val recorded = points.toList()
         points.clear()

@@ -78,7 +78,8 @@ class ServerFriendsService(
 
     private suspend fun poll() {
         lastPoll = Time.now()
-        val list = runCatching { server.locations() }.getOrNull() ?: return
+        val list = runCatching { server.locations() }.onFailure { app.pistio.android.Diag.error("friends", "locations_failed", it) }.getOrNull() ?: return
+        app.pistio.android.Diag.log("friends", "locations", mapOf("n" to list.size), "debug")
         _friends.value = list.map { l ->
             Friend(
                 id = l.id, name = l.name, ability = Ability.INTERMEDIATE,

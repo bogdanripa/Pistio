@@ -270,7 +270,8 @@ fun StatsGrid(stats: SkiDayStats) {
  * with [onFocus] a line can be tapped to show that part on the map.
  */
 @Composable
-fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int? = null, onFocus: ((Int?) -> Unit)? = null) {
+fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int? = null,
+               sp: app.pistio.core.i18n.Speech = app.pistio.core.i18n.Speech.EN, onFocus: ((Int?) -> Unit)? = null) {
     val legs = androidx.compose.runtime.remember(route, ways) { app.pistio.core.routing.Itinerary.legs(route, ways) }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         legs.forEachIndexed { i, leg ->
@@ -291,7 +292,7 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Text(leg.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(if (leg.kind == app.pistio.core.routing.LegKind.RIDE) "Ride · ${Format.duration(leg.duration)}"
+                        Text(leg.rideLine(sp) ?: if (leg.kind == app.pistio.core.routing.LegKind.RIDE) "Ride · ${Format.duration(leg.duration)}"
                              else "${Format.distance(leg.distance)} · ${Format.duration(leg.duration)}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

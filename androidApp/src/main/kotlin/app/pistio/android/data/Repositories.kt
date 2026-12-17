@@ -345,7 +345,10 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
     fun activeReports(resortId: String?) = book.activeReports(resortId)
     fun forResort(resortId: String?) = book.forResort(resortId)
 
-    fun submit(c: Contribution) = change { submit(c, Time.now()) }
+    fun submit(c: Contribution) {
+        app.pistio.android.Diag.log("contribute", "submit", mapOf("kind" to c.kind.name, "way" to c.wayId))
+        change { submit(c, Time.now()) }
+    }
     fun confirm(id: String, user: String) = change { confirm(id, user, Time.now()) }
     fun dispute(id: String, user: String) = change { dispute(id, user, Time.now()) }
     fun moderate(id: String, approve: Boolean) = change { moderate(id, approve, Time.now()) }

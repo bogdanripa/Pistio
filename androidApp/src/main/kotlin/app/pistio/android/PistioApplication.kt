@@ -37,6 +37,11 @@ import app.pistio.core.community.applying
 import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
+import app.pistio.core.activity.SkiDay
+import app.pistio.core.routing.PaceBook
+import app.pistio.core.telemetry.Telemetry
+import kotlinx.coroutines.flow.asStateFlow
+import app.pistio.core.telemetry.withLiveWaits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -112,6 +117,39 @@ class AppContainer(app: Application) {
     fun conditions(): RoutingConditions =
         RoutingConditions(Time.now(), liftsCloseAt = settings.current.liftsCloseToday())
             .applying(contributions.forResort(mapState.value?.first?.id))
+            .withLiveWaits(liveWaits.value?.takeIf { it.first == mapState.value?.first?.id && Time.now() - it.third < 15 * 60 }?.second ?: emptyMap())
+
+    /** Live lift waits from everyone at this ski area (area id, lift id → seconds, fetched at). */
+    val liveWaits = MutableStateFlow<Triple<String, Map<String, Double>, Double>?>(null)
+
+    private val pacePrefs = app.getSharedPreferences("pace", android.content.Context.MODE_PRIVATE)
+    private val _pace = MutableStateFlow(PaceBook.decode(pacePrefs.getString("book", null)))
+    /** Your own pace, learned from your recorded days (Settings shows it, with a reset). */
+    val pace: StateFlow<PaceBook> = _pace.asStateFlow()
+
+    fun setPace(b: PaceBook) {
+        _pace.value = b
+        pacePrefs.edit().putString("book", b.encode()).apply()
+    }
+
+    fun resetPace() {
+        // Keep the list of days already seen, so a reset doesn't relearn them all at once.
+        setPace(PaceBook(learnedDays = _pace.value.learnedDays))
+        Diag.log("pace", "reset")
+    }
+
+    /** Learns your pace from a recorded day at the current map's ski area. */
+    private suspend fun learnPace(day: SkiDay) {
+        val map = mapState.value?.first ?: return
+        if (day.resortId != null && day.resortId != map.id) return
+        val before = _pace.value
+        val after = withContext(Dispatchers.Default) { runCatching { before.learn(day, map, settings.current.profile) }.getOrNull() } ?: return
+        if (after != before) {
+            setPace(after)
+            Diag.log("pace", "learned", mapOf("day" to day.id, "slopes" to after.slopes.mapValues { "%.2f x%d".format(it.value.factor, it.value.runs) }.toString(),
+                "walk" to after.walk.factor, "liftWaits" to after.liftWaits.mapValues { it.value.size }.toString()))
+        }
+    }
 
     val social = SocialRepository(app.filesDir, server, scope)
 
@@ -124,7 +162,9 @@ class AppContainer(app: Application) {
         if (account.isGuest) return
         if (!server.hasSession) {
             val token = account.idToken ?: activity?.let { account.silentIdToken(it) } ?: return
-            if (!server.signIn(token, settings.current.displayName.takeIf { it != "Me" } ?: a.firstName)) return
+            val ok = server.signIn(token, settings.current.displayName.takeIf { it != "Me" } ?: a.firstName)
+            Diag.log("auth", "server_session", mapOf("ok" to ok), if (ok) "info" else "warn")
+            if (!ok) return
         }
         social.sync(settings.current.displayName.takeIf { it != "Me" })
     }
@@ -139,7 +179,10 @@ class AppContainer(app: Application) {
     fun crewIds(): Set<String> = Crew.memberIds(social.graph.value, Time.now())
     private val voiceInput = VoiceInput(app)
     val navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
-        .also { n -> n.recentDays = { logbook.days.value.sortedByDescending { it.start }.map { it.stats } } }
+        .also { n ->
+            n.recentDays = { logbook.days.value.sortedByDescending { it.start }.map { it.stats } }
+            n.paceBook = { pace.value }
+        }
     val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator, ::speech)
     val watch = WatchBridge(app, scope, navigator, tracker.state, account.account,
         mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary, ::speech)
@@ -225,7 +268,45 @@ class AppContainer(app: Application) {
             presence.cancelNotification()
             val map = mapState.value?.first
             scope.launch {
-                logbook.add(listOf(withContext(Dispatchers.Default) { PistioCore.withLiftQueues(day, map) }))
+                val full = withContext(Dispatchers.Default) { PistioCore.withLiftQueues(day, map) }
+                logbook.add(listOf(full))
+                Diag.log("recording", "day_finished", mapOf("points" to day.points.size, "runs" to day.stats.runs,
+                    "segments" to day.segments.groupingBy { it.kind.name }.eachCount().toString(), "queues" to full.liftQueues.size,
+                    "skiing" to day.stats.skiingTime, "lift" to day.stats.liftTime, "top" to day.stats.topSpeed))
+                if (!tracker.state.value.demo) learnPace(full)
+            }
+        }
+        Diag.init(app, server, settings.deviceId, scope)
+        Diag.area = { mapState.value?.first?.id }
+        // Ski area loaded (or changed).
+        scope.launch {
+            mapState.map { it?.first }.distinctUntilChanged { a, b -> a?.id == b?.id }.collect { m ->
+                if (m != null) Diag.log("area", "loaded", mapOf("id" to m.id, "name" to m.name, "ways" to m.ways.size,
+                    "nodes" to m.nodes.size, "pois" to m.pointsOfInterest.size))
+            }
+        }
+        // Your pace from days recorded before this version: learned once per day, in the background.
+        scope.launch {
+            mapState.map { it?.first?.id }.distinctUntilChanged().collect { id ->
+                if (id == null) return@collect
+                for (d in logbook.days.value.filter { it.resortId == id && it.id !in pace.value.learnedDays }.sortedBy { it.start }.takeLast(10)) {
+                    logbook.day(d.id)?.let { learnPace(it) }
+                }
+            }
+        }
+        // Live lift waits at this ski area, every 2 minutes while the app runs.
+        scope.launch {
+            while (true) {
+                val id = mapState.value?.first?.id
+                if (id != null && server.hasSession) {
+                    val body = server.liveQueues(id)
+                    if (body != null) {
+                        val waits = Telemetry.parseLiveWaits(body)
+                        liveWaits.value = Triple(id, waits, Time.now())
+                        Diag.log("queues", "live_fetched", mapOf("lifts" to waits.size, "waits" to waits.entries.joinToString { "${it.key}:${it.value.toInt()}" }))
+                    } else Diag.log("queues", "live_unavailable", level = "warn")
+                }
+                kotlinx.coroutines.delay(120_000)
             }
         }
         scope.launch { tracker.state.map { it.startedAt }.distinctUntilChanged().collect { lastQueue.value = null } }
@@ -240,6 +321,12 @@ class AppContainer(app: Application) {
                 for (q in fresh) {
                     contributions.submit(Contribution.queueTime(q, map.id, userId, tracker.state.value.lastPoint?.horizontalAccuracy))
                     lastQueue.value = q
+                    Diag.log("queues", "measured", mapOf("lift" to q.liftId, "wait" to q.wait))
+                }
+                // Everyone's live waits come from these: sent right away when "Help improve tracks" is on.
+                if (fresh.isNotEmpty() && settings.current.contributeTraces) {
+                    val ok = server.postQueues(Telemetry.queuesBody(map.id, fresh))
+                    Diag.log("queues", "uploaded", mapOf("n" to fresh.size, "ok" to ok), if (ok) "info" else "warn")
                 }
             }
         }

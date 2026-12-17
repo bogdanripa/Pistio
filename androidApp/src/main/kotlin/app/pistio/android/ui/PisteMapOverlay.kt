@@ -123,7 +123,7 @@ class PisteMapOverlay(
                 MapSymbol.RESTAURANT, MapSymbol.BAR -> {
                     badge(canvas, x, y, if (l.symbol == MapSymbol.BAR) PisteMapStyle.BAR.c() else PisteMapStyle.HUT.c())
                     if (l.symbol == MapSymbol.RESTAURANT) hut(canvas, x, y) else label(canvas, "B", x, y, 12f, Color.WHITE, haloed = false)
-                    l.toilets?.let { wc(canvas, x + 13 * d, y - 11 * d, it, small = true) }
+                    // No "WC" tag on huts and bars: too much on the map. Their sheet still says so, and they still answer "toilets".
                 }
                 MapSymbol.TOILETS -> wc(canvas, x, y, l.toilets ?: ToiletLevel.UNKNOWN, small = false)
             }
