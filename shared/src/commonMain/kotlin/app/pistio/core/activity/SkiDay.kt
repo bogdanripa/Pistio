@@ -41,7 +41,9 @@ data class SkiDay(
     fun withLiftQueues(map: ResortMap): SkiDay {
         val box = map.boundingBox ?: return this
         if (points.isEmpty() || points.count { box.contains(it.coordinate) } * 2 < points.size) return this
-        return copy(liftQueues = LiftQueueDetector(map).detect(points, segments), resortId = resortId ?: map.id)
+        // On the map, a long stop at a hut also ends a run.
+        return copy(liftQueues = LiftQueueDetector(map).detect(points, segments), resortId = resortId ?: map.id,
+            stats = StatsCalculator.compute(points, segments, huts = StatsCalculator.huts(map)))
     }
 
     companion object {

@@ -1,6 +1,9 @@
 package app.pistio.core.activity
 
+import app.pistio.core.Coordinate
 import app.pistio.core.TrackPoint
+import app.pistio.core.map.PointOfInterest
+import app.pistio.core.map.ResortMap
 import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.math.min
@@ -234,7 +237,10 @@ data class SkiDayStats(
     }
 }
 
-/** One run of the day: where it is in the track, how long, how far down, how fast. */
+/**
+ * One run of the day: from leaving a lift to boarding the next one (or a long break). Short stops on the way
+ * (waiting for friends, a fall) stay inside the run: [duration] is moving time, [pause] the time stood still.
+ */
 data class RunSummary(
     val number: Int,
     val startIndex: Int,
@@ -244,18 +250,51 @@ data class RunSummary(
     val distance: Double,
     val vertical: Double,
     val topSpeed: Double,
+    /** Seconds stopped inside the run. */
+    val pause: Double = 0.0,
 ) {
     val averageSpeed: Double get() = if (duration > 0) distance / duration else 0.0
+    val end: Double get() = start + duration + pause
 }
 
 object StatsCalculator {
     /** Speeds above this are GPS spikes (≈ 162 km/h). */
     const val MAX_PLAUSIBLE_SPEED = 45.0
 
+    /** Faster gains than this (m/s²) between two fixes are GPS jumps, not a skier. */
+    const val MAX_ACCELERATION = 8.0
+
+    /** A top speed counts only when held for this long (seconds). */
+    const val SUSTAIN = 3.0
+
+    /** ...at no less than this share of that speed in any second of it. */
+    private const val HOLD = 0.75
+
+    /** A run ends at a lift, or after a stop this long (seconds)... */
+    const val LONG_BREAK = 12 * 60.0
+
+    /** ...or after this long stopped at a hut or bar. */
+    const val HUT_BREAK = 5 * 60.0
+
+    /** How close to a hut a stop must be to count as a stop at that hut (metres). */
+    const val HUT_RADIUS = 80.0
+
+    /**
+     * Bumped whenever runs or stats are counted differently, so the apps recompute saved days once.
+     * 2: runs no longer split at short stops; top speed must hold for 3 s and GPS jumps are dropped.
+     */
+    const val VERSION = 2
+
+    /** Huts and bars of [map] where a long stop ends a run. */
+    fun huts(map: ResortMap?): List<Coordinate> =
+        map?.pointsOfInterest?.filter { it.kind == PointOfInterest.Kind.RESTAURANT || it.kind == PointOfInterest.Kind.BAR }
+            ?.map { it.coordinate } ?: emptyList()
+
     fun compute(
         points: List<TrackPoint>,
         segments: List<ActivitySegment>,
         segmenter: ActivitySegmenter = ActivitySegmenter(),
+        huts: List<Coordinate> = emptyList(),
     ): SkiDayStats {
         if (points.size < 2) return SkiDayStats()
         val alt = segmenter.smoothedAltitudes(points)
@@ -264,7 +303,6 @@ object StatsCalculator {
         var total = 0.0
         var top = 0.0
         var vertical = 0.0
-        var runs = 0
         var lifts = 0
         var skiing = 0.0
         var lift = 0.0
@@ -275,21 +313,19 @@ object StatsCalculator {
                 ActivityKind.LIFT -> {
                     lifts++
                     lift += seg.duration
-                    total += distance(points, seg)
+                    total += distance(points, seg.startIndex, seg.endIndex)
                 }
                 ActivityKind.SKIING -> {
-                    val d = distance(points, seg)
+                    val d = distance(points, seg.startIndex, seg.endIndex)
                     downhill += d
                     total += d
                     skiing += seg.duration
-                    var descent = 0.0
-                    for (i in seg.startIndex + 1..seg.endIndex) if (alt[i] < alt[i - 1]) descent += alt[i - 1] - alt[i]
-                    vertical += descent
-                    if (descent >= 30) runs++
-                    top = max(top, topSpeed(points, seg))
+                    vertical += descent(alt, seg)
+                    top = max(top, topSpeed(points, seg.startIndex, seg.endIndex))
                 }
             }
         }
+        val runs = runGroups(points, segments, huts).count { g -> g.sumOf { descent(alt, segments[it]) } >= MIN_RUN_DESCENT }
         return SkiDayStats(
             downhillDistance = downhill, totalDistance = total, topSpeed = top,
             averageSpeed = if (skiing > 0) downhill / skiing else 0.0,
@@ -299,47 +335,156 @@ object StatsCalculator {
         )
     }
 
-    /** Today's runs, as counted in [compute] (skiing with at least 30 m of descent), newest last. */
+    /** Today's runs, as counted in [compute] (at least 30 m of descent), newest last. */
     fun runs(
         points: List<TrackPoint>,
         segments: List<ActivitySegment>,
         segmenter: ActivitySegmenter = ActivitySegmenter(),
+        huts: List<Coordinate> = emptyList(),
     ): List<RunSummary> {
         if (points.size < 2) return emptyList()
         val alt = segmenter.smoothedAltitudes(points)
         val out = mutableListOf<RunSummary>()
-        for (seg in segments) {
-            if (seg.kind != ActivityKind.SKIING) continue
-            var descent = 0.0
-            for (i in seg.startIndex + 1..seg.endIndex) if (alt[i] < alt[i - 1]) descent += alt[i - 1] - alt[i]
-            if (descent < 30) continue
-            out += RunSummary(out.size + 1, seg.startIndex, seg.endIndex, seg.start, seg.duration,
-                distance(points, seg), descent, topSpeed(points, seg))
+        for (g in runGroups(points, segments, huts)) {
+            val r = summarize(points, segments, alt, g, out.size + 1)
+            if (r.vertical >= MIN_RUN_DESCENT) out += r
         }
         return out
     }
 
-    private fun distance(p: List<TrackPoint>, seg: ActivitySegment): Double {
+    /**
+     * Skiing segments grouped into runs (indices into [segments]). A run ends when the skier boards a lift,
+     * stops for longer than [LONG_BREAK], or stops for longer than [HUT_BREAK] at one of [huts].
+     * Groups with little descent (skating across a flat) are included; [runs] filters them.
+     */
+    fun runGroups(points: List<TrackPoint>, segments: List<ActivitySegment>, huts: List<Coordinate> = emptyList()): List<List<Int>> {
+        val out = mutableListOf<List<Int>>()
+        var cur = mutableListOf<Int>()
+        fun close() { if (cur.isNotEmpty()) out += cur; cur = mutableListOf() }
+        for ((k, s) in segments.withIndex()) {
+            when (s.kind) {
+                ActivityKind.SKIING -> cur += k
+                ActivityKind.LIFT -> close()
+                ActivityKind.STOPPED -> {
+                    val at = points[(s.startIndex + s.endIndex) / 2].coordinate
+                    if (s.duration > LONG_BREAK || (s.duration > HUT_BREAK && huts.any { it.distanceTo(at) <= HUT_RADIUS })) close()
+                }
+            }
+        }
+        close()
+        return out
+    }
+
+    /** One run from a group of skiing segments; stops between them count as pause, not skiing. */
+    internal fun summarize(points: List<TrackPoint>, segments: List<ActivitySegment>, alt: DoubleArray, group: List<Int>, number: Int): RunSummary {
+        val first = segments[group.first()]
+        val last = segments[group.last()]
+        var moving = 0.0
+        var dist = 0.0
+        var down = 0.0
+        var top = 0.0
+        for (k in group) {
+            val s = segments[k]
+            moving += s.duration
+            dist += distance(points, s.startIndex, s.endIndex)
+            down += descent(alt, s)
+            top = max(top, topSpeed(points, s.startIndex, s.endIndex))
+        }
+        return RunSummary(number, first.startIndex, last.endIndex, first.start, moving, dist, down, top,
+            pause = max(0.0, last.end - first.start - moving))
+    }
+
+    private const val MIN_RUN_DESCENT = 30.0
+
+    private fun descent(alt: DoubleArray, seg: ActivitySegment): Double {
         var d = 0.0
-        for (i in seg.startIndex + 1..seg.endIndex) d += p[i - 1].coordinate.distanceTo(p[i].coordinate)
+        for (i in seg.startIndex + 1..seg.endIndex) if (alt[i] < alt[i - 1]) d += alt[i - 1] - alt[i]
         return d
     }
 
-    /** Best speed over a ~3 s window, ignoring implausible spikes. */
-    private fun topSpeed(p: List<TrackPoint>, seg: ActivitySegment): Double {
-        if (seg.endIndex <= seg.startIndex) return 0.0
+    /** Distance along the track, skipping teleports between fixes. */
+    fun distance(p: List<TrackPoint>, from: Int, to: Int): Double {
+        var d = 0.0
+        for (i in from + 1..to) {
+            val step = p[i - 1].coordinate.distanceTo(p[i].coordinate)
+            val dt = p[i].time - p[i - 1].time
+            if (dt <= 0 || step / dt <= MAX_PLAUSIBLE_SPEED) d += step
+        }
+        return d
+    }
+
+    /**
+     * The fixes in [from]..[to] that a skier could have made: a fix is dropped when reaching it from the last
+     * kept one needs more than [MAX_PLAUSIBLE_SPEED], or a speed gain above [MAX_ACCELERATION]. After three
+     * dropped fixes in a row (or a gap of 10 s) the track is trusted again, so a wrong anchor can't swallow a run.
+     */
+    fun plausibleFixes(p: List<TrackPoint>, from: Int, to: Int): List<Int> {
+        if (to < from) return emptyList()
+        val out = mutableListOf(from)
+        var lastV: Double? = null
+        var dropped = 0
+        for (i in from + 1..to) {
+            val j = out.last()
+            val dt = p[i].time - p[j].time
+            if (dt <= 0) continue
+            val v = p[j].coordinate.distanceTo(p[i].coordinate) / dt
+            val prev = lastV
+            val jump = v > MAX_PLAUSIBLE_SPEED || (prev != null && (v - prev) / dt > MAX_ACCELERATION)
+            if (jump && dropped < 3 && dt <= 10) {
+                dropped++
+                continue
+            }
+            out += i
+            lastV = if (jump) null else v
+            dropped = 0
+        }
+        return out
+    }
+
+    /**
+     * Best speed held for about [SUSTAIN] seconds between [from] and [to], over plausible fixes only (a short burst
+     * inside the window doesn't count). A reported
+     * (Doppler) speed counts when every fix in the window reports at least that much and none of them jumps.
+     */
+    fun topSpeed(p: List<TrackPoint>, from: Int, to: Int): Double {
+        if (to <= from) return 0.0
+        val acc = plausibleFixes(p, from, to)
+        if (acc.size < 2) return 0.0
+        // Reported speeds, NaN when missing or when they jump faster than a skier can accelerate.
+        val rep = DoubleArray(acc.size) { Double.NaN }
+        var lastRep = Double.NaN
+        var lastT = 0.0
+        for ((k, i) in acc.withIndex()) {
+            val s = p[i].speed ?: continue
+            if (s < 0 || s > MAX_PLAUSIBLE_SPEED) continue
+            val dt = p[i].time - lastT
+            if (!lastRep.isNaN() && dt > 0 && dt <= 10 && (s - lastRep) / dt > MAX_ACCELERATION) continue
+            rep[k] = s
+            lastRep = s
+            lastT = p[i].time
+        }
         var best = 0.0
-        var a = seg.startIndex
+        var a = 0
         var dist = 0.0
-        for (b in seg.startIndex + 1..seg.endIndex) {
-            dist += p[b - 1].coordinate.distanceTo(p[b].coordinate)
-            while (a < b && p[b].time - p[a].time > 3) {
-                dist -= p[a].coordinate.distanceTo(p[a + 1].coordinate)
+        for (b in 1 until acc.size) {
+            dist += p[acc[b - 1]].coordinate.distanceTo(p[acc[b]].coordinate)
+            while (a < b - 1 && p[acc[b]].time - p[acc[a + 1]].time >= SUSTAIN) {
+                dist -= p[acc[a]].coordinate.distanceTo(p[acc[a + 1]].coordinate)
                 a++
             }
-            val dt = p[b].time - p[a].time
-            var v = if (dt >= 1) dist / dt else 0.0
-            p[b].speed?.let { if (it >= 0) v = max(v, it) }
+            val dt = p[acc[b]].time - p[acc[a]].time
+            if (dt < SUSTAIN - 0.5) continue
+            var v = dist / dt
+            // Held, not a burst: every step in the window is close to the window's speed.
+            var steady = true
+            for (k in a + 1..b) {
+                val st = p[acc[k]].time - p[acc[k - 1]].time
+                if (st > 0 && p[acc[k - 1]].coordinate.distanceTo(p[acc[k]].coordinate) / st < v * HOLD) { steady = false; break }
+            }
+            if (!steady) v = 0.0
+            var held = Double.MAX_VALUE
+            for (k in a..b) held = if (rep[k].isNaN()) Double.NaN else min(held, rep[k])
+            if (!held.isNaN()) v = max(v, held)
             if (v <= MAX_PLAUSIBLE_SPEED) best = max(best, v)
         }
         return best

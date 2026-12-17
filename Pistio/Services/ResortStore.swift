@@ -49,9 +49,12 @@ final class ResortStore {
     /// Opens a resort from the offline cache, downloading it first if needed.
     func select(_ info: ResortInfo, forceRefresh: Bool = false) async {
         if !forceRefresh, let map = recent[info.id] {
+            Diag.log("area", "load", ["id": info.id, "source": "memory", "ms": 0])
             show(map, info)
             return
         }
+        let t0 = Date()
+        var source = "disk", downloadMs = 0
         isLoading = true
         loadingName = info.name
         lastError = nil
@@ -59,7 +62,10 @@ final class ResortStore {
         let file = dir.appendingPathComponent("\(info.id).json")
         do {
             if forceRefresh || !FileManager.default.fileExists(atPath: file.path) {
-                let data = try await download(info)
+                let t1 = Date()
+                let (data, from) = try await download(info)
+                source = from
+                downloadMs = Int(Date().timeIntervalSince(t1) * 1000)
                 try data.write(to: file, options: .atomic)
                 if !downloaded.contains(info) {
                     downloaded.append(info)
@@ -76,8 +82,11 @@ final class ResortStore {
             recentOrder.removeAll { $0 == info.id }
             recentOrder.append(info.id)
             if recentOrder.count > 4 { recent[recentOrder.removeFirst()] = nil }
+            Diag.log("area", "load", ["id": info.id, "name": info.name, "source": source, "downloadMs": downloadMs,
+                                      "ms": Int(Date().timeIntervalSince(t0) * 1000), "ways": map.ways.count])
             show(map, info)
         } catch {
+            Diag.error("area", "load_failed", error, ["id": info.id, "name": info.name, "source": source, "ms": Int(Date().timeIntervalSince(t0) * 1000)])
             lastError = "Couldn't load \(info.name). \(Self.describe(error))"
         }
     }
@@ -95,10 +104,11 @@ final class ResortStore {
     }
 
     /// Pistio's server keeps a copy of each ski area's map; the public OpenStreetMap servers are the fallback.
-    private func download(_ info: ResortInfo) async throws -> Data {
+    private func download(_ info: ResortInfo) async throws -> (Data, String) {
         let query = OsmImporter.shared.overpassQuery(box: info.box)
-        if let data = await fromPistio(info, query: query) { return data }
-        return try await overpass(query, timeout: 180)
+        if let data = await fromPistio(info, query: query) { return (data, "server") }
+        Diag.log("area", "server_miss", ["id": info.id], level: "warn")
+        return (try await overpass(query, timeout: 180), "overpass")
     }
 
     private func fromPistio(_ info: ResortInfo, query: String) async -> Data? {

@@ -59,6 +59,15 @@ struct LogbookView: View {
                 }
             }
             .sheet(isPresented: $showImport) { ImportView() }
+            // Saved days were counted with older rules (runs split at every stop, GPS spikes in the top speed):
+            // recompute them once from their stored tracks whenever the shared rules change.
+            .task(id: model.logbook.days.isEmpty) {
+                let key = "logbook.statsVersion"
+                let current = Int(StatsCalculator.shared.VERSION)
+                guard !model.logbook.days.isEmpty, UserDefaults.standard.integer(forKey: key) < current else { return }
+                await model.logbook.recomputeAll(map: model.map)
+                UserDefaults.standard.set(current, forKey: key)
+            }
             .sheet(item: $export) { item in
                 ShareLink(item: item.url) { Label("Share export", systemImage: "square.and.arrow.up") }
                     .padding()
@@ -106,47 +115,63 @@ struct DayDetailView: View {
     @Environment(AppModel.self) private var model
     let summary: DaySummary
     @State private var day: SkiDay?
+    @State private var insights: DayInsights?
+    @State private var selected: Int?
+    @State private var fullscreen = false
 
     var body: some View {
+        let sp = model.speech
         List {
-            if let day {
+            if let day, let ins = insights {
                 Section {
-                    Map(initialPosition: .automatic) {
-                        // The slopes of that day's area, stepped back, under your track drawn bold.
-                        if let resort = model.map, let first = day.points.first,
-                           resort.boundingBox?.expanded(metres: 2000).contains(c: first.coordinate) == true {
-                            ResortOverlay(map: resort, zoom: 13, faded: true)
+                    ZStack(alignment: .topLeading) {
+                        DayMapView(insights: ins, selected: selected, interactive: false)
+                        // The small map only opens the big one.
+                        Color.clear.contentShape(Rectangle()).onTapGesture { fullscreen = true }
+                        if let selected { SelectionChip(insights: ins, index: selected).padding(10) }
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        Button { fullscreen = true } label: {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)
+                                .frame(width: 40, height: 40).background(.white, in: Circle()).shadow(radius: 2)
                         }
-                        TrackOverlay(points: day.points, segments: day.segments, width: 5)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(sp.t(en: "Full-screen map", ro: "Hartă pe tot ecranul"))
+                        .padding(10)
                     }
                     .frame(height: 280)
                     .listRowInsets(EdgeInsets())
                 }
-                Section("Stats") { StatsGrid(stats: day.stats).padding(.vertical, 4) }
+                Section(sp.t(en: "Stats", ro: "Statistici")) { StatsGrid(stats: ins.stats).padding(.vertical, 4) }
+                if !ins.entries.isEmpty {
+                    Section(sp.t(en: "Highlights", ro: "Repere")) {
+                        DayHighlights(insights: ins) { i in withAnimation { selected = i } }
+                            .listRowInsets(EdgeInsets())
+                    }
+                }
                 if !day.liftQueues.isEmpty {
                     Section {
                         LiftQueuesCard(queues: day.liftQueues)
                     } header: {
-                        Text(model.speech.t(en: "Lift queues", ro: "Cozi la lift"))
+                        Text(sp.t(en: "Lift queues", ro: "Cozi la lift"))
                     } footer: {
-                        Text(model.speech.t(en: "Measured from your track: from slowing down near the bottom station until the ride started. Shared as live queue times with skiers at the resort.",
-                                            ro: "Măsurat din traseul tău: de când ai încetinit lângă stația de jos până a pornit urcarea. Trimis ca timp de așteptare live pentru schiorii din stațiune."))
+                        Text(sp.t(en: "Measured from your track: from slowing down near the bottom station until the ride started. Shared as live queue times with skiers at the resort.",
+                                  ro: "Măsurat din traseul tău: de când ai încetinit lângă stația de jos până a pornit urcarea. Trimis ca timp de așteptare live pentru schiorii din stațiune."))
                     }
                 }
-                Section("Timeline") {
-                    ForEach(Array(day.segments.enumerated()), id: \.offset) { _, seg in
-                        HStack {
-                            Label(seg.kind.label, systemImage: seg.kind.symbol).foregroundStyle(seg.kind.color)
-                            Spacer()
-                            Text("\(Format.time(seg.start)) · \(Format.duration(seg.duration))")
-                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Section(sp.t(en: "Timeline", ro: "Cronologie")) {
+                    ForEach(0..<ins.entries.count, id: \.self) { i in
+                        EntryRow(insights: ins, index: i, selected: selected == i) {
+                            withAnimation(.snappy) { selected = selected == i ? nil : i }
                         }
+                        .listRowBackground(selected == i ? Color.brandBlue.opacity(0.08) : Color(uiColor: .secondarySystemGroupedBackground))
                     }
                 }
                 if let file = day.originalFileName {
-                    Section("Imported") {
-                        LabeledContent("File", value: file)
-                        LabeledContent("Points", value: "\(day.points.count)")
+                    Section(sp.t(en: "Imported", ro: "Importat")) {
+                        LabeledContent(sp.t(en: "File", ro: "Fișier"), value: file)
+                        LabeledContent(sp.t(en: "Points", ro: "Puncte"), value: "\(day.points.count)")
                     }
                 }
             } else {
@@ -154,10 +179,416 @@ struct DayDetailView: View {
             }
         }
         .navigationTitle(Format.day(summary.start))
+        .sensoryFeedback(.selection, trigger: selected)
+        .fullScreenCover(isPresented: $fullscreen) {
+            if let ins = insights { FullScreenDayView(insights: ins, title: Format.day(summary.start), selected: $selected) }
+        }
         .task {
             let id = summary.id
-            day = model.logbook.day(id)
+            guard let d = model.logbook.day(id) else { return }
+            day = d
+            // Segments, stats and runs are recomputed from the stored track with the current rules.
+            let map = model.map
+            insights = await Task.detached(priority: .userInitiated) { DayInsights.companion.of(day: d, map: map) }.value
         }
+    }
+}
+
+/// The day's track on the resort: each run in its slope's colour with a white edge, lifts dark and dashed,
+/// over the faded piste map. With `selected` that run or lift stands out and the camera fits it.
+private struct DayMapView: View {
+    @Environment(AppModel.self) private var model
+    let insights: DayInsights
+    let selected: Int?
+    var interactive = true
+    @State private var position: MapCameraPosition = .automatic
+
+    var body: some View {
+        Map(position: $position, interactionModes: interactive ? .all : []) {
+            if let resort = model.map, let first = insights.points.first,
+               resort.boundingBox?.expanded(metres: 2000).contains(c: first.coordinate) == true {
+                ResortOverlay(map: resort, zoom: 13, faded: true)
+            }
+            DayTrackOverlay(insights: insights, selected: selected)
+        }
+        .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
+        .onAppear { fit(animated: false) }
+        .onChange(of: selected) { fit(animated: true) }
+    }
+
+    private func fit(animated: Bool) {
+        let box = selected.flatMap { i in i < insights.entries.count ? insights.entries[i].box : nil }
+            ?? BoundingBox.companion.enclosing(coords: insights.points.map(\.coordinate))
+        guard let box else { return }
+        if animated { withAnimation(.easeInOut(duration: 0.6)) { position = .region(box.region) } } else { position = .region(box.region) }
+    }
+}
+
+private struct DayTrackOverlay: MapContent {
+    let insights: DayInsights
+    let selected: Int?
+
+    private struct Piece: Identifiable {
+        let id: Int
+        let coords: [CLLocationCoordinate2D]
+        let color: Color
+        let dashed: Bool
+    }
+
+    var body: some MapContent {
+        let all = insights.pieces.enumerated().map { i, p in
+            (Piece(id: i, coords: p.path.map(\.cl), color: Color(argb: p.color), dashed: p.dashed), selected == nil || Int(p.entry) == selected)
+        }
+        let on = all.filter(\.1).map(\.0), off = all.filter { !$0.1 }.map(\.0)
+        let w: Double = selected == nil ? 5 : 6.5
+        // Everything else steps back when one run or lift is picked.
+        ForEach(off) { p in
+            MapPolyline(coordinates: p.coords).stroke(p.color.opacity(0.22),
+                style: StrokeStyle(lineWidth: p.dashed ? 2 : 3, lineCap: .round, lineJoin: .round, dash: p.dashed ? [5, 5] : []))
+        }
+        ForEach(on) { p in
+            MapPolyline(coordinates: p.coords).stroke(.white, style: StrokeStyle(lineWidth: p.dashed ? w * 0.55 + 3 : w + 4, lineCap: .round, lineJoin: .round))
+        }
+        ForEach(on.filter { !$0.dashed }) { p in
+            MapPolyline(coordinates: p.coords).stroke(p.color, style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
+        }
+        ForEach(on.filter(\.dashed)) { p in
+            MapPolyline(coordinates: p.coords).stroke(p.color, style: StrokeStyle(lineWidth: w * 0.55, lineCap: .butt, dash: [6, 5]))
+        }
+        if let selected, selected < insights.entries.count {
+            let e = insights.entries[selected]
+            Annotation("", coordinate: insights.points[Int(e.startIndex)].coordinate.cl) {
+                Circle().fill(Color.brandTeal).frame(width: 12, height: 12).overlay(Circle().stroke(.white, lineWidth: 2.5))
+            }
+            .annotationTitles(.hidden)
+            Annotation("", coordinate: insights.points[Int(e.endIndex)].coordinate.cl) {
+                Circle().fill(Color.brandNavy).frame(width: 12, height: 12).overlay(Circle().stroke(.white, lineWidth: 2.5))
+            }
+            .annotationTitles(.hidden)
+        }
+    }
+}
+
+/// The picked run or lift's name and numbers, over the map.
+private struct SelectionChip: View {
+    @Environment(AppModel.self) private var model
+    let insights: DayInsights
+    let index: Int
+
+    var body: some View {
+        if index < insights.entries.count {
+            let e = insights.entries[index]
+            HStack(spacing: 8) {
+                EntryBadge(entry: e, size: 26)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(DayInsights.companion.title(e: e, sp: model.speech)).font(.body(14, .bold)).foregroundStyle(Color.brandNavy).lineLimit(1)
+                    Text(DayInsights.companion.subtitle(e: e, sp: model.speech)).font(.body(12)).foregroundStyle(Color(white: 0.35)).lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(.white, in: RoundedRectangle(cornerRadius: 14))
+            .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+        }
+    }
+}
+
+/// Full-screen map with the day's timeline in a drawer: a peek at the bottom, or dragged up most of the screen.
+private struct FullScreenDayView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let insights: DayInsights
+    let title: String
+    @Binding var selected: Int?
+    @State private var detent: PresentationDetent = .height(190)
+
+    var body: some View {
+        let sp = model.speech
+        ZStack(alignment: .topLeading) {
+            DayMapView(insights: insights, selected: selected).ignoresSafeArea()
+            HStack(alignment: .top, spacing: 8) {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)
+                        .frame(width: 40, height: 40).background(.white, in: Circle()).shadow(radius: 2)
+                }
+                .accessibilityLabel(sp.t(en: "Close map", ro: "Închide harta"))
+                if let selected { SelectionChip(insights: insights, index: selected) }
+            }
+            .padding(12)
+        }
+        .sheet(isPresented: .constant(true)) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title.uppercased()).font(.display(24)).foregroundStyle(Color.brandInk)
+                        Text("\(insights.stats.runs) \(sp.t(en: "runs", ro: "coborâri")) · \(Format.distance(insights.stats.verticalDescent)) \(sp.t(en: "vertical", ro: "diferență de nivel")) · \(insights.stats.liftRides) \(sp.t(en: "lifts", ro: "urcări"))")
+                            .font(.body(13)).foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)
+                    LazyVStack(spacing: 0) {
+                        ForEach(0..<insights.entries.count, id: \.self) { i in
+                            EntryRow(insights: insights, index: i, selected: selected == i) {
+                                withAnimation(.snappy) { selected = selected == i ? nil : i }
+                            }
+                            .padding(.horizontal, 20).padding(.vertical, 8)
+                            .background(selected == i ? Color.brandBlue.opacity(0.08) : .clear)
+                        }
+                    }
+                    .padding(.bottom, 24)
+                }
+            }
+            .presentationDetents([.height(190), .fraction(0.72)], selection: $detent)
+            .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.72)))
+            .presentationDragIndicator(.visible)
+            .interactiveDismissDisabled()
+            .sensoryFeedback(.selection, trigger: selected)
+        }
+    }
+}
+
+/// A coloured square for a run (its slope's colour), dark for a lift, grey for a break.
+private struct EntryBadge: View {
+    let entry: DayEntry
+    var size: CGFloat = 34
+
+    var body: some View {
+        let (bg, symbol): (Color, String) = entry.isRun ? (Color(argb: DayInsights.companion.colorOf(way: entry.way)), "figure.skiing.downhill")
+            : entry.isLift ? (Color(argb: DayInsights.companion.LIFT), entry.way?.liftType?.isEnclosed == true ? "cablecar" : "chair.lounge")
+            : (Color(white: 0.72), "pause.circle")
+        Image(systemName: symbol).font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(bg, in: RoundedRectangle(cornerRadius: size * 0.3))
+    }
+}
+
+/// A timeline row named after its slope or lift; tapped, it shows it on the map and opens its numbers.
+private struct EntryRow: View {
+    @Environment(AppModel.self) private var model
+    let insights: DayInsights
+    let index: Int
+    let selected: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        let e = insights.entries[index]
+        let sp = model.speech
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: onTap) {
+                HStack(spacing: 12) {
+                    EntryBadge(entry: e)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(DayInsights.companion.title(e: e, sp: sp)).font(.body(15, .bold))
+                            .foregroundStyle(e.isBreak ? Color.secondary : Color.brandInk).lineLimit(1)
+                        Text(DayInsights.companion.subtitle(e: e, sp: sp)).font(.body(13)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    Text(Format.time(e.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(sp.t(en: "Shows it on the map", ro: "Arată pe hartă"))
+            if selected { EntryDetail(insights: insights, entry: e).padding(.leading, 46).padding(.top, 10) }
+        }
+    }
+}
+
+/// The numbers of one run, lift ride or break, with a speed and altitude chart for runs.
+private struct EntryDetail: View {
+    @Environment(AppModel.self) private var model
+    let insights: DayInsights
+    let entry: DayEntry
+
+    var body: some View {
+        let sp = model.speech
+        let e = entry
+        VStack(alignment: .leading, spacing: 10) {
+            if e.isRun {
+                if e.slopes.count > 1 {
+                    Text(DayInsights.companion.route(e: e, sp: sp)).font(.body(13, .semibold)).foregroundStyle(Color.brandLink)
+                }
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                    GridRow {
+                        MiniStat(value: Format.distance(e.distance), label: sp.t(en: "Distance", ro: "Distanță"))
+                        MiniStat(value: Format.distance(e.vertical), label: sp.t(en: "Vertical", ro: "Diferență"))
+                        MiniStat(value: Format.duration(e.movingTime), label: sp.t(en: "Skiing", ro: "Pe schiuri"))
+                    }
+                    GridRow {
+                        MiniStat(value: Format.speed(e.topSpeed), label: sp.t(en: "Top", ro: "Maximă"), color: .brandLink)
+                        MiniStat(value: Format.speed(e.averageSpeed), label: sp.t(en: "Average", ro: "Medie"))
+                        MiniStat(value: e.pause >= 30 ? Format.duration(e.pause) : "–", label: sp.t(en: "Stopped", ro: "Oprit"))
+                    }
+                }
+                let profile = insights.profile(entry: e, maxSamples: 120)
+                if profile.count > 2 {
+                    ProfileChart(samples: profile, showSpeed: true).frame(height: 110)
+                    HStack(spacing: 12) {
+                        Label(sp.t(en: "Speed", ro: "Viteză"), systemImage: "circle.fill").foregroundStyle(Color.brandBlue)
+                        Label(sp.t(en: "Altitude", ro: "Altitudine"), systemImage: "circle.fill").foregroundStyle(ProfileChart.altitude)
+                    }
+                    .font(.caption2).labelStyle(DotLabel())
+                }
+            } else if e.isLift {
+                Grid(alignment: .leading, horizontalSpacing: 12) {
+                    GridRow {
+                        MiniStat(value: Format.duration(e.movingTime), label: sp.t(en: "Ride", ro: "Urcare"))
+                        MiniStat(value: e.wait >= 30 ? Format.duration(e.wait) : sp.t(en: "None", ro: "Deloc"), label: sp.t(en: "Queue", ro: "Coadă"),
+                                 color: e.wait >= 300 ? .brandSignal : .brandInk)
+                        MiniStat(value: "+" + Format.distance(e.vertical), label: sp.t(en: "Climb", ro: "Urcă"))
+                    }
+                }
+            }
+            Text("\(Format.time(e.start)) – \(Format.time(e.end))").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.bottom, 4)
+    }
+}
+
+private struct DotLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) { configuration.icon.font(.system(size: 7)); configuration.title.foregroundStyle(.secondary) }
+    }
+}
+
+private struct MiniStat: View {
+    let value: String
+    let label: String
+    var color: Color = .brandInk
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).font(.display(18)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label.uppercased()).font(.body(10, .bold)).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Altitude as a soft area, speed (optional) as a blue line on top. Plain paths, no chart library.
+private struct ProfileChart: View {
+    static let altitude = Color(red: 0.60, green: 0.66, blue: 0.72)
+    let samples: [ProfileSample]
+    var showSpeed: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let t1 = max(samples.last?.seconds ?? 1, 1)
+            let aMin = samples.map(\.altitude).min() ?? 0
+            let aMax = max(samples.map(\.altitude).max() ?? 0, aMin + 20)
+            let vMax = max(samples.map(\.speed).max() ?? 0, 5)
+            let x = { (s: ProfileSample) in CGFloat(s.seconds / t1) * w }
+            let yAlt = { (s: ProfileSample) in h - CGFloat((s.altitude - aMin) / (aMax - aMin)) * h * 0.9 }
+            let ySpeed = { (s: ProfileSample) in h - CGFloat(s.speed / vMax) * h * 0.92 }
+            ZStack {
+                Path { p in
+                    p.move(to: CGPoint(x: 0, y: h))
+                    for s in samples { p.addLine(to: CGPoint(x: x(s), y: yAlt(s))) }
+                    p.addLine(to: CGPoint(x: w, y: h)); p.closeSubpath()
+                }
+                .fill(LinearGradient(colors: [Self.altitude.opacity(0.55), Self.altitude.opacity(0.08)], startPoint: .top, endPoint: .bottom))
+                Path { p in
+                    for (i, s) in samples.enumerated() { i == 0 ? p.move(to: CGPoint(x: x(s), y: yAlt(s))) : p.addLine(to: CGPoint(x: x(s), y: yAlt(s))) }
+                }
+                .stroke(Self.altitude, lineWidth: 1.5)
+                if showSpeed {
+                    Path { p in
+                        for (i, s) in samples.enumerated() { i == 0 ? p.move(to: CGPoint(x: x(s), y: ySpeed(s))) : p.addLine(to: CGPoint(x: x(s), y: ySpeed(s))) }
+                    }
+                    .stroke(Color.brandBlue, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                }
+            }
+        }
+    }
+}
+
+/// The day's best bits: longest and fastest run, most-skied slope, favourite lift, where the time went, altitude over the day.
+private struct DayHighlights: View {
+    @Environment(AppModel.self) private var model
+    let insights: DayInsights
+    let onOpen: (Int) -> Void
+
+    var body: some View {
+        let sp = model.speech
+        let ins = insights
+        let label = Color.white.opacity(0.65)
+        VStack(alignment: .leading, spacing: 0) {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
+                GridRow {
+                    tile(ins.longestRun.map { Format.distance($0.distance) } ?? "–", sp.t(en: "Longest run", ro: "Cea mai lungă"),
+                         ins.longestRun.map { DayInsights.companion.title(e: $0, sp: sp) }, .white, label, ins.longestRun)
+                    tile(ins.fastestRun.map { Format.speed($0.topSpeed) } ?? "–", sp.t(en: "Fastest run", ro: "Cea mai rapidă"),
+                         ins.fastestRun.map { DayInsights.companion.title(e: $0, sp: sp) }, .brandTeal, label, ins.fastestRun)
+                }
+                GridRow {
+                    tile(ins.mostSkiedSlope.map { "\($0.times)×" } ?? "–", sp.t(en: "Most skied", ro: "Cea mai schiată"),
+                         ins.mostSkiedSlope.map { sp.shortName(way: $0.way) }, .white, label, nil)
+                    tile(ins.favouriteLift.map { "\($0.rides)×" } ?? "–", sp.t(en: "Favourite lift", ro: "Liftul preferat"),
+                         ins.favouriteLift.map { sp.shortName(way: $0.way) }, .white, label, nil)
+                }
+            }
+            .padding(16)
+            .background(Brand.hero)
+
+            VStack(alignment: .leading, spacing: 8) {
+                let split = ins.timeSplit
+                let parts: [(String, Double, Color)] = [
+                    (sp.t(en: "Skiing", ro: "Schi"), split.skiing, .brandBlue),
+                    (sp.t(en: "Lifts", ro: "Lifturi"), split.lifts, Color(argb: DayInsights.companion.LIFT)),
+                    (sp.t(en: "Queues", ro: "Cozi"), split.queues, .brandSignal),
+                    (sp.t(en: "Breaks", ro: "Pauze"), split.breaks, Color(white: 0.72)),
+                ]
+                Text(sp.t(en: "Where the time went", ro: "Unde a mers timpul")).font(.body(14, .bold))
+                GeometryReader { geo in
+                    HStack(spacing: 0) {
+                        ForEach(parts.indices, id: \.self) { i in
+                            parts[i].2.frame(width: geo.size.width * split.fraction(part: parts[i].1))
+                        }
+                    }
+                }
+                .frame(height: 12).clipShape(Capsule())
+                HStack(alignment: .top) {
+                    ForEach(parts.indices, id: \.self) { i in
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 4) {
+                                Circle().fill(parts[i].2).frame(width: 8, height: 8)
+                                Text(parts[i].0.uppercased()).font(.body(10, .bold)).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Text(parts[i].1 >= 30 ? Format.duration(parts[i].1) : "–").font(.display(16))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                let profile = ins.altitudeProfile(maxSamples: 240)
+                if profile.count > 2 {
+                    Text(sp.t(en: "Altitude through the day", ro: "Altitudinea de-a lungul zilei")).font(.body(14, .bold)).padding(.top, 8)
+                    ProfileChart(samples: profile, showSpeed: false).frame(height: 90)
+                    HStack {
+                        Text(Format.time(ins.points.first?.time ?? 0))
+                        Spacer()
+                        Text("\(Format.altitude(ins.stats.minAltitude?.doubleValue)) – \(Format.altitude(ins.stats.maxAltitude?.doubleValue))")
+                        Spacer()
+                        Text(Format.time(ins.points.last?.time ?? 0))
+                    }
+                    .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    private func tile(_ value: String, _ title: String, _ name: String?, _ color: Color, _ label: Color, _ entry: DayEntry?) -> some View {
+        Button {
+            if let entry, let i = insights.entries.firstIndex(of: entry) { onOpen(i) }
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(value).font(.display(26)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+                Text(title.uppercased()).font(.body(10, .bold)).tracking(0.8).foregroundStyle(label)
+                if let name { Text(name).font(.body(12, .semibold)).foregroundStyle(.white).lineLimit(1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .disabled(entry == nil)
     }
 }
 
