@@ -34,6 +34,9 @@ data class InviteWelcome(val invite: Invite, val result: AcceptResult, val text:
  */
 class SocialRepository(dir: File, private val server: PistioServer, private val scope: CoroutineScope) {
     private val graphFile = File(dir, "social.json")
+
+    /** Called with friends who appeared in a sync (someone opened my invite on their phone). */
+    var onNewFriends: (List<app.pistio.core.social.Friend>) -> Unit = {}
     private val aliasFile = File(dir, "aliases.json")
 
     private val _graph = MutableStateFlow(read(graphFile) { PistioJson.decodeSocial(it) } ?: SocialGraph())
@@ -88,9 +91,17 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
             val now = Time.now()
             for (i in _graph.value.sentInvites.filter { it.expiresAt > now }) runCatching { server.registerInvite(i) }
             val st = server.social()
-            withContext(Dispatchers.Main) { save(_graph.value.withServer(st.friends, st.groups)) }
+            withContext(Dispatchers.Main) {
+                val known = _graph.value.friends.map { it.id }.toSet()
+                save(_graph.value.withServer(st.friends, st.groups))
+                val fresh = st.friends.filter { it.id !in known }
+                if (fresh.isNotEmpty()) onNewFriends(fresh)
+            }
         }
     }
+
+    /** Friends and groups straight from a server reply (e.g. after shaking phones together). */
+    fun apply(st: PistioServer.SocialState) = save(_graph.value.withServer(st.friends, st.groups))
 
     fun newGroup(name: String, meId: String, endOfToday: Boolean) {
         val now = Time.now()

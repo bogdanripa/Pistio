@@ -106,7 +106,7 @@ extension HeroHeader where Trailing == EmptyView, Content == EmptyView {
 struct BigStat: View {
     var value: String
     var label: String
-    var color: Color = .brandNavy
+    var color: Color = .brandInk
     var labelColor: Color = .secondary
 
     var body: some View {
@@ -122,7 +122,7 @@ struct BigStat: View {
 struct SectionLabel: View {
     var text: String
     var body: some View {
-        Text(text.uppercased()).font(.body(13, .bold)).tracking(1.2).foregroundStyle(Color.brandBlue)
+        Text(text.uppercased()).font(.body(13, .bold)).tracking(1.2).foregroundStyle(Color.brandLink)
     }
 }
 
@@ -204,6 +204,13 @@ extension ActivityKind {
 }
 
 extension Color {
+    /// Brand navy for text on light surfaces, near-white in dark mode: use it for text and icons on
+    /// system backgrounds, sheets and materials (brandNavy stays for text on teal or white chips).
+    static let brandInk = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.95, alpha: 1) : UIColor(red: 5/255, green: 24/255, blue: 64/255, alpha: 1) })
+
+    /// Brand blue for text and icons: brighter in dark mode, where the brand blue is too dark to read.
+    static let brandLink = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.45, green: 0.62, blue: 1, alpha: 1) : UIColor(red: 0, green: 69/255, blue: 251/255, alpha: 1) })
+
     /// ARGB from the shared piste-map palette.
     init(argb: Int64) {
         let v = UInt32(truncatingIfNeeded: argb)
@@ -244,13 +251,15 @@ struct ResortOverlay: MapContent {
 struct PisteLabels: MapContent {
     let labels: [MapLabel]
     var onPoi: (String) -> Void = { _ in }
+    /// Run numbers and lift names sit on their line and catch the tap: open that slope or lift.
+    var onWay: (String) -> Void = { _ in }
 
     var body: some MapContent {
         ForEach(labels) { l in
             Annotation("", coordinate: l.at.cl, anchor: .center) {
                 PisteLabelView(label: l)
                     .offset(y: PisteMapStyle.shared.offsetY(symbol: l.symbol))
-                    .onTapGesture { if let id = l.poiId { onPoi(id) } }
+                    .onTapGesture { if let id = l.poiId { onPoi(id) } else if let id = l.wayId { onWay(id) } }
             }
             .annotationTitles(.hidden)
         }
@@ -365,18 +374,55 @@ struct StatsGrid: View {
 
 /// Ordered slope/lift instructions.
 struct RouteStepsView: View {
+    @Environment(AppModel.self) private var model
     let route: Route
+    /// Tapping a line: by default it closes the route and shows that slope or lift on the map.
+    var onTap: ((MapWay) -> Void)? = nil
+
     var body: some View {
-        ForEach(Array(route.steps.enumerated()), id: \.offset) { i, step in
-            HStack(alignment: .top, spacing: 12) {
-                Text("\(i + 1)").font(.caption.bold()).frame(width: 22, height: 22)
-                    .background(Circle().fill(.quaternary))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(step.instruction).font(.body)
-                    Text("\(Format.distance(step.distance)) · \(Format.duration(step.duration))")
-                        .font(.caption).foregroundStyle(.secondary)
+        let sp = model.speech
+        // Pieces of the same slope merged and tiny links folded in: the plan you'd tell a friend.
+        let legs = route.legs(map: model.map, minLink: 80)
+        ForEach(Array(legs.enumerated()), id: \.offset) { _, leg in
+            let way = model.map?.ways[leg.wayId]
+            Button {
+                if let way { (onTap ?? { model.selectedWay = $0 })(way) }
+            } label: {
+                HStack(spacing: 12) {
+                    LegBadge(leg: leg)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(leg.instruction(s: sp)).font(.body(16, leg.type == .connector ? .medium : .bold)).foregroundStyle(Color.brandInk)
+                        Text("\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if way != nil { Image(systemName: "map").font(.footnote).foregroundStyle(.tertiary) }
                 }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// Lifts and slopes look different at a glance: a dark cable-car tile for lifts, a disc in the
+/// slope's colour for runs, a small grey walker for links.
+struct LegBadge: View {
+    let leg: RouteLeg
+    var body: some View {
+        switch leg.type {
+        case .lift:
+            Image(systemName: "cablecar.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8).fill(Color.brandNight))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.6), lineWidth: 1))
+        case .piste:
+            Image(systemName: "figure.skiing.downhill").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(Color(argb: PisteMapStyle.shared.pisteColor(d: leg.difficulty))))
+                .overlay(Circle().stroke(.white, lineWidth: 1.5))
+        default:
+            Image(systemName: "figure.walk").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                .frame(width: 30, height: 30).background(Circle().fill(.quaternary))
         }
     }
 }

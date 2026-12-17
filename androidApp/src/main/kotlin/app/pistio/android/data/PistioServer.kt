@@ -90,9 +90,43 @@ class PistioServer(context: Context) {
         }
     }
 
+    /** My picture as friends see it (a URL or a /api/photos path), and whether I uploaded it. */
+    suspend fun me(): Pair<String?, Boolean> {
+        val o = call("GET", "/api/me")
+        return o.optString("picture").takeIf { it.isNotEmpty() } to o.optBoolean("customPhoto")
+    }
+
+    /** Uploads my own photo (JPEG, ≤400 KB) instead of Google's; returns the new picture. */
+    suspend fun uploadPhoto(jpeg: ByteArray): String? =
+        call("PUT", "/api/me/photo", JSONObject().put("image", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP)),
+            timeoutMs = 40_000).optString("picture").takeIf { it.isNotEmpty() }
+
+    /** Back to the Google photo; returns it (null if there's none). */
+    suspend fun deletePhoto(): String? = call("DELETE", "/api/me/photo").optString("picture").takeIf { it.isNotEmpty() }
+
+    /** Someone who shook their phone at the same moment nearby. */
+    data class ShakePerson(val id: String, val name: String, val picture: String? = null)
+
+    /** I shook my phone: who else shook at the same moment nearby (iPhone or Android). Waits up to ~10 s. */
+    suspend fun shake(lat: Double?, lon: Double?, accuracy: Double?): List<ShakePerson> {
+        val body = JSONObject().apply {
+            if (lat != null && lon != null) { put("lat", lat); put("lon", lon) }
+            accuracy?.let { put("accuracy", it) }
+        }
+        return call("POST", "/api/shake", body, timeoutMs = 25_000).optJSONArray("people")?.objects().orEmpty()
+            .map { ShakePerson(it.getString("id"), it.optString("name"), it.optString("picture").takeIf { s -> s.isNotEmpty() }) }
+    }
+
+    /** I confirmed them: friends (the new state) once they confirm me too within ~30 s, else null. */
+    suspend fun pickShake(id: String): SocialState? {
+        val o = call("POST", "/api/shake/pick", JSONObject().put("id", id), timeoutMs = 45_000)
+        return if (o.optBoolean("matched")) state(o) else null
+    }
+
     private fun state(o: JSONObject): SocialState {
         val friends = o.getJSONArray("friends").objects().map {
-            SocialFriend(it.getString("id"), it.getString("name"), it.getDouble("since"), it.optString("viaInvite").takeIf { s -> s.isNotEmpty() })
+            SocialFriend(it.getString("id"), it.getString("name"), it.getDouble("since"), it.optString("viaInvite").takeIf { s -> s.isNotEmpty() },
+                it.optString("picture").takeIf { s -> s.isNotEmpty() })
         }
         val groups = o.getJSONArray("groups").objects().map {
             val members = it.getJSONArray("memberIds")
@@ -107,7 +141,7 @@ class PistioServer(context: Context) {
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    private suspend fun call(method: String, path: String, body: JSONObject? = null, auth: Boolean = true): JSONObject =
+    private suspend fun call(method: String, path: String, body: JSONObject? = null, auth: Boolean = true, timeoutMs: Int = 15_000): JSONObject =
         withContext(Dispatchers.IO) {
             val t = token
             if (auth && t == null) throw Error(401, "no_session")
@@ -115,7 +149,7 @@ class PistioServer(context: Context) {
             try {
                 c.requestMethod = method
                 c.connectTimeout = 10_000
-                c.readTimeout = 15_000
+                c.readTimeout = timeoutMs
                 c.setRequestProperty("Accept", "application/json")
                 if (auth) c.setRequestProperty("Authorization", "Bearer $t")
                 if (body != null) {

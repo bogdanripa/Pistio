@@ -4,12 +4,15 @@ import UserNotifications
 import Shared
 
 /// Where you ski is automatic: a known area around you opens by itself, otherwise OpenStreetMap is
-/// asked which ski area you're in. Picking one by hand pauses this for two hours.
+/// asked which ski area you're in. Far from any, no ski area is open.
 @MainActor
 @Observable
 final class AutoResort {
     /// "Welcome to …" on the Ski tab, set when an area opens because you arrived there.
     var welcome: String?
+    /// Away from the slopes: the nearest ski area, for the "You're not at a ski area" card.
+    var nearest: NearestArea?
+    @ObservationIgnored private var lastNearestLookup: Coordinate?
     @ObservationIgnored private let resorts: ResortStore
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var manualUntil: Double = 0
@@ -26,7 +29,11 @@ final class AutoResort {
     func onLocation(_ c: Coordinate) {
         let now = Date().epoch
         guard !busy, now >= manualUntil, !resorts.isLoading else { return }
-        if let open = resorts.currentInfo, open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) { return }
+        if let open = resorts.currentInfo {
+            if open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) { return }
+            // Well away from it (driving home): close it; the ski area always follows where you are.
+            if !open.box.expanded(metres: 15_000).contains(c: c) { resorts.close(); welcome = nil }
+        }
         if let k = ResortFinder.shared.known(c: c, areas: known) { open(k); return }
         if let (at, when) = lastLookup, at.distanceTo(other: c) < 3_000, now - when < 30 * 60 { return }
         lastLookup = (c, now)
@@ -35,8 +42,23 @@ final class AutoResort {
             defer { busy = false }
             guard let data = try? await resorts.overpass(ResortFinder.shared.query(c: c)),
                   let json = String(data: data, encoding: .utf8),
-                  let found = ResortFinder.shared.parse(json: json, c: c, minWays: 8) else { return }
+                  let found = ResortFinder.shared.parse(json: json, c: c, minWays: 8) else {
+                await findNearest(c)
+                return
+            }
             open(found)
+        }
+    }
+
+    /// Not at a ski area: which one is closest (once every 20 km).
+    private func findNearest(_ c: Coordinate) async {
+        guard resorts.currentInfo == nil else { return }
+        if let last = lastNearestLookup, last.distanceTo(other: c) < 20_000, nearest != nil { return }
+        lastNearestLookup = c
+        nearest = ResortFinder.shared.nearest(json: nil, c: c, known: known)
+        let data = try? await resorts.overpass(ResortFinder.shared.nearestQuery(c: c))
+        if let data, let json = String(data: data, encoding: .utf8) {
+            nearest = ResortFinder.shared.nearest(json: json, c: c, known: known)
         }
     }
 
@@ -45,7 +67,7 @@ final class AutoResort {
         busy = true
         Task {
             await resorts.select(info)
-            if resorts.currentInfo?.id == info.id { welcome = info.name }
+            if resorts.currentInfo?.id == info.id { welcome = info.name; nearest = nil }
             busy = false
         }
     }

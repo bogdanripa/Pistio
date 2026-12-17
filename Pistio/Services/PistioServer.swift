@@ -28,6 +28,17 @@ final class PistioServer {
         return true
     }
 
+    /// Sign in with Apple: same session as Google. [fullName] only exists on the first sign-in.
+    func signInApple(identityToken: String, authorizationCode: String?, fullName: String?) async -> Bool {
+        var body: [String: Any] = ["identityToken": identityToken]
+        if let authorizationCode { body["authorizationCode"] = authorizationCode }
+        if let fullName { body["fullName"] = fullName }
+        guard let r = try? await call("POST", "/api/auth/apple", body, auth: false),
+              let t = r["token"] as? String else { return false }
+        token = t
+        return true
+    }
+
     func signOut() { token = nil }
 
     func setName(_ name: String) async throws { _ = try await call("PUT", "/api/me", ["name": name]) }
@@ -94,6 +105,53 @@ final class PistioServer {
         }
     }
 
+    // MARK: Photo
+
+    /// A picture as the server gives it (an https URL, or a path to a photo someone uploaded) as a URL.
+    static func pictureURL(_ picture: String?) -> URL? {
+        guard let picture, !picture.isEmpty else { return nil }
+        return URL(string: picture, relativeTo: base)?.absoluteURL
+    }
+
+    /// My picture as friends see it, and whether it's one I uploaded (rather than Google's).
+    func me() async throws -> (picture: String?, custom: Bool) {
+        let o = try await call("GET", "/api/me")
+        return (o["picture"] as? String, o["customPhoto"] as? Bool ?? false)
+    }
+
+    /// Uploads my own photo (JPEG, ≤400 KB) instead of Google's; returns the new picture.
+    func uploadPhoto(_ jpeg: Data) async throws -> String? {
+        let data = try await raw("PUT", "/api/me/photo", ["image": jpeg.base64EncodedString()], auth: true, timeout: 40)
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["picture"] as? String
+    }
+
+    /// Back to the Google photo; returns it (nil if there's none).
+    func deletePhoto() async throws -> String? {
+        try await call("DELETE", "/api/me/photo")["picture"] as? String
+    }
+
+    // MARK: Shake to add a friend
+
+    struct ShakePerson: Identifiable, Hashable { let id: String; let name: String; var picture: String? = nil }
+
+    /// I shook my phone: who else shook at the same moment nearby (any platform). Waits up to ~10 s.
+    func shake(lat: Double?, lon: Double?, accuracy: Double?) async throws -> [ShakePerson] {
+        var body: [String: Any] = [:]
+        if let lat, let lon { body["lat"] = lat; body["lon"] = lon }
+        if let accuracy { body["accuracy"] = accuracy }
+        let data = try await raw("POST", "/api/shake", body, auth: true, timeout: 25)
+        let people = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["people"] as? [[String: Any]] ?? []
+        return people.compactMap { p in (p["id"] as? String).map { ShakePerson(id: $0, name: p["name"] as? String ?? "", picture: p["picture"] as? String) } }
+    }
+
+    /// I confirmed them. Friends (the new graph) once they confirm me too within ~30 s, else nil.
+    func pickShake(_ id: String) async throws -> SocialGraph? {
+        let data = try await raw("POST", "/api/shake/pick", ["id": id], auth: true, timeout: 45)
+        let matched = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["matched"] as? Bool ?? false
+        guard matched, let s = String(data: data, encoding: .utf8) else { return nil }
+        return try PistioJson.shared.decodeServerSocial(s: s)
+    }
+
     // MARK: HTTP
 
     private func socialCall(_ method: String, _ path: String) async throws -> SocialGraph {
@@ -107,11 +165,11 @@ final class PistioServer {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
     }
 
-    private func raw(_ method: String, _ path: String, _ body: [String: Any]?, auth: Bool) async throws -> Data {
+    private func raw(_ method: String, _ path: String, _ body: [String: Any]?, auth: Bool, timeout: TimeInterval = 15) async throws -> Data {
         if auth && token == nil { throw ServerError(status: 401, code: "no_session") }
         var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
         req.httpMethod = method
-        req.timeoutInterval = 15
+        req.timeoutInterval = timeout
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if auth, let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body {

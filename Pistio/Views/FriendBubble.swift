@@ -5,6 +5,7 @@ import SwiftUI
 /// Stale positions fade and say how old they are.
 struct FriendBubble: View {
     let name: String
+    var picture: String? = nil
     var status: Color? = nil
     var statusSymbol: String? = nil
     var updatedAt: Date? = nil
@@ -15,12 +16,18 @@ struct FriendBubble: View {
         VStack(spacing: 2) {
             ZStack(alignment: .bottomTrailing) {
                 VStack(spacing: -3) {
-                    Text(initials)
-                        .font(.system(size: 15, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(concern ? Color.red : Self.color(for: name)))
-                        .overlay(Circle().stroke(.white, lineWidth: 3))
+                    Group {
+                        if picture != nil && !concern {
+                            Avatar(name: name, picture: picture, size: 38, ring: .white)
+                        } else {
+                            Text(initials)
+                                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.white)
+                                .frame(width: 38, height: 38)
+                                .background(Circle().fill(concern ? Color.red : Self.color(for: name)))
+                                .overlay(Circle().stroke(.white, lineWidth: 3))
+                        }
+                    }
                     Triangle().fill(.white).frame(width: 12, height: 8)
                 }
                 if let statusSymbol, let status {

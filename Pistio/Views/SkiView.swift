@@ -13,6 +13,7 @@ struct SkiView: View {
     @State private var metresPerPoint: Double = 10
     @State private var selectedPoi: PointOfInterest?
     @State private var reporting = false
+    @State private var friendSheet: FriendID?
 
     var body: some View {
         @Bindable var model = model
@@ -37,7 +38,34 @@ struct SkiView: View {
             }
         }
         .sheet(isPresented: $showRoute) { routeSheet }
-        .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]) }
+        // A route picked on screen opens as an itinerary first (steps, time, distance, Start).
+        .onChange(of: model.navigator.awaitingStart) { _, waiting in
+            // After the slope/place sheet has gone.
+            if waiting { Task { try? await Task.sleep(for: .milliseconds(650)); if model.navigator.awaitingStart { showRoute = true } } }
+        }
+        .sheet(item: $friendSheet) { f in
+            FriendSheet(friendId: f.id).presentationDetents([.medium]).presentationBackground(Color(uiColor: .systemBackground))
+        }
+        .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color(uiColor: .systemBackground)) }
+        .sheet(item: Binding(get: { model.navigator.nearbyPanel }, set: { model.navigator.nearbyPanel = $0 })) { panel in
+            NearbySheet(panel: panel).presentationDetents([.fraction(0.42), .large])
+                .presentationBackground(Color(uiColor: .systemBackground))
+        }
+        .onChange(of: model.navigator.nearbyPanel?.id) { _, _ in
+            // Frame the matches above the sheet.
+            guard let p = model.navigator.nearbyPanel, !p.options.isEmpty else { return }
+            var pts = p.options.map { $0.poi.coordinate }
+            if !p.away, let me = model.recorder.lastPoint?.coordinate { pts.append(me) }
+            if let box = BoundingBox.companion.enclosing(coords: pts) {
+                let r = box.region
+                // Leave room for the sheet: centre a little lower and widen the span.
+                var region = r
+                region.span.latitudeDelta = max(r.span.latitudeDelta * 2.6, 0.01)
+                region.span.longitudeDelta = max(r.span.longitudeDelta * 1.4, 0.01)
+                region.center.latitude -= region.span.latitudeDelta * 0.22
+                withAnimation { camera = .region(region) }
+            }
+        }
         .sheet(item: $model.selectedWay) { way in
             if let map = model.map {
                 WaySheet(way: way, map: map) { poi in
@@ -45,6 +73,7 @@ struct SkiView: View {
                     selectedPoi = poi
                 }
                 .presentationDetents([.medium, .large])
+                .presentationBackground(Color(uiColor: .systemBackground))
             }
         }
         .onChange(of: model.selectedWay?.id) { _, _ in
@@ -63,10 +92,10 @@ struct SkiView: View {
     private var topBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(Color.brandNavy)
+                Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInk)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(model.map?.name ?? model.speech.t(en: "Choose a ski area", ro: "Alege o zonă de schi"))
-                        .font(.body(17, .bold)).foregroundStyle(Color.brandNavy).lineLimit(1)
+                    Text(model.map?.name ?? model.speech.t(en: "Pistio", ro: "Pistio"))
+                        .font(.body(17, .bold)).foregroundStyle(Color.brandInk).lineLimit(1)
                     if model.map != nil {
                         Text(model.speech.t(en: "Slopes, lifts, huts", ro: "Pârtii, instalații, cabane")).font(.caption).foregroundStyle(.secondary)
                     }
@@ -78,6 +107,7 @@ struct SkiView: View {
             .contentShape(Capsule())
             .onTapGesture { if model.map != nil { showSearch = true } }
             if model.map != nil {
+                ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     // Waze-style live report: warm and loud against the cold map, easy to hit with gloves on.
                     Button { reporting = true } label: {
@@ -85,21 +115,26 @@ struct SkiView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Color(argb: LiveReportStyle.shared.color(kind: .crowding)))
-                    Button { model.navigator.announce(model.navigator.findNearby(.toilets), important: true) } label: {
+                    Button { model.navigator.reply(model.navigator.findNearby(.toilets, list: true)) } label: {
                         Label(model.speech.t(en: "Toilets", ro: "Toalete"), systemImage: "toilet")
                     }
-                    Button { model.navigator.announce(model.navigator.findNearby(.food), important: true) } label: {
+                    Button { model.navigator.reply(model.navigator.findNearby(.food, list: true)) } label: {
                         Label(model.speech.t(en: "Food", ro: "Mâncare"), systemImage: "fork.knife")
                     }
                     if model.regroup.summary == nil, model.navigator.route == nil, !model.friends.friends.isEmpty, model.recorder.lastPoint != nil {
-                        Button { model.navigator.announce(model.regroup.start(), important: true) } label: {
+                        Button { model.navigator.reply(model.regroup.start()) } label: {
                             Label(model.speech.t(en: "Wait for group", ro: "Așteaptă grupul"), systemImage: "person.3")
                         }
                     }
                 }
                 .font(.subheadline)
+                .lineLimit(1)
+                .fixedSize()
                 .buttonStyle(.bordered)
+                .padding(4)
                 .background(.regularMaterial, in: Capsule())
+                }
+                .scrollClipDisabled()
             }
             NearbyBanner()
         }
@@ -120,6 +155,8 @@ struct SkiView: View {
                     ResortOverlay(map: resort, zoom: zoom)
                     PisteLabels(labels: PisteMapStyle.shared.visible(labels: model.mapLabels, zoom: zoom)) { id in
                         selectedPoi = resort.pointsOfInterest.first { $0.id == id }
+                    } onWay: { id in
+                        model.selectedWay = resort.ways[id]
                     }
                 }
                 mapExtras
@@ -131,9 +168,12 @@ struct SkiView: View {
             // Tap a slope or lift (within ~22 points of the line) for its details.
             .onTapGesture { point in
                 guard let map = model.map, let c = proxy.convert(point, from: .local) else { return }
-                if let way = map.nearestWay(to: Coordinate(latitude: c.latitude, longitude: c.longitude), maxDistance: 22 * metresPerPoint) {
-                    model.selectedWay = way
-                }
+                // A finger is ~22 points wide: measure that on the map as it is now (the stored scale can lag).
+                let here = Coordinate(latitude: c.latitude, longitude: c.longitude)
+                let reach = proxy.convert(CGPoint(x: point.x + 22, y: point.y), from: .local)
+                    .map { here.distanceTo(other: Coordinate(latitude: $0.latitude, longitude: $0.longitude)) } ?? 22 * metresPerPoint
+                let way = map.nearestWay(to: here, maxDistance: max(reach, 15))
+                if let way { model.selectedWay = way }
             }
             // Muted base with real relief: tilt the map for a panorama like the printed one.
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
@@ -149,10 +189,13 @@ struct SkiView: View {
             .sheet(item: $selectedPoi) { poi in
                 PoiSheet(poi: model.map?.pointsOfInterest.first { $0.id == poi.id } ?? poi)
                     .presentationDetents([.medium])
+                    .presentationBackground(Color(uiColor: .systemBackground))
             }
           }
         }
     }
+
+    private func picture(_ id: String) -> String? { model.social.graph.friends.first { $0.id == id }?.picture }
 
     @MapContentBuilder private var mapExtras: some MapContent {
             if let route = model.navigator.route {
@@ -165,15 +208,24 @@ struct SkiView: View {
                         MapPolyline(coordinates: r.geometry.map(\.cl)).stroke(Color.brandNavy.opacity(0.35), lineWidth: 4)
                     }
                     Annotation("", coordinate: m.position.cl, anchor: .bottom) {
-                        FriendBubble(name: m.name, concern: m.concern)
+                        FriendBubble(name: m.name, picture: picture(m.id), concern: m.concern)
+                            .onTapGesture { friendSheet = FriendID(id: m.id) }
                     }
                 }
             } else {
                 // On a trip, the map shows the crew, not all 100 Pistio friends.
                 ForEach(model.friends.friends.filter { model.crewIds.isEmpty || model.crewIds.contains($0.id) }) { f in
                     Annotation("", coordinate: f.position.cl, anchor: .bottom) {
-                        FriendBubble(name: f.name, status: f.activity.color, statusSymbol: f.activity.symbol,
+                        FriendBubble(name: f.name, picture: picture(f.id), status: f.activity.color, statusSymbol: f.activity.symbol,
                                      updatedAt: f.updatedAt, stale: f.isStale())
+                            .onTapGesture { friendSheet = FriendID(id: f.id) }
+                    }
+                }
+            }
+            if let p = model.navigator.nearbyPanel {
+                ForEach(Array(p.options.enumerated()), id: \.offset) { i, o in
+                    Annotation("", coordinate: o.poi.coordinate.cl, anchor: .bottom) {
+                        NearbyPin(number: i + 1, need: p.need)
                     }
                 }
             }
@@ -186,12 +238,50 @@ struct SkiView: View {
     private var routeSheet: some View {
         NavigationStack {
             List {
-                if let route = model.navigator.route { RouteStepsView(route: route) }
+                if let route = model.navigator.route {
+                    Section {
+                        // The itinerary at a glance: how long, how far, and what it respects.
+                        HStack(spacing: 16) {
+                            Label(Format.duration(route.duration), systemImage: "clock")
+                            Label(Format.distance(route.distance), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                        }
+                        .font(.headline).foregroundStyle(Color.brandInk)
+                        let prefs = model.settings.routePrefs.summary(s: model.speech)
+                        if !prefs.isEmpty {
+                            Label(prefs, systemImage: "slider.horizontal.3").font(.subheadline)
+                        }
+                        if !route.avoidedSlopes.isEmpty {
+                            Label(model.speech.t(en: "Only way there includes \(route.avoidedSlopes.joined(separator: ", ")).", ro: "Singura cale trece pe \(route.avoidedSlopes.joined(separator: ", "))."), systemImage: "exclamationmark.triangle.fill")
+                                .font(.subheadline).foregroundStyle(.orange)
+                        }
+                        if route.liftsClosed {
+                            Label(model.speech.t(en: "The lifts have closed for today: this is the way for when they open.", ro: "Instalațiile s-au închis azi: acesta e drumul pentru când se deschid."), systemImage: "moon.zzz")
+                                .font(.subheadline).foregroundStyle(.orange)
+                        }
+                        if let area = model.navigator.previewArea {
+                            Label(model.speech.t(en: "Directions start once you're at \(area).", ro: "Indicațiile încep când ajungi în \(area)."), systemImage: "location").font(.subheadline)
+                        }
+                        if model.navigator.awaitingStart {
+                            Button { model.navigator.start(); showRoute = false } label: {
+                                Label(model.speech.t(en: "Go", ro: "Pornim"), systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        }
+                    }
+                    Section(model.speech.t(en: "Steps", ro: "Pași")) {
+                        RouteStepsView(route: route) { way in
+                            showRoute = false
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.selectedWay = way }
+                        }
+                    }
+                }
             }
-            .navigationTitle(model.navigator.title ?? "Route")
-            .toolbar { Button("Done") { showRoute = false } }
+            .navigationTitle(model.navigator.title ?? model.speech.t(en: "Route", ro: "Traseu"))
+            .toolbar { Button(model.speech.t(en: "Done", ro: "Gata")) { showRoute = false } }
         }
         .presentationDetents([.medium, .large])
+                .presentationBackground(Color(uiColor: .systemBackground))
     }
 }
 
@@ -341,27 +431,24 @@ struct ResortPickerPrompt: View {
                 ProgressView("Downloading slopes and lifts…")
             } else {
                 Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
-                Text(model.speech.t(en: "Pistio picks the ski area from where you are.", ro: "Pistio alege zona de schi după locul în care ești."))
-                    .font(.body(16, .bold)).foregroundStyle(Color.brandNavy).multilineTextAlignment(.center)
-                Text(model.speech.t(en: "Not at the slopes yet? Have a look at one:", ro: "Încă nu ești pe pârtie? Aruncă o privire:"))
-                    .font(.body(13)).foregroundStyle(.secondary)
-                ForEach(model.resorts.presets) { r in
-                    Button(r.name) { Task { await model.selectResort(r) } }
-                        .buttonStyle(.bordered)
+                Text(model.speech.t(en: "You're not at a ski area.", ro: "Nu ești într-o zonă de schi."))
+                    .font(.body(17, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
+                Text(model.speech.t(en: "Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
+                                    ro: "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure."))
+                    .font(.body(14)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
+                if let n = model.autoResort.nearest {
+                    Label(n.label(s: model.speech), systemImage: "mountain.2")
+                        .font(.body(14, .semibold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
                 }
-                Button(model.speech.t(en: "Around me", ro: "Lângă mine")) {
-                    if let c = model.recorder.lastPoint?.coordinate { Task { await model.selectResort(ResortInfo.companion.around(c: c)) } }
-                }
-                .disabled(model.recorder.lastPoint == nil)
                 if model.recorder.lastPoint == nil {
-                    Text(model.speech.t(en: "\"Around me\" works once your location is known.", ro: "„Lângă mine” merge după ce îți știm locația."))
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(model.speech.t(en: "Waiting for your location…", ro: "Se așteaptă locația…"))
+                        .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
                 if let e = model.resorts.lastError { Text(e).font(.caption).foregroundStyle(.red) }
             }
         }
         .padding(24)
         .frame(maxWidth: .infinity)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 20))
     }
 }

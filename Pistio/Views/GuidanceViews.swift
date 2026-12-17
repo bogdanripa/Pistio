@@ -17,14 +17,20 @@ struct GuidanceBanner: View {
                     .frame(width: 52, height: 52)
                     .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
-                    if nav.state == .arrived {
+                    if nav.awaitingStart {
+                        Text(nav.title ?? "Route").font(.title3.bold()).lineLimit(1)
+                        Text("\(Format.duration(nav.remainingSeconds)) · \(Format.distance(nav.route?.distance ?? 0))").font(.subheadline)
+                    } else if let area = nav.previewArea {
+                        Text(nav.title ?? "Route").font(.title3.bold()).lineLimit(1)
+                        Text("Directions start once you're at \(area).").font(.caption)
+                    } else if nav.state == .arrived {
                         Text("You've arrived").font(.title3.bold())
                     } else if nav.state == .offRoute {
                         Text("Off route").font(.title3.bold()).foregroundStyle(.orange)
                         Text("No open way back from here. Head towards the route.").font(.caption)
                     } else {
                         if let d = nav.distanceToNext {
-                            Text("\(VoiceGuide.companion.roundDistance(m: d)) m").font(.title2.bold().monospacedDigit())
+                            Text(d < 1000 ? "\(Int((d / 10).rounded() * 10)) m" : Format.distance(d)).font(.title2.bold().monospacedDigit())
                         }
                         Text(nav.next?.short_ ?? "Follow the route to \(nav.title ?? "your destination")")
                             .font(.subheadline.weight(.medium)).lineLimit(2)
@@ -42,6 +48,16 @@ struct GuidanceBanner: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
             }
+            if nav.awaitingStart {
+                HStack(spacing: 10) {
+                    Button { model.navigator.start() } label: {
+                        Label("Go", systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button { showSteps = true } label: { Text("Steps").frame(minHeight: 34) }
+                        .buttonStyle(.bordered)
+                }
+            } else {
             Button { showSteps = true } label: {
                 HStack {
                     Text(nav.title ?? "Route").font(.caption.bold())
@@ -53,6 +69,7 @@ struct GuidanceBanner: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            }
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
@@ -60,6 +77,7 @@ struct GuidanceBanner: View {
 
     private var symbol: String {
         let nav = model.navigator
+        if nav.awaitingStart { return "map" }
         if nav.state == .arrived { return "flag.checkered" }
         if nav.state == .offRoute { return "arrow.uturn.backward" }
         guard let m = nav.next else { return "arrow.up" }
@@ -83,7 +101,7 @@ struct VoiceButton: View {
         let nav = model.navigator
         let input = nav.voiceInput
         HStack(alignment: .bottom, spacing: 8) {
-            if input.listening || nav.lastReply != nil || denied {
+            if input.listening || (nav.lastReply != nil && nav.nearbyPanel == nil) || denied {
                 Text(bubble)
                     .font(.callout)
                     .padding(10)

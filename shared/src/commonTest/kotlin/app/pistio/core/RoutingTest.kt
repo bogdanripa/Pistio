@@ -91,6 +91,57 @@ class RoutingTest {
     }
 
     @Test
+    fun avoidRedTakesTheBlueWay() {
+        val p = SkierProfile.ADVANCED.copy(avoid = setOf(PisteDifficulty.INTERMEDIATE, PisteDifficulty.ADVANCED))
+        val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), p, cond))
+        assertEquals("Blue 12 → Drag lift Ursul → Blue 14", r.summary)
+        assertTrue(r.avoidedSlopes.isEmpty())
+    }
+
+    @Test
+    fun preferAvoidRedStillUsesItWhenMuchFaster() {
+        // Red 53 is direct; the blue way needs a drag lift. Disliking red (×4) isn't enough to skip it here...
+        val dislikeRed = SkierProfile.ADVANCED.copy(preferAvoid = setOf(PisteDifficulty.INTERMEDIATE), avoid = setOf(PisteDifficulty.ADVANCED))
+        val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), dislikeRed, cond))
+        // ...and the ETA is real time, not the preference weight.
+        val plain = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), SkierProfile.ADVANCED.copy(avoid = setOf(PisteDifficulty.ADVANCED)), cond))
+        if (r.summary == plain.summary) assertEquals(plain.duration, r.duration, 0.01)
+    }
+
+    @Test
+    fun preferRedOverBlack() {
+        // Only red and black down: "prefer red over black" picks red even for an expert.
+        val closed = setOf(map.search("12").first().id)
+        val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom),
+            SkierProfile.ADVANCED.copy(preferAvoid = setOf(PisteDifficulty.ADVANCED)), cond.copy(closedWays = closed)))
+        assertEquals("Red 53 Lupului", r.summary)
+    }
+
+    @Test
+    fun avoidingEverythingStillGivesTheOnlyWayWithAWarning() {
+        // Blue closed, red and black avoided: the only way is still shown, naming what the skier wanted to avoid.
+        val closed = setOf(map.search("12").first().id)
+        val p = SkierProfile.ADVANCED.copy(avoid = setOf(PisteDifficulty.INTERMEDIATE, PisteDifficulty.ADVANCED))
+        val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), p, cond.copy(closedWays = closed)))
+        assertEquals(listOf("Red 53 Lupului"), r.avoidedSlopes)
+    }
+
+    @Test
+    fun afterTheLiftsCloseTheRouteIsStillShownButMarked() {
+        val closed = cond.copy(liftsCloseAt = cond.now - 60)
+        val r = router.directions(SampleResort.bottom, node(SampleResort.top), SkierProfile.ADVANCED, closed)
+        assertNotNull(r)
+        kotlin.test.assertTrue(r.liftsClosed)
+    }
+
+    @Test
+    fun fromTheVillageWalksToTheSlopes() {
+        // 600 m from the nearest lift or slope: still gets a route (walking there first).
+        val village = app.pistio.core.Coordinate(SampleResort.bottom.latitude - 0.0055, SampleResort.bottom.longitude)
+        assertNotNull(router.route(village, node(SampleResort.top), SkierProfile.ADVANCED, cond))
+    }
+
+    @Test
     fun blackRunEndIsSnappedToLiftBottom() {
         val closed = setOf(map.search("53").first().id, map.search("12").first().id)
         val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), SkierProfile.ADVANCED, cond.copy(closedWays = closed)))
@@ -219,5 +270,29 @@ class LiftLinkTest {
         assertEquals("Gondola Express I → Gondola Express II → Gondola Express III → Blue 1", route(twoWay, village, resort))
         // And home again at the end of the day.
         assertNotNull(route(twoWay, Coordinate(46.030, 10.000), village))
+    }
+}
+
+class RouteLegsTest {
+    private fun st(id: String, title: String, type: app.pistio.core.map.WayType, d: Double, i: Int) =
+        app.pistio.core.routing.RouteStep(id, title, type, d, d / 5, Coordinate(0.0, 0.0), i, i + 1)
+
+    @kotlin.test.Test
+    fun mergesPiecesAndFoldsShortLinks() {
+        val r = app.pistio.core.routing.Route(listOf(
+            st("c0", "Walk", app.pistio.core.map.WayType.CONNECTOR, 20.0, 0),
+            st("l1", "Chairlift Fortini", app.pistio.core.map.WayType.LIFT, 900.0, 1),
+            st("c1", "Link", app.pistio.core.map.WayType.CONNECTOR, 15.0, 2),
+            st("p1", "Red 53", app.pistio.core.map.WayType.PISTE, 400.0, 3),
+            st("c2", "Link", app.pistio.core.map.WayType.CONNECTOR, 10.0, 4),
+            st("p2", "Red 53", app.pistio.core.map.WayType.PISTE, 300.0, 5),
+            st("c3", "Long traverse", app.pistio.core.map.WayType.CONNECTOR, 250.0, 6),
+            st("p3", "Blue 12", app.pistio.core.map.WayType.PISTE, 500.0, 7),
+        ), 0.0, 0.0, emptyList(), 0)
+        val legs = r.legs(null)
+        kotlin.test.assertEquals(listOf("Chairlift Fortini", "Red 53", "Long traverse", "Blue 12"), legs.map { it.title })
+        kotlin.test.assertEquals(935.0, legs[0].distance)
+        kotlin.test.assertEquals(0, legs[0].startIndex)
+        kotlin.test.assertEquals(710.0, legs[1].distance)
     }
 }

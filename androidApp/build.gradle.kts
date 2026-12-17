@@ -41,7 +41,7 @@ android {
         applicationId = "app.pistio.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
+        versionCode = 4
         versionName = "1.0.0"
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
@@ -104,6 +104,8 @@ dependencies {
     implementation(libs.core.splashscreen)
     implementation(libs.osmdroid)
     implementation(libs.documentfile)
+    // QR codes for invites (friend next to you without the app).
+    implementation(libs.zxing.core)
     // Pinned: older transitive versions break registerForActivityResult.
     implementation(libs.fragment)
     // Sign in with Google (Credential Manager) — the only sign-in method.

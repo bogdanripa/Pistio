@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,6 +83,8 @@ fun FriendsScreen(vm: AppViewModel) {
     var pickWay by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<String?>(null) }
     var meetUp by remember { mutableStateOf(false) }
+    var friendSheet by remember { mutableStateOf<String?>(null) }
+    friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
     if (meetUp) { MeetUpScreen(vm, onBack = { meetUp = false }); return }
 
     val crew = Crew.of(graph, now)
@@ -92,6 +95,16 @@ fun FriendsScreen(vm: AppViewModel) {
     val here = live.filter { f -> !f.sharingPaused && !f.isStale(now) && map?.boundingBox?.contains(f.position) == true }.map { it.id }
     val suggestion = map?.let { Crew.suggestion(graph, here, it.name, now, sp) }
 
+    val refreshScope = androidx.compose.runtime.rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            refreshScope.launch { runCatching { vm.container.refreshFriends(null) }; refreshing = false }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         HeroHeader(crew?.name ?: sp.t("Friends", "Prieteni"), if (crew != null) sp.t("Your crew", "Gașca ta") else sp.t("Ski together", "Schiați împreună")) {
             Spacer(Modifier.heightIn(min = 14.dp))
@@ -101,7 +114,7 @@ fun FriendsScreen(vm: AppViewModel) {
                         val l = live.firstOrNull { it.id == f.id }
                         val on = l != null && !l.sharingPaused && !l.isStale(now)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Avatar(f.name, if (on) Brand.Teal else Color.White.copy(alpha = 0.3f), 52)
+                            PersonAvatar(f.name, f.picture, 52, if (on) Brand.Teal else Color.White.copy(alpha = 0.3f))
                             Text(f.name.substringBefore(' '), color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             Text(when {
                                 l == null -> sp.t("not sharing", "nu partajează")
@@ -172,8 +185,8 @@ fun FriendsScreen(vm: AppViewModel) {
                 style = MaterialTheme.typography.bodySmall)
             if (!folded) graph.friends.sortedBy { it.name }.forEach { f ->
                 val l = live.firstOrNull { it.id == f.id }
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(f.name, if (l == null || l.sharingPaused || l.isStale(now)) Color.Gray else Brand.Teal)
+                Row(Modifier.fillMaxWidth().clickable { friendSheet = f.id }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PersonAvatar(f.name, f.picture, 40, if (l == null || l.sharingPaused || l.isStale(now)) Color.Gray else Brand.Teal, 2)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(f.name, fontWeight = FontWeight.Medium)
                         Text(when {
@@ -218,6 +231,7 @@ fun FriendsScreen(vm: AppViewModel) {
             Spacer(Modifier.heightIn(min = 24.dp))
         }
     }
+    }
 
     if (newGroup) NewGroupDialog(sp, onDismiss = { newGroup = false }) { name, today ->
         vm.social.newGroup(name, vm.userId, today); newGroup = false
@@ -240,20 +254,31 @@ fun FriendsScreen(vm: AppViewModel) {
 @Composable
 fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modifier = Modifier, primary: Boolean = false) {
     val context = LocalContext.current
-    val onClick = {
+    var askNearby by remember { mutableStateOf(false) }
+    var shaking by remember { mutableStateOf(false) }
+    val shareLink: () -> Unit = {
         val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, group, vm.map?.id)
         val text = Invites.message(r.invite, r.link, sp.lang)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             .putExtra(Intent.EXTRA_SUBJECT, sp.t("Ski with me on Pistio", "Hai la schi cu Pistio"))
         context.startActivity(Intent.createChooser(send, sp.t("Invite with…", "Invită prin…")))
     }
+    // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
+    val onClick: () -> Unit = { if (group == null) { askNearby = true } else { shareLink() } }
     if (primary) {
         Button(onClick = onClick, modifier = modifier, colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-            Icon(Icons.Filled.PersonAdd, null); Text("  " + sp.t("Invite a friend", "Invită un prieten"), fontWeight = FontWeight.Bold)
+            Icon(Icons.Filled.PersonAdd, null); Text("  " + sp.t("Add a friend", "Adaugă un prieten"), fontWeight = FontWeight.Bold)
         }
     } else {
         TextButton(onClick = onClick, modifier = modifier) { Icon(Icons.Filled.Share, null); Text("  " + sp.t("Invite", "Invită")) }
     }
+    if (askNearby) AlertDialog(onDismissRequest = { askNearby = false },
+        title = { Text(sp.t("Is your friend next to you?", "Prietenul tău e lângă tine?")) },
+        text = { Text(sp.t("If they are, you both shake your phones and you're friends. If not, send them a link.",
+            "Dacă da, scuturați amândoi telefoanele și sunteți prieteni. Dacă nu, trimite-i un link.")) },
+        confirmButton = { TextButton(onClick = { askNearby = false; shaking = true }) { Text(sp.t("Yes, shake phones", "Da, scuturăm")) } },
+        dismissButton = { TextButton(onClick = { askNearby = false; shareLink() }) { Text(sp.t("No, send a link", "Nu, trimit un link")) } })
+    if (shaking) ShakeDialog(vm, sp, onDismiss = { shaking = false }, sendLink = { shareLink() })
 }
 
 @Composable
@@ -268,13 +293,6 @@ private fun GroupRow(vm: AppViewModel, sp: Speech, g: SkiGroup) {
         }
         InviteButton(vm, sp, g)
         IconButton(onClick = { vm.social.leaveGroup(g.id) }) { Icon(Icons.Filled.Close, sp.t("Leave", "Ieși")) }
-    }
-}
-
-@Composable
-private fun Avatar(name: String, ring: Color, size: Int = 38) {
-    Box(Modifier.size(size.dp).background(ring, CircleShape).padding(if (size > 40) 3.dp else 2.dp).background(Brand.Blue, CircleShape), contentAlignment = Alignment.Center) {
-        Text(name.take(1).uppercase(), color = Color.White, fontFamily = PistioType.Display, fontSize = (size * 0.42).sp)
     }
 }
 

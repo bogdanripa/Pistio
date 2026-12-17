@@ -52,7 +52,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         tracker.listeners += { p -> if (settings.current.shareLiveLocation) friends.publish(p, tracker.state.value.activity) }
         tracker.resumeIfNeeded()
-        resorts.openLast(settings.current.lastResortId)
+        // The ski area opens from where you are (AutoResort), never from last time.
         viewModelScope.launch { mapState.collect { friends.refresh(it?.first) } }
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(account.account, pendingInvite) { a, link -> a to link }.collect { (a, link) ->
@@ -79,7 +79,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun follow(route: Route?, title: String) = navigator.follow(route, title)
 
     /** Starts waiting for the group here and says the opening summary. */
-    fun waitForGroup() = navigator.announce(regroup.start(), important = true)
+    fun waitForGroup() = navigator.reply(regroup.start())
 
     fun selectResort(info: app.pistio.core.map.ResortInfo, refresh: Boolean = false) {
         container.autoResort.pickedByHand()
@@ -87,9 +87,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** "Nearest WC" / "Food" buttons: same as asking by voice. */
-    fun findNearby(need: app.pistio.core.routing.Need) = navigator.announce(navigator.findNearby(need), important = true)
+    fun findNearby(need: app.pistio.core.routing.Need) = navigator.reply(navigator.findNearby(need, list = true))
 
-    fun navigateTo(poi: app.pistio.core.map.PointOfInterest) = navigator.navigateTo(poi.coordinate, poi.name ?: poi.displayName)
+    fun navigateTo(poi: app.pistio.core.map.PointOfInterest) = navigator.navigateTo(poi.coordinate, poi.name ?: poi.displayName, overview = true)
+    fun startRoute() = navigator.start()
 
     /** "The toilets here are at slope level / down the stairs / there are none" (null level: none). */
     fun reportToilets(poi: app.pistio.core.map.PointOfInterest, level: app.pistio.core.map.ToiletLevel?) {

@@ -35,6 +35,10 @@ data class ActiveRoute(
     val next: Maneuver? = null,
     val distanceToNext: Double? = null,
     val remainingSeconds: Double = route.duration,
+    /** Away from the ski area: the way from its middle; directions start in [previewArea]. */
+    val previewArea: String? = null,
+    /** Picked on screen: shown as an itinerary until the skier taps Go. */
+    val awaitingStart: Boolean = false,
 )
 
 /** The last thing said, numbered so a watch can tap the wrist once per announcement. */
@@ -59,6 +63,15 @@ class Navigator(
     val active: StateFlow<ActiveRoute?> = _active.asStateFlow()
     private val _spoken = MutableStateFlow<Spoken?>(null)
     val spoken: StateFlow<Spoken?> = _spoken.asStateFlow()
+    private val _reply = MutableStateFlow<String?>(null)
+    /** Answer to a tap (Toilets, Food, Wait for group), shown in the bubble for a few seconds. */
+    val reply: StateFlow<String?> = _reply.asStateFlow()
+
+    fun reply(text: String) {
+        answer(text)
+        _reply.value = text
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (_reply.value == text) _reply.value = null }, 10_000)
+    }
 
     private var progress: RouteProgress? = null
     private var guide: VoiceGuide? = null
@@ -73,17 +86,53 @@ class Navigator(
     fun attachHeadset(button: HeadsetButton) { headset = button }
 
     /** Routes from the current position to [destination]. Returns false if there's no position or no way there. */
-    fun navigateTo(destination: Coordinate, name: String, announce: Boolean = true): Boolean {
-        val (map, router) = mapState.value ?: return false
-        val me = tracker.state.value.lastPoint?.coordinate ?: return false
-        val node = map.nearestNode(destination) ?: return false
-        val route = router.route(me, node, settings.current.ability.profile, conditions()) ?: return false
-        follow(route, name, announce)
+    /** Away from the ski area: where to start guiding once the skier gets there. */
+    private var pending: Pair<Coordinate, String>? = null
+
+    private fun inArea(c: Coordinate?): Boolean = c != null && mapState.value?.first?.boundingBox?.contains(c) == true
+
+    /**
+     * Routes from the current position, or previews from the middle of the ski area when the skier isn't there
+     * yet (guidance then starts on arrival). Always answers on screen: a route, or why there isn't one.
+     */
+    fun navigateTo(destination: Coordinate, name: String, announce: Boolean = true, overview: Boolean = false): Boolean {
+        val s = speech()
+        val (map, router) = mapState.value ?: run { reply(s.t("That works once you're at a ski area.", "Merge când sunteți într-o zonă de schi.")); return false }
+        val node = map.nearestNode(destination) ?: run { reply(s.t("I can't find $name on the map.", "Nu găsesc $name pe hartă.")); return false }
+        val me = tracker.state.value.lastPoint?.coordinate
+        if (inArea(me)) {
+            val route = router.directions(me!!, node, settings.current.profile, conditions())
+                ?: run { reply(s.t("I can't find a way to $name from here.", "Nu găsesc o cale spre $name de aici.")); return false }
+            pending = null
+            if (overview) {
+                stop()
+                _active.value = ActiveRoute(route, name, remainingSeconds = route.duration, awaitingStart = true)
+            } else follow(route, name, announce && !route.liftsClosed)
+            if (route.liftsClosed) reply(s.t("The lifts have closed for today. Here's the way to $name for when they open.",
+                "Instalațiile s-au închis azi. Iată drumul spre $name pentru când se redeschid."))
+            else if (route.avoidedSlopes.isNotEmpty()) reply(s.t("Only way there includes ${route.avoidedSlopes.joinToString()}.",
+                "Singurul drum include ${route.avoidedSlopes.joinToString()}."))
+            return true
+        }
+        val route = router.routeFromBase(node, settings.current.profile, conditions())
+            ?: run { reply(s.t("I can't find a way to $name on the map.", "Nu găsesc o cale spre $name pe hartă.")); return false }
+        stop()
+        pending = destination to name
+        _active.value = ActiveRoute(route, name, previewArea = map.name)
+        reply(s.t("Directions to $name start once you're at ${map.name}. Here's the way from the main lifts.",
+            "Indicațiile spre $name încep când ajungeți în ${map.name}. Iată drumul de la telescaunele principale."))
         return true
     }
 
     /** A lift is joined at its bottom station, a slope at its start. */
-    fun navigateTo(way: MapWay): Boolean = speech().let { s -> navigateTo(way.geometry.first(), s.nickname(way) ?: s.shortName(way)) }
+    fun navigateTo(way: MapWay, overview: Boolean = true): Boolean =
+        speech().let { s -> navigateTo(way.geometry.first(), s.nickname(way) ?: s.shortName(way), overview = overview) }
+
+    /** "Go" on the itinerary: guidance starts. */
+    fun start() {
+        val a = _active.value ?: return
+        if (a.awaitingStart) follow(a.route, a.title, announce = !a.route.liftsClosed)
+    }
 
     fun follow(route: Route?, title: String, announce: Boolean = true) {
         if (route == null) { stop(); return }
@@ -96,6 +145,7 @@ class Navigator(
     }
 
     fun stop() {
+        pending = null
         progress = null
         guide = null
         _active.value = null
@@ -135,6 +185,9 @@ class Navigator(
     }
 
     private fun onFix(point: TrackPoint) {
+        pending?.let { (d, n) ->
+            if (progress == null && inArea(point.coordinate)) { main.post { navigateTo(d, n) }; return }
+        }
         val current = _active.value ?: return
         val p = progress ?: return
         val g = guide
@@ -148,7 +201,7 @@ class Navigator(
             }
             RouteProgress.State.OFF_ROUTE -> {
                 val router = mapState.value?.second
-                val r = router?.route(point.coordinate, current.route.destinationNode, settings.current.ability.profile, conditions())
+                val r = router?.route(point.coordinate, current.route.destinationNode, settings.current.profile, conditions())
                 if (r != null) {
                     guidance(VoiceGuide.rerouteIn(speech()))
                     follow(r, current.title, announce = false)
@@ -202,6 +255,15 @@ class Navigator(
             VoiceIntent.WHERE_AM_I -> whereAmI(map, s)
             VoiceIntent.GROUP_STATUS -> groupStatus?.invoke() ?: s.t("Nobody is sharing their location with you.", "Niciun prieten nu își partajează locația cu tine.")
             VoiceIntent.TEACH_ALIAS -> onTeach?.invoke(cmd) ?: VoiceCommands.taught(cmd.aliasPhrase.orEmpty(), null, cmd.aliasScope, s)
+            VoiceIntent.SET_ROUTE_PREFS -> {
+                settings.update { it.copy(routePrefs = it.routePrefs.with(cmd.slopeChoices)) }
+                // Already on the way somewhere: plan it again with the new colours.
+                val a = _active.value
+                if (a != null && map != null && a.previewArea == null && map.nodes.indices.contains(a.route.destinationNode)) {
+                    navigateTo(map.nodes[a.route.destinationNode], a.title, announce = false)
+                    cmd.reply + " " + s.t("Route updated.", "Traseu actualizat.")
+                } else cmd.reply
+            }
             VoiceIntent.MUTE -> { settings.update { it.copy(voiceGuidance = false) }; cmd.reply }
             VoiceIntent.UNMUTE -> { settings.update { it.copy(voiceGuidance = true) }; cmd.reply }
             VoiceIntent.FIND_TOILETS, VoiceIntent.FIND_FOOD, VoiceIntent.FIND_DRINK -> findNearby(cmd.need!!, cmd.stepFree)
@@ -211,22 +273,48 @@ class Navigator(
         return reply
     }
 
-    /** "Where are the toilets?": the nearest by skiing time, and start guiding there. */
-    fun findNearby(need: Need, stepFree: Boolean = false): String {
+    /** The Toilets / Food list on the map. [away]: times measured from the middle of the ski area. */
+    data class NearbyPanel(val need: Need, val options: List<app.pistio.core.routing.NearbyOption>, val away: Boolean, val area: String, val summary: String)
+    private val _nearbyPanel = MutableStateFlow<NearbyPanel?>(null)
+    val nearbyPanel: StateFlow<NearbyPanel?> = _nearbyPanel.asStateFlow()
+    fun closeNearby() { _nearbyPanel.value = null }
+
+    /** "Where are the toilets?" By voice it starts guiding to the best; from a chip ([list]) it opens the list instead. */
+    fun findNearby(need: Need, stepFree: Boolean = false, list: Boolean = false): String {
         val s = speech()
-        val (map, router) = mapState.value ?: return s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil.")
-        val me = tracker.state.value.lastPoint?.coordinate
+        val (map, router) = mapState.value ?: return s.t("That works once you're at a ski area.", "Merge când sunteți într-o zonă de schi.")
+        // Away from the ski area (or no GPS yet): answer from the middle of the area, without guiding.
+        val here = tracker.state.value.lastPoint?.coordinate
+        val inside = inArea(here)
+        val me = (if (inside) here else map.boundingBox?.center)
             ?: return s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
-        val result = Nearby.find(router, me, need, settings.current.ability.profile, conditions(), s, stepFree)
-        val best = result.best ?: return result.spoken
-        val node = best.poi.nodeId
-        router.route(me, node, settings.current.ability.profile, conditions())?.let { follow(it, best.poi.name ?: best.poi.displayName, announce = false) }
-        return result.spoken
+        val result = Nearby.find(router, me, need, settings.current.profile, conditions(), s, stepFree, if (list) 5 else 3)
+        val area = map.name
+        val spoken = when {
+            inside -> result.spoken
+            result.best == null -> s.t("Nothing like that is mapped in $area.", "Nu e nimic de acest fel pe harta $area.")
+            else -> s.t("You're not in $area yet. From the middle of it: ", "Nu sunteți încă în $area. Din mijlocul domeniului: ") + result.spoken
+        }
+        if (list) {
+            _nearbyPanel.value = NearbyPanel(need, result.options, !inside, area, spoken)
+        } else if (inside) {
+            result.best?.let { best ->
+                router.route(me, best.poi.nodeId, settings.current.profile, conditions())
+                    ?.let { follow(it, best.poi.name ?: best.poi.displayName, announce = false) }
+            }
+        }
+        return spoken
+    }
+
+    /** "Take me there" from the list. */
+    fun go(option: app.pistio.core.routing.NearbyOption) {
+        _nearbyPanel.value = null
+        navigateTo(option.poi.coordinate, Nearby.title(option, speech()), overview = true)
     }
 
     private fun whereAmI(map: ResortMap?, s: Speech): String {
         val p = tracker.state.value.lastPoint ?: return s.t("I don't have a GPS position yet.", "Încă nu am o poziție GPS.")
-        map ?: return s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil.")
+        map ?: return s.t("That works once you're at a ski area.", "Merge când sunteți într-o zonă de schi.")
         val way = map.nearestWay(p.coordinate, 60.0) ?: return s.t("You're not on a mapped slope or lift.", "Nu sunteți pe o pârtie sau instalație din hartă.")
         return s.t("You're on ${s.name(way)}.", "Sunteți pe ${s.name(way)}.")
     }

@@ -25,7 +25,7 @@ struct ContributeView: View {
                     }
                 } else {
                     ContentUnavailableView("No ski area loaded", systemImage: "mountain.2",
-                                           description: Text("Choose a ski area on the Today tab."))
+                                           description: Text("Opens when you're at a ski area."))
                 }
             }
             .navigationTitle("Contribute")

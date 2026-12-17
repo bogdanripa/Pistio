@@ -82,7 +82,7 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     val map = mapState?.first
 
     fun participants(): List<Participant> = buildList {
-        rec.lastPoint?.let { add(Participant(ME, settings.displayName, it.coordinate, settings.ability.profile, it.time)) }
+        rec.lastPoint?.let { add(Participant(ME, settings.displayName, it.coordinate, settings.profile, it.time)) }
         friends.filter { it.id in selected }.forEach { add(it.participant()) }
     }
     fun planner() = vm.router?.let { MeetUpPlanner(it, vm.conditions()) }
@@ -116,7 +116,7 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Meet up") }, navigationIcon = { onBack?.let { b -> androidx.compose.material3.IconButton(onClick = b) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back") } } })
         if (map == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Choose a ski area on the Ski tab.") }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Opens when you're at a ski area.") }
             return
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -211,7 +211,7 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                                 Text("ETA ${Format.time(Time.now() + r.duration)}")
                             }
                             Text(r.summary.ifEmpty { "Already there" }, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                            if (expandedId == p.id) { Spacer(Modifier.height(8.dp)); RouteSteps(r) }
+                            if (expandedId == p.id) { Spacer(Modifier.height(8.dp)); RouteSteps(r, vm.map, vm.container.speech()) }
                         }
                     }
                 }

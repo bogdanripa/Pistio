@@ -18,6 +18,8 @@ import app.pistio.android.data.AutoResort
 import app.pistio.android.data.ResortRepository
 import app.pistio.android.data.Settings
 import app.pistio.android.data.SocialRepository
+import app.pistio.android.data.PistioServer
+import app.pistio.android.data.ServerFriendsService
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.MapWay
 import app.pistio.core.social.AliasScope
@@ -151,7 +153,45 @@ class AppContainer(app: Application) {
         return VoiceCommands.taught(phrase, target, scope, s)
     }
 
+    private val context: android.content.Context = app
+
+    /** Pull to refresh on Friends: makes sure there's a server session, then syncs friends. */
+    suspend fun refreshFriends(activity: android.app.Activity?) = connectServer(activity)
+
+    /** "Daniel accepted your invite": the inviter hears about it without opening Friends. */
+    private fun announceNewFriends(fresh: List<app.pistio.core.social.Friend>) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val sp = speech()
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(android.app.NotificationChannel("new-friends",
+                sp.t("New friends", "Prieteni noi"), android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        val names = fresh.map { it.name.substringBefore(' ') }
+        val text = if (names.size == 1) sp.t("${names[0]} accepted your invite. You can see each other on the map.",
+                "${names[0]} ți-a acceptat invitația. Vă vedeți acum pe hartă.")
+            else sp.t("${names.joinToString(", ")} accepted your invites.", "${names.joinToString(", ")} ți-au acceptat invitațiile.")
+        val open = android.app.PendingIntent.getActivity(context, 21,
+            android.content.Intent(context, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
+        nm.notify(("new-friend-" + fresh.joinToString { it.id }).hashCode(),
+            androidx.core.app.NotificationCompat.Builder(context, "new-friends")
+                .setSmallIcon(R.drawable.ic_stat_ski)
+                .setContentTitle(sp.t("New friend on Pistio", "Prieten nou pe Pistio")).setContentText(text)
+                .setContentIntent(open).setAutoCancel(true)
+                .setCategory(androidx.core.app.NotificationCompat.CATEGORY_SOCIAL)
+                .build())
+    }
+
     init {
+        social.onNewFriends = ::announceNewFriends
+        // While the app is open, pick up friends who just accepted an invite.
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(20_000)
+                if (friends.foreground) runCatching { connectServer(null) }
+            }
+        }
         voiceInput.languageTag = { settings.current.languageTag() }
         voiceOutput.languageTag = settings.current.languageTag()
         scope.launch { settings.state.collect { voiceOutput.languageTag = it.languageTag() } }

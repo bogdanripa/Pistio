@@ -32,6 +32,8 @@ data class Friend(
     val since: Double,
     /** The invite that made us friends, if any. */
     val viaInvite: String? = null,
+    /** Their photo: an https URL (Google) or a server path like /api/photos/... (one they uploaded). */
+    val picture: String? = null,
 )
 
 /**

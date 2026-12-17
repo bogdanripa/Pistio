@@ -36,6 +36,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -253,21 +256,47 @@ fun StatsGrid(stats: SkiDayStats) {
     }
 }
 
+/**
+ * The itinerary: pieces of the same slope merged and tiny links folded in. Lifts and slopes look
+ * different at a glance; tapping a line shows that slope or lift on the map.
+ */
 @Composable
-fun RouteSteps(route: Route) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        route.steps.forEachIndexed { i, step ->
-            Row(verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
-                    Text("${i + 1}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                }
+fun RouteSteps(route: Route, map: app.pistio.core.map.ResortMap?, sp: app.pistio.core.i18n.Speech,
+               onTap: ((app.pistio.core.map.MapWay) -> Unit)? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        route.legs(map, 80.0).forEach { leg ->
+            val way = map?.ways?.get(leg.wayId)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .then(if (way != null && onTap != null) Modifier.clickable { onTap(way) } else Modifier)
+                .padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                LegBadge(leg)
                 Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(step.instruction)
-                    Text("${Format.distance(step.distance)} · ${Format.duration(step.duration)}",
+                Column(Modifier.weight(1f)) {
+                    Text(leg.instruction(sp), fontWeight = if (leg.type == app.pistio.core.map.WayType.CONNECTOR) FontWeight.Medium else FontWeight.Bold)
+                    Text("${Format.distance(leg.distance)} · ${Format.duration(leg.duration)}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (way != null && onTap != null) Icon(androidx.compose.material.icons.Icons.Filled.Map, null,
+                    Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+/** Lifts: a dark cable-car tile. Slopes: a disc in the slope's colour. Links: a small grey walker. */
+@Composable
+private fun LegBadge(leg: app.pistio.core.routing.RouteLeg) {
+    val icons = androidx.compose.material.icons.Icons.Filled
+    when (leg.type) {
+        app.pistio.core.map.WayType.LIFT -> Box(Modifier.size(30.dp).background(Brand.Night, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+            Icon(icons.ArrowUpward, null, Modifier.size(18.dp), tint = Color.White)
+        }
+        app.pistio.core.map.WayType.PISTE -> Box(Modifier.size(30.dp).background(Color(app.pistio.core.map.PisteMapStyle.pisteColor(leg.difficulty).toInt()), CircleShape)
+            .border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icons.DownhillSkiing, null, Modifier.size(17.dp), tint = Color.White)
+        }
+        else -> Box(Modifier.size(30.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icons.DirectionsWalk, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

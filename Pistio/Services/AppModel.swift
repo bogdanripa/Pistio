@@ -93,6 +93,7 @@ final class AppModel {
         }
         resorts.onChange = { [weak self] in self?.refreshMap() }
         contributions.onChange = { [weak self] in self?.refreshMap() }
+        social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
         friends.sharing = { [weak self] in self?.settings.shareLiveLocation ?? false }
         friends.recording = { [weak self] in self?.recorder.isRecording ?? false }
         friends.currentWay = { [weak self] in
@@ -101,14 +102,40 @@ final class AppModel {
         }
     }
 
+    /// Pull to refresh on Friends: friends, groups and their live locations.
+    func refreshFriends() async {
+        await connectServer()
+        friends.refresh(around: map)
+    }
+
+    /// "Daniel accepted your invite": a notification, since it happens on their phone.
+    private func announceNewFriends(_ fresh: [Shared.Friend]) {
+        guard let first = fresh.first else { return }
+        let content = UNMutableNotificationContent()
+        let sp = speech
+        content.title = sp.t(en: "New friend on Pistio", ro: "Prieten nou pe Pistio")
+        content.body = fresh.count == 1
+            ? sp.t(en: "\(first.name) accepted your invite. You'll see each other on the map.",
+                   ro: "\(first.name) ți-a acceptat invitația. Vă vedeți pe hartă.")
+            : sp.t(en: "\(first.name) and \(fresh.count - 1) more accepted your invites.",
+                   ro: "\(first.name) și încă \(fresh.count - 1) v-ați conectat.")
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "friend-\(first.id)", content: content, trigger: nil))
+    }
+
     /// Makes sure this phone has a friends-server session (trading the Google ID token from sign-in
     /// or the silent restore at launch for one), then syncs friends and groups.
     func connectServer() async {
         guard let a = account.account, !isGuest else { return }
         if !server.hasSession {
-            guard let token = account.idToken else { return }
             let name = settings.displayName == "Me" ? a.firstName : settings.displayName
-            guard await server.signIn(idToken: token, name: name) else { return }
+            if account.isApple {
+                guard let ap = account.apple,
+                      await server.signInApple(identityToken: ap.identityToken, authorizationCode: ap.authorizationCode,
+                                               fullName: ap.fullName ?? name) else { return }
+            } else {
+                guard let token = account.idToken else { return }
+                guard await server.signIn(idToken: token, name: name) else { return }
+            }
         }
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
     }
@@ -159,6 +186,14 @@ final class AppModel {
         await account.restore()
         await connectServer()
         openPendingInvite()
+        // While the app is open, pick up friends who accepted my invites (every 20 s).
+        Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: .seconds(20))
+                guard let self else { return }
+                if self.friends.foreground { await self.social.sync(meName: nil) }
+            }
+        }
         await resorts.loadLastResort()
     }
 
@@ -320,6 +355,28 @@ final class AppSettings {
     var ability: Ability {
         didSet { UserDefaults.standard.set(ability.rawValue, forKey: "ability") }
     }
+    /// "Avoid black slopes", "prefer red over black": per colour, used for every new itinerary.
+    var routePrefs: RoutePreferences {
+        didSet {
+            let d = UserDefaults.standard
+            d.set(routePrefs.blue.name, forKey: "prefBlue"); d.set(routePrefs.red.name, forKey: "prefRed")
+            d.set(routePrefs.black.name, forKey: "prefBlack")
+        }
+    }
+    /// Onboarding's "How do you ski?" answered (or skipped).
+    var askedLevel: Bool {
+        didSet { UserDefaults.standard.set(askedLevel, forKey: "askedLevel") }
+    }
+
+    /// A level comes with sensible colours (a beginner avoids blacks); the skier can change them after.
+    func setLevel(_ a: Ability) {
+        ability = a
+        switch a {
+        case .beginner: routePrefs = RoutePreferences.companion.BEGINNER
+        case .intermediate: routePrefs = RoutePreferences.companion.INTERMEDIATE
+        case .advanced: routePrefs = RoutePreferences.companion.ADVANCED
+        }
+    }
     var displayName: String {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }
     }
@@ -368,13 +425,20 @@ final class AppSettings {
         liftsCloseHour = d.object(forKey: "liftsCloseHour") as? Int ?? 16
         skiDayReminders = d.object(forKey: "skiDayReminders") as? Bool ?? true
         language = d.string(forKey: "language") ?? "system"
+        func choice(_ k: String, _ fallback: SlopeChoice) -> SlopeChoice {
+            d.string(forKey: k).flatMap { n in SlopeChoice.entries.first { $0.name == n } } ?? fallback
+        }
+        let lvl = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
+        let base: RoutePreferences = lvl == .beginner ? .companion.BEGINNER : lvl == .intermediate ? .companion.INTERMEDIATE : .companion.ADVANCED
+        routePrefs = RoutePreferences(blue: choice("prefBlue", base.blue), red: choice("prefRed", base.red), black: choice("prefBlack", base.black))
+        askedLevel = d.bool(forKey: "askedLevel") || d.string(forKey: "ability") != nil
         if let id = d.string(forKey: "userID") { deviceID = id } else {
             deviceID = UUID().uuidString
             d.set(deviceID, forKey: "userID")
         }
     }
 
-    var profile: SkierProfile { ability.profile }
+    var profile: SkierProfile { routePrefs.applyTo(base: ability.profile) }
 
     var liftsCloseToday: Date? {
         Calendar.current.date(bySettingHour: liftsCloseHour, minute: 0, second: 0, of: Date())

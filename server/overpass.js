@@ -1,0 +1,130 @@
+// Cached Overpass proxy for the apps' ski-area map downloads.
+//
+// The apps POST the same body they send to a public Overpass server (form field `data` holding
+// Overpass QL) and get the same JSON back. Answers are cached in Postgres by the query text: fresh
+// for 7 days, then served stale while a refresh runs in the background. Public mirrors are tried in
+// turn with retries. Only map-shaped queries are accepted, so this isn't an open Overpass relay.
+
+import crypto from 'node:crypto';
+
+export const MIRRORS = (process.env.OVERPASS_MIRRORS ||
+  'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter,' +
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter,https://overpass.kumi.systems/api/interpreter')
+  .split(',').map((s) => s.trim()).filter(Boolean);
+
+const FRESH_S = 7 * 86400;
+const USER_AGENT = 'Pistio-Server/1.0 (pistio@bogdanripa.com)';
+
+export const OVERPASS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS overpass_cache (
+  key text PRIMARY KEY,
+  query text NOT NULL,
+  body text NOT NULL,
+  fetched_at double precision NOT NULL,
+  hits integer NOT NULL DEFAULT 0
+);
+`;
+
+/** The app's ski-area map query for a box (same text as OsmImporter.overpassQuery in shared/). */
+export function mapQuery([minLat, minLon, maxLat, maxLon]) {
+  const b = `${minLat},${minLon},${maxLat},${maxLon}`;
+  return [
+    '[out:json][timeout:60];',
+    '(',
+    `  way["piste:type"~"^(downhill|connection|skitour)$"](${b});`,
+    `  way["aerialway"](${b});`,
+    `  relation["route"="piste"]["piste:type"="downhill"](${b});`,
+    `  node["amenity"~"^(restaurant|cafe|bar|pub|fast_food|toilets)$"](${b});`,
+    `  way["amenity"~"^(restaurant|cafe|bar|pub|fast_food|toilets)$"](${b});`,
+    `  nw["tourism"="alpine_hut"](${b});`,
+    `  node["aerialway"="station"](${b});`,
+    ');',
+    '(._;>;);',
+    'out body;',
+  ].join('\n');
+}
+
+/** Ski areas kept warm (ResortInfo presets in shared/). */
+export const PRESETS = {
+  'madonna-di-campiglio': [46.15, 10.72, 46.33, 10.92],
+  'poiana-brasov': [45.565, 25.52, 45.61, 25.58],
+};
+
+/** A ski-area box [minLat, minLon, maxLat, maxLon], at most about 40 x 40 km. Null if it isn't one. */
+export function validBox(b) {
+  if (!Array.isArray(b) || b.length !== 4 || !b.every((x) => typeof x === 'number' && Number.isFinite(x))) return null;
+  const [minLat, minLon, maxLat, maxLon] = b;
+  if (minLat < -90 || maxLat > 90 || minLon < -180 || maxLon > 180) return null;
+  if (maxLat <= minLat || maxLon <= minLon || maxLat - minLat > 0.4 || maxLon - minLon > 0.5) return null;
+  return b;
+}
+
+const key = (query) => crypto.createHash('sha256').update(query).digest('hex');
+const now = () => Date.now() / 1000;
+
+export function createOverpass({ pool, fetchImpl = fetch, log = console }) {
+  const inflight = new Map();
+
+  async function upstream(query) {
+    let last = 'no mirror answered';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt) await new Promise((r) => setTimeout(r, 4000));
+      for (const url of MIRRORS) {
+        try {
+          const r = await fetchImpl(url, {
+            method: 'POST',
+            headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': USER_AGENT, accept: 'application/json' },
+            body: new URLSearchParams({ data: query }).toString(),
+            signal: AbortSignal.timeout(180_000),
+          });
+          const text = await r.text();
+          if (r.ok && text.trimStart().startsWith('{') && !/"remark":\s*"runtime error/.test(text)) return text;
+          last = `${url}: HTTP ${r.status}`;
+        } catch (e) {
+          last = `${url}: ${e.message}`;
+        }
+      }
+    }
+    throw new Error(last);
+  }
+
+  /** Fetches and stores; concurrent calls for one query share one upstream request. */
+  function refresh(query) {
+    const k = key(query);
+    if (inflight.has(k)) return inflight.get(k);
+    const p = (async () => {
+      const body = await upstream(query);
+      await pool.query(
+        `INSERT INTO overpass_cache (key, query, body, fetched_at) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (key) DO UPDATE SET body = EXCLUDED.body, fetched_at = EXCLUDED.fetched_at`,
+        [k, query, body, now()]);
+      return body;
+    })().finally(() => inflight.delete(k));
+    inflight.set(k, p);
+    return p;
+  }
+
+  /** Cached answer (refreshing it in the background when older than 7 days), or a fresh fetch. */
+  async function get(query) {
+    const r = await pool.query(
+      'UPDATE overpass_cache SET hits = hits + 1 WHERE key = $1 RETURNING body, fetched_at', [key(query)]);
+    const row = r.rows[0];
+    if (row) {
+      if (now() - row.fetched_at > FRESH_S) refresh(query).catch((e) => log.error('overpass refresh', e.message));
+      return { body: row.body, cache: now() - row.fetched_at > FRESH_S ? 'stale' : 'hit' };
+    }
+    return { body: await refresh(query), cache: 'miss' };
+  }
+
+  /** Keeps the preset ski areas cached (at start and then daily). */
+  async function warm() {
+    for (const [id, box] of Object.entries(PRESETS)) {
+      const q = mapQuery(box);
+      const r = await pool.query('SELECT fetched_at FROM overpass_cache WHERE key = $1', [key(q)]);
+      if (r.rows[0] && now() - r.rows[0].fetched_at < FRESH_S - 86400) continue;
+      try { await refresh(q); log.log(`overpass: warmed ${id}`); } catch (e) { log.error(`overpass: warming ${id} failed`, e.message); }
+    }
+  }
+
+  return { get, warm, refresh };
+}

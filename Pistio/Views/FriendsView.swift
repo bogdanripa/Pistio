@@ -9,6 +9,7 @@ struct FriendsView: View {
     @State private var naming: MapWay?
     @State private var picking = false
     @State private var removing: Shared.Friend?
+    @State private var friendSheet: FriendID?
 
     private var sp: Speech { model.speech }
 
@@ -33,7 +34,7 @@ struct FriendsView: View {
                 if let s = suggestion {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(s.title).font(.body(17, .bold)).foregroundStyle(Color.brandNavy)
+                            Text(s.title).font(.body(17, .bold)).foregroundStyle(Color.brandInk)
                             Text(s.text).font(.body(13)).foregroundStyle(.secondary)
                             Button(crew == nil ? sp.t(en: "Start a crew", ro: "Faceți gașcă") : sp.t(en: "Add to the crew", ro: "Adaugă în gașcă")) {
                                 model.social.startTrip(name: s.groupName, meId: model.userId, friendIds: s.friendIds)
@@ -50,12 +51,12 @@ struct FriendsView: View {
                     Button { meetUp = true } label: {
                         Label {
                             VStack(alignment: .leading) {
-                                Text(sp.t(en: "Plan where to meet", ro: "Alege unde vă întâlniți")).foregroundStyle(Color.brandBlue)
+                                Text(sp.t(en: "Plan where to meet", ro: "Alege unde vă întâlniți")).foregroundStyle(Color.brandLink)
                                 Text(sp.t(en: "A hut or lift everyone reaches at about the same time",
                                           ro: "O cabană sau instalație la care ajungeți toți cam în același timp"))
                                     .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                             }
-                        } icon: { Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.brandBlue) }
+                        } icon: { Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.brandLink) }
                     }
                 }
 
@@ -81,6 +82,8 @@ struct FriendsView: View {
                     if crew == nil || showAll {
                         ForEach(model.social.graph.friends.sorted { $0.name < $1.name }, id: \.id) { f in
                             FriendRow(friend: f, live: model.friends.friends.first { $0.id == f.id })
+                                .contentShape(Rectangle())
+                                .onTapGesture { friendSheet = FriendID(id: f.id) }
                                 .swipeActions { Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { removing = f } }
                         }
                     }
@@ -96,9 +99,19 @@ struct FriendsView: View {
 
                 Section {
                     ForEach(myAliases, id: \.id) { a in
-                        VStack(alignment: .leading) {
-                            Text("“\(a.phrase)”").fontWeight(.medium)
-                            Text(aliasDetail(a)).font(.caption).foregroundStyle(.secondary)
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text("“\(a.phrase)”").fontWeight(.medium)
+                                Text(aliasDetail(a)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if a.ownerId == model.userId {
+                                Button { model.social.removeAlias(a.id) } label: {
+                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel(sp.t(en: "Remove", ro: "Șterge"))
+                            }
                         }
                         .swipeActions {
                             if a.ownerId == model.userId {
@@ -122,8 +135,10 @@ struct FriendsView: View {
                               ro: "Prietenii îți văd poziția doar cât timp e pornit. O poți opri oricând: vor vedea „locație pe pauză”, nu o tăcere îngrijorătoare."))
                 }
             }
+            .refreshable { await model.refreshFriends() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
+            .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id).presentationDetents([.medium]) }
             .sheet(isPresented: $newGroup) { NewGroupSheet() }
             .sheet(isPresented: $picking) { GroupWayPicker { picking = false; naming = $0 } }
             .sheet(item: Binding(get: { naming.map(IdentifiedWay.init) }, set: { naming = $0?.way })) { NicknameSheet(way: $0.way) }
@@ -179,9 +194,7 @@ struct CrewHero: View {
                             let l = model.friends.friends.first { $0.id == f.id }
                             let on = l.map { !$0.sharingPaused && !$0.isStale(now: now) } ?? false
                             VStack(spacing: 2) {
-                                Text(f.name.prefix(1).uppercased()).font(.display(22)).foregroundStyle(.white)
-                                    .frame(width: 50, height: 50).background(Circle().fill(Color.brandBlue))
-                                    .overlay(Circle().stroke(on ? Color.brandTeal : .white.opacity(0.3), lineWidth: 3))
+                                Avatar(name: f.name, picture: f.picture, size: 50, ring: on ? .brandTeal : .white.opacity(0.3))
                                 Text(f.name.components(separatedBy: " ").first ?? f.name).font(.body(12, .bold)).foregroundStyle(.white)
                                 Text(on ? (l?.currentWay ?? "live") : l == nil ? sp.t(en: "not sharing", ro: "nu partajează") : sp.t(en: "paused", ro: "pauză"))
                                     .font(.body(11, .bold)).foregroundStyle(on ? Color.brandTeal : .white.opacity(0.55)).lineLimit(1).frame(maxWidth: 72)
@@ -209,24 +222,40 @@ struct InviteButton: View {
     let group: SkiGroup?
     var prominent = false
     @State private var message: String?
+    @State private var askNearby = false
+    @State private var shaking = false
 
     var body: some View {
         let sp = model.speech
         Button {
-            let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: group,
-                                              resortId: model.map?.id)
-            message = Invites.shared.message(invite: r.invite, link: r.link, lang: sp.lang)
+            // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
+            if group == nil { askNearby = true } else { shareLink() }
         } label: {
-            Label(prominent ? sp.t(en: "Invite a friend", ro: "Invită un prieten") : sp.t(en: "Invite", ro: "Invită"),
+            Label(prominent ? sp.t(en: "Add a friend", ro: "Adaugă un prieten") : sp.t(en: "Invite", ro: "Invită"),
                   systemImage: prominent ? "person.crop.circle.badge.plus" : "square.and.arrow.up")
                 .fontWeight(prominent ? .bold : .regular)
         }
         .buttonStyle(.borderedProminent)
         .tint(prominent ? .brandTeal : .brandBlue)
         .foregroundStyle(prominent ? Color.brandNavy : .white)
+        .confirmationDialog(sp.t(en: "Is your friend next to you?", ro: "Prietenul tău e lângă tine?"),
+                            isPresented: $askNearby, titleVisibility: .visible) {
+            Button(sp.t(en: "Yes, shake phones together", ro: "Da, scuturăm telefoanele")) { shaking = true }
+            Button(sp.t(en: "No, send a link", ro: "Nu, trimit un link")) { shareLink() }
+            Button(sp.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+        }
+        .fullScreenCover(isPresented: $shaking) {
+            ShakeView { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
+        }
         .sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             if let message { ShareSheet(items: [message]).presentationDetents([.medium, .large]) }
         }
+    }
+
+    private func shareLink() {
+        let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: group,
+                                          resortId: model.map?.id)
+        message = Invites.shared.message(invite: r.invite, link: r.link, lang: model.speech.lang)
     }
 }
 
@@ -257,6 +286,14 @@ private struct GroupRow: View {
             }
             Spacer()
             InviteButton(group: group)
+            // Visible, not only a swipe: nobody finds swipe actions.
+            Menu {
+                Button(sp.t(en: "Leave \(group.name)", ro: "Ieși din \(group.name)"), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                    model.social.leaveGroup(group.id)
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle").font(.title3).foregroundStyle(.secondary).padding(.leading, 4)
+            }
         }
         .swipeActions { Button(sp.t(en: "Leave", ro: "Ieși"), role: .destructive) { model.social.leaveGroup(group.id) } }
     }
@@ -272,15 +309,13 @@ private struct FriendRow: View {
         let now = Date()
         let fresh = live.map { !$0.sharingPaused && !$0.isStale(now: now) } ?? false
         HStack(spacing: 12) {
-            Text(friend.name.prefix(1).uppercased())
-                .font(.headline).foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(Color.brandNavy, in: Circle())
-                .overlay(Circle().stroke(fresh ? Color.brandTeal : .gray, lineWidth: 2))
+            Avatar(name: friend.name, picture: friend.picture, size: 38, ring: fresh ? .brandTeal : .gray, ringWidth: 2)
             VStack(alignment: .leading) {
                 Text(friend.name).fontWeight(.medium)
                 Text(status(sp, now)).font(.caption).foregroundStyle(.secondary)
             }
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
     }
 
