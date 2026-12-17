@@ -16,7 +16,7 @@ import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
 import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox } from './overpass.js';
 import { createApkResolver } from './apk.js';
 import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
-import { TELEMETRY_SCHEMA, cleanSamples, liveWaits, liftRides, typicalWaits, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
+import { TELEMETRY_SCHEMA, cleanSamples, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
   '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com,' +
@@ -582,14 +582,18 @@ export function createApp({
       return { ok: true, stored: samples.length };
     },
 
-    /** At a ski area: live waits (last half hour), usual waits by time of day, and median ride times per lift. */
+    /**
+     * At a ski area: live waits (last half hour), usual waits by time of day, median ride times per lift, and
+     * today: how busy today is against usual (factor, per lift too) and the usual waits × that for the rest of today.
+     */
     'GET /api/queues': async (req) => {
       const area = str(new URL(req.url, 'http://x').searchParams.get('area'), 80);
       if (!area) throw new HttpError(400, 'no_area');
       const t = now();
       const r = await q('SELECT lift_id, wait_s, measured_at, ride_s, slot, day_type FROM queue_samples WHERE area = $1 AND measured_at > $2',
         [area, t - HISTORY_DAYS * 86400]);
-      return { area, now: t, lifts: liveWaits(r.rows, t), rides: liftRides(r.rows, t), typical: typicalWaits(r.rows, t) };
+      return { area, now: t, lifts: liveWaits(r.rows, t), rides: liftRides(r.rows, t), typical: typicalWaits(r.rows, t),
+        today: todayForecast(r.rows, t) };
     },
 
     /**

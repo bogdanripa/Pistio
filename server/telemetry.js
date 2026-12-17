@@ -156,6 +156,54 @@ export function typicalWaits(rows, now) {
   return out;
 }
 
+/** Today's samples: the last 12 hours (a ski day), with the slot and day type the phone sent. */
+const TODAY_S = 12 * 3600;
+/** How many of today's samples it takes before they count as much as the usual pattern. */
+const SHRINK_AREA = 5, SHRINK_LIFT = 3;
+/** Today's later hours count more: half weight per 2 hours back. */
+const TODAY_DECAY_S = 2 * 3600 / Math.LN2;
+
+/**
+ * Is today busier or quieter than usual? Each of today's waits is compared with the usual wait for its lift
+ * and half hour (learned from the days before), and the ratio's weighted median is shrunk toward 1 while
+ * there are few samples: f = 1 + (median − 1) · n / (n + k). Per lift once it has two samples of its own,
+ * else the whole area's. The forecast is the usual wait × factor for the rest of today's half hours.
+ */
+export function todayForecast(rows, now) {
+  const past = rows.filter((r) => now - r.measured_at > TODAY_S);
+  const today = rows.filter((r) => now - r.measured_at <= TODAY_S && r.slot != null && DAY_TYPES.includes(r.day_type));
+  const usual = typicalWaits(past, now);
+  const ratios = [];
+  for (const r of today) {
+    const expected = usual[r.lift_id]?.[`${r.day_type}-${r.slot}`];
+    if (expected == null) continue;
+    ratios.push({ lift: r.lift_id, v: Math.min(5, Math.max(0.2, Math.max(r.wait_s, 30) / Math.max(expected, 60))),
+      w: Math.exp(-Math.max(0, now - r.measured_at) / TODAY_DECAY_S) });
+  }
+  const shrink = (list, k) => 1 + (weightedMedian(list.map((x) => ({ ...x }))) - 1) * list.length / (list.length + k);
+  const factor = ratios.length ? shrink(ratios, SHRINK_AREA) : 1;
+  const lifts = {};
+  for (const lift of new Set(ratios.map((x) => x.lift))) {
+    const own = ratios.filter((x) => x.lift === lift);
+    if (own.length >= 2) lifts[lift] = shrink(own, SHRINK_LIFT);
+  }
+  const latest = today.reduce((a, r) => (!a || r.measured_at > a.measured_at ? r : a), null);
+  const forecast = {};
+  if (latest) {
+    for (const [lift, slots] of Object.entries(usual)) {
+      const f = lifts[lift] ?? factor;
+      for (const [key, wait] of Object.entries(slots)) {
+        const [day, slot] = key.split('-');
+        if (day !== latest.day_type || Number(slot) < latest.slot) continue;
+        (forecast[lift] ??= {})[key] = Math.round(wait * f);
+      }
+    }
+  }
+  const round = (x) => Math.round(x * 100) / 100;
+  return { factor: round(factor), samples: ratios.length,
+    lifts: Object.fromEntries(Object.entries(lifts).map(([k, v]) => [k, round(v)])), forecast };
+}
+
 /** The valid log events of one POST body, with the batch's device info on each. */
 export function cleanLogs(body, now) {
   const device = s(body?.deviceId, 80), platform = s(body?.platform, 20);
