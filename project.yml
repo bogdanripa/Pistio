@@ -69,6 +69,8 @@ targets:
       properties:
         com.apple.developer.associated-domains:
           - applinks:pistio-coolify.bogdanripa.com
+        com.apple.developer.applesignin:
+          - Default
     info:
       path: Pistio/Info.plist
       properties:

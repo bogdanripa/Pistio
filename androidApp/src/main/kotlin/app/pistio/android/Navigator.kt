@@ -99,13 +99,15 @@ class Navigator(
         val node = map.nearestNode(destination) ?: run { reply(s.t("I can't find $name on the map.", "Nu găsesc $name pe hartă.")); return false }
         val me = tracker.state.value.lastPoint?.coordinate
         if (inArea(me)) {
-            val route = router.route(me!!, node, settings.current.ability.profile, conditions())
+            val route = router.route(me!!, node, settings.current.profile, conditions())
                 ?: run { reply(s.t("I can't find an open way to $name from here.", "Nu găsesc o cale deschisă spre $name de aici.")); return false }
             pending = null
             follow(route, name, announce)
+            if (route.avoidedSlopes.isNotEmpty()) reply(s.t("Only way there includes ${route.avoidedSlopes.joinToString()}.",
+                "Singurul drum include ${route.avoidedSlopes.joinToString()}."))
             return true
         }
-        val route = router.routeFromBase(node, settings.current.ability.profile, conditions())
+        val route = router.routeFromBase(node, settings.current.profile, conditions())
             ?: run { reply(s.t("I can't find a way to $name on the map.", "Nu găsesc o cale spre $name pe hartă.")); return false }
         stop()
         pending = destination to name
@@ -185,7 +187,7 @@ class Navigator(
             }
             RouteProgress.State.OFF_ROUTE -> {
                 val router = mapState.value?.second
-                val r = router?.route(point.coordinate, current.route.destinationNode, settings.current.ability.profile, conditions())
+                val r = router?.route(point.coordinate, current.route.destinationNode, settings.current.profile, conditions())
                 if (r != null) {
                     guidance(VoiceGuide.rerouteIn(speech()))
                     follow(r, current.title, announce = false)
@@ -263,7 +265,7 @@ class Navigator(
         val inside = inArea(here)
         val me = (if (inside) here else map.boundingBox?.center)
             ?: return s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
-        val result = Nearby.find(router, me, need, settings.current.ability.profile, conditions(), s, stepFree, if (list) 5 else 3)
+        val result = Nearby.find(router, me, need, settings.current.profile, conditions(), s, stepFree, if (list) 5 else 3)
         val area = map.name
         val spoken = when {
             inside -> result.spoken
@@ -274,7 +276,7 @@ class Navigator(
             _nearbyPanel.value = NearbyPanel(need, result.options, !inside, area, spoken)
         } else if (inside) {
             result.best?.let { best ->
-                router.route(me, best.poi.nodeId, settings.current.ability.profile, conditions())
+                router.route(me, best.poi.nodeId, settings.current.profile, conditions())
                     ?.let { follow(it, best.poi.name ?: best.poi.displayName, announce = false) }
             }
         }

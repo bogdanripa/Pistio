@@ -63,6 +63,9 @@ final class Navigator {
             }
             pending = nil; previewArea = nil
             follow(r, title: name, announce: announce)
+            if !r.avoidedSlopes.isEmpty {
+                reply(sp.t(en: "Only way there includes \(r.avoidedSlopes.joined(separator: ", ")).",
+                           ro: "Singurul drum include \(r.avoidedSlopes.joined(separator: ", ")).")) }
             return true
         }
         let area = model.resorts.currentInfo?.name ?? map.name

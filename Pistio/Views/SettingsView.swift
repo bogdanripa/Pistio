@@ -12,24 +12,20 @@ struct SettingsView: View {
             Form {
                 Section("You") {
                     TextField("Display name", text: $settings.displayName)
-                    Picker("Ability", selection: $settings.ability) {
+                    Picker("Ability", selection: Binding(get: { settings.ability }, set: { settings.setLevel($0) })) {
                         ForEach(AppSettings.Ability.allCases) { Text($0.label).tag($0) }
                     }
                 }
                 Section {
-                    ForEach(model.resorts.downloaded + model.resorts.presets.filter { p in
-                        !model.resorts.downloaded.contains(p)
-                    }) { r in
-                        Button {
-                            Task { await model.selectResort(r) }
-                        } label: {
-                            HStack {
-                                Text(r.name)
-                                Spacer()
-                                if model.resorts.currentInfo == r { Image(systemName: "checkmark") }
-                            }
-                        }
-                    }
+                    RoutePrefsRows()
+                } header: {
+                    Text("Slopes on my routes")
+                } footer: {
+                    Text("\"Avoid\" keeps a colour off your routes unless there's no other way (then Pistio warns you). \"Rather not\" takes it only when it saves a lot of time.")
+                }
+                Section {
+                    // The ski area follows where you are; nothing to pick.
+                    LabeledContent("Here", value: model.resorts.currentInfo?.name ?? "Not at a ski area")
                     if let info = model.resorts.currentInfo {
                         Button("Refresh map data") { Task { await model.resorts.select(info, forceRefresh: true) } }
                     }
@@ -37,7 +33,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Ski area")
                 } footer: {
-                    Text("Downloaded areas work offline. \(model.map?.attribution ?? "Map data © OpenStreetMap contributors (ODbL)")")
+                    Text("Pistio opens the ski area you're in by itself. Areas you've been to work offline. \(model.map?.attribution ?? "Map data © OpenStreetMap contributors (ODbL)")")
                 }
                 Section {
                     Toggle("Share my live location with friends", isOn: $settings.shareLiveLocation)

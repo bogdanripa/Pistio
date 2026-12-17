@@ -209,6 +209,9 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         "https://overpass.kumi.systems/api/interpreter",
     )
 
+    /** Left the ski area: the map closes until the next one. */
+    fun close() { _current.value = null; _info.value = null }
+
     fun openLast(id: String?) {
         val info = _downloaded.value.firstOrNull { it.id == id } ?: return
         select(info)

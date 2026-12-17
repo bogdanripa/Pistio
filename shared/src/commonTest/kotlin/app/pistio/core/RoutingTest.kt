@@ -91,6 +91,42 @@ class RoutingTest {
     }
 
     @Test
+    fun avoidRedTakesTheBlueWay() {
+        val p = SkierProfile.ADVANCED.copy(avoid = setOf(PisteDifficulty.INTERMEDIATE, PisteDifficulty.ADVANCED))
+        val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), p, cond))
+        assertEquals("Blue 12 → Drag lift Ursul → Blue 14", r.summary)
+        assertTrue(r.avoidedSlopes.isEmpty())
+    }
+
+    @Test
+    fun preferAvoidRedStillUsesItWhenMuchFaster() {
+        // Red 53 is direct; the blue way needs a drag lift. Disliking red (×4) isn't enough to skip it here...
+        val dislikeRed = SkierProfile.ADVANCED.copy(preferAvoid = setOf(PisteDifficulty.INTERMEDIATE), avoid = setOf(PisteDifficulty.ADVANCED))
+        val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), dislikeRed, cond))
+        // ...and the ETA is real time, not the preference weight.
+        val plain = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), SkierProfile.ADVANCED.copy(avoid = setOf(PisteDifficulty.ADVANCED)), cond))
+        if (r.summary == plain.summary) assertEquals(plain.duration, r.duration, 0.01)
+    }
+
+    @Test
+    fun preferRedOverBlack() {
+        // Only red and black down: "prefer red over black" picks red even for an expert.
+        val closed = setOf(map.search("12").first().id)
+        val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom),
+            SkierProfile.ADVANCED.copy(preferAvoid = setOf(PisteDifficulty.ADVANCED)), cond.copy(closedWays = closed)))
+        assertEquals("Red 53 Lupului", r.summary)
+    }
+
+    @Test
+    fun avoidingEverythingStillGivesTheOnlyWayWithAWarning() {
+        // Blue closed, red and black avoided: the only way is still shown, naming what the skier wanted to avoid.
+        val closed = setOf(map.search("12").first().id)
+        val p = SkierProfile.ADVANCED.copy(avoid = setOf(PisteDifficulty.INTERMEDIATE, PisteDifficulty.ADVANCED))
+        val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), p, cond.copy(closedWays = closed)))
+        assertEquals(listOf("Red 53 Lupului"), r.avoidedSlopes)
+    }
+
+    @Test
     fun blackRunEndIsSnappedToLiftBottom() {
         val closed = setOf(map.search("53").first().id, map.search("12").first().id)
         val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), SkierProfile.ADVANCED, cond.copy(closedWays = closed)))

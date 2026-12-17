@@ -4,7 +4,7 @@ import UserNotifications
 import Shared
 
 /// Where you ski is automatic: a known area around you opens by itself, otherwise OpenStreetMap is
-/// asked which ski area you're in. Picking one by hand pauses this for two hours.
+/// asked which ski area you're in. Far from any, no ski area is open.
 @MainActor
 @Observable
 final class AutoResort {
@@ -26,7 +26,11 @@ final class AutoResort {
     func onLocation(_ c: Coordinate) {
         let now = Date().epoch
         guard !busy, now >= manualUntil, !resorts.isLoading else { return }
-        if let open = resorts.currentInfo, open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) { return }
+        if let open = resorts.currentInfo {
+            if open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) { return }
+            // Well away from it (driving home): close it; the ski area always follows where you are.
+            if !open.box.expanded(metres: 15_000).contains(c: c) { resorts.close() }
+        }
         if let k = ResortFinder.shared.known(c: c, areas: known) { open(k); return }
         if let (at, when) = lastLookup, at.distanceTo(other: c) < 3_000, now - when < 30 * 60 { return }
         lastLookup = (c, now)

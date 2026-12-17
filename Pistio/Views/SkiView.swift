@@ -225,7 +225,28 @@ struct SkiView: View {
     private var routeSheet: some View {
         NavigationStack {
             List {
-                if let route = model.navigator.route { RouteStepsView(route: route) }
+                if let route = model.navigator.route {
+                    Section {
+                        // The itinerary at a glance: how long, how far, and what it respects.
+                        HStack(spacing: 16) {
+                            Label(Format.duration(route.duration), systemImage: "clock")
+                            Label(Format.distance(route.distance), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                        }
+                        .font(.headline).foregroundStyle(Color.brandNavy)
+                        let prefs = model.settings.routePrefs.summary(s: model.speech)
+                        if !prefs.isEmpty {
+                            Label(prefs, systemImage: "slider.horizontal.3").font(.subheadline)
+                        }
+                        if !route.avoidedSlopes.isEmpty {
+                            Label("Only way there includes \(route.avoidedSlopes.joined(separator: ", ")).", systemImage: "exclamationmark.triangle.fill")
+                                .font(.subheadline).foregroundStyle(.orange)
+                        }
+                        if let area = model.navigator.previewArea {
+                            Label("Directions start once you're at \(area).", systemImage: "location").font(.subheadline)
+                        }
+                    }
+                    Section("Steps") { RouteStepsView(route: route) }
+                }
             }
             .navigationTitle(model.navigator.title ?? "Route")
             .toolbar { Button("Done") { showRoute = false } }
@@ -381,27 +402,20 @@ struct ResortPickerPrompt: View {
                 ProgressView("Downloading slopes and lifts…")
             } else {
                 Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
-                Text(model.speech.t(en: "Pistio picks the ski area from where you are.", ro: "Pistio alege zona de schi după locul în care ești."))
-                    .font(.body(16, .bold)).foregroundStyle(Color.brandNavy).multilineTextAlignment(.center)
-                Text(model.speech.t(en: "Not at the slopes yet? Have a look at one:", ro: "Încă nu ești pe pârtie? Aruncă o privire:"))
-                    .font(.body(13)).foregroundStyle(.secondary)
-                ForEach(model.resorts.presets) { r in
-                    Button(r.name) { Task { await model.selectResort(r) } }
-                        .buttonStyle(.bordered)
-                }
-                Button(model.speech.t(en: "Around me", ro: "Lângă mine")) {
-                    if let c = model.recorder.lastPoint?.coordinate { Task { await model.selectResort(ResortInfo.companion.around(c: c)) } }
-                }
-                .disabled(model.recorder.lastPoint == nil)
+                Text(model.speech.t(en: "You're not at a ski area.", ro: "Nu ești într-o zonă de schi."))
+                    .font(.body(17, .bold)).foregroundStyle(Color.brandNavy).multilineTextAlignment(.center)
+                Text(model.speech.t(en: "Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
+                                    ro: "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure."))
+                    .font(.body(14)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
                 if model.recorder.lastPoint == nil {
-                    Text(model.speech.t(en: "\"Around me\" works once your location is known.", ro: "„Lângă mine” merge după ce îți știm locația."))
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(model.speech.t(en: "Waiting for your location…", ro: "Se așteaptă locația…"))
+                        .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
                 if let e = model.resorts.lastError { Text(e).font(.caption).foregroundStyle(.red) }
             }
         }
         .padding(24)
         .frame(maxWidth: .infinity)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 20))
     }
 }

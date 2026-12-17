@@ -28,7 +28,9 @@ const val PRIVACY_URL = "https://pistio-coolify.bogdanripa.com/privacy.html"
 class AccountRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
     private val _account = MutableStateFlow(
-        prefs.getString("account", null)?.let { runCatching { PistioJson.decodeAccount(it) }.getOrNull() },
+        prefs.getString("account", null)?.let { runCatching { PistioJson.decodeAccount(it) }.getOrNull() }
+            // Guest profiles from earlier builds: sign-in is required now.
+            ?.takeUnless { it.id.startsWith("guest-") || it.id.startsWith("dev-") },
     )
     val account: StateFlow<Account?> = _account.asStateFlow()
 

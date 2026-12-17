@@ -1,17 +1,19 @@
 package app.pistio.android.data
 
 import android.content.Context
+import app.pistio.core.routing.RoutePreferences
 import app.pistio.core.routing.SkierProfile
+import app.pistio.core.routing.SlopeChoice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Calendar
 import java.util.UUID
 
-enum class Ability(val label: String, val profile: SkierProfile) {
-    BEGINNER("Beginner", SkierProfile.BEGINNER),
-    INTERMEDIATE("Intermediate", SkierProfile.INTERMEDIATE),
-    ADVANCED("Advanced", SkierProfile.ADVANCED),
+enum class Ability(val label: String, val profile: SkierProfile, val prefs: RoutePreferences, val blurb: String) {
+    BEGINNER("Beginner", SkierProfile.BEGINNER, RoutePreferences.BEGINNER, "Blue slopes. No blacks, reds only if there's no other way."),
+    INTERMEDIATE("Intermediate", SkierProfile.INTERMEDIATE, RoutePreferences.INTERMEDIATE, "Blues and reds. Blacks only when they save a lot of time."),
+    ADVANCED("Advanced", SkierProfile.ADVANCED, RoutePreferences.ADVANCED, "Any colour. The quickest way."),
 }
 
 data class SettingsState(
@@ -30,7 +32,17 @@ data class SettingsState(
     val language: String = "system",
     /** Remind me to start (and finish) recording when I'm at a ski area. Needs "Allow all the time" location. */
     val skiDayReminders: Boolean = true,
+    /** "Avoid black slopes", "prefer red over black": per colour, used for every new itinerary. */
+    val routePrefs: RoutePreferences = RoutePreferences.INTERMEDIATE,
+    /** Onboarding's "How do you ski?" answered (or skipped). */
+    val askedLevel: Boolean = false,
 ) {
+    /** The skier routes are planned for: the level's speed, the skier's own colours. */
+    val profile: SkierProfile get() = routePrefs.applyTo(ability.profile)
+
+    /** A level comes with sensible colours (a beginner avoids blacks); they can be changed after. */
+    fun withLevel(a: Ability) = copy(ability = a, routePrefs = a.prefs)
+
     /** Language tag for speech: the chosen one, or the phone's. */
     fun languageTag(): String = if (language == "system") java.util.Locale.getDefault().toLanguageTag() else language
 
@@ -64,7 +76,14 @@ class Settings(context: Context) {
             voiceGuidance = prefs.getBoolean("voiceGuidance", true),
             language = prefs.getString("language", "system") ?: "system",
             skiDayReminders = prefs.getBoolean("skiDayReminders", true),
-        ),
+        ).let { st ->
+            fun choice(k: String, d: SlopeChoice) = runCatching { SlopeChoice.valueOf(prefs.getString(k, "")!!) }.getOrDefault(d)
+            val base = st.ability.prefs
+            st.copy(
+                routePrefs = RoutePreferences(choice("prefBlue", base.blue), choice("prefRed", base.red), choice("prefBlack", base.black)),
+                askedLevel = prefs.getBoolean("askedLevel", prefs.contains("ability")),
+            )
+        },
     )
     val state: StateFlow<SettingsState> = _state.asStateFlow()
     val current: SettingsState get() = _state.value
@@ -83,6 +102,10 @@ class Settings(context: Context) {
             .putBoolean("voiceGuidance", s.voiceGuidance)
             .putString("language", s.language)
             .putBoolean("skiDayReminders", s.skiDayReminders)
+            .putString("prefBlue", s.routePrefs.blue.name)
+            .putString("prefRed", s.routePrefs.red.name)
+            .putString("prefBlack", s.routePrefs.black.name)
+            .putBoolean("askedLevel", s.askedLevel)
             .apply()
     }
 }

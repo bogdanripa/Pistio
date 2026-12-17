@@ -52,7 +52,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         tracker.listeners += { p -> if (settings.current.shareLiveLocation) friends.publish(p, tracker.state.value.activity) }
         tracker.resumeIfNeeded()
-        resorts.openLast(settings.current.lastResortId)
+        // The ski area opens from where you are (AutoResort), never from last time.
         viewModelScope.launch { mapState.collect { friends.refresh(it?.first) } }
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(account.account, pendingInvite) { a, link -> a to link }.collect { (a, link) ->

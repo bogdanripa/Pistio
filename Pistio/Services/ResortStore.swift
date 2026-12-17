@@ -28,12 +28,17 @@ final class ResortStore {
 
     var presets: [ResortInfo] { ResortInfo.companion.presets }
 
+    /// Only the list of areas on this phone: which one opens depends on where you are (AutoResort).
     func loadLastResort() async {
         downloaded = FileStore.read(indexURL) { try PistioJson.shared.decodeResorts(s: $0) } ?? []
-        if let id = UserDefaults.standard.string(forKey: "lastResort"),
-           let info = downloaded.first(where: { $0.id == id }) {
-            await select(info)
-        }
+    }
+
+    /// Left the ski area: the map closes until the next one.
+    func close() {
+        guard current != nil else { return }
+        current = nil
+        currentInfo = nil
+        onChange?()
     }
 
     /// Opens a resort from the offline cache, downloading it first if needed.

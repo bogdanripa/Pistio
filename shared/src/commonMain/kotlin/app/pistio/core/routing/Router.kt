@@ -17,9 +17,19 @@ data class SkierProfile(
     val cruisingSpeed: Double,
     /** Route over slopes whose difficulty the map doesn't know. */
     val allowUnknownDifficulty: Boolean = true,
+    /** "Avoid black slopes": never on these (unless there is no other way, see [Router.routeRespecting]). */
+    val avoid: Set<PisteDifficulty> = emptySet(),
+    /** "Prefer red over black": these only when they save a lot of time. */
+    val preferAvoid: Set<PisteDifficulty> = emptySet(),
 ) {
     fun accepts(d: PisteDifficulty?): Boolean =
-        if (d == null) allowUnknownDifficulty else d <= maxDifficulty && d != PisteDifficulty.FREERIDE
+        if (d == null) allowUnknownDifficulty else d <= maxDifficulty && d != PisteDifficulty.FREERIDE && d !in avoid
+
+    /** Routing cost multiplier: a slope the skier would rather not take counts as [PREFER_AVOID_FACTOR] times longer. */
+    fun weight(d: PisteDifficulty?): Double = if (d != null && d in preferAvoid) PREFER_AVOID_FACTOR else 1.0
+
+    /** The same skier with the hard "avoid" lifted (no other way down). */
+    fun relaxed(): SkierProfile = copy(avoid = emptySet(), preferAvoid = preferAvoid + avoid, maxDifficulty = PisteDifficulty.EXPERT)
 
     /** Slower on slopes near the skier's limit. */
     fun speedOn(d: PisteDifficulty?): Double {
@@ -35,6 +45,7 @@ data class SkierProfile(
         val BEGINNER = SkierProfile(PisteDifficulty.EASY, 3.5, allowUnknownDifficulty = false)
         val INTERMEDIATE = SkierProfile(PisteDifficulty.INTERMEDIATE, 6.0)
         val ADVANCED = SkierProfile(PisteDifficulty.EXPERT, 9.0)
+        const val PREFER_AVOID_FACTOR = 4.0
     }
 }
 
@@ -81,6 +92,8 @@ data class Route(
     val distance: Double,
     val geometry: List<Coordinate>,
     val destinationNode: Int,
+    /** Slopes on this route the skier asked to avoid: there was no other way ("Only way down includes black 12"). */
+    val avoidedSlopes: List<String> = emptyList(),
 ) {
     /** "Red 53 → Chairlift Fortini → Blue 12". */
     val summary: String
@@ -108,11 +121,11 @@ class Router(val map: ResortMap) {
     }
 
     /** Travel time for this skier, or null when the edge may not be used. */
-    fun edgeCost(e: MapEdge, profile: SkierProfile, conditions: RoutingConditions, elapsed: Double): Double? {
+    fun edgeCost(e: MapEdge, profile: SkierProfile, conditions: RoutingConditions, elapsed: Double, weighted: Boolean = true): Double? {
         val way = map.ways[e.wayId] ?: return null
         if (way.status == OperatingStatus.CLOSED || way.id in conditions.closedWays) return null
         return when (way.type) {
-            WayType.PISTE -> if (!profile.accepts(way.difficulty)) null else e.length / profile.speedOn(way.difficulty)
+            WayType.PISTE -> if (!profile.accepts(way.difficulty)) null else e.length / profile.speedOn(way.difficulty) * (if (weighted) profile.weight(way.difficulty) else 1.0)
             WayType.LIFT -> {
                 val t = way.liftType ?: return null
                 var cost = e.length / t.lineSpeed
@@ -211,7 +224,8 @@ class Router(val map: ResortMap) {
         edgeIds.forEachIndexed { k, ei ->
             val e = map.edges[ei]
             val way = map.ways.getValue(e.wayId)
-            val dt = if (k == 0 && partial != null) tree.cost[e.to] else edgeCost(e, profile, conditions, elapsed) ?: 0.0
+            // Real minutes here: preferences only steer the search, they don't make the ETA longer.
+            val dt = if (k == 0 && partial != null) tree.cost[e.to] else edgeCost(e, profile, conditions, elapsed, weighted = false) ?: 0.0
             elapsed += dt
             distance += e.length
             if (geometry.isEmpty()) geometry += map.nodes[e.from]
@@ -225,7 +239,7 @@ class Router(val map: ResortMap) {
                     startIndex = geometry.size - 2, endIndex = geometry.size - 1, startNode = e.from, endNode = e.to)
             }
         }
-        return Route(steps, tree.cost[to], distance, geometry, to)
+        return Route(steps, elapsed, distance, geometry, to)
     }
 
     /**
@@ -245,6 +259,21 @@ class Router(val map: ResortMap) {
 
     fun route(from: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
         route(toNode, tree(from, profile, conditions), profile, conditions)
+            ?: relaxedRoute(profile) { p -> route(toNode, tree(from, p, conditions), p, conditions) }
+
+    /**
+     * "Avoid black slopes" is firm, unless there is no other way at all: then the route is given anyway, naming
+     * the slopes the skier wanted to avoid so the app can warn about them.
+     */
+    private fun relaxedRoute(profile: SkierProfile, plan: (SkierProfile) -> Route?): Route? {
+        if (profile.avoid.isEmpty() && profile.maxDifficulty == PisteDifficulty.EXPERT) return null
+        val r = plan(profile.relaxed()) ?: return null
+        val avoided = r.steps.mapNotNull { st ->
+            val d = map.ways[st.wayId]?.difficulty
+            st.title.takeIf { st.type == WayType.PISTE && d != null && !profile.accepts(d) }
+        }.distinct()
+        return r.copy(avoidedSlopes = avoided)
+    }
 }
 
 internal class MinHeap {
@@ -286,5 +315,45 @@ internal class MinHeap {
     private fun swap(a: Int, b: Int) {
         val k = keys[a]; keys[a] = keys[b]; keys[b] = k
         val v = vals[a]; vals[a] = vals[b]; vals[b] = v
+    }
+}
+
+/** What a skier thinks of a slope colour: "avoid black slopes", "prefer red over black". */
+enum class SlopeChoice(val en: String, val ro: String) {
+    ALLOW("Fine", "Da"), PREFER_AVOID("Rather not", "Mai bine nu"), AVOID("Avoid", "Evită");
+}
+
+/** Route preferences per colour, set at onboarding from the skier's level and editable in Settings. */
+data class RoutePreferences(
+    val blue: SlopeChoice = SlopeChoice.ALLOW,
+    val red: SlopeChoice = SlopeChoice.ALLOW,
+    val black: SlopeChoice = SlopeChoice.ALLOW,
+) {
+    /** [base] gives the speed; colours decide the rest (the skier's own choice beats the level's limit). */
+    fun applyTo(base: SkierProfile): SkierProfile {
+        fun colours(c: SlopeChoice) = buildSet {
+            if (blue == c) { add(PisteDifficulty.NOVICE); add(PisteDifficulty.EASY) }
+            if (red == c) add(PisteDifficulty.INTERMEDIATE)
+            if (black == c) { add(PisteDifficulty.ADVANCED); add(PisteDifficulty.EXPERT) }
+        }
+        return base.copy(maxDifficulty = PisteDifficulty.EXPERT, avoid = colours(SlopeChoice.AVOID), preferAvoid = colours(SlopeChoice.PREFER_AVOID))
+    }
+
+    /** "Avoid black slopes · Rather not red". Empty when everything is fine. */
+    fun summary(s: app.pistio.core.i18n.Speech): String = listOfNotNull(
+        line(blue, s.t("blue", "albastre"), s), line(red, s.t("red", "roșii"), s), line(black, s.t("black", "negre"), s),
+    ).joinToString(" · ")
+
+    private fun line(c: SlopeChoice, colour: String, s: app.pistio.core.i18n.Speech) = when (c) {
+        SlopeChoice.ALLOW -> null
+        SlopeChoice.PREFER_AVOID -> s.t("Rather not $colour", "Mai bine fără $colour")
+        SlopeChoice.AVOID -> s.t("Avoid $colour", "Fără pârtii $colour")
+    }
+
+    companion object {
+        /** A beginner shouldn't be sent down a black when a blue exists. */
+        val BEGINNER = RoutePreferences(red = SlopeChoice.PREFER_AVOID, black = SlopeChoice.AVOID)
+        val INTERMEDIATE = RoutePreferences(black = SlopeChoice.PREFER_AVOID)
+        val ADVANCED = RoutePreferences()
     }
 }

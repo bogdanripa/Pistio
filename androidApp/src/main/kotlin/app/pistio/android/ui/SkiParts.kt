@@ -216,19 +216,19 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle("You")
         OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text("Display name") })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.copy(ability = a) } }, { Text(a.label) }) }
+            Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(a.label) }) }
         }
+        SectionTitle("Slopes on my routes")
+        RoutePrefsRows(vm)
+        Text("\"Avoid\" keeps a colour off your routes unless there's no other way (then Pistio warns you). \"Rather not\" takes it only when it saves a lot of time.",
+            style = MaterialTheme.typography.bodySmall)
         SectionTitle("Ski area")
-        (downloaded + ResortInfo.presets.filter { p -> downloaded.none { it.id == p.id } }).forEach { r ->
-            Row(Modifier.fillMaxWidth().clickable { vm.selectResort(r) }.padding(vertical = 10.dp)) {
-                Text(r.name, Modifier.weight(1f))
-                if (info?.id == r.id) Text("✓", color = MaterialTheme.colorScheme.primary)
-            }
-        }
+        // The ski area follows where you are; nothing to pick.
+        Text(info?.name ?: "Not at a ski area", Modifier.padding(vertical = 6.dp))
         info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }) { Text("Refresh map data") } }
         Text("Lifts close at ${s.liftsCloseHour}:00")
         Slider(s.liftsCloseHour.toFloat(), { v -> vm.settings.update { it.copy(liftsCloseHour = v.toInt()) } }, valueRange = 12f..22f, steps = 9)
-        Text("Downloaded areas work offline. ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
+        Text("Pistio opens the ski area you're in by itself. Areas you've been to work offline. ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle("Voice")
         Text("Language · Limba")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

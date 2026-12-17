@@ -2,9 +2,10 @@ import Foundation
 import Observation
 import UIKit
 import GoogleSignIn
+import AuthenticationServices
 import Shared
 
-/// Sign in with Google, or continue as a local guest. The Google client ids come from build settings
+/// Sign in with Apple or Google (an account is required: friends and live locations go through the server). The Google client ids come from build settings
 /// (Config/Secrets.xcconfig, not committed) into Info.plist; see docs/google-sign-in.md.
 @MainActor
 @Observable
@@ -25,6 +26,16 @@ final class AccountStore {
     init() {
         if let s = UserDefaults.standard.string(forKey: Self.key) {
             account = try? PistioJson.shared.decodeAccount(s: s)
+        }
+        // Guest profiles from earlier builds: sign-in is required now.
+        #if DEBUG
+        let stale = account?.id.hasPrefix("guest-") == true
+        #else
+        let stale = account?.id.hasPrefix("guest-") == true || account?.id.hasPrefix("dev-") == true
+        #endif
+        if stale {
+            account = nil
+            UserDefaults.standard.removeObject(forKey: Self.key)
         }
     }
 
@@ -60,16 +71,48 @@ final class AccountStore {
 
     func handle(_ url: URL) -> Bool { GIDSignIn.sharedInstance.handle(url) }
 
-    /// Use Pistio without a Google account: a local profile that stays on this device.
-    /// Recording, navigation and the logbook work fully; friends see the name "Guest".
-    func continueAsGuest() {
-        save(Account(id: "guest-\(UUID().uuidString.prefix(8))", email: nil, name: "Guest",
-                     pictureUrl: nil, signedInAt: Date().epoch))
+    /// The Apple identity token (and, on first sign-in only, the name), to trade for a server session.
+    @ObservationIgnored private(set) var apple: (identityToken: String, authorizationCode: String?, fullName: String?)?
+
+    var isApple: Bool { account?.id.hasPrefix("apple:") == true }
+
+    func configure(_ request: ASAuthorizationAppleIDRequest) {
+        request.requestedScopes = [.fullName, .email]
     }
+
+    /// Result of the Sign in with Apple button.
+    func signInWithApple(_ result: Result<ASAuthorization, Error>) {
+        switch result {
+        case .failure(let e):
+            if (e as? ASAuthorizationError)?.code != .canceled {
+                error = "Couldn't sign in with Apple. Check your connection and try again."
+            }
+        case .success(let auth):
+            guard let c = auth.credential as? ASAuthorizationAppleIDCredential,
+                  let tokenData = c.identityToken, let token = String(data: tokenData, encoding: .utf8) else {
+                error = "Apple didn't return an account."; return
+            }
+            // Apple gives the name only the first time; keep the one we had otherwise.
+            let given = [c.fullName?.givenName, c.fullName?.familyName].compactMap { $0 }.joined(separator: " ")
+            let name = given.isEmpty ? (account?.id == "apple:\(c.user)" ? account?.name : nil) ?? "Skier" : given
+            apple = (token, c.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }, given.isEmpty ? nil : given)
+            error = nil
+            save(Account(id: "apple:\(c.user)", email: c.email ?? account?.email, name: name,
+                         pictureUrl: nil, signedInAt: Date().epoch))
+        }
+    }
+
+    #if DEBUG
+    /// Simulator testing only: a local profile (never in App Store builds).
+    func continueAsDeveloper() {
+        save(Account(id: "dev-\(UUID().uuidString.prefix(8))", email: nil, name: "Developer", pictureUrl: nil, signedInAt: Date().epoch))
+    }
+    #endif
 
     func signOut() {
         if isConfigured { GIDSignIn.sharedInstance.signOut() }
         idToken = nil
+        apple = nil
         server?.signOut()
         account = nil
         UserDefaults.standard.removeObject(forKey: Self.key)
