@@ -17,6 +17,8 @@ final class AccountStore {
     private(set) var deleted = false
     /// The latest Google ID token, to send to the Pistio backend (which must verify it).
     @ObservationIgnored private(set) var idToken: String?
+    /// The friends server, told about sign-out and account deletion.
+    @ObservationIgnored var server: PistioServer?
 
     private static let key = "account"
 
@@ -68,12 +70,15 @@ final class AccountStore {
     func signOut() {
         if isConfigured { GIDSignIn.sharedInstance.signOut() }
         idToken = nil
+        server?.signOut()
         account = nil
         UserDefaults.standard.removeObject(forKey: Self.key)
     }
 
     /// Revokes Pistio's Google access and forgets the account. AppModel.deleteAccount() wipes the rest.
     func deleteAccount() async {
+        // Friends, groups and shared location on the server go first, while there's still a session.
+        await server?.deleteAccount()
         if isConfigured { try? await GIDSignIn.sharedInstance.disconnect() }
         signOut()
         deleted = true

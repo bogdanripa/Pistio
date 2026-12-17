@@ -349,7 +349,7 @@ fun InviteWelcomeDialog(vm: AppViewModel) {
     val welcome = w ?: return
     val sp = vm.container.speech()
     val settings by vm.settings.state.collectAsStateWithLifecycle()
-    val joined = welcome.result.outcome == AcceptOutcome.JOINED || welcome.result.outcome == AcceptOutcome.ALREADY_FRIENDS
+    val joined = welcome.connected && (welcome.result.outcome == AcceptOutcome.JOINED || welcome.result.outcome == AcceptOutcome.ALREADY_FRIENDS)
     AlertDialog(onDismissRequest = { vm.social.welcome.value = null },
         title = { Text(if (joined) sp.t("You're skiing with ${welcome.invite.fromName}", "Schiezi cu ${welcome.invite.fromName}") else sp.t("Invite", "Invitație")) },
         text = {

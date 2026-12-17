@@ -56,6 +56,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { mapState.collect { friends.refresh(it?.first) } }
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(account.account, pendingInvite) { a, link -> a to link }.collect { (a, link) ->
+                if (a != null) container.connectServer(null)  // a sign-in that just happened carries an ID token
                 if (a != null && link != null) {
                     pendingInvite.value = null
                     if (social.open(link, userId, container.speech().lang)) tab.value = Tab.FRIENDS

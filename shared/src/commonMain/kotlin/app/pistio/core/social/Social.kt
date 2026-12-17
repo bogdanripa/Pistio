@@ -116,6 +116,16 @@ data class SocialGraph(
         copy(friends = friends.filter { it.id != id }, groups = groups.map { g -> g.copy(memberIds = g.memberIds - id) })
 
     fun leaveGroup(id: String): SocialGraph = copy(groups = groups.filter { it.id != id })
+
+    /**
+     * Folds in what the friends server knows. The server is the truth for friends (an invite
+     * accepted on another phone shows up here; someone who unfriended me goes away). Its groups
+     * replace my copies with the same id; groups that only exist on this phone stay.
+     */
+    fun withServer(serverFriends: List<Friend>, serverGroups: List<SkiGroup>): SocialGraph {
+        val ids = serverGroups.map { it.id }.toSet()
+        return copy(friends = serverFriends, groups = groups.filter { it.id !in ids } + serverGroups)
+    }
 }
 
 object Invites {
@@ -163,6 +173,21 @@ object Invites {
         } else {
             (if (g != null) "${invite.fromName} invited you to \"$g\" on Pistio." else "${invite.fromName} invited you to ski together on Pistio.") +
                 " Open the link and you're friends straight away: see each other on the map and regroup easily.\n$link"
+        }
+    }
+
+    /**
+     * The invite opened on this phone but the server couldn't connect us (the link is from an older
+     * app, expired, or the server is unreachable): what to tell the person instead.
+     */
+    fun notConnected(invite: Invite, error: String, lang: Lang): String {
+        val ro = lang == Lang.RO
+        val name = invite.fromName
+        return when (error) {
+            "expired" -> if (ro) "Invitația a expirat. Cere o invitație nouă de la $name." else "This invite has expired. Ask $name for a new one."
+            "unknown_invite" -> if (ro) "Invitația nu a putut fi confirmată. Roagă-l pe $name să actualizeze Pistio și să-ți trimită un link nou."
+                else "Couldn't confirm this invite. Ask $name to update Pistio and send you a new link."
+            else -> if (ro) "Nu am putut ajunge la server. Deschide linkul din nou când ai semnal." else "Couldn't reach Pistio. Open the link again when you have signal."
         }
     }
 

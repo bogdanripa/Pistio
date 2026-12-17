@@ -20,13 +20,15 @@ final class AppModel {
     let logbook = LogbookStore()
     let resorts = ResortStore()
     let contributions = ContributionStore()
-    let friends: LiveLocationService = DemoFriendsService()
+    /// The friends server: invites, friendships and live locations.
+    let server = PistioServer()
+    let friends: ServerFriendsService
     /// Guests (no Google account) get demo friends to try regrouping; signed-in users never do.
     var isGuest: Bool { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
     let importer: ImportCoordinator
 
     let account = AccountStore()
-    let social = SocialStore()
+    let social: SocialStore
     let problems = ProblemStore()
     /// Where you ski is picked from where you are.
     @ObservationIgnored private var _autoResort: AutoResort?
@@ -62,8 +64,11 @@ final class AppModel {
 
     private init() {
         importer = ImportCoordinator(logbook: logbook)
+        friends = ServerFriendsService(server: server)
+        social = SocialStore(server: server)
+        account.server = server
         let account = self.account
-        (friends as? DemoFriendsService)?.enabled = { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
+        friends.isGuest = { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
         _autoResort = AutoResort(resorts: resorts)
         _navigator = Navigator(model: self)
         _regroup = RegroupController(model: self)
@@ -88,6 +93,24 @@ final class AppModel {
         }
         resorts.onChange = { [weak self] in self?.refreshMap() }
         contributions.onChange = { [weak self] in self?.refreshMap() }
+        friends.sharing = { [weak self] in self?.settings.shareLiveLocation ?? false }
+        friends.recording = { [weak self] in self?.recorder.isRecording ?? false }
+        friends.currentWay = { [weak self] in
+            guard let self, let p = self.recorder.lastPoint else { return nil }
+            return self.map?.nearestWay(to: p.coordinate, maxDistance: 40)?.displayName
+        }
+    }
+
+    /// Makes sure this phone has a friends-server session (trading the Google ID token from sign-in
+    /// or the silent restore at launch for one), then syncs friends and groups.
+    func connectServer() async {
+        guard let a = account.account, !isGuest else { return }
+        if !server.hasSession {
+            guard let token = account.idToken else { return }
+            let name = settings.displayName == "Me" ? a.firstName : settings.displayName
+            guard await server.signIn(idToken: token, name: name) else { return }
+        }
+        await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
     }
 
     @ObservationIgnored private var started = false
@@ -100,9 +123,9 @@ final class AppModel {
 
     static let privacyURL = URL(string: "https://pistio-coolify.bogdanripa.com/privacy.html")!
 
-    /// "Delete account" (App Store 5.1.1(v)). Pistio has no account server yet, so deleting means:
-    /// revoke Google access, stop everything running, and erase all data on this iPhone
-    /// (logbook, friends, crew, outbox, contributions, settings, caches).
+    /// "Delete account" (App Store 5.1.1(v)): the friends server forgets the account (friendships,
+    /// groups, shared location), Google access is revoked, everything running stops, and all data on
+    /// this iPhone is erased (logbook, friends, crew, outbox, contributions, settings, caches).
     func deleteAccount() async {
         navigator.stop()
         if recorder.isRecording { recorder.stopRecording() }
@@ -134,6 +157,7 @@ final class AppModel {
         problems.load()
         presence.refresh()
         await account.restore()
+        await connectServer()
         openPendingInvite()
         await resorts.loadLastResort()
     }
