@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -92,6 +93,16 @@ fun FriendsScreen(vm: AppViewModel) {
     val here = live.filter { f -> !f.sharingPaused && !f.isStale(now) && map?.boundingBox?.contains(f.position) == true }.map { it.id }
     val suggestion = map?.let { Crew.suggestion(graph, here, it.name, now, sp) }
 
+    val refreshScope = androidx.compose.runtime.rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            refreshScope.launch { runCatching { vm.container.refreshFriends(null) }; refreshing = false }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         HeroHeader(crew?.name ?: sp.t("Friends", "Prieteni"), if (crew != null) sp.t("Your crew", "Gașca ta") else sp.t("Ski together", "Schiați împreună")) {
             Spacer(Modifier.heightIn(min = 14.dp))
@@ -217,6 +228,7 @@ fun FriendsScreen(vm: AppViewModel) {
             }
             Spacer(Modifier.heightIn(min = 24.dp))
         }
+    }
     }
 
     if (newGroup) NewGroupDialog(sp, onDismiss = { newGroup = false }) { name, today ->

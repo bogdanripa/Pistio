@@ -93,12 +93,33 @@ final class AppModel {
         }
         resorts.onChange = { [weak self] in self?.refreshMap() }
         contributions.onChange = { [weak self] in self?.refreshMap() }
+        social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
         friends.sharing = { [weak self] in self?.settings.shareLiveLocation ?? false }
         friends.recording = { [weak self] in self?.recorder.isRecording ?? false }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
             return self.map?.nearestWay(to: p.coordinate, maxDistance: 40)?.displayName
         }
+    }
+
+    /// Pull to refresh on Friends: friends, groups and their live locations.
+    func refreshFriends() async {
+        await connectServer()
+        friends.refresh(around: map)
+    }
+
+    /// "Daniel accepted your invite": a notification, since it happens on their phone.
+    private func announceNewFriends(_ fresh: [Shared.Friend]) {
+        guard let first = fresh.first else { return }
+        let content = UNMutableNotificationContent()
+        let sp = speech
+        content.title = sp.t(en: "New friend on Pistio", ro: "Prieten nou pe Pistio")
+        content.body = fresh.count == 1
+            ? sp.t(en: "\(first.name) accepted your invite. You'll see each other on the map.",
+                   ro: "\(first.name) ți-a acceptat invitația. Vă vedeți pe hartă.")
+            : sp.t(en: "\(first.name) and \(fresh.count - 1) more accepted your invites.",
+                   ro: "\(first.name) și încă \(fresh.count - 1) v-ați conectat.")
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "friend-\(first.id)", content: content, trigger: nil))
     }
 
     /// Makes sure this phone has a friends-server session (trading the Google ID token from sign-in
@@ -165,6 +186,14 @@ final class AppModel {
         await account.restore()
         await connectServer()
         openPendingInvite()
+        // While the app is open, pick up friends who accepted my invites (every 20 s).
+        Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: .seconds(20))
+                guard let self else { return }
+                if self.friends.foreground { await self.social.sync(meName: nil) }
+            }
+        }
         await resorts.loadLastResort()
     }
 

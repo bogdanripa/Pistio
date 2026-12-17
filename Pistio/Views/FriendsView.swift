@@ -122,6 +122,7 @@ struct FriendsView: View {
                               ro: "Prietenii îți văd poziția doar cât timp e pornit. O poți opri oricând: vor vedea „locație pe pauză”, nu o tăcere îngrijorătoare."))
                 }
             }
+            .refreshable { await model.refreshFriends() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
             .sheet(isPresented: $newGroup) { NewGroupSheet() }

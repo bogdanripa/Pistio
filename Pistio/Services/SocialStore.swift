@@ -25,6 +25,8 @@ final class SocialStore {
     var welcome: InviteWelcome?
 
     @ObservationIgnored let server: PistioServer
+    /// Called with friends who appeared in a sync (someone opened my invite on their phone).
+    @ObservationIgnored var onNewFriends: ([Shared.Friend]) -> Void = { _ in }
     @ObservationIgnored private let dir = FileStore.directory("social")
 
     init(server: PistioServer) { self.server = server }
@@ -84,7 +86,10 @@ final class SocialStore {
         let now = Date().epoch
         for i in graph.sentInvites where i.expiresAt > now { try? await server.register(i) }
         if let st = try? await server.social() {
+            let known = Set(graph.friends.map(\.id))
             save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
+            let fresh = st.friends.filter { !known.contains($0.id) }
+            if !fresh.isEmpty { onNewFriends(fresh) }
         }
     }
 
