@@ -17,7 +17,10 @@ struct GuidanceBanner: View {
                     .frame(width: 52, height: 52)
                     .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
-                    if nav.state == .arrived {
+                    if let area = nav.previewArea {
+                        Text(nav.title ?? "Route").font(.title3.bold()).lineLimit(1)
+                        Text("Directions start once you're at \(area).").font(.caption)
+                    } else if nav.state == .arrived {
                         Text("You've arrived").font(.title3.bold())
                     } else if nav.state == .offRoute {
                         Text("Off route").font(.title3.bold()).foregroundStyle(.orange)
@@ -83,7 +86,7 @@ struct VoiceButton: View {
         let nav = model.navigator
         let input = nav.voiceInput
         HStack(alignment: .bottom, spacing: 8) {
-            if input.listening || nav.lastReply != nil || denied {
+            if input.listening || (nav.lastReply != nil && nav.nearbyPanel == nil) || denied {
                 Text(bubble)
                     .font(.callout)
                     .padding(10)

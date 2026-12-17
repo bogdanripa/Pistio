@@ -104,6 +104,10 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             Column(Modifier.weight(1f)) {
                 val next = route.next
                 when {
+                    route.previewArea != null -> {
+                        Text(route.title, style = MaterialTheme.typography.titleMedium)
+                        Text("Directions start once you're at ${route.previewArea}.", style = MaterialTheme.typography.bodyMedium)
+                    }
                     route.state == RouteProgress.State.ARRIVED -> Text("Arrived: ${route.title}", style = MaterialTheme.typography.titleMedium)
                     route.state == RouteProgress.State.OFF_ROUTE -> Text("Off route — no way back found", style = MaterialTheme.typography.titleMedium)
                     next != null -> {

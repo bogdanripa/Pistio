@@ -86,7 +86,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** "Nearest WC" / "Food" buttons: same as asking by voice. */
-    fun findNearby(need: app.pistio.core.routing.Need) = navigator.reply(navigator.findNearby(need))
+    fun findNearby(need: app.pistio.core.routing.Need) = navigator.reply(navigator.findNearby(need, list = true))
 
     fun navigateTo(poi: app.pistio.core.map.PointOfInterest) = navigator.navigateTo(poi.coordinate, poi.name ?: poi.displayName)
 

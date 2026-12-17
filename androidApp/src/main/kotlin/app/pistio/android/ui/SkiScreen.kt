@@ -168,11 +168,22 @@ fun SkiScreen(vm: AppViewModel) {
         focus = if (map != null && me != null && map.boundingBox?.contains(me) == true) BoundingBox.around(me, 1_500.0) else map?.boundingBox
     }
     LaunchedEffect(selectedWayState?.id) { selectedWayState?.let { focus = BoundingBox.enclosing(it.geometry) } }
+    val nearbyPanel by vm.navigator.nearbyPanel.collectAsStateWithLifecycle()
+    LaunchedEffect(nearbyPanel) {
+        val p = nearbyPanel ?: return@LaunchedEffect
+        val pts = p.options.map { it.poi.coordinate } + listOfNotNull(rec.lastPoint?.coordinate?.takeIf { !p.away })
+        BoundingBox.enclosing(pts)?.let { b ->
+            // Leave room for the sheet over the bottom half.
+            val dLat = maxOf(b.maxLatitude - b.minLatitude, 0.004)
+            focus = BoundingBox(b.minLatitude - dLat * 1.6, b.minLongitude - 0.002, b.maxLatitude + dLat * 0.3, b.maxLongitude + 0.002)
+        }
+    }
 
     val items = buildList {
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
         selectedWay?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
         route?.let { add(MapItem.Line(it.route.geometry, Brand.Teal.copy(alpha = 0.9f), 14f)) }
+        nearbyPanel?.options?.forEachIndexed { i, o -> add(MapItem.Numbered(o.poi.coordinate, i + 1, o.poi.name ?: o.poi.displayName)) }
         val g = group
         if (g != null) {
             g.members.forEach { m -> m.route?.let { add(MapItem.Line(it.geometry, Brand.Navy.copy(alpha = 0.35f), 6f)) } }
@@ -238,6 +249,10 @@ fun SkiScreen(vm: AppViewModel) {
             }
             if (rec.isRecording) RecordingPanel(vm, sp) else StartPanel(vm, sp, map?.name)
         }
+    }
+
+    nearbyPanel?.let { p ->
+        ModalBottomSheet(onDismissRequest = { vm.navigator.closeNearby() }) { NearbySheet(vm, p) }
     }
 
     if (showSearch && map != null) {

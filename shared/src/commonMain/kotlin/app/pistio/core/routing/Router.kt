@@ -228,6 +228,21 @@ class Router(val map: ResortMap) {
         return Route(steps, tree.cost[to], distance, geometry, to)
     }
 
+    /**
+     * For a skier who isn't in the ski area yet: the way to [toNode] from a lift base, the ones nearest the
+     * middle of the area first (that's where people usually arrive).
+     */
+    fun routeFromBase(toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? {
+        val middle = map.boundingBox?.center ?: return null
+        val bases = map.ways.values.asSequence()
+            .filter { it.isLift && it.geometry.isNotEmpty() }
+            .map { it.geometry.first() }
+            .sortedBy { it.distanceTo(middle) }
+            .take(12)
+        for (b in bases) route(b, toNode, profile, conditions)?.let { return it }
+        return null
+    }
+
     fun route(from: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
         route(toNode, tree(from, profile, conditions), profile, conditions)
 }

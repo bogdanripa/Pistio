@@ -37,7 +37,26 @@ struct SkiView: View {
             }
         }
         .sheet(isPresented: $showRoute) { routeSheet }
-        .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]) }
+        .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color(uiColor: .systemBackground)) }
+        .sheet(item: Binding(get: { model.navigator.nearbyPanel }, set: { model.navigator.nearbyPanel = $0 })) { panel in
+            NearbySheet(panel: panel).presentationDetents([.fraction(0.42), .large])
+                .presentationBackground(Color(uiColor: .systemBackground))
+        }
+        .onChange(of: model.navigator.nearbyPanel?.id) { _, _ in
+            // Frame the matches above the sheet.
+            guard let p = model.navigator.nearbyPanel, !p.options.isEmpty else { return }
+            var pts = p.options.map { $0.poi.coordinate }
+            if !p.away, let me = model.recorder.lastPoint?.coordinate { pts.append(me) }
+            if let box = BoundingBox.companion.enclosing(coords: pts) {
+                let r = box.region
+                // Leave room for the sheet: centre a little lower and widen the span.
+                var region = r
+                region.span.latitudeDelta = max(r.span.latitudeDelta * 2.6, 0.01)
+                region.span.longitudeDelta = max(r.span.longitudeDelta * 1.4, 0.01)
+                region.center.latitude -= region.span.latitudeDelta * 0.22
+                withAnimation { camera = .region(region) }
+            }
+        }
         .sheet(item: $model.selectedWay) { way in
             if let map = model.map {
                 WaySheet(way: way, map: map) { poi in
@@ -45,6 +64,7 @@ struct SkiView: View {
                     selectedPoi = poi
                 }
                 .presentationDetents([.medium, .large])
+                .presentationBackground(Color(uiColor: .systemBackground))
             }
         }
         .onChange(of: model.selectedWay?.id) { _, _ in
@@ -86,10 +106,10 @@ struct SkiView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Color(argb: LiveReportStyle.shared.color(kind: .crowding)))
-                    Button { model.navigator.reply(model.navigator.findNearby(.toilets)) } label: {
+                    Button { model.navigator.reply(model.navigator.findNearby(.toilets, list: true)) } label: {
                         Label(model.speech.t(en: "Toilets", ro: "Toalete"), systemImage: "toilet")
                     }
-                    Button { model.navigator.reply(model.navigator.findNearby(.food)) } label: {
+                    Button { model.navigator.reply(model.navigator.findNearby(.food, list: true)) } label: {
                         Label(model.speech.t(en: "Food", ro: "Mâncare"), systemImage: "fork.knife")
                     }
                     if model.regroup.summary == nil, model.navigator.route == nil, !model.friends.friends.isEmpty, model.recorder.lastPoint != nil {
@@ -126,6 +146,8 @@ struct SkiView: View {
                     ResortOverlay(map: resort, zoom: zoom)
                     PisteLabels(labels: PisteMapStyle.shared.visible(labels: model.mapLabels, zoom: zoom)) { id in
                         selectedPoi = resort.pointsOfInterest.first { $0.id == id }
+                    } onWay: { id in
+                        model.selectedWay = resort.ways[id]
                     }
                 }
                 mapExtras
@@ -137,9 +159,12 @@ struct SkiView: View {
             // Tap a slope or lift (within ~22 points of the line) for its details.
             .onTapGesture { point in
                 guard let map = model.map, let c = proxy.convert(point, from: .local) else { return }
-                if let way = map.nearestWay(to: Coordinate(latitude: c.latitude, longitude: c.longitude), maxDistance: 22 * metresPerPoint) {
-                    model.selectedWay = way
-                }
+                // A finger is ~22 points wide: measure that on the map as it is now (the stored scale can lag).
+                let here = Coordinate(latitude: c.latitude, longitude: c.longitude)
+                let reach = proxy.convert(CGPoint(x: point.x + 22, y: point.y), from: .local)
+                    .map { here.distanceTo(other: Coordinate(latitude: $0.latitude, longitude: $0.longitude)) } ?? 22 * metresPerPoint
+                let way = map.nearestWay(to: here, maxDistance: max(reach, 15))
+                if let way { model.selectedWay = way }
             }
             // Muted base with real relief: tilt the map for a panorama like the printed one.
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
@@ -155,6 +180,7 @@ struct SkiView: View {
             .sheet(item: $selectedPoi) { poi in
                 PoiSheet(poi: model.map?.pointsOfInterest.first { $0.id == poi.id } ?? poi)
                     .presentationDetents([.medium])
+                    .presentationBackground(Color(uiColor: .systemBackground))
             }
           }
         }
@@ -183,6 +209,13 @@ struct SkiView: View {
                     }
                 }
             }
+            if let p = model.navigator.nearbyPanel {
+                ForEach(Array(p.options.enumerated()), id: \.offset) { i, o in
+                    Annotation("", coordinate: o.poi.coordinate.cl, anchor: .bottom) {
+                        NearbyPin(number: i + 1, need: p.need)
+                    }
+                }
+            }
             ForEach(model.contributions.activeReports(for: model.map?.id)) { r in
                 Marker(r.kind.label, systemImage: "exclamationmark.triangle", coordinate: r.coordinate.cl)
                     .tint(.yellow)
@@ -198,6 +231,7 @@ struct SkiView: View {
             .toolbar { Button("Done") { showRoute = false } }
         }
         .presentationDetents([.medium, .large])
+                .presentationBackground(Color(uiColor: .systemBackground))
     }
 }
 

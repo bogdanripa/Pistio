@@ -244,13 +244,15 @@ struct ResortOverlay: MapContent {
 struct PisteLabels: MapContent {
     let labels: [MapLabel]
     var onPoi: (String) -> Void = { _ in }
+    /// Run numbers and lift names sit on their line and catch the tap: open that slope or lift.
+    var onWay: (String) -> Void = { _ in }
 
     var body: some MapContent {
         ForEach(labels) { l in
             Annotation("", coordinate: l.at.cl, anchor: .center) {
                 PisteLabelView(label: l)
                     .offset(y: PisteMapStyle.shared.offsetY(symbol: l.symbol))
-                    .onTapGesture { if let id = l.poiId { onPoi(id) } }
+                    .onTapGesture { if let id = l.poiId { onPoi(id) } else if let id = l.wayId { onWay(id) } }
             }
             .annotationTitles(.hidden)
         }

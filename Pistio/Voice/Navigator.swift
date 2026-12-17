@@ -38,20 +38,61 @@ final class Navigator {
 
     // MARK: Following a route
 
-    /// Routes from the current position. Returns false when there's no fix or no way there.
+    /// Away from the ski area, "Take me there" shows the way from the middle of the area; guidance starts on arrival.
+    private var pending: (destination: Coordinate, name: String)?
+    /// Set while showing such a preview: the ski area the directions will start in.
+    private(set) var previewArea: String?
+
+    private func inArea(_ c: Coordinate?) -> Bool {
+        guard let c else { return false }
+        return model.map?.boundingBox?.contains(c: c) ?? false
+    }
+
+    /// Routes from the current position, or previews from the middle of the area when the skier isn't there yet.
+    /// Always answers on screen: a route, or why there isn't one.
     @discardableResult
     func navigate(to destination: Coordinate, name: String, announce: Bool = true) -> Bool {
-        guard let map = model.map, let router = model.router,
-              let me = model.recorder.lastPoint?.coordinate,
-              let node = map.nearestNode(to: destination),
-              let r = router.route(from: me, toNode: node.int32Value, profile: model.settings.profile,
-                                   conditions: model.conditions) else { return false }
-        follow(r, title: name, announce: announce)
+        let sp = model.speech
+        guard let map = model.map, let router = model.router, let node = map.nearestNode(to: destination) else {
+            reply(sp.t(en: "Choose a ski area first.", ro: "Alegeți mai întâi un domeniu schiabil.")); return false
+        }
+        let here = model.recorder.lastPoint?.coordinate
+        if inArea(here), let me = here {
+            guard let r = router.route(from: me, toNode: node.int32Value, profile: model.settings.profile, conditions: model.conditions) else {
+                reply(sp.t(en: "I can't find an open way to \(name) from here.", ro: "Nu găsesc o cale deschisă spre \(name) de aici.")); return false
+            }
+            pending = nil; previewArea = nil
+            follow(r, title: name, announce: announce)
+            return true
+        }
+        let area = model.resorts.currentInfo?.name ?? map.name
+        guard let r = router.routeFromBase(toNode: node.int32Value, profile: model.settings.profile, conditions: model.conditions) else {
+            reply(sp.t(en: "I can't find a way to \(name) on the map.", ro: "Nu găsesc o cale spre \(name) pe hartă.")); return false
+        }
+        stop()
+        route = r; title = name; state = .onRoute
+        pending = (destination, name); previewArea = area
+        model.watchIfReady?.push()
+        reply(sp.t(en: "Directions to \(name) start once you're at \(area). Here's the way from the main lifts.",
+                   ro: "Indicațiile spre \(name) încep când ajungeți în \(area). Iată drumul de la telescaunele principale."))
         return true
     }
 
     /// "Where are the toilets?": the nearest by skiing time (stairs count against), and guide there.
-    func findNearby(_ need: Need, stepFree: Bool = false) -> String {
+    /// The Toilets / Food list on the map: nearest matches, highlighted, each with "Take me there".
+    struct NearbyPanel: Identifiable {
+        let id = UUID()
+        let need: Need
+        let options: [NearbyOption]
+        /// Measured from the middle of the ski area: the skier isn't there.
+        let away: Bool
+        let area: String
+        let summary: String
+    }
+    var nearbyPanel: NearbyPanel?
+
+    /// "Where are the toilets?" By voice it starts guiding to the best; from a chip ([list]) it opens the list instead.
+    func findNearby(_ need: Need, stepFree: Bool = false, list: Bool = false) -> String {
         let sp = model.speech
         guard let router = model.router else { return sp.t(en: "Choose a ski area first.", ro: "Alegeți mai întâi un domeniu schiabil.") }
         // Away from the ski area (or no GPS yet): answer from the middle of the area, without guiding.
@@ -61,19 +102,27 @@ final class Navigator {
             return sp.t(en: "I don't know where you are yet. Wait for GPS.", ro: "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
         }
         let result = Nearby.shared.find(router: router, from: me, need: need, profile: model.settings.profile,
-                                        conditions: model.conditions, speech: sp, stepFreeOnly: stepFree, limit: 3)
+                                        conditions: model.conditions, speech: sp, stepFreeOnly: stepFree, limit: list ? 5 : 3)
+        let area = model.resorts.currentInfo?.name ?? model.map?.name ?? sp.t(en: "the ski area", ro: "domeniu")
+        var spoken = result.spoken
         if !inside {
-            let area = model.resorts.currentInfo?.name ?? sp.t(en: "the ski area", ro: "domeniu")
-            guard result.best != nil else {
-                return sp.t(en: "Nothing like that is mapped in \(area).", ro: "Nu e nimic de acest fel pe harta \(area).")
-            }
-            return sp.t(en: "You're not in \(area) yet. From the middle of it: ", ro: "Nu sunteți încă în \(area). Din mijlocul domeniului: ") + result.spoken
+            spoken = result.best == nil
+                ? sp.t(en: "Nothing like that is mapped in \(area).", ro: "Nu e nimic de acest fel pe harta \(area).")
+                : sp.t(en: "You're not in \(area) yet. From the middle of it: ", ro: "Nu sunteți încă în \(area). Din mijlocul domeniului: ") + result.spoken
         }
-        if let best = result.best,
+        if list {
+            nearbyPanel = NearbyPanel(need: need, options: result.options, away: !inside, area: area, summary: spoken)
+        } else if inside, let best = result.best,
            let r = router.route(from: me, toNode: best.poi.nodeId, profile: model.settings.profile, conditions: model.conditions) {
             follow(r, title: best.poi.name ?? best.poi.displayName, announce: false)
         }
-        return result.spoken
+        return spoken
+    }
+
+    /// "Take me there" from the list.
+    func go(to option: NearbyOption) {
+        nearbyPanel = nil
+        _ = navigate(to: option.poi.coordinate, name: Nearby.shared.title(option: option, s: model.speech))
     }
 
     /// A lift is joined at its bottom station, a slope at its start.
@@ -100,6 +149,7 @@ final class Navigator {
 
     func stop() {
         route = nil; title = nil; progress = nil; guide = nil
+        pending = nil; previewArea = nil
         next = nil; distanceToNext = nil
         speaker.stop()
         setNowPlaying(false)
@@ -108,6 +158,10 @@ final class Navigator {
 
     /// Called for every GPS fix.
     func update(_ point: TrackPoint) {
+        if let p = pending, progress == nil, inArea(point.coordinate) {
+            navigate(to: p.destination, name: p.name)
+            return
+        }
         guard let p = progress, let current = route else { return }
         if let a = guide?.update(position: point.coordinate, speed: point.speed) { guidance(a) }
         state = p.update(position: point.coordinate)

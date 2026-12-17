@@ -75,6 +75,23 @@ object Nearby {
         }
     }
 
+    /** Title of a row in the results list. */
+    fun title(option: NearbyOption, s: Speech): String = option.poi.displayName(s)
+
+    /** Line under a row: "About 5 minutes · At slope level". */
+    fun detail(option: NearbyOption, need: Need, s: Speech, away: Boolean = false): String {
+        val time = s.minutes(option.seconds)
+        // Away, the sheet already says times are from the middle of the area.
+        val head = s.t("About $time", "Aproximativ $time")
+        if (need != Need.TOILETS) return head
+        val level = when (option.poi.toiletLevel) {
+            ToiletLevel.SLOPE_LEVEL -> s.t("At slope level", "La nivelul pârtiei")
+            ToiletLevel.STAIRS -> s.t("Stairs", "Cu scări")
+            ToiletLevel.UNKNOWN -> s.t("Stairs not known", "Nu știm dacă sunt scări")
+        }
+        return "$head · $level"
+    }
+
     private fun PointOfInterest.displayName(s: Speech): String = name ?: when (kind) {
         PointOfInterest.Kind.RESTAURANT -> s.t("a mountain restaurant", "un restaurant")
         PointOfInterest.Kind.BAR -> s.t("a bar", "un bar")
