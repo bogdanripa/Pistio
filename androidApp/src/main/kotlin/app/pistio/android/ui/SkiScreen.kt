@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Menu
@@ -150,6 +151,7 @@ fun SkiScreen(vm: AppViewModel) {
     var showSearch by remember { mutableStateOf(false) }
     var showRoute by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf<BoundingBox?>(null) }
+    var problemPoi by remember { mutableStateOf<PointOfInterest?>(null) }
     val selectedPoiState by vm.selectedPoi.collectAsStateWithLifecycle()
     val selectedWayState by vm.selectedWay.collectAsStateWithLifecycle()
     val selectedPoi = selectedPoiState
@@ -172,7 +174,10 @@ fun SkiScreen(vm: AppViewModel) {
             g.members.forEach { m -> m.route?.let { add(MapItem.Line(it.geometry, Brand.Navy.copy(alpha = 0.35f), 6f)) } }
             g.members.forEach { m -> add(MapItem.Dot(m.position, if (m.concern) Color(0xFFC62828) else Brand.Teal, m.name)) }
         } else {
-            friends.forEach { f -> add(MapItem.Dot(f.position, if (f.isStale()) Color.Gray else f.activity.color, f.name)) }
+            // On a trip, the map shows the crew, not all 100 Pistio friends.
+            val crew = vm.container.crewIds()
+            friends.filter { crew.isEmpty() || it.id in crew }
+                .forEach { f -> add(MapItem.Dot(f.position, if (f.isStale()) Color.Gray else f.activity.color, f.name)) }
         }
         rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
         if (contributions.isNotEmpty()) {
@@ -201,6 +206,7 @@ fun SkiScreen(vm: AppViewModel) {
                     MapChip(sp.t("Wait for group", "Așteaptă grupul"), Icons.Filled.Groups) { vm.waitForGroup() }
                 }
             }
+            NearbyBanner(vm)
         }
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,8 +257,12 @@ fun SkiScreen(vm: AppViewModel) {
         ModalBottomSheet(onDismissRequest = { vm.selectedPoi.value = null }) {
             PoiSheet(current, sp.isRomanian,
                 onGo = { vm.navigateTo(current); vm.selectedPoi.value = null },
-                onReport = { level -> vm.reportToilets(current, level) })
+                onReport = { level -> vm.reportToilets(current, level) },
+                onProblem = { problemPoi = current; vm.selectedPoi.value = null })
         }
+    }
+    problemPoi?.let { p ->
+        ModalBottomSheet(onDismissRequest = { problemPoi = null }) { ReportProblemSheet(vm, poi = p) { problemPoi = null } }
     }
     if (showRoute) route?.let { r ->
         ModalBottomSheet(onDismissRequest = { showRoute = false }) {
@@ -288,52 +298,64 @@ private fun MapChip(label: String, icon: androidx.compose.ui.graphics.vector.Ima
         elevation = AssistChipDefaults.assistChipElevation(elevation = 3.dp), border = null)
 }
 
-/** The one big button. Asks for location (and notifications) the first time. */
+/** Night-sky bottom panel shared by Start and the live day. */
+@Composable
+private fun NightPanel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), shadowElevation = 16.dp, color = Color.Transparent) {
+        Column(Modifier.background(Brand.hero).padding(horizontal = 22.dp, vertical = 18.dp), content = content)
+    }
+}
+
+/**
+ * The one big button, on a night-sky card. Arriving at a ski area it greets you by name ("Welcome to Madonna di
+ * Campiglio"). Asks for location (and notifications) the first time.
+ */
 @Composable
 private fun StartPanel(vm: AppViewModel, sp: Speech, resortName: String?) {
     val settings by vm.settings.state.collectAsStateWithLifecycle()
+    val welcome by vm.container.autoResort.welcome.collectAsStateWithLifecycle()
     var denied by remember { mutableStateOf(false) }
+    val start = { vm.container.autoResort.dismissWelcome(); vm.tracker.startRecording() }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) vm.tracker.startRecording() else denied = true
+        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) start() else denied = true
     }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 12.dp) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    NightPanel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(sp.t("Ready to ski?", "Gata de schi?"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Brand.Navy)
-                Text(resortName?.let { sp.t("Record your day at $it: runs, lifts, speed, and where your friends are.",
-                    "Înregistrează ziua la $it: coborâri, instalații, viteză și unde sunt prietenii.") }
-                    ?: sp.t("Records your runs, lifts and speed.", "Înregistrează coborârile, instalațiile și viteza."),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val name = welcome ?: resortName
+                Text((if (welcome != null) sp.t("Welcome to", "Bun venit la") else if (name != null) sp.t("Today at", "Azi la")
+                    else sp.t("Ready to ride?", "Gata de pârtie?")).uppercase(),
+                    style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
+                Text((name ?: sp.t("Let's go", "Hai pe pârtie")).uppercase(), style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(sp.t("Runs, lifts, speed, and where your crew is.", "Coborâri, instalații, viteză și unde e gașca."),
+                    style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
                 if (settings.skiDayReminders) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp), tint = Color(0xFF00897B))
+                    Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp), tint = Brand.Teal)
                     Spacer(Modifier.width(4.dp))
-                    Text(sp.t("We'll remind you if you forget", "Îți amintim dacă uiți"), style = MaterialTheme.typography.labelMedium, color = Color(0xFF00897B))
+                    Text(sp.t("We'll remind you if you forget", "Îți amintim dacă uiți"), style = MaterialTheme.typography.labelMedium, color = Brand.Teal)
                 }
                 if (denied) Text(sp.t("Location is off. Allow it in system settings to record.", "Locația e oprită. Permite-o din setări ca să înregistrezi."),
-                    color = Color(0xFFD32F2F), style = MaterialTheme.typography.bodySmall)
+                    color = Brand.Signal, style = MaterialTheme.typography.bodySmall)
             }
-            Spacer(Modifier.width(16.dp))
-            Button(
-                onClick = {
-                    if (vm.tracker.hasPermission) vm.tracker.startRecording()
+            Spacer(Modifier.width(14.dp))
+            // A glowing ring around a gradient disc: the one thing to press.
+            Box(Modifier.size(112.dp).background(Brand.Teal.copy(alpha = 0.16f), CircleShape).padding(8.dp)) {
+                Box(Modifier.fillMaxSize().background(Brand.glow, CircleShape).clickable {
+                    if (vm.tracker.hasPermission) start()
                     else ask.launch(buildList {
                         add(Manifest.permission.ACCESS_FINE_LOCATION); add(Manifest.permission.ACCESS_COARSE_LOCATION)
                         if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
                     }.toTypedArray())
-                },
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue),
-                contentPadding = PaddingValues(0.dp),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp),
-                modifier = Modifier.size(96.dp),
-            ) {
-                Text(sp.t("START", "START"), fontWeight = FontWeight.Black, fontSize = 20.sp, letterSpacing = 1.sp)
+                }, contentAlignment = Alignment.Center) {
+                    Text("START", fontFamily = PistioType.Display, fontSize = 26.sp, letterSpacing = 1.5.sp, color = Color.White)
+                }
             }
         }
     }
 }
 
-/** Live day: what I'm doing, how long, the numbers, and a deliberate Finish. */
+/** Live day: what I'm doing, a big clock, poster numbers, and a deliberate Finish. */
 @Composable
 private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
     val s by vm.tracker.state.collectAsStateWithLifecycle()
@@ -341,30 +363,33 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
     var now by remember { mutableDoubleStateOf(Time.now()) }
     var confirm by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { while (true) { now = Time.now(); kotlinx.coroutines.delay(1000) } }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 12.dp) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).background(Color(0xFFE53935), CircleShape))
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(s.activity.label, color = s.activity.color, style = MaterialTheme.typography.titleSmall)
-                    val here = s.lastPoint?.let { p -> mapState?.first?.nearestWay(p.coordinate) }
-                    Text(here?.let { sp.shortName(it) } ?: sp.t("Recording", "Se înregistrează"), style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+    NightPanel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).background(Brand.Signal, CircleShape))
+                    Spacer(Modifier.width(6.dp))
+                    Text(s.activity.label.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
                 }
-                Text(s.startedAt?.let { Format.clock(now - it) } ?: "0:00", style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold, color = Brand.Navy)
+                val here = s.lastPoint?.let { p -> mapState?.first?.nearestWay(p.coordinate) }
+                Text(here?.let { sp.shortName(it) } ?: sp.t("Recording", "Se înregistrează"), style = MaterialTheme.typography.titleMedium,
+                    color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Row {
-                StatTile(sp.t("Downhill", "Coborâre"), Format.distance(s.liveStats.downhillDistance), Modifier.weight(1f))
-                StatTile(sp.t("Runs", "Coborâri"), "${s.liveStats.runs}", Modifier.weight(1f))
-                StatTile(sp.t("Top", "Maxim"), Format.speed(s.liveStats.topSpeed), Modifier.weight(1f))
-                StatTile(sp.t("Vertical", "Diferență"), Format.distance(s.liveStats.verticalDescent), Modifier.weight(1f))
-            }
-            OutlinedButton(onClick = { confirm = true }, Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD32F2F))) {
-                Text(sp.t("Finish ski day", "Încheie ziua de schi"))
-            }
+            Text(s.startedAt?.let { Format.clock(now - it) } ?: "0:00", style = MaterialTheme.typography.displaySmall, color = Color.White)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row {
+            val label = Color.White.copy(alpha = 0.6f)
+            BigStat(Format.distance(s.liveStats.downhillDistance), sp.t("Downhill", "Coborâre"), Modifier.weight(1f), Color.White, label)
+            BigStat("${s.liveStats.runs}", sp.t("Runs", "Coborâri"), Modifier.weight(0.7f), Color.White, label)
+            BigStat(Format.speed(s.liveStats.topSpeed), sp.t("Top", "Maxim"), Modifier.weight(1.1f), Brand.Teal, label)
+            BigStat(Format.distance(s.liveStats.verticalDescent), sp.t("Vertical", "Diferență"), Modifier.weight(1f), Color.White, label)
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = { confirm = true }, Modifier.fillMaxWidth(),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Signal),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Signal)) {
+            Text(sp.t("Finish ski day", "Încheie ziua de schi"))
         }
     }
     if (confirm) AlertDialog(
@@ -376,7 +401,28 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
     )
 }
 
-/** First open: pick where you ski. */
+/** "George is nearby": a friend from my crew just came within a few hundred metres after a while away. */
+@Composable
+private fun NearbyBanner(vm: AppViewModel) {
+    val alert by vm.container.nearby.last.collectAsStateWithLifecycle()
+    val a = alert ?: return
+    LaunchedEffect(a.friendId, a.title) { kotlinx.coroutines.delay(20_000); vm.container.nearby.dismiss() }
+    Surface(Modifier.fillMaxWidth().clickable { vm.container.nearby.dismiss() }, shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
+        color = Color.Transparent) {
+        Row(Modifier.background(Brand.glow).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(38.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                Text(a.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 18.sp, color = Brand.Blue)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(a.title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                Text(a.text, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** No ski area yet. Pistio normally picks it from where you are; this is the fallback. */
 @Composable
 private fun WelcomeCard(vm: AppViewModel, sp: Speech) {
     val loading by vm.resorts.loading.collectAsStateWithLifecycle()
@@ -386,23 +432,25 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech) {
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (loading) {
                 CircularProgressIndicator()
-                Text(sp.t("Downloading slopes and lifts…", "Se descarcă pârtiile și instalațiile…"))
+                Text(sp.t("Getting the slopes and lifts…", "Se descarcă pârtiile și instalațiile…"))
                 return@Column
             }
-            Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(40.dp))
-            Text(sp.t("Where are you skiing?", "Unde schiezi?"), style = MaterialTheme.typography.titleMedium)
+            Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(36.dp))
+            Text(sp.t("Pistio picks the ski area from where you are.", "Pistio alege zona de schi după locul în care ești."),
+                style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(sp.t("Not at the slopes yet? Have a look at one:", "Încă nu ești pe pârtie? Aruncă o privire:"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ResortInfo.presets.forEach { r -> FilledTonalButton(onClick = { vm.selectResort(r) }) { Text(r.name) } }
                 OutlinedButton(onClick = { rec.lastPoint?.let { vm.selectResort(ResortInfo.around(it.coordinate)) } }, enabled = rec.lastPoint != null) {
                     Icon(Icons.Filled.MyLocation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.t("Around me", "Lângă mine"))
                 }
             }
-            if (rec.lastPoint == null) Text(sp.t("\"Around me\" works once your location is known.", "„Lângă mine” merge după ce îți știm locația."),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            error?.let { Text(it, color = Color(0xFFD32F2F), style = MaterialTheme.typography.bodySmall) }
+            error?.let { Text(it, color = Brand.Signal, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
+
 
 /** A tapped slope or lift: what it is, where it leads, huts on it, and what you can do. */
 @Composable
@@ -413,6 +461,7 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
     val aliases by vm.social.aliases.collectAsStateWithLifecycle()
     var naming by remember { mutableStateOf(false) }
     var correcting by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf(false) }
     var thanks by remember(way.id) { mutableStateOf<String?>(null) }
     val names = remember(aliases, way.id) { sp.aliases?.forWay(way.id).orEmpty() }
 
@@ -485,12 +534,16 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
                 Provenance.COMMUNITY -> sp.t("Pistio community", "comunitatea Pistio"); Provenance.INFERRED -> sp.t("inferred, not verified", "dedus, neverificat")
             }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             TextButton(onClick = { correcting = true }) {
-                Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(sp.t("Something wrong?", "Ceva greșit?"))
+                Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(sp.t("Fix it", "Corectează"))
             }
+        }
+        TextButton(onClick = { problem = true }) {
+            Icon(Icons.Filled.Flag, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(sp.t("Report a problem", "Raportează o problemă"))
         }
         Spacer(Modifier.height(8.dp))
     }
     if (naming) NicknameDialog(vm, sp, way) { naming = false }
+    if (problem) ModalBottomSheet(onDismissRequest = { problem = false }) { ReportProblemSheet(vm, way = way) { problem = false } }
     if (correcting) AlertDialog(
         onDismissRequest = { correcting = false },
         title = { Text(sp.t("Correct ${sp.shortName(way)}", "Corectează ${sp.shortName(way)}")) },
@@ -505,9 +558,10 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
 fun MoreScreen(vm: AppViewModel) {
     var contributing by remember { mutableStateOf(false) }
     val sp = vm.container.speech()
+    var problem by remember { mutableStateOf(false) }
     if (contributing) { ContributeScreen(vm, onBack = { contributing = false }); return }
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(sp.t("More", "Mai mult")) })
+        HeroHeader(sp.t("Pistio", "Pistio"), sp.t("Settings & community", "Setări și comunitate"))
         SettingsSheet(vm) {
             ReminderSettings(vm, sp)
             ListItem(headlineContent = { Text(sp.t("Improve the map", "Îmbunătățește harta")) },
@@ -515,9 +569,16 @@ fun MoreScreen(vm: AppViewModel) {
                 leadingContent = { Icon(Icons.Filled.Map, null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
                 modifier = Modifier.clickable { contributing = true })
+            ListItem(headlineContent = { Text(sp.t("Report a problem", "Raportează o problemă")) },
+                supportingContent = { Text(sp.t("Wrong map, danger, offensive content, or the app misbehaving",
+                    "Hartă greșită, pericol, conținut ofensator sau o problemă în aplicație")) },
+                leadingContent = { Icon(Icons.Filled.Flag, null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
+                modifier = Modifier.clickable { problem = true })
             HorizontalDivider()
         }
     }
+    if (problem) ModalBottomSheet(onDismissRequest = { problem = false }) { ReportProblemSheet(vm) { problem = false } }
 }
 
 /** "Remind me to start recording": explains why it needs location all the time, then asks. */

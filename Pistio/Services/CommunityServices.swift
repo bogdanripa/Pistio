@@ -1,0 +1,101 @@
+import Foundation
+import Observation
+import UserNotifications
+import Shared
+
+/// Where you ski is automatic: a known area around you opens by itself, otherwise OpenStreetMap is
+/// asked which ski area you're in. Picking one by hand pauses this for two hours.
+@MainActor
+@Observable
+final class AutoResort {
+    /// "Welcome to …" on the Ski tab, set when an area opens because you arrived there.
+    var welcome: String?
+    @ObservationIgnored private let resorts: ResortStore
+    @ObservationIgnored private var busy = false
+    @ObservationIgnored private var manualUntil: Double = 0
+    @ObservationIgnored private var lastLookup: (Coordinate, Double)?
+
+    init(resorts: ResortStore) { self.resorts = resorts }
+
+    func pickedByHand() { manualUntil = Date().epoch + 2 * 3600 }
+
+    var known: [ResortInfo] {
+        resorts.downloaded + resorts.presets.filter { p in !resorts.downloaded.contains { $0.id == p.id } }
+    }
+
+    func onLocation(_ c: Coordinate) {
+        let now = Date().epoch
+        guard !busy, now >= manualUntil, !resorts.isLoading else { return }
+        if let open = resorts.currentInfo, open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) { return }
+        if let k = ResortFinder.shared.known(c: c, areas: known) { open(k); return }
+        if let (at, when) = lastLookup, at.distanceTo(other: c) < 3_000, now - when < 30 * 60 { return }
+        lastLookup = (c, now)
+        busy = true
+        Task {
+            defer { busy = false }
+            guard let data = try? await resorts.overpass(ResortFinder.shared.query(c: c)),
+                  let json = String(data: data, encoding: .utf8),
+                  let found = ResortFinder.shared.parse(json: json, c: c, minWays: 8) else { return }
+            open(found)
+        }
+    }
+
+    func open(_ info: ResortInfo) {
+        guard resorts.currentInfo?.id != info.id else { return }
+        busy = true
+        Task {
+            await resorts.select(info)
+            if resorts.currentInfo?.id == info.id { welcome = info.name }
+            busy = false
+        }
+    }
+}
+
+/// "George is nearby": spoken and as a notification, only when George was away for a while
+/// (the shared `NearbyFriends` decides).
+@MainActor
+@Observable
+final class NearbyAnnouncer {
+    /// The latest alert, for the in-app banner.
+    var last: NearbyAlert?
+    @ObservationIgnored private let detector = NearbyFriends()
+    @ObservationIgnored private let speak: (String) -> Void
+    private static let key = "nearbyMemory"
+
+    init(speak: @escaping (String) -> Void) { self.speak = speak }
+
+    private var memory: NearbyMemory {
+        get { UserDefaults.standard.string(forKey: Self.key).flatMap { try? PistioJson.shared.decodeNearby(s: $0) }
+            ?? NearbyMemory(lastNear: [:], lastAnnounced: [:]) }
+        set { UserDefaults.standard.set(PistioJson.shared.encodeNearby(m: newValue), forKey: Self.key) }
+    }
+
+    func check(me: Coordinate?, friends: [Sighting], active: Bool, speech: Speech) {
+        let result = detector.check(me: me, friends: friends, memory: memory, now: Date().epoch, active: active, speech: speech)
+        if let mem = result.second { memory = mem }
+        for a in (result.first as? [NearbyAlert]) ?? [] {
+            last = a
+            speak(a.spoken)
+            let content = UNMutableNotificationContent()
+            content.title = a.title
+            content.body = a.text
+            content.sound = .default
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "pistio.nearby.\(a.friendId)", content: content, trigger: nil))
+        }
+    }
+}
+
+/// "Report a problem" outbox: kept on the phone until the backend accepts reports.
+@MainActor
+@Observable
+final class ProblemStore {
+    private(set) var all: [ProblemReport] = []
+    private var url: URL { FileStore.directory("community").appendingPathComponent("problems.json") }
+
+    func load() { all = FileStore.read(url) { try PistioJson.shared.decodeProblems(s: $0) } ?? [] }
+
+    func submit(_ r: ProblemReport) {
+        all.append(r)
+        FileStore.writeText(PistioJson.shared.encodeProblems(list: all), to: url)
+    }
+}

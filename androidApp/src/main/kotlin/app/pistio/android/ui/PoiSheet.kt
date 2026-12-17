@@ -21,7 +21,7 @@ import app.pistio.core.map.ToiletLevel
 
 /** A hut, bar or WC: what it is, whether the toilets need stairs, and a one-tap report to fix that. */
 @Composable
-fun PoiSheet(poi: PointOfInterest, ro: Boolean, onGo: () -> Unit, onReport: (ToiletLevel?) -> Unit) {
+fun PoiSheet(poi: PointOfInterest, ro: Boolean, onGo: () -> Unit, onReport: (ToiletLevel?) -> Unit, onProblem: () -> Unit = {}) {
     fun t(en: String, r: String) = if (ro) r else en
     Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(poi.name ?: poi.displayName.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
@@ -48,5 +48,6 @@ fun PoiSheet(poi: PointOfInterest, ro: Boolean, onGo: () -> Unit, onReport: (Toi
             OutlinedButton(onClick = { onReport(ToiletLevel.STAIRS) }) { Text(t("Stairs", "Scări")) }
             OutlinedButton(onClick = { onReport(null) }) { Text(t("None", "Nu are")) }
         }
+        androidx.compose.material3.TextButton(onClick = onProblem) { Text(t("Report a problem", "Raportează o problemă")) }
     }
 }

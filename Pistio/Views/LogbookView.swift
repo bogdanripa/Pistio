@@ -14,14 +14,24 @@ struct LogbookView: View {
                     ContentUnavailableView {
                         Label("No ski days yet", systemImage: "figure.skiing.downhill")
                     } description: {
-                        Text("Record a day on the Today tab, or bring your whole history from Ski Tracks or any GPX app.")
+                        Text("Press Start on the Ski tab, or bring your whole history from Ski Tracks or any GPX app.")
                     } actions: {
                         Button("Import past tracks") { showImport = true }.buttonStyle(.borderedProminent)
                     }
                 } else {
-                    Section("Lifetime · \(model.logbook.days.count) days") {
-                        StatsGrid(stats: model.logbook.lifetime).padding(.vertical, 4)
+                    Section {
+                        HeroHeader(eyebrow: "\(model.logbook.days.count) days on snow", title: "Logbook") {
+                            let life = model.logbook.lifetime
+                            let label = Color.white.opacity(0.6)
+                            HStack {
+                                BigStat(value: Format.distance(life.verticalDescent), label: "Vertical", color: .white, labelColor: label)
+                                BigStat(value: "\(life.runs)", label: "Runs", color: .white, labelColor: label)
+                                BigStat(value: Format.speed(life.topSpeed), label: "Top speed", color: .brandTeal, labelColor: label)
+                            }
+                            .padding(.top, 14)
+                        }
                     }
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                     ForEach(model.logbook.seasons, id: \.label) { season in
                         Section {
                             ForEach(season.days) { d in
@@ -29,12 +39,12 @@ struct LogbookView: View {
                             }
                             .onDelete { idx in idx.map { season.days[$0].id }.forEach(model.logbook.delete) }
                         } header: {
-                            Text("\(season.label) · \(season.days.count) days · \(Format.distance(season.totals.verticalDescent)) vertical")
+                            Text("\(season.label) · \(season.days.count) \(season.days.count == 1 ? "day" : "days") · \(Format.distance(season.totals.verticalDescent)) vertical")
                         }
                     }
                 }
             }
-            .navigationTitle("Logbook")
+            .navigationTitle(model.logbook.days.isEmpty ? "Logbook" : "")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -66,20 +76,27 @@ struct ExportItem: Identifiable {
 struct DayRow: View {
     let day: DaySummary
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(Format.day(day.start)).font(.headline)
-                if let n = day.name { Text(n).foregroundStyle(.secondary).lineLimit(1) }
-                Spacer()
-                if day.source != TrackSource.recorded {
-                    Text(day.source.name).font(.caption2.bold())
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Capsule().fill(.quaternary))
-                }
+        let date = Date(timeIntervalSince1970: day.start)
+        HStack(spacing: 14) {
+            // A ticket-stub date: big day number, month underneath.
+            VStack(spacing: 0) {
+                Text(date.formatted(.dateTime.day())).font(.display(24)).foregroundStyle(.white)
+                Text(date.formatted(.dateTime.month(.abbreviated)).uppercased()).font(.body(11, .bold)).foregroundStyle(Color.brandTeal)
             }
-            Text("\(day.stats.runs) runs · \(Format.distance(day.stats.verticalDescent)) vertical · top \(Format.speed(day.stats.topSpeed))")
-                .font(.caption).foregroundStyle(.secondary)
+            .frame(width: 52).padding(.vertical, 6)
+            .background(Brand.hero, in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(day.name ?? Format.day(day.start)).font(.body(16, .bold)).lineLimit(1)
+                Text("\(day.stats.runs) runs · \(Format.distance(day.stats.verticalDescent)) vertical").font(.body(13)).foregroundStyle(.secondary)
+                if day.source != TrackSource.recorded { Text(day.source.name).font(.body(11, .bold)).foregroundStyle(Color.brandBlue) }
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(String(format: "%.0f", day.stats.topSpeed * 3.6)).font(.display(24)).foregroundStyle(Color.brandBlue)
+                Text("KM/H TOP").font(.body(10, .bold)).foregroundStyle(.secondary)
+            }
         }
+        .padding(.vertical, 4)
     }
 }
 

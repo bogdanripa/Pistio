@@ -72,10 +72,14 @@ final class ResortStore {
     }
 
     private func download(_ box: BoundingBox) async throws -> Data {
-        let query = OsmImporter.shared.overpassQuery(box: box)
+        try await overpass(OsmImporter.shared.overpassQuery(box: box), timeout: 180)
+    }
+
+    /// Runs an Overpass query against the public endpoints in turn.
+    func overpass(_ query: String, timeout: TimeInterval = 30) async throws -> Data {
         var lastError: Error = URLError(.cannotConnectToHost)
         for endpoint in endpoints {
-            var req = URLRequest(url: endpoint, timeoutInterval: 180)
+            var req = URLRequest(url: endpoint, timeoutInterval: timeout)
             req.httpMethod = "POST"
             req.setValue("Pistio-iOS/0.1", forHTTPHeaderField: "User-Agent")
             req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")

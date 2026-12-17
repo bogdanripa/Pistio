@@ -3,6 +3,8 @@ package app.pistio.core.presence
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortInfo
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.serialization.Serializable
 import kotlin.math.max
 
@@ -48,9 +50,13 @@ data class PresenceMemory(
     val finishNudgedDay: String? = null,
     /** Stationary since (epoch s), while recording late in the day. */
     val stillSince: Double? = null,
+    /** The last ski area we said "Welcome to …" for, and when (yyyy-mm-dd). */
+    val welcomedResort: String? = null,
+    val welcomedDay: String? = null,
 )
 
-enum class NudgeKind { START, FINISH }
+/** START: "Start recording?" (may also be the welcome). WELCOME: arrived outside skiing hours. FINISH: end of day. */
+enum class NudgeKind { START, WELCOME, FINISH }
 
 data class Nudge(val kind: NudgeKind, val resortId: String?, val title: String, val text: String)
 
@@ -85,6 +91,10 @@ class PresencePolicy(
         val nearDistance: Double = 40_000.0,
         val dayStartsHour: Int = 7,
         val lastStartReminderHour: Int = 15,
+        /** No "Welcome to …" after this hour (arrivals late at night get it next morning). */
+        val lastWelcomeHour: Int = 21,
+        /** Back at the same ski area after this many days is a new trip, and a new welcome. */
+        val tripGapDays: Int = 14,
         val finishAfterHour: Int = 16,
         /** Leaving the overnight spot by this much means heading out. */
         val leftBase: Double = 300.0,
@@ -160,7 +170,25 @@ class PresencePolicy(
             mem = mem.copy(stillSince = null)
         }
 
-        if (remindersOn && !isRecording && zone == PresenceZone.AT_RESORT && resort != null &&
+        // "Welcome to Madonna di Campiglio": once per trip (not again within two weeks), at a civil hour.
+        val newTrip = resort != null && (mem.welcomedResort != resort.id || daysBetween(mem.welcomedDay, localDay) > config.tripGapDays)
+        if (remindersOn && !isRecording && mem.quietDay != localDay && zone == PresenceZone.AT_RESORT && resort != null && newTrip &&
+            localHour in config.dayStartsHour..config.lastWelcomeHour) {
+            val canStart = localHour < config.lastStartReminderHour
+            val title = speech.t("Welcome to ${resort.name}", "Bun venit la ${resort.name}")
+            nudge = if (canStart) {
+                Nudge(NudgeKind.START, resort.id, title, speech.t(
+                    "Have a great day on the slopes. Start recording your runs?",
+                    "Să ai o zi grozavă pe pârtie. Pornești înregistrarea?"))
+            } else {
+                Nudge(NudgeKind.WELCOME, resort.id, title, speech.t(
+                    "Tap to get the piste map, huts and your crew ready for the trip.",
+                    "Atinge ca să pregătești harta pârtiilor, cabanele și gașca pentru tură."))
+            }
+            mem = mem.copy(welcomedResort = resort.id, welcomedDay = localDay, nudgedDay = if (canStart) localDay else mem.nudgedDay)
+        }
+
+        if (nudge == null && remindersOn && !isRecording && zone == PresenceZone.AT_RESORT && resort != null &&
             localHour in config.dayStartsHour until config.lastStartReminderHour &&
             mem.nudgedDay != localDay && mem.quietDay != localDay
         ) {
@@ -180,6 +208,9 @@ class PresencePolicy(
         }
         return PresenceDecision(zone, resort, mode, nudge, mem)
     }
+
+    private fun daysBetween(a: String?, b: String): Int =
+        a?.let { runCatching { LocalDate.parse(it).daysUntil(LocalDate.parse(b)) }.getOrNull() } ?: Int.MAX_VALUE
 
     /** "Not skiing today" from the reminder. */
     fun quietToday(memory: PresenceMemory, localDay: String) = memory.copy(quietDay = localDay, nudgedDay = localDay)

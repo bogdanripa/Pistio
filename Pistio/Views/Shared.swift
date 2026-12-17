@@ -7,6 +7,123 @@ extension Color {
     static let brandBlue = Color(red: 0 / 255, green: 69 / 255, blue: 251 / 255)
     static let brandTeal = Color(red: 0 / 255, green: 216 / 255, blue: 204 / 255)
     static let brandNavy = Color(red: 5 / 255, green: 24 / 255, blue: 64 / 255)
+    /// Night sky behind hero headers and the Start panel.
+    static let brandNight = Color(red: 2 / 255, green: 11 / 255, blue: 34 / 255)
+    static let brandPowder = Color(red: 243 / 255, green: 246 / 255, blue: 251 / 255)
+    /// Warnings and Finish (instead of a stock red).
+    static let brandSignal = Color(red: 1, green: 77 / 255, blue: 46 / 255)
+    static let brandIce = Color(red: 217 / 255, green: 249 / 255, blue: 246 / 255)
+}
+
+/// Pistio's look: night-to-blue hero gradients, poster type (Anton) over a clean sans (Manrope).
+enum Brand {
+    static let hero = LinearGradient(colors: [.brandNight, .brandNavy, Color(red: 10 / 255, green: 47 / 255, blue: 158 / 255)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let glow = LinearGradient(colors: [.brandBlue, Color(red: 0, green: 145 / 255, blue: 1), .brandTeal],
+                                     startPoint: .leading, endPoint: .trailing)
+}
+
+extension Font {
+    /// Anton: condensed poster type for titles and big numbers.
+    static func display(_ size: CGFloat) -> Font { .custom("Anton-Regular", size: size, relativeTo: .largeTitle) }
+    /// Manrope for everything else.
+    static func body(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font {
+        let name: String
+        switch weight {
+        case .heavy, .black: name = "Manrope-ExtraBold"
+        case .bold: name = "Manrope-Bold"
+        case .semibold: name = "Manrope-SemiBold"
+        default: name = "Manrope-Medium"
+        }
+        return .custom(name, size: size, relativeTo: .body)
+    }
+}
+
+/// Stylised ridge line for hero headers (not any real mountain).
+struct Ridge: Shape {
+    var mirrored = false
+    var top: CGFloat = 0.12, scale: CGFloat = 0.9
+    private static let points: [(CGFloat, CGFloat)] = [(0, 0.78), (0.08, 0.62), (0.16, 0.70), (0.27, 0.44), (0.34, 0.55), (0.43, 0.30),
+        (0.52, 0.48), (0.60, 0.40), (0.70, 0.58), (0.78, 0.36), (0.87, 0.52), (0.94, 0.46), (1, 0.60)]
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: r.minX, y: r.maxY))
+            for (x, y) in Self.points {
+                p.addLine(to: CGPoint(x: r.minX + (mirrored ? 1 - x : x) * r.width, y: r.minY + (y * scale + top) * r.height))
+            }
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+            p.closeSubpath()
+        }
+    }
+}
+
+/// Night-sky header with mountains and a poster-style title (Friends, Logbook, More).
+struct HeroHeader<Trailing: View, Content: View>: View {
+    var eyebrow: String?
+    var title: String
+    @ViewBuilder var trailing: Trailing
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let eyebrow { Text(eyebrow.uppercased()).font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal) }
+                    Text(title.uppercased()).font(.display(40)).foregroundStyle(.white)
+                }
+                Spacer()
+                trailing
+            }
+            content
+        }
+        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            ZStack {
+                Brand.hero
+                Ridge().fill(.white.opacity(0.05))
+                Ridge(mirrored: true, top: 0.5, scale: 0.5)
+                    .fill(LinearGradient(colors: [Color.brandTeal.opacity(0.18), .clear], startPoint: .top, endPoint: .bottom))
+            }
+            .ignoresSafeArea(edges: .top)
+        }
+    }
+}
+
+extension HeroHeader where Trailing == EmptyView {
+    init(eyebrow: String?, title: String, @ViewBuilder content: () -> Content) {
+        self.init(eyebrow: eyebrow, title: title, trailing: { EmptyView() }, content: content)
+    }
+}
+
+extension HeroHeader where Trailing == EmptyView, Content == EmptyView {
+    init(eyebrow: String?, title: String) {
+        self.init(eyebrow: eyebrow, title: title, trailing: { EmptyView() }, content: { EmptyView() })
+    }
+}
+
+/// A big poster number with a small label underneath.
+struct BigStat: View {
+    var value: String
+    var label: String
+    var color: Color = .brandNavy
+    var labelColor: Color = .secondary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).font(.display(28)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label.uppercased()).font(.body(11, .bold)).tracking(0.8).foregroundStyle(labelColor)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Uppercase blue section title.
+struct SectionLabel: View {
+    var text: String
+    var body: some View {
+        Text(text.uppercased()).font(.body(13, .bold)).tracking(1.2).foregroundStyle(Color.brandBlue)
+    }
 }
 
 enum Format {

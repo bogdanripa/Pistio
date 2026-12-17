@@ -1,6 +1,19 @@
 package app.pistio.android.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import app.pistio.android.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,19 +54,118 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
-/** Pistio brand colours (docs/brand). */
+/** Pistio brand colours (docs/brand), plus the few accents the design system adds. */
 object Brand {
     val Blue = Color(0xFF0045FB)
     val Teal = Color(0xFF00D8CC)
     val Navy = Color(0xFF051840)
+    /** Night-sky navy for hero surfaces. */
+    val Night = Color(0xFF020B22)
+    /** Packed-snow background. */
+    val Powder = Color(0xFFF3F6FB)
+    /** Live / recording / "stop" — warm against the cold palette. */
+    val Signal = Color(0xFFFF4D2E)
+    val Ice = Color(0xFFD9F9F6)
+
+    /** Hero gradient: night → navy → brand blue. */
+    val hero = Brush.linearGradient(listOf(Night, Navy, Color(0xFF0A2F9E)), start = Offset(0f, 0f), end = Offset(900f, 1400f))
+    val glow = Brush.linearGradient(listOf(Blue, Color(0xFF0091FF), Teal))
+}
+
+/**
+ * Type: Anton (tall, condensed, poster-like — snowboard graphics and lift-ticket energy) for headlines and
+ * big numbers; Manrope (friendly geometric sans) for everything you read. Both SIL Open Font License,
+ * see docs/fonts.
+ */
+object PistioType {
+    val Display = FontFamily(Font(R.font.anton))
+    val Body = FontFamily(
+        Font(R.font.manrope_medium, FontWeight.Normal),
+        Font(R.font.manrope_medium, FontWeight.Medium),
+        Font(R.font.manrope_semibold, FontWeight.SemiBold),
+        Font(R.font.manrope_bold, FontWeight.Bold),
+        Font(R.font.manrope_extrabold, FontWeight.ExtraBold),
+        Font(R.font.manrope_extrabold, FontWeight.Black),
+    )
+
+    val typography: Typography = Typography().let { t ->
+        fun TextStyle.body() = copy(fontFamily = Body)
+        fun TextStyle.display(size: Int, line: Int) = copy(fontFamily = Display, fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.5.sp, fontWeight = FontWeight.Normal)
+        Typography(
+            displayLarge = t.displayLarge.display(64, 64), displayMedium = t.displayMedium.display(48, 50), displaySmall = t.displaySmall.display(38, 42),
+            headlineLarge = t.headlineLarge.display(34, 38), headlineMedium = t.headlineMedium.display(28, 32), headlineSmall = t.headlineSmall.display(24, 28),
+            titleLarge = t.titleLarge.body().copy(fontWeight = FontWeight.ExtraBold, fontSize = 22.sp),
+            titleMedium = t.titleMedium.body().copy(fontWeight = FontWeight.Bold),
+            titleSmall = t.titleSmall.body().copy(fontWeight = FontWeight.Bold),
+            bodyLarge = t.bodyLarge.body(), bodyMedium = t.bodyMedium.body(), bodySmall = t.bodySmall.body(),
+            labelLarge = t.labelLarge.body().copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 0.3.sp),
+            labelMedium = t.labelMedium.body().copy(fontWeight = FontWeight.Bold),
+            labelSmall = t.labelSmall.body().copy(fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
+        )
+    }
 }
 
 @Composable
 fun PistioTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = lightColorScheme(primary = Brand.Blue, secondary = Brand.Navy, tertiary = Brand.Teal),
+        colorScheme = lightColorScheme(
+            primary = Brand.Blue, onPrimary = Color.White,
+            secondary = Brand.Navy, tertiary = Brand.Teal,
+            background = Brand.Powder, surface = Color.White, surfaceVariant = Color(0xFFE8EDF5),
+            surfaceContainer = Color.White, surfaceContainerLow = Brand.Powder, surfaceContainerHigh = Color(0xFFEDF1F8), surfaceContainerHighest = Color.White,
+            secondaryContainer = Brand.Ice, onSecondaryContainer = Brand.Navy,
+            primaryContainer = Color(0xFFDCE6FF), onPrimaryContainer = Brand.Navy,
+            onSurface = Brand.Navy, onBackground = Brand.Navy, onSurfaceVariant = Color(0xFF4A5874),
+            outline = Color(0xFFC3CCDC), error = Brand.Signal,
+        ),
+        typography = PistioType.typography,
+        shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(26.dp)),
         content = content,
     )
+}
+
+/** Stylised ridge line for hero headers (not any real mountain). */
+private val ridge = listOf(0f to .78f, .08f to .62f, .16f to .70f, .27f to .44f, .34f to .55f, .43f to .30f, .52f to .48f,
+    .60f to .40f, .70f to .58f, .78f to .36f, .87f to .52f, .94f to .46f, 1f to .60f)
+
+/** Night-sky header with mountains, poster-style title. Used at the top of Friends, Logbook and More. */
+@Composable
+fun HeroHeader(eyebrow: String?, title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {},
+               content: @Composable ColumnScope.() -> Unit = {}) {
+    Box(modifier.fillMaxWidth().background(Brand.hero)) {
+        Canvas(Modifier.matchParentSize()) {
+            val far = Path().apply {
+                moveTo(0f, size.height); ridge.forEach { (x, y) -> lineTo(x * size.width, (y * 0.9f + 0.12f) * size.height) }
+                lineTo(size.width, size.height); close()
+            }
+            drawPath(far, Color.White.copy(alpha = 0.05f))
+            val near = Path().apply {
+                moveTo(0f, size.height); ridge.forEach { (x, y) -> lineTo((1 - x) * size.width, (y * 0.5f + 0.5f) * size.height) }
+                lineTo(0f, size.height); close()
+            }
+            drawPath(near, Brush.verticalGradient(listOf(Brand.Teal.copy(alpha = 0.18f), Color.Transparent)))
+        }
+        Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    eyebrow?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp) }
+                    Text(title.uppercase(), style = MaterialTheme.typography.headlineLarge, color = Color.White)
+                }
+                trailing()
+            }
+            content()
+        }
+    }
+}
+
+/** A big poster number with a small label underneath. */
+@Composable
+fun BigStat(value: String, label: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified, labelColor: Color = Color.Unspecified) {
+    Column(modifier) {
+        Text(value, style = MaterialTheme.typography.headlineMedium, color = color, maxLines = 1)
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall,
+            color = if (labelColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else labelColor)
+    }
 }
 
 object Format {
@@ -122,12 +234,7 @@ fun WayRow(way: MapWay, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun StatTile(title: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
+fun StatTile(title: String, value: String, modifier: Modifier = Modifier) = BigStat(value, title, modifier)
 
 @Composable
 fun StatsGrid(stats: SkiDayStats) {
@@ -166,6 +273,6 @@ fun RouteSteps(route: Route) {
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(top = 16.dp, bottom = 6.dp))
+    Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Brand.Blue, letterSpacing = 1.2.sp,
+        modifier = modifier.padding(top = 18.dp, bottom = 6.dp))
 }

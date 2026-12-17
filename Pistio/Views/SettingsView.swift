@@ -20,7 +20,7 @@ struct SettingsView: View {
                         !model.resorts.downloaded.contains(p)
                     }) { r in
                         Button {
-                            Task { await model.resorts.select(r) }
+                            Task { await model.selectResort(r) }
                         } label: {
                             HStack {
                                 Text(r.name)

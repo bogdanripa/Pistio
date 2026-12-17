@@ -40,7 +40,9 @@ class PresenceTest {
 
     @Test
     fun remindsOnceWhenLeavingTheHotelInTheMorning() {
-        var mem = policy.decide(at(hotel, 3), PresenceMemory(), false, 3, day).memory
+        // Day 2 of a trip (welcomed yesterday).
+        val trip = PresenceMemory(welcomedResort = campiglio.id, welcomedDay = "2026-12-17")
+        var mem = policy.decide(at(hotel, 3), trip, false, 3, day).memory
         assertEquals(hotel, mem.overnight)
         // Still at the hotel at breakfast: nothing.
         val breakfast = policy.decide(at(hotel, 8), mem, false, 8, day)
@@ -50,6 +52,7 @@ class PresenceTest {
         val up = policy.decide(at(gondolaTop, 9, alt = 2100.0), mem, false, 9, day)
         assertEquals(NudgeKind.START, up.nudge?.kind)
         assertTrue(up.nudge!!.title.contains("Madonna di Campiglio"))
+        assertTrue(up.nudge!!.title.startsWith("Skiing at"))
         // Once a day.
         assertNull(policy.decide(at(hotel, 10, speed = 5.0), up.memory, false, 10, day).nudge)
     }
@@ -60,11 +63,28 @@ class PresenceTest {
         assertNotNull(policy.decide(at(hotel, 8), mem, false, 8, day).nudge)
         val quiet = policy.quietToday(mem, day)
         assertNull(policy.decide(at(hotel, 8, speed = 4.0), quiet, false, 8, day).nudge)
-        // Too late to start, or reminders off.
-        assertNull(policy.decide(at(hotel, 16), mem, false, 16, day).nudge)
+        // Too late to start: still welcomed, without a Start button. Reminders off: nothing.
+        assertEquals(NudgeKind.WELCOME, policy.decide(at(hotel, 16), mem, false, 16, day).nudge?.kind)
         assertNull(policy.decide(at(hotel, 8), mem, false, 8, day, remindersOn = false).nudge)
         // Already recording.
         assertNull(policy.decide(at(hotel, 8), mem, true, 8, day).nudge)
+    }
+
+    @Test
+    fun welcomesOncePerTrip() {
+        val drive = policy.decide(at(trento, 18), PresenceMemory(), false, 18, "2026-12-17").memory
+        // Arriving the evening before: "Welcome to Madonna di Campiglio", no Start button.
+        val evening = policy.decide(at(hotel, 19), drive, false, 19, "2026-12-17")
+        assertEquals(NudgeKind.WELCOME, evening.nudge?.kind)
+        assertEquals("Welcome to Madonna di Campiglio", evening.nudge?.title)
+        // Next morning on the gondola: the ordinary start reminder, not another welcome.
+        val morning = policy.decide(at(gondolaTop, 9, speed = 5.0), evening.memory, false, 9, "2026-12-18")
+        assertEquals(NudgeKind.START, morning.nudge?.kind)
+        assertTrue(morning.nudge!!.title.startsWith("Skiing at"))
+        // A month later it's a new trip: welcome again, in Romanian, with Start this time.
+        val back = policy.decide(at(hotel, 9), morning.memory.copy(last = PresenceSample(0.0, trento)), false, 9, "2027-01-20", Speech.RO)
+        assertEquals(NudgeKind.START, back.nudge?.kind)
+        assertEquals("Bun venit la Madonna di Campiglio", back.nudge?.title)
     }
 
     @Test

@@ -24,6 +24,11 @@ final class AppModel {
 
     let account = AccountStore()
     let social = SocialStore()
+    let problems = ProblemStore()
+    /// Where you ski is picked from where you are.
+    @ObservationIgnored private(set) var autoResort: AutoResort!
+    /// "George is nearby".
+    @ObservationIgnored private(set) var nearby: NearbyAnnouncer!
     /// Ski-day reminders ("Skiing at Campiglio? Start recording"); set up in init (needs `self`).
     @ObservationIgnored private(set) var presence: PresenceMonitor!
     /// The recording on the Lock Screen and in the Dynamic Island.
@@ -44,11 +49,13 @@ final class AppModel {
 
     private init() {
         importer = ImportCoordinator(logbook: logbook)
+        autoResort = AutoResort(resorts: resorts)
         navigator = Navigator(model: self)
         regroup = RegroupController(model: self)
         watch = WatchBridge(model: self)
         presence = PresenceMonitor(model: self)
         liveActivity = LiveActivityController(model: self)
+        nearby = NearbyAnnouncer { [weak self] text in self?.navigator.announce(text, important: true) }
         recorder.onStart = { [weak self] in self?.liveActivity.start() }
         recorder.onStop = { [weak self] in self?.liveActivity.end() }
         recorder.onLocation = { [weak self] point in self?.handle(point) }
@@ -71,6 +78,7 @@ final class AppModel {
         logbook.load()
         contributions.load()
         social.load()
+        problems.load()
         presence.refresh()
         await account.restore()
         openPendingInvite()
@@ -150,11 +158,35 @@ final class AppModel {
         friends.refresh(around: m)
     }
 
+    /// Friends I'm on a trip with; empty when there's no trip (then everyone counts).
+    var crewIds: Set<String> {
+        Crew.shared.memberIds(graph: social.graph, now: Date().epoch)
+    }
+
+    /// Picks a ski area by hand (pauses the automatic choice for a while).
+    func selectResort(_ info: ResortInfo) async {
+        autoResort.pickedByHand()
+        await resorts.select(info)
+    }
+
     private func handle(_ point: TrackPoint) {
+        autoResort.onLocation(point.coordinate)
+        checkNearby(point.coordinate)
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }
         navigator.update(point)
         watch.push()
         liveActivity.refresh()
+    }
+
+    /// Only real friends in the crew (or everyone without a crew), only while I'm out skiing.
+    private func checkNearby(_ me: Coordinate) {
+        let crew = crewIds
+        let known = Set(social.graph.friends.map(\.id))
+        let sightings = friends.friends
+            .filter { !$0.sharingPaused && known.contains($0.id) && (crew.isEmpty || crew.contains($0.id)) }
+            .map { Sighting(id: $0.id, name: $0.name, position: $0.position, updatedAt: $0.updatedAt.epoch, place: $0.currentWay) }
+        let active = recorder.isRecording || (map?.boundingBox?.contains(c: me) ?? false)
+        nearby.check(me: me, friends: sightings, active: active, speech: speech)
     }
 }
 

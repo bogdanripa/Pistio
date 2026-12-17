@@ -23,6 +23,8 @@ final class PresenceMonitor: NSObject {
 
     static let startCategory = "pistio.start"
     static let finishCategory = "pistio.finish"
+    /// "Welcome to Madonna di Campiglio": arriving for a trip, too late in the day to start.
+    static let welcomeCategory = "pistio.welcome"
 
     init(model: AppModel) {
         self.model = model
@@ -32,6 +34,7 @@ final class PresenceMonitor: NSObject {
         center.delegate = self
         let sp = model.speech
         center.setNotificationCategories([
+            UNNotificationCategory(identifier: Self.welcomeCategory, actions: [], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.startCategory, actions: [
                 UNNotificationAction(identifier: "start", title: sp.t(en: "Start", ro: "Pornește"), options: [.foreground]),
                 UNNotificationAction(identifier: "notToday", title: sp.t(en: "Not today", ro: "Nu azi")),
@@ -102,7 +105,11 @@ final class PresenceMonitor: NSObject {
                                      localHour: Int32(cal.component(.hour, from: location.timestamp)), localDay: day,
                                      speech: model.speech, remindersOn: model.settings.skiDayReminders)
         memory = decision.memory
-        if let n = decision.nudge { notify(n) }
+        if let n = decision.nudge {
+            notify(n)
+            // Arriving: get the piste map ready before the app is even opened.
+            if n.kind != .finish, let r = decision.resort { model.autoResort.open(r) }
+        }
         // Re-pick the 20 nearest ski areas after a long move.
         if let before, before.distanceTo(other: sample.coordinate) > 50_000 { armRegions(near: sample.coordinate) }
     }
@@ -112,7 +119,11 @@ final class PresenceMonitor: NSObject {
         content.title = n.title
         content.body = n.text
         content.sound = .default
-        content.categoryIdentifier = n.kind == .finish ? Self.finishCategory : Self.startCategory
+        switch n.kind {
+        case .finish: content.categoryIdentifier = Self.finishCategory
+        case .welcome: content.categoryIdentifier = Self.welcomeCategory
+        default: content.categoryIdentifier = Self.startCategory
+        }
         center.add(UNNotificationRequest(identifier: "pistio.presence", content: content, trigger: nil))
     }
 

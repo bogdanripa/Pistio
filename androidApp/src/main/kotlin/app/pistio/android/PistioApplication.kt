@@ -9,6 +9,11 @@ import app.pistio.android.data.LiveLocationService
 import app.pistio.android.data.LocationTracker
 import app.pistio.android.data.LogbookRepository
 import app.pistio.android.data.PresenceManager
+import app.pistio.core.social.Sighting
+import app.pistio.core.social.Crew
+import app.pistio.android.data.NearbyAnnouncer
+import app.pistio.android.data.ProblemRepository
+import app.pistio.android.data.AutoResort
 import app.pistio.android.data.ResortRepository
 import app.pistio.android.data.Settings
 import app.pistio.android.data.SocialRepository
@@ -67,6 +72,8 @@ class AppContainer(app: Application) {
     val friends: LiveLocationService = DemoFriendsService()
     val account = AccountRepository(app)
     val presence = PresenceManager(app)
+    val autoResort = AutoResort(resorts, scope)
+    val problems = ProblemRepository(app.filesDir, scope)
 
     /** Resort map with verified community corrections applied, plus its router. */
     val mapState: StateFlow<Pair<ResortMap, Router>?> =
@@ -91,6 +98,10 @@ class AppContainer(app: Application) {
     fun speech(): Speech = PistioCore.speech(settings.current.languageTag(), social.aliases.value, userId, social.activeGroupIds())
 
     val voiceOutput = VoiceOutput(app)
+    val nearby = NearbyAnnouncer(app) { voiceOutput.speak(it) }
+
+    /** Friends I'm on a trip with; empty when there's no trip (then everyone counts). */
+    fun crewIds(): Set<String> = Crew.memberIds(social.graph.value, Time.now())
     private val voiceInput = VoiceInput(app)
     val navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
     val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator, ::speech)
@@ -117,6 +128,22 @@ class AppContainer(app: Application) {
             val group = social.graph.value.activeGroups(Time.now()).maxByOrNull { it.createdAt }
             val scope = if (cmd.aliasScope == AliasScope.GROUP && group == null) AliasScope.PERSONAL else cmd.aliasScope
             teach(cmd.aliasPhrase.orEmpty(), cmd.way, scope, group?.id)
+        }
+        // Where you ski is where you are.
+        scope.launch {
+            tracker.state.collect { s -> s.lastPoint?.let { autoResort.onLocation(it.coordinate) } }
+        }
+        // "George is nearby" whenever friends' positions or mine change.
+        scope.launch {
+            combine(friends.friends, tracker.state) { f, s -> f to s }.collect { (f, s) ->
+                val me = s.lastPoint?.coordinate
+                val box = mapState.value?.first?.boundingBox
+                val active = s.isRecording || (me != null && box != null && box.contains(me))
+                val known = social.graph.value.friends.map { it.id }.toSet()
+                val sightings = f.filter { it.id in known && !it.sharingPaused }
+                    .map { Sighting(it.id, it.name, it.position, it.updatedAt, it.currentWay) }
+                nearby.check(me, sightings, active, speech())
+            }
         }
         tracker.onDayFinished = { day -> logbook.add(listOf(day)); presence.cancelNotification() }
         navigator.attachHeadset(HeadsetButton(app) { navigator.promptAndListen() })

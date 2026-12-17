@@ -6,12 +6,15 @@ struct MoreView: View {
     @Environment(AppModel.self) private var model
     @State private var showContribute = false
     @State private var showSettings = false
+    @State private var showProblem = false
 
     var body: some View {
         @Bindable var settings = model.settings
         let sp = model.speech
         NavigationStack {
             List {
+                Section { HeroHeader(eyebrow: "Pistio", title: sp.t(en: "Settings & community", ro: "Setări și comunitate")) }
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 Section {
                     Toggle(sp.t(en: "Remind me to start and finish recording", ro: "Amintește-mi să pornesc și să opresc înregistrarea"),
                            isOn: $settings.skiDayReminders)
@@ -33,14 +36,18 @@ struct MoreView: View {
                     Button { showContribute = true } label: {
                         Label(sp.t(en: "Improve the map", ro: "Îmbunătățește harta"), systemImage: "map")
                     }
+                    Button { showProblem = true } label: {
+                        Label(sp.t(en: "Report a problem", ro: "Raportează o problemă"), systemImage: "flag")
+                    }
                     Button { showSettings = true } label: {
                         Label(sp.t(en: "Settings", ro: "Setări"), systemImage: "gearshape")
                     }
                 }
             }
-            .navigationTitle(sp.t(en: "More", ro: "Mai mult"))
+            .toolbar(.hidden, for: .navigationBar)
         }
         .sheet(isPresented: $showContribute) { ContributeView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showProblem) { ReportProblemSheet() }
     }
 }

@@ -48,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,40 +85,44 @@ fun LogbookScreen(vm: AppViewModel) {
         return
     }
 
+    val life = remember(days) { Logbook.lifetime(days) }
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Logbook") }, actions = {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text("Import tracks") }, { menu = false; showImport = true })
-                DropdownMenuItem({ Text("Export all as GPX") }, { menu = false; exportFolder.launch(null) })
-                DropdownMenuItem({ Text("Recalculate statistics") }, { menu = false; scope.launch { vm.logbook.recomputeAll() } })
+        HeroHeader("${days.size} days on snow", "Logbook", trailing = {
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More", tint = Color.White) }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Import tracks") }, { menu = false; showImport = true })
+                    DropdownMenuItem({ Text("Export all as GPX") }, { menu = false; exportFolder.launch(null) })
+                    DropdownMenuItem({ Text("Recalculate statistics") }, { menu = false; scope.launch { vm.logbook.recomputeAll() } })
+                }
             }
-        })
+        }) {
+            if (days.isNotEmpty()) Row(Modifier.padding(top = 14.dp)) {
+                val label = Color.White.copy(alpha = 0.6f)
+                BigStat(Format.distance(life.verticalDescent), "Vertical", Modifier.weight(1f), Color.White, label)
+                BigStat("${life.runs}", "Runs", Modifier.weight(0.7f), Color.White, label)
+                BigStat(Format.speed(life.topSpeed), "Top speed", Modifier.weight(1f), Brand.Teal, label)
+            }
+        }
         message?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary) }
         if (days.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("No ski days yet", style = MaterialTheme.typography.titleLarge)
-                    Text("Record a day on the Today tab, or bring your whole history from Ski Tracks or any GPX app.")
+                    Text("NO SKI DAYS YET", style = MaterialTheme.typography.headlineSmall, color = Brand.Navy)
+                    Text("Press Start on the Ski tab, or bring your whole history from Ski Tracks or any GPX app.")
                     Button(onClick = { showImport = true }) { Text("Import past tracks") }
                 }
             }
         } else {
             val seasons = remember(days) { Logbook.seasons(days) }
-            LazyColumn(Modifier.padding(horizontal = 16.dp)) {
-                item {
-                    SectionTitle("Lifetime · ${days.size} days")
-                    StatsGrid(Logbook.lifetime(days))
-                }
+            LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 seasons.forEach { season ->
                     item(key = season.label) {
-                        SectionTitle("${season.label} · ${season.days.size} days · ${Format.distance(season.totals.verticalDescent)} vertical")
+                        SectionTitle("${season.label} · ${season.days.size} ${if (season.days.size == 1) "day" else "days"} · ${Format.distance(season.totals.verticalDescent)} vertical")
                     }
-                    items(season.days, key = { it.id }) { d ->
-                        DayRow(d, Modifier.clickable { openDay = d })
-                        HorizontalDivider()
-                    }
+                    items(season.days, key = { it.id }) { d -> DayRow(d, Modifier.clickable { openDay = d }) }
                 }
+                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
@@ -126,15 +131,28 @@ fun LogbookScreen(vm: AppViewModel) {
 
 @Composable
 private fun DayRow(d: DaySummary, modifier: Modifier) {
-    Column(modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(Format.day(d.start), style = MaterialTheme.typography.titleSmall)
-            d.name?.let { Text("  $it", color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
-            Spacer(Modifier.weight(1f))
-            if (d.source != TrackSource.RECORDED) Text(d.source.name, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+    val date = java.time.Instant.ofEpochMilli((d.start * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    androidx.compose.material3.Card(modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.White)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            // A ticket-stub date: big day number, month underneath.
+            Column(Modifier.width(54.dp).background(Brand.hero, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${date.dayOfMonth}", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                Text(date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()).uppercase(),
+                    style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(d.name ?: Format.day(d.start), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${d.stats.runs} runs · ${Format.distance(d.stats.verticalDescent)} vertical",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (d.source != TrackSource.RECORDED) Text(d.source.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = Brand.Blue)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(Format.speed(d.stats.topSpeed).substringBefore(' '), style = MaterialTheme.typography.headlineSmall, color = Brand.Blue)
+                Text("KM/H TOP", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Text("${d.stats.runs} runs · ${Format.distance(d.stats.verticalDescent)} vertical · top ${Format.speed(d.stats.topSpeed)}",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray)
     }
 }
 

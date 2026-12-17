@@ -64,7 +64,7 @@ struct SkiView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.brandNavy)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(model.map?.name ?? model.speech.t(en: "Choose a ski area", ro: "Alege o zonă de schi"))
-                        .font(.headline).foregroundStyle(Color.brandNavy).lineLimit(1)
+                        .font(.body(17, .bold)).foregroundStyle(Color.brandNavy).lineLimit(1)
                     if model.map != nil {
                         Text(model.speech.t(en: "Slopes, lifts, huts", ro: "Pârtii, instalații, cabane")).font(.caption).foregroundStyle(.secondary)
                     }
@@ -93,6 +93,7 @@ struct SkiView: View {
                 .buttonStyle(.bordered)
                 .background(.regularMaterial, in: Capsule())
             }
+            NearbyBanner()
         }
         .padding(.horizontal)
     }
@@ -160,7 +161,8 @@ struct SkiView: View {
                     }
                 }
             } else {
-                ForEach(model.friends.friends) { f in
+                // On a trip, the map shows the crew, not all 100 Pistio friends.
+                ForEach(model.friends.friends.filter { model.crewIds.isEmpty || model.crewIds.contains($0.id) }) { f in
                     Annotation(f.name, coordinate: f.position.cl) {
                         Image(systemName: f.activity.symbol)
                             .padding(6)
@@ -187,45 +189,62 @@ struct SkiView: View {
     }
 }
 
-/// The one big button. Asks for location the first time.
+/// The one big button, on a night-sky card. Arriving at a ski area it greets you by name
+/// ("Welcome to Madonna di Campiglio"). Asks for location the first time.
 struct StartPanel: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let sp = model.speech
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(sp.t(en: "Ready to ski?", ro: "Gata de schi?")).font(.title2.bold()).foregroundStyle(Color.brandNavy)
-                Text(model.map.map { m in sp.t(en: "Record your day at \(m.name): runs, lifts, speed, and where your friends are.",
-                                             ro: "Înregistrează ziua la \(m.name): coborâri, instalații, viteză și unde sunt prietenii.") }
-                     ?? sp.t(en: "Records your runs, lifts and speed.", ro: "Înregistrează coborârile, instalațiile și viteza."))
-                    .font(.subheadline).foregroundStyle(.secondary)
+        let welcome = model.autoResort.welcome
+        let name = welcome ?? model.map?.name
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text((welcome != nil ? sp.t(en: "Welcome to", ro: "Bun venit la") : name != nil ? sp.t(en: "Today at", ro: "Azi la")
+                      : sp.t(en: "Ready to ride?", ro: "Gata de pârtie?")).uppercased())
+                    .font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
+                Text((name ?? sp.t(en: "Let's go", ro: "Hai pe pârtie")).uppercased())
+                    .font(.display(32)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
+                Text(sp.t(en: "Runs, lifts, speed, and where your crew is.", ro: "Coborâri, instalații, viteză și unde e gașca."))
+                    .font(.body(15)).foregroundStyle(.white.opacity(0.72))
                 if model.settings.skiDayReminders {
                     Label(sp.t(en: "We'll remind you if you forget", ro: "Îți amintim dacă uiți"), systemImage: "bell.fill")
-                        .font(.caption.weight(.medium)).foregroundStyle(.teal)
+                        .font(.body(13, .bold)).foregroundStyle(Color.brandTeal)
                 }
                 if model.recorder.authorization == .denied {
                     Text(sp.t(en: "Location is off. Allow it in Settings to record.", ro: "Locația e oprită. Permite-o din Setări ca să înregistrezi."))
-                        .font(.caption).foregroundStyle(.red)
+                        .font(.body(12)).foregroundStyle(Color.brandSignal)
                 }
             }
             Spacer(minLength: 0)
-            Button { model.recorder.startRecording() } label: {
-                Text("START").font(.title3.weight(.black)).tracking(1)
+            // A glowing ring around a gradient disc: the one thing to press.
+            Button {
+                model.autoResort.welcome = nil
+                model.recorder.startRecording()
+            } label: {
+                Text("START").font(.display(26)).tracking(1.5).foregroundStyle(.white)
                     .frame(width: 96, height: 96)
-                    .background(Circle().fill(Color.brandBlue))
-                    .foregroundStyle(.white)
-                    .shadow(radius: 6, y: 3)
+                    .background(Circle().fill(Brand.glow))
+                    .padding(8)
+                    .background(Circle().fill(Color.brandTeal.opacity(0.16)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(sp.t(en: "Start recording", ro: "Pornește înregistrarea"))
         }
-        .padding(20)
-        .background(.regularMaterial, in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28))
+        .nightPanel()
     }
 }
 
-/// Live day: what I'm doing, how long, the numbers, and a deliberate Finish.
+extension View {
+    /// Night-sky bottom panel shared by Start and the live day.
+    func nightPanel() -> some View {
+        padding(.horizontal, 22).padding(.vertical, 18)
+            .background(Brand.hero, in: UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30))
+            .shadow(color: .black.opacity(0.25), radius: 12, y: -2)
+    }
+}
+
+/// Live day: what I'm doing, a big clock, poster numbers, and a deliberate Finish.
 struct RecordingPanel: View {
     @Environment(AppModel.self) private var model
     @State private var confirm = false
@@ -233,38 +252,67 @@ struct RecordingPanel: View {
     var body: some View {
         let recorder = model.recorder
         let sp = model.speech
-        VStack(alignment: .leading, spacing: 10) {
+        let label = Color.white.opacity(0.6)
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Circle().fill(.red).frame(width: 10, height: 10)
-                VStack(alignment: .leading, spacing: 0) {
-                    Label(recorder.currentActivity.label, systemImage: recorder.currentActivity.symbol)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(recorder.currentActivity.color)
-                    if let p = recorder.lastPoint, let way = model.map?.nearestWay(to: p.coordinate, maxDistance: 50) {
-                        Text(sp.shortName(way: way)).font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Circle().fill(Color.brandSignal).frame(width: 9, height: 9)
+                        Text(recorder.currentActivity.label.uppercased()).font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                     }
+                    Text(recorder.lastPoint.flatMap { p in model.map?.nearestWay(to: p.coordinate, maxDistance: 50) }.map { sp.shortName(way: $0) }
+                         ?? sp.t(en: "Recording", ro: "Se înregistrează"))
+                        .font(.body(17, .bold)).foregroundStyle(.white).lineLimit(1)
                 }
                 Spacer()
                 if let start = recorder.points.first?.time {
-                    Text(Date(timeIntervalSince1970: start), style: .timer)
-                        .font(.title.bold().monospacedDigit()).foregroundStyle(Color.brandNavy)
+                    Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(40).monospacedDigit()).foregroundStyle(.white)
                 }
             }
             HStack {
-                StatTile(title: sp.t(en: "Downhill", ro: "Coborâre"), value: Format.distance(recorder.liveStats.downhillDistance))
-                StatTile(title: sp.t(en: "Runs", ro: "Coborâri"), value: "\(recorder.liveStats.runs)")
-                StatTile(title: sp.t(en: "Top", ro: "Maxim"), value: Format.speed(recorder.liveStats.topSpeed))
-                StatTile(title: sp.t(en: "Vertical", ro: "Diferență"), value: Format.distance(recorder.liveStats.verticalDescent))
+                BigStat(value: Format.distance(recorder.liveStats.downhillDistance), label: sp.t(en: "Downhill", ro: "Coborâre"), color: .white, labelColor: label)
+                BigStat(value: "\(recorder.liveStats.runs)", label: sp.t(en: "Runs", ro: "Coborâri"), color: .white, labelColor: label)
+                BigStat(value: Format.speed(recorder.liveStats.topSpeed), label: sp.t(en: "Top", ro: "Maxim"), color: .brandTeal, labelColor: label)
+                BigStat(value: Format.distance(recorder.liveStats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"), color: .white, labelColor: label)
             }
-            Button(role: .destructive) { confirm = true } label: {
-                Text(sp.t(en: "Finish ski day", ro: "Încheie ziua de schi")).frame(maxWidth: .infinity)
+            Button { confirm = true } label: {
+                Text(sp.t(en: "Finish ski day", ro: "Încheie ziua de schi")).font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
+                    .overlay(Capsule().stroke(Color.brandSignal, lineWidth: 1))
+                    .foregroundStyle(Color.brandSignal)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.plain)
         }
-        .padding(20)
-        .background(.regularMaterial, in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28))
+        .nightPanel()
         .confirmationDialog(sp.t(en: "Finish your ski day?", ro: "Închei ziua de schi?"), isPresented: $confirm, titleVisibility: .visible) {
             Button(sp.t(en: "Finish and save", ro: "Închei și salvezi")) { recorder.stopRecording() }
             Button(sp.t(en: "Keep recording", ro: "Continui"), role: .cancel) {}
+        }
+    }
+}
+
+/// "George is nearby": a crew friend just came within a few hundred metres after a while away.
+struct NearbyBanner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let a = model.nearby.last {
+            HStack(spacing: 12) {
+                Text(String(a.name.prefix(1)).uppercased()).font(.display(18)).foregroundStyle(Color.brandBlue)
+                    .frame(width: 38, height: 38).background(Circle().fill(.white))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(a.title).font(.body(16, .heavy)).foregroundStyle(.white)
+                    Text(a.text).font(.body(13)).foregroundStyle(.white.opacity(0.9)).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(Brand.glow, in: RoundedRectangle(cornerRadius: 22))
+            .shadow(radius: 6, y: 3)
+            .onTapGesture { model.nearby.last = nil }
+            .task(id: a.title) {
+                try? await Task.sleep(for: .seconds(20))
+                model.nearby.last = nil
+            }
         }
     }
 }
@@ -278,14 +326,16 @@ struct ResortPickerPrompt: View {
                 ProgressView("Downloading slopes and lifts…")
             } else {
                 Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
-                Text("The Waze for skiing.").font(.subheadline).foregroundStyle(Color.brandNavy)
-                Text("Choose a ski area").font(.headline).padding(.top, 4)
+                Text(model.speech.t(en: "Pistio picks the ski area from where you are.", ro: "Pistio alege zona de schi după locul în care ești."))
+                    .font(.body(16, .bold)).foregroundStyle(Color.brandNavy).multilineTextAlignment(.center)
+                Text(model.speech.t(en: "Not at the slopes yet? Have a look at one:", ro: "Încă nu ești pe pârtie? Aruncă o privire:"))
+                    .font(.body(13)).foregroundStyle(.secondary)
                 ForEach(model.resorts.presets) { r in
-                    Button(r.name) { Task { await model.resorts.select(r) } }
+                    Button(r.name) { Task { await model.selectResort(r) } }
                         .buttonStyle(.bordered)
                 }
                 Button(model.speech.t(en: "Around me", ro: "Lângă mine")) {
-                    if let c = model.recorder.lastPoint?.coordinate { Task { await model.resorts.loadArea(around: c) } }
+                    if let c = model.recorder.lastPoint?.coordinate { Task { await model.selectResort(ResortInfo.companion.around(c: c)) } }
                 }
                 .disabled(model.recorder.lastPoint == nil)
                 if model.recorder.lastPoint == nil {

@@ -56,6 +56,11 @@ final class SocialStore {
                             expiresAt: endOfToday ? KotlinDouble(value: midnight.epoch) : nil))
     }
 
+    /// A trip with these friends (the crew), for a week.
+    func startTrip(name: String, meId: String, friendIds: [String]) {
+        save(graph.startTrip(name: name, meId: meId, friendIds: friendIds, now: Date().epoch, days: 7))
+    }
+
     func removeFriend(_ id: String) { save(graph.removeFriend(id: id)) }
     func leaveGroup(_ id: String) { save(graph.leaveGroup(id: id)) }
 

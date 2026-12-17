@@ -58,6 +58,9 @@ import app.pistio.core.social.AcceptOutcome
 import app.pistio.core.social.AliasScope
 import app.pistio.core.social.Invites
 import app.pistio.core.social.SkiGroup
+import app.pistio.core.social.Crew
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.sp
 
 /**
  * Friends, Life360-style but for a ski day: invite with a link (friends the moment they open it),
@@ -81,10 +84,60 @@ fun FriendsScreen(vm: AppViewModel) {
     var meetUp by remember { mutableStateOf(false) }
     if (meetUp) { MeetUpScreen(vm, onBack = { meetUp = false }); return }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(sp.t("Friends", "Prieteni")) })
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            InviteHero(vm, sp, null)
+    val crew = Crew.of(graph, now)
+    val crewIds = crew?.memberIds?.filter { it != vm.userId }.orEmpty()
+    var showAll by remember { mutableStateOf(false) }
+    val map = mapState?.first
+    // Friends at this ski area right now who aren't in the crew yet: "Ana and George are at Campiglio too".
+    val here = live.filter { f -> !f.sharingPaused && !f.isStale(now) && map?.boundingBox?.contains(f.position) == true }.map { it.id }
+    val suggestion = map?.let { Crew.suggestion(graph, here, it.name, now, sp) }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        HeroHeader(crew?.name ?: sp.t("Friends", "Prieteni"), if (crew != null) sp.t("Your crew", "Gașca ta") else sp.t("Ski together", "Schiați împreună")) {
+            Spacer(Modifier.heightIn(min = 14.dp))
+            if (crew != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    crewIds.mapNotNull { id -> graph.friends.firstOrNull { it.id == id } }.take(6).forEach { f ->
+                        val l = live.firstOrNull { it.id == f.id }
+                        val on = l != null && !l.sharingPaused && !l.isStale(now)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Avatar(f.name, if (on) Brand.Teal else Color.White.copy(alpha = 0.3f), 52)
+                            Text(f.name.substringBefore(' '), color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            Text(when {
+                                l == null -> sp.t("not sharing", "nu partajează")
+                                l.sharingPaused -> sp.t("paused", "pauză")
+                                l.isStale(now) -> sp.t("${sp.minutes(now - l.updatedAt)} ago", "acum ${sp.minutes(now - l.updatedAt)}")
+                                else -> l.currentWay ?: sp.t("live", "live")
+                            }, color = if (on) Brand.Teal else Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 72.dp))
+                        }
+                    }
+                }
+                Spacer(Modifier.heightIn(min = 12.dp))
+                Text(sp.t("The map, regroup and \"nearby\" alerts follow your crew, not all ${graph.friends.size} friends.",
+                    "Harta, regruparea și alertele „prin apropiere” urmăresc gașca, nu toți cei ${graph.friends.size} prieteni."),
+                    color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(sp.t("Send a link on WhatsApp, Messenger or SMS. You're friends the moment they open it: no requests to accept.",
+                    "Trimite un link pe WhatsApp, Messenger sau SMS. Sunteți prieteni din clipa în care îl deschid, fără cereri de acceptat."),
+                    color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.heightIn(min = 12.dp))
+            InviteButton(vm, sp, crew, Modifier, primary = true)
+        }
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.heightIn(min = 6.dp))
+            suggestion?.let { s ->
+                androidx.compose.material3.Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Brand.Ice)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(s.title, style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
+                        Text(s.text, style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = { vm.social.startTrip(s.groupName, vm.userId, s.friendIds) }) {
+                            Text(if (crew == null) sp.t("Start a crew", "Faceți gașcă") else sp.t("Add to the crew", "Adaugă în gașcă"))
+                        }
+                    }
+                }
+            }
 
             // Meeting up is something you do with friends, so it lives here, one tap away.
             androidx.compose.material3.Card(onClick = { meetUp = true }, modifier = Modifier.fillMaxWidth()) {
@@ -105,13 +158,19 @@ fun FriendsScreen(vm: AppViewModel) {
             groups.forEach { g -> GroupRow(vm, sp, g) }
             OutlinedButton(onClick = { newGroup = true }) { Text(sp.t("New group", "Grup nou")) }
 
-            SectionTitle(sp.t("Friends", "Prieteni"))
+            val folded = crew != null && !showAll
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle(sp.t("All friends", "Toți prietenii") + " · ${graph.friends.size}", Modifier.weight(1f))
+                if (crew != null && graph.friends.isNotEmpty()) TextButton(onClick = { showAll = !showAll }) {
+                    Text(if (folded) sp.t("Show", "Arată") else sp.t("Hide", "Ascunde"))
+                }
+            }
             if (graph.friends.isEmpty()) Text(sp.t("No friends yet. Send an invite: they're your friend as soon as they open it.",
                 "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid.") +
                 (if (live.isNotEmpty()) sp.t(" Until then, the skiers on the map (${live.joinToString { it.name }}) are demo friends so you can try regrouping.",
                     " Până atunci, schiorii de pe hartă (${live.joinToString { it.name }}) sunt prieteni demo, ca să poți încerca regruparea.") else ""),
                 style = MaterialTheme.typography.bodySmall)
-            graph.friends.sortedBy { it.name }.forEach { f ->
+            if (!folded) graph.friends.sortedBy { it.name }.forEach { f ->
                 val l = live.firstOrNull { it.id == f.id }
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Avatar(f.name, if (l == null || l.sharingPaused || l.isStale(now)) Color.Gray else Brand.Teal)
@@ -134,7 +193,6 @@ fun FriendsScreen(vm: AppViewModel) {
             Text(sp.t("Say \"take me to N1\" or hear \"Take N1, the Fortini chairlift\". Teach a name by voice: \"call this lift N1\", or \"N1 is the Fortini chair for the group\".",
                 "Spune „du-mă la N1” și auzi „Luați N1, telescaunul Fortini”. Învață un nume vocal: „numește telescaunul ăsta N1” sau „N1 înseamnă telescaunul Fortini pentru grup”."),
                 style = MaterialTheme.typography.bodySmall)
-            val map = mapState?.first
             val book = sp.aliases
             book?.aliases?.filter { it.resortId == map?.id }?.sortedBy { it.phrase.lowercase() }?.forEach { a ->
                 val way = map?.ways?.get(a.wayId)
@@ -180,20 +238,6 @@ fun FriendsScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun InviteHero(vm: AppViewModel, sp: Speech, group: SkiGroup?) {
-    Column(
-        Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Brand.Blue, Brand.Navy)), RoundedCornerShape(18.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(sp.t("Ski together", "Schiați împreună"), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(sp.t("Send a link on WhatsApp, Messenger or SMS. You're friends the moment they open it: no requests to accept.",
-            "Trimite un link pe WhatsApp, Messenger sau SMS. Sunteți prieteni din clipa în care îl deschid, fără cereri de acceptat."),
-            color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
-        InviteButton(vm, sp, group, Modifier, primary = true)
-    }
-}
-
-@Composable
 fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modifier = Modifier, primary: Boolean = false) {
     val context = LocalContext.current
     val onClick = {
@@ -219,7 +263,7 @@ private fun GroupRow(vm: AppViewModel, sp: Speech, g: SkiGroup) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(g.name, fontWeight = FontWeight.Medium)
-            Text(listOfNotNull(sp.names(names), g.expiresAt?.let { sp.t("until ${Format.time(it)}", "până la ${Format.time(it)}") }).joinToString(" · "),
+            Text(listOfNotNull(sp.names(names), g.expiresAt?.let { val w = if (it - Time.now() > 20 * 3600) Format.day(it) else Format.time(it); sp.t("until $w", "până la $w") }).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         InviteButton(vm, sp, g)
@@ -228,9 +272,9 @@ private fun GroupRow(vm: AppViewModel, sp: Speech, g: SkiGroup) {
 }
 
 @Composable
-private fun Avatar(name: String, ring: Color) {
-    Box(Modifier.size(38.dp).background(ring, CircleShape).padding(2.dp).background(Brand.Navy, CircleShape), contentAlignment = Alignment.Center) {
-        Text(name.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
+private fun Avatar(name: String, ring: Color, size: Int = 38) {
+    Box(Modifier.size(size.dp).background(ring, CircleShape).padding(if (size > 40) 3.dp else 2.dp).background(Brand.Blue, CircleShape), contentAlignment = Alignment.Center) {
+        Text(name.take(1).uppercase(), color = Color.White, fontFamily = PistioType.Display, fontSize = (size * 0.42).sp)
     }
 }
 

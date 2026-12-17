@@ -29,6 +29,18 @@ object PistioJson {
     fun decodePresence(s: String): app.pistio.core.presence.PresenceMemory =
         json.decodeFromString(app.pistio.core.presence.PresenceMemory.serializer(), s)
 
+    fun encodeNearby(m: app.pistio.core.social.NearbyMemory): String =
+        json.encodeToString(app.pistio.core.social.NearbyMemory.serializer(), m)
+
+    fun decodeNearby(s: String): app.pistio.core.social.NearbyMemory =
+        json.decodeFromString(app.pistio.core.social.NearbyMemory.serializer(), s)
+
+    fun encodeProblems(list: List<app.pistio.core.community.ProblemReport>): String =
+        json.encodeToString(ListSerializer(app.pistio.core.community.ProblemReport.serializer()), list)
+
+    fun decodeProblems(s: String): List<app.pistio.core.community.ProblemReport> =
+        json.decodeFromString(ListSerializer(app.pistio.core.community.ProblemReport.serializer()), s)
+
     fun encodeDay(day: SkiDay): String = json.encodeToString(SkiDay.serializer(), day)
     @Throws(Exception::class)
     fun decodeDay(s: String): SkiDay = json.decodeFromString(SkiDay.serializer(), s)

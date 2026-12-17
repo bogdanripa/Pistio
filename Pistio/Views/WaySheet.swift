@@ -9,6 +9,7 @@ struct WaySheet: View {
     var onPoi: (PointOfInterest) -> Void
     @State private var naming = false
     @State private var correcting = false
+    @State private var problem = false
     @State private var thanks: String?
 
     var body: some View {
@@ -76,6 +77,9 @@ struct WaySheet: View {
                 }
                 Section {
                     Button(sp.t(en: "Something wrong? Correct it", ro: "Ceva greșit? Corectează")) { correcting = true }
+                    Button { problem = true } label: {
+                        Label(sp.t(en: "Report a problem", ro: "Raportează o problemă"), systemImage: "flag")
+                    }
                 } footer: {
                     Text(sp.t(en: "Source: ", ro: "Sursa: ") + source(sp))
                 }
@@ -84,6 +88,7 @@ struct WaySheet: View {
             .toolbar { Button(sp.t(en: "Done", ro: "Gata")) { model.selectedWay = nil } }
         }
         .sheet(isPresented: $naming) { NicknameSheet(way: way) }
+        .sheet(isPresented: $problem) { ReportProblemSheet(way: way) }
         .sheet(isPresented: $correcting) {
             CorrectionForm(way: way) { kind, value in
                 model.submit(kind, way: way, value: value)

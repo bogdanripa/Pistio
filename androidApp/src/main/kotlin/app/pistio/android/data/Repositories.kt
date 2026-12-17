@@ -236,15 +236,18 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    private fun download(info: ResortInfo): String {
-        val body = "data=" + URLEncoder.encode(OsmImporter.overpassQuery(info.box), "UTF-8")
+    private fun download(info: ResortInfo): String = overpass(OsmImporter.overpassQuery(info.box), 180_000)
+
+    /** Runs an Overpass query on the first endpoint that answers (blocking; call off the main thread). */
+    fun overpass(query: String, readTimeout: Int = 30_000): String {
+        val body = "data=" + URLEncoder.encode(query, "UTF-8")
         var last: Exception = IllegalStateException("no endpoint reachable")
         for (endpoint in endpoints) {
             try {
                 val conn = URL(endpoint).openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"
                 conn.connectTimeout = 20_000
-                conn.readTimeout = 180_000 // big linked areas (Campiglio–Folgarida–Pinzolo) take a while
+                conn.readTimeout = readTimeout // big linked areas (Campiglio–Folgarida–Pinzolo) take a while
                 conn.doOutput = true
                 conn.setRequestProperty("User-Agent", "Pistio-Android/0.1")
                 conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")

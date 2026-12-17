@@ -6,6 +6,7 @@ struct PoiSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let poi: PointOfInterest
+    @State private var problem = false
 
     private func t(_ en: String, _ ro: String) -> String { model.speech.t(en: en, ro: ro) }
 
@@ -50,8 +51,10 @@ struct PoiSheet: View {
                 Button(t("None", "Nu are")) { model.reportToilets(at: poi, level: nil) }
             }
             .buttonStyle(.bordered)
+            Button { problem = true } label: { Label(t("Report a problem", "Raportează o problemă"), systemImage: "flag") }
             Spacer()
         }
         .padding()
+        .sheet(isPresented: $problem) { ReportProblemSheet(poi: poi) }
     }
 }

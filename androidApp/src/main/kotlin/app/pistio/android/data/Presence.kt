@@ -151,7 +151,11 @@ class PresenceManager(private val context: Context) {
         val decision = policy().decide(sample, memory, recording, LocalTime.now().hour, LocalDate.now().toString(),
             container.speech(), container.settings.current.skiDayReminders)
         memory = decision.memory
-        decision.nudge?.let { notify(it.kind, it.title, it.text) }
+        decision.nudge?.let { n ->
+            // Arrived: get the ski area's map ready before they open the app.
+            if (n.kind != NudgeKind.FINISH) decision.resort?.let { container.autoResort.open(it) }
+            notify(n.kind, n.title, n.text)
+        }
         schedule(decision.mode)
         return decision
     }
@@ -187,6 +191,7 @@ class PresenceManager(private val context: Context) {
             NudgeKind.START -> b.setContentIntent(open(EXTRA_START, 1))
                 .addAction(0, sp.t("Start", "Pornește"), open(EXTRA_START, 2))
                 .addAction(0, sp.t("Not today", "Nu azi"), broadcast(ACTION_NOT_TODAY, 3))
+            NudgeKind.WELCOME -> b.setContentIntent(open(EXTRA_WELCOME, 7))
             NudgeKind.FINISH -> b.setContentIntent(open(EXTRA_FINISH, 4))
                 .addAction(0, sp.t("Finish", "Închei"), open(EXTRA_FINISH, 5))
                 .addAction(0, sp.t("Keep going", "Continui"), broadcast(ACTION_DISMISS, 6))
@@ -197,6 +202,7 @@ class PresenceManager(private val context: Context) {
     companion object {
         const val EXTRA_START = "pistio.start"
         const val EXTRA_FINISH = "pistio.finish"
+        const val EXTRA_WELCOME = "pistio.welcome"
         const val ACTION_GEOFENCE = "app.pistio.GEOFENCE"
         const val ACTION_NOT_TODAY = "app.pistio.NOT_TODAY"
         const val ACTION_DISMISS = "app.pistio.DISMISS"

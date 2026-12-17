@@ -50,6 +50,13 @@ data class BoundingBox(
 
     val center: Coordinate get() = Coordinate((minLatitude + maxLatitude) / 2, (minLongitude + maxLongitude) / 2)
 
+    /** This box grown by about [metres] on every side. */
+    fun expanded(metres: Double): BoundingBox {
+        val dLat = metres / 110_540.0
+        val dLon = metres / (111_320.0 * max(0.1, cos(center.latitude * DEG)))
+        return BoundingBox(minLatitude - dLat, minLongitude - dLon, maxLatitude + dLat, maxLongitude + dLon)
+    }
+
     companion object {
         fun enclosing(coords: List<Coordinate>): BoundingBox? {
             if (coords.isEmpty()) return null

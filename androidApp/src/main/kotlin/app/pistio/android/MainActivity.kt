@@ -71,6 +71,12 @@ class MainActivity : ComponentActivity() {
     /** .gpx / .skiz opened or shared from another app go straight to import. */
     private fun handleIntent(intent: Intent?) {
         // From the ski-day reminder: "Start" / "Finish".
+        if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME, false) == true) {
+            intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME)
+            vm.container.presence.cancelNotification()
+            vm.tab.value = Tab.SKI
+            return
+        }
         if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_START, false) == true) {
             intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_START)
             vm.container.presence.cancelNotification()

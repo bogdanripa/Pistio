@@ -1,5 +1,7 @@
 package app.pistio.android
 
+import app.pistio.core.Coordinate
+import app.pistio.core.social.Sighting
 import android.Manifest
 import android.location.Location
 import androidx.activity.ComponentActivity
@@ -56,7 +58,8 @@ class Screenshots {
         val info = ResortInfo.presets.first { it.id == "madonna-di-campiglio" }
         File(app.filesDir, "resorts").mkdirs()
         src.copyTo(File(app.filesDir, "resorts/${info.id}.json"), overwrite = true)
-        vm.selectResort(info)
+        // As if Pistio noticed we'd arrived: it picks the area and greets us.
+        app.container.autoResort.open(info)
         waitFor { vm.mapState.value != null }
         return true
     }
@@ -111,6 +114,19 @@ class Screenshots {
         standAt(46.2295, 10.8262) // Campiglio village, by the Spinale gondola
         shot("02-ski-home", 6000)
 
+        // A crew of 3 out of a bigger friends list: the map and alerts follow the crew.
+        val social = app.container.social
+        listOf("demo-0" to "Ana", "demo-1" to "Mihai", "demo-2" to "Ioana", "f-3" to "Radu", "f-4" to "Elena", "f-5" to "Vlad",
+            "f-6" to "Sorin", "f-7" to "Maria").forEach { (id, name) -> social.addFriendForDemo(id, name) }
+        social.startTrip("Campiglio crew", vm.userId, listOf("demo-0", "demo-1", "demo-2"))
+        app.container.autoResort.dismissWelcome()
+        // George (well, Ana) skis up after a long while apart.
+        app.container.nearby.check(Coordinate(46.2295, 10.8262),
+            listOf(Sighting("demo-0", "Ana", Coordinate(46.2302, 10.8270), Time.now(), "Spinale gondola")),
+            true, app.container.speech())
+        shot("02b-friend-nearby", 3000)
+        app.container.nearby.dismiss()
+
         // Tap a lift: Fortini.
         vm.selectedWay.value = way { it.isLift && (it.name ?: "").contains("Fortini", ignoreCase = true) }
         shot("03-lift-details", 4000)
@@ -137,5 +153,6 @@ class Screenshots {
         runCatching { compose.onAllNodesWithText("Dec 16", substring = true)[0].performClick(); shot("10-logbook-day", 4000) }
         vm.tab.value = Tab.MORE
         shot("11-more")
+        runCatching { compose.onNodeWithText("Report a problem").performClick(); shot("12-report-problem") }
     }
 }

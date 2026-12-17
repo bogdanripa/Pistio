@@ -13,12 +13,37 @@ struct FriendsView: View {
     private var sp: Speech { model.speech }
 
     @State private var meetUp = false
+    @State private var showAll = false
+
+    private var crew: SkiGroup? { Crew.shared.of(graph: model.social.graph, now: Date().epoch) }
+
+    /// Friends at this ski area right now who aren't in the crew yet: "Ana and George are at Campiglio too".
+    private var suggestion: TripSuggestion? {
+        guard let map = model.map else { return nil }
+        let here = model.friends.friends.filter { !$0.sharingPaused && !$0.isStale() && (map.boundingBox?.contains(c: $0.position) ?? false) }.map(\.id)
+        return Crew.shared.suggestion(graph: model.social.graph, hereIds: here, resortName: map.name, now: Date().epoch, speech: sp)
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Section { InviteHero(group: nil) }
+                Section { CrewHero(crew: crew) }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+
+                if let s = suggestion {
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(s.title).font(.body(17, .bold)).foregroundStyle(Color.brandNavy)
+                            Text(s.text).font(.body(13)).foregroundStyle(.secondary)
+                            Button(crew == nil ? sp.t(en: "Start a crew", ro: "Faceți gașcă") : sp.t(en: "Add to the crew", ro: "Adaugă în gașcă")) {
+                                model.social.startTrip(name: s.groupName, meId: model.userId, friendIds: s.friendIds)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .listRowBackground(Color.brandIce)
+                }
 
                 // Meeting up is something you do with friends, so it lives here, one tap away.
                 Section {
@@ -44,7 +69,7 @@ struct FriendsView: View {
                               ro: "Un grup pentru gașca de azi: îi inviți pe toți odată, aveți aceleași nume pentru instalații și vă regrupați ușor."))
                 }
 
-                Section(sp.t(en: "Friends", ro: "Prieteni")) {
+                Section {
                     if model.social.graph.friends.isEmpty {
                         let demo = model.friends.friends.map(\.name).joined(separator: ", ")
                         Text(sp.t(en: "No friends yet. Send an invite: they're your friend as soon as they open it.",
@@ -53,9 +78,19 @@ struct FriendsView: View {
                                                         ro: " Până atunci, schiorii de pe hartă (\(demo)) sunt prieteni demo, ca să poți încerca regruparea.")))
                             .font(.callout).foregroundStyle(.secondary)
                     }
-                    ForEach(model.social.graph.friends.sorted { $0.name < $1.name }, id: \.id) { f in
-                        FriendRow(friend: f, live: model.friends.friends.first { $0.id == f.id })
-                            .swipeActions { Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { removing = f } }
+                    if crew == nil || showAll {
+                        ForEach(model.social.graph.friends.sorted { $0.name < $1.name }, id: \.id) { f in
+                            FriendRow(friend: f, live: model.friends.friends.first { $0.id == f.id })
+                                .swipeActions { Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { removing = f } }
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text(sp.t(en: "All friends", ro: "Toți prietenii") + " · \(model.social.graph.friends.count)")
+                        Spacer()
+                        if crew != nil, !model.social.graph.friends.isEmpty {
+                            Button(showAll ? sp.t(en: "Hide", ro: "Ascunde") : sp.t(en: "Show", ro: "Arată")) { showAll.toggle() }.font(.caption)
+                        }
                     }
                 }
 
@@ -87,7 +122,7 @@ struct FriendsView: View {
                               ro: "Prietenii îți văd poziția doar cât timp e pornit. O poți opri oricând: vor vedea „locație pe pauză”, nu o tăcere îngrijorătoare."))
                 }
             }
-            .navigationTitle(sp.t(en: "Friends", ro: "Prieteni"))
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
             .sheet(isPresented: $newGroup) { NewGroupSheet() }
             .sheet(isPresented: $picking) { WayPicker { picking = false; naming = $0 } }
@@ -126,23 +161,45 @@ private struct IdentifiedWay: Identifiable {
 }
 
 /// The big blue card: one tap to send an invite link through any messaging app.
-struct InviteHero: View {
+/// Night-sky header: the crew you're skiing with this trip (not all 100 friends), and Invite.
+struct CrewHero: View {
     @Environment(AppModel.self) private var model
-    let group: SkiGroup?
+    let crew: SkiGroup?
 
     var body: some View {
         let sp = model.speech
-        VStack(alignment: .leading, spacing: 8) {
-            Text(sp.t(en: "Ski together", ro: "Schiați împreună")).font(.title2.bold()).foregroundStyle(.white)
-            Text(sp.t(en: "Send a link on WhatsApp, Messenger or SMS. You're friends the moment they open it: no requests to accept.",
-                      ro: "Trimite un link pe WhatsApp, Messenger sau SMS. Sunteți prieteni din clipa în care îl deschid, fără cereri de acceptat."))
-                .font(.callout).foregroundStyle(.white.opacity(0.9))
-            InviteButton(group: group, prominent: true)
+        let now = Date()
+        let members = (crew?.memberIds ?? []).compactMap { id in model.social.graph.friends.first { $0.id == id } }
+        HeroHeader(eyebrow: crew?.name ?? sp.t(en: "Friends", ro: "Prieteni"),
+                   title: crew != nil ? sp.t(en: "Your crew", ro: "Gașca ta") : sp.t(en: "Ski together", ro: "Schiați împreună")) {
+            VStack(alignment: .leading, spacing: 12) {
+                if crew != nil {
+                    HStack(spacing: 14) {
+                        ForEach(members.prefix(6), id: \.id) { f in
+                            let l = model.friends.friends.first { $0.id == f.id }
+                            let on = l.map { !$0.sharingPaused && !$0.isStale(now: now) } ?? false
+                            VStack(spacing: 2) {
+                                Text(f.name.prefix(1).uppercased()).font(.display(22)).foregroundStyle(.white)
+                                    .frame(width: 50, height: 50).background(Circle().fill(Color.brandBlue))
+                                    .overlay(Circle().stroke(on ? Color.brandTeal : .white.opacity(0.3), lineWidth: 3))
+                                Text(f.name.components(separatedBy: " ").first ?? f.name).font(.body(12, .bold)).foregroundStyle(.white)
+                                Text(on ? (l?.currentWay ?? "live") : l == nil ? sp.t(en: "not sharing", ro: "nu partajează") : sp.t(en: "paused", ro: "pauză"))
+                                    .font(.body(11, .bold)).foregroundStyle(on ? Color.brandTeal : .white.opacity(0.55)).lineLimit(1).frame(maxWidth: 72)
+                            }
+                        }
+                    }
+                    Text(sp.t(en: "The map, regroup and “nearby” alerts follow your crew, not all \(model.social.graph.friends.count) friends.",
+                              ro: "Harta, regruparea și alertele „prin apropiere” urmăresc gașca, nu toți cei \(model.social.graph.friends.count) prieteni."))
+                        .font(.body(13)).foregroundStyle(.white.opacity(0.75))
+                } else {
+                    Text(sp.t(en: "Send a link on WhatsApp, Messenger or SMS. You're friends the moment they open it: no requests to accept.",
+                              ro: "Trimite un link pe WhatsApp, Messenger sau SMS. Sunteți prieteni din clipa în care îl deschid, fără cereri de acceptat."))
+                        .font(.body(15)).foregroundStyle(.white.opacity(0.85))
+                }
+                InviteButton(group: crew, prominent: true)
+            }
+            .padding(.top, 14)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [.brandBlue, .brandNavy], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 18))
     }
 }
 

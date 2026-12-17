@@ -319,12 +319,50 @@ target, which is embedded in the iPhone app. Siri phrases come from `Pistio/Inte
 Set your development team on the Pistio and PistioWatch targets to run on a device. Background GPS needs a real device;
 in the simulator use *Features → Location → Freeway Drive* or a GPX file.
 
+## Arriving at a ski area
+
+- **Where you ski is automatic.** As soon as a location fix lands inside a known ski area (presets or
+  ones already downloaded, plus 1.5 km), its map opens. Elsewhere Pistio asks OpenStreetMap once (at most
+  every 3 km / 30 min) for a `landuse=winter_sports` area around you with at least 8 slopes or lifts within
+  4 km (`ResortFinder`). Picking an area by hand pauses this for two hours. The manual list is only a fallback
+  ("Not at the slopes yet? Have a look at one").
+- **"Welcome to Madonna di Campiglio".** The first time you're at an area on a trip (a different area, or
+  14 days since the last welcome), between 7:00 and 21:00, you get one notification. Before 15:00 it's a
+  Start reminder with a welcome title. Later it just says the map, huts and crew are ready. The map is
+  downloaded in the background right then. The Ski tab greets you by name until you press Start.
+
+## Friends nearby and your crew
+
+- **"George is nearby".** Spoken and as a notification when a friend comes within 250 m *after being at
+  least 600 m away for 45 minutes*, at most once every 2 hours per friend. It only fires while you're out
+  skiing (recording, or inside the ski area), so friends in the same car don't trigger it (`NearbyFriends`).
+- **Crew.** You can have 100 Pistio friends and ski with 5. The most recent active trip group is "your crew".
+  The map, nearby alerts and the Friends header show only them, and the full list is folded away. When
+  friends who aren't in the crew show up at the same area, Friends offers "Ana and George are at Campiglio
+  too: Start a crew" (a 7-day trip group).
+
+## Report a problem
+
+From a slope or lift, a hut, or More: the map is wrong, something dangerous (with a reminder to call 112
+or the ski patrol first), hut or toilet info is wrong, a report or name from others is wrong, offensive or
+spam, the app misbehaving, or other. Optional text, your position and the item are attached
+(`ProblemReport`). Reports wait in an outbox on the phone until the backend accepts them. Flagging someone
+else's contribution as wrong or offensive also disputes it, so it stops counting for you straight away.
+
 ## Brand
 
 `docs/brand/` holds the logo, banner and a 512 px icon (store listings). Colours: blue `#0045FB`,
 teal `#00D8CC`, navy `#051840` — `Brand` in the Android UI, `Color.brand…` and the accent colour on iOS.
 Active routes are drawn in teal so they don't read as a blue slope. App icons are generated from the mark
 in `docs/brand/logo.png` (Android adaptive + themed icon, iOS 1024 px icon).
+
+Look: night-sky hero headers (night `#020B22` → navy → deep blue, with a stylised ridge line), a
+blue-to-teal "glow" for the Start button and friend alerts, Signal `#FF4D2E` for warnings and Finish,
+Powder `#F3F6FB` backgrounds. Type: **Anton** (condensed poster type, used uppercase for titles and big
+numbers) and **Manrope** (everything else). This follows the action-sports pattern of heavy condensed
+display type over a clean sans. Both fonts are under the SIL Open Font License (`docs/fonts/`) and cover
+Romanian diacritics. Android: `res/font`, `PistioType`, `HeroHeader`, `BigStat`. iOS: `Resources/Fonts`
+(registered in `UIAppFonts`), `Font.display` / `Font.body`, `HeroHeader`, `BigStat`.
 
 ## Build note
 

@@ -80,8 +80,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Starts waiting for the group here and says the opening summary. */
     fun waitForGroup() = navigator.announce(regroup.start(), important = true)
 
-    fun selectResort(info: app.pistio.core.map.ResortInfo, refresh: Boolean = false) =
+    fun selectResort(info: app.pistio.core.map.ResortInfo, refresh: Boolean = false) {
+        container.autoResort.pickedByHand()
         resorts.select(info, refresh) { loaded -> settings.update { it.copy(lastResortId = loaded.id) } }
+    }
 
     /** "Nearest WC" / "Food" buttons: same as asking by voice. */
     fun findNearby(need: app.pistio.core.routing.Need) = navigator.announce(navigator.findNearby(need), important = true)

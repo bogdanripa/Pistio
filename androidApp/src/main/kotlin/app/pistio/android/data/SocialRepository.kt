@@ -1,5 +1,7 @@
 package app.pistio.android.data
 
+import app.pistio.core.social.startTrip
+
 import app.pistio.core.PistioCore
 import app.pistio.core.PistioJson
 import app.pistio.core.Time
@@ -58,6 +60,15 @@ class SocialRepository(dir: File) {
     }
 
     fun removeFriend(id: String) = save(_graph.value.removeFriend(id))
+
+    /** A trip crew with these friends (from "Ana and George are here too"). */
+    fun startTrip(name: String, meId: String, friendIds: List<String>) =
+        save(_graph.value.startTrip(name, meId, friendIds, Time.now()))
+
+    /** Testing and demos only: make someone a friend directly. */
+    fun addFriendForDemo(id: String, name: String) {
+        if (!_graph.value.isFriend(id)) save(_graph.value.copy(friends = _graph.value.friends + app.pistio.core.social.Friend(id, name, Time.now())))
+    }
 
     fun leaveGroup(id: String) = save(_graph.value.leaveGroup(id))
 
