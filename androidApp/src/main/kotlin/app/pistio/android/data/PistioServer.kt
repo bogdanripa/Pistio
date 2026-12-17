@@ -90,6 +90,25 @@ class PistioServer(context: Context) {
         }
     }
 
+    /** Someone who shook their phone at the same moment nearby. */
+    data class ShakePerson(val id: String, val name: String)
+
+    /** I shook my phone: who else shook at the same moment nearby (iPhone or Android). Waits up to ~10 s. */
+    suspend fun shake(lat: Double?, lon: Double?, accuracy: Double?): List<ShakePerson> {
+        val body = JSONObject().apply {
+            if (lat != null && lon != null) { put("lat", lat); put("lon", lon) }
+            accuracy?.let { put("accuracy", it) }
+        }
+        return call("POST", "/api/shake", body, timeoutMs = 25_000).optJSONArray("people")?.objects().orEmpty()
+            .map { ShakePerson(it.getString("id"), it.optString("name")) }
+    }
+
+    /** I confirmed them: friends (the new state) once they confirm me too within ~30 s, else null. */
+    suspend fun pickShake(id: String): SocialState? {
+        val o = call("POST", "/api/shake/pick", JSONObject().put("id", id), timeoutMs = 45_000)
+        return if (o.optBoolean("matched")) state(o) else null
+    }
+
     private fun state(o: JSONObject): SocialState {
         val friends = o.getJSONArray("friends").objects().map {
             SocialFriend(it.getString("id"), it.getString("name"), it.getDouble("since"), it.optString("viaInvite").takeIf { s -> s.isNotEmpty() })
@@ -107,7 +126,7 @@ class PistioServer(context: Context) {
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    private suspend fun call(method: String, path: String, body: JSONObject? = null, auth: Boolean = true): JSONObject =
+    private suspend fun call(method: String, path: String, body: JSONObject? = null, auth: Boolean = true, timeoutMs: Int = 15_000): JSONObject =
         withContext(Dispatchers.IO) {
             val t = token
             if (auth && t == null) throw Error(401, "no_session")
@@ -115,7 +134,7 @@ class PistioServer(context: Context) {
             try {
                 c.requestMethod = method
                 c.connectTimeout = 10_000
-                c.readTimeout = 15_000
+                c.readTimeout = timeoutMs
                 c.setRequestProperty("Accept", "application/json")
                 if (auth) c.setRequestProperty("Authorization", "Bearer $t")
                 if (body != null) {

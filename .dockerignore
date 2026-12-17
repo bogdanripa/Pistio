@@ -3,3 +3,4 @@
 !server/package-lock.json
 !server/server.js
 !server/overpass.js
+!server/shake.js

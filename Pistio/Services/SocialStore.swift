@@ -96,6 +96,11 @@ final class SocialStore {
         }
     }
 
+    /// Friends and groups straight from a server reply (e.g. after shaking phones together).
+    func apply(server st: SocialGraph) {
+        save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
+    }
+
     func newGroup(name: String, meId: String, endOfToday: Bool) {
         let midnight = Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400)
         save(graph.doNewGroup(name: name, meId: meId, now: Date().epoch,

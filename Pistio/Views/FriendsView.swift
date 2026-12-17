@@ -210,24 +210,40 @@ struct InviteButton: View {
     let group: SkiGroup?
     var prominent = false
     @State private var message: String?
+    @State private var askNearby = false
+    @State private var shaking = false
 
     var body: some View {
         let sp = model.speech
         Button {
-            let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: group,
-                                              resortId: model.map?.id)
-            message = Invites.shared.message(invite: r.invite, link: r.link, lang: sp.lang)
+            // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
+            if group == nil { askNearby = true } else { shareLink() }
         } label: {
-            Label(prominent ? sp.t(en: "Invite a friend", ro: "Invită un prieten") : sp.t(en: "Invite", ro: "Invită"),
+            Label(prominent ? sp.t(en: "Add a friend", ro: "Adaugă un prieten") : sp.t(en: "Invite", ro: "Invită"),
                   systemImage: prominent ? "person.crop.circle.badge.plus" : "square.and.arrow.up")
                 .fontWeight(prominent ? .bold : .regular)
         }
         .buttonStyle(.borderedProminent)
         .tint(prominent ? .brandTeal : .brandBlue)
         .foregroundStyle(prominent ? Color.brandNavy : .white)
+        .confirmationDialog(sp.t(en: "Is your friend next to you?", ro: "Prietenul tău e lângă tine?"),
+                            isPresented: $askNearby, titleVisibility: .visible) {
+            Button(sp.t(en: "Yes, shake phones together", ro: "Da, scuturăm telefoanele")) { shaking = true }
+            Button(sp.t(en: "No, send a link", ro: "Nu, trimit un link")) { shareLink() }
+            Button(sp.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+        }
+        .fullScreenCover(isPresented: $shaking) {
+            ShakeView { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
+        }
         .sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             if let message { ShareSheet(items: [message]).presentationDetents([.medium, .large]) }
         }
+    }
+
+    private func shareLink() {
+        let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: group,
+                                          resortId: model.map?.id)
+        message = Invites.shared.message(invite: r.invite, link: r.link, lang: model.speech.lang)
     }
 }
 

@@ -103,6 +103,9 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
         }
     }
 
+    /** Friends and groups straight from a server reply (e.g. after shaking phones together). */
+    fun apply(st: PistioServer.SocialState) = save(_graph.value.withServer(st.friends, st.groups))
+
     fun newGroup(name: String, meId: String, endOfToday: Boolean) {
         val now = Time.now()
         val until = if (endOfToday) java.time.LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond().toDouble() else null
