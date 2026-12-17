@@ -272,3 +272,27 @@ class LiftLinkTest {
         assertNotNull(route(twoWay, Coordinate(46.030, 10.000), village))
     }
 }
+
+class RouteLegsTest {
+    private fun st(id: String, title: String, type: app.pistio.core.map.WayType, d: Double, i: Int) =
+        app.pistio.core.routing.RouteStep(id, title, type, d, d / 5, Coordinate(0.0, 0.0), i, i + 1)
+
+    @kotlin.test.Test
+    fun mergesPiecesAndFoldsShortLinks() {
+        val r = app.pistio.core.routing.Route(listOf(
+            st("c0", "Walk", app.pistio.core.map.WayType.CONNECTOR, 20.0, 0),
+            st("l1", "Chairlift Fortini", app.pistio.core.map.WayType.LIFT, 900.0, 1),
+            st("c1", "Link", app.pistio.core.map.WayType.CONNECTOR, 15.0, 2),
+            st("p1", "Red 53", app.pistio.core.map.WayType.PISTE, 400.0, 3),
+            st("c2", "Link", app.pistio.core.map.WayType.CONNECTOR, 10.0, 4),
+            st("p2", "Red 53", app.pistio.core.map.WayType.PISTE, 300.0, 5),
+            st("c3", "Long traverse", app.pistio.core.map.WayType.CONNECTOR, 250.0, 6),
+            st("p3", "Blue 12", app.pistio.core.map.WayType.PISTE, 500.0, 7),
+        ), 0.0, 0.0, emptyList(), 0)
+        val legs = r.legs(null)
+        kotlin.test.assertEquals(listOf("Chairlift Fortini", "Red 53", "Long traverse", "Blue 12"), legs.map { it.title })
+        kotlin.test.assertEquals(935.0, legs[0].distance)
+        kotlin.test.assertEquals(0, legs[0].startIndex)
+        kotlin.test.assertEquals(710.0, legs[1].distance)
+    }
+}

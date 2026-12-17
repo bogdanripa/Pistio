@@ -90,11 +90,11 @@ struct DayRow: View {
                 Text("\(day.stats.runs) runs · \(Format.distance(day.stats.verticalDescent)) vertical"
                      + (day.queueTime >= 60 ? " · \(Format.duration(day.queueTime)) in queues" : ""))
                     .font(.body(13)).foregroundStyle(.secondary).lineLimit(1)
-                if day.source != TrackSource.recorded { Text(day.source.name).font(.body(11, .bold)).foregroundStyle(Color.brandBlue) }
+                if day.source != TrackSource.recorded { Text(day.source.name).font(.body(11, .bold)).foregroundStyle(Color.brandLink) }
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 0) {
-                Text(String(format: "%.0f", day.stats.topSpeed * 3.6)).font(.display(24)).foregroundStyle(Color.brandBlue)
+                Text(String(format: "%.0f", day.stats.topSpeed * 3.6)).font(.display(24)).foregroundStyle(Color.brandLink)
                 Text("KM/H TOP").font(.body(10, .bold)).foregroundStyle(.secondary)
             }
         }

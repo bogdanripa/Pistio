@@ -33,7 +33,7 @@ struct WaySheet: View {
                             let names = sp.aliases?.forWay(wayId: way.id) ?? []
                             if !names.isEmpty {
                                 Text(sp.t(en: "You call it ", ro: "Îi spuneți ") + names.map { "“\($0.phrase)”" }.joined(separator: ", "))
-                                    .font(.caption).foregroundStyle(Color.brandBlue)
+                                    .font(.caption).foregroundStyle(Color.brandLink)
                             }
                         }
                     }
@@ -54,8 +54,8 @@ struct WaySheet: View {
                             _ = model.navigator.navigate(to: way)
                             model.selectedWay = nil
                         }
+                        // Works without a fix too: the navigator previews from the middle of the area.
                         .buttonStyle(.borderedProminent)
-                        .disabled(model.recorder.lastPoint == nil)
                         Button(sp.t(en: "Nickname", ro: "Poreclă")) { naming = true }.buttonStyle(.bordered)
                     }
                 }
@@ -83,7 +83,7 @@ struct WaySheet: View {
                             thanks = sp.t(en: "Thanks! Others nearby will be asked to confirm.", ro: "Mulțumim! Alții din zonă vor fi rugați să confirme.")
                         }
                     }
-                    if let thanks { Text(thanks).font(.caption).foregroundStyle(Color.brandBlue) }
+                    if let thanks { Text(thanks).font(.caption).foregroundStyle(Color.brandLink) }
                 } header: {
                     Text(sp.t(en: "Report", ro: "Raportează"))
                 }

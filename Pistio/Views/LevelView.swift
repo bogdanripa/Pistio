@@ -15,7 +15,7 @@ struct RoutePrefsRows: View {
 
     private func row(_ title: String, _ colour: Color, _ value: SlopeChoice, _ set: @escaping (SlopeChoice) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label { Text(title).foregroundStyle(Color.brandNavy) } icon: { Circle().fill(colour).frame(width: 14, height: 14) }
+            Label { Text(title).foregroundStyle(Color.brandInk) } icon: { Circle().fill(colour).frame(width: 14, height: 14) }
             Picker(title, selection: Binding(get: { value }, set: set)) {
                 ForEach(SlopeChoice.entries, id: \.self) { c in Text(model.speech.t(en: c.en, ro: c.ro)).tag(c) }
             }
@@ -34,7 +34,7 @@ struct LevelView: View {
         let settings = model.settings
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("How do you ski?").font(.title.bold()).foregroundStyle(Color.brandNavy)
+                Text("How do you ski?").font(.title.bold()).foregroundStyle(Color.brandInk)
                 Text("Pistio picks routes you'll enjoy. You can change this any time in Settings.")
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
                 ForEach(AppSettings.Ability.allCases) { a in
@@ -47,14 +47,14 @@ struct LevelView: View {
                             Spacer()
                             if settings.ability == a { Image(systemName: "checkmark.circle.fill").font(.title2) }
                         }
-                        .foregroundStyle(Color.brandNavy)
+                        .foregroundStyle(Color.brandInk)
                         .padding(16)
                         .background(settings.ability == a ? Color.brandBlue.opacity(0.12) : Color(uiColor: .secondarySystemBackground),
                                     in: RoundedRectangle(cornerRadius: 16))
                     }
                     .buttonStyle(.plain)
                 }
-                Text("Slopes on my routes").font(.headline).foregroundStyle(Color.brandNavy).padding(.top, 6)
+                Text("Slopes on my routes").font(.headline).foregroundStyle(Color.brandInk).padding(.top, 6)
                 RoutePrefsRows()
                 Button { settings.askedLevel = true } label: {
                     Text("Done").font(.headline).frame(maxWidth: .infinity, minHeight: 50)

@@ -36,9 +36,9 @@ struct ReportProblemSheet: View {
                         ForEach(kinds, id: \.self) { k in
                             Button { kind = k } label: {
                                 HStack(alignment: .top) {
-                                    Image(systemName: kind == k ? "largecircle.fill.circle" : "circle").foregroundStyle(Color.brandBlue)
+                                    Image(systemName: kind == k ? "largecircle.fill.circle" : "circle").foregroundStyle(Color.brandLink)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(k.label(sp: sp)).font(.body(16, .semibold)).foregroundStyle(Color.brandNavy)
+                                        Text(k.label(sp: sp)).font(.body(16, .semibold)).foregroundStyle(Color.brandInk)
                                         if kind == k, !k.hint(sp: sp).isEmpty {
                                             Text(k.hint(sp: sp)).font(.body(13)).foregroundStyle(k == .danger ? Color.brandSignal : .secondary)
                                         }
