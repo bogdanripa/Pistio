@@ -1,4 +1,4 @@
-Pistio is the Waze for skiing. Record your ski day, find your way around the mountain, and meet your friends at the bottom of the run.
+Pistio is your ski-day companion. Record your ski day, find your way around the mountain, and meet your friends at the bottom of the run.
 
 RECORD YOUR DAY
 • Start a ski day and put your phone in your pocket. Pistio tells runs from lifts and breaks by itself.

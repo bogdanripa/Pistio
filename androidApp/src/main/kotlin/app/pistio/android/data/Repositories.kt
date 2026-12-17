@@ -230,7 +230,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             _info.value = info
             onLoaded(info)
         } catch (e: Exception) {
-            error.value = "Couldn't load ${info.name}: ${e.message}"
+            error.value = "Couldn't load ${info.name}. ${describe(e)}"
         } finally {
             loading.value = false
         }
@@ -238,28 +238,51 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
 
     private fun download(info: ResortInfo): String = overpass(OsmImporter.overpassQuery(info.box), 180_000)
 
-    /** Runs an Overpass query on the first endpoint that answers (blocking; call off the main thread). */
+    /** Runs an Overpass query on the public endpoints in turn, twice, backing off when servers are busy
+     *  (blocking; call off the main thread). */
     fun overpass(query: String, readTimeout: Int = 30_000): String {
         val body = "data=" + URLEncoder.encode(query, "UTF-8")
-        var last: Exception = IllegalStateException("no endpoint reachable")
-        for (endpoint in endpoints) {
-            try {
-                val conn = URL(endpoint).openConnection() as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.connectTimeout = 20_000
-                conn.readTimeout = readTimeout // big linked areas (Campiglio–Folgarida–Pinzolo) take a while
-                conn.doOutput = true
-                conn.setRequestProperty("User-Agent", "Pistio-Android/0.1")
-                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                conn.outputStream.use { it.write(body.toByteArray()) }
-                val text = conn.inputStream.bufferedReader().use { it.readText() }
-                if (conn.responseCode == 200 && text.trimStart().startsWith("{")) return text
-                last = IllegalStateException("server error ${conn.responseCode}")
-            } catch (e: Exception) {
-                last = e
+        var last: Exception = OverpassBusy()
+        repeat(2) { attempt ->
+            if (attempt > 0) Thread.sleep(4_000)
+            for (endpoint in endpoints) {
+                try {
+                    val conn = URL(endpoint).openConnection() as HttpURLConnection
+                    conn.requestMethod = "POST"
+                    conn.connectTimeout = 20_000
+                    conn.readTimeout = readTimeout // big linked areas (Campiglio–Folgarida–Pinzolo) take a while
+                    conn.doOutput = true
+                    conn.setRequestProperty("User-Agent", USER_AGENT)
+                    conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                    conn.setRequestProperty("Accept", "application/json")
+                    conn.outputStream.use { it.write(body.toByteArray()) }
+                    if (conn.responseCode == 200) {
+                        val text = conn.inputStream.bufferedReader().use { it.readText() }
+                        if (text.trimStart().startsWith("{")) return text
+                    }
+                    last = OverpassBusy()
+                } catch (e: Exception) {
+                    last = e
+                }
             }
         }
         throw last
+    }
+
+    class OverpassBusy : Exception("busy")
+
+    companion object {
+        const val USER_AGENT = "Pistio-Android/1.0.0 (pistio@bogdanripa.com)"
+
+        /** Words for people, not exception class names. */
+        fun describe(e: Exception): String = when (e) {
+            is OverpassBusy -> "The map server is busy. Try again in a minute."
+            is java.net.UnknownHostException, is java.net.ConnectException -> "You're offline. Connect to the internet to download this ski area."
+            is java.net.SocketTimeoutException -> "The map server took too long. Try again in a minute."
+            is IllegalStateException -> "No slopes or lifts were found here."
+            is java.io.IOException -> "The map server didn't answer. Try again in a minute."
+            else -> "Something went wrong reading the map data. Try again."
+        }
     }
 }
 
@@ -318,21 +341,22 @@ interface LiveLocationService {
     fun refresh(map: ResortMap?)
 }
 
-class DemoFriendsService : LiveLocationService {
+/** Demo friends exist only for guests ("Continue without an account"), never for a signed-in user. */
+class DemoFriendsService(private val enabled: () -> Boolean = { false }) : LiveLocationService {
     private val _friends = MutableStateFlow<List<Friend>>(emptyList())
     override val friends: StateFlow<List<Friend>> = _friends.asStateFlow()
-    override val isDemo = true
+    override val isDemo: Boolean get() = enabled()
 
     override fun publish(point: TrackPoint, activity: ActivityKind) {}
 
     override fun refresh(map: ResortMap?) {
         val catalog = map?.catalog.orEmpty()
-        if (catalog.isEmpty()) { _friends.value = emptyList(); return }
+        if (!enabled() || catalog.isEmpty()) { _friends.value = emptyList(); return }
         val now = Time.now()
         val demo = listOf("Ana" to Ability.ADVANCED, "Mihai" to Ability.INTERMEDIATE, "Ioana" to Ability.BEGINNER)
         _friends.value = demo.mapIndexed { i, (name, ability) ->
             val way = catalog[(i * 7 + 3) % catalog.size]
-            Friend("demo-$i", name, ability, way.geometry[way.geometry.size / 2],
+            Friend("demo-$i", "$name (demo)", ability, way.geometry[way.geometry.size / 2],
                 updatedAt = now - if (i == 2) 400 else 20,
                 activity = if (way.isLift) ActivityKind.LIFT else if (i == 1) ActivityKind.STOPPED else ActivityKind.SKIING,
                 currentWay = way.displayName)

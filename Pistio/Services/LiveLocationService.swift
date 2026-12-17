@@ -39,20 +39,23 @@ protocol LiveLocationService: AnyObject {
 @MainActor
 @Observable
 final class DemoFriendsService: LiveLocationService {
-    private(set) var friends: [Friend] = []
-    let isDemo = true
+    /// Demo friends exist only for guests ("Continue without an account"), never for a signed-in user.
+    @ObservationIgnored var enabled: () -> Bool = { false }
+    private var demoFriends: [Friend] = []
+    var friends: [Friend] { enabled() ? demoFriends : [] }
+    var isDemo: Bool { enabled() }
 
     func publish(_ point: TrackPoint, activity: ActivityKind) {}
 
     /// Places three demo friends on slopes/lifts of the loaded resort.
     func refresh(around map: ResortMap?) {
-        guard let map, !map.catalog.isEmpty else { friends = []; return }
+        guard enabled(), let map, !map.catalog.isEmpty else { demoFriends = []; return }
         let catalog = map.catalog
         let names: [(String, AppSettings.Ability)] = [("Ana", .advanced), ("Mihai", .intermediate), ("Ioana", .beginner)]
-        friends = names.enumerated().map { i, entry in
+        demoFriends = names.enumerated().map { i, entry in
             let way = catalog[(i * 7 + 3) % catalog.count]
             let pos = way.geometry[way.geometry.count / 2]
-            return Friend(id: "demo-\(i)", name: entry.0, ability: entry.1, position: pos,
+            return Friend(id: "demo-\(i)", name: "\(entry.0) (demo)", ability: entry.1, position: pos,
                           updatedAt: Date().addingTimeInterval(i == 2 ? -400 : -20),
                           activity: way.isLift ? .lift : (i == 1 ? .stopped : .skiing),
                           currentWay: way.displayName)

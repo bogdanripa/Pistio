@@ -50,10 +50,10 @@ struct FriendsView: View {
                     Button { meetUp = true } label: {
                         Label {
                             VStack(alignment: .leading) {
-                                Text(sp.t(en: "Plan where to meet", ro: "Alege unde vă întâlniți")).foregroundStyle(.primary)
+                                Text(sp.t(en: "Plan where to meet", ro: "Alege unde vă întâlniți")).foregroundStyle(Color.brandBlue)
                                 Text(sp.t(en: "A hut or lift everyone reaches at about the same time",
                                           ro: "O cabană sau instalație la care ajungeți toți cam în același timp"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                             }
                         } icon: { Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.brandBlue) }
                     }

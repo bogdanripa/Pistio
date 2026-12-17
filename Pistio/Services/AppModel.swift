@@ -21,6 +21,8 @@ final class AppModel {
     let resorts = ResortStore()
     let contributions = ContributionStore()
     let friends: LiveLocationService = DemoFriendsService()
+    /// Guests (no Google account) get demo friends to try regrouping; signed-in users never do.
+    var isGuest: Bool { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
     let importer: ImportCoordinator
 
     let account = AccountStore()
@@ -60,6 +62,8 @@ final class AppModel {
 
     private init() {
         importer = ImportCoordinator(logbook: logbook)
+        let account = self.account
+        (friends as? DemoFriendsService)?.enabled = { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
         _autoResort = AutoResort(resorts: resorts)
         _navigator = Navigator(model: self)
         _regroup = RegroupController(model: self)
@@ -221,7 +225,7 @@ final class AppModel {
             .filter { !$0.sharingPaused && known.contains($0.id) && (crew.isEmpty || crew.contains($0.id)) }
             .map { Sighting(id: $0.id, name: $0.name, position: $0.position, updatedAt: $0.updatedAt.epoch, place: $0.currentWay) }
         let active = recorder.isRecording || (map?.boundingBox?.contains(c: me) ?? false)
-        nearby.check(me: me, friends: sightings, active: active, speech: speech)
+        nearby.check(me: me, friends: sightings, active: active, skiing: recorder.currentActivity == .skiing, speech: speech)
     }
 }
 
@@ -286,8 +290,8 @@ final class AppSettings {
         let d = UserDefaults.standard
         ability = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         displayName = d.string(forKey: "displayName") ?? "Me"
-        shareLiveLocation = d.bool(forKey: "shareLiveLocation")
-        contributeTraces = d.bool(forKey: "contributeTraces")
+        shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
+        contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
         liftsCloseHour = d.object(forKey: "liftsCloseHour") as? Int ?? 16

@@ -9,7 +9,7 @@ struct SignInView: View {
         VStack(spacing: 20) {
             Spacer()
             Image("Logo").resizable().scaledToFit().frame(height: 64).accessibilityLabel("Pistio")
-            Text("The Waze for skiing.").font(.title3).foregroundStyle(Color.brandNavy)
+            Text("Your crew, your runs, the whole mountain.").font(.title3).foregroundStyle(Color.brandNavy)
             Text("Record your days, find your way down by voice and meet your friends on the mountain.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 .padding(.horizontal)
@@ -38,7 +38,7 @@ struct SignInView: View {
                     .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             #endif
-            Text("We use your Google name and email for your Pistio profile. Your location is shared only with groups you choose.")
+            Text("We use your Google name and email for your Pistio profile. While you ski, your live location is shared with your Pistio friends. Turn it off anytime in Settings.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .padding(28)

@@ -50,7 +50,7 @@ fun SignInScreen(vm: AppViewModel) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(64.dp))
-            Text("The Waze for skiing.", style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
+            Text("Your crew, your runs, the whole mountain.", style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
             Spacer(Modifier.height(24.dp))
             Text("Sign in to meet your friends on the mountain and help improve the map.",
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
@@ -81,10 +81,12 @@ fun SignInScreen(vm: AppViewModel) {
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+            TextButton(onClick = { vm.account.continueAsGuest() }, enabled = !busy) {
+                Text("Continue without an account", fontWeight = FontWeight.Medium)
+            }
             if (BuildConfig.DEBUG && !vm.account.isConfigured) {
                 Text("Google sign-in isn't configured in this build. See docs/google-sign-in.md.",
                     style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                TextButton(onClick = { vm.account.continueAsDeveloper() }) { Text("Continue without signing in (debug only)") }
             }
         }
     }

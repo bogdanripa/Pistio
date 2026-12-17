@@ -70,16 +70,24 @@ final class NearbyAnnouncer {
         set { UserDefaults.standard.set(PistioJson.shared.encodeNearby(m: newValue), forKey: Self.key) }
     }
 
-    func check(me: Coordinate?, friends: [Sighting], active: Bool, speech: Speech) {
+    /// Not chatty: speaks at most once every 10 minutes, never while skiing downhill (the banner and
+    /// a quiet notification still show), and several friends at once become one line.
+    @ObservationIgnored private var lastSpoken: Date = .distantPast
+
+    func check(me: Coordinate?, friends: [Sighting], active: Bool, skiing: Bool, speech: Speech) {
         let result = detector.check(me: me, friends: friends, memory: memory, now: Date().epoch, active: active, speech: speech)
         if let mem = result.second { memory = mem }
-        for a in (result.first as? [NearbyAlert]) ?? [] {
+        let alerts = (result.first as? [NearbyAlert]) ?? []
+        if let first = alerts.first, !skiing, Date().timeIntervalSince(lastSpoken) >= 600 {
+            lastSpoken = Date()
+            speak(alerts.count == 1 ? first.spoken
+                  : speech.t(en: "\(alerts.count) friends are nearby.", ro: "\(alerts.count) prieteni sunt în apropiere."))
+        }
+        for a in alerts {
             last = a
-            speak(a.spoken)
             let content = UNMutableNotificationContent()
             content.title = a.title
             content.body = a.text
-            content.sound = .default
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "pistio.nearby.\(a.friendId)", content: content, trigger: nil))
         }
     }

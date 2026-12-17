@@ -45,7 +45,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Live location is shared only with the groups you choose, only while this is on.")
+                    Text("Both are on by default. Your live location goes only to your Pistio friends (or just your crew on a trip), and only while you're recording a ski day. Map tracks are anonymous: runs and lifts without your name. Turn either off here any time.")
                 }
                 Section {
                     Toggle("Spoken guidance", isOn: $settings.voiceGuidance)

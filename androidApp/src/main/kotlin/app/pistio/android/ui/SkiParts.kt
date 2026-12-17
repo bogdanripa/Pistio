@@ -236,7 +236,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle("Privacy")
         ToggleRow("Share my live location with friends", s.shareLiveLocation) { v -> vm.settings.update { it.copy(shareLiveLocation = v) } }
         ToggleRow("Help improve the map with my tracks", s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
-        Text("Live location is shared only with the groups you choose, only while this is on.", style = MaterialTheme.typography.bodySmall)
+        Text("Both are on by default. Your live location goes only to your Pistio friends (or just your crew on a trip), and only while you're recording a ski day. Map tracks are anonymous: runs and lifts without your name. Turn either off here any time.", style = MaterialTheme.typography.bodySmall)
         SectionTitle("Pilot")
         ToggleRow("Moderator mode", s.moderatorMode) { v -> vm.settings.update { it.copy(moderatorMode = v) } }
         SectionTitle("Account")

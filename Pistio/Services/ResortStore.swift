@@ -62,7 +62,7 @@ final class ResortStore {
             UserDefaults.standard.set(info.id, forKey: "lastResort")
             onChange?()
         } catch {
-            lastError = "Couldn't load \(info.name): \(error.localizedDescription)"
+            lastError = "Couldn't load \(info.name). \(Self.describe(error))"
         }
     }
 
@@ -75,27 +75,56 @@ final class ResortStore {
         try await overpass(OsmImporter.shared.overpassQuery(box: box), timeout: 180)
     }
 
-    /// Runs an Overpass query against the public endpoints in turn.
+    /// Runs an Overpass query against the public endpoints in turn, twice, backing off when a server
+    /// is busy (429/504 or an HTML error page instead of JSON).
     func overpass(_ query: String, timeout: TimeInterval = 30) async throws -> Data {
         var lastError: Error = URLError(.cannotConnectToHost)
-        for endpoint in endpoints {
-            var req = URLRequest(url: endpoint, timeoutInterval: timeout)
-            req.httpMethod = "POST"
-            req.setValue("Pistio-iOS/0.1", forHTTPHeaderField: "User-Agent")
-            req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-            var allowed = CharacterSet.urlQueryAllowed
-            allowed.remove(charactersIn: "&+=;")
-            req.httpBody = "data=\(query.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")".data(using: .utf8)
-            do {
-                let (data, response) = try await URLSession.shared.data(for: req)
-                if let http = response as? HTTPURLResponse, http.statusCode == 200, data.first == UInt8(ascii: "{") {
-                    return data
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&+=;")
+        let body = "data=\(query.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")".data(using: .utf8)
+        for attempt in 0..<2 {
+            if attempt > 0 { try await Task.sleep(for: .seconds(4)) }
+            for endpoint in endpoints {
+                var req = URLRequest(url: endpoint, timeoutInterval: timeout)
+                req.httpMethod = "POST"
+                req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+                req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+                req.setValue("application/json", forHTTPHeaderField: "Accept")
+                req.httpBody = body
+                do {
+                    let (data, response) = try await URLSession.shared.data(for: req)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    if status == 200, data.first == UInt8(ascii: "{") { return data }
+                    lastError = OverpassError.busy
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    lastError = error
                 }
-                lastError = URLError(.badServerResponse)
-            } catch {
-                lastError = error
             }
         }
         throw lastError
     }
+
+    static let userAgent: String = {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        return "Pistio-iOS/\(v) (pistio@bogdanripa.com)"
+    }()
+
+    /// Words for people, not NSError codes.
+    static func describe(_ error: Error) -> String {
+        if error is OverpassError { return "The map server is busy. Try again in a minute." }
+        if let u = error as? URLError {
+            switch u.code {
+            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
+                return "You're offline. Connect to the internet to download this ski area."
+            case .timedOut: return "The map server took too long. Try again in a minute."
+            case .zeroByteResource: return "No slopes or lifts were found here."
+            default: return "The map server didn't answer. Try again in a minute."
+            }
+        }
+        return "Something went wrong reading the map data. Try again."
+    }
 }
+
+enum OverpassError: Error { case busy }

@@ -44,12 +44,21 @@ class NearbyAnnouncer(private val context: Context, private val speak: (String) 
         get() = prefs.getString("memory", null)?.let { runCatching { PistioJson.decodeNearby(it) }.getOrNull() } ?: NearbyMemory()
         set(v) { prefs.edit().putString("memory", PistioJson.encodeNearby(v)).apply() }
 
-    fun check(me: app.pistio.core.Coordinate?, friends: List<Sighting>, active: Boolean, speech: Speech) {
+    /** Not chatty: speaks at most once every 10 minutes, never while skiing downhill (the banner and a
+     *  notification still show), and several friends at once become one line. */
+    private var lastSpoken = 0.0
+
+    fun check(me: app.pistio.core.Coordinate?, friends: List<Sighting>, active: Boolean, skiing: Boolean, speech: Speech) {
         val (alerts, mem) = detector.check(me, friends, memory, Time.now(), active, speech)
         memory = mem
+        val now = Time.now()
+        if (alerts.isNotEmpty() && !skiing && now - lastSpoken >= 600) {
+            lastSpoken = now
+            speak(if (alerts.size == 1) alerts[0].spoken
+                  else speech.t("${alerts.size} friends are nearby.", "${alerts.size} prieteni sunt în apropiere."))
+        }
         alerts.forEach { a ->
             _last.value = a
-            speak(a.spoken)
             notify(a, speech)
         }
     }

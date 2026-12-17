@@ -18,7 +18,7 @@ struct SkiView: View {
         ZStack(alignment: .bottom) {
             map.ignoresSafeArea(edges: .top)
             VStack(spacing: 8) {
-                HStack { Spacer(); VoiceButton() }.padding(.horizontal)
+                if model.map != nil { HStack { Spacer(); VoiceButton() }.padding(.horizontal) }
                 VStack(spacing: 8) {
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
                     if let g = model.regroup.summary { GroupCard(summary: g) }
@@ -156,21 +156,16 @@ struct SkiView: View {
                     if let r = m.route {
                         MapPolyline(coordinates: r.geometry.map(\.cl)).stroke(Color.brandNavy.opacity(0.35), lineWidth: 4)
                     }
-                    Annotation(m.name, coordinate: m.position.cl) {
-                        Image(systemName: "figure.skiing.downhill")
-                            .padding(6)
-                            .background(Circle().fill(m.concern ? Color.red : Color.brandTeal))
-                            .foregroundStyle(.white)
+                    Annotation("", coordinate: m.position.cl, anchor: .bottom) {
+                        FriendBubble(name: m.name, concern: m.concern)
                     }
                 }
             } else {
                 // On a trip, the map shows the crew, not all 100 Pistio friends.
                 ForEach(model.friends.friends.filter { model.crewIds.isEmpty || model.crewIds.contains($0.id) }) { f in
-                    Annotation(f.name, coordinate: f.position.cl) {
-                        Image(systemName: f.activity.symbol)
-                            .padding(6)
-                            .background(Circle().fill(f.isStale() ? .gray : f.activity.color))
-                            .foregroundStyle(.white)
+                    Annotation("", coordinate: f.position.cl, anchor: .bottom) {
+                        FriendBubble(name: f.name, status: f.activity.color, statusSymbol: f.activity.symbol,
+                                     updatedAt: f.updatedAt, stale: f.isStale())
                     }
                 }
             }

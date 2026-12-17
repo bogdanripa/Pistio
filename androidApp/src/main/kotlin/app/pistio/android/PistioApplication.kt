@@ -1,5 +1,6 @@
 package app.pistio.android
 
+import app.pistio.core.activity.ActivityKind
 import android.app.Application
 import app.pistio.android.data.AccountRepository
 import app.pistio.android.data.ContributionRepository
@@ -69,8 +70,8 @@ class AppContainer(app: Application) {
     val resorts = ResortRepository(app, scope)
     val contributions = ContributionRepository(app.filesDir, scope)
     val importer = ImportRepository(app, logbook, scope)
-    val friends: LiveLocationService = DemoFriendsService()
     val account = AccountRepository(app)
+    val friends: LiveLocationService = DemoFriendsService { account.isGuest }
     val presence = PresenceManager(app)
     val autoResort = AutoResort(resorts, scope)
     val problems = ProblemRepository(app.filesDir, scope)
@@ -142,7 +143,7 @@ class AppContainer(app: Application) {
                 val known = social.graph.value.friends.map { it.id }.toSet()
                 val sightings = f.filter { it.id in known && !it.sharingPaused }
                     .map { Sighting(it.id, it.name, it.position, it.updatedAt, it.currentWay) }
-                nearby.check(me, sightings, active, speech())
+                nearby.check(me, sightings, active, s.activity == ActivityKind.SKIING, speech())
             }
         }
         tracker.onDayFinished = { day -> logbook.add(listOf(day)); presence.cancelNotification() }

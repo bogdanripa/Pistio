@@ -172,12 +172,12 @@ fun SkiScreen(vm: AppViewModel) {
         val g = group
         if (g != null) {
             g.members.forEach { m -> m.route?.let { add(MapItem.Line(it.geometry, Brand.Navy.copy(alpha = 0.35f), 6f)) } }
-            g.members.forEach { m -> add(MapItem.Dot(m.position, if (m.concern) Color(0xFFC62828) else Brand.Teal, m.name)) }
+            g.members.forEach { m -> add(MapItem.Friend(m.position, m.name, null, stale = false, concern = m.concern)) }
         } else {
             // On a trip, the map shows the crew, not all 100 Pistio friends.
             val crew = vm.container.crewIds()
             friends.filter { crew.isEmpty() || it.id in crew }
-                .forEach { f -> add(MapItem.Dot(f.position, if (f.isStale()) Color.Gray else f.activity.color, f.name)) }
+                .forEach { f -> add(MapItem.Friend(f.position, f.name, f.activity.color, f.isStale(), ((app.pistio.core.Time.now() - f.updatedAt) / 60).toInt())) }
         }
         rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
         if (contributions.isNotEmpty()) {

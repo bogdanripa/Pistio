@@ -21,7 +21,7 @@ settings:
     DEVELOPMENT_TEAM: Y6SUP9Q5H2
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "2"
+    CURRENT_PROJECT_VERSION: "3"
 
 targets:
   Pistio:
@@ -65,6 +65,8 @@ targets:
     info:
       path: Pistio/Info.plist
       properties:
+        # The design is light (white cards, navy text); keep it light when the phone is in dark mode.
+        UIUserInterfaceStyle: Light
         ITSAppUsesNonExemptEncryption: false
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

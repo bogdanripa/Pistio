@@ -132,6 +132,7 @@ private val ridge = listOf(0f to .78f, .08f to .62f, .16f to .70f, .27f to .44f,
 @Composable
 fun HeroHeader(eyebrow: String?, title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {},
                content: @Composable ColumnScope.() -> Unit = {}) {
+    LightStatusBarIcons()
     Box(modifier.fillMaxWidth().background(Brand.hero)) {
         Canvas(Modifier.matchParentSize()) {
             val far = Path().apply {
@@ -275,4 +276,17 @@ fun RouteSteps(route: Route) {
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Brand.Blue, letterSpacing = 1.2.sp,
         modifier = modifier.padding(top = 18.dp, bottom = 6.dp))
+}
+
+/** The app is light, so the status bar has dark icons; screens topped by the night-sky hero switch
+ *  to light icons while they're shown. */
+@Composable
+fun LightStatusBarIcons() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(view) {
+        val window = (view.context as? android.app.Activity)?.window
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        controller?.isAppearanceLightStatusBars = false
+        onDispose { controller?.isAppearanceLightStatusBars = true }
+    }
 }

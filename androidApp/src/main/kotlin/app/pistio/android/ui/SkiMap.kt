@@ -31,6 +31,9 @@ sealed interface MapItem {
     data class Line(val points: List<Coordinate>, val color: Color, val width: Float = 8f) : MapItem
     data class Dot(val at: Coordinate, val color: Color, val title: String, val radius: Double = 6.0) : MapItem
     data class Pin(val at: Coordinate, val title: String) : MapItem
+    /** A friend: round avatar with initials, white ring, tail and a name pill (faded when stale). */
+    data class Friend(val at: Coordinate, val name: String, val status: Color?, val stale: Boolean,
+                      val minutesAgo: Int = 0, val concern: Boolean = false) : MapItem
 }
 
 private fun Coordinate.geo() = GeoPoint(latitude, longitude)
@@ -108,6 +111,69 @@ private fun addItem(view: MapView, item: MapItem) {
             title = item.title
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
         }
+        is MapItem.Friend -> Marker(view).apply {
+            position = item.at.geo()
+            title = item.name
+            icon = android.graphics.drawable.BitmapDrawable(view.resources, friendBubble(view.resources.displayMetrics.density, item))
+            // Anchor at the tail's tip, which sits just above the name pill.
+            setAnchor(Marker.ANCHOR_CENTER, FRIEND_TAIL_FRACTION)
+        }
     }
     view.overlays += overlay
+}
+
+private const val FRIEND_TAIL_FRACTION = 50f / 74f
+
+private val friendPalette = intArrayOf(
+    0xFFE84D3D.toInt(), 0xFF2980BA.toInt(), 0xFF8F45AD.toInt(), 0xFFD45400.toInt(),
+    0xFF178C66.toInt(), 0xFFBF3878.toInt(), 0xFF3366D9.toInt(), 0xFF73731A.toInt(),
+)
+
+/** Same name → same colour as on iOS (djb2 hash). */
+internal fun friendColor(name: String): Int {
+    var h = 5381L
+    for (c in name) h = (h * 33 + c.code) and 0xFFFFFFFFL
+    return friendPalette[(h % friendPalette.size).toInt()]
+}
+
+/** Draws the friend marker: 74 dp tall, avatar on top, tail tip at 50 dp, name pill below. */
+private fun friendBubble(density: Float, f: MapItem.Friend): android.graphics.Bitmap {
+    val clean = f.name.removeSuffix(" (demo)")
+    val first = clean.split(" ").firstOrNull().orEmpty().ifEmpty { clean }
+    val label = if (f.stale) (if (f.minutesAgo < 60) "$first · ${maxOf(1, f.minutesAgo)} min ago" else "$first · ${f.minutesAgo / 60} h ago") else first
+    val initials = clean.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+    val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f * density; typeface = android.graphics.Typeface.DEFAULT_BOLD; color = 0xFF0B1B3F.toInt() }
+    val pillW = text.measureText(label) + 14f * density
+    val w = maxOf(56f * density, pillW + 6f * density)
+    val h = 74f * density
+    val bmp = android.graphics.Bitmap.createBitmap(w.toInt(), h.toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val alpha = if (f.stale) 150 else 255
+    val cx = w / 2; val cy = 24f * density; val r = 19f * density
+    val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(3f * density, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+    c.drawCircle(cx, cy + 2f * density, r + 3f * density, shadow)
+    // Tail
+    val tail = android.graphics.Path().apply {
+        moveTo(cx - 6f * density, cy + r); lineTo(cx + 6f * density, cy + r); lineTo(cx, 50f * density); close()
+    }
+    c.drawPath(tail, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
+    // Ring and avatar
+    c.drawCircle(cx, cy, r + 3f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
+    c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (f.concern) 0xFFC62828.toInt() else friendColor(clean); this.alpha = alpha })
+    val ini = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15f * density; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER; this.alpha = alpha }
+    c.drawText(initials, cx, cy - (ini.descent() + ini.ascent()) / 2, ini)
+    // Status dot
+    f.status?.let { s ->
+        val sx = cx + r * 0.75f; val sy = cy - r * 0.75f
+        c.drawCircle(sx, sy, 7f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
+        c.drawCircle(sx, sy, 5f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = s.toArgb(); this.alpha = alpha })
+    }
+    // Name pill
+    val top = 54f * density; val bottom = h - 2f * density
+    val rect = android.graphics.RectF(cx - pillW / 2, top, cx + pillW / 2, bottom)
+    c.drawRoundRect(android.graphics.RectF(rect).apply { offset(0f, 1f * density) }, 10f * density, 10f * density, shadow)
+    c.drawRoundRect(rect, 10f * density, 10f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
+    text.alpha = alpha
+    c.drawText(label, cx - text.measureText(label) / 2, (top + bottom) / 2 - (text.descent() + text.ascent()) / 2, text)
+    return bmp
 }

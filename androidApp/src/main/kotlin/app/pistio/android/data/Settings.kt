@@ -17,9 +17,10 @@ enum class Ability(val label: String, val profile: SkierProfile) {
 data class SettingsState(
     val displayName: String = "Me",
     val ability: Ability = Ability.INTERMEDIATE,
-    val shareLiveLocation: Boolean = false,
+    /** On by default: the point is finding your friends. Shared only while recording. */
+    val shareLiveLocation: Boolean = true,
     /** Separate opt-in for de-identified traces used in map discovery. */
-    val contributeTraces: Boolean = false,
+    val contributeTraces: Boolean = true,
     val moderatorMode: Boolean = false,
     val liftsCloseHour: Int = 16,
     val lastResortId: String? = null,
@@ -55,8 +56,8 @@ class Settings(context: Context) {
         SettingsState(
             displayName = prefs.getString("displayName", "Me") ?: "Me",
             ability = runCatching { Ability.valueOf(prefs.getString("ability", "")!!) }.getOrDefault(Ability.INTERMEDIATE),
-            shareLiveLocation = prefs.getBoolean("shareLiveLocation", false),
-            contributeTraces = prefs.getBoolean("contributeTraces", false),
+            shareLiveLocation = prefs.getBoolean("shareLiveLocation", true),
+            contributeTraces = prefs.getBoolean("contributeTraces", true),
             moderatorMode = prefs.getBoolean("moderatorMode", false),
             liftsCloseHour = prefs.getInt("liftsCloseHour", 16),
             lastResortId = prefs.getString("lastResort", null),

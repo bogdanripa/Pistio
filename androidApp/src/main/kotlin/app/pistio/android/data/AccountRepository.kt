@@ -64,10 +64,16 @@ class AccountRepository(private val context: Context) {
         }
     }
 
-    /** Debug builds without a configured client id can still be tried out. */
-    fun continueAsDeveloper() {
-        if (BuildConfig.DEBUG && !isConfigured) save(Account("developer", null, "Developer", null, Time.now()))
+    /** Use Pistio without a Google account: a local guest profile that stays on this device. */
+    fun continueAsGuest() {
+        save(Account("guest-" + java.util.UUID.randomUUID().toString().take(8), null, "Guest", null, Time.now()))
     }
+
+    /** Kept for the screenshot test. */
+    fun continueAsDeveloper() = continueAsGuest()
+
+    /** Guests get demo friends to try regrouping; signed-in users never do. */
+    val isGuest: Boolean get() = account.value?.id?.let { it.startsWith("guest-") || it == "developer" } ?: false
 
     suspend fun signOut() {
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
