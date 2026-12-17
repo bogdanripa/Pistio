@@ -2,4 +2,5 @@
     <string name="app_name">Pistio</string>
     <string name="recording_channel">Ski day recording</string>
     <string name="recording_title">Recording your ski day</string>
+    <string name="guiding_title">Guiding you down the mountain</string>
 </resources>

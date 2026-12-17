@@ -1,10 +1,12 @@
 package app.pistio.core
 
+import app.pistio.core.account.Account
 import app.pistio.core.activity.DaySummary
 import app.pistio.core.activity.SkiDay
 import app.pistio.core.community.Contribution
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.ResortMap
+import app.pistio.core.watch.WatchState
 import kotlinx.datetime.Clock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -44,6 +46,14 @@ object PistioJson {
     fun encodeResorts(list: List<ResortInfo>): String = json.encodeToString(ListSerializer(ResortInfo.serializer()), list)
     @Throws(Exception::class)
     fun decodeResorts(s: String): List<ResortInfo> = json.decodeFromString(ListSerializer(ResortInfo.serializer()), s)
+
+    fun encodeAccount(account: Account): String = json.encodeToString(Account.serializer(), account)
+    @Throws(Exception::class)
+    fun decodeAccount(s: String): Account = json.decodeFromString(Account.serializer(), s)
+
+    fun encodeWatchState(state: WatchState): String = json.encodeToString(WatchState.serializer(), state)
+    @Throws(Exception::class)
+    fun decodeWatchState(s: String): WatchState = json.decodeFromString(WatchState.serializer(), s)
 
     fun encodeStrings(list: List<String>): String = json.encodeToString(ListSerializer(String.serializer()), list)
 }

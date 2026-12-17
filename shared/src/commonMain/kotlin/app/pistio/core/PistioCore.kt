@@ -12,6 +12,7 @@ import app.pistio.core.community.Contribution
 import app.pistio.core.community.ContributionBook
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.community.applying
+import app.pistio.core.guidance.VoiceGuide
 import app.pistio.core.importing.TrackImporter
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PisteDifficulty
@@ -19,7 +20,10 @@ import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.MeetUpPlan
 import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Participant
+import app.pistio.core.routing.Route
 import app.pistio.core.routing.RoutingConditions
+import app.pistio.core.voice.VoiceCommand
+import app.pistio.core.voice.VoiceCommands
 
 /**
  * Entry points with the defaults filled in. Objective-C/Swift export has no default arguments,
@@ -73,4 +77,11 @@ object PistioCore {
      * with the enum's own `name` property in Objective-C, so Swift uses this instead.
      */
     fun contributionKind(name: String): ContributionKind = ContributionKind.valueOf(name)
+
+    fun voiceGuide(route: Route, map: ResortMap, destinationName: String): VoiceGuide =
+        VoiceGuide.create(route, map, destinationName)
+
+    fun parseVoice(text: String, map: ResortMap?): VoiceCommand = VoiceCommands.parse(text, map)
+
+    fun account(idToken: String, now: Double) = app.pistio.core.account.GoogleIdToken.account(idToken, now)
 }

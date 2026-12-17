@@ -1,3 +1,20 @@
+import java.util.Properties
+
+/**
+ * OAuth "Web application" client id used as the server client id for Sign in with Google
+ * (see docs/google-sign-in.md). Set `pistio.googleWebClientId` in local.properties,
+ * gradle.properties or the PISTIO_GOOGLE_WEB_CLIENT_ID environment variable.
+ */
+val googleWebClientId: String = run {
+    val local = Properties().apply {
+        rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
+    local.getProperty("pistio.googleWebClientId")
+        ?: providers.gradleProperty("pistio.googleWebClientId").orNull
+        ?: System.getenv("PISTIO_GOOGLE_WEB_CLIENT_ID")
+        ?: ""
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -14,6 +31,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     buildTypes {
@@ -26,7 +44,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {
@@ -47,4 +68,11 @@ dependencies {
     implementation(libs.documentfile)
     // Pinned: older transitive versions break registerForActivityResult.
     implementation(libs.fragment)
+    // Sign in with Google (Credential Manager) — the only sign-in method.
+    implementation(libs.credentials)
+    implementation(libs.credentials.play.services)
+    implementation(libs.googleid)
+    // Wear OS companion link.
+    implementation(libs.play.services.wearable)
+    implementation(libs.kotlinx.coroutines.play.services)
 }

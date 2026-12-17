@@ -1,6 +1,7 @@
 package app.pistio.android
 
 import android.app.Application
+import app.pistio.android.data.AccountRepository
 import app.pistio.android.data.ContributionRepository
 import app.pistio.android.data.DemoFriendsService
 import app.pistio.android.data.ImportRepository
@@ -9,7 +10,22 @@ import app.pistio.android.data.LocationTracker
 import app.pistio.android.data.LogbookRepository
 import app.pistio.android.data.ResortRepository
 import app.pistio.android.data.Settings
+import app.pistio.android.voice.HeadsetButton
+import app.pistio.android.voice.VoiceInput
+import app.pistio.android.voice.VoiceOutput
+import app.pistio.android.watch.WatchBridge
+import app.pistio.core.Time
+import app.pistio.core.community.applying
+import app.pistio.core.map.ResortMap
+import app.pistio.core.routing.Router
+import app.pistio.core.routing.RoutingConditions
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import org.osmdroid.config.Configuration
@@ -38,9 +54,33 @@ class AppContainer(app: Application) {
     val contributions = ContributionRepository(app.filesDir, scope)
     val importer = ImportRepository(app, logbook, scope)
     val friends: LiveLocationService = DemoFriendsService()
+    val account = AccountRepository(app)
+
+    /** Resort map with verified community corrections applied, plus its router. */
+    val mapState: StateFlow<Pair<ResortMap, Router>?> =
+        combine(resorts.current, contributions.all) { base, all ->
+            base?.let {
+                val m = it.applying(all.filter { c -> c.resortId == it.id }, Time.now())
+                m to Router(m)
+            }
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Google account id once signed in (the only sign-in method). */
+    val userId: String get() = account.account.value?.userId ?: "device:${settings.deviceId}"
+
+    /** Routing conditions with fresh community reports for the current resort. */
+    fun conditions(): RoutingConditions =
+        RoutingConditions(Time.now(), liftsCloseAt = settings.current.liftsCloseToday())
+            .applying(contributions.forResort(mapState.value?.first?.id))
+
+    val voiceOutput = VoiceOutput(app)
+    val navigator = Navigator(tracker, settings, voiceOutput, VoiceInput(app), mapState, ::conditions)
+    val watch = WatchBridge(app, scope, navigator, tracker.state, account.account,
+        mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null))
 
     init {
         tracker.onDayFinished = { day -> logbook.add(listOf(day)) }
+        navigator.attachHeadset(HeadsetButton(app) { navigator.promptAndListen() })
     }
 }
 

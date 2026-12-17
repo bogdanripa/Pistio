@@ -12,6 +12,11 @@ osmdroid = "6.1.20"
 playServicesLocation = "21.3.0"
 documentfile = "1.0.1"
 fragment = "1.8.5"
+credentials = "1.3.0"
+googleid = "1.1.1"
+playServicesWearable = "18.2.0"
+wearCompose = "1.4.0"
+coroutinesPlayServices = "1.9.0"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -30,6 +35,13 @@ navigation-compose = { module = "androidx.navigation:navigation-compose", versio
 osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
 fragment = { module = "androidx.fragment:fragment-ktx", version.ref = "fragment" }
 documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
+credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
+credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
+googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
+play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "playServicesWearable" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
+wear-compose-material = { module = "androidx.wear.compose:compose-material", version.ref = "wearCompose" }
+wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 
 [plugins]

@@ -30,5 +30,14 @@ class RealDataTest {
             println("  from ${lift.displayName}: $n/${lifts.size} lift bottoms reachable")
         }
         assertTrue(reachable > lifts.size)
+
+        // What voice guidance would say on a few real routes (top of each lift → bottom of the others).
+        val tops = lifts.filter { it.liftType?.isEnclosed == true }
+        for (from in tops) for (to in lifts.filter { it.id != from.id }.take(3)) {
+            val route = router.route(from.geometry.last(), map.nearestNode(to.geometry.first())!!, SkierProfile.INTERMEDIATE, cond) ?: continue
+            val ms = app.pistio.core.guidance.ManeuverBuilder.build(route, map)
+            println("  ${from.displayName} top → ${to.displayName}: ${route.steps.size} steps, ${ms.size} spoken")
+            ms.forEach { println("      @${it.distanceAlong.toInt()} m  ${it.text}") }
+        }
     }
 }

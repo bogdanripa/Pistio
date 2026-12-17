@@ -23,6 +23,8 @@ data class SettingsState(
     val moderatorMode: Boolean = false,
     val liftsCloseHour: Int = 16,
     val lastResortId: String? = null,
+    /** Spoken turn-by-turn guidance while following a route. */
+    val voiceGuidance: Boolean = true,
 ) {
     /** Epoch seconds of today's lift closing time. */
     fun liftsCloseToday(): Double {
@@ -37,7 +39,8 @@ data class SettingsState(
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    val userId: String = prefs.getString("userId", null) ?: UUID.randomUUID().toString().also {
+    /** Device id, used only until the user signs in with Google. */
+    val deviceId: String = prefs.getString("userId", null) ?: UUID.randomUUID().toString().also {
         prefs.edit().putString("userId", it).apply()
     }
 
@@ -50,6 +53,7 @@ class Settings(context: Context) {
             moderatorMode = prefs.getBoolean("moderatorMode", false),
             liftsCloseHour = prefs.getInt("liftsCloseHour", 16),
             lastResortId = prefs.getString("lastResort", null),
+            voiceGuidance = prefs.getBoolean("voiceGuidance", true),
         ),
     )
     val state: StateFlow<SettingsState> = _state.asStateFlow()
@@ -66,6 +70,7 @@ class Settings(context: Context) {
             .putBoolean("moderatorMode", s.moderatorMode)
             .putInt("liftsCloseHour", s.liftsCloseHour)
             .putString("lastResort", s.lastResortId)
+            .putBoolean("voiceGuidance", s.voiceGuidance)
             .apply()
     }
 }

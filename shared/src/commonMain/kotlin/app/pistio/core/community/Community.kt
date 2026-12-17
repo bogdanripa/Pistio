@@ -19,6 +19,8 @@ enum class ContributionKind(val label: String, val isTemporary: Boolean, /** Sec
     LIFT_TYPE("Lift type", false, Double.POSITIVE_INFINITY),
     MISSING_CONNECTOR("Missing connection", false, Double.POSITIVE_INFINITY),
     POINT_OF_INTEREST("Restaurant / meeting point", false, Double.POSITIVE_INFINITY),
+    /** How to recognise a lift or slope ("blue bubble"), spoken by voice guidance. */
+    LANDMARK("How to recognise it", false, Double.POSITIVE_INFINITY),
     // Temporary conditions
     CLOSURE("Closed", true, 3 * 3600.0),
     LONG_QUEUE("Long queue", true, 45 * 60.0),
@@ -99,6 +101,7 @@ fun ResortMap.applying(contributions: List<Contribution>, now: Double, policy: M
         val changed = when (c.kind) {
             ContributionKind.NAME -> way.copy(name = c.value)
             ContributionKind.NUMBER -> way.copy(ref = c.value)
+            ContributionKind.LANDMARK -> way.copy(hint = c.value.trim().takeIf { it.isNotEmpty() })
             ContributionKind.DIFFICULTY ->
                 if (way.type == WayType.PISTE) PisteDifficulty.parse(c.value)?.let { way.copy(difficulty = it) } else null
             ContributionKind.LIFT_TYPE ->

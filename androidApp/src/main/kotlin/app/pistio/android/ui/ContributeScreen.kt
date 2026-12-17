@@ -109,8 +109,8 @@ fun ContributeScreen(vm: AppViewModel) {
                         Text("${c.wayId?.let { map.ways[it]?.displayName } ?: "Location"} · ${Format.time(c.createdAt)} · ${c.confirmations.size} confirmed",
                             style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TextButton(onClick = { vm.contributions.confirm(c.id, vm.settings.userId) }, enabled = vm.settings.userId !in c.confirmations) { Text("Confirm") }
-                            TextButton(onClick = { vm.contributions.dispute(c.id, vm.settings.userId) }, enabled = vm.settings.userId !in c.disputes) { Text("Wrong") }
+                            TextButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, enabled = vm.userId !in c.confirmations) { Text("Confirm") }
+                            TextButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, enabled = vm.userId !in c.disputes) { Text("Wrong") }
                             if (settings.moderatorMode) {
                                 TextButton(onClick = { vm.contributions.moderate(c.id, true) }) { Text("Approve", color = Color(0xFF2E7D32)) }
                                 TextButton(onClick = { vm.contributions.moderate(c.id, false) }) { Text("Reject", color = Color(0xFFD32F2F)) }
@@ -162,7 +162,11 @@ private fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) -> 
         WayRow(way)
         Text("What's wrong?")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val kinds = buildList { add(ContributionKind.NAME); add(ContributionKind.NUMBER); if (!way.isLift) add(ContributionKind.DIFFICULTY) }
+            val kinds = buildList {
+                add(ContributionKind.NAME); add(ContributionKind.NUMBER)
+                if (!way.isLift) add(ContributionKind.DIFFICULTY)
+                add(ContributionKind.LANDMARK)
+            }
             kinds.forEach { k -> FilterChip(kind == k, { kind = k }, { Text(k.label) }) }
         }
         if (kind == ContributionKind.DIFFICULTY) {
@@ -171,7 +175,14 @@ private fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) -> 
             }
         } else {
             OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(),
-                label = { Text(if (kind == ContributionKind.NUMBER) "Official number" else "Correct name") })
+                label = { Text(when (kind) {
+                    ContributionKind.NUMBER -> "Official number"
+                    ContributionKind.LANDMARK -> if (way.isLift) "e.g. the blue bubble" else "e.g. starts behind the restaurant"
+                    else -> "Correct name"
+                }) },
+                supportingText = if (kind == ContributionKind.LANDMARK) {
+                    { Text("Voice guidance says this, so skiers pick the right lift or slope.") }
+                } else null)
         }
         Button(
             onClick = { onSubmit(kind, if (kind == ContributionKind.DIFFICULTY) difficulty.osmValue else value.trim()) },

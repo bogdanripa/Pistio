@@ -77,6 +77,12 @@ data class MapWay(
     val geometry: List<Coordinate>,
     /** Can be travelled both ways (connectors, `piste:oneway=no`). */
     val bidirectional: Boolean = false,
+    /** Lifts: has a weather bubble/hood (`aerialway:bubble`). */
+    val bubble: Boolean? = null,
+    /** Lifts: seats per chair/cabin (`aerialway:occupancy`). */
+    val occupancy: Int? = null,
+    /** How to recognise it on the mountain, from the community ("the one with the blue bubble"). */
+    val hint: String? = null,
 ) {
     val length: Double get() = Geo.pathLength(geometry)
     val isLift: Boolean get() = type == WayType.LIFT

@@ -1,0 +1,181 @@
+package app.pistio.wear
+
+import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.TurnLeft
+import androidx.compose.material.icons.filled.TurnRight
+import androidx.compose.material.icons.filled.TurnSlightLeft
+import androidx.compose.material.icons.filled.TurnSlightRight
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import androidx.wear.compose.material.Button
+import androidx.wear.compose.material.ButtonDefaults
+import androidx.wear.compose.material.Icon
+import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.Scaffold
+import androidx.wear.compose.material.Text
+import androidx.wear.compose.material.TimeText
+import app.pistio.core.guidance.Turn
+import app.pistio.core.guidance.VoiceGuide
+import app.pistio.core.watch.WatchState
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private val BrandBlue = Color(0xFF0045FB)
+private val BrandTeal = Color(0xFF00D8CC)
+private val BrandNavy = Color(0xFF051840)
+
+class WatchActivity : ComponentActivity() {
+    private val speech = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (result.resultCode == Activity.RESULT_OK && !text.isNullOrBlank()) {
+            lifecycleScope.launch { PhoneLink.sendVoice(this@WatchActivity, text) }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val state by PhoneLink.state.collectAsState()
+            val connected by PhoneLink.connected.collectAsState()
+            val scope = rememberCoroutineScope()
+            LaunchedEffect(Unit) { PhoneLink.refresh(this@WatchActivity) }
+            LaunchedEffect(state.navigating) {
+                if (state.navigating) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            MaterialTheme {
+                Scaffold(timeText = { TimeText() }) {
+                    WatchScreen(
+                        state = state,
+                        connected = connected,
+                        onMic = { listen() },
+                        onAction = { action -> scope.launch { PhoneLink.sendAction(this@WatchActivity, action) } },
+                    )
+                }
+            }
+        }
+    }
+
+    private fun listen() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Where to?")
+        runCatching { speech.launch(intent) }
+    }
+}
+
+@Composable
+private fun WatchScreen(state: WatchState, connected: Boolean, onMic: () -> Unit, onAction: (String) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        when {
+            !connected -> Message("Open Pistio on your phone")
+            !state.signedIn -> Message("Sign in on your phone")
+            state.navigating -> Navigating(state)
+            else -> Idle(state)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmallButton(Icons.Filled.Mic, "Speak", BrandBlue, onMic)
+            when {
+                state.navigating -> SmallButton(Icons.Filled.Close, "Stop navigation", Color.DarkGray) { onAction("STOP_NAVIGATION") }
+                state.recording -> SmallButton(Icons.Filled.Stop, "Stop recording", Color(0xFFD32F2F)) { onAction("STOP_RECORDING") }
+                connected && state.signedIn -> SmallButton(Icons.Filled.FiberManualRecord, "Record", BrandNavy) { onAction("START_RECORDING") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Message(text: String) = Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.body1)
+
+@Composable
+private fun Navigating(s: WatchState) {
+    if (s.offRoute) {
+        Text("Rerouting…", color = Color(0xFFFFB300), fontWeight = FontWeight.Bold)
+        return
+    }
+    Icon(turnIcon(s.nextTurn), contentDescription = null, tint = BrandTeal, modifier = Modifier.size(40.dp))
+    s.distanceToNext?.let {
+        Text("${VoiceGuide.roundDistance(it)} m", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    }
+    Text(
+        s.nextShort ?: s.nextText ?: "Follow the route",
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        style = MaterialTheme.typography.caption1,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    s.remainingSeconds?.let {
+        Text("${(it / 60).roundToInt().coerceAtLeast(1)} min to ${s.destination ?: "go"}", style = MaterialTheme.typography.caption3, color = Color.LightGray)
+    }
+}
+
+@Composable
+private fun Idle(s: WatchState) {
+    Text(s.resort ?: "Pistio", fontWeight = FontWeight.Bold, color = BrandTeal)
+    if (s.recording) {
+        Text(
+            when (s.activity) { "LIFT" -> "On the lift"; "SKIING" -> "Skiing"; else -> "Recording" },
+            style = MaterialTheme.typography.caption1,
+        )
+        Text("${s.runs} runs · ${s.verticalMetres.roundToInt()} m", style = MaterialTheme.typography.body2)
+        Text("Top ${(s.topSpeed * 3.6).roundToInt()} km/h", style = MaterialTheme.typography.caption3, color = Color.LightGray)
+    } else {
+        Text("Say “take me to slope 32”", textAlign = TextAlign.Center, style = MaterialTheme.typography.caption2, color = Color.LightGray)
+    }
+}
+
+@Composable
+private fun SmallButton(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
+    Button(onClick = onClick, colors = ButtonDefaults.buttonColors(backgroundColor = color), modifier = Modifier.size(ButtonDefaults.SmallButtonSize)) {
+        Icon(icon, contentDescription = label)
+    }
+}
+
+private fun turnIcon(turn: Turn?): ImageVector = when (turn) {
+    Turn.LEFT -> Icons.Filled.TurnLeft
+    Turn.RIGHT -> Icons.Filled.TurnRight
+    Turn.KEEP_LEFT -> Icons.Filled.TurnSlightLeft
+    Turn.KEEP_RIGHT -> Icons.Filled.TurnSlightRight
+    Turn.STRAIGHT -> Icons.Filled.ArrowUpward
+    null -> Icons.AutoMirrored.Filled.ArrowForward
+}

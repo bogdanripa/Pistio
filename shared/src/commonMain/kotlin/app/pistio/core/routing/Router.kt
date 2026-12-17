@@ -58,6 +58,12 @@ data class RouteStep(
     val distance: Double,
     val duration: Double,
     val endCoordinate: Coordinate,
+    /** Indices into [Route.geometry] where this step starts and ends. */
+    val startIndex: Int = 0,
+    val endIndex: Int = 0,
+    /** Graph nodes where this step starts and ends (decision points for guidance). */
+    val startNode: Int = -1,
+    val endNode: Int = -1,
 ) {
     val instruction: String
         get() = when (type) {
@@ -213,9 +219,10 @@ class Router(val map: ResortMap) {
             val last = steps.lastOrNull()
             if (last != null && (last.wayId == e.wayId || (last.type == WayType.CONNECTOR && way.type == WayType.CONNECTOR))) {
                 steps[steps.size - 1] = last.copy(distance = last.distance + e.length, duration = last.duration + dt,
-                    endCoordinate = map.nodes[e.to])
+                    endCoordinate = map.nodes[e.to], endIndex = geometry.size - 1, endNode = e.to)
             } else {
-                steps += RouteStep(e.wayId, way.displayName, way.type, e.length, dt, map.nodes[e.to])
+                steps += RouteStep(e.wayId, way.displayName, way.type, e.length, dt, map.nodes[e.to],
+                    startIndex = geometry.size - 2, endIndex = geometry.size - 1, startNode = e.from, endNode = e.to)
             }
         }
         return Route(steps, tree.cost[to], distance, geometry, to)

@@ -9,6 +9,15 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Voice requests ("let's go to slope 32"), from the phone or a headset -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <!-- Android 11+ package visibility: speech recognition and text-to-speech engines -->
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
 
     <application
         android:name=".PistioApplication"
@@ -39,10 +48,21 @@
             </intent-filter>
         </activity>
 
-        <!-- Records the ski day with the screen off. Started from the foreground, so no background-location permission is needed. -->
+        <!-- GPS (and voice requests) with the screen off, while recording or following a route.
+             Started from the foreground, so no background-location permission is needed. -->
         <service
             android:name=".data.RecordingService"
             android:exported="false"
-            android:foregroundServiceType="location" />
+            android:foregroundServiceType="location|microphone" />
+
+        <!-- Voice requests and actions from the Wear OS watch -->
+        <service
+            android:name=".watch.PhoneWearService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/pistio" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

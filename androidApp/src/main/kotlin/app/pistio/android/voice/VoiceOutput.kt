@@ -1,0 +1,87 @@
+package app.pistio.android.voice
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Speaks guidance like a car navigator: tagged as navigation guidance so it goes to the headset or
+ * the phone speaker and briefly ducks music instead of stopping it. A newer instruction replaces one
+ * still being spoken.
+ */
+class VoiceOutput(private val context: Context) : TextToSpeech.OnInitListener {
+    private var tts: TextToSpeech? = null
+    private var ready = false
+    private val pending = ArrayDeque<Pair<String, (() -> Unit)?>>()
+    private val callbacks = HashMap<String, () -> Unit>()
+    private val ids = AtomicInteger()
+    private val main = Handler(Looper.getMainLooper())
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(attributes)
+        .build()
+
+    /** Speaks [text]; [then] runs when it has finished (or failed). */
+    fun speak(text: String, then: (() -> Unit)? = null) {
+        if (text.isBlank()) { then?.invoke(); return }
+        val engine = tts ?: TextToSpeech(context.applicationContext, this).also { tts = it }
+        if (!ready) { pending += text to then; return }
+        val id = "u${ids.incrementAndGet()}"
+        then?.let { callbacks[id] = it }
+        audio.requestAudioFocus(focus)
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), id)
+    }
+
+    fun stop() {
+        tts?.stop()
+        audio.abandonAudioFocusRequest(focus)
+    }
+
+    override fun onInit(status: Int) {
+        val engine = tts ?: return
+        if (status != TextToSpeech.SUCCESS) {
+            pending.forEach { it.second?.invoke() }
+            pending.clear()
+            return
+        }
+        engine.setAudioAttributes(attributes)
+        // Guidance phrases are English for now; keep the user's English variant if they have one.
+        val locale = Locale.getDefault().takeIf { it.language == "en" } ?: Locale.UK
+        if (engine.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) engine.setLanguage(Locale.US)
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) = finished(utteranceId)
+            @Deprecated("Required override") override fun onError(utteranceId: String?) = finished(utteranceId)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = finished(utteranceId)
+        })
+        ready = true
+        val queued = pending.toList()
+        pending.clear()
+        queued.forEach { (text, then) -> speak(text, then) }
+    }
+
+    private fun finished(id: String?) {
+        main.post {
+            if (tts?.isSpeaking != true) audio.abandonAudioFocusRequest(focus)
+            id?.let { callbacks.remove(it) }?.invoke()
+        }
+    }
+
+    fun shutdown() {
+        tts?.shutdown()
+        tts = null
+        ready = false
+    }
+}

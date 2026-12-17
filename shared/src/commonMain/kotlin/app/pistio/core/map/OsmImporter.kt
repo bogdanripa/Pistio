@@ -113,6 +113,8 @@ object OsmImporter {
                 status = if (closed) OperatingStatus.CLOSED else OperatingStatus.UNKNOWN,
                 geometry = coords,
                 bidirectional = draft.type == WayType.CONNECTOR || tags["piste:oneway"] == "no",
+                bubble = tags["aerialway:bubble"]?.let { it == "yes" },
+                occupancy = tags["aerialway:occupancy"]?.toIntOrNull(),
             )
             ways[wayId] = way
             val ids = refs.map { g.node(it, osmNodes.getValue(it)) }

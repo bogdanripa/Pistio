@@ -68,6 +68,10 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     private var lastStats = 0L
     private var lastCheckpoint = 0L
     private val checkpoint = File(context.filesDir, "recording/in-progress.json")
+    /** GPS also runs in the background while a route is being followed, for voice guidance. */
+    var isNavigating = false
+        private set
+    private var serviceRunning = false
 
     init {
         // Resume a recording interrupted by the process being killed.
@@ -85,20 +89,33 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     fun startRecording() {
         points.clear()
         _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint)
-        RecordingService.start(context)
+        updateService()
     }
 
     /** Resumes the foreground service after a restart if a recording was in progress. */
-    fun resumeIfNeeded() {
-        if (_state.value.isRecording && hasPermission) RecordingService.start(context)
+    fun resumeIfNeeded() = updateService()
+
+    fun setNavigating(on: Boolean) {
+        isNavigating = on
+        updateService()
+    }
+
+    /** Runs the location service while recording or navigating, and refreshes its notification. */
+    private fun updateService() {
+        val wanted = (_state.value.isRecording || isNavigating) && hasPermission
+        when {
+            wanted && serviceRunning -> RecordingService.refresh(context)
+            wanted -> { RecordingService.start(context); serviceRunning = true }
+            serviceRunning -> { RecordingService.stop(context); serviceRunning = false }
+        }
     }
 
     fun stopRecording() {
-        RecordingService.stop(context)
         val recorded = points.toList()
         points.clear()
         checkpoint.delete()
         _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats()) }
+        updateService()
         if (recorded.size >= 20) {
             scope.launch {
                 val day = withContext(Dispatchers.Default) { SkiDay.create(null, TrackSource.RECORDED, null, recorded) }
@@ -165,8 +182,16 @@ class RecordingService : LifecycleService() {
             stopSelf()
             return START_NOT_STICKY
         }
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(),
-            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+        // Microphone too, so voice requests work with the screen off (when the permission was given).
+        val mic = Build.VERSION.SDK_INT >= 30 && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val location = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(),
+                if (mic) location or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else location)
+        } catch (e: SecurityException) {
+            // Microphone use can't start from the background; keep GPS going without it.
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), location)
+        }
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000)
             .setMinUpdateDistanceMeters(3f)
             .setWaitForAccurateLocation(false)
@@ -188,7 +213,7 @@ class RecordingService : LifecycleService() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_ski)
-            .setContentTitle(getString(R.string.recording_title))
+            .setContentTitle(if (tracker.state.value.isRecording) getString(R.string.recording_title) else getString(R.string.guiding_title))
             .setOngoing(true)
             .setContentIntent(open)
             .build()
@@ -201,6 +226,11 @@ class RecordingService : LifecycleService() {
 
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
+
+        /** Already running: update its notification (allowed from the background). */
+        fun refresh(context: Context) {
+            runCatching { context.startService(Intent(context, RecordingService::class.java)) }
+        }
 
         fun stop(context: Context) {
             context.stopService(Intent(context, RecordingService::class.java))

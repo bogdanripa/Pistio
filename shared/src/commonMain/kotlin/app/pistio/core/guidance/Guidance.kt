@@ -1,0 +1,391 @@
+package app.pistio.core.guidance
+
+import app.pistio.core.Coordinate
+import app.pistio.core.Geo
+import app.pistio.core.map.MapWay
+import app.pistio.core.map.ResortMap
+import app.pistio.core.map.WayType
+import app.pistio.core.routing.Route
+import app.pistio.core.routing.RouteStep
+import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** Direction of a maneuver, relative to the way the skier is heading. */
+@Serializable
+enum class Turn { STRAIGHT, KEEP_LEFT, KEEP_RIGHT, LEFT, RIGHT }
+
+/**
+ * One instruction worth speaking: a fork where the skier has to choose, a lift to board, or a sharp
+ * turn. Places where the route simply continues are not maneuvers, so guidance stays quiet there.
+ */
+data class Maneuver(
+    /** Index of the [Route.steps] entry the skier starts at this maneuver. */
+    val stepIndex: Int,
+    val at: Coordinate,
+    /** Metres from the start of the route. */
+    val distanceAlong: Double,
+    val turn: Turn,
+    val isLift: Boolean,
+    /** Comes right after riding a lift: phrased "At the top, …". */
+    val atLiftTop: Boolean,
+    /** Full sentence, e.g. "Take the Fortini chairlift, on your left. It's the one with the blue bubble." */
+    val text: String,
+    /** Compact form for a watch or banner, e.g. "Keep left · Red 53". */
+    val short: String,
+)
+
+/** Something to say. [turn] lets a watch pick a haptic pattern. */
+data class Announcement(val text: String, val kind: Kind, val turn: Turn? = null, val short: String? = null) {
+    enum class Kind { START, PREPARE, ACT, ARRIVE, REROUTE, INFO }
+}
+
+object ManeuverBuilder {
+    /** Below this a bend is "straight on"; above [TURN] it's a turn rather than a fork. */
+    private const val STRAIGHT = 25.0
+    private const val TURN = 70.0
+    /** Lifts starting this close to the one to take need telling apart. */
+    private const val NEIGHBOUR_LIFT_RADIUS = 250.0
+    /** Maneuvers closer than this are chained into one sentence. */
+    private const val CHAIN = 60.0
+
+    fun build(route: Route, map: ResortMap): List<Maneuver> {
+        val along = cumulative(route.geometry)
+        val out = mutableListOf<Maneuver>()
+        val steps = route.steps
+        var i = 0
+        while (i < steps.size) {
+            // Walk/skate connectors are folded into the instruction for what comes after them.
+            var target = i
+            while (target < steps.size - 1 && steps[target].type == WayType.CONNECTOR) target++
+            val step = steps[target]
+            if (step.type == WayType.CONNECTOR) break
+            val boundaryIdx = steps[i].startIndex
+            val d = along.getOrElse(boundaryIdx) { 0.0 }
+            val prev = steps.getOrNull(i - 1)
+            val way = map.ways[step.wayId]
+            val atLiftTop = prev?.type == WayType.LIFT
+            val isLift = step.type == WayType.LIFT
+
+            val incoming = heading(route.geometry, along, d - 60, d - 15)
+            val turn: Turn
+            val decision: Boolean
+            if (isLift) {
+                // Where the bottom station lies relative to the approach.
+                val lead = pointAt(route.geometry, along, d - 30)
+                val station = route.geometry[steps[target].startIndex]
+                turn = side(incoming, if (lead.distanceTo(station) > 5) bearing(lead, station) else null)
+                decision = true // boarding a lift is always worth saying
+            } else {
+                val outgoing = heading(route.geometry, along, d, d + 35)
+                val node = steps[i].startNode
+                val options = if (node >= 0) alternatives(map, node, steps[i], prev) else emptyList()
+                val rel = relative(incoming, outgoing)
+                if (options.isNotEmpty() && rel != null) {
+                    val others = options.mapNotNull { relative(incoming, it) }
+                    turn = when {
+                        abs(rel) >= TURN -> if (rel < 0) Turn.LEFT else Turn.RIGHT
+                        others.all { it > rel + 10 } -> Turn.KEEP_LEFT
+                        others.all { it < rel - 10 } -> Turn.KEEP_RIGHT
+                        rel <= -STRAIGHT -> Turn.KEEP_LEFT
+                        rel >= STRAIGHT -> Turn.KEEP_RIGHT
+                        else -> Turn.STRAIGHT
+                    }
+                    decision = true
+                } else {
+                    turn = if (rel != null && abs(rel) >= TURN) (if (rel < 0) Turn.LEFT else Turn.RIGHT) else Turn.STRAIGHT
+                    // Quiet on simple continuations; still speak after a lift or at the very start.
+                    decision = turn != Turn.STRAIGHT || atLiftTop || i == 0
+                }
+            }
+            if (decision) {
+                val name = way?.let { spokenName(it) } ?: step.title
+                val prevWay = prev?.let { map.ways[it.wayId] }
+                val sameSlope = !isLift && prevWay != null && prevWay.type == WayType.PISTE && way != null &&
+                    (way.name ?: way.ref) != null && way.name == prevWay.name && way.ref == prevWay.ref
+                val text = when {
+                    i == 0 && !isLift -> "Start down $name." + (way?.hint?.let { " Look for $it." } ?: "")
+                    sameSlope && turn != Turn.STRAIGHT -> capitalize("${verbOf(turn).substringBefore(" onto")} to stay on $name.")
+                    sameSlope -> null // just a new OSM segment of the same slope
+                    else -> phrase(turn, isLift, atLiftTop, name, way, liftNeighbours(map, way, step))
+                }
+                if (text != null) {
+                    val m = Maneuver(target, route.geometry[boundaryIdx], d, turn, isLift, atLiftTop, text,
+                        "${shortTurn(turn, isLift)} · ${way?.displayName ?: step.title}")
+                    val last = out.lastOrNull()
+                    // Junctions this close together are said in one breath: "Turn left, then keep right onto …".
+                    if (last != null && !last.isLift && d - last.distanceAlong < CHAIN) {
+                        out[out.size - 1] = last.copy(text = last.text.removeSuffix(".") + ", then " +
+                            text.replaceFirstChar { it.lowercaseChar() })
+                    } else out += m
+                }
+            }
+            i = target + 1
+        }
+        return out
+    }
+
+    /** "the Fortini chairlift", "red 53, Lupului". */
+    fun spokenName(way: MapWay): String = when (way.type) {
+        WayType.LIFT -> {
+            val kind = way.liftType?.displayName ?: "lift"
+            when {
+                way.name != null -> "the ${way.name} $kind"
+                way.ref != null -> "$kind ${way.ref}"
+                else -> "the $kind"
+            }
+        }
+        WayType.PISTE -> {
+            val colour = way.difficulty?.colorName
+            when {
+                way.ref != null -> listOfNotNull("${colour ?: "slope"} ${way.ref}", way.name).joinToString(", ")
+                way.name != null -> "the ${colour?.let { "$it " } ?: ""}${way.name} slope"
+                else -> "the ${colour ?: "unmarked"} slope"
+            }
+        }
+        WayType.CONNECTOR -> way.name ?: "the path"
+    }
+
+    private fun phrase(turn: Turn, isLift: Boolean, atTop: Boolean, name: String, way: MapWay?, neighbours: Boolean): String {
+        val prefix = if (atTop) "At the top, " else ""
+        if (isLift) {
+            val where = when (turn) {
+                Turn.LEFT, Turn.KEEP_LEFT -> ", on your left"
+                Turn.RIGHT, Turn.KEEP_RIGHT -> ", on your right"
+                Turn.STRAIGHT -> ", straight ahead"
+            }
+            val look = way?.hint?.let { " It's the one with ${it.removePrefix("the one with ").removePrefix("with ")}." }
+                ?: if (neighbours && way != null) describe(way)?.let { " It's the $it." } else null
+            return capitalize("${prefix}take $name$where.") + (look ?: "")
+        }
+        val verb = verbOf(turn)
+        val look = way?.hint?.let { " Look for $it." } ?: ""
+        return capitalize("$prefix$verb $name.") + look
+    }
+
+    private fun verbOf(turn: Turn) = when (turn) {
+        Turn.STRAIGHT -> "continue onto"
+        Turn.KEEP_LEFT -> "keep left onto"
+        Turn.KEEP_RIGHT -> "keep right onto"
+        Turn.LEFT -> "turn left onto"
+        Turn.RIGHT -> "turn right onto"
+    }
+
+    /** Features that tell a lift apart from its neighbours: "6-seater with a bubble". */
+    private fun describe(way: MapWay): String? {
+        val seats = way.occupancy?.let { "$it-seater" }
+        return when {
+            way.bubble == true && seats != null -> "$seats with a bubble"
+            way.bubble == true -> "${way.liftType?.displayName ?: "lift"} with a bubble"
+            way.bubble == false && seats != null -> "$seats without a bubble"
+            seats != null -> seats
+            else -> null
+        }
+    }
+
+    private fun liftNeighbours(map: ResortMap, way: MapWay?, step: RouteStep): Boolean {
+        if (way?.type != WayType.LIFT) return false
+        val bottom = way.geometry.first()
+        return map.ways.values.any { it.type == WayType.LIFT && it.id != way.id && it.geometry.first().distanceTo(bottom) < NEIGHBOUR_LIFT_RADIUS }
+    }
+
+    private fun shortTurn(turn: Turn, isLift: Boolean): String = when {
+        isLift -> when (turn) {
+            Turn.LEFT, Turn.KEEP_LEFT -> "Lift on left"
+            Turn.RIGHT, Turn.KEEP_RIGHT -> "Lift on right"
+            Turn.STRAIGHT -> "Lift ahead"
+        }
+        else -> when (turn) {
+            Turn.STRAIGHT -> "Straight on"
+            Turn.KEEP_LEFT -> "Keep left"
+            Turn.KEEP_RIGHT -> "Keep right"
+            Turn.LEFT -> "Turn left"
+            Turn.RIGHT -> "Turn right"
+        }
+    }
+
+    /** Headings of the other ways the skier could take at [node]. */
+    private fun alternatives(map: ResortMap, node: Int, step: RouteStep, prev: RouteStep?): List<Double> {
+        val here = map.nodes[node]
+        return map.edges.filter { e ->
+            e.from == node && e.wayId != step.wayId && e.wayId != prev?.wayId &&
+                map.ways[e.wayId]?.type != WayType.CONNECTOR
+        }.mapNotNull { e ->
+            val to = map.nodes[e.to]
+            if (here.distanceTo(to) < 1) null else bearing(here, to)
+        }
+    }
+
+    private fun side(incoming: Double?, toward: Double?): Turn {
+        val rel = relative(incoming, toward) ?: return Turn.STRAIGHT
+        return when {
+            rel <= -STRAIGHT -> Turn.LEFT
+            rel >= STRAIGHT -> Turn.RIGHT
+            else -> Turn.STRAIGHT
+        }
+    }
+
+    internal fun cumulative(g: List<Coordinate>): DoubleArray {
+        val out = DoubleArray(g.size)
+        for (i in 1 until g.size) out[i] = out[i - 1] + g[i - 1].distanceTo(g[i])
+        return out
+    }
+
+    internal fun pointAt(g: List<Coordinate>, along: DoubleArray, d: Double): Coordinate {
+        if (g.isEmpty()) return Coordinate(0.0, 0.0)
+        if (d <= 0) return g.first()
+        for (i in 1 until g.size) {
+            if (along[i] >= d) {
+                val seg = along[i] - along[i - 1]
+                val t = if (seg > 0) (d - along[i - 1]) / seg else 0.0
+                return Coordinate(g[i - 1].latitude + (g[i].latitude - g[i - 1].latitude) * t,
+                    g[i - 1].longitude + (g[i].longitude - g[i - 1].longitude) * t)
+            }
+        }
+        return g.last()
+    }
+
+    /** Bearing from the point at [from] to the point at [to] metres along the route; null if too short. */
+    private fun heading(g: List<Coordinate>, along: DoubleArray, from: Double, to: Double): Double? {
+        val total = along.lastOrNull() ?: return null
+        val a = pointAt(g, along, max(0.0, from))
+        val b = pointAt(g, along, min(total, to))
+        return if (a.distanceTo(b) < 5) null else bearing(a, b)
+    }
+
+    fun bearing(a: Coordinate, b: Coordinate): Double {
+        val r = PI / 180
+        val y = sin((b.longitude - a.longitude) * r) * cos(b.latitude * r)
+        val x = cos(a.latitude * r) * sin(b.latitude * r) - sin(a.latitude * r) * cos(b.latitude * r) * cos((b.longitude - a.longitude) * r)
+        return (atan2(y, x) / r + 360) % 360
+    }
+
+    /** Signed angle from [a] to [b] in degrees, negative = to the left. */
+    private fun relative(a: Double?, b: Double?): Double? {
+        if (a == null || b == null) return null
+        var d = (b - a) % 360
+        if (d > 180) d -= 360
+        if (d <= -180) d += 360
+        return d
+    }
+
+    private fun capitalize(s: String) = s.replaceFirstChar { it.uppercaseChar() }
+}
+
+/**
+ * Waze-style voice guidance for one route. Feed it every GPS fix; it returns what to say, if anything.
+ * Each maneuver is announced at most twice: a heads-up ahead of time and the instruction itself.
+ * Thresholds scale with speed, so a fast skier hears it early enough.
+ */
+class VoiceGuide(val route: Route, val maneuvers: List<Maneuver>, val destinationName: String) {
+    private val along = ManeuverBuilder.cumulative(route.geometry)
+    private val total = along.lastOrNull() ?: 0.0
+    private var progressIndex = 0
+    private val prepared = mutableSetOf<Int>()
+    private val acted = mutableSetOf<Int>()
+    private var arrived = false
+
+    /** Metres travelled along the route at the last fix. */
+    var progress = 0.0
+        private set
+
+    val next: Maneuver? get() = maneuvers.firstOrNull { it.distanceAlong > progress + 5 }
+
+    val distanceToNext: Double? get() = next?.let { it.distanceAlong - progress }
+
+    /** Seconds left, scaled from the route estimate by the distance still to go. */
+    val remainingSeconds: Double get() = if (total > 0) route.duration * max(0.0, total - progress) / total else 0.0
+
+    fun start(): Announcement {
+        val mins = max(1, (route.duration / 60).roundToInt())
+        val first = maneuvers.firstOrNull()
+        val soon = first?.takeIf { it.distanceAlong < 400 }
+        val then = soon?.let { " ${it.text}" } ?: ""
+        if (soon != null) {
+            prepared += 0
+            if (soon.distanceAlong < 60) acted += 0
+        }
+        return Announcement("Route to $destinationName. About $mins ${if (mins == 1) "minute" else "minutes"}.$then",
+            Announcement.Kind.START, first?.turn, first?.short)
+    }
+
+    fun update(position: Coordinate, speed: Double?): Announcement? {
+        if (arrived) return null
+        progress = project(position)
+        if (total - progress < 40 || position.distanceTo(route.geometry.lastOrNull() ?: position) < 40) {
+            arrived = true
+            return Announcement("You've arrived at $destinationName.", Announcement.Kind.ARRIVE)
+        }
+        val v = max(speed ?: 5.0, 3.0)
+        val prepareAt = (v * 20).coerceIn(120.0, 350.0)
+        val actAt = (v * 6).coerceIn(35.0, 90.0)
+        for ((k, m) in maneuvers.withIndex()) {
+            val remaining = m.distanceAlong - progress
+            if (remaining < -15 || k in acted) continue
+            if (remaining <= actAt) {
+                acted += k
+                prepared += k
+                return Announcement(m.text, Announcement.Kind.ACT, m.turn, m.short)
+            }
+            if (remaining <= prepareAt && k !in prepared && remaining > actAt + 40) {
+                prepared += k
+                val lead = if (m.atLiftTop) "" else "In ${roundDistance(remaining)}, "
+                val text = if (lead.isEmpty()) m.text else lead + m.text.replaceFirstChar { it.lowercaseChar() }
+                return Announcement(text, Announcement.Kind.PREPARE, m.turn, m.short)
+            }
+            break // only the next maneuver matters
+        }
+        return null
+    }
+
+    /** "What's next?" on request. */
+    fun repeat(): Announcement {
+        val m = next ?: return Announcement("Keep going to $destinationName.", Announcement.Kind.INFO)
+        val d = m.distanceAlong - progress
+        return Announcement("In ${roundDistance(d)}, ${m.text.replaceFirstChar { it.lowercaseChar() }}", Announcement.Kind.INFO, m.turn, m.short)
+    }
+
+    fun eta(): Announcement {
+        val mins = max(1, (remainingSeconds / 60).roundToInt())
+        return Announcement("About $mins ${if (mins == 1) "minute" else "minutes"} to $destinationName.", Announcement.Kind.INFO)
+    }
+
+    /** Nearest point on the route, searching forward from the last fix so switchbacks don't confuse it. */
+    private fun project(p: Coordinate): Double {
+        val g = route.geometry
+        if (g.size < 2) return 0.0
+        var bestI = progressIndex
+        var bestD = Double.POSITIVE_INFINITY
+        val from = max(1, progressIndex - 2)
+        for (i in from until g.size) {
+            val d = Geo.distanceToSegment(p, g[i - 1], g[i])
+            if (d < bestD - 1) { bestD = d; bestI = i }
+            if (along[i - 1] - along[max(0, progressIndex - 1)] > 1500 && bestD < 30) break
+        }
+        progressIndex = max(1, bestI)
+        val a = g[bestI - 1]
+        val b = g[bestI]
+        val seg = a.distanceTo(b)
+        val t = if (seg > 0) (p.distanceTo(a) / (p.distanceTo(a) + p.distanceTo(b))).coerceIn(0.0, 1.0) else 0.0
+        return along[bestI - 1] + seg * t
+    }
+
+    companion object {
+        fun create(route: Route, map: ResortMap, destinationName: String): VoiceGuide =
+            VoiceGuide(route, ManeuverBuilder.build(route, map), destinationName)
+
+        val reroute = Announcement("Rerouting.", Announcement.Kind.REROUTE)
+
+        fun roundDistance(m: Double): String = when {
+            m >= 950 -> "${((m / 100).roundToInt() / 10.0).toString().removeSuffix(".0")} kilometres"
+            m >= 100 -> "${(m / 50).roundToInt() * 50} metres"
+            else -> "${max(10, (m / 10).roundToInt() * 10)} metres"
+        }
+    }
+}
