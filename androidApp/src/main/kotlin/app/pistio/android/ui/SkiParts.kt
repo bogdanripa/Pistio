@@ -276,8 +276,10 @@ fun DeleteAccountButton(vm: AppViewModel) {
                     "friends, crew, unsent reports and settings. It can't be undone. Pistio will close.",
                 "Te deconectează și șterge tot ce păstrează Pistio pe telefon: jurnalul și zilele de schi, prietenii, " +
                     "grupul, rapoartele netrimise și setările. Nu poate fi anulat. Pistio se va închide."))
-            Text(sp.t("Data you shared with others is handled as described in the privacy policy.",
-                "Datele partajate cu alții sunt tratate conform politicii de confidențialitate."),
+            Text(sp.t("Data you shared with others is handled as described in the privacy policy. To have it removed, " +
+                    "email pistio@bogdanripa.com from your Google address.",
+                "Datele partajate cu alții sunt tratate conform politicii de confidențialitate. Ca să fie șterse, " +
+                    "scrie la pistio@bogdanripa.com de pe adresa ta Google."),
                 style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { uri.openUri(app.pistio.android.data.PRIVACY_URL) }) {
                 Text(sp.t("Privacy policy", "Politica de confidențialitate"))

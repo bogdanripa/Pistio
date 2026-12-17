@@ -88,7 +88,7 @@ struct SettingsView: View {
             } message: {
                 Text("This signs you out of Google and erases everything Pistio keeps on this iPhone: your logbook and ski days, "
                      + "friends, crew, unsent reports and settings. It can't be undone. Data you shared with others is handled "
-                     + "as described in the privacy policy.")
+                     + "as described in the privacy policy; email pistio@bogdanripa.com to have it removed.")
             }
             .toolbar { Button("Done") { dismiss() } }
         }
@@ -102,8 +102,10 @@ struct AccountDeletedView: View {
             Image(systemName: "checkmark.circle").font(.system(size: 56)).foregroundStyle(.secondary)
             Text("Your account is deleted").font(.title2.bold())
             Text("Pistio signed you out, removed its access to your Google account and erased its data on this iPhone. "
-                 + "Next time you open Pistio it starts fresh.")
+                 + "Next time you open Pistio it starts fresh. To delete anything you shared with friends or the map, "
+                 + "email pistio@bogdanripa.com from your Google address.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Link("Email pistio@bogdanripa.com", destination: URL(string: "mailto:pistio@bogdanripa.com?subject=Delete%20my%20Pistio%20data")!)
             Link("Privacy policy", destination: AppModel.privacyURL)
         }
         .padding(32)

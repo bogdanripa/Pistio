@@ -15,7 +15,7 @@ android {
         targetSdk = 35
         // Same listing as the phone app, so its version codes must never collide: 1_000_000 + n.
         versionCode = 1_000_001
-        versionName = "0.1.0"
+        versionName = "1.0.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -4,7 +4,7 @@ Metadata files: `fastlane/metadata/android/en-US` (Google Play, `fastlane supply
 `fastlane/metadata/ios/en-US` (App Store, `fastlane deliver` layout). Live URLs:
 - Marketing: https://pistio-coolify.bogdanripa.com/
 - Privacy policy: https://pistio-coolify.bogdanripa.com/privacy.html (Play: App content > Privacy policy)
-- Support: https://pistio-coolify.bogdanripa.com/support.html (Play: Store settings > contact website)
+- Support: https://pistio-coolify.bogdanripa.com/support.html, email pistio@bogdanripa.com (both stores)
 - Terms: https://pistio-coolify.bogdanripa.com/terms.html
 
 ## Categories and ratings
