@@ -161,6 +161,62 @@ One tap in the hut sheet (Slope level / Stairs / None) fixes it for everyone. A 
 distance (`Nearby.find`). Toilets with stairs count as 4 minutes further, and unknown ones as 1.5 minutes.
 If the nearest toilets are not at slope level, the reply also gives the nearest that are.
 
+## Home screen and tabs
+
+Four tabs: **Ski** (home), **Friends**, **Logbook**, **More**.
+
+- **Ski** shows the piste map edge to edge. At the top: a search bar (slopes, lifts, huts) and quick chips
+  for Toilets, Food and "Wait for group". At the bottom: one big **START** button. While recording, it turns
+  into the day's live panel: what you're doing, elapsed time, downhill, runs, top speed and vertical, and a
+  Finish button that asks first.
+- **Tap any slope or lift** for its details: colour and number, length, lift type, seats, bubble and ride time.
+  It also shows where it leads ("At the top"), what feeds it ("Slopes ending here" / "Lifts to its start"),
+  huts on the way (with slope-level WC), "Take me there", your nicknames, one-tap reports, and "Something
+  wrong?". The details come from `WayDetails` in the shared core. Tapping huts opens the hut sheet as before.
+- **Friends** now holds "Plan where to meet" (it was its own tab). Until real live sharing exists, the skiers
+  on the map are labelled as demo friends.
+- **More** holds ski-day reminders, "Improve the map" (it was its own tab) and settings.
+
+## Ski-day reminders ("you forgot to press Start")
+
+On by default; needs "Allow all the time" (Android) or "Always" (iOS) location, which is asked for from
+More, with an explanation, never on first launch. The decisions are the shared `PresencePolicy`
+(`core/presence`). The platforms only supply location fixes and show notifications.
+
+| Where you are | How often Pistio looks | How |
+|---|---|---|
+| Far from any ski area (home) | every 6 h, coarse | Android: WorkManager + geofences; iOS: significant-location changes + region monitoring |
+| Within 40 km of a ski area | every 15 min, coarse | Android: WorkManager (15 min is its floor); iOS: significant changes + the "near" region |
+| At a ski area, 7:00–18:00 | every 15 min, coarse; plus the "at" geofence | same |
+| Recording | continuous, precise | the existing recording service |
+
+- **Start reminder, at most once a day.** It needs all of: at a ski area, between 7:00 and 15:00, not
+  recording, and not told "Not today". It also needs a sign the day has begun: the phone left where it spent
+  the night (the last fix between midnight and 5 am) by 300 m or more, is moving, has climbed 80 m or more,
+  or just arrived. The notification has **Start** (opens the app and starts recording) and **Not today**.
+- **Finish reminder.** It fires while recording after 16:00, once you've stayed within 150 m for 25 minutes
+  or left the area. Buttons: **Finish** and **Keep going**.
+- Location history for this stays on the phone (one remembered sample, the overnight spot, and which days
+  were already reminded).
+- Google Play reviews `ACCESS_BACKGROUND_LOCATION`. The store listing needs the declaration and a video of
+  the in-app explanation. The feature is the "core functionality" argument: remind skiers to record.
+- iOS allows 20 monitored regions, so it watches the 20 nearest (two per ski area) and re-picks after a
+  move of 50 km or more. Android allows 100 geofences.
+
+## Screenshots without an emulator
+
+`androidApp/src/test/.../Screenshots.kt` renders the real app (real view model, real Campiglio map) on the
+JVM with Robolectric and Roborazzi:
+
+```sh
+PISTIO_OSM_JSON=campiglio.json \
+PISTIO_TILES_ZIP=campiglio-tiles.zip   # optional: OpenTopoMap/{z}/{x}/{y}.png, else a grey grid
+PISTIO_TRACKS=dir-with-skiz            # optional: your own days for the logbook shots (keep them local)
+./gradlew :androidApp:testDebugUnitTest --tests '*Screenshots*'
+```
+
+Images land in `androidApp/build/screenshots`. Without `PISTIO_OSM_JSON` it only shoots the first-open screen.
+
 ## Friends and invites
 
 Inviting works like Life360's circles, with less friction ([docs/life360-notes.md](docs/life360-notes.md)):

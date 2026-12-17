@@ -27,6 +27,8 @@ data class SettingsState(
     val voiceGuidance: Boolean = true,
     /** "system" (follow the phone), "en" or "ro". */
     val language: String = "system",
+    /** Remind me to start (and finish) recording when I'm at a ski area. Needs "Allow all the time" location. */
+    val skiDayReminders: Boolean = true,
 ) {
     /** Language tag for speech: the chosen one, or the phone's. */
     fun languageTag(): String = if (language == "system") java.util.Locale.getDefault().toLanguageTag() else language
@@ -60,6 +62,7 @@ class Settings(context: Context) {
             lastResortId = prefs.getString("lastResort", null),
             voiceGuidance = prefs.getBoolean("voiceGuidance", true),
             language = prefs.getString("language", "system") ?: "system",
+            skiDayReminders = prefs.getBoolean("skiDayReminders", true),
         ),
     )
     val state: StateFlow<SettingsState> = _state.asStateFlow()
@@ -78,6 +81,7 @@ class Settings(context: Context) {
             .putString("lastResort", s.lastResortId)
             .putBoolean("voiceGuidance", s.voiceGuidance)
             .putString("language", s.language)
+            .putBoolean("skiDayReminders", s.skiDayReminders)
             .apply()
     }
 }

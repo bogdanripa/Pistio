@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,7 +68,8 @@ private val palette = listOf(Brand.Teal, Color(0xFF7B1FA2), Color(0xFFEF6C00), C
  * ordered slopes/lifts and ETA. The plan refreshes live; the agreed point never moves silently.
  */
 @Composable
-fun MeetUpScreen(vm: AppViewModel) {
+fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
+    onBack?.let { androidx.activity.compose.BackHandler(onBack = it) }
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     val friends by vm.friends.friends.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
@@ -112,9 +114,9 @@ fun MeetUpScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Meet Up") })
+        TopAppBar(title = { Text("Meet up") }, navigationIcon = { onBack?.let { b -> androidx.compose.material3.IconButton(onClick = b) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back") } } })
         if (map == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Choose a ski area on the Today tab.") }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Choose a ski area on the Ski tab.") }
             return
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -218,7 +220,7 @@ fun MeetUpScreen(vm: AppViewModel) {
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 12.dp)) {
                     current.routes[ME]?.let { mine ->
-                        Button(onClick = { vm.follow(mine, current.meetingName); vm.tab.value = Tab.TODAY }, Modifier.fillMaxWidth()) {
+                        Button(onClick = { vm.follow(mine, current.meetingName); vm.tab.value = Tab.SKI }, Modifier.fillMaxWidth()) {
                             Text("Navigate me there")
                         }
                     }

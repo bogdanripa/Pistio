@@ -8,7 +8,9 @@ import android.graphics.Point
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.MotionEvent
+import app.pistio.core.Coordinate
 import app.pistio.core.map.MapLabel
+import app.pistio.core.map.MapWay
 import app.pistio.core.map.MapSymbol
 import app.pistio.core.map.PisteMapStyle
 import app.pistio.core.map.PointOfInterest
@@ -30,6 +32,7 @@ class PisteMapOverlay(
     private val map: ResortMap,
     private val density: Float,
     private val onPoiTap: (PointOfInterest) -> Unit,
+    private val onWayTap: (MapWay) -> Unit = {},
 ) : Overlay() {
     private val labels = PisteMapStyle.labels(map)
     private var cachedZoom = Double.NaN
@@ -167,8 +170,13 @@ class PisteMapOverlay(
             .filter { it.poiId != null }
             .map { l -> l to project(p, l.at.latitude, l.at.longitude).let { hypot(it.x - e.x.toDouble(), it.y - e.y.toDouble()) } }
             .filter { it.second < 24 * density }
-            .minByOrNull { it.second }?.first ?: return false
-        pois[hit.poiId]?.let(onPoiTap) ?: return false
+            .minByOrNull { it.second }?.first
+        hit?.poiId?.let { pois[it] }?.let { onPoiTap(it); return true }
+        // Otherwise the slope or lift under the finger (a finger is ~20 dp wide).
+        val at = p.fromPixels(e.x.toInt(), e.y.toInt())
+        val metresPerPixel = 1.0 / p.metersToPixels(1f)
+        val way = map.nearestWay(Coordinate(at.latitude, at.longitude), 20 * density * metresPerPixel) ?: return false
+        onWayTap(way)
         return true
     }
 }

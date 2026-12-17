@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.material.icons.filled.Place
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,11 +78,25 @@ fun FriendsScreen(vm: AppViewModel) {
     var nickname by remember { mutableStateOf<MapWay?>(null) }
     var pickWay by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<String?>(null) }
+    var meetUp by remember { mutableStateOf(false) }
+    if (meetUp) { MeetUpScreen(vm, onBack = { meetUp = false }); return }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(sp.t("Friends", "Prieteni")) })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             InviteHero(vm, sp, null)
+
+            // Meeting up is something you do with friends, so it lives here, one tap away.
+            androidx.compose.material3.Card(onClick = { meetUp = true }, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Place, null, tint = Brand.Blue)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(sp.t("Plan where to meet", "Alege unde vă întâlniți"), fontWeight = FontWeight.Medium)
+                        Text(sp.t("A hut or lift everyone reaches at about the same time", "O cabană sau instalație la care ajungeți toți cam în același timp"),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
 
             SectionTitle(sp.t("Trip groups", "Grupuri de tură"))
             if (groups.isEmpty()) Text(sp.t("A group for today's crew: invite everyone at once, share your names for lifts, regroup together.",
@@ -92,7 +107,10 @@ fun FriendsScreen(vm: AppViewModel) {
 
             SectionTitle(sp.t("Friends", "Prieteni"))
             if (graph.friends.isEmpty()) Text(sp.t("No friends yet. Send an invite: they're your friend as soon as they open it.",
-                "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid."), style = MaterialTheme.typography.bodySmall)
+                "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid.") +
+                (if (live.isNotEmpty()) sp.t(" Until then, the skiers on the map (${live.joinToString { it.name }}) are demo friends so you can try regrouping.",
+                    " Până atunci, schiorii de pe hartă (${live.joinToString { it.name }}) sunt prieteni demo, ca să poți încerca regruparea.") else ""),
+                style = MaterialTheme.typography.bodySmall)
             graph.friends.sortedBy { it.name }.forEach { f ->
                 val l = live.firstOrNull { it.id == f.id }
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

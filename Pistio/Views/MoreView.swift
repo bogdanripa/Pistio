@@ -1,0 +1,46 @@
+import SwiftUI
+import Shared
+
+/// Everything that isn't skiing: reminders, improving the map, settings.
+struct MoreView: View {
+    @Environment(AppModel.self) private var model
+    @State private var showContribute = false
+    @State private var showSettings = false
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        let sp = model.speech
+        NavigationStack {
+            List {
+                Section {
+                    Toggle(sp.t(en: "Remind me to start and finish recording", ro: "Amintește-mi să pornesc și să opresc înregistrarea"),
+                           isOn: $settings.skiDayReminders)
+                        .onChange(of: settings.skiDayReminders) { _, on in
+                            if on { model.presence.enable() } else { model.presence.refresh() }
+                        }
+                    if settings.skiDayReminders && !model.presence.hasAlwaysPermission {
+                        Button(sp.t(en: "Allow location \"Always\"", ro: "Permite locația „Întotdeauna”")) { model.presence.enable() }
+                    }
+                } header: {
+                    Text(sp.t(en: "Ski day reminders", ro: "Mementouri pentru ziua de schi"))
+                } footer: {
+                    Text(sp.t(en: "At home Pistio only notices big moves, which costs almost no battery. Near a ski area it checks more often, "
+                                + "and while you ski it records continuously. Your location stays on this phone.",
+                              ro: "Acasă, Pistio observă doar deplasările mari, aproape fără consum de baterie. Lângă o zonă de schi verifică mai des, "
+                                + "iar cât schiezi înregistrează continuu. Locația rămâne pe telefon."))
+                }
+                Section {
+                    Button { showContribute = true } label: {
+                        Label(sp.t(en: "Improve the map", ro: "Îmbunătățește harta"), systemImage: "map")
+                    }
+                    Button { showSettings = true } label: {
+                        Label(sp.t(en: "Settings", ro: "Setări"), systemImage: "gearshape")
+                    }
+                }
+            }
+            .navigationTitle(sp.t(en: "More", ro: "Mai mult"))
+        }
+        .sheet(isPresented: $showContribute) { ContributeView() }
+        .sheet(isPresented: $showSettings) { SettingsView() }
+    }
+}

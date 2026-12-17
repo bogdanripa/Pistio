@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +52,8 @@ import app.pistio.core.map.PisteDifficulty
  * slopes/lifts nearby (only while stopped), corrections, and a confirm/dispute queue.
  */
 @Composable
-fun ContributeScreen(vm: AppViewModel) {
+fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
+    onBack?.let { androidx.activity.compose.BackHandler(onBack = it) }
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val settings by vm.settings.state.collectAsStateWithLifecycle()
@@ -67,9 +69,9 @@ fun ContributeScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Contribute") })
+        TopAppBar(title = { Text("Improve the map") }, navigationIcon = { onBack?.let { b -> androidx.compose.material3.IconButton(onClick = b) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back") } } })
         if (map == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Choose a ski area on the Today tab.") }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Choose a ski area on the Ski tab.") }
             return
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -154,7 +156,7 @@ fun ContributeScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) -> Unit) {
+internal fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) -> Unit) {
     var kind by remember { mutableStateOf(ContributionKind.NAME) }
     var value by remember { mutableStateOf("") }
     var difficulty by remember { mutableStateOf(PisteDifficulty.INTERMEDIATE) }

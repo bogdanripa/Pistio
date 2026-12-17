@@ -7,9 +7,12 @@ import Shared
 @MainActor
 @Observable
 final class AppModel {
-    enum Tab: Hashable { case today, meetUp, friends, logbook, contribute }
+    /// The map is home; friends, the logbook and everything else are one tap away.
+    enum Tab: Hashable { case ski, friends, logbook, more }
 
-    var selectedTab: Tab = .today
+    var selectedTab: Tab = .ski
+    /// The slope or lift whose details are open on the Ski tab.
+    var selectedWay: MapWay?
 
     let settings = AppSettings()
     let recorder = LocationRecorder()
@@ -21,6 +24,8 @@ final class AppModel {
 
     let account = AccountStore()
     let social = SocialStore()
+    /// Ski-day reminders ("Skiing at Campiglio? Start recording"); set up in init (needs `self`).
+    @ObservationIgnored private(set) var presence: PresenceMonitor!
     /// An invite opened before sign-in; handled once the Google account is known.
     @ObservationIgnored private var pendingInvite: String?
     /// Voice guidance and voice requests; set up in init (needs `self`).
@@ -40,8 +45,12 @@ final class AppModel {
         navigator = Navigator(model: self)
         regroup = RegroupController(model: self)
         watch = WatchBridge(model: self)
+        presence = PresenceMonitor(model: self)
         recorder.onLocation = { [weak self] point in self?.handle(point) }
-        recorder.onFinishDay = { [weak self] day in self?.logbook.add([day]) }
+        recorder.onFinishDay = { [weak self] day in
+            self?.logbook.add([day])
+            self?.presence.clearNotifications()
+        }
         resorts.onChange = { [weak self] in self?.refreshMap() }
         contributions.onChange = { [weak self] in self?.refreshMap() }
     }
@@ -57,6 +66,7 @@ final class AppModel {
         logbook.load()
         contributions.load()
         social.load()
+        presence.refresh()
         await account.restore()
         openPendingInvite()
         await resorts.loadLastResort()
@@ -89,6 +99,16 @@ final class AppModel {
     func reportToilets(at poi: PointOfInterest, level: ToiletLevel?) {
         guard let map else { return }
         contributions.submit(Contribution.companion.toilets(poi: poi, level: level, resortId: map.id, authorId: userId, now: Date().epoch))
+    }
+
+    /// A quick report or correction about `way` ("closed", "long queue", "it's called …").
+    func submit(_ kind: ContributionKind, way: MapWay?, value: String) {
+        guard let map else { return }
+        let p = recorder.lastPoint
+        let coord = p?.coordinate ?? way?.geometry.first ?? map.boundingBox?.center ?? Coordinate(latitude: 0, longitude: 0)
+        contributions.submit(Contribution.companion.create(
+            kind: kind, resortId: map.id, wayId: way?.id, coordinate: coord, value: value,
+            authorId: userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy))
     }
 
     func teach(phrase: String, way: MapWay?, scope: AliasScope, groupId: String?) -> String {
@@ -170,6 +190,10 @@ final class AppSettings {
     var voiceGuidance: Bool {
         didSet { UserDefaults.standard.set(voiceGuidance, forKey: "voiceGuidance") }
     }
+    /// Remind me to start (and finish) recording when I'm at a ski area.
+    var skiDayReminders: Bool {
+        didSet { UserDefaults.standard.set(skiDayReminders, forKey: "skiDayReminders") }
+    }
     var liftsCloseHour: Int {
         didSet { UserDefaults.standard.set(liftsCloseHour, forKey: "liftsCloseHour") }
     }
@@ -194,6 +218,7 @@ final class AppSettings {
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
         liftsCloseHour = d.object(forKey: "liftsCloseHour") as? Int ?? 16
+        skiDayReminders = d.object(forKey: "skiDayReminders") as? Bool ?? true
         language = d.string(forKey: "language") ?? "system"
         if let id = d.string(forKey: "userID") { deviceID = id } else {
             deviceID = UUID().uuidString

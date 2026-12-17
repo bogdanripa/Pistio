@@ -79,7 +79,8 @@ targets:
         NSLocationWhenInUseUsageDescription: >-
           Pistio shows where you are on the mountain and records your ski day.
         NSLocationAlwaysAndWhenInUseUsageDescription: >-
-          Pistio keeps recording your ski day while your phone is in your pocket.
+          Pistio keeps recording your ski day while your phone is in your pocket, and (if you turn on
+          ski-day reminders) notices when you reach a ski area so it can remind you to start recording.
         LSSupportsOpeningDocumentsInPlace: false
         UISupportsDocumentBrowser: false
         UTImportedTypeDeclarations:

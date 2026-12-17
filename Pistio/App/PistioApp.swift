@@ -40,22 +40,20 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
+        let sp = model.speech
         TabView(selection: $model.selectedTab) {
-            TodayView()
-                .tabItem { Label("Today", systemImage: "map") }
-                .tag(AppModel.Tab.today)
-            MeetUpView()
-                .tabItem { Label("Meet Up", systemImage: "person.3") }
-                .tag(AppModel.Tab.meetUp)
+            SkiView()
+                .tabItem { Label(sp.t(en: "Ski", ro: "Schi"), systemImage: "figure.skiing.downhill") }
+                .tag(AppModel.Tab.ski)
             FriendsView()
-                .tabItem { Label(model.speech.t(en: "Friends", ro: "Prieteni"), systemImage: "person.crop.circle.badge.plus") }
+                .tabItem { Label(sp.t(en: "Friends", ro: "Prieteni"), systemImage: "person.2") }
                 .tag(AppModel.Tab.friends)
             LogbookView()
-                .tabItem { Label("Logbook", systemImage: "book.closed") }
+                .tabItem { Label(sp.t(en: "Logbook", ro: "Jurnal"), systemImage: "book.closed") }
                 .tag(AppModel.Tab.logbook)
-            ContributeView()
-                .tabItem { Label("Contribute", systemImage: "hand.raised") }
-                .tag(AppModel.Tab.contribute)
+            MoreView()
+                .tabItem { Label(sp.t(en: "More", ro: "Mai mult"), systemImage: "ellipsis.circle") }
+                .tag(AppModel.Tab.more)
         }
         .modifier(InviteWelcomeModifier())
     }

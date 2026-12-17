@@ -70,6 +70,21 @@ class MainActivity : ComponentActivity() {
 
     /** .gpx / .skiz opened or shared from another app go straight to import. */
     private fun handleIntent(intent: Intent?) {
+        // From the ski-day reminder: "Start" / "Finish".
+        if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_START, false) == true) {
+            intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_START)
+            vm.container.presence.cancelNotification()
+            vm.tab.value = Tab.SKI
+            if (vm.tracker.hasPermission && !vm.tracker.state.value.isRecording) vm.tracker.startRecording()
+            return
+        }
+        if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_FINISH, false) == true) {
+            intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_FINISH)
+            vm.container.presence.cancelNotification()
+            vm.tab.value = Tab.SKI
+            if (vm.tracker.state.value.isRecording) vm.tracker.stopRecording()
+            return
+        }
         // Invite links: https://pistio.app/i/… or pistio://invite/…
         val link = intent?.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme in setOf("https", "pistio") }
         if (link != null) { vm.openInvite(link.toString()); return }

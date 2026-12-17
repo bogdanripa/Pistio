@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.ui.draw.clipToBounds
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
@@ -36,7 +37,8 @@ private fun Coordinate.geo() = GeoPoint(latitude, longitude)
 
 /**
  * The resort drawn like a printed piste map (see [PisteMapOverlay]) on washed-out relief, plus extra
- * items. [focus] re-centres the camera whenever it changes; [onPoiTap] reports taps on huts and WCs.
+ * items. [focus] re-centres the camera whenever it changes; [onPoiTap] reports taps on huts and WCs,
+ * [onWayTap] taps on a slope or lift.
  */
 @Composable
 fun SkiMap(
@@ -45,9 +47,11 @@ fun SkiMap(
     focus: BoundingBox?,
     modifier: Modifier = Modifier,
     onPoiTap: (PointOfInterest) -> Unit = {},
+    onWayTap: (app.pistio.core.map.MapWay) -> Unit = {},
 ) {
     val context = LocalContext.current
     val tap = rememberUpdatedState(onPoiTap)
+    val wayTap = rememberUpdatedState(onWayTap)
     val mapView = remember {
         MapView(context).apply {
             // Relief and contours, desaturated and washed towards white like a printed map.
@@ -65,13 +69,13 @@ fun SkiMap(
         mapView.onResume()
         onDispose { mapView.onPause(); mapView.onDetach() }
     }
-    AndroidView(factory = { mapView }, modifier = modifier) { view ->
+    AndroidView(factory = { mapView }, modifier = modifier.clipToBounds()) { view ->
         val state = Triple(resort?.id to resort?.ways?.size, items, focus)
         if (view.tag == state) return@AndroidView
         val previousFocus = (view.tag as? Triple<*, *, *>)?.third
         view.tag = state
         view.overlays.clear()
-        resort?.let { view.overlays += PisteMapOverlay(it, view.resources.displayMetrics.density) { poi -> tap.value(poi) } }
+        resort?.let { view.overlays += PisteMapOverlay(it, view.resources.displayMetrics.density, { poi -> tap.value(poi) }, { w -> wayTap.value(w) }) }
         items.forEach { addItem(view, it) }
         if (focus != null && focus != previousFocus) {
             view.post {

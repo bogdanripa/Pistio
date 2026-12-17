@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-enum class Tab { TODAY, MEET_UP, FRIENDS, LOGBOOK, CONTRIBUTE }
+enum class Tab { SKI, FRIENDS, LOGBOOK, MORE }
 
 /** Screen-facing state. Navigation, guidance and voice live in [Navigator] so they outlive the screen. */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -37,7 +37,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** An invite link opened before signing in; handled once the Google account is known. */
     private val pendingInvite = MutableStateFlow<String?>(null)
 
-    val tab = MutableStateFlow(Tab.TODAY)
+    val tab = MutableStateFlow(Tab.SKI)
+
+    /** The slope, lift or hut whose details are open on the Ski tab. */
+    val selectedWay = MutableStateFlow<MapWay?>(null)
+    val selectedPoi = MutableStateFlow<app.pistio.core.map.PointOfInterest?>(null)
 
     val mapState: StateFlow<Pair<ResortMap, Router>?> = container.mapState
     val map: ResortMap? get() = mapState.value?.first

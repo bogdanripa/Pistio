@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Ski-day reminders: notice arriving at a ski area while the app is closed (opt-in, More > Reminders) -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Voice requests ("let's go to slope 32"), from the phone or a headset -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
@@ -69,6 +72,14 @@
             android:name=".data.RecordingService"
             android:exported="false"
             android:foregroundServiceType="location|microphone" />
+
+        <!-- Ski-day reminders: geofence entries, notification buttons, re-arming after a reboot -->
+        <receiver android:name=".data.PresenceReceiver" android:exported="false" />
+        <receiver android:name=".data.PresenceBootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Voice requests and actions from the Wear OS watch -->
         <service

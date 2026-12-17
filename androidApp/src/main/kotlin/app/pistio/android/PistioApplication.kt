@@ -8,6 +8,7 @@ import app.pistio.android.data.ImportRepository
 import app.pistio.android.data.LiveLocationService
 import app.pistio.android.data.LocationTracker
 import app.pistio.android.data.LogbookRepository
+import app.pistio.android.data.PresenceManager
 import app.pistio.android.data.ResortRepository
 import app.pistio.android.data.Settings
 import app.pistio.android.data.SocialRepository
@@ -51,6 +52,7 @@ class PistioApplication : Application() {
         Configuration.getInstance().osmdroidBasePath = cacheDir.resolve("osmdroid")
         Configuration.getInstance().osmdroidTileCache = cacheDir.resolve("osmdroid/tiles")
         container = AppContainer(this)
+        runCatching { container.presence.refresh() }
     }
 }
 
@@ -64,6 +66,7 @@ class AppContainer(app: Application) {
     val importer = ImportRepository(app, logbook, scope)
     val friends: LiveLocationService = DemoFriendsService()
     val account = AccountRepository(app)
+    val presence = PresenceManager(app)
 
     /** Resort map with verified community corrections applied, plus its router. */
     val mapState: StateFlow<Pair<ResortMap, Router>?> =
@@ -115,7 +118,7 @@ class AppContainer(app: Application) {
             val scope = if (cmd.aliasScope == AliasScope.GROUP && group == null) AliasScope.PERSONAL else cmd.aliasScope
             teach(cmd.aliasPhrase.orEmpty(), cmd.way, scope, group?.id)
         }
-        tracker.onDayFinished = { day -> logbook.add(listOf(day)) }
+        tracker.onDayFinished = { day -> logbook.add(listOf(day)); presence.cancelNotification() }
         navigator.attachHeadset(HeadsetButton(app) { navigator.promptAndListen() })
         // Voice usage per month: how many requests the on-device parser handled, and how many
         // would have needed the (future, paid) cloud assistant. See docs/voice-costs.md.

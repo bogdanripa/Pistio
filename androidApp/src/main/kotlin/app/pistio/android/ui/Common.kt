@@ -59,6 +59,12 @@ fun PistioTheme(content: @Composable () -> Unit) {
 object Format {
     fun distance(m: Double) = if (m >= 1000) "%.1f km".format(m / 1000) else "${m.roundToInt()} m"
     fun speed(mps: Double) = "${(mps * 3.6).roundToInt()} km/h"
+    /** Elapsed time as a stopwatch: 0:42, 1:05:09. */
+    fun clock(seconds: Double): String {
+        val t = seconds.coerceAtLeast(0.0).toLong()
+        val h = t / 3600; val m = (t % 3600) / 60; val s = t % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
     fun altitude(m: Double?) = m?.let { "${it.roundToInt()} m" } ?: "–"
     fun duration(s: Double): String {
         if (!s.isFinite()) return "–"

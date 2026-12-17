@@ -12,11 +12,27 @@ struct FriendsView: View {
 
     private var sp: Speech { model.speech }
 
+    @State private var meetUp = false
+
     var body: some View {
         NavigationStack {
             List {
                 Section { InviteHero(group: nil) }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+
+                // Meeting up is something you do with friends, so it lives here, one tap away.
+                Section {
+                    Button { meetUp = true } label: {
+                        Label {
+                            VStack(alignment: .leading) {
+                                Text(sp.t(en: "Plan where to meet", ro: "Alege unde vă întâlniți")).foregroundStyle(.primary)
+                                Text(sp.t(en: "A hut or lift everyone reaches at about the same time",
+                                          ro: "O cabană sau instalație la care ajungeți toți cam în același timp"))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.brandBlue) }
+                    }
+                }
 
                 Section {
                     ForEach(model.social.activeGroups, id: \.id) { g in GroupRow(group: g) }
@@ -30,8 +46,11 @@ struct FriendsView: View {
 
                 Section(sp.t(en: "Friends", ro: "Prieteni")) {
                     if model.social.graph.friends.isEmpty {
+                        let demo = model.friends.friends.map(\.name).joined(separator: ", ")
                         Text(sp.t(en: "No friends yet. Send an invite: they're your friend as soon as they open it.",
-                                  ro: "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid."))
+                                  ro: "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid.")
+                             + (demo.isEmpty ? "" : sp.t(en: " Until then, the skiers on the map (\(demo)) are demo friends so you can try regrouping.",
+                                                        ro: " Până atunci, schiorii de pe hartă (\(demo)) sunt prieteni demo, ca să poți încerca regruparea.")))
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     ForEach(model.social.graph.friends.sorted { $0.name < $1.name }, id: \.id) { f in
@@ -69,6 +88,7 @@ struct FriendsView: View {
                 }
             }
             .navigationTitle(sp.t(en: "Friends", ro: "Prieteni"))
+            .sheet(isPresented: $meetUp) { MeetUpView() }
             .sheet(isPresented: $newGroup) { NewGroupSheet() }
             .sheet(isPresented: $picking) { WayPicker { picking = false; naming = $0 } }
             .sheet(item: Binding(get: { naming.map(IdentifiedWay.init) }, set: { naming = $0?.way })) { NicknameSheet(way: $0.way) }

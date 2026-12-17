@@ -50,6 +50,8 @@ data class RecordingState(
     val liveStats: SkiDayStats = SkiDayStats(),
     val activity: ActivityKind = ActivityKind.STOPPED,
     val lastPoint: TrackPoint? = null,
+    /** When this ski day's recording started (epoch seconds). */
+    val startedAt: Double? = null,
 )
 
 /**
@@ -78,7 +80,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         if (checkpoint.exists()) {
             runCatching { PistioJson.decodePoints(checkpoint.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
                 points += it
-                _state.value = RecordingState(isRecording = true, pointCount = it.size, lastPoint = it.last())
+                _state.value = RecordingState(isRecording = true, pointCount = it.size, lastPoint = it.last(), startedAt = it.first().time)
             }
         }
     }
@@ -88,7 +90,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
 
     fun startRecording() {
         points.clear()
-        _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint)
+        _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint, startedAt = System.currentTimeMillis() / 1000.0)
         updateService()
     }
 
@@ -123,7 +125,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         val recorded = points.toList()
         points.clear()
         checkpoint.delete()
-        _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats()) }
+        _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null) }
         updateService()
         if (recorded.size >= 20) {
             scope.launch {

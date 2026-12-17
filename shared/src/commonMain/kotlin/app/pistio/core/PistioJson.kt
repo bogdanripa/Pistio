@@ -23,6 +23,12 @@ object PistioJson {
         allowSpecialFloatingPointValues = true
     }
 
+    fun encodePresence(m: app.pistio.core.presence.PresenceMemory): String =
+        json.encodeToString(app.pistio.core.presence.PresenceMemory.serializer(), m)
+
+    fun decodePresence(s: String): app.pistio.core.presence.PresenceMemory =
+        json.decodeFromString(app.pistio.core.presence.PresenceMemory.serializer(), s)
+
     fun encodeDay(day: SkiDay): String = json.encodeToString(SkiDay.serializer(), day)
     @Throws(Exception::class)
     fun decodeDay(s: String): SkiDay = json.decodeFromString(SkiDay.serializer(), s)

@@ -1,0 +1,168 @@
+import Foundation
+import CoreLocation
+import UserNotifications
+import Shared
+
+/// Knows roughly where the skier is without draining the battery, so it can say
+/// "Skiing at Campiglio? Start recording" on the mornings they forget to open the app.
+///
+/// iOS does the heavy lifting and relaunches the app in the background when needed:
+/// - significant-location changes (cell/Wi-Fi, ~500 m steps): the cheap "where am I, roughly" signal,
+///   at home and on the drive;
+/// - region monitoring on the nearest ski areas (an "at" circle and a wider "near" one; iOS allows 20);
+/// - while recording, `LocationRecorder` already has continuous GPS; we only watch for the end of the
+///   day to offer "Finish and save".
+/// The decisions (when to nudge, once a day, "Not today") are the shared `PresencePolicy`.
+/// Needs "Always" location; without it nothing runs and More explains why.
+@MainActor
+final class PresenceMonitor: NSObject {
+    private unowned let model: AppModel
+    private let manager = CLLocationManager()
+    private let center = UNUserNotificationCenter.current()
+    private static let memoryKey = "presenceMemory"
+
+    static let startCategory = "pistio.start"
+    static let finishCategory = "pistio.finish"
+
+    init(model: AppModel) {
+        self.model = model
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        center.delegate = self
+        let sp = model.speech
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: Self.startCategory, actions: [
+                UNNotificationAction(identifier: "start", title: sp.t(en: "Start", ro: "Pornește"), options: [.foreground]),
+                UNNotificationAction(identifier: "notToday", title: sp.t(en: "Not today", ro: "Nu azi")),
+            ], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.finishCategory, actions: [
+                UNNotificationAction(identifier: "finish", title: sp.t(en: "Finish", ro: "Închei"), options: [.foreground]),
+                UNNotificationAction(identifier: "keep", title: sp.t(en: "Keep going", ro: "Continui")),
+            ], intentIdentifiers: []),
+        ])
+    }
+
+    var hasAlwaysPermission: Bool { manager.authorizationStatus == .authorizedAlways }
+
+    private var policy: PresencePolicy {
+        let resorts = model.resorts.presets + model.resorts.downloaded.filter { d in !model.resorts.presets.contains { $0.id == d.id } }
+        return PresencePolicy(resorts: resorts)
+    }
+
+    private var memory: PresenceMemory {
+        get {
+            UserDefaults.standard.string(forKey: Self.memoryKey).flatMap { try? PistioJson.shared.decodePresence(s: $0) }
+                ?? PresenceMemory(last: nil, overnight: nil, overnightDay: nil, nudgedDay: nil, quietDay: nil, finishNudgedDay: nil, stillSince: nil)
+        }
+        set { UserDefaults.standard.set(PistioJson.shared.encodePresence(m: newValue), forKey: Self.memoryKey) }
+    }
+
+    /// Turns monitoring on or off to match the setting and permission.
+    func refresh() {
+        guard model.settings.skiDayReminders, hasAlwaysPermission else {
+            manager.stopMonitoringSignificantLocationChanges()
+            manager.monitoredRegions.forEach { manager.stopMonitoring(for: $0) }
+            return
+        }
+        manager.startMonitoringSignificantLocationChanges()
+        armRegions(near: memory.last?.coordinate)
+    }
+
+    /// From More > Reminders: ask for notifications, then "Always" location (iOS shows its own prompt).
+    func enable() {
+        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+        manager.requestAlwaysAuthorization()
+        refresh()
+    }
+
+    private func armRegions(near here: Coordinate?) {
+        manager.monitoredRegions.forEach { manager.stopMonitoring(for: $0) }
+        let regions = policy.regions().sorted { a, b in
+            guard let here else { return false }
+            return here.distanceTo(other: a.center) < here.distanceTo(other: b.center)
+        }.prefix(20)
+        for r in regions {
+            let region = CLCircularRegion(center: r.center.cl, radius: min(r.radius, manager.maximumRegionMonitoringDistance), identifier: r.id)
+            region.notifyOnEntry = true
+            region.notifyOnExit = false
+            manager.startMonitoring(for: region)
+        }
+    }
+
+    private func handle(_ location: CLLocation) {
+        let cal = Calendar.current
+        let day = location.timestamp.formatted(.iso8601.year().month().day())
+        let sample = PresenceSample(time: location.timestamp.timeIntervalSince1970, coordinate: Coordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
+                                    altitude: location.verticalAccuracy >= 0 ? KotlinDouble(value: location.altitude) : nil,
+                                    speed: location.speed >= 0 ? KotlinDouble(value: location.speed) : nil)
+        let before = memory.last?.coordinate
+        let decision = policy.decide(sample: sample, memory: memory, isRecording: model.recorder.isRecording,
+                                     localHour: Int32(cal.component(.hour, from: location.timestamp)), localDay: day,
+                                     speech: model.speech, remindersOn: model.settings.skiDayReminders)
+        memory = decision.memory
+        if let n = decision.nudge { notify(n) }
+        // Re-pick the 20 nearest ski areas after a long move.
+        if let before, before.distanceTo(other: sample.coordinate) > 50_000 { armRegions(near: sample.coordinate) }
+    }
+
+    private func notify(_ n: Nudge) {
+        let content = UNMutableNotificationContent()
+        content.title = n.title
+        content.body = n.text
+        content.sound = .default
+        content.categoryIdentifier = n.kind == .finish ? Self.finishCategory : Self.startCategory
+        center.add(UNNotificationRequest(identifier: "pistio.presence", content: content, trigger: nil))
+    }
+
+    func clearNotifications() {
+        center.removeDeliveredNotifications(withIdentifiers: ["pistio.presence"])
+    }
+
+    fileprivate func respond(to action: String, category: String) {
+        switch action {
+        case "notToday", "keep":
+            if action == "notToday" { memory = policy.quietToday(memory: memory, localDay: Date().formatted(.iso8601.year().month().day())) }
+        case "finish":
+            model.selectedTab = .ski
+            if model.recorder.isRecording { model.recorder.stopRecording() }
+        default:
+            // "Start" or tapping the notification itself.
+            model.selectedTab = .ski
+            if category == Self.startCategory, !model.recorder.isRecording { model.recorder.startRecording() }
+            if category == Self.finishCategory, model.recorder.isRecording { model.recorder.stopRecording() }
+        }
+        clearNotifications()
+    }
+}
+
+extension PresenceMonitor: CLLocationManagerDelegate {
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let last = locations.last else { return }
+        Task { @MainActor in self.handle(last) }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
+        // Entering a ski area (or its approach): get one fresh fix and decide.
+        Task { @MainActor in self.manager.requestLocation() }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in self.refresh() }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+}
+
+extension PresenceMonitor: UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let action = response.actionIdentifier
+        let category = response.notification.request.content.categoryIdentifier
+        await MainActor.run { self.respond(to: action, category: category) }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+}
