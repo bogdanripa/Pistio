@@ -54,16 +54,19 @@ final class Navigator {
     func navigate(to destination: Coordinate, name: String, announce: Bool = true) -> Bool {
         let sp = model.speech
         guard let map = model.map, let router = model.router, let node = map.nearestNode(to: destination) else {
-            reply(sp.t(en: "Choose a ski area first.", ro: "Alegeți mai întâi un domeniu schiabil.")); return false
+            reply(sp.t(en: "That works once you're at a ski area.", ro: "Merge când sunteți într-o zonă de schi.")); return false
         }
         let here = model.recorder.lastPoint?.coordinate
         if inArea(here), let me = here {
-            guard let r = router.route(from: me, toNode: node.int32Value, profile: model.settings.profile, conditions: model.conditions) else {
-                reply(sp.t(en: "I can't find an open way to \(name) from here.", ro: "Nu găsesc o cale deschisă spre \(name) de aici.")); return false
+            guard let r = router.directions(from: me, toNode: node.int32Value, profile: model.settings.profile, conditions: model.conditions) else {
+                reply(sp.t(en: "I can't find a way to \(name) from here.", ro: "Nu găsesc o cale spre \(name) de aici.")); return false
             }
             pending = nil; previewArea = nil
-            follow(r, title: name, announce: announce)
-            if !r.avoidedSlopes.isEmpty {
+            follow(r, title: name, announce: announce && !r.liftsClosed)
+            if r.liftsClosed {
+                reply(sp.t(en: "The lifts have closed for today. Here's the way to \(name) for when they open.",
+                           ro: "Instalațiile s-au închis azi. Iată drumul spre \(name) pentru când se redeschid."))
+            } else if !r.avoidedSlopes.isEmpty {
                 reply(sp.t(en: "Only way there includes \(r.avoidedSlopes.joined(separator: ", ")).",
                            ro: "Singurul drum include \(r.avoidedSlopes.joined(separator: ", ")).")) }
             return true
@@ -97,7 +100,7 @@ final class Navigator {
     /// "Where are the toilets?" By voice it starts guiding to the best; from a chip ([list]) it opens the list instead.
     func findNearby(_ need: Need, stepFree: Bool = false, list: Bool = false) -> String {
         let sp = model.speech
-        guard let router = model.router else { return sp.t(en: "Choose a ski area first.", ro: "Alegeți mai întâi un domeniu schiabil.") }
+        guard let router = model.router else { return sp.t(en: "That works once you're at a ski area.", ro: "Merge când sunteți într-o zonă de schi.") }
         // Away from the ski area (or no GPS yet): answer from the middle of the area, without guiding.
         let here = model.recorder.lastPoint?.coordinate
         let inside = here.map { model.map?.boundingBox?.contains(c: $0) ?? false } ?? false
@@ -315,7 +318,7 @@ final class Navigator {
 
     private func whereAmI(_ sp: Speech) -> String {
         guard let p = model.recorder.lastPoint else { return sp.t(en: "I don't have a GPS position yet.", ro: "Încă nu am o poziție GPS.") }
-        guard let map = model.map else { return sp.t(en: "Choose a ski area first.", ro: "Alegeți mai întâi un domeniu schiabil.") }
+        guard let map = model.map else { return sp.t(en: "That works once you're at a ski area.", ro: "Merge când sunteți într-o zonă de schi.") }
         guard let way = map.nearestWay(to: p.coordinate, maxDistance: 60) else {
             return sp.t(en: "You're not on a mapped slope or lift.", ro: "Nu sunteți pe o pârtie sau instalație din hartă.")
         }

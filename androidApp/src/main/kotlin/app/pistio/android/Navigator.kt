@@ -95,15 +95,17 @@ class Navigator(
      */
     fun navigateTo(destination: Coordinate, name: String, announce: Boolean = true): Boolean {
         val s = speech()
-        val (map, router) = mapState.value ?: run { reply(s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil.")); return false }
+        val (map, router) = mapState.value ?: run { reply(s.t("That works once you're at a ski area.", "Merge când sunteți într-o zonă de schi.")); return false }
         val node = map.nearestNode(destination) ?: run { reply(s.t("I can't find $name on the map.", "Nu găsesc $name pe hartă.")); return false }
         val me = tracker.state.value.lastPoint?.coordinate
         if (inArea(me)) {
-            val route = router.route(me!!, node, settings.current.profile, conditions())
-                ?: run { reply(s.t("I can't find an open way to $name from here.", "Nu găsesc o cale deschisă spre $name de aici.")); return false }
+            val route = router.directions(me!!, node, settings.current.profile, conditions())
+                ?: run { reply(s.t("I can't find a way to $name from here.", "Nu găsesc o cale spre $name de aici.")); return false }
             pending = null
-            follow(route, name, announce)
-            if (route.avoidedSlopes.isNotEmpty()) reply(s.t("Only way there includes ${route.avoidedSlopes.joinToString()}.",
+            follow(route, name, announce && !route.liftsClosed)
+            if (route.liftsClosed) reply(s.t("The lifts have closed for today. Here's the way to $name for when they open.",
+                "Instalațiile s-au închis azi. Iată drumul spre $name pentru când se redeschid."))
+            else if (route.avoidedSlopes.isNotEmpty()) reply(s.t("Only way there includes ${route.avoidedSlopes.joinToString()}.",
                 "Singurul drum include ${route.avoidedSlopes.joinToString()}."))
             return true
         }
@@ -259,7 +261,7 @@ class Navigator(
     /** "Where are the toilets?" By voice it starts guiding to the best; from a chip ([list]) it opens the list instead. */
     fun findNearby(need: Need, stepFree: Boolean = false, list: Boolean = false): String {
         val s = speech()
-        val (map, router) = mapState.value ?: return s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil.")
+        val (map, router) = mapState.value ?: return s.t("That works once you're at a ski area.", "Merge când sunteți într-o zonă de schi.")
         // Away from the ski area (or no GPS yet): answer from the middle of the area, without guiding.
         val here = tracker.state.value.lastPoint?.coordinate
         val inside = inArea(here)
@@ -291,7 +293,7 @@ class Navigator(
 
     private fun whereAmI(map: ResortMap?, s: Speech): String {
         val p = tracker.state.value.lastPoint ?: return s.t("I don't have a GPS position yet.", "Încă nu am o poziție GPS.")
-        map ?: return s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil.")
+        map ?: return s.t("That works once you're at a ski area.", "Merge când sunteți într-o zonă de schi.")
         val way = map.nearestWay(p.coordinate, 60.0) ?: return s.t("You're not on a mapped slope or lift.", "Nu sunteți pe o pârtie sau instalație din hartă.")
         return s.t("You're on ${s.name(way)}.", "Sunteți pe ${s.name(way)}.")
     }

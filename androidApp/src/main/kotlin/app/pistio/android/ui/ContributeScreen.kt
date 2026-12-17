@@ -71,7 +71,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Improve the map") }, navigationIcon = { onBack?.let { b -> androidx.compose.material3.IconButton(onClick = b) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back") } } })
         if (map == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Choose a ski area on the Ski tab.") }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Opens when you're at a ski area.") }
             return
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {

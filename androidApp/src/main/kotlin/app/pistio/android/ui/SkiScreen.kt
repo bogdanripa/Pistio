@@ -209,7 +209,7 @@ fun SkiScreen(vm: AppViewModel) {
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchPill(
-                title = map?.name ?: sp.t("Choose a ski area", "Alege o zonă de schi"),
+                title = map?.name ?: "Pistio",
                 hint = if (map != null) sp.t("Slopes, lifts, huts", "Pârtii, instalații, cabane") else null,
                 onClick = { if (map != null) showSearch = true },
                 onLocate = {
@@ -299,6 +299,8 @@ fun SkiScreen(vm: AppViewModel) {
                 val prefs = vm.settings.current.routePrefs.summary(sp)
                 if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
                 if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ Only way there includes ${r.route.avoidedSlopes.joinToString()}.",
+                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                if (r.route.liftsClosed) Text("The lifts have closed for today: this is the way for when they open.",
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
                 r.previewArea?.let { Text("Directions start once you're at $it.", style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))

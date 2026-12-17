@@ -29,7 +29,7 @@ final class AutoResort {
         if let open = resorts.currentInfo {
             if open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) { return }
             // Well away from it (driving home): close it; the ski area always follows where you are.
-            if !open.box.expanded(metres: 15_000).contains(c: c) { resorts.close() }
+            if !open.box.expanded(metres: 15_000).contains(c: c) { resorts.close(); welcome = nil }
         }
         if let k = ResortFinder.shared.known(c: c, areas: known) { open(k); return }
         if let (at, when) = lastLookup, at.distanceTo(other: c) < 3_000, now - when < 30 * 60 { return }

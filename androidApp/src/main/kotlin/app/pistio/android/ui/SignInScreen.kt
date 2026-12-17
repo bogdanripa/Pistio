@@ -81,6 +81,7 @@ fun SignInScreen(vm: AppViewModel) {
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+            if (BuildConfig.DEBUG) TextButton(onClick = { vm.account.signInDeveloper() }) { Text("Developer sign-in (debug builds only)") }
             if (BuildConfig.DEBUG && !vm.account.isConfigured) {
                 Text("Google sign-in isn't configured in this build. See docs/google-sign-in.md.",
                     style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)

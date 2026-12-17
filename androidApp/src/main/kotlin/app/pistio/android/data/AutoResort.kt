@@ -37,7 +37,7 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
         val open = resorts.info.value
         if (open != null && open.box.expanded(ResortFinder.MARGIN).contains(c)) return
         // Well away from it (driving home): close it; the ski area always follows where you are.
-        if (open != null && !open.box.expanded(15_000.0).contains(c)) resorts.close()
+        if (open != null && !open.box.expanded(15_000.0).contains(c)) { resorts.close(); _welcome.value = null }
         ResortFinder.known(c, known())?.let { open(it); return }
         val last = lastLookup
         if (last != null && last.first.distanceTo(c) < 3_000 && now - last.second < 30 * 60) return

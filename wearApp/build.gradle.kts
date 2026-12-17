@@ -14,7 +14,7 @@ android {
         minSdk = 30
         targetSdk = 35
         // Same listing as the phone app, so its version codes must never collide: 1_000_000 + n.
-        versionCode = 1_000_003
+        versionCode = 1_000_004
         versionName = "1.0.0"
     }
     compileOptions {

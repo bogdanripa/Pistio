@@ -45,7 +45,7 @@ struct SignInView: View {
                     .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             #endif
-            Text("We use your Google name and email for your Pistio profile. While you ski, your live location is shared with your Pistio friends. Turn it off anytime in Settings.")
+            Text("We use the name and email from Apple or Google for your Pistio profile. While you ski, your live location is shared with your Pistio friends. Turn it off anytime in Settings.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .padding(28)

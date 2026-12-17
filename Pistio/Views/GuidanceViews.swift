@@ -27,7 +27,7 @@ struct GuidanceBanner: View {
                         Text("No open way back from here. Head towards the route.").font(.caption)
                     } else {
                         if let d = nav.distanceToNext {
-                            Text("\(VoiceGuide.companion.roundDistance(m: d)) m").font(.title2.bold().monospacedDigit())
+                            Text(d < 1000 ? "\(Int((d / 10).rounded() * 10)) m" : Format.distance(d)).font(.title2.bold().monospacedDigit())
                         }
                         Text(nav.next?.short_ ?? "Follow the route to \(nav.title ?? "your destination")")
                             .font(.subheadline.weight(.medium)).lineLimit(2)

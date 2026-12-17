@@ -127,6 +127,21 @@ class RoutingTest {
     }
 
     @Test
+    fun afterTheLiftsCloseTheRouteIsStillShownButMarked() {
+        val closed = cond.copy(liftsCloseAt = cond.now - 60)
+        val r = router.directions(SampleResort.bottom, node(SampleResort.top), SkierProfile.ADVANCED, closed)
+        assertNotNull(r)
+        kotlin.test.assertTrue(r.liftsClosed)
+    }
+
+    @Test
+    fun fromTheVillageWalksToTheSlopes() {
+        // 600 m from the nearest lift or slope: still gets a route (walking there first).
+        val village = app.pistio.core.Coordinate(SampleResort.bottom.latitude - 0.0055, SampleResort.bottom.longitude)
+        assertNotNull(router.route(village, node(SampleResort.top), SkierProfile.ADVANCED, cond))
+    }
+
+    @Test
     fun blackRunEndIsSnappedToLiftBottom() {
         val closed = setOf(map.search("53").first().id, map.search("12").first().id)
         val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), SkierProfile.ADVANCED, cond.copy(closedWays = closed)))

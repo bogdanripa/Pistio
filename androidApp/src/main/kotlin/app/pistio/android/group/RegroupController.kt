@@ -56,7 +56,7 @@ class RegroupController(
     /** Starts waiting here. Returns the opening summary, or why it can't start. */
     fun start(): String {
         val s = speech()
-        val (map, router) = mapState.value ?: return s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil.")
+        val (map, router) = mapState.value ?: return s.t("That works once you're at a ski area.", "Merge când sunteți într-o zonă de schi.")
         val me = tracker.state.value.lastPoint?.coordinate ?: return s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
         stop()
         val now = Time.now()

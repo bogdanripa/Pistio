@@ -94,6 +94,8 @@ data class Route(
     val destinationNode: Int,
     /** Slopes on this route the skier asked to avoid: there was no other way ("Only way down includes black 12"). */
     val avoidedSlopes: List<String> = emptyList(),
+    /** The lifts on it have closed for the day: this is the way for when they open. */
+    val liftsClosed: Boolean = false,
 ) {
     /** "Red 53 → Chairlift Fortini → Blue 12". */
     val summary: String
@@ -112,6 +114,11 @@ class ShortestPathTree internal constructor(
 
 /** Dijkstra over the directed piste/lift graph; edge costs are travel times in seconds. */
 class Router(val map: ResortMap) {
+    companion object {
+        /** From a hotel or the village, how far Pistio will send you on foot to reach the slopes (m). */
+        const val WALK_RADIUS = 2_500.0
+    }
+
     /** Walking / skating speed on connectors (m/s). */
     var connectorSpeed = 1.5
     private val outgoing: Array<MutableList<Int>> = Array(map.nodes.size) { mutableListOf() }
@@ -165,6 +172,15 @@ class Router(val map: ResortMap) {
             if (!atBottom) {
                 edgeCost(e.copy(boardsLift = false), profile, conditions, 0.0)?.let { seeds += Seed(e.to, it * frac, i) }
             }
+        }
+        if (seeds.isEmpty()) {
+            // In the village, off the slopes: walk to the nearest bits of the network (lift bases usually).
+            map.nodes.indices.asSequence()
+                .map { it to map.nodes[it].distanceTo(from) }
+                .filter { it.second <= WALK_RADIUS }
+                .sortedBy { it.second }
+                .take(12)
+                .forEach { (n, d) -> seeds += Seed(n, d / connectorSpeed, null) }
         }
         return dijkstra(seeds.map { Triple(it.node, it.cost, it.edge) }, profile, conditions)
     }
@@ -253,9 +269,17 @@ class Router(val map: ResortMap) {
             .map { it.geometry.first() }
             .sortedBy { it.distanceTo(middle) }
             .take(12)
-        for (b in bases) route(b, toNode, profile, conditions)?.let { return it }
+        for (b in bases) directions(b, toNode, profile, conditions)?.let { return it }
         return null
     }
+
+    /**
+     * "Take me there": like [route], but after the lifts close it still gives the way (for when they open),
+     * marked [Route.liftsClosed], rather than nothing.
+     */
+    fun directions(from: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
+        route(from, toNode, profile, conditions)
+            ?: conditions.liftsCloseAt?.let { route(from, toNode, profile, conditions.copy(liftsCloseAt = null))?.copy(liftsClosed = true) }
 
     fun route(from: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
         route(toNode, tree(from, profile, conditions), profile, conditions)

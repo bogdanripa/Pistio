@@ -85,7 +85,7 @@ struct SkiView: View {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.brandNavy)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(model.map?.name ?? model.speech.t(en: "Choose a ski area", ro: "Alege o zonă de schi"))
+                    Text(model.map?.name ?? model.speech.t(en: "Pistio", ro: "Pistio"))
                         .font(.body(17, .bold)).foregroundStyle(Color.brandNavy).lineLimit(1)
                     if model.map != nil {
                         Text(model.speech.t(en: "Slopes, lifts, huts", ro: "Pârtii, instalații, cabane")).font(.caption).foregroundStyle(.secondary)
@@ -239,6 +239,10 @@ struct SkiView: View {
                         }
                         if !route.avoidedSlopes.isEmpty {
                             Label("Only way there includes \(route.avoidedSlopes.joined(separator: ", ")).", systemImage: "exclamationmark.triangle.fill")
+                                .font(.subheadline).foregroundStyle(.orange)
+                        }
+                        if route.liftsClosed {
+                            Label("The lifts have closed for today: this is the way for when they open.", systemImage: "moon.zzz")
                                 .font(.subheadline).foregroundStyle(.orange)
                         }
                         if let area = model.navigator.previewArea {
