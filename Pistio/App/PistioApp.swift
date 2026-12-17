@@ -30,7 +30,7 @@ struct PistioApp: App {
                 model.importer.enqueue(urls: [url])
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                // Universal link https://pistio.app/i/… (needs apple-app-site-association on the domain).
+                // Universal link https://pistio-coolify.bogdanripa.com/i/… (needs apple-app-site-association on the domain).
                 if let url = activity.webpageURL { _ = model.openInvite(url) }
             }
         }

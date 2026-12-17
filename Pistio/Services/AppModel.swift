@@ -146,7 +146,7 @@ final class AppModel {
                                  groupIds: social.activeGroups.map(\.id))
     }
 
-    /// pistio.app/i/… or pistio://invite/…: friends straight away. Returns false if it isn't an invite.
+    /// pistio-coolify.bogdanripa.com/i/… or pistio://invite/…: friends straight away. Returns false if it isn't an invite.
     func openInvite(_ url: URL) -> Bool {
         guard Invites.shared.parse(text: url.absoluteString) != nil else { return false }
         pendingInvite = url.absoluteString

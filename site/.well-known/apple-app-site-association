@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["Y6SUP9Q5H2.app.pistio.ios"],
+        "components": [{ "/": "/i/*", "comment": "Friend invites" }]
+      }
+    ]
+  }
+}

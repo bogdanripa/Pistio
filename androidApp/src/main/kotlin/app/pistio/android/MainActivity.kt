@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
             if (vm.tracker.state.value.isRecording) vm.tracker.stopRecording()
             return
         }
-        // Invite links: https://pistio.app/i/… or pistio://invite/…
+        // Invite links: https://pistio-coolify.bogdanripa.com/i/… or pistio://invite/…
         val link = intent?.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme in setOf("https", "pistio") }
         if (link != null) { vm.openInvite(link.toString()); return }
         val uris: List<Uri> = when (intent?.action) {

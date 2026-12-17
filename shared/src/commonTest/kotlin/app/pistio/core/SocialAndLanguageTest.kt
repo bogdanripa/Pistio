@@ -187,7 +187,7 @@ class SocialAndLanguageTest {
         val sent = SocialGraph().invite("ana", "Ana", null, null, now)
         assertEquals(AcceptOutcome.OWN_INVITE, SocialGraph().accept(sent.invite, "ana", now).outcome)
         assertEquals(AcceptOutcome.EXPIRED, SocialGraph().accept(sent.invite, "bob", now + Invites.VALID_FOR + 1).outcome)
-        assertNull(Invites.parse("https://pistio.app/i/not-an-invite"))
+        assertNull(Invites.parse("https://pistio-coolify.bogdanripa.com/i/not-an-invite"))
         assertNull(Invites.parse("hello"))
     }
 }

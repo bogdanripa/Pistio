@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>You're invited to ski together · Pistio</title>
+<meta name="description" content="A friend invited you to Pistio. Open the link in the app and you're friends straight away: see each other on the map and regroup easily.">
+<meta name="theme-color" content="#020B22">
+<meta property="og:title" content="Ski together on Pistio">
+<meta property="og:description" content="Open in Pistio and you're friends straight away: see each other on the map and regroup easily.">
+<meta property="og:image" content="/assets/banner.jpg">
+<link rel="icon" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icon.png">
+<link rel="stylesheet" href="/style.css">
+<style>
+.invite{min-height:100vh;display:flex;align-items:center;text-align:center;color:#fff}
+.invite .wrap{position:relative;max-width:560px}
+.invite .avatar{width:84px;height:84px;margin:0 auto 22px;border-radius:50%;display:grid;place-items:center;background:var(--glow);font:400 40px Anton,Impact,sans-serif;color:#fff;box-shadow:0 0 40px rgba(0,216,204,.45)}
+.invite h1{font-size:clamp(40px,9vw,68px);margin:10px 0 18px}
+.invite p{color:#c9d4ee;margin:0 auto 28px}
+.invite .stack{display:flex;flex-direction:column;gap:12px;align-items:center}
+.invite .stack .btn{min-width:260px;justify-content:center}
+.invite small{display:block;margin-top:26px;color:#8b98bb;font-size:14px}
+.invite small a{color:#9fe9e3}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section class="page-hero invite">
+  <div class="stars"></div>
+  <div class="wrap">
+    <div class="avatar" id="avatar">P</div>
+    <div class="kicker" id="kicker">Invite</div>
+    <h1 class="display" id="title">Ski <span class="glow-text">together.</span></h1>
+    <p id="lead">Open this invite in Pistio and you're friends straight away: see each other on the map and regroup easily.</p>
+    <div class="stack">
+      <a class="btn btn-glow" id="open" href="pistio://invite/">Open in Pistio</a>
+      <a class="btn btn-ghost" id="ios" href="https://apps.apple.com/app/id6848737771">Get Pistio for iPhone</a>
+      <span class="btn btn-ghost" id="android" aria-disabled="true" style="opacity:.7;cursor:default">Android: coming soon to Google Play</span>
+    </div>
+    <small id="hint">No app yet? Install Pistio, then come back here and tap <b>Open in Pistio</b>.</small>
+    <small><a href="/">What is Pistio?</a></small>
+  </div>
+</section>
+</main>
+<script>
+(function () {
+  // Invite links look like /i/<payload>; the host redirects them here as ?d=<payload>.
+  var q = new URLSearchParams(location.search);
+  var payload = q.get('d') || (location.pathname.indexOf('/i/') === 0 ? location.pathname.slice(3) : '');
+  payload = (payload || '').replace(/[?#].*$/, '').replace(/\/+$/, '');
+  var $ = function (id) { return document.getElementById(id); };
+  var ro = (navigator.language || '').toLowerCase().indexOf('ro') === 0;
+  var inv = null;
+  try {
+    var b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    inv = JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) { inv = null; }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  var ua = navigator.userAgent;
+  var isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
+  var isAndroid = /Android/.test(ua);
+  if (isIOS) $('android').classList.add('hidden');
+  if (isAndroid) $('ios').classList.add('hidden');
+
+  if (!inv || !inv.fromName) {
+    $('kicker').textContent = ro ? 'Invitație' : 'Invite';
+    $('title').innerHTML = ro ? 'Link <span class="glow-text">incomplet.</span>' : 'Broken <span class="glow-text">link.</span>';
+    $('lead').textContent = ro ? 'Linkul de invitație pare tăiat. Cere-i prietenului tău să-l trimită din nou.'
+                               : 'This invite link looks cut off. Ask your friend to send it again.';
+    $('open').classList.add('hidden'); $('hint').classList.add('hidden');
+    return;
+  }
+  var name = esc(inv.fromName);
+  document.title = (ro ? inv.fromName + ' te invită pe Pistio' : inv.fromName + ' invited you to Pistio');
+  $('avatar').textContent = inv.fromName.trim().charAt(0).toUpperCase() || 'P';
+  $('open').href = 'pistio://invite/' + payload;
+  var expired = inv.expiresAt && Date.now() / 1000 > inv.expiresAt;
+  if (expired) {
+    $('kicker').textContent = ro ? 'Invitație expirată' : 'Invite expired';
+    $('title').innerHTML = ro ? 'Prea <span class="glow-text">târziu.</span>' : 'This one <span class="glow-text">melted.</span>';
+    $('lead').innerHTML = ro ? 'Invitația a expirat. Cere-i lui ' + name + ' una nouă.' : 'This invite has expired. Ask ' + name + ' for a new one.';
+    $('open').classList.add('hidden'); $('hint').classList.add('hidden');
+    return;
+  }
+  $('kicker').textContent = ro ? 'Invitație de la ' + inv.fromName : 'Invite from ' + inv.fromName;
+  if (inv.groupName) {
+    $('title').innerHTML = ro ? 'Intră în <span class="glow-text">' + esc(inv.groupName) + '</span>' : 'Join <span class="glow-text">' + esc(inv.groupName) + '</span>';
+  } else {
+    $('title').innerHTML = ro ? 'Schiază cu <span class="glow-text">' + name + '</span>' : 'Ski with <span class="glow-text">' + name + '</span>';
+  }
+  $('lead').textContent = ro
+    ? 'Deschide invitația în Pistio și sunteți prieteni pe loc: vă vedeți pe hartă și vă regăsiți ușor pe munte.'
+    : "Open it in Pistio and you're friends straight away: see each other on the map and regroup easily.";
+  if (ro) {
+    $('open').textContent = 'Deschide în Pistio';
+    $('ios').textContent = 'Instalează Pistio pentru iPhone';
+    $('android').textContent = 'Android: în curând pe Google Play';
+    $('hint').innerHTML = 'Nu ai aplicația? Instaleaz-o, apoi revino aici și apasă <b>Deschide în Pistio</b>.';
+  }
+})();
+</script>
+</body>
+</html>

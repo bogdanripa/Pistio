@@ -122,8 +122,12 @@ object Invites {
     /** A week: long enough to plan a trip. Life360's invite codes last 72 hours. */
     const val VALID_FOR = 7 * 24 * 3600.0
 
-    /** Web host that opens the app (needs assetlinks.json / apple-app-site-association) or the store. */
-    const val WEB = "https://pistio.app/i/"
+    /**
+     * Web host that opens the app (it serves assetlinks.json and apple-app-site-association) or,
+     * without the app, a landing page with the store links. Must match the Android intent filter
+     * and the iOS associated domain.
+     */
+    const val WEB = "https://pistio-coolify.bogdanripa.com/i/"
     const val SCHEME = "pistio://invite/"
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -140,6 +144,8 @@ object Invites {
             s.startsWith(WEB) -> s.removePrefix(WEB)
             s.startsWith(SCHEME) -> s.removePrefix(SCHEME)
             s.contains("/i/") -> s.substringAfter("/i/")
+            // The landing page the web link redirects to, if that's what got copied.
+            s.contains("invite.html?d=") -> s.substringAfter("invite.html?d=")
             else -> s
         }.substringBefore('?').substringBefore('#').trimEnd('/')
         return runCatching {

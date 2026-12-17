@@ -64,7 +64,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** A pistio.app/i/… or pistio://invite/… link was opened. Returns false if it isn't an invite. */
+    /** A pistio-coolify.bogdanripa.com/i/… or pistio://invite/… link was opened. Returns false if it isn't an invite. */
     fun openInvite(link: String): Boolean {
         if (app.pistio.core.social.Invites.parse(link) == null) return false
         pendingInvite.value = link
