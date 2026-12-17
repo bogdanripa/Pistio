@@ -10,6 +10,23 @@ struct SettingsView: View {
         @Bindable var settings = model.settings
         NavigationStack {
             Form {
+                Section {
+                    HStack(alignment: .bottom) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("PISTIO").font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
+                            Text("SETTINGS").font(.display(34)).foregroundStyle(.white)
+                        }
+                        Spacer()
+                        Button { dismiss() } label: {
+                            Text("Done").font(.body(15, .bold)).foregroundStyle(Color.brandNavy)
+                                .padding(.horizontal, 16).padding(.vertical, 8).background(Capsule().fill(.white))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.vertical, 18).padding(.horizontal, 20)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Brand.hero)
+                }
                 Section("You") {
                     MyPhotoRow()
                     TextField("Display name", text: $settings.displayName)
@@ -22,7 +39,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Slopes on my routes")
                 } footer: {
-                    Text("\"Avoid\" keeps a colour off your routes unless there's no other way (then Pistio warns you). \"Rather not\" takes it only when it saves a lot of time.")
+                    Text("Avoid: only if there's no other way. Rather not: only when it saves a lot of time.")
                 }
                 Section {
                     // The ski area follows where you are; nothing to pick.
@@ -34,7 +51,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Ski area")
                 } footer: {
-                    Text("Pistio opens the ski area you're in by itself. Areas you've been to work offline. \(model.map?.attribution ?? "Map data © OpenStreetMap contributors (ODbL)")")
+                    Text("Opens by itself where you are; areas you've visited work offline.")
                 }
                 Section {
                     Toggle("Share my live location with friends", isOn: $settings.shareLiveLocation)
@@ -42,7 +59,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Both are on by default. Your live location goes only to your Pistio friends (or just your crew on a trip), and only while you're recording a ski day. Map tracks are anonymous: runs and lifts without your name. Turn either off here any time.")
+                    Text("Only your friends see you, and only while you're recording. Map tracks are anonymous.")
                 }
                 Section {
                     Toggle("Spoken guidance", isOn: $settings.voiceGuidance)
@@ -54,12 +71,11 @@ struct SettingsView: View {
                 } header: {
                     Text("Voice")
                 } footer: {
-                    Text("Pistio stays quiet until a junction or lift is coming up. Tap the mic, press your headset button while guiding, "
-                         + "or say “Hey Siri, navigate with Pistio”. Try “take me to slope 32”, “repeat”, “how long”, “mute”.")
+                    Text("Quiet until a junction or lift is coming up. Try “take me to slope 32”.")
                 }
                 if let a = model.account.account {
                     Section {
-                        LabeledContent("Google", value: a.email ?? a.name ?? "Signed in")
+                        LabeledContent("Signed in as", value: a.email ?? a.name ?? "You")
                         Button("Sign out", role: .destructive) {
                             model.navigator.stop()
                             model.account.signOut()
@@ -69,14 +85,24 @@ struct SettingsView: View {
                     } header: {
                         Text("Account")
                     } footer: {
-                        Text("Deleting your account signs you out and erases everything Pistio keeps on this iPhone.")
+                        Text("Deleting erases everything Pistio keeps on this iPhone.")
                     }
                 }
                 Section("Pilot") {
                     Toggle("Moderator mode", isOn: $settings.moderatorMode)
                 }
+                Section {
+                    LabeledContent("Version", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                                   + " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")")
+                    Link("Privacy policy", destination: AppModel.privacyURL)
+                    PoweredByLaMonitori(dark: false).frame(maxWidth: .infinity).padding(.vertical, 6)
+                } header: {
+                    Text("About")
+                } footer: {
+                    Text(model.map?.attribution ?? "Map data © OpenStreetMap contributors (ODbL)")
+                }
             }
-            .navigationTitle("Settings")
+            .toolbar(.hidden, for: .navigationBar)
             .alert("Delete your account?", isPresented: $confirmDelete) {
                 Button("Delete", role: .destructive) {
                     Task { await model.deleteAccount() }
@@ -87,7 +113,6 @@ struct SettingsView: View {
                      + "friends, crew, unsent reports and settings. It can't be undone. Data you shared with others is handled "
                      + "as described in the privacy policy; email pistio@bogdanripa.com to have it removed.")
             }
-            .toolbar { Button("Done") { dismiss() } }
         }
     }
 }

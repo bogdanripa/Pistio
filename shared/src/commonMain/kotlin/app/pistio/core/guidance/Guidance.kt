@@ -402,7 +402,7 @@ class VoiceGuide(val route: Route, val maneuvers: List<Maneuver>, val destinatio
 
         val reroute = Announcement("Rerouting.", Announcement.Kind.REROUTE)
 
-        fun rerouteIn(speech: Speech) = Announcement(speech.t("Rerouting.", "Recalculez traseul."), Announcement.Kind.REROUTE)
+        fun rerouteIn(speech: Speech) = Announcement(speech.t("New route.", "Traseu nou."), Announcement.Kind.REROUTE)
 
         fun roundDistance(m: Double): String = Speech.EN.distance(m)
     }

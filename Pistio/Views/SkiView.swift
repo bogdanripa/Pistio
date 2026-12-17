@@ -398,6 +398,36 @@ extension View {
 
 /// Live day, as a drawer: peek (what I'm doing, the clock, three numbers), half (all the numbers, Finish),
 /// full (today's runs). Drag it up or down, or tap the handle.
+/// A live number with its unit smaller beside it, in three equal columns that shrink to fit.
+struct LiveStat: View {
+    var value: String
+    var unit: String
+    var label: String
+    var color: Color = .white
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).font(.display(30)).foregroundStyle(color)
+                if !unit.isEmpty { Text(unit).font(.body(13, .bold)).foregroundStyle(color.opacity(0.75)) }
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
+            Text(label.uppercased()).font(.body(11, .bold)).tracking(0.8).foregroundStyle(.white.opacity(0.6)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Recording: a red dot that breathes.
+struct PulsingDot: View {
+    @State private var on = false
+    var body: some View {
+        Circle().fill(Color.brandSignal).frame(width: 10, height: 10)
+            .background(Circle().fill(Color.brandSignal.opacity(0.4)).scaleEffect(on ? 2.2 : 1).opacity(on ? 0 : 1))
+            .onAppear { withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { on = true } }
+            .accessibilityHidden(true)
+    }
+}
+
 struct RecordingPanel: View {
     enum Stop: Int { case peek, half, full }
     @Environment(AppModel.self) private var model
@@ -416,34 +446,44 @@ struct RecordingPanel: View {
                 .contentShape(Rectangle().inset(by: -14))
                 .onTapGesture { withAnimation(.snappy) { stop = stop == .peek ? .half : stop == .half ? .full : .peek } }
                 .accessibilityLabel(sp.t(en: "Show more or less", ro: "Arată mai mult sau mai puțin"))
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Circle().fill(Color.brandSignal).frame(width: 9, height: 9)
-                        Text(recorder.currentActivity.label.uppercased()).font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
-                    }
-                    Text(recorder.lastPoint.flatMap { p in model.map?.nearestWay(to: p.coordinate, maxDistance: 50) }.map { sp.shortName(way: $0) }
-                         ?? sp.t(en: "Recording", ro: "Se înregistrează"))
-                        .font(.body(17, .bold)).foregroundStyle(.white).lineLimit(1)
-                }
-                Spacer()
-                if let start = recorder.points.first?.time {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(stop == .peek ? 34 : 44).monospacedDigit()).foregroundStyle(.white)
-                        Text(sp.t(en: "SINCE ", ro: "DIN ") + Format.time(start)).font(.body(11, .bold)).tracking(0.8).foregroundStyle(label)
-                    }
+            // One status line: pulsing dot, "Recording · Skiing" / "· On Chairlift 56" / "· Paused"; altitude on the right.
+            HStack(spacing: 8) {
+                PulsingDot()
+                Text(LiveStatus.shared.line(activity: recorder.currentActivity, map: model.map, at: recorder.lastPoint?.coordinate, sp: sp))
+                    .font(.body(15, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 6)
+                if let alt = LiveStatus.shared.altitude(metres: recorder.lastPoint?.altitude) {
+                    Text(alt).font(.body(15, .heavy)).foregroundStyle(Color.brandTeal).monospacedDigit()
                 }
             }
-            HStack {
-                BigStat(value: "\(stats.runs)", label: sp.t(en: "Runs", ro: "Coborâri"), color: .white, labelColor: label)
-                BigStat(value: Format.speed(stats.topSpeed), label: sp.t(en: "Top speed", ro: "Viteză max"), color: .brandTeal, labelColor: label)
-                BigStat(value: Format.distance(stats.downhillDistance), label: sp.t(en: "Skied", ro: "Schiat"), color: .white, labelColor: label)
+            if let start = recorder.points.first?.time {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(stop == .peek ? 40 : 52).monospacedDigit()).foregroundStyle(.white)
+                    Text(sp.t(en: "SINCE ", ro: "DIN ") + Format.time(start)).font(.body(11, .bold)).tracking(0.8).foregroundStyle(label)
+                    Spacer(minLength: 0)
+                }
+            }
+            if stats.runs == 0 {
+                HStack(spacing: 10) {
+                    Image(systemName: "figure.skiing.downhill").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.brandTeal)
+                    Text(sp.t(en: "Your stats show up after your first run.", ro: "Statisticile apar după prima coborâre."))
+                        .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85))
+                }
+                .padding(.vertical, 6)
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    LiveStat(value: "\(stats.runs)", unit: "", label: sp.t(en: "Runs", ro: "Coborâri"))
+                    LiveStat(value: Format.speedNumber(stats.topSpeed), unit: "km/h", label: sp.t(en: "Top speed", ro: "Viteză max"), color: .brandTeal)
+                    LiveStat(value: Format.distanceNumber(stats.downhillDistance), unit: Format.distanceUnit(stats.downhillDistance), label: sp.t(en: "Skied", ro: "Schiat"))
+                }
             }
             if stop != .peek {
-                HStack {
-                    BigStat(value: Format.speed(stats.averageSpeed), label: sp.t(en: "Avg speed", ro: "Viteză medie"), color: .white, labelColor: label)
-                    BigStat(value: Format.distance(stats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"), color: .white, labelColor: label)
-                    BigStat(value: "\(stats.liftRides)", label: sp.t(en: "Lifts", ro: "Instalații"), color: .white, labelColor: label)
+                if stats.runs > 0 {
+                    HStack(alignment: .top, spacing: 8) {
+                        LiveStat(value: Format.speedNumber(stats.averageSpeed), unit: "km/h", label: sp.t(en: "Avg speed", ro: "Viteză medie"))
+                        LiveStat(value: Format.distanceNumber(stats.verticalDescent), unit: Format.distanceUnit(stats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"))
+                        LiveStat(value: "\(stats.liftRides)", unit: "", label: sp.t(en: "Lifts", ro: "Instalații"))
+                    }
                 }
                 if let q = model.lastQueue {
                     HStack(spacing: 8) {

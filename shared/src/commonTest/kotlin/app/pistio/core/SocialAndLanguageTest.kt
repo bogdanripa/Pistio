@@ -62,7 +62,7 @@ class SocialAndLanguageTest {
         assertEquals("Urcare înainte · Telescaun Fortini", ms[0].short)
         val guide = VoiceGuide.create(route, map, "Ursul", Speech.RO)
         assertTrue(guide.start().text.startsWith("Traseu spre Ursul. Aproximativ"), guide.start().text)
-        assertEquals("Recalculez traseul.", VoiceGuide.rerouteIn(Speech.RO).text)
+        assertEquals("Traseu nou.", VoiceGuide.rerouteIn(Speech.RO).text)
     }
 
     @Test

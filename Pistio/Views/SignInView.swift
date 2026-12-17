@@ -1,54 +1,146 @@
 import SwiftUI
 import AuthenticationServices
 
-/// Sign in with Google, or continue without an account (a local guest profile).
+/// The website's night sky: deep navy gradient, a scatter of stars, faint ridge lines.
+struct NightSky: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.brandNight, .brandNavy, Color(red: 10 / 255, green: 47 / 255, blue: 158 / 255)],
+                           startPoint: .top, endPoint: .bottom)
+            Canvas { ctx, size in
+                var rng = SeededRandom(seed: 7)
+                for _ in 0..<70 {
+                    let x = rng.next() * size.width, y = rng.next() * size.height * 0.6
+                    let r = 0.5 + rng.next() * 1.3
+                    ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)),
+                             with: .color(.white.opacity(0.25 + rng.next() * 0.55)))
+                }
+                // Two faint mountain ridges across the lower half.
+                for (i, base) in [0.62, 0.74].enumerated() {
+                    var p = Path()
+                    let h = size.height, w = size.width
+                    p.move(to: CGPoint(x: 0, y: h * base))
+                    let peaks: [(Double, Double)] = i == 0 ? [(0.18, -0.10), (0.34, -0.02), (0.55, -0.16), (0.78, -0.05), (1, -0.11)]
+                                                           : [(0.12, -0.04), (0.40, -0.12), (0.63, -0.03), (0.86, -0.10), (1, -0.02)]
+                    for (px, dy) in peaks { p.addLine(to: CGPoint(x: w * px, y: h * (base + dy))) }
+                    p.addLine(to: CGPoint(x: w, y: h)); p.addLine(to: CGPoint(x: 0, y: h)); p.closeSubpath()
+                    ctx.fill(p, with: .color(.white.opacity(i == 0 ? 0.035 : 0.05)))
+                }
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Small deterministic random numbers, so the stars don't jump on every redraw.
+struct SeededRandom {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed &* 6364136223846793005 &+ 1442695040888963407 }
+    mutating func next() -> Double {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return Double((state >> 33) & 0xFFFFFF) / Double(0xFFFFFF)
+    }
+}
+
+/// "Powered by" + La Monitori's logo on a white tile (their colours, readable on navy).
+struct PoweredByLaMonitori: View {
+    var dark = true
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("POWERED BY").font(.body(11, .bold)).tracking(1.6)
+                .foregroundStyle(dark ? .white.opacity(0.7) : .secondary)
+            Image("LaMonitori").resizable().scaledToFit().frame(height: 30)
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 10).fill(.white))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Powered by La Monitori")
+    }
+}
+
+/// Cold-start splash (about 1.2 s): the logo rises in, then "powered by La Monitori".
+struct SplashView: View {
+    @State private var shown = false
+    var body: some View {
+        ZStack {
+            NightSky()
+            VStack(spacing: 0) {
+                Spacer()
+                Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 60).foregroundStyle(.white)
+                    .scaleEffect(shown ? 1 : 0.85).opacity(shown ? 1 : 0)
+                Text("YOUR CREW. YOUR RUNS.").font(.display(22)).foregroundStyle(Brand.glow).padding(.top, 18)
+                    .opacity(shown ? 1 : 0)
+                Spacer()
+                PoweredByLaMonitori().opacity(shown ? 1 : 0).offset(y: shown ? 0 : 12).padding(.bottom, 40)
+            }
+        }
+        .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) { shown = true } }
+        .preferredColorScheme(.dark)
+    }
+}
+
+/// Sign in with Apple or Google, on the website's night sky with its poster headline.
 struct SignInView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let account = model.account
-        VStack(spacing: 20) {
-            Spacer()
-            Image("Logo").resizable().scaledToFit().frame(height: 64).accessibilityLabel("Pistio")
-            Text("Your crew, your runs, the whole mountain.").font(.title3).foregroundStyle(Color.brandInk)
-            Text("Record your days, find your way down by voice and meet your friends on the mountain.")
-                .multilineTextAlignment(.center).foregroundStyle(.secondary)
-                .padding(.horizontal)
-            Spacer()
-            SignInWithAppleButton(.signIn) { account.configure($0) } onCompletion: { r in
-                account.signInWithApple(r)
-                Task { await model.connectServer() }
-            }
-            .signInWithAppleButtonStyle(.black)
-            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
-            .clipShape(RoundedRectangle(cornerRadius: 25))
-            .disabled(account.busy)
-            Button {
-                Task { await account.signIn() }
-            } label: {
-                HStack(spacing: 12) {
-                    GoogleMark().frame(width: 20, height: 20)
-                    Text("Sign in with Google").font(.headline)
+        ZStack {
+            NightSky()
+            VStack(alignment: .leading, spacing: 0) {
+                Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 40).foregroundStyle(.white)
+                    .accessibilityLabel("Pistio")
+                Spacer(minLength: 24)
+                Text("SKI & SNOWBOARD COMPANION").font(.body(13, .bold)).tracking(2).foregroundStyle(Color.brandTeal)
+                VStack(alignment: .leading, spacing: -6) {
+                    Text("YOUR CREW.").foregroundStyle(.white)
+                    Text("YOUR RUNS.").foregroundStyle(Brand.glow)
+                    Text("THE WHOLE").foregroundStyle(.white)
+                    Text("MOUNTAIN.").foregroundStyle(.white)
                 }
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: 25))
-                .overlay(RoundedRectangle(cornerRadius: 25).stroke(Color(white: 0.75)))
-                .foregroundStyle(Color(white: 0.12))
+                .font(.display(64)).minimumScaleFactor(0.6).lineLimit(1)
+                .padding(.top, 8)
+                Text("Record your day, get talked down any slope by voice, and always know where your friends are.")
+                    .font(.body(16)).foregroundStyle(.white.opacity(0.8)).padding(.top, 14)
+                Spacer(minLength: 24)
+                VStack(spacing: 12) {
+                    SignInWithAppleButton(.signIn) { account.configure($0) } onCompletion: { r in
+                        account.signInWithApple(r)
+                        Task { await model.connectServer() }
+                    }
+                    .signInWithAppleButtonStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 26))
+                    .disabled(account.busy)
+                    Button {
+                        Task { await account.signIn() }
+                    } label: {
+                        HStack(spacing: 10) {
+                            GoogleMark().frame(width: 18, height: 18)
+                            Text("Sign in with Google").font(.system(size: 19, weight: .medium))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 26))
+                        .foregroundStyle(.black)
+                    }
+                    .disabled(account.busy)
+                    if account.busy { ProgressView().tint(.white) }
+                    if let e = account.error {
+                        Text(e).font(.footnote).foregroundStyle(Color(red: 1, green: 0.7, blue: 0.65)).multilineTextAlignment(.center)
+                    }
+                    #if DEBUG
+                    Button("Developer sign-in (debug builds only)") { account.continueAsDeveloper() }
+                        .font(.caption).foregroundStyle(.white.opacity(0.7))
+                    #endif
+                    Text("Friends see your live location while you ski. Off anytime in Settings.")
+                        .font(.body(12)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+                PoweredByLaMonitori().frame(maxWidth: .infinity).padding(.top, 18)
             }
-            .disabled(account.busy)
-            if account.busy { ProgressView() }
-            if let e = account.error { Text(e).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
-            #if DEBUG
-            Button("Developer sign-in (debug builds only)") { account.continueAsDeveloper() }.font(.caption)
-            if !account.isConfigured {
-                Text("Add your Google client ids to Config/Secrets.xcconfig — see docs/google-sign-in.md.")
-                    .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
-            #endif
-            Text("We use the name and email from Apple or Google for your Pistio profile. While you ski, your live location is shared with your Pistio friends. Turn it off anytime in Settings.")
-                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            .padding(.horizontal, 28).padding(.vertical, 16)
         }
-        .padding(28)
+        .preferredColorScheme(.dark)
     }
 }
 

@@ -117,6 +117,14 @@ class Router(val map: ResortMap) {
     companion object {
         /** From a hotel or the village, how far Pistio will send you on foot to reach the slopes (m). */
         const val WALK_RADIUS = 2_500.0
+        /** A lift bottom this close (m) means you're at a base area... */
+        const val STATION_RADIUS = 200.0
+        /** ...where Pistio will send you on foot to another lift up to this far (m), */
+        const val VILLAGE_WALK = 900.0
+        /** in ski boots (m/s), */
+        const val VILLAGE_WALK_SPEED = 1.1
+        /** through streets rather than in a straight line. */
+        const val STREET_DETOUR = 1.3
     }
 
     /** Walking / skating speed on connectors (m/s). */
@@ -126,6 +134,9 @@ class Router(val map: ResortMap) {
     init {
         map.edges.forEachIndexed { i, e -> outgoing[e.from] += i }
     }
+
+    /** Where lifts are boarded (bottom stations). */
+    private val liftBoardingNodes: List<Int> by lazy { map.edges.filter { it.boardsLift }.map { it.from }.distinct() }
 
     /** Travel time for this skier, or null when the edge may not be used. */
     fun edgeCost(e: MapEdge, profile: SkierProfile, conditions: RoutingConditions, elapsed: Double, weighted: Boolean = true): Double? {
@@ -171,6 +182,16 @@ class Router(val map: ResortMap) {
             val atBottom = e.boardsLift && map.nodes[e.from].distanceTo(from) < 50
             if (!atBottom) {
                 edgeCost(e.copy(boardsLift = false), profile, conditions, 0.0)?.let { seeds += Seed(e.to, it * frac, i) }
+            }
+        }
+        // At a base area (a lift station close by): the other lifts in the village are a walk away, not a ski tour.
+        // Without this, standing at one gondola sends you up it and around the mountain to reach the next one.
+        val boardings = liftBoardingNodes
+        val nearStation = boardings.any { map.nodes[it].distanceTo(from) <= STATION_RADIUS }
+        if (nearStation) {
+            for (n in boardings) {
+                val d = map.nodes[n].distanceTo(from)
+                if (d <= VILLAGE_WALK) seeds += Seed(n, d * STREET_DETOUR / VILLAGE_WALK_SPEED, null)
             }
         }
         if (seeds.isEmpty()) {

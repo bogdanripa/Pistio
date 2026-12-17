@@ -4,6 +4,8 @@ import SwiftUI
 struct PistioApp: App {
     @State private var model = AppModel.shared
     @Environment(\.scenePhase) private var scenePhase
+    /// The in-app splash ("powered by La Monitori") on a cold start only.
+    @State private var splash = true
 
     var body: some Scene {
         WindowGroup {
@@ -16,6 +18,15 @@ struct PistioApp: App {
                     LevelView()
                 } else {
                     RootView()
+                }
+            }
+            .overlay {
+                if splash {
+                    SplashView().transition(.opacity)
+                        .task {
+                            try? await Task.sleep(for: .seconds(1.2))
+                            withAnimation(.easeOut(duration: 0.35)) { splash = false }
+                        }
                 }
             }
             .environment(model)

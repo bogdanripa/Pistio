@@ -92,16 +92,29 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
 class RouteProgress(val route: Route) {
     enum class State { ON_ROUTE, OFF_ROUTE, ARRIVED }
 
-    var offRouteThreshold = 60.0
+    /** Metres from the route that count as a wrong turn (GPS on a slope is good to ~15 m). */
+    var offRouteThreshold = 40.0
     var offRouteFixesRequired = 3
+    /** ...and for at least this long (s), so one bad fix or a quick swerve doesn't reroute. */
+    var offRouteSeconds = 10.0
     private var offRouteCount = 0
+    private var offSince: Double? = null
 
-    fun update(position: Coordinate): State {
+    fun update(position: Coordinate): State = update(position, null)
+
+    /** [time] in epoch seconds; without it only the fix count applies. */
+    fun update(position: Coordinate, time: Double?): State {
         val dest = route.geometry.lastOrNull() ?: return State.ARRIVED
         if (position.distanceTo(dest) < 40) return State.ARRIVED
         val d = Geo.distanceToPath(position, route.geometry)
-        offRouteCount = if (d > offRouteThreshold) offRouteCount + 1 else 0
-        return if (offRouteCount >= offRouteFixesRequired) State.OFF_ROUTE else State.ON_ROUTE
+        if (d > offRouteThreshold) {
+            offRouteCount++
+            if (offSince == null) offSince = time
+        } else {
+            offRouteCount = 0; offSince = null
+        }
+        val longEnough = time == null || offSince == null || time - offSince!! >= offRouteSeconds
+        return if (offRouteCount >= offRouteFixesRequired && longEnough) State.OFF_ROUTE else State.ON_ROUTE
     }
 
     companion object {
