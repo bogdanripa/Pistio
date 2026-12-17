@@ -7,7 +7,7 @@
 // Runs on Pironman next to the static site (same hostname): the site owns the files, every other
 // path lands here. Postgres comes in as DATABASE_URL.
 
-import { createShakeMatcher } from './shake.js';
+import { createShakeMatcher, distanceM } from './shake.js';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import pg from 'pg';
@@ -24,6 +24,8 @@ const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
 
 /** Friends' locations older than this are not handed out at all. */
 const LOCATION_MAX_AGE_S = 12 * 3600;
+/** Friends see each other only at the same ski area: same area id when both apps send one, else this close. */
+const SAME_AREA_M = 25000;
 const MAX_BODY = 64 * 1024;
 
 // --- App links (served by the backend so they get application/json, which the static host can't
@@ -107,6 +109,7 @@ CREATE TABLE IF NOT EXISTS locations (
   paused boolean NOT NULL DEFAULT false,
   updated_at double precision NOT NULL
 );
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS area text;
 `;
 
 // --- Helpers --------------------------------------------------------------------------------------
@@ -578,24 +581,35 @@ export function createApp({
       if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new HttpError(400, 'bad_location');
       const battery = num(b.battery);
       await q(
-        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8)
+        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8, $9)
          ON CONFLICT (user_id) DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, alt = EXCLUDED.alt,
            activity = EXCLUDED.activity, way = EXCLUDED.way, battery = EXCLUDED.battery, paused = false,
-           updated_at = EXCLUDED.updated_at`,
+           updated_at = EXCLUDED.updated_at, area = EXCLUDED.area`,
         [me, lat, lon, num(b.alt), str(b.activity, 20), str(b.way, 120),
-          battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), now()]);
+          battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), now(), str(b.area, 80)]);
       return { ok: true };
     },
 
-    /** Where my friends are (only friends, only recent). */
+    /**
+     * Where my friends are: only friends, only recent, and only those at the same ski area as me
+     * right now (same area id when both apps send one, otherwise within 25 km). Someone at home
+     * never sees friends on the slopes, and the other way round. "Location paused" follows the
+     * same rule, by the last place they shared.
+     */
     'GET /api/locations': async (_req, me) => {
+      const t = now();
+      const mine = (await q('SELECT lat, lon, area, paused, updated_at FROM locations WHERE user_id = $1', [me])).rows[0];
+      if (!mine || mine.updated_at < t - LOCATION_MAX_AGE_S || (mine.lat === 0 && mine.lon === 0)) return { friends: [] };
       const r = await q(
-        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at
+        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area
            FROM friendships f JOIN locations l ON l.user_id = f.friend_id JOIN users u ON u.id = f.friend_id
-          WHERE f.user_id = $1 AND l.updated_at > $2`, [me, now() - LOCATION_MAX_AGE_S]);
+          WHERE f.user_id = $1 AND l.updated_at > $2`, [me, t - LOCATION_MAX_AGE_S]);
+      const sameArea = (l) => !(l.lat === 0 && l.lon === 0) && (mine.area && l.area
+        ? mine.area === l.area
+        : distanceM(mine, l) <= SAME_AREA_M);
       return {
-        friends: r.rows.map((l) => (l.paused
+        friends: r.rows.filter(sameArea).map((l) => (l.paused
           ? { id: l.id, name: l.name, paused: true, updatedAt: l.updated_at }
           : {
             id: l.id, name: l.name, lat: l.lat, lon: l.lon, alt: l.alt ?? undefined, activity: l.activity || undefined,

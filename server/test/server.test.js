@@ -75,6 +75,9 @@ test('an opened invite makes friends on both sides and shares location', async (
   // Locations go to friends only.
   const carol = await signIn('3', 'Carol');
   await call('PUT', '/api/location', bogdan, { lat: 46.2, lon: 10.8, activity: 'SKIING', way: 'Red 53', battery: 80 });
+  // Ana hasn't shared a position yet: she sees nobody.
+  assert.equal((await call('GET', '/api/locations', ana)).body.friends.length, 0);
+  await call('PUT', '/api/location', ana, { lat: 46.21, lon: 10.81, activity: 'LIFT' });
   const seen = (await call('GET', '/api/locations', ana)).body.friends;
   assert.equal(seen.length, 1);
   assert.equal(seen[0].way, 'Red 53');
@@ -210,4 +213,36 @@ test('photos: Google picture by default, my upload wins, friends see it, delete 
   assert.equal((await call('DELETE', '/api/me/photo', a)).body.picture, 'https://lh3.googleusercontent.com/a/x');
   assert.equal(await seen(), 'https://lh3.googleusercontent.com/a/x');
   assert.equal((await fetch(base + up.body.picture)).status, 404);
+});
+
+test('locations: only friends at the same ski area see each other', async () => {
+  const a = await signIn('area-a', 'Andrei');
+  const b = await signIn('area-b', 'Bianca');
+  await call('POST', '/api/invites', a, { id: 'inv-area', expiresAt: later });
+  await call('POST', '/api/invites/inv-area/accept', b);
+  const seenBy = async (t) => (await call('GET', '/api/locations', t)).body.friends.map((f) => f.name);
+
+  // Andrei at Campiglio, Bianca at home in Bucharest: neither sees the other.
+  await call('PUT', '/api/location', a, { lat: 46.23, lon: 10.83 });
+  await call('PUT', '/api/location', b, { lat: 44.43, lon: 26.10 });
+  assert.deepEqual(await seenBy(a), []);
+  assert.deepEqual(await seenBy(b), []);
+
+  // Both at Campiglio (old apps send no area id: distance decides).
+  await call('PUT', '/api/location', b, { lat: 46.20, lon: 10.78 });
+  assert.deepEqual(await seenBy(a), ['Bianca']);
+  assert.deepEqual(await seenBy(b), ['Andrei']);
+
+  // With area ids on both sides, the id decides: next valley over, a different ski area.
+  await call('PUT', '/api/location', a, { lat: 46.23, lon: 10.83, area: 'madonna-di-campiglio' });
+  await call('PUT', '/api/location', b, { lat: 46.25, lon: 10.86, area: 'pinzolo' });
+  assert.deepEqual(await seenBy(a), []);
+  await call('PUT', '/api/location', b, { lat: 46.21, lon: 10.80, area: 'madonna-di-campiglio' });
+  assert.deepEqual(await seenBy(a), ['Bianca']);
+
+  // Paused shows as paused only to friends at the same area.
+  await call('PUT', '/api/location', b, { paused: true });
+  assert.equal((await call('GET', '/api/locations', a)).body.friends[0].paused, true);
+  await call('PUT', '/api/location', a, { lat: 44.43, lon: 26.10 });
+  assert.deepEqual(await seenBy(a), []);
 });
