@@ -42,6 +42,12 @@ data class SkierProfile(
     /** Slower on slopes near the skier's limit. */
     fun speedOn(d: PisteDifficulty?): Double = levelSpeedOn(d) * (pace[PaceBook.key(d)] ?: 1.0)
 
+    /**
+     * Along a skiable connector (a station exit, a short gap between slopes, a cat track): skied or skated,
+     * well below cruising speed, never slower than walking. Measured ~3.2 m/s for an advanced skier.
+     */
+    val skateSpeed: Double get() = maxOf(Router.CONNECTOR_SPEED, cruisingSpeed * CONNECTOR_SKI_FACTOR)
+
     /** [speedOn] for the level alone, before this skier's own pace. */
     fun levelSpeedOn(d: PisteDifficulty?): Double {
         if (d == null) return cruisingSpeed * 0.85
@@ -60,6 +66,8 @@ data class SkierProfile(
         val INTERMEDIATE = SkierProfile(PisteDifficulty.INTERMEDIATE, 5.5)
         val ADVANCED = SkierProfile(PisteDifficulty.EXPERT, 7.8)
         const val PREFER_AVOID_FACTOR = 4.0
+        /** [skateSpeed] as a share of cruising speed (raw fit 0.42–0.47 on recorded days, taken a little under). */
+        const val CONNECTOR_SKI_FACTOR = 0.40
     }
 }
 
@@ -181,10 +189,7 @@ class Router(val map: ResortMap) {
         const val VILLAGE_WALK_SPEED = 1.1
         /** through streets rather than in a straight line. */
         const val STREET_DETOUR = 1.3
-        /**
-         * Walking / skating on connectors (m/s). Mapped connectors are mostly short gaps skied or skated through:
-         * measured ~1.8 m/s on recorded days, so up from 1.5 halfway.
-         */
+        /** Walking in ski boots (m/s): footpaths, stairs, back across a station area ([SkierProfile.skateSpeed] skis the rest). */
         const val CONNECTOR_SPEED = 1.7
     }
 
@@ -214,7 +219,7 @@ class Router(val map: ResortMap) {
                 }
                 cost
             }
-            WayType.CONNECTOR -> e.length / (connectorSpeed * profile.walkPace)
+            WayType.CONNECTOR -> e.length / ((if (way.walkOnly) connectorSpeed else maxOf(connectorSpeed, profile.skateSpeed)) * profile.walkPace)
         }
     }
 

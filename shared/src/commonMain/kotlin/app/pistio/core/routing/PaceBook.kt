@@ -87,7 +87,9 @@ data class PaceBook(
         val flat = legs.filter { it.kind == ActivityKind.SKIING && it.way?.type == WayType.CONNECTOR && counts(it) }
         if (flat.isNotEmpty()) {
             val dur = flat.sumOf { it.duration }
-            newWalk = step(walk, flat.sumOf { it.distance } / dur / DEFAULT_WALK_SPEED, dur, flat.size)
+            // Against what the router expects on each: walking on footpaths, skating/skiing on the rest.
+            val expected = flat.sumOf { it.distance / (if (it.way?.walkOnly == true) DEFAULT_WALK_SPEED else base.skateSpeed) }
+            newWalk = step(walk, expected / dur, dur, flat.size)
         }
         val newWaits = liftWaits.toMutableMap()
         waits.groupBy({ it.first.osmValue }, { it.second + LiftWaits.LOADING }).forEach { (osm, samples) ->

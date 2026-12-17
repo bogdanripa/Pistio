@@ -55,16 +55,19 @@ class EtaCalibrationTest {
         val slope: Map<String, Double>,
         val ride: Map<LiftType, Double>,
         val dead: Map<LiftType, Double>,
+        /** Walking (stairs, footpaths: [MapWay.walkOnly] connectors). */
         val walk: Double,
         val unload: Double,
         /** Full-ride seconds per lift way id (OSM `aerialway:duration`, measured rides); else length / line speed. */
         val perLift: Map<String, Double> = emptyMap(),
+        /** Skiing, skating or gliding along a skiable connector (station exits, gaps, cat tracks). */
+        val skate: Double = walk,
     ) {
         fun rideTime(o: Obs): Double = perLift[o.way.id]?.let { it * o.along / o.way.length } ?: (o.along / ride.getValue(o.lift!!))
 
         fun predict(o: Obs): Double = when (o.cls) {
             Cls.SKI -> o.along / slope.getValue(o.key)
-            Cls.WALK -> o.along / walk
+            Cls.WALK -> o.along / (if (o.way.walkOnly) walk else skate)
             Cls.LIFT -> rideTime(o) + if (o.boards) dead.getValue(o.lift!!) + unload else 0.0
         }
 
@@ -89,13 +92,13 @@ class EtaCalibrationTest {
          * Lifts: from arriving at the bottom station (the track first within [STATION_RADIUS] of it) to moving up:
          * the queue and getting on, what [LiftType.boardingTime] stands for.
          */
-        val deadGap: Double,
+        var deadGap: Double,
         /** Lifts: from the top until the track leaves the station (capped at [TOP_CAP]). */
-        val unloadGap: Double,
+        var unloadGap: Double,
         /** The model's edge cost from the real [Router.edgeCost] (current code constants). */
         val codeCost: Double,
         /** Ski/walk: moving time, without the queue shuffle before a lift or getting off one. */
-        val moving: Double,
+        var moving: Double,
         val from: Coordinate,
         val to: Coordinate,
     ) {
@@ -105,7 +108,8 @@ class EtaCalibrationTest {
         val deadMeasured: Double get() = deadGap
     }
 
-    class Window(val day: String, val legs: List<Obs>, val a: Int, val b: Int) {
+    /** [lap]: A and B are about the same place (a lap, a loop): "fastest from A to B" means nothing there. */
+    class Window(val day: String, val legs: List<Obs>, val a: Int, val b: Int, val lap: Boolean, val feasible: Boolean) {
         val actual: Double get() = legs.sumOf { it.actual }
         val codeTaken: Double get() = legs.sumOf { it.codeCost }
         var best: Double = Double.NaN
@@ -142,6 +146,7 @@ class EtaCalibrationTest {
         if (fitDays.isEmpty()) return
 
         val before = BEFORE
+        val build6 = BUILD6.copy(perLift = map.ways.values.mapNotNull { w -> w.rideTime?.let { w.id to it } }.toMap())
         val code = codeModel(map, router)
         // The harness's model must be the router's rules: same numbers as Router.edgeCost leg by leg.
         val drift = days.flatMap { it.obs }.maxOf { abs(code.predict(it) - it.codeCost) }
@@ -162,15 +167,37 @@ class EtaCalibrationTest {
         val groups = listOf("fit days" to fitDays, "validation-only days" to days.filter { it.extra }).filter { it.second.isNotEmpty() }
         for ((g, ds) in groups) {
             println("\n=== Components, $g (median |error| / P90 / median signed error; + means the model says longer than it took)")
-            components(ds.flatMap { it.obs }, listOf(before, code))
+            components(ds.flatMap { it.obs }, listOf(before, build6, code))
             val ws = ds.flatMap { it.windows }
             println("\n=== A→B trips, $g, path actually taken (a) — ${ws.size} windows of 1–6 legs")
-            for (m in listOf(before, code)) println("  ${m.name.padEnd(30)} ${stats(ws) { w -> w.legs.sumOf { m.predict(it) } }}")
-            val routed = ws.filter { !it.best.isNaN() }
-            println("=== A→B trips, $g, router's own best route (b) with the code as it is — ${routed.size} windows")
+            for (m in listOf(before, build6, code)) println("  ${m.name.padEnd(30)} ${stats(ws) { w -> w.legs.sumOf { m.predict(it) } }}")
+            val trips = ws.filter { !it.lap && it.feasible }
+            println("  excluding ${ws.count { !it.lap && !it.feasible }} windows whose path isn't on the graph as travelled " +
+                "(a slope crossed sideways or skied against its mapped direction: matching, not routing)")
+            println("  excluding ${ws.count { it.lap }} laps (A and B within ${LAP_RADIUS.toInt()} m):")
+            for (m in listOf(before, build6, code)) println("  ${m.name.padEnd(30)} ${stats(trips) { w -> w.legs.sumOf { m.predict(it) } }}")
+            val routed = trips.filter { !it.best.isNaN() }
+            println("=== A→B trips, $g, router's own best route (b) with the code as it is, laps excluded — ${routed.size} windows " +
+                "(${ws.count { it.best.isNaN() }} unroutable)")
             println("  all                            ${stats(routed) { it.best }}")
             val near = routed.filter { it.codeTaken <= it.best * 1.25 }
             println("  taken path within 25% of best  ${stats(near) { it.best }}  (${near.size})")
+            // Much shorter than the way taken is fine when the skier toured, but a new shortcut (walking up a slope,
+            // a connector where there's none) shows up here first: watch the count and the routes.
+            val shorter = routed.filter { it.best < it.codeTaken * 0.6 - 60 }
+            println("  router's best much shorter than the path taken (<60% and 1 min): ${shorter.size}")
+            for (w in shorter.sortedBy { it.best / it.codeTaken }.distinctBy { it.a to it.b }.take(6)) {
+                println("    ${mmss(w.codeTaken)} taken [${w.legs.joinToString(" → ") { it.way.displayName }}]  vs  ${mmss(w.best)} best [${w.bestSummary}]")
+            }
+            // The router's best should never be much longer than the way the skier actually went: when it is,
+            // the map or the router is missing something (a gap, a one-way assumption, a missing connection).
+            val worse = routed.filter { it.best > it.codeTaken * 1.3 + 60 }.sortedByDescending { it.best - it.codeTaken }
+            println("  router's best longer than the path taken (+30% and 1 min): ${worse.size}")
+            for (w in worse.distinctBy { it.a to it.b }.take(12)) {
+                println("    ${mmss(w.codeTaken)} taken [${w.legs.joinToString(" → ") { it.way.displayName }}]  vs  " +
+                    "${mmss(w.best)} best [${w.bestSummary}]")
+                if (System.getenv("PISTIO_ETA_DEBUG") != null) diagnose(map, router, w)
+            }
         }
 
         // Leave one day out: fit on the other fit day(s), check on it.
@@ -194,7 +221,7 @@ class EtaCalibrationTest {
         val rawAll = fit(all, code, 1.0, "raw fit, fit days")
         val halfAll = fit(all, code, 0.5, "suggested (halfway), fit days")
         println("\n=== Fitted constants (ADVANCED speeds per colour, lifts, walking)")
-        printModel(before); printModel(code); printModel(rawAll); printModel(halfAll)
+        printModel(before); printModel(build6); printModel(code); printModel(rawAll); printModel(halfAll)
         for ((g, ds) in groups) {
             println("  $g windows: ${stats(ds.flatMap { it.windows }) { w -> w.legs.sumOf { halfAll.predict(it) } }} with ${halfAll.name}")
         }
@@ -213,8 +240,60 @@ class EtaCalibrationTest {
                     "${"%.1f".format(w.liftType.lineSpeed)} | ${osmDur[w.id]?.let { mmss(it) } ?: "—"} |")
             }
 
+        println("\n=== Connector legs (all days): what they are and how they were travelled")
+        val liftEnds = map.ways.values.filter { it.isLift }.flatMap { listOf(it.geometry.first(), it.geometry.last()) }
+        fun connKind(w: MapWay): String = when {
+            w.provenance != app.pistio.core.map.Provenance.INFERRED -> "osm"
+            w.geometry.any { c -> liftEnds.any { it.distanceTo(c) < 5 } } -> "station"
+            else -> "gap"
+        }
+        val conns = days.flatMap { it.obs }.filter { it.cls == Cls.WALK }
+        println("  | kind | way m | along m | gps m | descent m | time s | m/s along | m/s gps |")
+        for (o in conns.sortedBy { connKind(it.way) }) {
+            println("  | ${connKind(o.way)} | ${o.way.length.toInt()} | ${o.along.toInt()} | ${o.leg.distance.toInt()} | ${o.leg.vertical.toInt()} | " +
+                "${o.moving.toInt()} | ${"%.1f".format(o.along / o.moving)} | ${"%.1f".format(o.leg.distance / o.leg.duration)} |")
+        }
+
         println("\n=== Example trips (path taken / router best; predicted before → now vs actual)")
         examples(fitDays.flatMap { it.windows }, before, code)
+    }
+
+    /**
+     * A slope leg that went against the slope's mapped direction (one-way, more than 20 m back along it) can't be
+     * routed as travelled whatever the router does: a slope crossed sideways near its end, GPS, or a slope drawn
+     * the wrong way in OSM. Those windows test the matching or the map data, not the router. Connectors don't count:
+     * which way they run is the importer's call, and part of what's measured.
+     */
+    private fun feasible(o: Obs): Boolean =
+        o.cls != Cls.SKI || o.way.bidirectional || along(o.way.geometry, o.to) - along(o.way.geometry, o.from) > -20
+
+    /** Where the router loses the skier's way: each leg's start and end against the graph. */
+    private fun diagnose(map: ResortMap, router: Router, w: Window) {
+        val cond = RoutingConditions(0.0)
+        fun waysAt(n: Int) = map.edges.filter { it.from == n || it.to == n }.map { map.ways.getValue(it.wayId).displayName }.distinct()
+        println("      A on ${waysAt(w.a)}; B on ${waysAt(w.b)}")
+        var at = w.a
+        for (o in w.legs) {
+            val nodes = map.edges.filter { it.wayId == o.way.id }.flatMap { listOf(it.from, it.to) }.distinct()
+            val s = nodes.minByOrNull { map.nodes[it].distanceTo(o.from) }!!
+            val e = nodes.minByOrNull { map.nodes[it].distanceTo(o.to) }!!
+            val t = router.tree(at, profile, cond)
+            val t2 = router.tree(s, profile, cond)
+            val ends = if (o.way.type == WayType.CONNECTOR) o.way.geometry.joinToString("–") { c ->
+                map.ways.values.filter { it.isLift }.firstNotNullOfOrNull { l ->
+                    when {
+                        l.geometry.first().distanceTo(c) < 5 -> "bottom of ${l.displayName}"
+                        l.geometry.last().distanceTo(c) < 5 -> "top of ${l.displayName}"
+                        else -> null
+                    }
+                } ?: "slope"
+            } + ", ${o.way.length.toInt()} m, " else ""
+            val against = o.cls != Cls.LIFT && along(o.way.geometry, o.to) < along(o.way.geometry, o.from)
+            println("      ${o.way.displayName} (${o.way.id}, $ends${if (o.way.bidirectional) "two-way" else "one-way"}${if (against) ", AGAINST its direction" else ""}): " +
+                "reach its start ${mmss(t.costTo(s))} (start ${map.nodes[s].distanceTo(o.from).toInt()} m off), " +
+                "start→end ${mmss(t2.costTo(e))} vs taken ${mmss(o.codeCost)}; start on ${waysAt(s)}")
+            at = e
+        }
     }
 
     // ---- placing a day -------------------------------------------------------------------------------------
@@ -290,6 +369,38 @@ class EtaCalibrationTest {
                     0.0, 0.0, c, t1 - t0, from, to)
             }
         }
+        // Connectors run through station areas, where people stand about (skis on, regrouping, the map) for less than
+        // the segmenter's minute: stretches of 15 s or more slower than STANDING are pauses, not walking. Next to a
+        // lift they are its dead time (bottom) or getting off (top); elsewhere they're left out like other pauses.
+        var standing = 0.0; var toLifts = 0.0
+        for (i in obs.indices) {
+            val o = obs[i] ?: continue
+            if (o.cls != Cls.WALK) continue
+            val t1 = min(o.leg.end, trimEnd[i] ?: o.leg.end)
+            val t0 = t1 - o.moving
+            var slow = 0.0; var run = 0.0
+            for (k in idx(t0) + 1..idx(t1)) {
+                val dt = pts[k].time - pts[k - 1].time
+                if (dt <= 0) continue
+                if (pts[k].coordinate.distanceTo(pts[k - 1].coordinate) / dt < STANDING) run += dt
+                else { if (run >= 15) slow += run; run = 0.0 }
+            }
+            if (run >= 15) slow += run
+            slow = min(slow, o.moving - 1)
+            if (slow <= 0) continue
+            o.moving -= slow
+            val next = obs.getOrNull(i + 1)?.takeIf { it.cls == Cls.LIFT && it.boards }
+            val prev = obs.getOrNull(i - 1)?.takeIf { it.cls == Cls.LIFT }
+            when {
+                next != null -> { next.deadGap += slow; toLifts += slow }
+                prev != null -> {
+                    val u = prev.unloadGap + slow
+                    if (u > TOP_CAP) topExcess += u - TOP_CAP
+                    prev.unloadGap = min(u, TOP_CAP); toLifts += slow
+                }
+                else -> standing += slow
+            }
+        }
         // Windows of 1–6 consecutive placed legs, no long break inside, between real map nodes.
         val windows = mutableListOf<Window>()
         for (i in legs.indices) {
@@ -299,7 +410,8 @@ class EtaCalibrationTest {
                 val o = obs[j] ?: break
                 if (j > i && (legs[j].start - legs[j - 1].end > BREAK || (o.cls == Cls.LIFT && !o.boards))) break
                 val b = endNode(map, o) ?: continue
-                val w = Window(label, (i..j).map { obs[it]!! }, a, b)
+                val ls = (i..j).map { obs[it]!! }
+                val w = Window(label, ls, a, b, map.nodes[a].distanceTo(map.nodes[b]) < LAP_RADIUS, ls.all { feasible(it) })
                 if (a != b && w.actual >= 60) windows += w
             }
         }
@@ -307,20 +419,25 @@ class EtaCalibrationTest {
         println("    ${legs.size} legs (${legs.count { it.kind == ActivityKind.LIFT }} lift), ${placed.size} placed on the map; " +
             "$pauses pauses inside runs (stopped ≥ 60 s) totalling ${(pauseTime / 60).toInt()} min, " +
             "${(topExcess / 60).toInt()} min lingering at lift tops beyond ${TOP_CAP.toInt()} s, $breaks long breaks before a lift — " +
-            "all left out of skiing speeds and trip times; ${windows.size} A→B windows")
+            "all left out of skiing speeds and trip times; ${(standing / 60).toInt()} min standing on connectors (pauses), ${(toLifts / 60).toInt()} min given to lifts; " +
+            "${windows.size} A→B windows (${windows.count { it.lap }} laps)")
         return Day(label, placed, windows)
     }
 
     private fun startNode(map: ResortMap, o: Obs): Int? =
         if (o.cls == Cls.LIFT && o.boards) map.nearestNode(o.way.geometry.first())
-        else snap(map, o.from)
+        else snap(map, o.way, o.from)
 
     private fun endNode(map: ResortMap, o: Obs): Int? =
         if (o.cls == Cls.LIFT && o.along >= 0.9 * o.way.length) map.nearestNode(o.way.geometry.last())
-        else snap(map, o.to)
+        else snap(map, o.way, o.to)
 
-    private fun snap(map: ResortMap, c: Coordinate): Int? =
-        map.nearestNode(c)?.takeIf { map.nodes[it].distanceTo(c) <= 60 }
+    private val wayNodes = HashMap<String, List<Int>>()
+
+    /** The node of [way] nearest [c] (not of whatever slope runs alongside), within 60 m. */
+    private fun snap(map: ResortMap, way: MapWay, c: Coordinate): Int? =
+        wayNodes.getOrPut(way.id) { map.edges.filter { it.wayId == way.id }.flatMap { listOf(it.from, it.to) }.distinct() }
+            .minByOrNull { map.nodes[it].distanceTo(c) }?.takeIf { map.nodes[it].distanceTo(c) <= 60 }
 
     /** Metres along [g] to the point nearest [p]. */
     private fun along(g: List<Coordinate>, p: Coordinate): Double {
@@ -359,10 +476,13 @@ class EtaCalibrationTest {
             mix(v, lifts[family(t)]?.filter { it.boards }?.takeIf { it.size >= 3 }?.let { ls -> median(ls.map { it.deadMeasured }) })
         }
         val walks = obs.filter { it.cls == Cls.WALK && counts(it) }
-        val walk = mix(base.walk, walks.takeIf { it.size >= MIN_SAMPLES }?.let { ws -> ws.sumOf { it.along } / ws.sumOf { it.moving } })
+        val onFoot = walks.filter { it.way.walkOnly }
+        val walk = mix(base.walk, onFoot.takeIf { it.size >= MIN_SAMPLES }?.let { ws -> ws.sumOf { it.along } / ws.sumOf { it.moving } })
+        val skied = walks.filter { !it.way.walkOnly }
+        val skate = mix(base.skate, skied.takeIf { it.size >= MIN_SAMPLES }?.let { ws -> ws.sumOf { it.along } / ws.sumOf { it.moving } })
         val tops = obs.filter { it.cls == Cls.LIFT && it.boards }.map { it.unloadGap }
         val unload = mix(base.unload, tops.takeIf { it.size >= 5 }?.let { median(it) })
-        return Model(name, slope, ride, dead, walk, unload)
+        return Model(name, slope, ride, dead, walk, unload, base.perLift, skate)
     }
 
     /** Lift types that share their numbers in the data (drag lifts, enclosed cabins). */
@@ -438,7 +558,7 @@ class EtaCalibrationTest {
     private fun printModel(m: Model) {
         println("  ${m.name}")
         println("    ski m/s: " + PaceBook.KEYS.joinToString(" ") { "$it ${"%.1f".format(m.slope.getValue(it))}" } +
-            "; walk ${"%.2f".format(m.walk)}; unload ${m.unload.toInt()} s")
+            "; walk ${"%.2f".format(m.walk)}; skiable connectors ${"%.2f".format(m.skate)}; unload ${m.unload.toInt()} s")
         println("    lifts (line m/s, dead s): " + listOf(LiftType.CHAIR_LIFT, LiftType.GONDOLA, LiftType.CABLE_CAR, LiftType.DRAG_LIFT,
             LiftType.ROPE_TOW, LiftType.FUNICULAR).joinToString(" ") { "${it.osmValue} ${"%.1f".format(m.ride.getValue(it))}/${m.dead.getValue(it).toInt()}" })
     }
@@ -491,6 +611,10 @@ class EtaCalibrationTest {
         router.connectorSpeed,
         LiftWaits.UNLOAD,
         map.ways.values.mapNotNull { w -> w.rideTime?.let { w.id to it } }.toMap(),
+        // Skiable connectors at whatever speed the router gives them.
+        map.ways.values.firstOrNull { it.type == WayType.CONNECTOR && !it.walkOnly }
+            ?.let { w -> router.edgeCost(MapEdge(0, 0, w.id, 100.0, false), profile, RoutingConditions(0.0), 0.0, weighted = false)?.let { 100.0 / it } }
+            ?: router.connectorSpeed,
     )
 
     companion object {
@@ -501,10 +625,33 @@ class EtaCalibrationTest {
         /** Around a lift station the track is queueing or getting off, not skiing (m). */
         const val STATION_RADIUS = 60.0
         const val MIN_SAMPLES = 5
+        /** Slower than this on a connector is standing about, not walking (m/s). */
+        const val STANDING = 0.5
+        /** A and B closer than this: a lap (m). */
+        const val LAP_RADIUS = 200.0
 
-        /** The constants before this calibration (Build 6), for before/after comparisons. ADVANCED, cruising 9 m/s. */
+        /** Build 6 as shipped (first calibration): ADVANCED 7.8, gondolas 4.5 m/s, connectors 1.7 m/s, OSM ride times. */
+        val BUILD6 = Model(
+            "build 6",
+            mapOf("novice" to 8.58, "easy" to 8.58, "intermediate" to 8.58, "advanced" to 7.8, "expert" to 5.85, "unknown" to 6.63),
+            LiftType.entries.associateWith {
+                when (it) {
+                    LiftType.CHAIR_LIFT -> 4.0
+                    LiftType.GONDOLA, LiftType.MIXED_LIFT -> 4.5
+                    LiftType.CABLE_CAR -> 5.0
+                    LiftType.DRAG_LIFT, LiftType.T_BAR, LiftType.J_BAR, LiftType.PLATTER -> 3.0
+                    LiftType.ROPE_TOW, LiftType.MAGIC_CARPET -> 1.0
+                    LiftType.FUNICULAR -> 6.0
+                }
+            },
+            LiftType.entries.associateWith { it.boardingTime },
+            1.7,
+            30.0,
+        )
+
+        /** The constants before any calibration (Build 5), for before/after comparisons. ADVANCED, cruising 9 m/s. */
         val BEFORE = Model(
-            "before (Build 6)",
+            "before (Build 5)",
             mapOf("novice" to 9.9, "easy" to 9.9, "intermediate" to 9.9, "advanced" to 9.0, "expert" to 6.75, "unknown" to 7.65),
             LiftType.entries.associateWith {
                 when (it) {

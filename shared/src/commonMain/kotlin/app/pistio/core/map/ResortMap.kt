@@ -90,6 +90,11 @@ data class MapWay(
     val hint: String? = null,
     /** Lifts: the ride from bottom to top (s), from OSM `aerialway:duration` when mapped. */
     val rideTime: Double? = null,
+    /**
+     * Connectors: on foot (stairs, a footpath with no grooming). Other connectors (station exits, short gaps,
+     * groomed cat tracks) are skied or skated.
+     */
+    val walkOnly: Boolean = false,
 ) {
     val length: Double get() = Geo.pathLength(geometry)
     val isLift: Boolean get() = type == WayType.LIFT

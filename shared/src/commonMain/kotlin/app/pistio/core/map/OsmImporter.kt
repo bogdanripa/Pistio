@@ -38,6 +38,8 @@ object OsmImporter {
     data class Options(
         /** Max gap bridged between a slope end and another slope that don't share a node. */
         val snapRadius: Double = 40.0,
+        /** A slope passing this close to where another run starts can join it there (m). */
+        val joinRadius: Double = 60.0,
         /** Walking distance considered around lift stations (top-station exits are often long). */
         val stationRadius: Double = 250.0,
         /** How far apart one lift's top and the next lift's bottom may be and still count as one station. */
@@ -136,7 +138,8 @@ object OsmImporter {
                 ref = tags["piste:ref"] ?: tags["ref"],
                 status = if (closed) OperatingStatus.CLOSED else OperatingStatus.UNKNOWN,
                 geometry = coords,
-                bidirectional = draft.type == WayType.CONNECTOR || tags["piste:oneway"] == "no" ||
+                bidirectional = (draft.type == WayType.CONNECTOR && tags["oneway"] != "yes" && tags["piste:oneway"] != "yes") ||
+                    tags["piste:oneway"] == "no" ||
                     (draft.type == WayType.LIFT && (w.id in options.twoWayLifts || tags["oneway"] == "no")),
                 bubble = tags["aerialway:bubble"]?.let { it == "yes" },
                 occupancy = tags["aerialway:occupancy"]?.toIntOrNull(),
@@ -157,14 +160,28 @@ object OsmImporter {
         // Bridge small gaps. Connectors are flagged INFERRED so the apps can say so.
         val grid = SpatialGrid(g.coords, options.snapRadius)
         var connectorCount = 0
-        fun connect(a: Int, b: Int) {
+        fun connect(a: Int, b: Int, walkOnly: Boolean = false) {
             if (a == b) return
             val d = g.coords[a].distanceTo(g.coords[b])
             if (d <= 0.5) return
             val wid = "connector-${++connectorCount}"
             ways[wid] = MapWay(wid, WayType.CONNECTOR, provenance = Provenance.INFERRED,
-                geometry = listOf(g.coords[a], g.coords[b]))
+                geometry = listOf(g.coords[a], g.coords[b]), walkOnly = walkOnly)
             g.edges += MapEdge(a, b, wid, d, boardsLift = false)
+        }
+        // Across a station area the other way (from the bottom station out to a slope passing by, from a slope
+        // up to a top station): people do it, on foot or skating, so it costs walking pace rather than skiing.
+        // Not to or from a slope point up or down the lift's own line, though: that's the slope the lift serves,
+        // and walking it instead of riding is no way round (unless it's where that slope ends at a bottom station,
+        // or starts at a top one: level with the station).
+        val pisteEnds = pistes.map { it.second.last() }.toSet()
+        val pisteStarts = pistes.map { it.second.first() }.toSet()
+        fun station(a: Int, b: Int, lift: List<Coordinate>, stationNode: Int, atTop: Boolean) {
+            connect(a, b)
+            val p = if (a == stationNode) b else a
+            val off = g.coords[p].distanceTo(g.coords[stationNode])
+            val level = if (atTop) p in pisteStarts else p in pisteEnds
+            if (level || Geo.distanceToPath(g.coords[p], lift) >= off * 0.7) connect(b, a, walkOnly = true)
         }
         val pisteNodes = pistes.flatMap { it.second }.toSet()
         val twoWay = lifts.filter { ways.getValue(it.first).bidirectional }.map { it.second }
@@ -192,6 +209,21 @@ object OsmImporter {
                 nearest(start, { it in pisteNodes || it in liftTops }, own)?.let { connect(it, start) }
             }
         }
+        // A run can be joined at its start from a slope running alongside (OSM draws each piste as a line down
+        // its middle, so neighbouring slopes on one snowfield rarely share that node).
+        val starts = pistes.map { it.second.first() }.toSet()
+        for ((_, nodes) in pistes) {
+            val own = nodes.toSet()
+            val s = nodes.first()
+            val here = g.coords[s]
+            val near = grid.neighbours(here, options.joinRadius).toSet()
+            for ((_, other) in pistes) {
+                if (s in other) continue
+                val from = other.filter { it in near && it !in starts }.minByOrNull { g.coords[it].distanceTo(here) } ?: continue
+                if (outgoing[from].orEmpty().any { it in own }) continue
+                connect(from, s)
+            }
+        }
         // Lift stations serve several runs: link each slope that passes within walking distance.
         fun nearestPerPiste(n: Int): List<Int> {
             val here = g.coords[n]
@@ -202,9 +234,10 @@ object OsmImporter {
         }
         for ((wayId, nodes) in lifts) {
             val ends = if (ways.getValue(wayId).bidirectional) listOf(nodes.first(), nodes.last()) else listOf(nodes.last())
-            for (top in ends) nearestPerPiste(top).forEach { connect(top, it) }
+            val line = ways.getValue(wayId).geometry
+            for (top in ends) nearestPerPiste(top).forEach { station(top, it, line, top, atTop = true) }
             val starts = if (ways.getValue(wayId).bidirectional) ends else listOf(nodes.first())
-            for (bottom in starts) nearestPerPiste(bottom).forEach { connect(it, bottom) }
+            for (bottom in starts) nearestPerPiste(bottom).forEach { station(it, bottom, line, bottom, atTop = false) }
         }
         // Multi-section lifts (Pinzolo–Campiglio Express) are separate ways meeting at one station:
         // let riders stay on, or change to any lift that starts at the station they arrive at.
@@ -336,7 +369,9 @@ object OsmImporter {
         if (tags["railway"] == "funicular") return MapWay("", WayType.LIFT, liftType = LiftType.FUNICULAR, geometry = blank)
         return when (tags["piste:type"]) {
             "downhill" -> MapWay("", WayType.PISTE, difficulty = PisteDifficulty.fromOsm(tags["piste:difficulty"]), geometry = blank)
-            "connection" -> MapWay("", WayType.CONNECTOR, geometry = blank)
+            // A footpath or stairs with no grooming is walked; cat tracks and other connections are skied.
+            "connection" -> MapWay("", WayType.CONNECTOR, geometry = blank,
+                walkOnly = tags["highway"] in setOf("steps", "footway", "path", "pedestrian") && tags["piste:grooming"] == null)
             else -> null
         }
     }
