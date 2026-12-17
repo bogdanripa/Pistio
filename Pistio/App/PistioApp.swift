@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct PistioApp: App {
     @State private var model = AppModel.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -18,11 +19,18 @@ struct PistioApp: App {
             .environment(model)
             .task { await model.start() }
             .onChange(of: model.account.account?.id) { _, _ in
-                model.openPendingInvite()
                 // Use the Google first name until the skier picks their own.
                 if let a = model.account.account, model.settings.displayName == "Me" {
                     model.settings.displayName = a.firstName
                 }
+                Task {
+                    await model.connectServer()
+                    model.openPendingInvite()
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                model.friends.foreground = phase == .active
+                if phase == .active { Task { await model.connectServer() } }
             }
             .onOpenURL { url in
                 // Google sign-in redirect first, then invite links; anything else is a shared track file.

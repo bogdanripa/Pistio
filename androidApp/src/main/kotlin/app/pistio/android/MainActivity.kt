@@ -13,6 +13,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import app.pistio.android.ui.PistioRoot
 import app.pistio.android.ui.PistioTheme
@@ -59,9 +61,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         startForegroundUpdates()
+        vm.friends.foreground = true
+        // Friends server session (silently, for accounts signed in before it existed), then sync.
+        val activity = this
+        lifecycleScope.launch { vm.container.connectServer(activity) }
     }
 
     override fun onStop() {
+        vm.friends.foreground = false
         // The recording service keeps its own updates; this one only feeds the visible map.
         client.removeLocationUpdates(callback)
         super.onStop()

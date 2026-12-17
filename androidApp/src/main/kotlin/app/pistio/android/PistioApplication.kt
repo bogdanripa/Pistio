@@ -77,7 +77,15 @@ class AppContainer(app: Application) {
     val contributions = ContributionRepository(app.filesDir, scope)
     val importer = ImportRepository(app, logbook, scope)
     val account = AccountRepository(app)
-    val friends: LiveLocationService = DemoFriendsService { account.isGuest }
+    /** The friends server: invites, friendships and live locations. */
+    val server = PistioServer(app).also { account.server = it }
+    val friends = ServerFriendsService(
+        server, scope, DemoFriendsService { account.isGuest }, isGuest = { account.isGuest },
+        sharing = { settings.current.shareLiveLocation }, recording = { tracker.state.value.isRecording },
+        currentWay = { navigator.currentWay()?.displayName },
+        battery = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)
+            ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
+    )
     val presence = PresenceManager(app)
     val autoResort = AutoResort(resorts, scope)
     val problems = ProblemRepository(app.filesDir, scope)
@@ -102,7 +110,21 @@ class AppContainer(app: Application) {
         RoutingConditions(Time.now(), liftsCloseAt = settings.current.liftsCloseToday())
             .applying(contributions.forResort(mapState.value?.first?.id))
 
-    val social = SocialRepository(app.filesDir)
+    val social = SocialRepository(app.filesDir, server, scope)
+
+    /**
+     * Makes sure this phone has a friends-server session (trading a Google ID token for one), then
+     * syncs friends. Without [activity] it only uses a token from a sign-in that just happened.
+     */
+    suspend fun connectServer(activity: android.app.Activity?) {
+        val a = account.account.value ?: return
+        if (account.isGuest) return
+        if (!server.hasSession) {
+            val token = account.idToken ?: activity?.let { account.silentIdToken(it) } ?: return
+            if (!server.signIn(token, settings.current.displayName.takeIf { it != "Me" } ?: a.firstName)) return
+        }
+        social.sync(settings.current.displayName.takeIf { it != "Me" })
+    }
 
     /** How Pistio talks to this skier: their language and their (and their groups') nicknames. */
     fun speech(): Speech = PistioCore.speech(settings.current.languageTag(), social.aliases.value, userId, social.activeGroupIds())

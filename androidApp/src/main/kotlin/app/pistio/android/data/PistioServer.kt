@@ -1,0 +1,141 @@
+package app.pistio.android.data
+
+import android.content.Context
+import app.pistio.core.Coordinate
+import app.pistio.core.activity.ActivityKind
+import app.pistio.core.social.Friend as SocialFriend
+import app.pistio.core.social.Invite
+import app.pistio.core.social.SkiGroup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * The Pistio friends server (server/ in the repo, on the same host as the website). It turns an
+ * opened invite into a friendship on both phones and passes live locations between friends.
+ *
+ * Signing in trades a Google ID token (valid an hour) for a Pistio session token kept on the phone.
+ */
+class PistioServer(context: Context) {
+    private val prefs = context.getSharedPreferences("server", Context.MODE_PRIVATE)
+
+    val hasSession: Boolean get() = token != null
+    private var token: String?
+        get() = prefs.getString("token", null)
+        set(v) { prefs.edit().apply { if (v == null) remove("token") else putString("token", v) }.apply() }
+
+    class Error(val status: Int, val code: String) : Exception("$status $code")
+
+    suspend fun signIn(idToken: String, name: String?): Boolean = runCatching {
+        val r = call("POST", "/api/session", JSONObject().put("idToken", idToken).apply { if (name != null) put("name", name) }, auth = false)
+        token = r.getString("token")
+        true
+    }.getOrDefault(false)
+
+    fun signOut() { token = null }
+
+    suspend fun setName(name: String) { call("PUT", "/api/me", JSONObject().put("name", name)) }
+
+    suspend fun deleteAccount() { runCatching { call("DELETE", "/api/me") }; token = null }
+
+    suspend fun registerInvite(i: Invite) {
+        call("POST", "/api/invites", JSONObject().put("id", i.id).put("expiresAt", i.expiresAt).apply {
+            i.groupId?.let { put("groupId", it) }
+            i.groupName?.let { put("groupName", it) }
+            i.groupExpiresAt?.let { put("groupExpiresAt", it) }
+        })
+    }
+
+    /** Friends and groups as the server knows them. */
+    data class SocialState(val friends: List<SocialFriend>, val groups: List<SkiGroup>)
+
+    suspend fun accept(inviteId: String): SocialState = state(call("POST", "/api/invites/${enc(inviteId)}/accept"))
+
+    suspend fun social(): SocialState = state(call("GET", "/api/social"))
+
+    suspend fun removeFriend(id: String) { call("DELETE", "/api/friends/${enc(id)}") }
+
+    suspend fun leaveGroup(id: String) { call("POST", "/api/groups/${enc(id)}/leave") }
+
+    suspend fun putLocation(c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?) {
+        call("PUT", "/api/location", JSONObject().put("lat", c.latitude).put("lon", c.longitude).put("activity", activity.name).apply {
+            altitude?.let { put("alt", it) }
+            way?.let { put("way", it) }
+            battery?.let { put("battery", it) }
+        })
+    }
+
+    suspend fun pauseLocation() { call("PUT", "/api/location", JSONObject().put("paused", true)) }
+
+    data class Location(
+        val id: String, val name: String, val position: Coordinate?, val activity: ActivityKind?, val way: String?,
+        val battery: Int?, val paused: Boolean, val updatedAt: Double,
+    )
+
+    suspend fun locations(): List<Location> {
+        val arr = call("GET", "/api/locations").getJSONArray("friends")
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Location(
+                id = o.getString("id"), name = o.getString("name"),
+                position = if (o.has("lat")) Coordinate(o.getDouble("lat"), o.getDouble("lon")) else null,
+                activity = o.optString("activity").takeIf { it.isNotEmpty() }?.let { runCatching { ActivityKind.valueOf(it) }.getOrNull() },
+                way = o.optString("way").takeIf { it.isNotEmpty() },
+                battery = if (o.has("battery")) o.getInt("battery") else null,
+                paused = o.optBoolean("paused"), updatedAt = o.getDouble("updatedAt"),
+            )
+        }
+    }
+
+    private fun state(o: JSONObject): SocialState {
+        val friends = o.getJSONArray("friends").objects().map {
+            SocialFriend(it.getString("id"), it.getString("name"), it.getDouble("since"), it.optString("viaInvite").takeIf { s -> s.isNotEmpty() })
+        }
+        val groups = o.getJSONArray("groups").objects().map {
+            val members = it.getJSONArray("memberIds")
+            SkiGroup(it.getString("id"), it.getString("name"), it.getString("ownerId"),
+                (0 until members.length()).map { i -> members.getString(i) }, it.getDouble("createdAt"),
+                if (it.has("expiresAt")) it.getDouble("expiresAt") else null)
+        }
+        return SocialState(friends, groups)
+    }
+
+    private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+
+    private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    private suspend fun call(method: String, path: String, body: JSONObject? = null, auth: Boolean = true): JSONObject =
+        withContext(Dispatchers.IO) {
+            val t = token
+            if (auth && t == null) throw Error(401, "no_session")
+            val c = URL(BASE + path).openConnection() as HttpURLConnection
+            try {
+                c.requestMethod = method
+                c.connectTimeout = 10_000
+                c.readTimeout = 15_000
+                c.setRequestProperty("Accept", "application/json")
+                if (auth) c.setRequestProperty("Authorization", "Bearer $t")
+                if (body != null) {
+                    c.doOutput = true
+                    c.setRequestProperty("Content-Type", "application/json")
+                    c.outputStream.use { it.write(body.toString().toByteArray()) }
+                }
+                val code = c.responseCode
+                val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
+                if (code == 401 && auth) token = null
+                if (code >= 400) throw Error(code, json.optString("error", "http_$code"))
+                json
+            } finally {
+                c.disconnect()
+            }
+        }
+
+    companion object {
+        /** Same host as the website and the invite links. */
+        const val BASE = "https://pistio-coolify.bogdanripa.com"
+    }
+}

@@ -1,0 +1,134 @@
+import Foundation
+import Shared
+
+/// The Pistio friends server (server/ in the repo, on the same host as the website). It turns an
+/// opened invite into a friendship on both phones and passes live locations between friends.
+///
+/// Signing in trades a Google ID token (valid an hour) for a Pistio session token kept on the phone.
+@MainActor
+final class PistioServer {
+    /// Same host as the website and the invite links.
+    static let base = URL(string: "https://pistio-coolify.bogdanripa.com")!
+
+    struct ServerError: Error { let status: Int; let code: String }
+
+    private static let tokenKey = "serverToken"
+    private var token: String? {
+        get { UserDefaults.standard.string(forKey: Self.tokenKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.tokenKey) }
+    }
+    var hasSession: Bool { token != nil }
+
+    func signIn(idToken: String, name: String?) async -> Bool {
+        var body: [String: Any] = ["idToken": idToken]
+        if let name { body["name"] = name }
+        guard let r = try? await call("POST", "/api/session", body, auth: false),
+              let t = r["token"] as? String else { return false }
+        token = t
+        return true
+    }
+
+    func signOut() { token = nil }
+
+    func setName(_ name: String) async throws { _ = try await call("PUT", "/api/me", ["name": name]) }
+
+    func deleteAccount() async {
+        _ = try? await call("DELETE", "/api/me")
+        token = nil
+    }
+
+    func register(_ i: Invite) async throws {
+        var body: [String: Any] = ["id": i.id, "expiresAt": i.expiresAt]
+        if let g = i.groupId { body["groupId"] = g }
+        if let g = i.groupName { body["groupName"] = g }
+        if let g = i.groupExpiresAt { body["groupExpiresAt"] = g.doubleValue }
+        _ = try await call("POST", "/api/invites", body)
+    }
+
+    /// Friends and groups as the server knows them (a SocialGraph with no sent invites).
+    func accept(inviteId: String) async throws -> SocialGraph {
+        try await socialCall("POST", "/api/invites/\(Self.escape(inviteId))/accept")
+    }
+
+    func social() async throws -> SocialGraph { try await socialCall("GET", "/api/social") }
+
+    func removeFriend(_ id: String) async throws { _ = try await call("DELETE", "/api/friends/\(Self.escape(id))") }
+
+    func leaveGroup(_ id: String) async throws { _ = try await call("POST", "/api/groups/\(Self.escape(id))/leave") }
+
+    func putLocation(_ c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?) async throws {
+        var body: [String: Any] = ["lat": c.latitude, "lon": c.longitude, "activity": activity.name]
+        if let altitude { body["alt"] = altitude }
+        if let way { body["way"] = way }
+        if let battery { body["battery"] = battery }
+        _ = try await call("PUT", "/api/location", body)
+    }
+
+    func pauseLocation() async throws { _ = try await call("PUT", "/api/location", ["paused": true]) }
+
+    struct Location {
+        let id: String, name: String
+        let position: Coordinate?
+        let activity: ActivityKind?
+        let way: String?
+        let battery: Int?
+        let paused: Bool
+        let updatedAt: Date
+    }
+
+    func locations() async throws -> [Location] {
+        let r = try await call("GET", "/api/locations")
+        let list = r["friends"] as? [[String: Any]] ?? []
+        let kinds: [ActivityKind] = [.skiing, .lift, .stopped]
+        return list.compactMap { o in
+            guard let id = o["id"] as? String, let name = o["name"] as? String,
+                  let updated = o["updatedAt"] as? Double else { return nil }
+            let pos: Coordinate? = {
+                guard let lat = o["lat"] as? Double, let lon = o["lon"] as? Double else { return nil }
+                return Coordinate(latitude: lat, longitude: lon)
+            }()
+            return Location(id: id, name: name, position: pos,
+                            activity: (o["activity"] as? String).flatMap { a in kinds.first { $0.name == a } },
+                            way: o["way"] as? String, battery: o["battery"] as? Int,
+                            paused: o["paused"] as? Bool ?? false, updatedAt: Date(timeIntervalSince1970: updated))
+        }
+    }
+
+    // MARK: HTTP
+
+    private func socialCall(_ method: String, _ path: String) async throws -> SocialGraph {
+        let data = try await raw(method, path, nil, auth: true)
+        guard let s = String(data: data, encoding: .utf8) else { throw ServerError(status: 0, code: "bad_reply") }
+        return try PistioJson.shared.decodeServerSocial(s: s)
+    }
+
+    private func call(_ method: String, _ path: String, _ body: [String: Any]? = nil, auth: Bool = true) async throws -> [String: Any] {
+        let data = try await raw(method, path, body, auth: auth)
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
+    private func raw(_ method: String, _ path: String, _ body: [String: Any]?, auth: Bool) async throws -> Data {
+        if auth && token == nil { throw ServerError(status: 401, code: "no_session") }
+        var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
+        req.httpMethod = method
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        if auth, let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 && auth { token = nil }
+        if status >= 400 {
+            let code = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? String
+            throw ServerError(status: status, code: code ?? "http_\(status)")
+        }
+        return data
+    }
+
+    private static func escape(_ s: String) -> String {
+        s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? s
+    }
+}

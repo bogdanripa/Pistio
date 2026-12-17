@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Observation
 import Shared
 
@@ -59,6 +60,84 @@ final class DemoFriendsService: LiveLocationService {
                           updatedAt: Date().addingTimeInterval(i == 2 ? -400 : -20),
                           activity: way.isLift ? .lift : (i == 1 ? .stopped : .skiing),
                           currentWay: way.displayName)
+        }
+    }
+}
+
+/// Live locations through the friends server: my position goes up while I record (at most every
+/// 10 s), my friends' come down every 15 s while the app is open or I'm recording, and every
+/// minute otherwise. Guests get the demo friends instead.
+@MainActor
+@Observable
+final class ServerFriendsService: LiveLocationService {
+    @ObservationIgnored let demo = DemoFriendsService()
+    @ObservationIgnored private let server: PistioServer
+    @ObservationIgnored var isGuest: () -> Bool = { false }
+    @ObservationIgnored var sharing: () -> Bool = { false }
+    @ObservationIgnored var recording: () -> Bool = { false }
+    @ObservationIgnored var currentWay: () -> String? = { nil }
+    /// Set by the app: polling is quicker while someone is looking.
+    @ObservationIgnored var foreground = true
+
+    private var serverFriends: [Friend] = []
+    var friends: [Friend] { isGuest() ? demo.friends : serverFriends }
+    var isDemo: Bool { isGuest() }
+
+    @ObservationIgnored private var lastSent = Date.distantPast
+    @ObservationIgnored private var lastPoll = Date.distantPast
+    @ObservationIgnored private var pausedSent = false
+    @ObservationIgnored private var loop: Task<Void, Never>?
+
+    init(server: PistioServer) {
+        self.server = server
+        demo.enabled = { [weak self] in self?.isGuest() ?? false }
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let busy = self.foreground || self.recording()
+                if !self.isGuest() && self.server.hasSession {
+                    if busy || Date().timeIntervalSince(self.lastPoll) > 120 { await self.poll() }
+                    // Turned sharing off: friends see "location paused" instead of a stale dot.
+                    if !self.sharing() && !self.pausedSent {
+                        if (try? await self.server.pauseLocation()) != nil { self.pausedSent = true }
+                    }
+                    if self.sharing() { self.pausedSent = false }
+                }
+                try? await Task.sleep(for: .seconds(busy ? 15 : 60))
+            }
+        }
+    }
+
+    func publish(_ point: TrackPoint, activity: ActivityKind) {
+        guard !isGuest(), server.hasSession, sharing(), Date().timeIntervalSince(lastSent) >= 10 else { return }
+        lastSent = Date()
+        let way = currentWay()
+        let battery: Int? = {
+            UIDevice.current.isBatteryMonitoringEnabled = true
+            let level = UIDevice.current.batteryLevel
+            return level >= 0 ? Int((level * 100).rounded()) : nil
+        }()
+        Task {
+            do {
+                try await server.putLocation(point.coordinate, altitude: point.altitude?.doubleValue,
+                                             activity: activity, way: way, battery: battery)
+            } catch { lastSent = .distantPast }
+        }
+    }
+
+    func refresh(around map: ResortMap?) {
+        if isGuest() { demo.refresh(around: map); return }
+        Task { await poll() }
+    }
+
+    private func poll() async {
+        lastPoll = Date()
+        guard let list = try? await server.locations() else { return }
+        serverFriends = list.map { l in
+            Friend(id: l.id, name: l.name, ability: .intermediate,
+                   position: l.position ?? Coordinate(latitude: 0, longitude: 0), updatedAt: l.updatedAt,
+                   activity: l.activity ?? .stopped, currentWay: l.way, battery: l.battery,
+                   sharingPaused: l.paused || l.position == nil)
         }
     }
 }

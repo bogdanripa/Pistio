@@ -10,7 +10,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import pg from 'pg';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
   '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com,' +
@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS users (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS apple_refresh_token text;
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash text PRIMARY KEY,
   user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -151,9 +152,64 @@ export async function verifyGoogle(idToken) {
   }
 }
 
+// --- Sign in with Apple (iOS) -----------------------------------------------------------------------
+
+const APPLE_AUDIENCES = (process.env.APPLE_AUDIENCES || 'app.pistio.ios').split(',').map((x) => x.trim()).filter(Boolean);
+const appleKeys = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'));
+
+/** Checks an Apple identity token. Apple sends no name in it (the app passes the one it got once). */
+export async function verifyApple(idToken) {
+  try {
+    const { payload } = await jwtVerify(idToken, appleKeys, { issuer: 'https://appleid.apple.com', audience: APPLE_AUDIENCES });
+    if (!payload.sub) throw new Error('no sub');
+    return { id: `apple:${payload.sub}`, name: 'Skier', picture: null };
+  } catch {
+    throw new HttpError(401, 'bad_id_token');
+  }
+}
+
+// Revoking Apple access on account deletion (App Store 5.1.1(v)) needs a Sign in with Apple key:
+// APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY (the .p8 contents). Without them sign-in still
+// works; only the revoke step is skipped.
+const APPLE_CLIENT_ID = APPLE_AUDIENCES[0];
+
+async function appleClientSecret() {
+  const { APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY } = process.env;
+  if (!APPLE_TEAM_ID || !APPLE_KEY_ID || !APPLE_PRIVATE_KEY) return null;
+  const key = await importPKCS8(APPLE_PRIVATE_KEY.replace(/\\n/g, '\n'), 'ES256');
+  return new SignJWT({})
+    .setProtectedHeader({ alg: 'ES256', kid: APPLE_KEY_ID })
+    .setIssuer(APPLE_TEAM_ID).setIssuedAt().setExpirationTime('5m')
+    .setAudience('https://appleid.apple.com').setSubject(APPLE_CLIENT_ID)
+    .sign(key);
+}
+
+async function appleForm(path, fields) {
+  const secret = await appleClientSecret();
+  if (!secret) return null;
+  const r = await fetch(`https://appleid.apple.com${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: APPLE_CLIENT_ID, client_secret: secret, ...fields }),
+  });
+  return r.ok ? r.json().catch(() => ({})) : null;
+}
+
+/** The one-time authorization code from the app, traded for a refresh token we can revoke later. */
+export async function appleRefreshToken(code) {
+  try { return (await appleForm('/auth/token', { code, grant_type: 'authorization_code' }))?.refresh_token || null; } catch { return null; }
+}
+
+export async function appleRevoke(refreshToken) {
+  try { await appleForm('/auth/revoke', { token: refreshToken, token_type_hint: 'refresh_token' }); } catch { /* best effort */ }
+}
+
+/** { provider: 'google' | 'apple', idToken } */
+export const verifyAny = (idToken, provider) => (provider === 'apple' ? verifyApple(idToken) : verifyGoogle(idToken));
+
 // --- The app --------------------------------------------------------------------------------------
 
-export function createApp({ pool, verify = verifyGoogle }) {
+export function createApp({ pool, verify = verifyAny, apple = { refreshToken: appleRefreshToken, revoke: appleRevoke } }) {
   const q = (text, params) => pool.query(text, params);
 
   async function auth(req) {
@@ -189,23 +245,52 @@ export function createApp({ pool, verify = verifyGoogle }) {
     };
   }
 
+  /** Creates or updates the user and opens a session. The name sent by the app wins over the token's. */
+  async function startSession(who, sentName) {
+    const name = sentName || who.name;
+    await q(
+      `INSERT INTO users (id, name, picture) VALUES ($1, $2, $3)
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, picture = COALESCE(EXCLUDED.picture, users.picture),
+                                      updated_at = now()`, [who.id, name, who.picture]);
+    const token = crypto.randomBytes(32).toString('base64url');
+    await q('INSERT INTO sessions (token_hash, user_id) VALUES ($1, $2)', [sha256(token), who.id]);
+    return { token, user: { id: who.id, name, picture: who.picture || undefined } };
+  }
+
   const routes = {
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
-    /** Google ID token in, a long-lived Pistio session out (ID tokens last an hour). */
+    /**
+     * Google ID token or Apple identity token in ({ idToken, provider?: 'apple' }), a long-lived
+     * Pistio session out (those tokens expire within minutes to an hour).
+     */
     'POST /api/session': async (req) => {
       const body = await readJson(req);
       const idToken = str(body.idToken, 4096);
       if (!idToken) throw new HttpError(400, 'no_id_token');
-      const who = await verify(idToken);
-      const name = str(body.name, 80) || who.name;
-      await q(
-        `INSERT INTO users (id, name, picture) VALUES ($1, $2, $3)
-         ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, picture = COALESCE(EXCLUDED.picture, users.picture),
-                                        updated_at = now()`, [who.id, name, who.picture]);
-      const token = crypto.randomBytes(32).toString('base64url');
-      await q('INSERT INTO sessions (token_hash, user_id) VALUES ($1, $2)', [sha256(token), who.id]);
-      return { token, user: { id: who.id, name, picture: who.picture || undefined } };
+      const provider = body.provider === 'apple' ? 'apple' : 'google';
+      return startSession(await verify(idToken, provider), str(body.name, 80));
+    },
+
+    /**
+     * Sign in with Apple: { identityToken, authorizationCode?, fullName?, email? } -> same answer as
+     * /api/session. Apple sends the name only on the very first sign-in, so the app passes it then.
+     */
+    'POST /api/auth/apple': async (req) => {
+      const body = await readJson(req);
+      const idToken = str(body.identityToken, 4096);
+      if (!idToken) throw new HttpError(400, 'no_id_token');
+      const who = await verify(idToken, 'apple');
+      const existing = await q('SELECT name FROM users WHERE id = $1', [who.id]);
+      const fullName = str(body.fullName, 80);
+      const name = fullName ? fullName.split(/\s+/)[0] : existing.rows[0]?.name;
+      const session = await startSession(who, name);
+      const code = str(body.authorizationCode, 2048);
+      if (code) {
+        const refresh = await apple.refreshToken(code);
+        if (refresh) await q('UPDATE users SET apple_refresh_token = $2 WHERE id = $1', [who.id, refresh]);
+      }
+      return session;
     },
 
     /** The name friends see (the app lets people pick their own). */
@@ -219,7 +304,9 @@ export function createApp({ pool, verify = verifyGoogle }) {
 
     /** Removes the account and everything tied to it (friendships, groups, location, invites). */
     'DELETE /api/me': async (_req, me) => {
-      await q('DELETE FROM users WHERE id = $1', [me]);
+      const u = await q('DELETE FROM users WHERE id = $1 RETURNING apple_refresh_token', [me]);
+      const refresh = u.rows[0]?.apple_refresh_token;
+      if (refresh) await apple.revoke(refresh);
       await q('DELETE FROM ski_groups g WHERE NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id)');
       return { ok: true };
     },
@@ -345,7 +432,7 @@ export function createApp({ pool, verify = verifyGoogle }) {
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: key === 'GET /api/health' || key === 'POST /api/session' };
+    return { method, re, names, handler, open: ['GET /api/health', 'POST /api/session', 'POST /api/auth/apple'].includes(key) };
   });
 
   return async function handle(req, res) {

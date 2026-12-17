@@ -91,6 +91,10 @@ object PistioJson {
     fun decodeSocial(s: String): app.pistio.core.social.SocialGraph =
         json.decodeFromString(app.pistio.core.social.SocialGraph.serializer(), s)
 
+    /** The friends server's /api/social (and invite accept) answer: friends and groups. */
+    fun decodeServerSocial(s: String): app.pistio.core.social.SocialGraph =
+        json.decodeFromString(app.pistio.core.social.SocialGraph.serializer(), s)
+
     fun encodeStrings(list: List<String>): String = json.encodeToString(ListSerializer(String.serializer()), list)
 }
 
