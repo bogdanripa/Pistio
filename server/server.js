@@ -1,0 +1,395 @@
+// Pistio friends server.
+//
+// What it does, and nothing more: signs a phone in (from a Google ID token), remembers the invites
+// people send, turns an opened invite into a friendship on both sides (and a shared trip group if
+// the invite had one), and passes live locations between friends.
+//
+// Runs on Pironman next to the static site (same hostname): the site owns the files, every other
+// path lands here. Postgres comes in as DATABASE_URL.
+
+import http from 'node:http';
+import crypto from 'node:crypto';
+import pg from 'pg';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+
+const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
+  '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com,' +
+  '1034522380993-16ri25kqc8h1uvttphcaq70afpavssfu.apps.googleusercontent.com')
+  .split(',').map((s) => s.trim()).filter(Boolean);
+
+/** Friends' locations older than this are not handed out at all. */
+const LOCATION_MAX_AGE_S = 12 * 3600;
+const MAX_BODY = 64 * 1024;
+
+// --- App links (served by the backend so they get application/json, which the static host can't
+// give a file with no extension) ------------------------------------------------------------------
+
+const AASA = {
+  applinks: {
+    details: [{ appIDs: ['Y6SUP9Q5H2.app.pistio.ios'], components: [{ '/': '/i/*', comment: 'Friend invites' }] }],
+  },
+};
+const ASSETLINKS = [{
+  relation: ['delegate_permission/common.handle_all_urls'],
+  target: {
+    namespace: 'android_app',
+    package_name: 'app.pistio.android',
+    sha256_cert_fingerprints: [
+      // Upload key (sideloaded release APKs) and debug key. Add the Play App Signing key when Play is live.
+      '2E:5A:9C:4E:3F:97:D2:FE:2D:9E:2D:8B:75:73:58:AC:54:40:BB:5C:9E:81:4A:3F:0B:53:DA:38:94:F7:E6:BE',
+      'D9:68:DD:75:88:93:4B:A7:2E:28:BD:8A:72:9F:7F:82:31:BD:BC:13:4D:C8:36:40:9F:75:F2:48:64:2F:3D:7B',
+    ],
+  },
+}];
+
+// --- Schema ---------------------------------------------------------------------------------------
+
+export const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  picture text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_used timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS invites (
+  id text PRIMARY KEY,
+  from_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  group_id text,
+  group_name text,
+  group_expires_at double precision,
+  expires_at double precision NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS friendships (
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  friend_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  since double precision NOT NULL,
+  via_invite text,
+  PRIMARY KEY (user_id, friend_id)
+);
+CREATE TABLE IF NOT EXISTS ski_groups (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  owner_id text NOT NULL,
+  expires_at double precision,
+  created_at double precision NOT NULL
+);
+CREATE TABLE IF NOT EXISTS group_members (
+  group_id text NOT NULL REFERENCES ski_groups(id) ON DELETE CASCADE,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (group_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS locations (
+  user_id text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  lat double precision NOT NULL,
+  lon double precision NOT NULL,
+  alt double precision,
+  activity text,
+  way text,
+  battery integer,
+  paused boolean NOT NULL DEFAULT false,
+  updated_at double precision NOT NULL
+);
+`;
+
+// --- Helpers --------------------------------------------------------------------------------------
+
+class HttpError extends Error {
+  constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
+}
+
+const now = () => Date.now() / 1000;
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const str = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+function send(res, status, body, headers = {}) {
+  const data = body === undefined ? '' : JSON.stringify(body);
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers });
+  res.end(data);
+}
+
+async function readJson(req) {
+  let size = 0;
+  const chunks = [];
+  for await (const c of req) {
+    size += c.length;
+    if (size > MAX_BODY) throw new HttpError(413, 'too_large');
+    chunks.push(c);
+  }
+  if (!chunks.length) return {};
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new HttpError(400, 'bad_json'); }
+}
+
+// --- Google sign-in -------------------------------------------------------------------------------
+
+const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
+
+/** Checks a Google ID token and returns who it is. Same id scheme as the apps: "google:<sub>". */
+export async function verifyGoogle(idToken) {
+  try {
+    const { payload } = await jwtVerify(idToken, googleKeys, {
+      issuer: ['https://accounts.google.com', 'accounts.google.com'],
+      audience: GOOGLE_CLIENT_IDS,
+    });
+    if (!payload.sub) throw new Error('no sub');
+    return {
+      id: `google:${payload.sub}`,
+      name: str(payload.given_name, 80) || str(payload.name, 80) || 'Skier',
+      picture: str(payload.picture, 500),
+    };
+  } catch {
+    throw new HttpError(401, 'bad_id_token');
+  }
+}
+
+// --- The app --------------------------------------------------------------------------------------
+
+export function createApp({ pool, verify = verifyGoogle }) {
+  const q = (text, params) => pool.query(text, params);
+
+  async function auth(req) {
+    const h = req.headers.authorization || '';
+    const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+    if (!token) throw new HttpError(401, 'no_session');
+    const r = await q(
+      'UPDATE sessions SET last_used = now() WHERE token_hash = $1 RETURNING user_id', [sha256(token)]);
+    if (!r.rowCount) throw new HttpError(401, 'no_session');
+    return r.rows[0].user_id;
+  }
+
+  async function social(me) {
+    const friends = await q(
+      `SELECT u.id, u.name, u.picture, f.since, f.via_invite
+         FROM friendships f JOIN users u ON u.id = f.friend_id
+        WHERE f.user_id = $1 ORDER BY f.since`, [me]);
+    const groups = await q(
+      `SELECT g.id, g.name, g.owner_id, g.expires_at, g.created_at,
+              array_agg(m2.user_id ORDER BY m2.user_id) AS member_ids
+         FROM group_members m JOIN ski_groups g ON g.id = m.group_id
+         JOIN group_members m2 ON m2.group_id = g.id
+        WHERE m.user_id = $1
+        GROUP BY g.id`, [me]);
+    return {
+      friends: friends.rows.map((f) => ({
+        id: f.id, name: f.name, picture: f.picture || undefined, since: f.since, viaInvite: f.via_invite || undefined,
+      })),
+      groups: groups.rows.map((g) => ({
+        id: g.id, name: g.name, ownerId: g.owner_id, memberIds: g.member_ids,
+        createdAt: g.created_at, expiresAt: g.expires_at ?? undefined,
+      })),
+    };
+  }
+
+  const routes = {
+    'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
+
+    /** Google ID token in, a long-lived Pistio session out (ID tokens last an hour). */
+    'POST /api/session': async (req) => {
+      const body = await readJson(req);
+      const idToken = str(body.idToken, 4096);
+      if (!idToken) throw new HttpError(400, 'no_id_token');
+      const who = await verify(idToken);
+      const name = str(body.name, 80) || who.name;
+      await q(
+        `INSERT INTO users (id, name, picture) VALUES ($1, $2, $3)
+         ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, picture = COALESCE(EXCLUDED.picture, users.picture),
+                                        updated_at = now()`, [who.id, name, who.picture]);
+      const token = crypto.randomBytes(32).toString('base64url');
+      await q('INSERT INTO sessions (token_hash, user_id) VALUES ($1, $2)', [sha256(token), who.id]);
+      return { token, user: { id: who.id, name, picture: who.picture || undefined } };
+    },
+
+    /** The name friends see (the app lets people pick their own). */
+    'PUT /api/me': async (req, me) => {
+      const body = await readJson(req);
+      const name = str(body.name, 80);
+      if (!name) throw new HttpError(400, 'no_name');
+      await q('UPDATE users SET name = $2, updated_at = now() WHERE id = $1', [me, name]);
+      return { ok: true };
+    },
+
+    /** Removes the account and everything tied to it (friendships, groups, location, invites). */
+    'DELETE /api/me': async (_req, me) => {
+      await q('DELETE FROM users WHERE id = $1', [me]);
+      await q('DELETE FROM ski_groups g WHERE NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id)');
+      return { ok: true };
+    },
+
+    /** Registers an invite I'm about to send, so only invites I really made can befriend me. */
+    'POST /api/invites': async (req, me) => {
+      const b = await readJson(req);
+      const id = str(b.id, 64);
+      const expiresAt = num(b.expiresAt);
+      if (!id || !expiresAt) throw new HttpError(400, 'bad_invite');
+      const groupId = str(b.groupId, 64);
+      const r = await q(
+        `INSERT INTO invites (id, from_id, group_id, group_name, group_expires_at, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING RETURNING from_id`,
+        [id, me, groupId, str(b.groupName, 80), num(b.groupExpiresAt), Math.min(expiresAt, now() + 8 * 86400)]);
+      if (!r.rowCount) {
+        const ex = await q('SELECT from_id FROM invites WHERE id = $1', [id]);
+        if (ex.rows[0]?.from_id !== me) throw new HttpError(409, 'invite_taken');
+      }
+      if (groupId) {
+        const g = await q('SELECT owner_id FROM ski_groups WHERE id = $1', [groupId]);
+        if (!g.rowCount) {
+          await q(`INSERT INTO ski_groups (id, name, owner_id, expires_at, created_at) VALUES ($1, $2, $3, $4, $5)`,
+            [groupId, str(b.groupName, 80) || 'Crew', me, num(b.groupExpiresAt), now()]);
+        } else {
+          const member = await q('SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2', [groupId, me]);
+          if (!member.rowCount) throw new HttpError(403, 'not_in_group');
+        }
+        await q('INSERT INTO group_members (group_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [groupId, me]);
+      }
+      return { ok: true };
+    },
+
+    /** I opened someone's invite: friends on both sides, and in their group if it had one. */
+    'POST /api/invites/:id/accept': async (_req, me, params) => {
+      const r = await q(
+        `SELECT i.id, i.from_id, i.group_id, i.expires_at, u.name, u.picture
+           FROM invites i JOIN users u ON u.id = i.from_id WHERE i.id = $1`, [params.id]);
+      const inv = r.rows[0];
+      if (!inv) throw new HttpError(404, 'unknown_invite');
+      if (inv.from_id === me) throw new HttpError(409, 'own_invite');
+      if (now() > inv.expires_at) throw new HttpError(410, 'expired');
+      const t = now();
+      const made = await q(
+        `INSERT INTO friendships (user_id, friend_id, since, via_invite)
+         VALUES ($1, $2, $3, $4), ($2, $1, $3, $4) ON CONFLICT DO NOTHING`, [me, inv.from_id, t, inv.id]);
+      if (inv.group_id) {
+        await q('INSERT INTO group_members (group_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [inv.group_id, me]);
+        // Everyone in a trip group should see each other: befriend the other members too.
+        await q(
+          `INSERT INTO friendships (user_id, friend_id, since, via_invite)
+           SELECT $1::text, m.user_id, $3::float8, $4::text FROM group_members m WHERE m.group_id = $2 AND m.user_id <> $1
+           UNION ALL
+           SELECT m.user_id, $1::text, $3::float8, $4::text FROM group_members m WHERE m.group_id = $2 AND m.user_id <> $1
+           ON CONFLICT DO NOTHING`, [me, inv.group_id, t, inv.id]);
+      }
+      const state = await social(me);
+      return {
+        joined: made.rowCount > 0,
+        friend: { id: inv.from_id, name: inv.name, picture: inv.picture || undefined },
+        group: inv.group_id ? state.groups.find((g) => g.id === inv.group_id) : undefined,
+        ...state,
+      };
+    },
+
+    'GET /api/social': async (_req, me) => social(me),
+
+    'DELETE /api/friends/:id': async (_req, me, params) => {
+      await q('DELETE FROM friendships WHERE (user_id = $1 AND friend_id = $2) OR (user_id = $2 AND friend_id = $1)',
+        [me, params.id]);
+      return { ok: true };
+    },
+
+    'POST /api/groups/:id/leave': async (_req, me, params) => {
+      await q('DELETE FROM group_members WHERE group_id = $1 AND user_id = $2', [params.id, me]);
+      await q('DELETE FROM ski_groups g WHERE g.id = $1 AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id)',
+        [params.id]);
+      return { ok: true };
+    },
+
+    /** My latest position, or `paused: true` when I've turned sharing off. */
+    'PUT /api/location': async (req, me) => {
+      const b = await readJson(req);
+      const paused = b.paused === true;
+      const lat = num(b.lat), lon = num(b.lon);
+      if (paused) {
+        await q(
+          `INSERT INTO locations (user_id, lat, lon, paused, updated_at) VALUES ($1, 0, 0, true, $2)
+           ON CONFLICT (user_id) DO UPDATE SET paused = true, updated_at = EXCLUDED.updated_at`, [me, now()]);
+        return { ok: true };
+      }
+      if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new HttpError(400, 'bad_location');
+      const battery = num(b.battery);
+      await q(
+        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8)
+         ON CONFLICT (user_id) DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, alt = EXCLUDED.alt,
+           activity = EXCLUDED.activity, way = EXCLUDED.way, battery = EXCLUDED.battery, paused = false,
+           updated_at = EXCLUDED.updated_at`,
+        [me, lat, lon, num(b.alt), str(b.activity, 20), str(b.way, 120),
+          battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), now()]);
+      return { ok: true };
+    },
+
+    /** Where my friends are (only friends, only recent). */
+    'GET /api/locations': async (_req, me) => {
+      const r = await q(
+        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at
+           FROM friendships f JOIN locations l ON l.user_id = f.friend_id JOIN users u ON u.id = f.friend_id
+          WHERE f.user_id = $1 AND l.updated_at > $2`, [me, now() - LOCATION_MAX_AGE_S]);
+      return {
+        friends: r.rows.map((l) => (l.paused
+          ? { id: l.id, name: l.name, paused: true, updatedAt: l.updated_at }
+          : {
+            id: l.id, name: l.name, lat: l.lat, lon: l.lon, alt: l.alt ?? undefined, activity: l.activity || undefined,
+            way: l.way || undefined, battery: l.battery ?? undefined, paused: false, updatedAt: l.updated_at,
+          })),
+      };
+    },
+  };
+
+  const compiled = Object.entries(routes).map(([key, handler]) => {
+    const [method, path] = key.split(' ');
+    const names = [];
+    const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
+    return { method, re, names, handler, open: key === 'GET /api/health' || key === 'POST /api/session' };
+  });
+
+  return async function handle(req, res) {
+    const url = new URL(req.url, 'http://x');
+    const path = url.pathname;
+    try {
+      if (req.method === 'GET' && path === '/.well-known/apple-app-site-association') return send(res, 200, AASA);
+      if (req.method === 'GET' && path === '/.well-known/assetlinks.json') return send(res, 200, ASSETLINKS);
+      for (const r of compiled) {
+        const m = r.re.exec(path);
+        if (!m) continue;
+        if (r.method !== req.method) continue;
+        const params = Object.fromEntries(r.names.map((n, i) => [n, decodeURIComponent(m[i + 1])]));
+        const me = r.open ? null : await auth(req);
+        return send(res, 200, await r.handler(req, me, params));
+      }
+      return send(res, 404, { error: 'not_found' });
+    } catch (e) {
+      if (e instanceof HttpError) return send(res, e.status, { error: e.code });
+      console.error(req.method, path, e);
+      return send(res, 500, { error: 'server_error' });
+    }
+  };
+}
+
+// --- Start ----------------------------------------------------------------------------------------
+
+export async function migrate(pool) { await pool.query(SCHEMA); }
+
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+  const port = Number(process.env.PORT || 80);
+  let handle;
+  if (process.env.DATABASE_URL) {
+    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+    await migrate(pool);
+    handle = createApp({ pool });
+  } else {
+    // No database attached yet (the platform attaches it after the first deploy): stay up and say so.
+    console.error('DATABASE_URL is not set: answering 503 until a database is attached');
+    handle = (req, res) => (req.url === '/api/health'
+      ? send(res, 200, { ok: true, db: false })
+      : send(res, 503, { error: 'no_database' }));
+  }
+  http.createServer(handle).listen(port, process.env.HOST || '::', () => {
+    console.log(`pistio server on :${port} (${process.env.GIT_SHA || 'dev'})`);
+  });
+}
