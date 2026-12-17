@@ -96,9 +96,12 @@ object PisteMapStyle {
         }
 
         // Runs: one disc per numbered run, more on long ones; names only for runs without a number.
-        val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 && it.isNamed }
-        for ((key, parts) in pistes.groupBy { (it.ref ?: it.name!!).lowercase() to it.difficulty }) {
-            val numbered = parts.first().ref != null
+        // A run's label is its number, else its name. Grouped by that text, its difficulty and whether it is
+        // a number, so a run named "7" and a run numbered 7 never share a group.
+        fun labelOf(w: MapWay): String? = w.ref?.takeIf { it.isNotBlank() } ?: w.name?.takeIf { it.isNotBlank() }
+        val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 && labelOf(it) != null }
+        for ((key, parts) in pistes.groupBy { Triple(labelOf(it)!!.lowercase(), it.difficulty, !it.ref.isNullOrBlank()) }) {
+            val numbered = key.third
             val chosen = mutableListOf<Coordinate>()
             for (way in parts.sortedByDescending { it.length }) {
                 if (way.length < 120 && chosen.isNotEmpty()) continue
@@ -108,7 +111,7 @@ object PisteMapStyle {
                 out += MapLabel(
                     "piste-${key.first}-${key.second?.name}-${chosen.size}",
                     if (numbered) MapSymbol.PISTE_NUMBER else MapSymbol.PISTE_NAME,
-                    if (numbered) way.ref!! else way.name!!,
+                    labelOf(way)!!,
                     mid,
                     minZoom = (if (numbered) 13.5 else 15.0) + if (chosen.size > 1) 1.0 else 0.0,
                     difficulty = way.difficulty, wayId = way.id,

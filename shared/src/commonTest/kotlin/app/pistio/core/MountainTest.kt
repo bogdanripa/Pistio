@@ -8,6 +8,8 @@ import app.pistio.core.map.MapSymbol
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.PisteMapStyle
+import app.pistio.core.Coordinate
+import app.pistio.core.map.MapWay
 import app.pistio.core.map.PointOfInterest
 import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortMap
@@ -153,6 +155,21 @@ class MountainTest {
         assertTrue(Fuzzy.close("marileva", "Marilleva"))
         assertTrue(Fuzzy.close("groste", "Grostè"))
         assertFalse(Fuzzy.close("bar", "Boch"))
+    }
+
+    @Test
+    fun pisteNamedLikeAnotherRunsNumber() {
+        // Real data: one run numbered "7" and another named "7" with no number used to crash labels().
+        val a = Coordinate(46.0, 10.0); val b = Coordinate(46.01, 10.0); val c = Coordinate(46.0, 10.02); val d = Coordinate(46.01, 10.02)
+        val ways = listOf(
+            MapWay("w1", WayType.PISTE, PisteDifficulty.EASY, ref = "7", geometry = listOf(a, b)),
+            MapWay("w2", WayType.PISTE, PisteDifficulty.EASY, name = "7", geometry = listOf(c, d)),
+            MapWay("w3", WayType.PISTE, PisteDifficulty.EASY, name = " ", ref = "", geometry = listOf(a, d)),
+        ).associateBy { it.id }
+        val m = map.copy(ways = ways, edges = emptyList())
+        val labels = PisteMapStyle.labels(m).filter { it.symbol != MapSymbol.AREA && it.symbol != MapSymbol.LIFT }
+        assertEquals(1, labels.count { it.symbol == MapSymbol.PISTE_NUMBER && it.text == "7" })
+        assertEquals(1, labels.count { it.symbol == MapSymbol.PISTE_NAME && it.text == "7" })
     }
 
     @Test
