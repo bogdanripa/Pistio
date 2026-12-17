@@ -246,3 +246,28 @@ test('locations: only friends at the same ski area see each other', async () => 
   await call('PUT', '/api/location', a, { lat: 44.43, lon: 26.10 });
   assert.deepEqual(await seenBy(a), []);
 });
+
+test('lift waits: measured queues come back as live waits at the same area only', async () => {
+  const a = await signIn('q1', 'Queuer');
+  const b = await signIn('q2', 'Other');
+  const t = Date.now() / 1000;
+  assert.equal((await call('POST', '/api/queues', null, { area: 'x', samples: [] })).status, 401);
+  const r = await call('POST', '/api/queues', a, { area: 'madonna', samples: [
+    { liftId: 'w1', wait: 300, measuredAt: t - 60 }, { liftId: 'w1', wait: -1, measuredAt: t }] });
+  assert.equal(r.body.stored, 1);
+  await call('POST', '/api/queues', b, { area: 'madonna', samples: [{ liftId: 'w1', wait: 240, measuredAt: t - 30 }] });
+  const live = await call('GET', '/api/queues?area=madonna', b);
+  assert.equal(live.body.lifts.length, 1);
+  assert.equal(live.body.lifts[0].samples, 2);
+  assert.equal((await call('GET', '/api/queues?area=elsewhere', b)).body.lifts.length, 0);
+});
+
+test('logs: stored with or without a session', async () => {
+  const a = await signIn('l1', 'Logger');
+  const body = { deviceId: 'dev-1', platform: 'android', appVersion: '1.0.1', build: '6',
+    events: [{ ts: Date.now() / 1000, category: 'routing', event: 'route', data: { eta: 300 } }] };
+  assert.equal((await call('POST', '/api/logs', a, body)).body.stored, 1);
+  assert.equal((await call('POST', '/api/logs', null, body)).body.stored, 1);
+  const rows = (await pool.query("SELECT user_id FROM logs WHERE device_id = 'dev-1' ORDER BY id")).rows;
+  assert.deepEqual(rows.map((r) => r.user_id), ['google:l1', null]);
+});

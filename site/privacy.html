@@ -92,13 +92,19 @@
     <li>A problem report includes what you write, the item it is about, your position at the time and basic app information (app version and device type), so we can fix it. Reports wait on your phone until they can be sent.</li>
   </ul>
 
-  <h3>8. Notifications</h3>
+  <h3>8. Lift waits</h3>
+  <p>When you ride a lift while recording, Pistio works out from your track how long you stood in the line and sends that wait to our servers, together with how long the ride took (which lift, how many seconds, when, and which half hour of the day and whether a weekday or weekend). Everyone at the same ski area then sees a live wait for each lift, worked out from the last half hour of these measurements, plus the usual wait for that time of day and real lift ride times, so routes avoid long lines. Measurements are stored with your account ID to stop abuse, are never shown with your name, and are deleted after 120 days (one season).</p>
+
+  <h3>9. Diagnostic logs</h3>
+  <p>To fix bugs and make routes and arrival times more accurate, the apps send us technical logs: what happened (for example "route calculated", "ski area loaded", "sign-in failed"), when, the app version and device type, a random ID for your installation, and your account ID when you're signed in. Logs about routes include the slopes and lifts involved and the estimated and actual times. They <b>don't contain your GPS track</b>; where a position is needed it is rounded to about 100 metres. They never contain passwords, sign-in tokens or your email address. Logs are kept for <b>14 days</b> and then deleted, and are seen only by the Pistio team.</p>
+
+  <h3>10. Notifications</h3>
   <p>If you allow notifications, Pistio uses them for start and finish reminders, welcomes, friend alerts and your live recording. They are created by the app on your phone.</p>
 
-  <h3>9. This website</h3>
+  <h3>11. This website</h3>
   <p>This site sets no cookies and has no ads or trackers. Our host counts visits using a cookieless, salted hash of your IP address and browser type, so we can see how many people visit without identifying you. The site's fonts and images may be delivered by the jsDelivr content network, which receives your IP address to send them (<a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net">jsDelivr privacy policy</a>).</p>
 
-  <h3 id="testflight">10. Beta sign-up and downloads</h3>
+  <h3 id="testflight">12. Beta sign-up and downloads</h3>
   <p>To join the iPhone beta, you give us the <b>email address of your Apple account</b> and, if you like, your first name. We store them, together with when you asked, a one-way hash of your IP address and your browser type (to stop spam), and we send them to the Pistio team by email so we can invite you. We use your email only to add you as a tester in Apple's TestFlight, which then emails you the invite. We don't send you marketing and don't share it with anyone else. Downloading the Android beta collects nothing about you on our side; the file is served from GitHub.</p>
 
   <h2>Services we rely on</h2>
@@ -119,7 +125,7 @@
     <li><b>Contract</b>: to provide the features you use (your account, recording, navigation, and sharing your location with your Pistio friends while you ski, which you can turn off).</li>
     <li><b>Consent</b>: background location, microphone and notifications, which your phone asks you to allow. You can withdraw it at any time in the app or your phone's settings.</li>
     <li><b>Your request</b>: the beta sign-up, which we use only to invite you.</li>
-    <li><b>Legitimate interests</b>: improving the map with anonymous tracks (you can switch this off), moderating contributions, preventing abuse and fixing problems you report.</li>
+    <li><b>Legitimate interests</b>: improving the map with anonymous tracks (you can switch this off), live lift waits, diagnostic logs, moderating contributions, preventing abuse and fixing problems you report.</li>
   </ul>
 
   <h2>How long we keep it</h2>
@@ -129,6 +135,7 @@
     <li>Shared live locations are kept only while needed to show them to your friends.</li>
     <li>Anonymous tracks are kept as long as they help improve the map.</li>
     <li>Map contributions may stay on the map after you leave, because others rely on them, but they are no longer linked to you.</li>
+    <li>Diagnostic logs are deleted after 14 days, and lift-wait measurements after 120 days.</li>
     <li>Beta sign-ups are deleted within 12 months, or sooner if you ask.</li>
     <li>Problem reports are deleted once they are dealt with, and within 12 months at most.</li>
   </ul>
