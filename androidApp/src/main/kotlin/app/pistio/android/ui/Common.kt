@@ -288,7 +288,6 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Text(leg.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        leg.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)) }
                         Text(if (leg.kind == app.pistio.core.routing.LegKind.RIDE) "Ride · ${Format.duration(leg.duration)}"
                              else "${Format.distance(leg.distance)} · ${Format.duration(leg.duration)}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -407,7 +407,6 @@ struct LegRow: View {
                     Text("\(leg.title) \(Format.distance(leg.distance))").font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     Text(leg.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandNavy)
-                    if let sub = leg.subtitle { Text(sub).font(.subheadline).foregroundStyle(Color.brandNavy.opacity(0.8)) }
                     Text(leg.kind == .ride ? "Ride · \(Format.duration(leg.duration))"
                          : "\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))")
                         .font(.caption).foregroundStyle(.secondary)
