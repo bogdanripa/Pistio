@@ -102,16 +102,16 @@ class RegroupTest {
     }
 
     @Test
-    fun silenceBecomesConcernAfterTenMinutes() {
+    fun silenceShowsLastSeenAndBecomesConcernAfterTenMinutes() {
         val r = regroup()
         r.update(listOf(fix("d", "Dan", onRed53, t0)), t0, cond(t0))
         val s4 = r.update(listOf(fix("d", "Dan", onRed53, t0 + 240, at = t0)), t0 + 240, cond(t0 + 240))
-        assertEquals(RegroupStatus.NO_SIGNAL, s4.members[0].status)
+        assertEquals(RegroupStatus.LAST_SEEN, s4.members[0].status)
         assertTrue(!s4.members[0].concern)
         assertNull(s4.allTogetherIn, "unknown while someone is silent")
         val s11 = r.update(listOf(fix("d", "Dan", onRed53, t0 + 660, at = t0)), t0 + 660, cond(t0 + 660))
         assertTrue(s11.members[0].concern)
-        assertTrue(s11.news.single().startsWith("No signal from Dan for 11 minutes. Last seen on red 53, Lupului"), s11.news.toString())
+        assertEquals("Dan was last seen 11 minutes ago on red 53, Lupului.", s11.news.single())
     }
 
     @Test

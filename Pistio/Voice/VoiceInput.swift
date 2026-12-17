@@ -19,9 +19,12 @@ final class VoiceInput {
     @ObservationIgnored private var onResult: ((String) -> Void)?
     @ObservationIgnored private var onError: ((String) -> Void)?
 
-    /// English, or Romanian when the phone is set to Romanian; commands are understood in both.
+    /// Language setting ("en", "ro"); set by the navigator. Commands are understood in both.
+    @ObservationIgnored var languageTag: () -> String = { Locale.current.language.languageCode?.identifier ?? "en" }
+
+    /// English or Romanian, following the language setting.
     private var recognizer: SFSpeechRecognizer? {
-        let ro = Locale.current.language.languageCode?.identifier == "ro"
+        let ro = languageTag().hasPrefix("ro")
         return SFSpeechRecognizer(locale: Locale(identifier: ro ? "ro-RO" : "en-US"))
             ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     }

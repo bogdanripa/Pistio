@@ -44,6 +44,27 @@ class VoiceOutput(private val context: Context) : TextToSpeech.OnInitListener {
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), id)
     }
 
+    /** Language guidance is spoken in ("en", "ro", "ro-RO"). */
+    var languageTag: String = Locale.getDefault().toLanguageTag()
+        set(value) {
+            if (field == value) return
+            field = value
+            tts?.let { if (ready) applyLanguage(it) }
+        }
+
+    /** Romanian uses a Romanian voice; English keeps the user's English variant if they have one. */
+    private fun applyLanguage(engine: TextToSpeech) {
+        val wanted = Locale.forLanguageTag(languageTag)
+        val locale = when (wanted.language) {
+            "ro" -> Locale("ro", "RO")
+            else -> Locale.getDefault().takeIf { it.language == "en" } ?: Locale.UK
+        }
+        if (engine.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) {
+            // No Romanian voice installed: the phrases are still Romanian, read by the default voice.
+            if (locale.language == "en") engine.setLanguage(Locale.US)
+        }
+    }
+
     fun stop() {
         tts?.stop()
         audio.abandonAudioFocusRequest(focus)
@@ -57,9 +78,7 @@ class VoiceOutput(private val context: Context) : TextToSpeech.OnInitListener {
             return
         }
         engine.setAudioAttributes(attributes)
-        // Guidance phrases are English for now; keep the user's English variant if they have one.
-        val locale = Locale.getDefault().takeIf { it.language == "en" } ?: Locale.UK
-        if (engine.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) engine.setLanguage(Locale.US)
+        applyLanguage(engine)
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) = finished(utteranceId)

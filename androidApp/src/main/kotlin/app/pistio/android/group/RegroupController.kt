@@ -9,6 +9,7 @@ import app.pistio.core.group.DemoGroup
 import app.pistio.core.group.FriendFix
 import app.pistio.core.group.Regroup
 import app.pistio.core.group.RegroupSummary
+import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
 import app.pistio.core.routing.Router
@@ -37,6 +38,7 @@ class RegroupController(
     private val mapState: StateFlow<Pair<ResortMap, Router>?>,
     private val conditions: () -> RoutingConditions,
     private val navigator: Navigator,
+    private val speech: () -> Speech,
 ) {
     private val _summary = MutableStateFlow<RegroupSummary?>(null)
     val summary: StateFlow<RegroupSummary?> = _summary.asStateFlow()
@@ -53,15 +55,16 @@ class RegroupController(
 
     /** Starts waiting here. Returns the opening summary, or why it can't start. */
     fun start(): String {
-        val (map, router) = mapState.value ?: return "Choose a ski area first."
-        val me = tracker.state.value.lastPoint?.coordinate ?: return "I don't know where you are yet. Wait for GPS."
+        val s = speech()
+        val (map, router) = mapState.value ?: return s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil.")
+        val me = tracker.state.value.lastPoint?.coordinate ?: return s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
         stop()
         val now = Time.now()
-        val r = Regroup(router, me, placeName(map, me), now)
+        val r = Regroup(router, me, placeName(map, me, s), now, s)
         regroup = r
         demo = if (friends.isDemo) DemoGroup(router, me, now, conditions()) else null
         tracker.setRegrouping(true)
-        val first = tick() ?: return "Nobody is sharing their location with you."
+        val first = tick() ?: return s.t("Nobody is sharing their location with you.", "Niciun prieten nu își partajează locația cu tine.")
         job = scope.launch {
             var togetherSince: Double? = null
             while (isActive && regroup != null) {
@@ -74,7 +77,7 @@ class RegroupController(
                 } else togetherSince = null
             }
         }
-        return "Waiting for the group at ${r.meetingName}. ${first.spoken}"
+        return s.t("Waiting for the group at ${r.meetingName}. ", "Așteptăm grupul la ${r.meetingName}. ") + first.spoken
     }
 
     fun stop() {
@@ -93,19 +96,19 @@ class RegroupController(
         val r = regroup ?: return null
         val now = Time.now()
         val fixes = demo?.fixes(now) ?: friends.friends.value.map {
-            FriendFix(it.id, it.name, it.position, it.ability.profile, it.updatedAt)
+            FriendFix(it.id, it.name, it.position, it.ability.profile, it.updatedAt, it.battery, it.sharingPaused)
         }
         if (fixes.isEmpty()) return null
         return r.update(fixes, now, conditions()).also { _summary.value = it }
     }
 
-    private fun placeName(map: ResortMap, p: Coordinate): String {
+    private fun placeName(map: ResortMap, p: Coordinate, s: Speech): String {
         map.pointsOfInterest.filter { it.coordinate.distanceTo(p) < 80 }.minByOrNull { it.coordinate.distanceTo(p) }
             ?.let { return it.displayName }
         map.ways.values.filter { it.type == WayType.LIFT && it.geometry.first().distanceTo(p) < 100 }
             .minByOrNull { it.geometry.first().distanceTo(p) }
-            ?.let { return "the bottom of ${it.displayName}" }
-        return "your position"
+            ?.let { return s.t("the bottom of ${s.nickname(it) ?: s.shortName(it)}", "baza ${s.nickname(it) ?: s.officialName(it)}") }
+        return s.t("your position", "poziția dumneavoastră")
     }
 
     private companion object {

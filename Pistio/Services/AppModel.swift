@@ -7,7 +7,7 @@ import Shared
 @MainActor
 @Observable
 final class AppModel {
-    enum Tab: Hashable { case today, meetUp, logbook, contribute }
+    enum Tab: Hashable { case today, meetUp, friends, logbook, contribute }
 
     var selectedTab: Tab = .today
 
@@ -20,6 +20,9 @@ final class AppModel {
     let importer: ImportCoordinator
 
     let account = AccountStore()
+    let social = SocialStore()
+    /// An invite opened before sign-in; handled once the Google account is known.
+    @ObservationIgnored private var pendingInvite: String?
     /// Voice guidance and voice requests; set up in init (needs `self`).
     @ObservationIgnored private(set) var navigator: Navigator!
     @ObservationIgnored private(set) var watch: WatchBridge!
@@ -53,8 +56,42 @@ final class AppModel {
         recorder.startMonitoring()
         logbook.load()
         contributions.load()
+        social.load()
         await account.restore()
+        openPendingInvite()
         await resorts.loadLastResort()
+    }
+
+    // MARK: Language, nicknames, invites
+
+    /// How Pistio talks to this skier: their language and their (and their groups') names for lifts.
+    var speech: Speech {
+        PistioCore.shared.speech(langTag: settings.languageTag, aliases: social.aliases, me: userId,
+                                 groupIds: social.activeGroups.map(\.id))
+    }
+
+    /// pistio.app/i/… or pistio://invite/…: friends straight away. Returns false if it isn't an invite.
+    func openInvite(_ url: URL) -> Bool {
+        guard Invites.shared.parse(text: url.absoluteString) != nil else { return false }
+        pendingInvite = url.absoluteString
+        openPendingInvite()
+        return true
+    }
+
+    func openPendingInvite() {
+        guard account.account != nil, let link = pendingInvite else { return }
+        pendingInvite = nil
+        if social.open(link, meId: userId, lang: speech.lang) { selectedTab = .friends }
+    }
+
+    /// Saves a nickname for `way` (or the lift/slope I'm on) and says what was understood.
+    func teach(phrase: String, way: MapWay?, scope: AliasScope, groupId: String?) -> String {
+        let target = way ?? recorder.lastPoint.flatMap { p in map?.nearestWay(to: p.coordinate, maxDistance: 40) }
+        if let target, let map {
+            social.addAlias(resortId: map.id, wayId: target.id, phrase: phrase, scope: scope, groupId: groupId,
+                            meId: userId, meName: settings.displayName)
+        }
+        return VoiceCommands.shared.taught(phrase: phrase, way: target, scope: scope, speech: speech)
     }
 
     // MARK: Routing
@@ -127,6 +164,15 @@ final class AppSettings {
     var liftsCloseHour: Int {
         didSet { UserDefaults.standard.set(liftsCloseHour, forKey: "liftsCloseHour") }
     }
+    /// "system" (follow the phone), "en" or "ro".
+    var language: String {
+        didSet { UserDefaults.standard.set(language, forKey: "language") }
+    }
+    /// Language for speech: the chosen one, or the phone's.
+    var languageTag: String {
+        language == "system" ? (Locale.current.language.languageCode?.identifier ?? "en") : language
+    }
+    var isRomanian: Bool { languageTag.hasPrefix("ro") }
     /// Install id, used only before sign-in.
     let deviceID: String
 
@@ -139,6 +185,7 @@ final class AppSettings {
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
         liftsCloseHour = d.object(forKey: "liftsCloseHour") as? Int ?? 16
+        language = d.string(forKey: "language") ?? "system"
         if let id = d.string(forKey: "userID") { deviceID = id } else {
             deviceID = UUID().uuidString
             d.set(deviceID, forKey: "userID")

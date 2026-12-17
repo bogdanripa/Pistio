@@ -24,6 +24,11 @@ import app.pistio.core.routing.Route
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.voice.VoiceCommand
 import app.pistio.core.voice.VoiceCommands
+import app.pistio.core.i18n.Lang
+import app.pistio.core.i18n.Speech
+import app.pistio.core.social.Alias
+import app.pistio.core.social.AliasBook
+import app.pistio.core.social.AliasScope
 
 /**
  * Entry points with the defaults filled in. Objective-C/Swift export has no default arguments,
@@ -81,7 +86,33 @@ object PistioCore {
     fun voiceGuide(route: Route, map: ResortMap, destinationName: String): VoiceGuide =
         VoiceGuide.create(route, map, destinationName)
 
+    fun voiceGuide(route: Route, map: ResortMap, destinationName: String, speech: Speech): VoiceGuide =
+        VoiceGuide.create(route, map, destinationName, speech)
+
     fun parseVoice(text: String, map: ResortMap?): VoiceCommand = VoiceCommands.parse(text, map)
+
+    fun parseVoice(text: String, map: ResortMap?, speech: Speech): VoiceCommand = VoiceCommands.parse(text, map, speech)
+
+    /**
+     * How to talk to this skier: [langTag] is a setting ("en", "ro") or the phone's language
+     * ("ro-RO"); nicknames are theirs plus those of the groups they're in.
+     */
+    fun speech(langTag: String?, aliases: List<Alias>, me: String, groupIds: List<String>): Speech =
+        Speech(Lang.fromTag(langTag), AliasBook(aliases, me, groupIds))
+
+    fun alias(resortId: String, wayId: String, phrase: String, scope: AliasScope, groupId: String?, ownerId: String, ownerName: String?, now: Double): Alias =
+        Alias(kotlin.uuid.Uuid.random().toString(), resortId, wayId, AliasBook.tidy(phrase), scope,
+            if (scope == AliasScope.GROUP) groupId else null, ownerId, ownerName, now)
+
+    /** Adds a nickname, replacing the same phrase for the same owner/group in this resort. */
+    fun addAlias(list: List<Alias>, alias: Alias): List<Alias> =
+        list.filterNot {
+            it.resortId == alias.resortId && it.scope == alias.scope && it.ownerId == alias.ownerId && it.groupId == alias.groupId &&
+                AliasBook.normalise(it.phrase) == AliasBook.normalise(alias.phrase)
+        } + alias
+
+    fun regroup(router: app.pistio.core.routing.Router, meetingPoint: app.pistio.core.Coordinate, meetingName: String, startedAt: Double, speech: Speech) =
+        app.pistio.core.group.Regroup(router, meetingPoint, meetingName, startedAt, speech)
 
     /** Counts a voice request against this month's usage (no cloud assistant yet: plan is LOCAL_ONLY). */
     fun recordVoiceUsage(usage: app.pistio.core.assistant.AssistantUsage?, command: VoiceCommand, month: String): app.pistio.core.assistant.AssistantUsage {

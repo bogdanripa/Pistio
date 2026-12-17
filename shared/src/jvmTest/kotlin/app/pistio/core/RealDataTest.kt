@@ -38,6 +38,8 @@ class RealDataTest {
             val ms = app.pistio.core.guidance.ManeuverBuilder.build(route, map)
             println("  ${from.displayName} top → ${to.displayName}: ${route.steps.size} steps, ${ms.size} spoken")
             ms.forEach { println("      @${it.distanceAlong.toInt()} m  ${it.text}") }
+            app.pistio.core.guidance.ManeuverBuilder.build(route, map, app.pistio.core.i18n.Speech.RO)
+                .forEach { println("      @${it.distanceAlong.toInt()} m  RO: ${it.text}") }
         }
 
         // Regroup at the bottom of the first lift with the simulated group, minute by minute.
@@ -50,6 +52,16 @@ class RealDataTest {
             val t = t0 + minute * 60.0
             val s = regroup.update(demo.fixes(t), t, RoutingConditions(t))
             println("  regroup +${minute}m: ${s.spoken}${if (s.news.isEmpty()) "" else "  NEWS: " + s.news}")
+            if (s.everyoneHere) break
+        }
+
+        // The same day in Romanian.
+        val ro = app.pistio.core.group.Regroup(router, meet, "baza ${app.pistio.core.i18n.Speech.RO.officialName(hub)}", t0, app.pistio.core.i18n.Speech.RO)
+        val demoRo = app.pistio.core.group.DemoGroup(router, meet, t0, cond)
+        for (minute in 0..12) {
+            val t = t0 + minute * 60.0
+            val s = ro.update(demoRo.fixes(t), t, RoutingConditions(t))
+            println("  RO +${minute}m: ${s.spoken}${if (s.news.isEmpty()) "" else "  NOUTĂȚI: " + s.news}")
             if (s.everyoneHere) break
         }
     }

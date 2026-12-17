@@ -61,7 +61,7 @@ final class WatchBridge: NSObject {
             s.groupHere = g.members.filter { $0.status == .here }.count
             s.groupTotal = g.members.count
             s.groupTogetherIn = g.allTogetherIn.map { ($0.doubleValue / 30).rounded() * 30 }
-            s.groupConcern = WatchGroup.shared.concern(summary: g)
+            s.groupConcern = WatchGroup.shared.concern(summary: g, lang: model.speech.lang)
         }
         s.lastAnnouncement = nav.lastSpoken?.text
         s.announcementId = nav.spokenId

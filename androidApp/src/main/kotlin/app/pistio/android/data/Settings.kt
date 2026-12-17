@@ -25,7 +25,12 @@ data class SettingsState(
     val lastResortId: String? = null,
     /** Spoken turn-by-turn guidance while following a route. */
     val voiceGuidance: Boolean = true,
+    /** "system" (follow the phone), "en" or "ro". */
+    val language: String = "system",
 ) {
+    /** Language tag for speech: the chosen one, or the phone's. */
+    fun languageTag(): String = if (language == "system") java.util.Locale.getDefault().toLanguageTag() else language
+
     /** Epoch seconds of today's lift closing time. */
     fun liftsCloseToday(): Double {
         val c = Calendar.getInstance().apply {
@@ -54,6 +59,7 @@ class Settings(context: Context) {
             liftsCloseHour = prefs.getInt("liftsCloseHour", 16),
             lastResortId = prefs.getString("lastResort", null),
             voiceGuidance = prefs.getBoolean("voiceGuidance", true),
+            language = prefs.getString("language", "system") ?: "system",
         ),
     )
     val state: StateFlow<SettingsState> = _state.asStateFlow()
@@ -71,6 +77,7 @@ class Settings(context: Context) {
             .putInt("liftsCloseHour", s.liftsCloseHour)
             .putString("lastResort", s.lastResortId)
             .putBoolean("voiceGuidance", s.voiceGuidance)
+            .putString("language", s.language)
             .apply()
     }
 }

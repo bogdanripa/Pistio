@@ -17,7 +17,8 @@ class VoiceAndAccountTest {
         val en = VoiceCommands.parse("Let's go to slope 12", map)
         assertEquals(VoiceIntent.NAVIGATE, en.intent)
         assertEquals("12", en.way?.ref)
-        assertEquals("Navigating to Blue 12.", en.reply)
+        assertEquals("Navigating to blue 12.", en.reply)
+        assertEquals("Blue 12", en.destinationName)
 
         val ro = VoiceCommands.parse("du-mă la pârtia 53", map)
         assertEquals("53", ro.way?.ref)

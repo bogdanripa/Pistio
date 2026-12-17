@@ -1,7 +1,7 @@
 package app.pistio.core.group
 
 import app.pistio.core.Coordinate
-import app.pistio.core.guidance.ManeuverBuilder
+import app.pistio.core.i18n.Speech
 import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
@@ -24,6 +24,10 @@ data class FriendFix(
     val profile: SkierProfile,
     /** Epoch seconds of this position. */
     val updatedAt: Double,
+    /** Battery % when this position was sent, if shared. */
+    val battery: Int? = null,
+    /** They turned location sharing off on purpose (not the same as losing signal). */
+    val sharingPaused: Boolean = false,
 )
 
 enum class RegroupStatus {
@@ -35,8 +39,10 @@ enum class RegroupStatus {
     OFF_COURSE,
     /** Hasn't moved for a while, away from the meeting point and not on a lift. */
     STOPPED,
-    /** No position update for a while (no signal, flat battery, app closed). */
-    NO_SIGNAL,
+    /** No position update for a while (no signal, flat battery, app closed): shown as "last seen". */
+    LAST_SEEN,
+    /** They paused location sharing themselves. Not a worry, just unknown. */
+    PAUSED,
     /** No open way to the meeting point at their level. */
     CANT_REACH,
 }
@@ -47,7 +53,7 @@ data class MemberStatus(
     val status: RegroupStatus,
     /** Seconds until they reach the meeting point (null when here, unknown or unreachable). */
     val eta: Double?,
-    /** Seconds without moving (STOPPED) or without an update (NO_SIGNAL). */
+    /** Seconds without moving (STOPPED) or since they were last seen (LAST_SEEN, PAUSED). */
     val idleFor: Double,
     /** Where they are, for display ("Lupului") and speech ("the red Lupului slope"). */
     val whereShort: String?,
@@ -57,13 +63,17 @@ data class MemberStatus(
     val position: Coordinate,
     /** Their way to the meeting point, to draw on the map. */
     val route: Route?,
+    /** Seconds since their last position ("updated 2 min ago"). */
+    val updatedAgo: Double,
+    /** Battery % at their last position, if shared. */
+    val battery: Int?,
 )
 
 data class RegroupSummary(
     val meetingName: String,
     val meetingPoint: Coordinate,
     val members: List<MemberStatus>,
-    /** Seconds until everyone is at the meeting point; null when someone can't get there or is unknown. */
+    /** Seconds until everyone is at the meeting point; null when someone can't get there, is out of touch or paused. */
     val allTogetherIn: Double?,
     /** True when someone is stopped, so [allTogetherIn] is a lower bound ("at least 4 minutes"). */
     val togetherIsMinimum: Boolean,
@@ -84,8 +94,10 @@ data class RegroupSummary(
  *  - a wrong turn shows as leaving that way (same jitter filtering as navigation), then the ETA is
  *    recomputed along whatever way is now possible, lifts included;
  *  - a stop is no movement beyond [moveRadius] for [stoppedAfter] (worth attention after [concernAfter]);
- *  - silence is no update for [noSignalAfter] (worth attention after [noSignalConcernAfter] — gaps
- *    are common on a mountain, so it doesn't alarm too early).
+ *  - silence is no update for [lastSeenAfter]: they show as "last seen N minutes ago on …" (worth
+ *    attention after [lastSeenConcernAfter]: gaps are common on a mountain, so it doesn't alarm too early);
+ *  - someone who paused sharing on purpose is shown as such and never raises a concern.
+ * Everything it says is in the skier's language and uses their nicknames for lifts and slopes.
  * It stays quiet unless something changes: [RegroupSummary.news] holds only new events.
  */
 class Regroup(
@@ -93,13 +105,17 @@ class Regroup(
     val meetingPoint: Coordinate,
     val meetingName: String,
     val startedAt: Double,
+    val speech: Speech,
 ) {
+    constructor(router: Router, meetingPoint: Coordinate, meetingName: String, startedAt: Double) :
+        this(router, meetingPoint, meetingName, startedAt, Speech.EN)
+
     var hereRadius = 60.0
     var moveRadius = 35.0
     var stoppedAfter = 120.0
     var concernAfter = 300.0
-    var noSignalAfter = 180.0
-    var noSignalConcernAfter = 600.0
+    var lastSeenAfter = 180.0
+    var lastSeenConcernAfter = 600.0
     /** Suggest another meeting point only if it saves at least this many seconds. */
     var alternativeSaves = 180.0
 
@@ -127,7 +143,7 @@ class Regroup(
         val allTogether = when {
             everyoneHere -> 0.0
             members.isEmpty() -> null
-            waiting.any { it.status == RegroupStatus.CANT_REACH || it.status == RegroupStatus.NO_SIGNAL || it.eta == null } -> null
+            waiting.any { it.status == RegroupStatus.CANT_REACH || it.status == RegroupStatus.LAST_SEEN || it.status == RegroupStatus.PAUSED || it.eta == null } -> null
             else -> waiting.maxOf { it.eta!! }
         }
 
@@ -139,7 +155,7 @@ class Regroup(
             t.last = m.status
             t.lastConcern = m.concern
         }
-        if (everyoneHere && !everyoneWasHere && updates > 0) { news.clear(); news += "Everyone's here." }
+        if (everyoneHere && !everyoneWasHere && updates > 0) { news.clear(); news += speech.t("Everyone's here.", "Toată lumea e aici.") }
         updates++
         everyoneWasHere = everyoneHere
 
@@ -160,8 +176,8 @@ class Regroup(
 
         val way = map.nearestWay(f.position, 40.0)
         val onLift = way?.type == WayType.LIFT
-        val whereShort = way?.displayName
-        val whereSpoken = way?.let { ManeuverBuilder.spokenName(it) }
+        val whereShort = way?.let { speech.nickname(it) ?: speech.shortName(it) }
+        val whereSpoken = way?.let { speech.name(it) }
         val here = f.position.distanceTo(meetingPoint) < hereRadius
 
         // Their way here: the first route is "the way they should come"; leaving it is a wrong turn.
@@ -184,24 +200,26 @@ class Regroup(
         val still = f.updatedAt - t.anchorTime
         val status = when {
             here -> RegroupStatus.HERE
-            silent > noSignalAfter -> RegroupStatus.NO_SIGNAL
+            f.sharingPaused -> RegroupStatus.PAUSED
+            silent > lastSeenAfter -> RegroupStatus.LAST_SEEN
             route == null -> RegroupStatus.CANT_REACH
             still > stoppedAfter && !onLift -> RegroupStatus.STOPPED
             t.offCourse -> RegroupStatus.OFF_COURSE
             else -> RegroupStatus.COMING
         }
         val idle = when (status) {
-            RegroupStatus.NO_SIGNAL -> silent
+            RegroupStatus.LAST_SEEN, RegroupStatus.PAUSED -> silent
             RegroupStatus.STOPPED -> still + max(0.0, silent)
             else -> 0.0
         }
         val concern = when (status) {
             RegroupStatus.STOPPED -> idle >= concernAfter && !nearPlaceToStop(f.position)
-            RegroupStatus.NO_SIGNAL -> silent >= noSignalConcernAfter
+            RegroupStatus.LAST_SEEN -> silent >= lastSeenConcernAfter
             RegroupStatus.CANT_REACH -> true
             else -> false
         }
-        return MemberStatus(f.id, f.name, status, if (here) null else eta, idle, whereShort, whereSpoken, concern, f.position, route)
+        return MemberStatus(f.id, f.name, status, if (here) null else eta, idle, whereShort, whereSpoken, concern, f.position, route,
+            max(0.0, silent), f.battery)
     }
 
     /** A stop next to a restaurant or hut is probably a break, not a problem. */
@@ -217,44 +235,72 @@ class Regroup(
     }
 
     private fun newsFor(m: MemberStatus, before: RegroupStatus?): String? = when (m.status) {
-        RegroupStatus.HERE -> if (before != null) "${m.name} is here." else null
+        RegroupStatus.HERE -> if (before != null) speech.t("${m.name} is here.", "${m.name} a ajuns.") else null
         RegroupStatus.COMING -> when (before) {
-            RegroupStatus.STOPPED, RegroupStatus.NO_SIGNAL -> "${m.name} is moving again, ${minutes(m.eta)} away."
+            RegroupStatus.STOPPED, RegroupStatus.LAST_SEEN, RegroupStatus.PAUSED ->
+                speech.t("${m.name} is moving again, ${min(m.eta)} away.", "${m.name} merge din nou, mai are ${min(m.eta)}.")
             else -> null
         }
-        RegroupStatus.OFF_COURSE -> "${m.name} took a different way and is now ${minutes(m.eta)} away."
-        RegroupStatus.STOPPED -> if (m.concern) "${m.name} hasn't moved for ${minutes(m.idleFor)}${on(m)}." else null
-        RegroupStatus.NO_SIGNAL -> if (m.concern) "No signal from ${m.name} for ${minutes(m.idleFor)}. Last seen${on(m)}." else null
-        RegroupStatus.CANT_REACH -> "${m.name} can't get here with the open lifts and slopes${on(m)}."
+        RegroupStatus.OFF_COURSE -> speech.t("${m.name} took a different way and is now ${min(m.eta)} away.",
+            "${m.name} a luat-o pe alt drum și mai are ${min(m.eta)}.")
+        RegroupStatus.STOPPED -> if (m.concern) speech.t("${m.name} hasn't moved for ${min(m.idleFor)}${on(m)}.",
+            "${m.name} nu s-a mai mișcat de ${min(m.idleFor)}${on(m)}.") else null
+        RegroupStatus.LAST_SEEN -> if (m.concern) lastSeen(m) else null
+        RegroupStatus.PAUSED -> paused(m)
+        RegroupStatus.CANT_REACH -> speech.t("${m.name} can't get here with the open lifts and slopes${on(m)}.",
+            "${m.name} nu poate ajunge aici cu instalațiile și pârtiile deschise${on(m)}.")
     }
 
     private fun speak(members: List<MemberStatus>, allTogether: Double?, minimum: Boolean, everyoneHere: Boolean): String {
-        if (members.isEmpty()) return "Nobody is sharing their location with you."
-        if (everyoneHere) return "Everyone's here."
+        if (members.isEmpty()) return speech.t("Nobody is sharing their location with you.", "Niciun prieten nu își partajează locația cu tine.")
+        if (everyoneHere) return speech.t("Everyone's here.", "Toată lumea e aici.")
         val parts = mutableListOf<String>()
         val here = members.filter { it.status == RegroupStatus.HERE }.map { it.name }
-        if (here.isNotEmpty()) parts += "${names(here)} ${if (here.size == 1) "is" else "are"} here."
+        if (here.isNotEmpty()) parts += speech.t("${speech.names(here)} ${if (here.size == 1) "is" else "are"} here.",
+            "${speech.names(here)} ${if (here.size == 1) "e" else "sunt"} aici.")
         // Group those coming normally by rounded minutes: "Ana and Mihai are about 2 minutes away."
         members.filter { it.status == RegroupStatus.COMING }
-            .groupBy { minutes(it.eta) }
-            .forEach { (mins, ms) -> parts += "${names(ms.map { it.name })} ${if (ms.size == 1) "is" else "are"} about $mins away." }
+            .groupBy { min(it.eta) }
+            .forEach { (mins, ms) ->
+                val who = speech.names(ms.map { it.name })
+                parts += speech.t("$who ${if (ms.size == 1) "is" else "are"} about $mins away.",
+                    "$who ${if (ms.size == 1) "mai are" else "mai au"} aproximativ $mins.")
+            }
         for (m in members) {
             when (m.status) {
-                RegroupStatus.OFF_COURSE -> parts += "${m.name} took a different way, ${minutes(m.eta)} away."
-                RegroupStatus.STOPPED -> parts += "${m.name} stopped ${minutes(m.idleFor)} ago${on(m)}."
-                RegroupStatus.NO_SIGNAL -> parts += "No signal from ${m.name} for ${minutes(m.idleFor)}${lastSeen(m)}."
-                RegroupStatus.CANT_REACH -> parts += "${m.name} can't get here${on(m)}."
+                RegroupStatus.OFF_COURSE -> parts += speech.t("${m.name} took a different way, ${min(m.eta)} away.",
+                    "${m.name} a luat-o pe alt drum, mai are ${min(m.eta)}.")
+                RegroupStatus.STOPPED -> parts += speech.t("${m.name} stopped ${min(m.idleFor)} ago${on(m)}.",
+                    "${m.name} s-a oprit acum ${min(m.idleFor)}${on(m)}.")
+                RegroupStatus.LAST_SEEN -> parts += lastSeen(m)
+                RegroupStatus.PAUSED -> parts += paused(m)
+                RegroupStatus.CANT_REACH -> parts += speech.t("${m.name} can't get here${on(m)}.", "${m.name} nu poate ajunge aici${on(m)}.")
                 else -> {}
             }
         }
         if (allTogether != null && allTogether > 0) {
-            parts += "You'll all be together in ${if (minimum) "at least" else "about"} ${minutes(allTogether)}."
+            parts += speech.t("You'll all be together in ${if (minimum) "at least" else "about"} ${min(allTogether)}.",
+                "Veți fi toți împreună în ${if (minimum) "cel puțin" else "aproximativ"} ${min(allTogether)}.")
         }
         return parts.joinToString(" ")
     }
 
-    private fun on(m: MemberStatus) = m.whereSpoken?.let { " on $it" } ?: ""
-    private fun lastSeen(m: MemberStatus) = m.whereSpoken?.let { ", last seen on $it" } ?: ""
+    /** "Dan was last seen 11 minutes ago on red 53, Lupului. Battery was at 6%." */
+    private fun lastSeen(m: MemberStatus): String {
+        val where = m.whereSpoken
+        val battery = m.battery?.takeIf { it <= 15 }?.let { speech.t(" Battery was at $it%.", " Bateria era la $it%.") } ?: ""
+        return speech.t(
+            "${m.name} was last seen ${min(m.idleFor)} ago${where?.let { " on $it" } ?: ""}.",
+            "Ultima locație de la ${m.name}: acum ${min(m.idleFor)}${where?.let { ", pe $it" } ?: ""}.",
+        ) + battery
+    }
+
+    private fun paused(m: MemberStatus) =
+        speech.t("${m.name} paused location sharing.", "${m.name} a pus pe pauză partajarea locației.")
+
+    private fun min(seconds: Double?) = speech.minutes(seconds)
+
+    private fun on(m: MemberStatus) = m.whereSpoken?.let { speech.t(" on $it", " pe $it") } ?: ""
 
     companion object {
         fun minutes(seconds: Double?): String {

@@ -291,6 +291,10 @@ data class Friend(
     val updatedAt: Double,
     val activity: ActivityKind,
     val currentWay: String?,
+    /** Battery % at [updatedAt], if they share it. */
+    val battery: Int? = null,
+    /** They turned sharing off on purpose (Life360's "location paused"), as opposed to losing signal. */
+    val sharingPaused: Boolean = false,
 ) {
     fun isStale(now: Double = Time.now()) = now - updatedAt > 180
     fun participant() = app.pistio.core.routing.Participant(id, name, position, ability.profile, updatedAt)

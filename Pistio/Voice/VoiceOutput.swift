@@ -7,6 +7,8 @@ final class VoiceOutput: NSObject {
     private let synthesizer = AVSpeechSynthesizer()
     private var completions: [ObjectIdentifier: () -> Void] = [:]
     private var speaking = 0
+    /// "en", "ro"…: set by the navigator from the language setting.
+    var languageTag: () -> String = { "en" }
 
     override init() {
         super.init()
@@ -19,7 +21,10 @@ final class VoiceOutput: NSObject {
                                  options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
         try? session.setActive(true)
         let u = AVSpeechUtterance(string: text)
-        u.voice = AVSpeechSynthesisVoice(language: "en-GB") ?? AVSpeechSynthesisVoice(language: "en-US")
+        // Romanian phrases need a Romanian voice (iOS ships one); English prefers the British voice.
+        u.voice = languageTag().hasPrefix("ro")
+            ? AVSpeechSynthesisVoice(language: "ro-RO")
+            : AVSpeechSynthesisVoice(language: "en-GB") ?? AVSpeechSynthesisVoice(language: "en-US")
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.02
         if let then { completions[ObjectIdentifier(u)] = then }
         speaking += 1

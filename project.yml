@@ -74,6 +74,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: google-sign-in
             CFBundleURLSchemes: [$(PISTIO_GOOGLE_REVERSED_CLIENT_ID)]
+          - CFBundleURLName: invite
+            CFBundleURLSchemes: [pistio]
         NSLocationWhenInUseUsageDescription: >-
           Pistio shows where you are on the mountain and records your ski day.
         NSLocationAlwaysAndWhenInUseUsageDescription: >-

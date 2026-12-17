@@ -18,6 +18,8 @@ import app.pistio.core.routing.Route
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
+import app.pistio.core.i18n.Speech
+import app.pistio.core.voice.VoiceCommand
 import app.pistio.core.voice.VoiceCommands
 import app.pistio.core.voice.VoiceIntent
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +50,8 @@ class Navigator(
     val voiceInput: VoiceInput,
     private val mapState: StateFlow<Pair<ResortMap, Router>?>,
     private val conditions: () -> RoutingConditions,
+    /** Language and nicknames, read fresh each time so a settings change applies at once. */
+    private val speech: () -> Speech,
 ) {
     private val _active = MutableStateFlow<ActiveRoute?>(null)
     val active: StateFlow<ActiveRoute?> = _active.asStateFlow()
@@ -77,12 +81,12 @@ class Navigator(
     }
 
     /** A lift is joined at its bottom station, a slope at its start. */
-    fun navigateTo(way: MapWay): Boolean = navigateTo(way.geometry.first(), way.displayName)
+    fun navigateTo(way: MapWay): Boolean = speech().let { s -> navigateTo(way.geometry.first(), s.nickname(way) ?: s.shortName(way)) }
 
     fun follow(route: Route?, title: String, announce: Boolean = true) {
         if (route == null) { stop(); return }
         progress = RouteProgress(route)
-        guide = mapState.value?.first?.let { VoiceGuide.create(route, it, title) }
+        guide = mapState.value?.first?.let { VoiceGuide.create(route, it, title, speech()) }
         _active.value = ActiveRoute(route, title, next = guide?.next, distanceToNext = guide?.distanceToNext)
         tracker.setNavigating(true)
         headset?.active = true
@@ -109,6 +113,9 @@ class Navigator(
 
     /** Set by the regroup controller: answers "where is everyone?". */
     var groupStatus: (() -> String)? = null
+
+    /** Saves a nickname taught by voice ("call this lift N1") and returns the reply. */
+    var onTeach: ((VoiceCommand) -> String)? = null
 
     /** Something worth saying that isn't turn guidance (group news). [important] speaks even when muted. */
     fun announce(text: String, important: Boolean = false) {
@@ -141,7 +148,7 @@ class Navigator(
                 val router = mapState.value?.second
                 val r = router?.route(point.coordinate, current.route.destinationNode, settings.current.ability.profile, conditions())
                 if (r != null) {
-                    guidance(VoiceGuide.reroute)
+                    guidance(VoiceGuide.rerouteIn(speech()))
                     follow(r, current.title, announce = false)
                 } else {
                     _active.value = current.copy(state = RouteProgress.State.OFF_ROUTE)
@@ -159,7 +166,7 @@ class Navigator(
     /** Says "Yes?" then listens (headset button, mic button with the screen off). */
     fun promptAndListen() = main.post {
         if (voiceInput.listening.value) return@post
-        speaker.speak("Yes?") { main.post { listen() } }
+        speaker.speak(speech().t("Yes?", "Da?")) { main.post { listen() } }
     }
 
     fun listen() {
@@ -169,26 +176,30 @@ class Navigator(
     /** Handles recognised text, from the phone or the watch. Returns the reply. */
     fun handleVoice(text: String): String {
         val map = mapState.value?.first
-        val cmd = VoiceCommands.parse(text, map)
+        val s = speech()
+        val cmd = VoiceCommands.parse(text, map, s)
         onVoiceParsed?.invoke(cmd)
+        val notFollowing = s.t("You're not following a route.", "Nu urmați niciun traseu.")
         val reply: String = when (cmd.intent) {
             VoiceIntent.NAVIGATE -> {
                 val dest = cmd.destination
                 when {
                     dest == null -> cmd.reply
-                    tracker.state.value.lastPoint == null -> "I don't know where you are yet. Wait for GPS."
+                    tracker.state.value.lastPoint == null -> s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
                     navigateTo(dest, cmd.destinationName ?: "your destination", announce = false) ->
                         guide?.start()?.text ?: cmd.reply
-                    else -> "There's no open way to ${cmd.destinationName} at your level right now."
+                    else -> s.t("There's no open way to ${cmd.destinationName} at your level right now.",
+                        "Acum nu există un drum deschis spre ${cmd.destinationName} pe nivelul dumneavoastră.")
                 }
             }
             VoiceIntent.STOP_NAVIGATION -> { if (_active.value != null) stop(); cmd.reply }
             VoiceIntent.START_RECORDING -> { if (!tracker.state.value.isRecording) tracker.startRecording(); cmd.reply }
-            VoiceIntent.STOP_RECORDING -> if (tracker.state.value.isRecording) { tracker.stopRecording(); cmd.reply } else "You're not recording."
-            VoiceIntent.REPEAT -> guide?.repeat()?.text ?: "You're not following a route."
-            VoiceIntent.ETA -> guide?.eta()?.text ?: "You're not following a route."
-            VoiceIntent.WHERE_AM_I -> whereAmI(map)
-            VoiceIntent.GROUP_STATUS -> groupStatus?.invoke() ?: "Nobody is sharing their location with you."
+            VoiceIntent.STOP_RECORDING -> if (tracker.state.value.isRecording) { tracker.stopRecording(); cmd.reply } else s.t("You're not recording.", "Nu înregistrați.")
+            VoiceIntent.REPEAT -> guide?.repeat()?.text ?: notFollowing
+            VoiceIntent.ETA -> guide?.eta()?.text ?: notFollowing
+            VoiceIntent.WHERE_AM_I -> whereAmI(map, s)
+            VoiceIntent.GROUP_STATUS -> groupStatus?.invoke() ?: s.t("Nobody is sharing their location with you.", "Niciun prieten nu își partajează locația cu tine.")
+            VoiceIntent.TEACH_ALIAS -> onTeach?.invoke(cmd) ?: VoiceCommands.taught(cmd.aliasPhrase.orEmpty(), null, cmd.aliasScope, s)
             VoiceIntent.MUTE -> { settings.update { it.copy(voiceGuidance = false) }; cmd.reply }
             VoiceIntent.UNMUTE -> { settings.update { it.copy(voiceGuidance = true) }; cmd.reply }
             VoiceIntent.UNKNOWN -> cmd.reply
@@ -197,10 +208,17 @@ class Navigator(
         return reply
     }
 
-    private fun whereAmI(map: ResortMap?): String {
-        val p = tracker.state.value.lastPoint ?: return "I don't have a GPS position yet."
-        map ?: return "Choose a ski area first."
-        val way = map.nearestWay(p.coordinate, 60.0) ?: return "You're not on a mapped slope or lift."
-        return "You're on ${way.displayName}."
+    private fun whereAmI(map: ResortMap?, s: Speech): String {
+        val p = tracker.state.value.lastPoint ?: return s.t("I don't have a GPS position yet.", "Încă nu am o poziție GPS.")
+        map ?: return s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil.")
+        val way = map.nearestWay(p.coordinate, 60.0) ?: return s.t("You're not on a mapped slope or lift.", "Nu sunteți pe o pârtie sau instalație din hartă.")
+        return s.t("You're on ${s.name(way)}.", "Sunteți pe ${s.name(way)}.")
+    }
+
+    /** The lift or slope "this" refers to when teaching a nickname: the one I'm on, else the next one on my route. */
+    fun currentWay(): MapWay? {
+        val map = mapState.value?.first ?: return null
+        val p = tracker.state.value.lastPoint?.coordinate ?: return null
+        return map.nearestWay(p, 40.0)
     }
 }

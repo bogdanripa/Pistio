@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
@@ -103,6 +104,7 @@ fun PistioRoot(vm: AppViewModel) {
                 listOf(
                     Triple(Tab.TODAY, "Today", Icons.Filled.Map),
                     Triple(Tab.MEET_UP, "Meet Up", Icons.Filled.Groups),
+                    Triple(Tab.FRIENDS, vm.container.speech().t("Friends", "Prieteni"), Icons.Filled.PersonAdd),
                     Triple(Tab.LOGBOOK, "Logbook", Icons.Filled.Book),
                     Triple(Tab.CONTRIBUTE, "Contribute", Icons.Filled.PanTool),
                 ).forEach { (t, label, icon) ->
@@ -112,10 +114,12 @@ fun PistioRoot(vm: AppViewModel) {
             }
         },
     ) { padding ->
+        InviteWelcomeDialog(vm)
         Box(Modifier.padding(padding)) {
             when (tab) {
                 Tab.TODAY -> TodayScreen(vm)
                 Tab.MEET_UP -> MeetUpScreen(vm)
+                Tab.FRIENDS -> FriendsScreen(vm)
                 Tab.LOGBOOK -> LogbookScreen(vm)
                 Tab.CONTRIBUTE -> ContributeScreen(vm)
             }
@@ -172,7 +176,7 @@ fun TodayScreen(vm: AppViewModel) {
                 VoiceButton(vm, Modifier.align(Alignment.End))
                 route?.let { RouteBanner(vm, it, onOpen = { showRoute = true }, onClose = { vm.follow(null, "") }) }
                 group?.let { g ->
-                    GroupCard(g, onStop = { vm.regroup.stop() }, onMeetElsewhere = g.alternative?.let { alt ->
+                    GroupCard(g, vm.container.speech(), onStop = { vm.regroup.stop() }, onMeetElsewhere = g.alternative?.let { alt ->
                         {
                             vm.regroup.stop()
                             alt.routes["me"]?.let { vm.follow(it, alt.meetingName) }
@@ -369,6 +373,17 @@ private fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
                 Provenance.OPEN_STREET_MAP -> "OpenStreetMap"; Provenance.OFFICIAL -> "Resort"
                 Provenance.COMMUNITY -> "Pistio community (verified)"; Provenance.INFERRED -> "Inferred — not verified"
             }}", style = MaterialTheme.typography.bodySmall)
+            val sp = vm.container.speech()
+            val aliases by vm.social.aliases.collectAsStateWithLifecycle()
+            var naming by remember { mutableStateOf(false) }
+            val names = remember(aliases, way.id) { sp.aliases?.forWay(way.id).orEmpty() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (names.isEmpty()) sp.t("No nickname yet", "Încă fără poreclă")
+                    else sp.t("You call it ", "Îi spuneți ") + names.joinToString(", ") { "“${it.phrase}”" },
+                    Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { naming = true }) { Text(sp.t("Add a name", "Adaugă un nume")) }
+            }
+            if (naming) NicknameDialog(vm, sp, way) { naming = false }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { onShow(way) }) { Text("Show on map") }
                 Button(onClick = { vm.navigateTo(way); onShow(way) }, enabled = rec.lastPoint != null) { Text("Navigate here") }
@@ -422,6 +437,12 @@ private fun SettingsSheet(vm: AppViewModel) {
         Slider(s.liftsCloseHour.toFloat(), { v -> vm.settings.update { it.copy(liftsCloseHour = v.toInt()) } }, valueRange = 12f..22f, steps = 9)
         Text("Downloaded areas work offline. ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle("Voice")
+        Text("Language · Limba")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("system" to "Phone default", "en" to "English", "ro" to "Română").forEach { (tag, label) ->
+                FilterChip(s.language == tag, { vm.settings.update { it.copy(language = tag) } }, { Text(label) })
+            }
+        }
         ToggleRow("Spoken turn-by-turn guidance", s.voiceGuidance) { v -> vm.settings.update { it.copy(voiceGuidance = v) } }
         Text("Quiet until a junction or lift is close. Ask with the mic button, a headset button press or your watch: " +
             "\"let's go to slope 32\", \"what's next\", \"how long\", \"stop navigation\".", style = MaterialTheme.typography.bodySmall)

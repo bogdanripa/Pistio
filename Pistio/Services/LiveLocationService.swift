@@ -12,6 +12,10 @@ struct Friend: Identifiable, Hashable {
     var activity: ActivityKind
     /// Slope or lift they're on, if matched.
     var currentWay: String?
+    /// Battery % at `updatedAt`, if they share it.
+    var battery: Int? = nil
+    /// They paused sharing on purpose (Life360's "location paused"), as opposed to losing signal.
+    var sharingPaused = false
 
     func isStale(now: Date = Date()) -> Bool { now.timeIntervalSince(updatedAt) > 180 }
 

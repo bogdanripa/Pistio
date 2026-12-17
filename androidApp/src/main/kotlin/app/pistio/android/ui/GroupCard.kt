@@ -27,28 +27,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pistio.core.group.MemberStatus
-import app.pistio.core.group.Regroup
+import app.pistio.core.i18n.Speech
 import app.pistio.core.group.RegroupStatus
 import app.pistio.core.group.RegroupSummary
 
 /** "Waiting for the group": who's here, who's coming and when, and anyone who needs checking on. */
 @Composable
-fun GroupCard(summary: RegroupSummary, onStop: () -> Unit, onMeetElsewhere: (() -> Unit)?) {
+fun GroupCard(summary: RegroupSummary, speech: Speech, onStop: () -> Unit, onMeetElsewhere: (() -> Unit)?) {
+    val sp = speech
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Groups, null, tint = Brand.Blue)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text(headline(summary), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Waiting at ${summary.meetingName}", style = MaterialTheme.typography.bodySmall)
+                    Text(headline(summary, sp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(sp.t("Waiting at ", "Așteptăm la ") + summary.meetingName, style = MaterialTheme.typography.bodySmall)
                 }
-                IconButton(onClick = onStop) { Icon(Icons.Filled.Close, "Stop waiting") }
+                IconButton(onClick = onStop) { Icon(Icons.Filled.Close, sp.t("Stop waiting", "Nu mai aștepta")) }
             }
-            summary.members.sortedBy { order(it.status) }.forEach { MemberRow(it) }
+            summary.members.sortedBy { order(it.status) }.forEach { MemberRow(it, sp) }
             summary.alternative?.let { alt ->
                 if (onMeetElsewhere != null) {
                     OutlinedButton(onClick = onMeetElsewhere, modifier = Modifier.fillMaxWidth()) {
-                        Text("Meet at ${alt.meetingName} instead · everyone in ${Regroup.minutes(alt.latestArrival)}")
+                        Text(sp.t("Meet at ${alt.meetingName} instead · everyone in ${sp.minutes(alt.latestArrival)}",
+                            "Ne vedem la ${alt.meetingName} · toți în ${sp.minutes(alt.latestArrival)}"))
                     }
                 }
             }
@@ -57,30 +59,34 @@ fun GroupCard(summary: RegroupSummary, onStop: () -> Unit, onMeetElsewhere: (() 
 }
 
 @Composable
-private fun MemberRow(m: MemberStatus) {
+private fun MemberRow(m: MemberStatus, sp: Speech) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).background(color(m), CircleShape))
         Text(m.name, Modifier.padding(start = 10.dp).weight(0.35f), fontWeight = FontWeight.Medium)
-        Text(detail(m), Modifier.weight(0.65f), style = MaterialTheme.typography.bodyMedium,
+        Text(detail(m, sp), Modifier.weight(0.65f), style = MaterialTheme.typography.bodyMedium,
             color = if (m.concern) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface)
     }
 }
 
-private fun headline(s: RegroupSummary): String = when {
-    s.everyoneHere -> "Everyone's here"
-    s.allTogetherIn != null -> "All together in ${if (s.togetherIsMinimum) "≥ " else "~"}${Regroup.minutes(s.allTogetherIn)}"
-    else -> "${s.members.count { it.status == RegroupStatus.HERE }} of ${s.members.size} here"
+private fun headline(s: RegroupSummary, sp: Speech): String = when {
+    s.everyoneHere -> sp.t("Everyone's here", "Toată lumea e aici")
+    s.allTogetherIn != null -> sp.t("All together in ", "Toți împreună în ") + (if (s.togetherIsMinimum) "≥ " else "~") + sp.minutes(s.allTogetherIn)
+    else -> sp.t("${s.members.count { it.status == RegroupStatus.HERE }} of ${s.members.size} here",
+        "${s.members.count { it.status == RegroupStatus.HERE }} din ${s.members.size} au ajuns")
 }
 
-private fun detail(m: MemberStatus): String {
+/** One line per friend, Life360-style: status, place, and how fresh the position is. */
+private fun detail(m: MemberStatus, sp: Speech): String {
     val where = m.whereShort?.let { " · $it" } ?: ""
+    val battery = m.battery?.takeIf { it <= 20 }?.let { " · 🔋$it%" } ?: ""
     return when (m.status) {
-        RegroupStatus.HERE -> "Here"
-        RegroupStatus.COMING -> "${Regroup.minutes(m.eta)} away$where"
-        RegroupStatus.OFF_COURSE -> "Took another way · ${Regroup.minutes(m.eta)}$where"
-        RegroupStatus.STOPPED -> "Stopped ${Regroup.minutes(m.idleFor)}$where"
-        RegroupStatus.NO_SIGNAL -> "No signal ${Regroup.minutes(m.idleFor)}$where"
-        RegroupStatus.CANT_REACH -> "Can't get here$where"
+        RegroupStatus.HERE -> sp.t("Here", "A ajuns")
+        RegroupStatus.COMING -> sp.t("${sp.minutes(m.eta)} away", "mai are ${sp.minutes(m.eta)}") + where
+        RegroupStatus.OFF_COURSE -> sp.t("Took another way · ", "Alt drum · ") + sp.minutes(m.eta) + where
+        RegroupStatus.STOPPED -> sp.t("Stopped ", "Oprit de ") + sp.minutes(m.idleFor) + where
+        RegroupStatus.LAST_SEEN -> sp.t("Last seen ${sp.minutes(m.idleFor)} ago", "Ultima dată acum ${sp.minutes(m.idleFor)}") + where + battery
+        RegroupStatus.PAUSED -> sp.t("Location paused", "Locație pe pauză")
+        RegroupStatus.CANT_REACH -> sp.t("Can't get here", "Nu poate ajunge") + where
     }
 }
 
@@ -88,15 +94,16 @@ private fun color(m: MemberStatus): Color = when {
     m.concern -> Color(0xFFC62828)
     m.status == RegroupStatus.HERE -> Color(0xFF2E7D32)
     m.status == RegroupStatus.COMING -> Brand.Teal
-    m.status == RegroupStatus.NO_SIGNAL -> Color.Gray
+    m.status == RegroupStatus.LAST_SEEN || m.status == RegroupStatus.PAUSED -> Color.Gray
     else -> Color(0xFFEF6C00)
 }
 
 private fun order(s: RegroupStatus) = when (s) {
-    RegroupStatus.CANT_REACH, RegroupStatus.STOPPED, RegroupStatus.NO_SIGNAL -> 0
+    RegroupStatus.CANT_REACH, RegroupStatus.STOPPED, RegroupStatus.LAST_SEEN -> 0
     RegroupStatus.OFF_COURSE -> 1
     RegroupStatus.COMING -> 2
-    RegroupStatus.HERE -> 3
+    RegroupStatus.PAUSED -> 3
+    RegroupStatus.HERE -> 4
 }
 
 /** Offered when friends are sharing and you're not already guiding or waiting. */

@@ -48,6 +48,11 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle("Spoken guidance", isOn: $settings.voiceGuidance)
+                    Picker("Language · Limba", selection: $settings.language) {
+                        Text("Phone default").tag("system")
+                        Text("English").tag("en")
+                        Text("Română").tag("ro")
+                    }
                 } header: {
                     Text("Voice")
                 } footer: {

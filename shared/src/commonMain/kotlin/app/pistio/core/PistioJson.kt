@@ -61,6 +61,18 @@ object PistioJson {
     @Throws(Exception::class)
     fun decodeWatchState(s: String): WatchState = json.decodeFromString(WatchState.serializer(), s)
 
+    fun encodeAliases(list: List<app.pistio.core.social.Alias>): String =
+        json.encodeToString(ListSerializer(app.pistio.core.social.Alias.serializer()), list)
+    @Throws(Exception::class)
+    fun decodeAliases(s: String): List<app.pistio.core.social.Alias> =
+        json.decodeFromString(ListSerializer(app.pistio.core.social.Alias.serializer()), s)
+
+    fun encodeSocial(graph: app.pistio.core.social.SocialGraph): String =
+        json.encodeToString(app.pistio.core.social.SocialGraph.serializer(), graph)
+    @Throws(Exception::class)
+    fun decodeSocial(s: String): app.pistio.core.social.SocialGraph =
+        json.decodeFromString(app.pistio.core.social.SocialGraph.serializer(), s)
+
     fun encodeStrings(list: List<String>): String = json.encodeToString(ListSerializer(String.serializer()), list)
 }
 

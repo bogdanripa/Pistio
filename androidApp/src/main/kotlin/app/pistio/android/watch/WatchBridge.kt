@@ -38,6 +38,7 @@ class WatchBridge(
     account: StateFlow<Account?>,
     resortName: StateFlow<String?>,
     group: StateFlow<RegroupSummary?>,
+    private val speech: () -> app.pistio.core.i18n.Speech,
 ) {
     private val data = Wearable.getDataClient(context)
     private var lastPush = 0L
@@ -77,7 +78,7 @@ class WatchBridge(
         groupHere = g.members.count { it.status == RegroupStatus.HERE },
         groupTotal = g.members.size,
         groupTogetherIn = g.allTogetherIn?.let { (it / 30).roundToInt() * 30.0 },
-        groupConcern = WatchGroup.concern(g),
+        groupConcern = WatchGroup.concern(g, speech().lang),
     )
 
     private suspend fun push(s: WatchState) {

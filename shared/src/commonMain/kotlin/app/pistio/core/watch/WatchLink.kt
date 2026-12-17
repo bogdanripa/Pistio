@@ -53,13 +53,16 @@ object WatchPaths {
 
 /** Compact group status for watches, from a regroup summary. */
 object WatchGroup {
-    fun concern(summary: app.pistio.core.group.RegroupSummary): String? {
+    fun concern(summary: app.pistio.core.group.RegroupSummary): String? = concern(summary, app.pistio.core.i18n.Lang.EN)
+
+    fun concern(summary: app.pistio.core.group.RegroupSummary, lang: app.pistio.core.i18n.Lang): String? {
         val m = summary.members.filter { it.concern }.maxByOrNull { it.idleFor } ?: return null
         val mins = kotlin.math.max(1, (m.idleFor / 60).toInt())
+        val ro = lang == app.pistio.core.i18n.Lang.RO
         return when (m.status) {
-            app.pistio.core.group.RegroupStatus.STOPPED -> "${m.name}: stopped $mins min"
-            app.pistio.core.group.RegroupStatus.NO_SIGNAL -> "${m.name}: no signal $mins min"
-            app.pistio.core.group.RegroupStatus.CANT_REACH -> "${m.name}: can't get here"
+            app.pistio.core.group.RegroupStatus.STOPPED -> if (ro) "${m.name}: oprit de $mins min" else "${m.name}: stopped $mins min"
+            app.pistio.core.group.RegroupStatus.LAST_SEEN -> if (ro) "${m.name}: ultima dată acum $mins min" else "${m.name}: last seen $mins min ago"
+            app.pistio.core.group.RegroupStatus.CANT_REACH -> if (ro) "${m.name}: nu poate ajunge" else "${m.name}: can't get here"
             else -> null
         }
     }

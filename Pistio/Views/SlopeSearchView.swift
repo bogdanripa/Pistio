@@ -77,6 +77,7 @@ struct SlopeDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let way: MapWay
     var onShow: (MapWay) -> Void
+    @State private var naming = false
 
     var body: some View {
         List {
@@ -85,6 +86,17 @@ struct SlopeDetailView: View {
                 LabeledContent("Status", value: way.status.name.capitalized)
                 LabeledContent("Source", value: sourceLabel)
                 if let ref = way.ref { LabeledContent("Number", value: ref) }
+            }
+            Section {
+                let sp = model.speech
+                let names = sp.aliases?.forWay(wayId: way.id) ?? []
+                if !names.isEmpty {
+                    LabeledContent(sp.t(en: "You call it", ro: "Îi spuneți"), value: names.map { "“\($0.phrase)”" }.joined(separator: ", "))
+                }
+                Button(sp.t(en: "Add a name", ro: "Adaugă un nume")) { naming = true }
+            } footer: {
+                Text(model.speech.t(en: "Then say “take me to N1” and guidance says “Take N1, the Fortini chairlift”.",
+                                    ro: "Apoi spuneți „du-mă la N1” și ghidarea spune „Luați N1, telescaunul Fortini”."))
             }
             Section {
                 Button("Show on map") { onShow(way) }
@@ -99,6 +111,7 @@ struct SlopeDetailView: View {
             }
         }
         .navigationTitle(way.displayName)
+        .sheet(isPresented: $naming) { NicknameSheet(way: way) }
     }
 
     private var sourceLabel: String {

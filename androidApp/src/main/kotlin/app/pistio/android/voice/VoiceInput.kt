@@ -23,6 +23,9 @@ import java.util.Locale
  * when one is connected. Call from the main thread.
  */
 class VoiceInput(private val context: Context) {
+    /** Language to recognise ("ro", "en-GB"); the phone's by default. */
+    var languageTag: () -> String = { Locale.getDefault().toLanguageTag() }
+
     private var recognizer: SpeechRecognizer? = null
     private val audio = context.getSystemService(AudioManager::class.java)
     private val _listening = MutableStateFlow(false)
@@ -74,7 +77,7 @@ class VoiceInput(private val context: Context) {
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag())
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)

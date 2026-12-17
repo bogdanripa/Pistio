@@ -10,6 +10,12 @@ import app.pistio.android.data.LocationTracker
 import app.pistio.android.data.LogbookRepository
 import app.pistio.android.data.ResortRepository
 import app.pistio.android.data.Settings
+import app.pistio.android.data.SocialRepository
+import app.pistio.core.i18n.Speech
+import app.pistio.core.map.MapWay
+import app.pistio.core.social.AliasScope
+import app.pistio.core.voice.VoiceCommands
+import kotlinx.coroutines.launch
 import app.pistio.android.group.RegroupController
 import app.pistio.android.voice.HeadsetButton
 import app.pistio.android.voice.VoiceInput
@@ -76,13 +82,39 @@ class AppContainer(app: Application) {
         RoutingConditions(Time.now(), liftsCloseAt = settings.current.liftsCloseToday())
             .applying(contributions.forResort(mapState.value?.first?.id))
 
+    val social = SocialRepository(app.filesDir)
+
+    /** How Pistio talks to this skier: their language and their (and their groups') nicknames. */
+    fun speech(): Speech = PistioCore.speech(settings.current.languageTag(), social.aliases.value, userId, social.activeGroupIds())
+
     val voiceOutput = VoiceOutput(app)
-    val navigator = Navigator(tracker, settings, voiceOutput, VoiceInput(app), mapState, ::conditions)
-    val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator)
+    private val voiceInput = VoiceInput(app)
+    val navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
+    val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator, ::speech)
     val watch = WatchBridge(app, scope, navigator, tracker.state, account.account,
-        mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary)
+        mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary, ::speech)
+
+    /** Saves a nickname for [way] (or the lift/slope I'm on) and says what was understood. */
+    fun teach(phrase: String, way: MapWay?, scope: AliasScope, groupId: String?): String {
+        val s = speech()
+        val target = way ?: navigator.currentWay()
+        val map = mapState.value?.first
+        if (target != null && map != null) {
+            social.addAlias(map.id, target.id, phrase, scope, groupId, userId, settings.current.displayName)
+        }
+        return VoiceCommands.taught(phrase, target, scope, s)
+    }
 
     init {
+        voiceInput.languageTag = { settings.current.languageTag() }
+        voiceOutput.languageTag = settings.current.languageTag()
+        scope.launch { settings.state.collect { voiceOutput.languageTag = it.languageTag() } }
+        navigator.onTeach = { cmd ->
+            // A group nickname goes to the group I'm skiing with (the most recent active one).
+            val group = social.graph.value.activeGroups(Time.now()).maxByOrNull { it.createdAt }
+            val scope = if (cmd.aliasScope == AliasScope.GROUP && group == null) AliasScope.PERSONAL else cmd.aliasScope
+            teach(cmd.aliasPhrase.orEmpty(), cmd.way, scope, group?.id)
+        }
         tracker.onDayFinished = { day -> logbook.add(listOf(day)) }
         navigator.attachHeadset(HeadsetButton(app) { navigator.promptAndListen() })
         // Voice usage per month: how many requests the on-device parser handled, and how many

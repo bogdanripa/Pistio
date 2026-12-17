@@ -77,24 +77,68 @@ tier; safety features are never paywalled) is in [docs/voice-costs.md](docs/voic
 
 Whoever reaches the bottom first taps **Wait for the group here**, says "where is everyone?", asks Siri
 ("Where's my group in Pistio"), or uses the watch. Pistio then shows each friend as here, *n* minutes away,
-took another way, stopped, or no signal, plus **"All together in ~4 min"**. The map shows everyone's way
+took another way, stopped, last seen *n* minutes ago, or location paused, plus **"All together in ~4 min"**. The map shows everyone's way
 down. It speaks only when something changes:
 
 > "Mihai took a different way and is now 9 minutes away."
 > "Ioana hasn't moved for 6 minutes on black 7."
-> "No signal from Dan for 11 minutes. Last seen on red 53, Lupului."
+> "Dan was last seen 11 minutes ago on red 53, Lupului. Battery was at 6%."
 > "Everyone's here."
 
 - **Wrong turn:** the friend leaves the way they should take to you (same GPS-jitter filter as
   navigation). Their ETA is then recomputed via whatever is open, lifts included.
 - **Stop:** no movement beyond 35 m. Shown after 2 minutes, announced after 5. Not raised next to a
   restaurant or hut, and not while on a lift.
-- **No signal:** no update for 3 minutes. Announced after 10, because gaps are common on a mountain.
+- **Last seen:** no update for 3 minutes. Announced after 10, because gaps are common on a mountain.
+  Low battery at the last update is mentioned.
+- **Location paused:** the friend turned sharing off on purpose (Life360's distinction). It is shown, never raised as a worry.
 
 If someone went down the wrong side, Pistio may suggest a meeting point that brings everyone together
 sooner. It ends by itself two minutes after everyone is together. Until the live-location backend exists,
 friends are simulated (`DemoGroup`): one arrives quickly, one takes a few minutes, one stops halfway for
 six minutes.
+
+## Friends and invites
+
+Inviting works like Life360's circles, with less friction ([docs/life360-notes.md](docs/life360-notes.md)):
+
+1. Tap **Invite a friend** (Friends tab), or **Invite** on a trip group. A link goes out through
+   WhatsApp, SMS or any other app: "Ana invited you to ski together on Pistio… https://pistio.app/i/…".
+2. Whoever opens it is **your friend straight away**, with no request to accept, and joins the group. They
+   see "You and Ana are now friends" and are asked once whether to share their location. A link opened
+   before signing in is kept until sign-in.
+3. **Trip groups** can be "just for today" and end at midnight. Links expire after 7 days, or with the group.
+
+The Friends list shows each person's place, "updated 2 min ago", battery, "last seen", or "location paused".
+
+## Your names for lifts and slopes
+
+Every group has its own words. In Samnaun one person says "the chair with the yellow bubble" and another
+says "N1". Pistio keeps **nicknames**, either just for you or shared with a trip group (yours win over
+the group's):
+
+- Voice requests understand them: "take me to N1", "N1", "take the chair with the yellow bubble".
+- Guidance and regroup use them: "Take **N1, the Fortini chairlift**, on your left", "Ioana stopped on N1…".
+- Teach a name by voice: "call this lift N1" (the one you're on), "N1 is the Fortini chair for the group",
+  "numește telescaunul ăsta N1", "N1 înseamnă telescaunul Fortini pentru grup". You can also add one from
+  a slope's detail screen or the Friends tab.
+
+Matching ignores case, Romanian diacritics, articles, and "N 1" vs "N1".
+
+## Languages
+
+Everything Pistio **says** is in English or Romanian: turn-by-turn guidance, regroup, and replies to voice
+requests. It follows the phone's language, or the choice in Settings → Voice → Language. Romanian uses
+the formal imperative, as car navigation does:
+
+> "În 200 de metri, luați telescaunul Fortini, pe stânga. Are 6 locuri și cupolă."
+> "Sus, țineți stânga spre pârtia roșie 53, Lupului."
+> "Ultima locație de la Dan: acum 11 minute, pe pârtia roșie 53, Lupului."
+
+Text-to-speech uses a Romanian voice (`ro-RO`), and recognition listens in the chosen language. Commands are
+understood in both languages either way. The new screens (Friends, invites, nicknames, group card) are
+bilingual too; the older screens are still English only. Moving them to Android string resources and an iOS
+String Catalog is the next step.
 
 ## Watches
 
@@ -165,7 +209,8 @@ rate-limited the build machine. Either works; reorder if you prefer.
 | Automatic meeting-point recommendation with alternatives | ✅ (brief lists it as next iteration; cheap to include) |
 | One-tap reports, “what is this called?” prompts, corrections, verification queue | ✅ locally; ⚠️ needs sync backend to be shared |
 | Google sign-in (only method) | ✅ both apps — needs your OAuth clients; ⚠️ backend token verification still to build |
-| Voice guidance (Waze-style), voice requests, headset button, Siri | ✅ English guidance; requests in English + Romanian |
+| Voice guidance (Waze-style), voice requests, headset button, Siri | ✅ guidance, replies and regroup in English + Romanian; ⚠️ older screens' UI text still English |
+| Invites (friends straight away), trip groups, nicknames for lifts/slopes | ✅ on the device; ⚠️ the inviter's side, signed links and group-nickname sync need the backend |
 | Wear OS + Apple Watch companions | ✅ instruction, haptics, dictation, record/stop |
 | Regroup: everyone coming, wrong turns, long stops, lost signal, time until together | ✅ logic + UI on phones and watches; ⚠️ demo friends until the live-location backend exists |
 | Passive gap detection, queue inference, 3D, Garmin/Strava, standalone watch | ⏭ next iterations |
@@ -195,6 +240,9 @@ rate-limited the build machine. Either works; reorder if you prefer.
 ## Next backend pieces
 
 1. Accounts (verify Google ID tokens, see docs/google-sign-in.md), friends, groups; live location relay (opt-in, per group, with expiry).
+   Invites: sign the link payload (or use a short code), tell the inviter "X joined" (`SocialGraph.inviteeJoined`),
+   serve `assetlinks.json` / `apple-app-site-association` and a fallback page on the invite domain, and sync group nicknames.
+   Relay battery level and "sharing paused" with each fix.
    Regroup needs fixes every ~10–15 s while a group is together. Also push "the group is waiting at X" to those still coming.
    A new meeting point chosen by one person should reach everyone.
 2. Cloud assistant endpoint (later): Google-token auth, per-user metering and limits, spend cap and kill switch (docs/voice-costs.md).

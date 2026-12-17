@@ -29,6 +29,8 @@ final class Navigator {
 
     init(model: AppModel) {
         self.model = model
+        speaker.languageTag = { [unowned model] in model.settings.languageTag }
+        voiceInput.languageTag = { [unowned model] in model.settings.languageTag }
         setUpHeadsetButton()
     }
 
@@ -52,7 +54,8 @@ final class Navigator {
     @discardableResult
     func navigate(to way: MapWay) -> Bool {
         guard let start = way.geometry.first else { return false }
-        return navigate(to: start, name: way.displayName)
+        let sp = model.speech
+        return navigate(to: start, name: sp.nickname(way: way) ?? sp.shortName(way: way))
     }
 
     func follow(_ r: Route?, title: String, announce: Bool = true) {
@@ -61,7 +64,8 @@ final class Navigator {
         self.title = title
         state = .onRoute
         progress = RouteProgress(route: r)
-        guide = model.map.map { PistioCore.shared.voiceGuide(route: r, map: $0, destinationName: title) }
+        let sp = model.speech
+        guide = model.map.map { PistioCore.shared.voiceGuide(route: r, map: $0, destinationName: title, speech: sp) }
         refresh()
         setNowPlaying(true)
         if announce, let a = guide?.start() { guidance(a) }
@@ -90,7 +94,7 @@ final class Navigator {
             if let router = model.router,
                let r = router.route(from: point.coordinate, toNode: current.destinationNode,
                                     profile: model.settings.profile, conditions: model.conditions) {
-                guidance(VoiceGuide.companion.reroute)
+                guidance(VoiceGuide.companion.rerouteIn(speech: model.speech))
                 follow(r, title: title ?? "", announce: false)
             }
         default:
@@ -135,7 +139,7 @@ final class Navigator {
     /// Says "Yes?" and listens (headset button).
     func promptAndListen() {
         guard !voiceInput.listening else { return }
-        speaker.speak("Yes?") { [weak self] in self?.listen() }
+        speaker.speak(model.speech.t(en: "Yes?", ro: "Da?")) { [weak self] in self?.listen() }
     }
 
     func listen() {
@@ -147,19 +151,23 @@ final class Navigator {
     /// spoken unless [speak] is false (Siri reads it out itself).
     @discardableResult
     func handleVoice(_ text: String, speak: Bool = true) -> String {
-        let cmd = PistioCore.shared.parseVoice(text: text, map: model.map)
+        let sp = model.speech
+        let cmd = PistioCore.shared.parseVoice(text: text, map: model.map, speech: sp)
         recordUsage(cmd)
+        let notFollowing = sp.t(en: "You're not following a route.", ro: "Nu urmați niciun traseu.")
         let reply: String
         // Kotlin enums arrive as classes; the entry name is the stable thing to switch on.
         switch cmd.intent.name {
         case "NAVIGATE":
             if let dest = cmd.destination {
                 if model.recorder.lastPoint == nil {
-                    reply = "I don't know where you are yet. Wait for GPS."
+                    reply = sp.t(en: "I don't know where you are yet. Wait for GPS.", ro: "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
                 } else if navigate(to: dest, name: cmd.destinationName ?? "your destination", announce: false) {
                     reply = guide?.start().text ?? cmd.reply
                 } else {
-                    reply = "There's no open way to \(cmd.destinationName ?? "there") at your level right now."
+                    let dest = cmd.destinationName ?? sp.t(en: "there", ro: "acolo")
+                    reply = sp.t(en: "There's no open way to \(dest) at your level right now.",
+                                 ro: "Acum nu există un drum deschis spre \(dest) pe nivelul dumneavoastră.")
                 }
             } else {
                 reply = cmd.reply
@@ -171,13 +179,18 @@ final class Navigator {
             if !model.recorder.isRecording { model.recorder.startRecording() }
             reply = cmd.reply
         case "STOP_RECORDING":
-            if model.recorder.isRecording { model.recorder.stopRecording(); reply = cmd.reply } else { reply = "You're not recording." }
+            if model.recorder.isRecording { model.recorder.stopRecording(); reply = cmd.reply } else { reply = sp.t(en: "You're not recording.", ro: "Nu înregistrați.") }
         case "REPEAT":
-            reply = guide?.repeat().text ?? "You're not following a route."
+            reply = guide?.repeat().text ?? notFollowing
         case "ETA":
-            reply = guide?.eta().text ?? "You're not following a route."
+            reply = guide?.eta().text ?? notFollowing
         case "WHERE_AM_I":
-            reply = whereAmI()
+            reply = whereAmI(sp)
+        case "TEACH_ALIAS":
+            // A group nickname goes to the group I'm skiing with (the most recent active one).
+            let group = model.social.activeGroups.max { $0.createdAt < $1.createdAt }
+            let scope: AliasScope = (cmd.aliasScope == .group && group != nil) ? .group : .personal
+            reply = model.teach(phrase: cmd.aliasPhrase ?? "", way: cmd.way, scope: scope, groupId: group?.id)
         case "GROUP_STATUS":
             reply = model.regroup.status()
         case "MUTE":
@@ -205,11 +218,14 @@ final class Navigator {
         d.set(PistioJson.shared.encodeUsage(usage: new), forKey: "assistantUsage")
     }
 
-    private func whereAmI() -> String {
-        guard let p = model.recorder.lastPoint else { return "I don't have a GPS position yet." }
-        guard let map = model.map else { return "Choose a ski area first." }
-        guard let way = map.nearestWay(to: p.coordinate, maxDistance: 60) else { return "You're not on a mapped slope or lift." }
-        return "You're on \(way.displayName)."
+    private func whereAmI(_ sp: Speech) -> String {
+        guard let p = model.recorder.lastPoint else { return sp.t(en: "I don't have a GPS position yet.", ro: "Încă nu am o poziție GPS.") }
+        guard let map = model.map else { return sp.t(en: "Choose a ski area first.", ro: "Alegeți mai întâi un domeniu schiabil.") }
+        guard let way = map.nearestWay(to: p.coordinate, maxDistance: 60) else {
+            return sp.t(en: "You're not on a mapped slope or lift.", ro: "Nu sunteți pe o pârtie sau instalație din hartă.")
+        }
+        let name = sp.name(way: way)
+        return sp.t(en: "You're on \(name).", ro: "Sunteți pe \(name).")
     }
 
     // MARK: Headset button
