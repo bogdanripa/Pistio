@@ -203,6 +203,20 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     /** The area being opened, for "Loading Paganella…". */
     val loadingName = MutableStateFlow<String?>(null)
     val error = MutableStateFlow<String?>(null)
+    /** When the current load started: after ~20 s the chip says it's slow and offers to try again. */
+    val loadingSince = MutableStateFlow<Long?>(null)
+    /** The area that failed to open last, for "Try again". */
+    val failed = MutableStateFlow<ResortInfo?>(null)
+    private var pending: ResortInfo? = null
+    private var loadSeq = 0
+
+    /** "Try again" on a slow or failed area: starts over. */
+    fun retry() {
+        val info = failed.value ?: pending?.takeIf { loadingName.value != null } ?: return
+        app.pistio.android.Diag.log("area", "retry", mapOf("id" to info.id, "name" to info.name,
+            "waited" to loadingSince.value?.let { (System.currentTimeMillis() - it) / 1000 }))
+        select(info)
+    }
     /** Areas opened lately, ready to show again at once (panning back and forth). */
     private val recent = object : LinkedHashMap<String, ResortMap>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResortMap>?) = size > 4
@@ -225,6 +239,8 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
 
     fun select(info: ResortInfo, forceRefresh: Boolean = false, onLoaded: (ResortInfo) -> Unit = {}) = scope.launch {
         if (!forceRefresh) synchronized(recent) { recent[info.id] }?.let { map ->
+            app.pistio.android.Diag.log("area", "load", mapOf("id" to info.id, "source" to "memory", "ms" to 0))
+            failed.value = null
             _current.value = map
             _info.value = info
             onLoaded(info)
@@ -232,12 +248,23 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         }
         loading.value = true
         loadingName.value = info.name
+        val t0 = System.currentTimeMillis()
+        loadingSince.value = t0
+        pending = info
+        failed.value = null
+        val seq = ++loadSeq
         error.value = null
+        var source = "disk"
+        var downloadMs = 0L
         try {
             val map = withContext(Dispatchers.IO) {
                 val file = File(dir, "${info.id}.json")
                 if (forceRefresh || !file.exists()) {
-                    file.writeText(download(info))
+                    val t1 = System.currentTimeMillis()
+                    val (text, from) = download(info)
+                    source = from
+                    downloadMs = System.currentTimeMillis() - t1
+                    file.writeText(text)
                     if (_downloaded.value.none { it.id == info.id }) {
                         _downloaded.value = _downloaded.value + info
                         downloadedFile.writeText(PistioJson.encodeResorts(_downloaded.value))
@@ -247,21 +274,31 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             }
             if (map.ways.isEmpty()) throw IllegalStateException("no slopes or lifts found here")
             synchronized(recent) { recent[info.id] = map }
+            app.pistio.android.Diag.log("area", "load", mapOf("id" to info.id, "name" to info.name, "source" to source,
+                "downloadMs" to downloadMs, "ms" to System.currentTimeMillis() - t0, "ways" to map.ways.size))
             _current.value = map
             _info.value = info
             onLoaded(info)
         } catch (e: Exception) {
             error.value = "Couldn't load ${info.name}. ${describe(e)}"
+            failed.value = info
+            app.pistio.android.Diag.error("area", "load_failed", e, mapOf("id" to info.id, "name" to info.name, "source" to source,
+                "ms" to System.currentTimeMillis() - t0))
         } finally {
-            loading.value = false
-            loadingName.value = null
+            if (seq == loadSeq) {
+                loading.value = false
+                loadingName.value = null
+                loadingSince.value = null
+            }
         }
     }
 
     /** Pistio's server keeps a copy of each ski area's map; the public OpenStreetMap servers are the fallback. */
-    private fun download(info: ResortInfo): String {
+    private fun download(info: ResortInfo): Pair<String, String> {
         val query = OsmImporter.overpassQuery(info.box)
-        return fromPistio(info, query) ?: overpass(query, 180_000)
+        fromPistio(info, query)?.let { return it to "server" }
+        app.pistio.android.Diag.log("area", "server_miss", mapOf("id" to info.id), "warn")
+        return overpass(query, 180_000) to "overpass"
     }
 
     private fun fromPistio(info: ResortInfo, query: String): String? = runCatching {

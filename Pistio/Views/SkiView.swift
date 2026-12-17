@@ -162,11 +162,8 @@ struct SkiView: View {
                 }
                 .scrollClipDisabled()
             }
-            if let name = model.resorts.loadingName, model.map != nil || model.autoResort.browsing {
-                Label(model.speech.t(en: "Loading \(name)…", ro: "Se încarcă \(name)…"), systemImage: "arrow.down.circle")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(.regularMaterial, in: Capsule())
+            if model.resorts.loadingName != nil || model.resorts.failed != nil, model.map != nil || model.autoResort.browsing {
+                AreaLoadingChip()
             }
             NearbyBanner()
         }
@@ -590,8 +587,8 @@ struct ResortPickerPrompt: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            if model.resorts.isLoading {
-                ProgressView("Downloading slopes and lifts…")
+            if model.resorts.isLoading || model.resorts.failed != nil {
+                AreaLoadingChip()
             } else {
                 Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
                 Text(model.speech.t(en: "You're not at a ski area.", ro: "Nu ești într-o zonă de schi."))
@@ -637,5 +634,36 @@ struct AreaName: View {
             .background(Capsule().fill(Color.brandNavy))
             .overlay(Capsule().stroke(.white, lineWidth: 1.5))
             .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+    }
+}
+
+
+/// "Loading Sinaia…" right away; after 20 s "Still loading…" with Try again; on failure, why and Try again.
+struct AreaLoadingChip: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let sp = model.speech, r = model.resorts
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let slow = r.loadingSince.map { ctx.date.timeIntervalSince($0) > 20 } ?? false
+            HStack(spacing: 10) {
+                if let name = r.loadingName {
+                    ProgressView().controlSize(.small)
+                    Text(slow ? sp.t(en: "Still loading \(name)… first time can take a minute", ro: "Încă se încarcă \(name)… prima dată poate dura un minut")
+                              : sp.t(en: "Loading \(name)…", ro: "Se încarcă \(name)…"))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
+                } else if let f = r.failed {
+                    Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
+                    Text(sp.t(en: "Couldn't load \(f.name)", ro: "Nu s-a putut încărca \(f.name)"))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
+                }
+                if slow || r.failed != nil {
+                    Button(sp.t(en: "Try again", ro: "Reîncearcă")) { r.retry() }
+                        .font(.subheadline.weight(.bold)).buttonStyle(.borderedProminent).controlSize(.small)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(.regularMaterial, in: Capsule())
+        }
     }
 }

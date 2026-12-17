@@ -13,12 +13,25 @@ final class ResortStore {
     private(set) var isLoading = false
     /// The area being opened, for "Loading Passo del Tonale…".
     private(set) var loadingName: String?
+    /// When that started: after ~20 s the chip says it's slow and offers to try again.
+    private(set) var loadingSince: Date?
+    /// The area that failed to open last, for "Try again".
+    private(set) var failed: ResortInfo?
     /// Areas opened lately, ready to show again at once (panning back and forth).
     @ObservationIgnored private var recent: [String: ResortMap] = [:]
     @ObservationIgnored private var recentOrder: [String] = []
     private(set) var lastError: String?
 
     @ObservationIgnored var onChange: (() -> Void)?
+    @ObservationIgnored private var loadToken: UUID?
+
+    /// "Try again" on a slow or failed area: starts over (a stuck download is left to time out on its own).
+    func retry() {
+        guard let info = failed ?? (loadingName != nil ? pendingInfo : nil) else { return }
+        Diag.log("area", "retry", ["id": info.id, "name": info.name, "waited": loadingSince.map { Int(Date().timeIntervalSince($0)) }])
+        Task { await select(info) }
+    }
+    @ObservationIgnored private var pendingInfo: ResortInfo?
 
     /// Public Overpass instances, tried in order. Respect their usage policies; a production
     /// build should go through Pistio's own tile/data service instead.
@@ -57,8 +70,13 @@ final class ResortStore {
         var source = "disk", downloadMs = 0
         isLoading = true
         loadingName = info.name
+        loadingSince = Date()
+        pendingInfo = info
         lastError = nil
-        defer { isLoading = false; loadingName = nil }
+        failed = nil
+        let token = UUID()
+        loadToken = token
+        defer { if loadToken == token { isLoading = false; loadingName = nil; loadingSince = nil } }
         let file = dir.appendingPathComponent("\(info.id).json")
         do {
             if forceRefresh || !FileManager.default.fileExists(atPath: file.path) {
@@ -88,11 +106,13 @@ final class ResortStore {
         } catch {
             Diag.error("area", "load_failed", error, ["id": info.id, "name": info.name, "source": source, "ms": Int(Date().timeIntervalSince(t0) * 1000)])
             lastError = "Couldn't load \(info.name). \(Self.describe(error))"
+            failed = info
         }
     }
 
     private func show(_ map: ResortMap, _ info: ResortInfo) {
         current = map
+        failed = nil
         currentInfo = info
         UserDefaults.standard.set(info.id, forKey: "lastResort")
         onChange?()

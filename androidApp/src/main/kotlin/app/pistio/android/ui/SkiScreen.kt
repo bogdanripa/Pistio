@@ -276,15 +276,7 @@ fun SkiScreen(vm: AppViewModel) {
                     MapChip(sp.t("Wait for group", "Așteaptă grupul"), Icons.Filled.Groups) { vm.waitForGroup() }
                 }
             }
-            loadingName?.takeIf { map != null || browsing }?.let { name ->
-                Row(Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(50))
-                    .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(sp.t("Loading $name…", "Se încarcă $name…"), style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                }
-            }
+            if (map != null || browsing) AreaLoadingChip(vm, sp)
             NearbyBanner(vm)
         }
 
@@ -676,9 +668,9 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
             }
         }
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (loading) {
-                CircularProgressIndicator()
-                Text(sp.t("Getting the slopes and lifts…", "Se descarcă pârtiile și instalațiile…"))
+            val failedArea by vm.resorts.failed.collectAsStateWithLifecycle()
+            if (loading || failedArea != null) {
+                AreaLoadingChip(vm, sp)
                 return@Column
             }
             Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(36.dp))
@@ -938,4 +930,37 @@ private fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, a
         listOfNotNull(s.points.firstOrNull(), s.points.lastOrNull()).forEach { out += MapItem.Dot(it, Color(style.LIFT.toInt()).copy(alpha = a), "", 6.0) }
     }
     return out
+}
+
+
+/** "Loading Sinaia…" right away; after 20 s "Still loading…" with Try again; on failure, why and Try again. */
+@Composable
+internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
+    val name by vm.resorts.loadingName.collectAsStateWithLifecycle()
+    val since by vm.resorts.loadingSince.collectAsStateWithLifecycle()
+    val failed by vm.resorts.failed.collectAsStateWithLifecycle()
+    if (name == null && failed == null) return
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(since) { while (since != null) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
+    val slow = since?.let { now - it > 20_000 } ?: false
+    Row(Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(50))
+        .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val n = name
+        if (n != null) {
+            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(if (slow) sp.t("Still loading $n… first time can take a minute", "Încă se încarcă $n… prima dată poate dura un minut")
+                 else sp.t("Loading $n…", "Se încarcă $n…"),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 2,
+                modifier = Modifier.weight(1f, fill = false))
+        } else failed?.let {
+            Text(sp.t("Couldn't load ${it.name}", "Nu s-a putut încărca ${it.name}"), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+        }
+        if (slow || failed != null) {
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                modifier = Modifier.height(32.dp)) { Text(sp.t("Try again", "Reîncearcă")) }
+        }
+    }
 }
