@@ -112,10 +112,12 @@ struct DayDetailView: View {
             if let day {
                 Section {
                     Map(initialPosition: .automatic) {
-                        ForEach(Array(day.segments.enumerated()), id: \.offset) { _, seg in
-                            MapPolyline(coordinates: day.points[Int(seg.startIndex)...Int(seg.endIndex)].map(\.coordinate.cl))
-                                .stroke(seg.kind.color, lineWidth: 3)
+                        // The slopes of that day's area, stepped back, under your track drawn bold.
+                        if let resort = model.map, let first = day.points.first,
+                           resort.boundingBox?.expanded(metres: 2000).contains(c: first.coordinate) == true {
+                            ResortOverlay(map: resort, zoom: 13, faded: true)
                         }
+                        TrackOverlay(points: day.points, segments: day.segments, width: 5)
                     }
                     .frame(height: 280)
                     .listRowInsets(EdgeInsets())

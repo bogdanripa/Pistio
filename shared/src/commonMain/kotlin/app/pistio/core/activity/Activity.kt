@@ -234,6 +234,20 @@ data class SkiDayStats(
     }
 }
 
+/** One run of the day: where it is in the track, how long, how far down, how fast. */
+data class RunSummary(
+    val number: Int,
+    val startIndex: Int,
+    val endIndex: Int,
+    val start: Double,
+    val duration: Double,
+    val distance: Double,
+    val vertical: Double,
+    val topSpeed: Double,
+) {
+    val averageSpeed: Double get() = if (duration > 0) distance / duration else 0.0
+}
+
 object StatsCalculator {
     /** Speeds above this are GPS spikes (≈ 162 km/h). */
     const val MAX_PLAUSIBLE_SPEED = 45.0
@@ -283,6 +297,26 @@ object StatsCalculator {
             verticalDescent = vertical, runs = runs, liftRides = lifts,
             skiingTime = skiing, liftTime = lift, breakTime = breaks,
         )
+    }
+
+    /** Today's runs, as counted in [compute] (skiing with at least 30 m of descent), newest last. */
+    fun runs(
+        points: List<TrackPoint>,
+        segments: List<ActivitySegment>,
+        segmenter: ActivitySegmenter = ActivitySegmenter(),
+    ): List<RunSummary> {
+        if (points.size < 2) return emptyList()
+        val alt = segmenter.smoothedAltitudes(points)
+        val out = mutableListOf<RunSummary>()
+        for (seg in segments) {
+            if (seg.kind != ActivityKind.SKIING) continue
+            var descent = 0.0
+            for (i in seg.startIndex + 1..seg.endIndex) if (alt[i] < alt[i - 1]) descent += alt[i - 1] - alt[i]
+            if (descent < 30) continue
+            out += RunSummary(out.size + 1, seg.startIndex, seg.endIndex, seg.start, seg.duration,
+                distance(points, seg), descent, topSpeed(points, seg))
+        }
+        return out
     }
 
     private fun distance(p: List<TrackPoint>, seg: ActivitySegment): Double {

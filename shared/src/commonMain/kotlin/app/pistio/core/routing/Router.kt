@@ -97,9 +97,6 @@ data class Route(
     /** The lifts on it have closed for the day: this is the way for when they open. */
     val liftsClosed: Boolean = false,
 ) {
-    /** The itinerary as [RouteLeg]s; links shorter than [minLink] metres are folded into a neighbour. */
-    fun legs(map: ResortMap?, minLink: Double = 80.0): List<RouteLeg> = routeLegs(this, map, minLink)
-
     /** "Red 53 → Chairlift Fortini → Blue 12". */
     val summary: String
         get() = steps.filter { it.type != WayType.CONNECTOR }.joinToString(" → ") { it.title }
@@ -389,53 +386,3 @@ data class RoutePreferences(
     }
 }
 
-/**
- * One line of the itinerary: consecutive pieces of the same slope or lift merged, and short links
- * between them (a few metres of flat or a junction) folded in, so the list reads like the plan you'd
- * tell a friend: "Chairlift Fortini, then Red 53, then Blue 12".
- */
-data class RouteLeg(
-    val wayId: String,
-    val title: String,
-    val type: WayType,
-    val difficulty: PisteDifficulty?,
-    val distance: Double,
-    val duration: Double,
-    val startIndex: Int,
-    val endIndex: Int,
-) {
-    fun instruction(s: app.pistio.core.i18n.Speech): String = when (type) {
-        WayType.LIFT -> s.t("Take $title", "Urcă cu $title")
-        WayType.PISTE -> s.t("Ski $title", "Coboară pe $title")
-        WayType.CONNECTOR -> title
-    }
-}
-
-/** The itinerary as [RouteLeg]s; links shorter than [minLink] metres are folded into a neighbour. */
-internal fun routeLegs(route: Route, map: ResortMap?, minLink: Double): List<RouteLeg> {
-    fun leg(st: RouteStep) = RouteLeg(st.wayId, st.title, st.type, map?.ways?.get(st.wayId)?.difficulty,
-        st.distance, st.duration, st.startIndex, st.endIndex)
-    fun RouteLeg.plus(o: RouteLeg) = copy(distance = distance + o.distance, duration = duration + o.duration,
-        startIndex = minOf(startIndex, o.startIndex), endIndex = maxOf(endIndex, o.endIndex))
-    fun sameWay(a: RouteLeg, b: RouteLeg) = a.type == b.type && a.title == b.title
-
-    val out = ArrayList<RouteLeg>()
-    var carry: RouteLeg? = null // a short link at the very start, waiting for the first real leg
-    for (st in route.steps) {
-        val l = leg(st)
-        val last = out.lastOrNull()
-        when {
-            last != null && sameWay(last, l) -> out[out.size - 1] = last.plus(l)
-            l.type == WayType.CONNECTOR && l.distance < minLink && last != null -> out[out.size - 1] = last.plus(l)
-            l.type == WayType.CONNECTOR && l.distance < minLink -> carry = carry?.plus(l) ?: l
-            else -> { out += carry?.let { c -> l.plus(c).copy(startIndex = minOf(c.startIndex, l.startIndex)) } ?: l; carry = null }
-        }
-    }
-    if (out.isEmpty()) carry?.let { out += it }
-    // Folding links can bring two pieces of the same slope together: merge them again.
-    return out.fold(ArrayList()) { acc, l ->
-        val last = acc.lastOrNull()
-        if (last != null && sameWay(last, l)) acc[acc.size - 1] = last.plus(l) else acc += l
-        acc
-    }
-}

@@ -1,6 +1,12 @@
 package app.pistio.android.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Tram
+import androidx.compose.material.icons.filled.NorthEast
+import androidx.compose.material.icons.filled.EventSeat
+import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -257,46 +263,64 @@ fun StatsGrid(stats: SkiDayStats) {
 }
 
 /**
- * The itinerary: pieces of the same slope merged and tiny links folded in. Lifts and slopes look
- * different at a glance; tapping a line shows that slope or lift on the map.
+ * The itinerary as people read it: ride, ski down, ride, ski down. Lifts, slopes and walks look different;
+ * with [onFocus] a line can be tapped to show that part on the map.
  */
 @Composable
-fun RouteSteps(route: Route, map: app.pistio.core.map.ResortMap?, sp: app.pistio.core.i18n.Speech,
-               onTap: ((app.pistio.core.map.MapWay) -> Unit)? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        route.legs(map, 80.0).forEach { leg ->
-            val way = map?.ways?.get(leg.wayId)
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .then(if (way != null && onTap != null) Modifier.clickable { onTap(way) } else Modifier)
-                .padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                LegBadge(leg)
+fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int? = null, onFocus: ((Int?) -> Unit)? = null) {
+    val legs = androidx.compose.runtime.remember(route, ways) { app.pistio.core.routing.Itinerary.legs(route, ways) }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        legs.forEachIndexed { i, leg ->
+            val selected = focus == i
+            val walk = leg.kind == app.pistio.core.routing.LegKind.WALK
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(if (selected) Brand.Blue.copy(alpha = 0.10f) else Color.Transparent, RoundedCornerShape(12.dp))
+                    .then(if (onFocus != null) Modifier.clickable { onFocus(if (selected) null else i) } else Modifier)
+                    .padding(horizontal = 6.dp, vertical = if (walk) 4.dp else 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LegIcon(leg)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(leg.instruction(sp), fontWeight = if (leg.type == app.pistio.core.map.WayType.CONNECTOR) FontWeight.Medium else FontWeight.Bold)
-                    Text("${Format.distance(leg.distance)} · ${Format.duration(leg.duration)}",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (walk) {
+                        Text("${leg.title} ${Format.distance(leg.distance)}", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(leg.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(if (leg.kind == app.pistio.core.routing.LegKind.RIDE) "Ride · ${Format.duration(leg.duration)}"
+                             else "${Format.distance(leg.distance)} · ${Format.duration(leg.duration)}",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                if (way != null && onTap != null) Icon(androidx.compose.material.icons.Icons.Filled.Map, null,
-                    Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (selected) Icon(androidx.compose.material.icons.Icons.Filled.CenterFocusStrong, null, tint = Brand.Blue)
             }
         }
     }
 }
 
-/** Lifts: a dark cable-car tile. Slopes: a disc in the slope's colour. Links: a small grey walker. */
+/** Lifts: dark tile with the lift's symbol. Slopes: a disc in the slope's colour. Walks: small and grey. */
 @Composable
-private fun LegBadge(leg: app.pistio.core.routing.RouteLeg) {
-    val icons = androidx.compose.material.icons.Icons.Filled
-    when (leg.type) {
-        app.pistio.core.map.WayType.LIFT -> Box(Modifier.size(30.dp).background(Brand.Night, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-            Icon(icons.ArrowUpward, null, Modifier.size(18.dp), tint = Color.White)
+private fun LegIcon(leg: app.pistio.core.routing.ItineraryLeg) {
+    val style = app.pistio.core.map.PisteMapStyle
+    when (leg.kind) {
+        app.pistio.core.routing.LegKind.RIDE -> Box(Modifier.size(32.dp).background(Color(style.LIFT.toInt()), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center) {
+            val icon = when (leg.liftType) {
+                app.pistio.core.map.LiftType.CHAIR_LIFT -> androidx.compose.material.icons.Icons.Filled.EventSeat
+                app.pistio.core.map.LiftType.DRAG_LIFT, app.pistio.core.map.LiftType.T_BAR, app.pistio.core.map.LiftType.J_BAR,
+                app.pistio.core.map.LiftType.PLATTER, app.pistio.core.map.LiftType.ROPE_TOW, app.pistio.core.map.LiftType.MAGIC_CARPET ->
+                    androidx.compose.material.icons.Icons.Filled.NorthEast
+                else -> androidx.compose.material.icons.Icons.Filled.Tram
+            }
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
         }
-        app.pistio.core.map.WayType.PISTE -> Box(Modifier.size(30.dp).background(Color(app.pistio.core.map.PisteMapStyle.pisteColor(leg.difficulty).toInt()), CircleShape)
+        app.pistio.core.routing.LegKind.SKI -> Box(Modifier.size(32.dp).background(Color(style.pisteColor(leg.difficulty).toInt()), CircleShape)
             .border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icons.DownhillSkiing, null, Modifier.size(17.dp), tint = Color.White)
+            Icon(Icons.Filled.DownhillSkiing, null, tint = Color.White, modifier = Modifier.size(18.dp))
         }
-        else -> Box(Modifier.size(30.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icons.DirectionsWalk, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        else -> Box(Modifier.size(width = 32.dp, height = 22.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Filled.DirectionsWalk, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
         }
     }
 }

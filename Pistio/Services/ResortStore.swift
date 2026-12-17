@@ -11,6 +11,11 @@ final class ResortStore {
     private(set) var currentInfo: ResortInfo?
     private(set) var downloaded: [ResortInfo] = []
     private(set) var isLoading = false
+    /// The area being opened, for "Loading Passo del Tonale…".
+    private(set) var loadingName: String?
+    /// Areas opened lately, ready to show again at once (panning back and forth).
+    @ObservationIgnored private var recent: [String: ResortMap] = [:]
+    @ObservationIgnored private var recentOrder: [String] = []
     private(set) var lastError: String?
 
     @ObservationIgnored var onChange: (() -> Void)?
@@ -43,9 +48,14 @@ final class ResortStore {
 
     /// Opens a resort from the offline cache, downloading it first if needed.
     func select(_ info: ResortInfo, forceRefresh: Bool = false) async {
+        if !forceRefresh, let map = recent[info.id] {
+            show(map, info)
+            return
+        }
         isLoading = true
+        loadingName = info.name
         lastError = nil
-        defer { isLoading = false }
+        defer { isLoading = false; loadingName = nil }
         let file = dir.appendingPathComponent("\(info.id).json")
         do {
             if forceRefresh || !FileManager.default.fileExists(atPath: file.path) {
@@ -62,13 +72,21 @@ final class ResortStore {
                 try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text)
             }.value
             guard !map.ways.isEmpty else { throw URLError(.zeroByteResource) }
-            current = map
-            currentInfo = info
-            UserDefaults.standard.set(info.id, forKey: "lastResort")
-            onChange?()
+            recent[info.id] = map
+            recentOrder.removeAll { $0 == info.id }
+            recentOrder.append(info.id)
+            if recentOrder.count > 4 { recent[recentOrder.removeFirst()] = nil }
+            show(map, info)
         } catch {
             lastError = "Couldn't load \(info.name). \(Self.describe(error))"
         }
+    }
+
+    private func show(_ map: ResortMap, _ info: ResortInfo) {
+        current = map
+        currentInfo = info
+        UserDefaults.standard.set(info.id, forKey: "lastResort")
+        onChange?()
     }
 
     /// Downloads whatever ski area surrounds a position (≈ 7 × 7 km).

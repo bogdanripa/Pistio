@@ -89,7 +89,7 @@ class AppContainer(app: Application) {
             ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
     )
     val presence = PresenceManager(app)
-    val autoResort = AutoResort(resorts, scope)
+    val autoResort = AutoResort(resorts, scope, app.filesDir)
     val problems = ProblemRepository(app.filesDir, scope)
     private val queueWatcher = LiveQueueWatcher()
     /** The last lift queue measured today, for the live panel. */
@@ -180,6 +180,8 @@ class AppContainer(app: Application) {
                 .setContentTitle(sp.t("New friend on Pistio", "Prieten nou pe Pistio")).setContentText(text)
                 .setContentIntent(open).setAutoCancel(true)
                 .setCategory(androidx.core.app.NotificationCompat.CATEGORY_SOCIAL)
+                // Quiet while skiing: it lands silently, no sound, no voice.
+                .setSilent(tracker.state.value.isRecording)
                 .build())
     }
 

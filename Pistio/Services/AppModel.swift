@@ -119,6 +119,9 @@ final class AppModel {
                    ro: "\(first.name) ți-a acceptat invitația. Vă vedeți pe hartă.")
             : sp.t(en: "\(first.name) and \(fresh.count - 1) more accepted your invites.",
                    ro: "\(first.name) și încă \(fresh.count - 1) v-ați conectat.")
+        // Quiet while skiing: it lands silently in the list, no sound, no voice.
+        content.sound = recorder.isRecording ? nil : .default
+        content.interruptionLevel = recorder.isRecording ? .passive : .active
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "friend-\(first.id)", content: content, trigger: nil))
     }
 

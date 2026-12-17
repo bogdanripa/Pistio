@@ -103,7 +103,7 @@ class AccountRepository(private val context: Context) {
     fun continueAsDeveloper() = continueAsGuest()
 
     /** Guests get demo friends to try regrouping; signed-in users never do. */
-    val isGuest: Boolean get() = account.value?.id?.let { it.startsWith("guest-") || it == "developer" } ?: false
+    val isGuest: Boolean get() = account.value?.id?.let { it.startsWith("guest-") || it.startsWith("dev-") } ?: false
 
     suspend fun signOut() {
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }

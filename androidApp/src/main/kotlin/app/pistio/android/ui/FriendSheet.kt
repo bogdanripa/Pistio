@@ -101,19 +101,20 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                 }
             }
             if (live != null && canSee) {
+                // The slope name gives way (ellipsis) so the distance and battery always show in full.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Fact(Icons.Filled.DownhillSkiing, live.currentWay ?: when (live.activity) {
+                    Fact(Icons.Filled.DownhillSkiing, Modifier.weight(1f, fill = false), live.currentWay ?: when (live.activity) {
                         ActivityKind.SKIING -> sp.t("Skiing", "Schiază")
                         ActivityKind.LIFT -> sp.t("On a lift", "Pe teleschi")
                         else -> sp.t("Stopped", "Oprit")
                     })
-                    rec.lastPoint?.coordinate?.let { me -> Fact(Icons.Filled.NearMe, sp.distance(me.distanceTo(live.position))) }
-                    live.battery?.let { Fact(Icons.Filled.BatteryStd, "$it%") }
+                    rec.lastPoint?.coordinate?.let { me -> Fact(Icons.Filled.NearMe, text = sp.distance(me.distanceTo(live.position))) }
+                    live.battery?.let { Fact(Icons.Filled.BatteryStd, text = "$it%") }
                 }
                 Button(onClick = {
                     vm.tab.value = Tab.SKI
                     onDismiss()
-                    vm.navigator.navigateTo(live.position, name)
+                    vm.navigator.navigateTo(live.position, name, overview = true)
                 }, modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                     Icon(Icons.Filled.Directions, null)
@@ -138,10 +139,11 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun Fact(icon: ImageVector, text: String) {
-    Row(Modifier.clip(RoundedCornerShape(50)).background(Brand.Blue.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 7.dp),
+private fun Fact(icon: ImageVector, modifier: Modifier = Modifier, text: String) {
+    Row(modifier.clip(RoundedCornerShape(50)).background(Brand.Blue.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
-        Text(" $text", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        Text(" $text", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

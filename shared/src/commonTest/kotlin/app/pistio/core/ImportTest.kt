@@ -39,6 +39,17 @@ class ImportTest {
     }
 
     @Test
+    fun liveViewListsTheSameRunsAsTheStats() {
+        val points = SkizParser.parse(Fixtures.sampleSkiz).points
+        val live = PistioCore.analyse(points)
+        assertEquals(live.stats.runs, live.runs.size)
+        assertEquals(listOf(1, 2), live.runs.map { it.number })
+        assertNear(live.stats.verticalDescent, live.runs.sumOf { it.vertical }, 1.0)
+        assertNear(live.stats.topSpeed, live.runs.maxOf { it.topSpeed }, 0.01)
+        assertTrue(live.segments.isNotEmpty())
+    }
+
+    @Test
     fun gpxWithNamespacesAndMissingTimes() {
         val gpx = """
             <?xml version="1.0" encoding="UTF-8"?>

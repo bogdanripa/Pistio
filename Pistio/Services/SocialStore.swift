@@ -27,6 +27,7 @@ final class SocialStore {
     @ObservationIgnored let server: PistioServer
     /// Called with friends who appeared in a sync (someone opened my invite on their phone).
     @ObservationIgnored var onNewFriends: ([Shared.Friend]) -> Void = { _ in }
+    @ObservationIgnored private var synced = false
     @ObservationIgnored private let dir = FileStore.directory("social")
 
     init(server: PistioServer) { self.server = server }
@@ -89,7 +90,9 @@ final class SocialStore {
             let known = Set(graph.friends.map(\.id))
             save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
             let fresh = st.friends.filter { !known.contains($0.id) }
-            if !fresh.isEmpty { onNewFriends(fresh) }
+            // The first sync after launch only catches up (no "new friend" for everyone already there).
+            if synced, !fresh.isEmpty { onNewFriends(fresh) }
+            synced = true
         }
     }
 

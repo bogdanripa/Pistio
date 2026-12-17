@@ -14,6 +14,8 @@ struct SkiView: View {
     @State private var selectedPoi: PointOfInterest?
     @State private var reporting = false
     @State private var friendSheet: FriendID?
+    @State private var settle: Task<Void, Never>?
+    @State private var awayDismissed = false
 
     var body: some View {
         @Bindable var model = model
@@ -24,7 +26,9 @@ struct SkiView: View {
                 VStack(spacing: 8) {
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
                     if let g = model.regroup.summary { GroupCard(summary: g) }
-                    if model.map == nil { ResortPickerPrompt() }
+                    if (model.map == nil || model.autoResort.away) && !awayDismissed {
+                        ResortPickerPrompt { withAnimation { awayDismissed = true } }
+                    }
                 }
                 .padding(.horizontal)
                 if model.recorder.isRecording { RecordingPanel() } else { StartPanel() }
@@ -42,6 +46,25 @@ struct SkiView: View {
         .onChange(of: model.navigator.awaitingStart) { _, waiting in
             // After the slope/place sheet has gone.
             if waiting { Task { try? await Task.sleep(for: .milliseconds(650)); if model.navigator.awaitingStart { showRoute = true } } }
+        }
+        // A tapped itinerary line: show that part above the sheet; tapped again, the whole way.
+        .onChange(of: model.navigator.focusedLeg) { _, leg in
+            guard let route = model.navigator.route else { return }
+            var points = route.geometry
+            if let leg, let map = model.map {
+                let legs = Itinerary.shared.legs(route: route, ways: map.ways)
+                if leg < legs.count {
+                    let l = legs[leg]
+                    points = Array(route.geometry[Int(l.startIndex)...min(Int(l.endIndex), route.geometry.count - 1)])
+                }
+            }
+            guard let box = BoundingBox.companion.enclosing(coords: points) else { return }
+            var r = box.region
+            // The sheet covers the lower half: keep the leg in the upper half.
+            r.span.latitudeDelta = max(r.span.latitudeDelta * 2.2, 0.004)
+            r.span.longitudeDelta = max(r.span.longitudeDelta * 1.2, 0.004)
+            r.center.latitude -= r.span.latitudeDelta * 0.25
+            withAnimation { camera = .region(r) }
         }
         .sheet(item: $friendSheet) { f in
             FriendSheet(friendId: f.id).presentationDetents([.medium]).presentationBackground(Color(uiColor: .systemBackground))
@@ -81,7 +104,10 @@ struct SkiView: View {
                 withAnimation { camera = .region(box.region) }
             }
         }
+        .onChange(of: model.autoResort.away) { _, away in if away { awayDismissed = false } }
         .onChange(of: model.map?.id) { _, _ in
+            // An area you zoomed into: the camera stays where you put it.
+            if model.autoResort.browsing { return }
             // Open on where I am if I'm in this ski area, otherwise the whole area.
             if let me = model.recorder.lastPoint?.coordinate, model.map?.boundingBox?.contains(c: me) == true {
                 camera = .region(BoundingBox.companion.around(c: me, metres: 1500).region)
@@ -136,6 +162,12 @@ struct SkiView: View {
                 }
                 .scrollClipDisabled()
             }
+            if let name = model.resorts.loadingName, model.map != nil || model.autoResort.browsing {
+                Label(model.speech.t(en: "Loading \(name)…", ro: "Se încarcă \(name)…"), systemImage: "arrow.down.circle")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(.regularMaterial, in: Capsule())
+            }
             NearbyBanner()
         }
         .padding(.horizontal)
@@ -151,19 +183,32 @@ struct SkiView: View {
                     MapPolyline(coordinates: way.geometry.map(\.cl))
                         .stroke(Color.brandTeal.opacity(0.6), style: StrokeStyle(lineWidth: 14, lineCap: .round, lineJoin: .round))
                 }
+                let tracking = model.recorder.isRecording && model.recorder.liveSegments.contains { $0.kind != .stopped }
                 if let resort = model.map {
-                    ResortOverlay(map: resort, zoom: zoom)
+                    ResortOverlay(map: resort, zoom: zoom, faded: tracking)
                     PisteLabels(labels: PisteMapStyle.shared.visible(labels: model.mapLabels, zoom: zoom)) { id in
                         selectedPoi = resort.pointsOfInterest.first { $0.id == id }
                     } onWay: { id in
                         model.selectedWay = resort.ways[id]
                     }
                 }
+                if tracking {
+                    TrackOverlay(points: model.recorder.points, segments: model.recorder.liveSegments)
+                }
                 mapExtras
             }
             .onMapCameraChange(frequency: .onEnd) { ctx in
                 zoom = MapZoom.of(ctx.region, width: geo.size.width)
                 metresPerPoint = ctx.region.span.longitudeDelta * 111_320 * cos(ctx.region.center.latitude * .pi / 180) / max(geo.size.width, 1)
+                // Once the map has been still for a second: name the ski areas in sight, or open the one zoomed into.
+                let r = ctx.region
+                let view = BoundingBox(minLatitude: r.center.latitude - r.span.latitudeDelta / 2, minLongitude: r.center.longitude - r.span.longitudeDelta / 2,
+                                       maxLatitude: r.center.latitude + r.span.latitudeDelta / 2, maxLongitude: r.center.longitude + r.span.longitudeDelta / 2)
+                settle?.cancel()
+                settle = Task {
+                    try? await Task.sleep(for: .seconds(1))
+                    if !Task.isCancelled { model.autoResort.cameraSettled(view) }
+                }
             }
             // Tap a slope or lift (within ~22 points of the line) for its details.
             .onTapGesture { point in
@@ -198,9 +243,17 @@ struct SkiView: View {
     private func picture(_ id: String) -> String? { model.social.graph.friends.first { $0.id == id }?.picture }
 
     @MapContentBuilder private var mapExtras: some MapContent {
+            // Zoomed out: the ski areas around, by name. Tap one to fly there; its slopes load as you arrive.
+            ForEach(model.autoResort.names.filter { $0.id != model.map?.id }, id: \.id) { a in
+                Annotation("", coordinate: a.box.center.cl, anchor: .center) {
+                    AreaName(name: a.name).onTapGesture {
+                        let c = a.box.center
+                        withAnimation { camera = .region(BoundingBox.companion.around(c: c, metres: 3_500).region) }
+                    }
+                }
+            }
             if let route = model.navigator.route {
-                MapPolyline(coordinates: route.geometry.map(\.cl))
-                    .stroke(Color.brandTeal, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                RouteOverlay(route: route, ways: model.map?.ways ?? [:], focus: model.navigator.focusedLeg)
             }
             if let g = model.regroup.summary {
                 ForEach(g.members, id: \.id) { m in
@@ -270,10 +323,8 @@ struct SkiView: View {
                         }
                     }
                     Section(model.speech.t(en: "Steps", ro: "Pași")) {
-                        RouteStepsView(route: route) { way in
-                            showRoute = false
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.selectedWay = way }
-                        }
+                        @Bindable var nav = model.navigator
+                        RouteStepsView(route: route, focus: $nav.focusedLeg)
                     }
                 }
             }
@@ -292,11 +343,12 @@ struct StartPanel: View {
 
     var body: some View {
         let sp = model.speech
-        let welcome = model.autoResort.welcome
+        let exploring = model.autoResort.browsing
+        let welcome = exploring ? nil : model.autoResort.welcome
         let name = welcome ?? model.map?.name
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text((welcome != nil ? sp.t(en: "Welcome to", ro: "Bun venit la") : name != nil ? sp.t(en: "Today at", ro: "Azi la")
+                Text((exploring ? sp.t(en: "Exploring", ro: "Explorezi") : welcome != nil ? sp.t(en: "Welcome to", ro: "Bun venit la") : name != nil ? sp.t(en: "Today at", ro: "Azi la")
                       : sp.t(en: "Ready to ride?", ro: "Gata de pârtie?")).uppercased())
                     .font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                 Text((name ?? sp.t(en: "Let's go", ro: "Hai pe pârtie")).uppercased())
@@ -317,6 +369,10 @@ struct StartPanel: View {
             Button {
                 model.autoResort.welcome = nil
                 model.recorder.startRecording()
+                // Developer demo (launch with -demoDay YES): a made-up morning on the open map.
+                if UserDefaults.standard.bool(forKey: "demoDay"), let resort = model.map, let here = model.recorder.lastPoint?.coordinate {
+                    model.recorder.loadDemo(DemoDay.shared.track(map: resort, from: here, end: Date().epoch))
+                }
             } label: {
                 Text("START").font(.display(26)).tracking(1.5).foregroundStyle(.white)
                     .frame(width: 96, height: 96)
@@ -340,17 +396,27 @@ extension View {
     }
 }
 
-/// Live day: what I'm doing, a big clock, poster numbers, and a deliberate Finish.
+/// Live day, as a drawer: peek (what I'm doing, the clock, three numbers), half (all the numbers, Finish),
+/// full (today's runs). Drag it up or down, or tap the handle.
 struct RecordingPanel: View {
+    enum Stop: Int { case peek, half, full }
     @Environment(AppModel.self) private var model
     @State private var confirm = false
+    @State private var stop: Stop = .half
+    @State private var drag: CGFloat = 0
 
     var body: some View {
         let recorder = model.recorder
         let sp = model.speech
+        let stats = recorder.liveStats
         let label = Color.white.opacity(0.6)
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            Capsule().fill(.white.opacity(0.4)).frame(width: 44, height: 5)
+                .frame(maxWidth: .infinity).padding(.top, -8).padding(.bottom, -2)
+                .contentShape(Rectangle().inset(by: -14))
+                .onTapGesture { withAnimation(.snappy) { stop = stop == .peek ? .half : stop == .half ? .full : .peek } }
+                .accessibilityLabel(sp.t(en: "Show more or less", ro: "Arată mai mult sau mai puțin"))
+            HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Circle().fill(Color.brandSignal).frame(width: 9, height: 9)
@@ -362,36 +428,93 @@ struct RecordingPanel: View {
                 }
                 Spacer()
                 if let start = recorder.points.first?.time {
-                    Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(40).monospacedDigit()).foregroundStyle(.white)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(stop == .peek ? 34 : 44).monospacedDigit()).foregroundStyle(.white)
+                        Text(sp.t(en: "SINCE ", ro: "DIN ") + Format.time(start)).font(.body(11, .bold)).tracking(0.8).foregroundStyle(label)
+                    }
                 }
             }
             HStack {
-                BigStat(value: Format.distance(recorder.liveStats.downhillDistance), label: sp.t(en: "Downhill", ro: "Coborâre"), color: .white, labelColor: label)
-                BigStat(value: "\(recorder.liveStats.runs)", label: sp.t(en: "Runs", ro: "Coborâri"), color: .white, labelColor: label)
-                BigStat(value: Format.speed(recorder.liveStats.topSpeed), label: sp.t(en: "Top", ro: "Maxim"), color: .brandTeal, labelColor: label)
-                BigStat(value: Format.distance(recorder.liveStats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"), color: .white, labelColor: label)
+                BigStat(value: "\(stats.runs)", label: sp.t(en: "Runs", ro: "Coborâri"), color: .white, labelColor: label)
+                BigStat(value: Format.speed(stats.topSpeed), label: sp.t(en: "Top speed", ro: "Viteză max"), color: .brandTeal, labelColor: label)
+                BigStat(value: Format.distance(stats.downhillDistance), label: sp.t(en: "Skied", ro: "Schiat"), color: .white, labelColor: label)
             }
-            if let q = model.lastQueue {
-                HStack(spacing: 8) {
-                    Circle().fill(q.color).frame(width: 9, height: 9)
-                    Text(sp.t(en: "Queue at ", ro: "Coadă la ") + q.liftName + ": " + LiveReportStyle.shared.wait(seconds: q.wait, sp: sp))
-                        .font(.body(14, .heavy)).foregroundStyle(.white).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(sp.t(en: "SHARED", ro: "TRIMIS")).font(.body(11, .bold)).tracking(0.8).foregroundStyle(Color.brandTeal)
+            if stop != .peek {
+                HStack {
+                    BigStat(value: Format.speed(stats.averageSpeed), label: sp.t(en: "Avg speed", ro: "Viteză medie"), color: .white, labelColor: label)
+                    BigStat(value: Format.distance(stats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"), color: .white, labelColor: label)
+                    BigStat(value: "\(stats.liftRides)", label: sp.t(en: "Lifts", ro: "Instalații"), color: .white, labelColor: label)
+                }
+                if let q = model.lastQueue {
+                    HStack(spacing: 8) {
+                        Circle().fill(q.color).frame(width: 9, height: 9)
+                        Text(sp.t(en: "Queue at ", ro: "Coadă la ") + q.liftName + ": " + LiveReportStyle.shared.wait(seconds: q.wait, sp: sp))
+                            .font(.body(14, .heavy)).foregroundStyle(.white).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Text(sp.t(en: "SHARED", ro: "TRIMIS")).font(.body(11, .bold)).tracking(0.8).foregroundStyle(Color.brandTeal)
+                    }
                 }
             }
-            Button { confirm = true } label: {
-                Text(sp.t(en: "Finish ski day", ro: "Încheie ziua de schi")).font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
-                    .overlay(Capsule().stroke(Color.brandSignal, lineWidth: 1))
-                    .foregroundStyle(Color.brandSignal)
+            if stop == .full {
+                Text(sp.t(en: "TODAY'S RUNS", ro: "COBORÂRILE DE AZI")).font(.body(12, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
+                if recorder.liveRuns.isEmpty {
+                    Text(sp.t(en: "Your runs show up here as you ski.", ro: "Coborârile apar aici pe măsură ce schiezi."))
+                        .font(.body(15)).foregroundStyle(.white.opacity(0.75))
+                } else {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(recorder.liveRuns.reversed(), id: \.number) { run in
+                                LiveRunRow(run: run)
+                                Divider().overlay(.white.opacity(0.15))
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 260)
+                }
             }
-            .buttonStyle(.plain)
+            if stop != .peek {
+                Button { confirm = true } label: {
+                    Text(sp.t(en: "Finish ski day", ro: "Încheie ziua de schi")).font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .overlay(Capsule().stroke(Color.brandSignal, lineWidth: 1))
+                        .foregroundStyle(Color.brandSignal)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .nightPanel()
+        .offset(y: max(drag, -24))
+        .gesture(DragGesture(minimumDistance: 8)
+            .onChanged { drag = $0.translation.height }
+            .onEnded { v in
+                let h = v.predictedEndTranslation.height
+                withAnimation(.snappy) {
+                    if h < -60 { stop = Stop(rawValue: min(stop.rawValue + (h < -320 ? 2 : 1), 2)) ?? .full }
+                    else if h > 60 { stop = Stop(rawValue: max(stop.rawValue - (h > 320 ? 2 : 1), 0)) ?? .peek }
+                    drag = 0
+                }
+            })
         .confirmationDialog(sp.t(en: "Finish your ski day?", ro: "Închei ziua de schi?"), isPresented: $confirm, titleVisibility: .visible) {
             Button(sp.t(en: "Finish and save", ro: "Închei și salvezi")) { recorder.stopRecording() }
             Button(sp.t(en: "Keep recording", ro: "Continui"), role: .cancel) {}
         }
+    }
+}
+
+/// "3  1.2 km · 340 m down · 4 min   62 km/h"
+struct LiveRunRow: View {
+    let run: RunSummary
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("\(run.number)").font(.display(22)).foregroundStyle(Color.track)
+                .frame(width: 36, height: 36).background(Circle().fill(.white))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(Format.distance(run.distance)) · \(Format.distance(run.vertical)) ↓").font(.body(16, .bold)).foregroundStyle(.white)
+                Text("\(Format.time(run.start)) · \(Format.duration(run.duration))").font(.body(13)).foregroundStyle(.white.opacity(0.65))
+            }
+            Spacer()
+            Text(Format.speed(run.topSpeed)).font(.display(22)).foregroundStyle(Color.brandTeal)
+        }
+        .padding(.vertical, 8)
     }
 }
 
@@ -424,6 +547,7 @@ struct NearbyBanner: View {
 
 struct ResortPickerPrompt: View {
     @Environment(AppModel.self) private var model
+    var onClose: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 12) {
@@ -450,5 +574,29 @@ struct ResortPickerPrompt: View {
         .padding(24)
         .frame(maxWidth: .infinity)
         .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 20))
+        .overlay(alignment: .topTrailing) {
+            // Look around the map anyway: zoom into any ski area to see its slopes.
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
+                }
+                .padding(10)
+                .accessibilityLabel(model.speech.t(en: "Close", ro: "Închide"))
+            }
+        }
+    }
+}
+
+/// A ski area's name on the zoomed-out map.
+struct AreaName: View {
+    let name: String
+    var body: some View {
+        Label(name, systemImage: "mountain.2.fill")
+            .font(.body(12, .bold)).foregroundStyle(.white).lineLimit(1).truncationMode(.tail)
+            .frame(maxWidth: 150)
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(Capsule().fill(Color.brandNavy))
+            .overlay(Capsule().stroke(.white, lineWidth: 1.5))
+            .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
     }
 }

@@ -15,6 +15,9 @@ final class LocationRecorder: NSObject {
     /// Live statistics for the current recording (refreshed every few fixes).
     private(set) var liveStats = SkiDayStats.empty
     private(set) var currentActivity: ActivityKind = .stopped
+    /// Today's skiing / lift stretches (track on the map) and runs (the drawer's list), refreshed with the stats.
+    private(set) var liveSegments: [ActivitySegment] = []
+    private(set) var liveRuns: [RunSummary] = []
 
     var onLocation: ((TrackPoint) -> Void)?
     var onFinishDay: ((SkiDay) -> Void)?
@@ -61,10 +64,23 @@ final class LocationRecorder: NSObject {
         if manager.authorizationStatus == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
         points = []
         liveStats = .empty
+        liveSegments = []
+        liveRuns = []
         isRecording = true
         beginBackgroundUpdates()
         manager.startUpdatingLocation()
         onStart?()
+    }
+
+    /// Developer demo: pretend the morning so far was [demo] (see DemoDay).
+    func loadDemo(_ demo: [TrackPoint]) {
+        guard isRecording, demo.count > 10 else { return }
+        points = demo
+        let analysis = PistioCore.shared.analyse(points: points)
+        liveStats = analysis.stats
+        currentActivity = analysis.activity
+        liveSegments = analysis.segments
+        liveRuns = analysis.runs
     }
 
     func stopRecording() {
@@ -107,6 +123,8 @@ final class LocationRecorder: NSObject {
             let analysis = PistioCore.shared.analyse(points: points)
             liveStats = analysis.stats
             currentActivity = analysis.activity
+            liveSegments = analysis.segments
+            liveRuns = analysis.runs
         }
         if now.timeIntervalSince(lastCheckpoint) > 60 {
             lastCheckpoint = now

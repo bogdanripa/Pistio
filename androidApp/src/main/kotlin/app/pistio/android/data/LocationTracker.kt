@@ -56,6 +56,10 @@ data class RecordingState(
     val lastPoint: TrackPoint? = null,
     /** When this ski day's recording started (epoch seconds). */
     val startedAt: Double? = null,
+    /** Today's track as of the last stats update, its skiing / lift stretches and its runs (the live drawer and map). */
+    val track: List<TrackPoint> = emptyList(),
+    val segments: List<app.pistio.core.activity.ActivitySegment> = emptyList(),
+    val runs: List<app.pistio.core.activity.RunSummary> = emptyList(),
 )
 
 /**
@@ -128,11 +132,21 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         }
     }
 
+    /** Developer demo: pretend the morning so far was [demo] (see DemoDay). */
+    fun loadDemo(demo: List<TrackPoint>) {
+        if (!_state.value.isRecording || demo.size <= 10) return
+        points.clear(); points += demo
+        val a = app.pistio.core.PistioCore.analyse(demo)
+        _state.update { it.copy(pointCount = demo.size, startedAt = demo.first().time, liveStats = a.stats, activity = a.activity,
+            track = demo, segments = a.segments, runs = a.runs) }
+    }
+
     fun stopRecording() {
         val recorded = points.toList()
         points.clear()
         checkpoint.delete()
-        _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null) }
+        _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null,
+            track = emptyList(), segments = emptyList(), runs = emptyList()) }
         updateService()
         if (recorded.size >= 20) {
             scope.launch {
@@ -166,12 +180,8 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             lastStats = now
             val snapshot = points.toList()
             scope.launch {
-                val (stats, kind) = withContext(Dispatchers.Default) {
-                    val seg = ActivitySegmenter()
-                    val segs = seg.segment(snapshot)
-                    StatsCalculator.compute(snapshot, segs, seg) to (segs.lastOrNull()?.kind ?: ActivityKind.STOPPED)
-                }
-                _state.update { it.copy(liveStats = stats, activity = kind) }
+                val a = withContext(Dispatchers.Default) { app.pistio.core.PistioCore.analyse(snapshot) }
+                _state.update { it.copy(liveStats = a.stats, activity = a.activity, track = snapshot, segments = a.segments, runs = a.runs) }
             }
         }
         if (now - lastCheckpoint > 60_000) {

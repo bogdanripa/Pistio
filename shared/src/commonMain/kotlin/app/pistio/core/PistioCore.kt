@@ -40,7 +40,13 @@ object PistioCore {
     val difficulties: List<PisteDifficulty> = PisteDifficulty.entries
 
     /** Stats and current activity of a recording in progress. */
-    data class LiveAnalysis(val stats: SkiDayStats, val activity: ActivityKind)
+    data class LiveAnalysis(
+        val stats: SkiDayStats,
+        val activity: ActivityKind,
+        /** Skiing / lift / stopped stretches so far: today's track on the map. */
+        val segments: List<app.pistio.core.activity.ActivitySegment> = emptyList(),
+        val runs: List<app.pistio.core.activity.RunSummary> = emptyList(),
+    )
 
     fun analyse(points: List<TrackPoint>): LiveAnalysis {
         val segmenter = ActivitySegmenter()
@@ -48,6 +54,8 @@ object PistioCore {
         return LiveAnalysis(
             StatsCalculator.compute(points, segments, segmenter),
             segments.lastOrNull()?.kind ?: ActivityKind.STOPPED,
+            segments,
+            StatsCalculator.runs(points, segments, segmenter),
         )
     }
 
