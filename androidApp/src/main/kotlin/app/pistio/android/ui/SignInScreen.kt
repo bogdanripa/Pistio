@@ -89,6 +89,7 @@ fun PoweredByLaMonitori(dark: Boolean = true, modifier: Modifier = Modifier) {
 /** Cold-start splash (about 1.2 s): logo, tagline, "powered by La Monitori". */
 @Composable
 fun SplashScreen() {
+    LightStatusIcons()
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val a by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(500), label = "splash")
@@ -110,6 +111,7 @@ fun SplashScreen() {
 /** Sign in with Google, on the website's night sky with its poster headline. */
 @Composable
 fun SignInScreen(vm: AppViewModel) {
+    LightStatusIcons()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -194,4 +196,18 @@ private fun GoogleG() {
 fun Modifier.obliqueLikeTheSite(): Modifier = this.drawWithContent {
     val c = drawContext.canvas.nativeCanvas
     c.save(); c.skew(0f, kotlin.math.tan(Math.toRadians(-4.0)).toFloat()); drawContent(); c.restore()
+}
+
+/** White clock and battery while a dark screen (sign-in, splash) shows; the app's usual setting comes back after. */
+@androidx.compose.runtime.Composable
+fun LightStatusIcons() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (view.isInEditMode) return
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val window = (view.context as? android.app.Activity)?.window
+        val c = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        val before = c?.isAppearanceLightStatusBars
+        c?.isAppearanceLightStatusBars = false
+        onDispose { if (before != null) c.isAppearanceLightStatusBars = before }
+    }
 }
