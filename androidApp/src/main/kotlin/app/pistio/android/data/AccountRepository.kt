@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * Sign in with Google is the only way to sign in. Uses Credential Manager, so the user picks an
  * account from the system sheet; no password ever touches Pistio.
  */
+const val PRIVACY_URL = "https://pistio-coolify.bogdanripa.com/privacy.html"
+
 class AccountRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
     private val _account = MutableStateFlow(
@@ -72,6 +74,23 @@ class AccountRepository(private val context: Context) {
         idToken = null
         prefs.edit().remove("account").apply()
         _account.value = null
+    }
+
+    /**
+     * Deletes the account from this phone: signs out of Google, then wipes everything Pistio stored
+     * (logbook, friends, crew, outbox, settings, map cache, scheduled work). Android kills the app
+     * when the wipe completes, so it starts fresh. Pistio has no account server yet; anything
+     * shared with friends is covered by the privacy policy ([PRIVACY_URL]).
+     */
+    suspend fun deleteAccount() {
+        signOut()
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        if (!am.clearApplicationUserData()) {
+            // Fallback (should not happen): clear what we can ourselves.
+            context.filesDir.deleteRecursively(); context.cacheDir.deleteRecursively()
+            java.io.File(context.applicationInfo.dataDir, "shared_prefs").listFiles()?.forEach { it.delete() }
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
     }
 
     private fun save(account: Account) {

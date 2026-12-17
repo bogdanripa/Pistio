@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -243,6 +244,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         val scope = rememberCoroutineScope()
         account?.let { a -> Text(listOfNotNull(a.name, a.email).joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
         TextButton(onClick = { scope.launch { vm.account.signOut() } }) { Text("Sign out") }
+        DeleteAccountButton(vm)
         Spacer(Modifier.padding(12.dp))
     }
 }
@@ -253,4 +255,37 @@ fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         Text(label, Modifier.weight(1f))
         Switch(checked, onChange)
     }
+}
+
+/** App Store / Play requirement: delete the account from inside the app. */
+@Composable
+fun DeleteAccountButton(vm: AppViewModel) {
+    val sp = vm.container.speech()
+    val scope = rememberCoroutineScope()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    var confirm by remember { mutableStateOf(false) }
+    TextButton(onClick = { confirm = true }) {
+        Text(sp.t("Delete account", "Șterge contul"), color = MaterialTheme.colorScheme.error)
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(sp.t("Delete your account?", "Ștergi contul?")) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(sp.t(
+                "This signs you out and deletes everything Pistio keeps on this phone: your logbook and ski days, " +
+                    "friends, crew, unsent reports and settings. It can't be undone. Pistio will close.",
+                "Te deconectează și șterge tot ce păstrează Pistio pe telefon: jurnalul și zilele de schi, prietenii, " +
+                    "grupul, rapoartele netrimise și setările. Nu poate fi anulat. Pistio se va închide."))
+            Text(sp.t("Data you shared with others is handled as described in the privacy policy.",
+                "Datele partajate cu alții sunt tratate conform politicii de confidențialitate."),
+                style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { uri.openUri(app.pistio.android.data.PRIVACY_URL) }) {
+                Text(sp.t("Privacy policy", "Politica de confidențialitate"))
+            }
+        } },
+        confirmButton = { TextButton(onClick = { confirm = false; scope.launch { vm.account.deleteAccount() } }) {
+            Text(sp.t("Delete", "Șterge"), color = MaterialTheme.colorScheme.error)
+        } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.t("Cancel", "Anulează")) } },
+    )
 }
