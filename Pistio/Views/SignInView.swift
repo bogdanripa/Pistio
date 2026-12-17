@@ -1,4 +1,5 @@
 import SwiftUI
+import AuthenticationServices
 
 /// Sign in with Google, or continue without an account (a local guest profile).
 struct SignInView: View {
@@ -14,6 +15,14 @@ struct SignInView: View {
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 .padding(.horizontal)
             Spacer()
+            SignInWithAppleButton(.signIn) { account.configure($0) } onCompletion: { r in
+                account.signInWithApple(r)
+                Task { await model.connectServer() }
+            }
+            .signInWithAppleButtonStyle(.black)
+            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+            .clipShape(RoundedRectangle(cornerRadius: 25))
+            .disabled(account.busy)
             Button {
                 Task { await account.signIn() }
             } label: {
@@ -29,16 +38,14 @@ struct SignInView: View {
             .disabled(account.busy)
             if account.busy { ProgressView() }
             if let e = account.error { Text(e).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
-            Button("Continue without an account") { account.continueAsGuest() }
-                .font(.subheadline.weight(.medium))
-                .disabled(account.busy)
             #if DEBUG
+            Button("Developer sign-in (debug builds only)") { account.continueAsDeveloper() }.font(.caption)
             if !account.isConfigured {
                 Text("Add your Google client ids to Config/Secrets.xcconfig — see docs/google-sign-in.md.")
                     .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             #endif
-            Text("We use your Google name and email for your Pistio profile. While you ski, your live location is shared with your Pistio friends. Turn it off anytime in Settings.")
+            Text("We use the name and email from Apple or Google for your Pistio profile. While you ski, your live location is shared with your Pistio friends. Turn it off anytime in Settings.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .padding(28)

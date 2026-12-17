@@ -99,11 +99,19 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(route.next?.turn.icon, null, tint = Brand.Blue, modifier = Modifier.size(36.dp))
+            Icon(if (route.awaitingStart) Icons.Filled.Map else route.next?.turn.icon, null, tint = Brand.Blue, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 val next = route.next
                 when {
+                    route.awaitingStart -> {
+                        Text(route.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${Format.duration(route.route.duration)} · ${Format.distance(route.route.distance)}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    route.previewArea != null -> {
+                        Text(route.title, style = MaterialTheme.typography.titleMedium)
+                        Text("Directions start once you're at ${route.previewArea}.", style = MaterialTheme.typography.bodyMedium)
+                    }
                     route.state == RouteProgress.State.ARRIVED -> Text("Arrived: ${route.title}", style = MaterialTheme.typography.titleMedium)
                     route.state == RouteProgress.State.OFF_ROUTE -> Text("Off route — no way back found", style = MaterialTheme.typography.titleMedium)
                     next != null -> {
@@ -113,7 +121,12 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                     else -> Text(route.title, style = MaterialTheme.typography.titleMedium)
                 }
-                Text("${route.title} · ${Format.duration(route.remainingSeconds)}",
+                if (route.awaitingStart) {
+                    androidx.compose.material3.Button(onClick = { vm.startRoute() }, Modifier.padding(top = 6.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
+                        Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Go")
+                    }
+                } else Text("${route.title} · ${Format.duration(route.remainingSeconds)}",
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = { vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {
@@ -141,6 +154,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
     val listening by vm.voiceInput.listening.collectAsStateWithLifecycle()
     val heard by vm.voiceInput.heard.collectAsStateWithLifecycle()
     val spoken by vm.navigator.spoken.collectAsStateWithLifecycle()
+    val reply by vm.navigator.reply.collectAsStateWithLifecycle()
     var asked by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.navigator.listen()
@@ -148,6 +162,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val bubble = when {
             listening -> heard ?: "Listening… try \"let's go to slope 32\""
+            reply != null -> reply
             asked -> spoken?.announcement?.text
             else -> null
         }
@@ -210,19 +225,19 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle("You")
         OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text("Display name") })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.copy(ability = a) } }, { Text(a.label) }) }
+            Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(a.label) }) }
         }
+        SectionTitle("Slopes on my routes")
+        RoutePrefsRows(vm)
+        Text("\"Avoid\" keeps a colour off your routes unless there's no other way (then Pistio warns you). \"Rather not\" takes it only when it saves a lot of time.",
+            style = MaterialTheme.typography.bodySmall)
         SectionTitle("Ski area")
-        (downloaded + ResortInfo.presets.filter { p -> downloaded.none { it.id == p.id } }).forEach { r ->
-            Row(Modifier.fillMaxWidth().clickable { vm.selectResort(r) }.padding(vertical = 10.dp)) {
-                Text(r.name, Modifier.weight(1f))
-                if (info?.id == r.id) Text("✓", color = MaterialTheme.colorScheme.primary)
-            }
-        }
+        // The ski area follows where you are; nothing to pick.
+        Text(info?.name ?: "Not at a ski area", Modifier.padding(vertical = 6.dp))
         info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }) { Text("Refresh map data") } }
         Text("Lifts close at ${s.liftsCloseHour}:00")
         Slider(s.liftsCloseHour.toFloat(), { v -> vm.settings.update { it.copy(liftsCloseHour = v.toInt()) } }, valueRange = 12f..22f, steps = 9)
-        Text("Downloaded areas work offline. ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
+        Text("Pistio opens the ski area you're in by itself. Areas you've been to work offline. ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle("Voice")
         Text("Language · Limba")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

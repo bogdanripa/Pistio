@@ -109,6 +109,8 @@ fun PistioRoot(vm: AppViewModel) {
     val tab by vm.tab.collectAsStateWithLifecycle()
     val account by vm.account.account.collectAsStateWithLifecycle()
     if (account == null) { SignInScreen(vm); return }
+    val settingsState by vm.settings.state.collectAsStateWithLifecycle()
+    if (!settingsState.askedLevel) { LevelScreen(vm); return }
     val sp = vm.container.speech()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -168,11 +170,22 @@ fun SkiScreen(vm: AppViewModel) {
         focus = if (map != null && me != null && map.boundingBox?.contains(me) == true) BoundingBox.around(me, 1_500.0) else map?.boundingBox
     }
     LaunchedEffect(selectedWayState?.id) { selectedWayState?.let { focus = BoundingBox.enclosing(it.geometry) } }
+    val nearbyPanel by vm.navigator.nearbyPanel.collectAsStateWithLifecycle()
+    LaunchedEffect(nearbyPanel) {
+        val p = nearbyPanel ?: return@LaunchedEffect
+        val pts = p.options.map { it.poi.coordinate } + listOfNotNull(rec.lastPoint?.coordinate?.takeIf { !p.away })
+        BoundingBox.enclosing(pts)?.let { b ->
+            // Leave room for the sheet over the bottom half.
+            val dLat = maxOf(b.maxLatitude - b.minLatitude, 0.004)
+            focus = BoundingBox(b.minLatitude - dLat * 1.6, b.minLongitude - 0.002, b.maxLatitude + dLat * 0.3, b.maxLongitude + 0.002)
+        }
+    }
 
     val items = buildList {
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
         selectedWay?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
         route?.let { add(MapItem.Line(it.route.geometry, Brand.Teal.copy(alpha = 0.9f), 14f)) }
+        nearbyPanel?.options?.forEachIndexed { i, o -> add(MapItem.Numbered(o.poi.coordinate, i + 1, o.poi.name ?: o.poi.displayName)) }
         val g = group
         if (g != null) {
             g.members.forEach { m -> m.route?.let { add(MapItem.Line(it.geometry, Brand.Navy.copy(alpha = 0.35f), 6f)) } }
@@ -196,7 +209,7 @@ fun SkiScreen(vm: AppViewModel) {
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchPill(
-                title = map?.name ?: sp.t("Choose a ski area", "Alege o zonă de schi"),
+                title = map?.name ?: "Pistio",
                 hint = if (map != null) sp.t("Slopes, lifts, huts", "Pârtii, instalații, cabane") else null,
                 onClick = { if (map != null) showSearch = true },
                 onLocate = {
@@ -240,6 +253,10 @@ fun SkiScreen(vm: AppViewModel) {
         }
     }
 
+    nearbyPanel?.let { p ->
+        ModalBottomSheet(onDismissRequest = { vm.navigator.closeNearby() }) { NearbySheet(vm, p) }
+    }
+
     if (showSearch && map != null) {
         ModalBottomSheet(onDismissRequest = { showSearch = false }) {
             SlopeSearch(vm, onShow = { way ->
@@ -272,10 +289,25 @@ fun SkiScreen(vm: AppViewModel) {
     problemPoi?.let { p ->
         ModalBottomSheet(onDismissRequest = { problemPoi = null }) { ReportProblemSheet(vm, poi = p) { problemPoi = null } }
     }
+    // A route picked on screen opens as an itinerary first (time, distance, steps, Go).
+    LaunchedEffect(route?.awaitingStart) { if (route?.awaitingStart == true) showRoute = true }
     if (showRoute) route?.let { r ->
         ModalBottomSheet(onDismissRequest = { showRoute = false }) {
             Column(Modifier.padding(16.dp).navigationBarsPadding()) {
                 Text(r.title, style = MaterialTheme.typography.titleLarge)
+                // The itinerary at a glance: how long, how far, and what it respects.
+                Text("${Format.duration(r.route.duration)} · ${Format.distance(r.route.distance)}",
+                    style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
+                val prefs = vm.settings.current.routePrefs.summary(sp)
+                if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
+                if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ Only way there includes ${r.route.avoidedSlopes.joinToString()}.",
+                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                if (r.route.liftsClosed) Text("The lifts have closed for today: this is the way for when they open.",
+                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                if (r.awaitingStart) androidx.compose.material3.Button(onClick = { vm.startRoute(); showRoute = false },
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text("Go") }
+                r.previewArea?.let { Text("Directions start once you're at $it.", style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
                 RouteSteps(r.route)
             }
@@ -465,16 +497,16 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech) {
                 return@Column
             }
             Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(36.dp))
-            Text(sp.t("Pistio picks the ski area from where you are.", "Pistio alege zona de schi după locul în care ești."),
-                style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Text(sp.t("Not at the slopes yet? Have a look at one:", "Încă nu ești pe pârtie? Aruncă o privire:"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ResortInfo.presets.forEach { r -> FilledTonalButton(onClick = { vm.selectResort(r) }) { Text(r.name) } }
-                OutlinedButton(onClick = { rec.lastPoint?.let { vm.selectResort(ResortInfo.around(it.coordinate)) } }, enabled = rec.lastPoint != null) {
-                    Icon(Icons.Filled.MyLocation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.t("Around me", "Lângă mine"))
-                }
-            }
+            Text(sp.t("You're not at a ski area.", "Nu ești într-o zonă de schi."),
+                style = MaterialTheme.typography.titleMedium, color = Brand.Navy, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(sp.t("Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
+                "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure."),
+                style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            val nearest by vm.container.autoResort.nearest.collectAsStateWithLifecycle()
+            nearest?.let { Text(it.label(sp), style = MaterialTheme.typography.titleSmall, color = Brand.Navy,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+            if (rec.lastPoint == null) Text(sp.t("Waiting for your location…", "Se așteaptă locația…"),
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
             error?.let { Text(it, color = Brand.Signal, style = MaterialTheme.typography.bodySmall) }
         }
     }

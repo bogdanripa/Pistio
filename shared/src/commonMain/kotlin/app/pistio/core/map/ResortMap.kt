@@ -213,13 +213,18 @@ data class ResortMap(
 
     /** The slope or lift passing closest to a coordinate, within [maxDistance] metres. */
     fun nearestWay(to: Coordinate, maxDistance: Double = 50.0): MapWay? {
+        // Against the drawn line, not the routing graph: every visible bit of a slope or lift is tappable.
         var best: MapWay? = null
         var bestD = maxDistance
-        for (e in edges) {
-            val way = ways[e.wayId] ?: continue
+        for (way in ways.values) {
             if (way.type == WayType.CONNECTOR) continue
-            val d = Geo.distanceToSegment(to, nodes[e.from], nodes[e.to])
-            if (d <= bestD) { bestD = d; best = way }
+            val g = way.geometry
+            for (i in 0 until g.size - 1) {
+                val d = Geo.distanceToSegment(to, g[i], g[i + 1])
+                // Lifts are drawn over slopes: on a near-tie prefer the lift, which is what's on top.
+                val adj = if (way.isLift) d - 4.0 else d
+                if (adj <= bestD) { bestD = adj; best = way }
+            }
         }
         return best
     }

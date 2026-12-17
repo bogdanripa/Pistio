@@ -31,6 +31,8 @@ sealed interface MapItem {
     data class Line(val points: List<Coordinate>, val color: Color, val width: Float = 8f) : MapItem
     data class Dot(val at: Coordinate, val color: Color, val title: String, val radius: Double = 6.0) : MapItem
     data class Pin(val at: Coordinate, val title: String) : MapItem
+    /** A numbered Toilets / Food result, matching its row in the list. */
+    data class Numbered(val at: Coordinate, val number: Int, val title: String) : MapItem
     /** A friend: round avatar with initials, white ring, tail and a name pill (faded when stale). */
     data class Friend(val at: Coordinate, val name: String, val status: Color?, val stale: Boolean,
                       val minutesAgo: Int = 0, val concern: Boolean = false) : MapItem
@@ -111,6 +113,12 @@ private fun addItem(view: MapView, item: MapItem) {
             title = item.title
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
         }
+        is MapItem.Numbered -> Marker(view).apply {
+            position = item.at.geo()
+            title = item.title
+            icon = android.graphics.drawable.BitmapDrawable(view.resources, numberPin(view.resources.displayMetrics.density, item.number))
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+        }
         is MapItem.Friend -> Marker(view).apply {
             position = item.at.geo()
             title = item.name
@@ -123,6 +131,27 @@ private fun addItem(view: MapView, item: MapItem) {
 }
 
 private const val FRIEND_TAIL_FRACTION = 50f / 74f
+
+/** Blue numbered circle with a white ring and a small tail. */
+private fun numberPin(d: Float, n: Int): android.graphics.Bitmap {
+    val w = (36 * d).toInt(); val h = (44 * d).toInt()
+    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val r = 16 * d; val cx = w / 2f; val cy = r + 2 * d
+    p.color = android.graphics.Color.WHITE
+    val tail = android.graphics.Path().apply { moveTo(cx - 6 * d, cy + r - 3 * d); lineTo(cx + 6 * d, cy + r - 3 * d); lineTo(cx, h.toFloat()); close() }
+    p.setShadowLayer(3 * d, 0f, 1.5f * d, 0x55000000)
+    c.drawPath(tail, p)
+    c.drawCircle(cx, cy, r, p)
+    p.clearShadowLayer()
+    p.color = Brand.Blue.toArgb()
+    c.drawCircle(cx, cy, r - 3 * d, p)
+    p.color = android.graphics.Color.WHITE
+    p.textSize = 16 * d; p.isFakeBoldText = true; p.textAlign = Paint.Align.CENTER
+    c.drawText(n.toString(), cx, cy - (p.descent() + p.ascent()) / 2, p)
+    return bmp
+}
 
 private val friendPalette = intArrayOf(
     0xFFE84D3D.toInt(), 0xFF2980BA.toInt(), 0xFF8F45AD.toInt(), 0xFFD45400.toInt(),

@@ -25,7 +25,7 @@ final class RegroupController {
     @discardableResult
     func start() -> String {
         let sp = model.speech
-        guard let map = model.map, let router = model.router else { return sp.t(en: "Choose a ski area first.", ro: "Alegeți mai întâi un domeniu schiabil.") }
+        guard let map = model.map, let router = model.router else { return sp.t(en: "That works once you're at a ski area.", ro: "Merge când sunteți într-o zonă de schi.") }
         guard let me = model.recorder.lastPoint?.coordinate else { return sp.t(en: "I don't know where you are yet. Wait for GPS.", ro: "Încă nu știu unde sunteți. Așteptați semnalul GPS.") }
         stop()
         let now = Date().epoch

@@ -28,6 +28,17 @@ final class PistioServer {
         return true
     }
 
+    /// Sign in with Apple: same session as Google. [fullName] only exists on the first sign-in.
+    func signInApple(identityToken: String, authorizationCode: String?, fullName: String?) async -> Bool {
+        var body: [String: Any] = ["identityToken": identityToken]
+        if let authorizationCode { body["authorizationCode"] = authorizationCode }
+        if let fullName { body["fullName"] = fullName }
+        guard let r = try? await call("POST", "/api/auth/apple", body, auth: false),
+              let t = r["token"] as? String else { return false }
+        token = t
+        return true
+    }
+
     func signOut() { token = nil }
 
     func setName(_ name: String) async throws { _ = try await call("PUT", "/api/me", ["name": name]) }

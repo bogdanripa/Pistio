@@ -209,6 +209,9 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         "https://overpass.kumi.systems/api/interpreter",
     )
 
+    /** Left the ski area: the map closes until the next one. */
+    fun close() { _current.value = null; _info.value = null }
+
     fun openLast(id: String?) {
         val info = _downloaded.value.firstOrNull { it.id == id } ?: return
         select(info)
@@ -240,7 +243,31 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    private fun download(info: ResortInfo): String = overpass(OsmImporter.overpassQuery(info.box), 180_000)
+    /** Pistio's server keeps a copy of each ski area's map; the public OpenStreetMap servers are the fallback. */
+    private fun download(info: ResortInfo): String {
+        val query = OsmImporter.overpassQuery(info.box)
+        return fromPistio(info, query) ?: overpass(query, 180_000)
+    }
+
+    private fun fromPistio(info: ResortInfo, query: String): String? = runCatching {
+        val b = info.box
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("id", kotlinx.serialization.json.JsonPrimitive(info.id))
+            put("name", kotlinx.serialization.json.JsonPrimitive(info.name))
+            put("bbox", kotlinx.serialization.json.JsonArray(listOf(b.minLatitude, b.minLongitude, b.maxLatitude, b.maxLongitude).map { kotlinx.serialization.json.JsonPrimitive(it) }))
+            put("query", kotlinx.serialization.json.JsonPrimitive(query))
+        }.toString()
+        val conn = URL("${PistioServer.BASE}/api/area").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 5_000
+        conn.readTimeout = 10_000
+        conn.doOutput = true
+        conn.setRequestProperty("User-Agent", USER_AGENT)
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        if (conn.responseCode != 200) return@runCatching null
+        conn.inputStream.bufferedReader().use { it.readText() }.takeIf { it.trimStart().startsWith("{") }
+    }.getOrNull()
 
     /** Runs an Overpass query on the public endpoints in turn, twice, backing off when servers are busy
      *  (blocking; call off the main thread). */

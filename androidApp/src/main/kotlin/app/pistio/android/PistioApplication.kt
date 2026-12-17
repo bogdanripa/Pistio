@@ -18,6 +18,8 @@ import app.pistio.android.data.AutoResort
 import app.pistio.android.data.ResortRepository
 import app.pistio.android.data.Settings
 import app.pistio.android.data.SocialRepository
+import app.pistio.android.data.PistioServer
+import app.pistio.android.data.ServerFriendsService
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.MapWay
 import app.pistio.core.social.AliasScope

@@ -12,6 +12,8 @@ struct PistioApp: App {
                     AccountDeletedView()
                 } else if model.account.account == nil {
                     SignInView()
+                } else if !model.settings.askedLevel {
+                    LevelView()
                 } else {
                     RootView()
                 }

@@ -106,9 +106,15 @@ final class AppModel {
     func connectServer() async {
         guard let a = account.account, !isGuest else { return }
         if !server.hasSession {
-            guard let token = account.idToken else { return }
             let name = settings.displayName == "Me" ? a.firstName : settings.displayName
-            guard await server.signIn(idToken: token, name: name) else { return }
+            if account.isApple {
+                guard let ap = account.apple,
+                      await server.signInApple(identityToken: ap.identityToken, authorizationCode: ap.authorizationCode,
+                                               fullName: ap.fullName ?? name) else { return }
+            } else {
+                guard let token = account.idToken else { return }
+                guard await server.signIn(idToken: token, name: name) else { return }
+            }
         }
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
     }
@@ -320,6 +326,28 @@ final class AppSettings {
     var ability: Ability {
         didSet { UserDefaults.standard.set(ability.rawValue, forKey: "ability") }
     }
+    /// "Avoid black slopes", "prefer red over black": per colour, used for every new itinerary.
+    var routePrefs: RoutePreferences {
+        didSet {
+            let d = UserDefaults.standard
+            d.set(routePrefs.blue.name, forKey: "prefBlue"); d.set(routePrefs.red.name, forKey: "prefRed")
+            d.set(routePrefs.black.name, forKey: "prefBlack")
+        }
+    }
+    /// Onboarding's "How do you ski?" answered (or skipped).
+    var askedLevel: Bool {
+        didSet { UserDefaults.standard.set(askedLevel, forKey: "askedLevel") }
+    }
+
+    /// A level comes with sensible colours (a beginner avoids blacks); the skier can change them after.
+    func setLevel(_ a: Ability) {
+        ability = a
+        switch a {
+        case .beginner: routePrefs = RoutePreferences.companion.BEGINNER
+        case .intermediate: routePrefs = RoutePreferences.companion.INTERMEDIATE
+        case .advanced: routePrefs = RoutePreferences.companion.ADVANCED
+        }
+    }
     var displayName: String {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }
     }
@@ -368,13 +396,20 @@ final class AppSettings {
         liftsCloseHour = d.object(forKey: "liftsCloseHour") as? Int ?? 16
         skiDayReminders = d.object(forKey: "skiDayReminders") as? Bool ?? true
         language = d.string(forKey: "language") ?? "system"
+        func choice(_ k: String, _ fallback: SlopeChoice) -> SlopeChoice {
+            d.string(forKey: k).flatMap { n in SlopeChoice.entries.first { $0.name == n } } ?? fallback
+        }
+        let lvl = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
+        let base: RoutePreferences = lvl == .beginner ? .companion.BEGINNER : lvl == .intermediate ? .companion.INTERMEDIATE : .companion.ADVANCED
+        routePrefs = RoutePreferences(blue: choice("prefBlue", base.blue), red: choice("prefRed", base.red), black: choice("prefBlack", base.black))
+        askedLevel = d.bool(forKey: "askedLevel") || d.string(forKey: "ability") != nil
         if let id = d.string(forKey: "userID") { deviceID = id } else {
             deviceID = UUID().uuidString
             d.set(deviceID, forKey: "userID")
         }
     }
 
-    var profile: SkierProfile { ability.profile }
+    var profile: SkierProfile { routePrefs.applyTo(base: ability.profile) }
 
     var liftsCloseToday: Date? {
         Calendar.current.date(bySettingHour: liftsCloseHour, minute: 0, second: 0, of: Date())

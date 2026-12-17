@@ -28,7 +28,9 @@ const val PRIVACY_URL = "https://pistio-coolify.bogdanripa.com/privacy.html"
 class AccountRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
     private val _account = MutableStateFlow(
-        prefs.getString("account", null)?.let { runCatching { PistioJson.decodeAccount(it) }.getOrNull() },
+        prefs.getString("account", null)?.let { runCatching { PistioJson.decodeAccount(it) }.getOrNull() }
+            // Guest profiles from earlier builds: sign-in is required now.
+            ?.takeUnless { it.id.startsWith("guest-") || (it.id.startsWith("dev-") && !app.pistio.android.BuildConfig.DEBUG) },
     )
     val account: StateFlow<Account?> = _account.asStateFlow()
 
@@ -87,6 +89,12 @@ class AccountRepository(private val context: Context) {
     }
 
     /** Use Pistio without a Google account: a local guest profile that stays on this device. */
+    /** Emulator testing only: a local profile, never in release builds. */
+    fun signInDeveloper() {
+        if (!app.pistio.android.BuildConfig.DEBUG) return
+        save(Account("dev-" + java.util.UUID.randomUUID().toString().take(8), null, "Developer", null, Time.now()))
+    }
+
     fun continueAsGuest() {
         save(Account("guest-" + java.util.UUID.randomUUID().toString().take(8), null, "Guest", null, Time.now()))
     }
