@@ -17,10 +17,13 @@ continue with the screen locked (UIBackgroundModes: location, audio). If the use
 ski-day reminders, Pistio uses region monitoring (geofences around ski areas, "Always" permission) to
 remind them to start recording when they arrive. Recording is always shown with a Live Activity.
 
-**Google Play (Location permissions declaration):** Pistio does not request ACCESS_BACKGROUND_LOCATION.
-Recording and navigation run in a foreground service (type `location`) that the user starts and that
-shows a persistent notification, so the permission declaration is for foreground-service location only.
-Video for the declaration: start a ski day → lock the phone → notification shows the day in progress.
+**Google Play (Location permissions declaration, ACCESS_BACKGROUND_LOCATION):** Recording and
+navigation run in a foreground service (type `location`) that the user starts, with a persistent
+notification; that part needs no background permission. Background location is requested only for the
+optional **ski-day reminders** (More > Reminders): Pistio notices when the user arrives at a ski area
+with the app closed and reminds them to start recording. It is off by default and requested in context
+with an explanation. Video for the declaration: More > Reminders → turn on → permission prompt → arrive
+at a ski area → reminder notification. If Play rejects this, ship without reminders on Android first.
 
 ## Privacy (App Store "App Privacy" / Play "Data safety")
 | Data | Collected | Linked to user | Purpose | Shared |
