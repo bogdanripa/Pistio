@@ -1,0 +1,5 @@
+Pistio works without an account: on the first screen tap "Continue without an account". This creates a local guest profile; recording a ski day, the slope map, voice navigation, the logbook and friend invites all work as a guest. Optional Google sign-in only adds your Google name and photo to your profile.
+
+Background location: recording a ski day runs in the background (the user taps START; a Live Activity shows it is recording and STOP ends it), so runs, lifts and speed are tracked with the phone in a pocket. Live location is shared only with friends or trip groups the user chooses, and only while "Share my live location" is on.
+
+The map and runs are easiest to see near a ski area, e.g. simulate the location 46.2353, 10.8405 (Madonna di Campiglio, Italy). Account deletion: More > Settings > Account > Delete account.
