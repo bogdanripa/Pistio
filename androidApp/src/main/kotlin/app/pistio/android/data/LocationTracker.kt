@@ -17,6 +17,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlin.math.roundToInt
 import app.pistio.android.MainActivity
 import app.pistio.android.PistioApplication
 import app.pistio.android.R
@@ -181,14 +185,34 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
 /** Foreground service that keeps GPS running with the screen off. No reception needed. */
 class RecordingService : LifecycleService() {
     private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }
-    private val tracker by lazy { (application as PistioApplication).container.tracker }
+    private val container by lazy { (application as PistioApplication).container }
+    private val tracker by lazy { container.tracker }
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) = tracker.ingest(result.locations)
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        // A live notification like a lock-screen widget: altitude, elapsed time, distance, where you are.
+        // Re-posted only when what it shows changes (stats every ~10 s, altitude in 10 m steps).
+        lifecycleScope.launch {
+            tracker.state.map { s ->
+                listOf(s.isRecording, s.liveStats, s.activity, s.lastPoint?.altitude?.let { (it / 10).roundToInt() }, wayHere(s)?.id)
+            }.distinctUntilChanged().collect {
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+            }
+        }
+    }
+
+    private fun wayHere(s: RecordingState) = s.lastPoint?.let { p -> container.mapState.value?.first?.nearestWay(p.coordinate, 40.0) }
+
     @SuppressLint("MissingPermission")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (intent?.action == ACTION_FINISH) {
+            tracker.stopRecording()
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP || !tracker.hasPermission) {
             stopSelf()
             return START_NOT_STICKY
@@ -222,15 +246,41 @@ class RecordingService : LifecycleService() {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.recording_channel), NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, CHANNEL)
+        val st = tracker.state.value
+        val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_ski)
-            .setContentTitle(getString(when {
-                tracker.state.value.isRecording -> R.string.recording_title
-                tracker.isNavigating -> R.string.guiding_title
-                else -> R.string.regroup_title
-            }))
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(open)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        if (!st.isRecording) {
+            return b.setContentTitle(getString(if (tracker.isNavigating) R.string.guiding_title else R.string.regroup_title)).build()
+        }
+        val sp = container.speech()
+        val stats = st.liveStats
+        val resort = container.mapState.value?.first?.name
+        val here = wayHere(st)?.let { sp.shortName(it) }
+        val activity = when (st.activity) {
+            ActivityKind.SKIING -> sp.t("Skiing", "Schiezi")
+            ActivityKind.LIFT -> sp.t("On a lift", "Pe instalație")
+            else -> sp.t("Stopped", "Oprit")
+        }
+        val altitude = st.lastPoint?.altitude?.let { "${it.roundToInt()} m" }
+        val distance = if (stats.totalDistance >= 1000) "%.1f km".format(stats.totalDistance / 1000) else "${stats.totalDistance.roundToInt()} m"
+        val line = listOfNotNull(altitude, distance, sp.t("${stats.runs} runs", "${stats.runs} coborâri"),
+            sp.t("top ${(stats.topSpeed * 3.6).roundToInt()} km/h", "maxim ${(stats.topSpeed * 3.6).roundToInt()} km/h")).joinToString(" · ")
+        val finish = PendingIntent.getService(this, 1, Intent(this, RecordingService::class.java).setAction(ACTION_FINISH),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return b.setContentTitle(listOfNotNull(activity, here).joinToString(" · "))
+            .setContentText(line)
+            .setSubText(resort)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(line))
+            // The system ticks the elapsed time itself, like the lock-screen widget's duration.
+            .setUsesChronometer(true)
+            .setShowWhen(true)
+            .setWhen(((st.startedAt ?: (System.currentTimeMillis() / 1000.0)) * 1000).toLong())
+            .addAction(0, sp.t("Finish", "Închei"), finish)
             .build()
     }
 
@@ -238,6 +288,7 @@ class RecordingService : LifecycleService() {
         private const val CHANNEL = "recording"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "stop"
+        private const val ACTION_FINISH = "finish"
 
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))

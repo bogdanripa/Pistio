@@ -27,11 +27,15 @@ targets:
     sources:
       - path: Pistio
       - path: WatchShared
+      - path: LiveActivity
     configFiles:
       Debug: Config/Pistio.xcconfig
       Release: Config/Pistio.xcconfig
     dependencies:
       - package: GoogleSignIn
+      # Lock Screen / Dynamic Island while recording.
+      - target: PistioWidgets
+        embed: true
       # Apple Watch companion, embedded in the iPhone app.
       - target: PistioWatch
         embed: true
@@ -81,6 +85,7 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: >-
           Pistio keeps recording your ski day while your phone is in your pocket, and (if you turn on
           ski-day reminders) notices when you reach a ski area so it can remind you to start recording.
+        NSSupportsLiveActivities: true
         LSSupportsOpeningDocumentsInPlace: false
         UISupportsDocumentBrowser: false
         UTImportedTypeDeclarations:
@@ -100,6 +105,24 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [app.pistio.skiz, com.topografix.gpx]
+
+  PistioWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PistioWidgets
+      - path: LiveActivity
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.pistio.ios.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+    info:
+      path: PistioWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Pistio
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
   PistioWatch:
     type: application

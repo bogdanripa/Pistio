@@ -177,6 +177,21 @@ Four tabs: **Ski** (home), **Friends**, **Logbook**, **More**.
   on the map are labelled as demo friends.
 - **More** holds ski-day reminders, "Improve the map" (it was its own tab) and settings.
 
+## Recording on the Lock Screen
+
+While you record, the ski day stays on the Lock Screen, like Ski Tracks does:
+- **What it shows:** the day ("Day 14 · 2026/27"), what you're doing, and the slope or lift you're on.
+- **Numbers:** altitude, elapsed time and total distance.
+- **STOP button:** finishes and saves the day.
+- **While guiding:** the next instruction, so a glance at the phone is enough.
+
+- **iOS:** a Live Activity (`LiveActivity/` + the `PistioWidgets` extension). It also shows in the Dynamic
+  Island: activity and distance when compact, everything when expanded. The time ticks on its own. The app
+  sends an update only when something it shows changes: stats about every 10 s, altitude in 10 m steps, the
+  slope or lift, or the instruction. STOP is a `LiveActivityIntent`, so it works without opening the app.
+- **Android:** the recording notification. It is public on the lock screen, shows the same numbers and
+  where you are, and the system ticks the elapsed time. The "Finish" button saves the day.
+
 ## Ski-day reminders ("you forgot to press Start")
 
 On by default; needs "Allow all the time" (Android) or "Always" (iOS) location, which is asked for from

@@ -18,6 +18,10 @@ final class LocationRecorder: NSObject {
 
     var onLocation: ((TrackPoint) -> Void)?
     var onFinishDay: ((SkiDay) -> Void)?
+    /// Recording started (or resumed after the app was killed).
+    var onStart: (() -> Void)?
+    /// Recording stopped, whether or not the day was long enough to keep.
+    var onStop: (() -> Void)?
 
     @ObservationIgnored private let manager = CLLocationManager()
     @ObservationIgnored private var lastStatsUpdate = Date.distantPast
@@ -49,7 +53,7 @@ final class LocationRecorder: NSObject {
     /// Location for the map, without recording.
     func startMonitoring() {
         manager.startUpdatingLocation()
-        if isRecording { beginBackgroundUpdates() }
+        if isRecording { beginBackgroundUpdates(); onStart?() }
     }
 
     func startRecording() {
@@ -60,6 +64,7 @@ final class LocationRecorder: NSObject {
         isRecording = true
         beginBackgroundUpdates()
         manager.startUpdatingLocation()
+        onStart?()
     }
 
     func stopRecording() {
@@ -69,6 +74,7 @@ final class LocationRecorder: NSObject {
         FileStore.remove(Self.checkpointURL)
         let recorded = points
         points = []
+        onStop?()
         guard recorded.count >= 20 else { return }
         onFinishDay?(PistioCore.shared.recordedDay(points: recorded))
     }

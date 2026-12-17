@@ -26,6 +26,8 @@ final class AppModel {
     let social = SocialStore()
     /// Ski-day reminders ("Skiing at Campiglio? Start recording"); set up in init (needs `self`).
     @ObservationIgnored private(set) var presence: PresenceMonitor!
+    /// The recording on the Lock Screen and in the Dynamic Island.
+    @ObservationIgnored private(set) var liveActivity: LiveActivityController!
     /// An invite opened before sign-in; handled once the Google account is known.
     @ObservationIgnored private var pendingInvite: String?
     /// Voice guidance and voice requests; set up in init (needs `self`).
@@ -46,6 +48,9 @@ final class AppModel {
         regroup = RegroupController(model: self)
         watch = WatchBridge(model: self)
         presence = PresenceMonitor(model: self)
+        liveActivity = LiveActivityController(model: self)
+        recorder.onStart = { [weak self] in self?.liveActivity.start() }
+        recorder.onStop = { [weak self] in self?.liveActivity.end() }
         recorder.onLocation = { [weak self] point in self?.handle(point) }
         recorder.onFinishDay = { [weak self] day in
             self?.logbook.add([day])
@@ -149,6 +154,7 @@ final class AppModel {
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }
         navigator.update(point)
         watch.push()
+        liveActivity.refresh()
     }
 }
 
