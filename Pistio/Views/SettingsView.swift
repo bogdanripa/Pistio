@@ -42,6 +42,20 @@ struct SettingsView: View {
                     Text("Avoid: only if there's no other way. Rather not: only when it saves a lot of time.")
                 }
                 Section {
+                    let lines = model.pace.summary(sp: model.speech)
+                    if lines.isEmpty {
+                        Text("Pistio learns how fast you ski each colour, walk, and wait at lifts from the days you record, so times fit you. Record a day to start.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(lines, id: \.self) { Text($0) }
+                        Button("Reset my pace", role: .destructive) { model.resetPace() }
+                    }
+                } header: {
+                    Text("Your pace")
+                } footer: {
+                    Text("Learned from your recorded days; recent days count most.")
+                }
+                Section {
                     // The ski area follows where you are; nothing to pick.
                     LabeledContent("Here", value: model.resorts.currentInfo?.name ?? "Not at a ski area")
                     if let info = model.resorts.currentInfo {

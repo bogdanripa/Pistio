@@ -153,6 +153,36 @@ final class PistioServer {
         return try PistioJson.shared.decodeServerSocial(s: s)
     }
 
+    // MARK: Telemetry
+
+    /// Diagnostic logs: with the session when there is one, without before sign-in. True once stored.
+    func postLogs(_ body: String) async -> Bool { await rawString("POST", "/api/logs", body, bearer: token) != nil }
+
+    /// Lift waits measured from my track. True once stored.
+    func postQueues(_ body: String) async -> Bool {
+        guard let token else { return false }
+        return await rawString("POST", "/api/queues", body, bearer: token) != nil
+    }
+
+    /// Live waits at [area] as raw JSON; nil when unreachable or not deployed yet.
+    func liveQueues(area: String) async -> String? {
+        guard let token else { return nil }
+        let q = area.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? area
+        return await rawString("GET", "/api/queues?area=\(q)", nil, bearer: token)
+    }
+
+    private func rawString(_ method: String, _ path: String, _ body: String?, bearer: String?) async -> String? {
+        var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
+        req.httpMethod = method
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let bearer { req.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+        if let body { req.setValue("application/json", forHTTPHeaderField: "Content-Type"); req.httpBody = body.data(using: .utf8) }
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              let status = (resp as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else { return nil }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
     // MARK: HTTP
 
     private func socialCall(_ method: String, _ path: String) async throws -> SocialGraph {

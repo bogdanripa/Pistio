@@ -64,9 +64,16 @@ final class Navigator {
         }
         let here = model.recorder.lastPoint?.coordinate
         if inArea(here), let me = here {
+            let t0 = Date()
             guard let r = router.directions(from: me, toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions) else {
+                Diag.log("routing", "no_route", ["to": name, "toNode": node.intValue, "from": me, "profile": profileTag], level: "warn")
                 reply(sp.t(en: "I can't find a way to \(name) from here.", ro: "Nu găsesc o cale spre \(name) de aici.")); return false
             }
+            Diag.log("routing", "route", ["to": name, "toNode": node.intValue, "from": me, "eta": r.duration, "distance": r.distance,
+                "steps": r.steps.map(\.wayId).joined(separator: ","),
+                "waits": r.steps.filter { $0.wait > 0 }.map { "\($0.wayId):\(Int($0.wait))\($0.liveWait ? "L" : "")" }.joined(separator: ","),
+                "liftsClosed": r.liftsClosed, "avoided": r.avoidedSlopes.joined(separator: ","), "profile": profileTag,
+                "ms": Int(Date().timeIntervalSince(t0) * 1000)])
             pending = nil; previewArea = nil
             if overview { showOverview(r, title: name) } else { follow(r, title: name, announce: announce && !r.liftsClosed) }
             if r.liftsClosed {
@@ -137,6 +144,34 @@ final class Navigator {
         _ = navigate(to: option.poi.coordinate, name: Nearby.shared.title(option: option, s: model.speech), overview: true)
     }
 
+    /// What the router assumed about this skier, for the logs.
+    var profileTag: String {
+        let p = model.routingProfile
+        return "\(model.settings.ability.label) cruise=\(String(format: "%.2f", p.cruisingSpeed)) pace=\(p.pace.map { "\($0.key):\(String(format: "%.2f", $0.value.doubleValue))" }.joined(separator: ",")) walk=\(String(format: "%.2f", p.walkPace)) lifts=\(p.liftDeadTime.map { "\($0.key):\(Int($0.value.doubleValue))" }.joined(separator: ","))"
+    }
+
+    /// When guidance started and what it promised, to log the real arrival against it.
+    private var guidedSince: (at: Date, eta: Double)?
+
+    /// A slope or lift named by voice without its end: the next answer ("top", "jos") picks it.
+    private var askedEnd: MapWay?
+
+    /// To the [end] the skier picked: a slope's top or bottom, a lift's bottom station or (riding it) its top.
+    @discardableResult
+    func navigate(to way: MapWay, end: WayEnd, overview: Bool = true) -> Bool {
+        Diag.log("routing", "way_end_chosen", ["way": way.id, "end": end.name])
+        let sp = model.speech
+        return navigate(to: WayEnds.shared.coordinate(way: way, end: end), name: WayEnds.shared.name(way: way, end: end, sp: sp), overview: overview)
+    }
+
+    /// Top and bottom with their times from here, for the "Top or bottom?" buttons.
+    func endOptions(_ way: MapWay) -> [EndOption] {
+        guard let map = model.map else { return [] }
+        let me = model.recorder.lastPoint?.coordinate
+        return WayEnds.shared.options(way: way, map: map, router: model.router, from: inArea(me) ? me : nil,
+                                      profile: model.routingProfile, conditions: model.conditions, sp: model.speech)
+    }
+
     /// A lift is joined at its bottom station, a slope at its start.
     @discardableResult
     func navigate(to way: MapWay, overview: Bool = true) -> Bool {
@@ -165,6 +200,8 @@ final class Navigator {
 
     func follow(_ r: Route?, title: String, announce: Bool = true) {
         guard let r else { stop(); return }
+        if guidedSince == nil { guidedSince = (Date(), r.duration) }
+        Diag.log("guidance", "follow", ["to": title, "eta": r.duration, "steps": r.steps.count])
         if r != route { focusedLeg = nil }
         faster = nil
         awaitingStart = false
@@ -181,6 +218,10 @@ final class Navigator {
     }
 
     func stop() {
+        if route != nil, progress != nil {
+            Diag.log("guidance", "stopped", ["to": title, "remaining": remainingSeconds, "elapsed": guidedSince.map { Date().timeIntervalSince($0.at) }])
+        }
+        guidedSince = nil
         route = nil; title = nil; progress = nil; guide = nil; focusedLeg = nil
         pending = nil; previewArea = nil; awaitingStart = false
         next = nil; distanceToNext = nil
@@ -200,6 +241,12 @@ final class Navigator {
         state = p.update(position: point.coordinate, time: KotlinDouble(value: point.time))
         switch state {
         case .arrived:
+            // The number that tunes the ETAs: what we promised vs how long it really took.
+            if let g = guidedSince {
+                let actual = point.time - g.at.timeIntervalSince1970
+                Diag.log("guidance", "arrived", ["to": title, "eta": g.eta, "actual": actual, "ratio": g.eta > 0 ? actual / g.eta : nil, "profile": profileTag])
+            }
+            guidedSince = nil
             progress = nil
             next = nil; distanceToNext = nil; remainingSeconds = 0
             setNowPlaying(false)
@@ -207,6 +254,7 @@ final class Navigator {
             if let router = model.router,
                let r = router.route(from: point.coordinate, toNode: current.destinationNode,
                                     profile: model.routingProfile, conditions: model.conditions) {
+                Diag.log("routing", "off_route", ["at": point.coordinate, "rerouted": true, "eta": r.duration])
                 guidance(VoiceGuide.companion.rerouteIn(speech: model.speech))
                 follow(r, title: title ?? "", announce: false)
             }
@@ -229,16 +277,18 @@ final class Navigator {
         guard let alt = router.route(from: here, toNode: current.destinationNode, profile: model.routingProfile, conditions: model.conditions),
               let saved = RouteAdvice.shared.savings(remaining: remainingSeconds, current: current, alternative: alt)?.doubleValue else { return }
         faster = (alt, RouteAdvice.shared.fasterLine(saved: saved, via: RouteAdvice.shared.via(current: current, alternative: alt), sp: model.speech))
+        Diag.log("routing", "faster_offered", ["saved": saved, "remaining": remainingSeconds, "alt": alt.duration])
     }
 
     /// "Take it" on the faster-route banner.
     func takeFaster() {
         guard let f = faster else { return }
+        Diag.log("routing", "faster_taken", ["saved": remainingSeconds - f.route.duration])
         faster = nil
         follow(f.route, title: title ?? "", announce: false)
     }
 
-    func dismissFaster() { faster = nil; lastFasterCheck = Date().addingTimeInterval(600) }
+    func dismissFaster() { Diag.log("routing", "faster_dismissed"); faster = nil; lastFasterCheck = Date().addingTimeInterval(600) }
 
     private func refresh() {
         next = guide?.next
@@ -300,8 +350,13 @@ final class Navigator {
     @discardableResult
     func handleVoice(_ text: String, speak: Bool = true) -> String {
         let sp = model.speech
-        let cmd = PistioCore.shared.parseVoice(text: text, map: model.map, speech: sp)
+        // The answer to "Top or bottom?"
+        let asked = askedEnd
+        askedEnd = nil
+        let cmd = asked.flatMap { VoiceCommands.shared.answerEnd(text: text, way: $0, s: sp) }
+            ?? PistioCore.shared.parseVoice(text: text, map: model.map, speech: sp)
         recordUsage(cmd)
+        Diag.log("voice", "command", ["text": text, "intent": cmd.intent.name, "way": cmd.way?.id, "askEnd": cmd.askEnd, "dest": cmd.destinationName])
         let notFollowing = sp.t(en: "You're not following a route.", ro: "Nu urmați niciun traseu.")
         let reply: String
         // Kotlin enums arrive as classes; the entry name is the stable thing to switch on.
@@ -318,6 +373,7 @@ final class Navigator {
                                  ro: "Acum nu există un drum deschis spre \(dest) pe nivelul dumneavoastră.")
                 }
             } else {
+                if cmd.askEnd, let w = cmd.way { askedEnd = w }
                 reply = cmd.reply
             }
         case "STOP_NAVIGATION":
@@ -361,7 +417,14 @@ final class Navigator {
         default:
             reply = cmd.reply
         }
-        if speak { answer(reply) } else { lastReply = reply }
+        if speak {
+            // "Top or bottom?" waits for the answer right away.
+            if askedEnd != nil {
+                lastReply = reply
+                publish(Announcement(text: reply, kind: .info, turn: nil, short: nil))
+                speaker.speak(reply) { [weak self] in self?.listen() }
+            } else { answer(reply) }
+        } else { lastReply = reply }
         return reply
     }
 

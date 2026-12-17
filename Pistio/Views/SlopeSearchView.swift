@@ -100,11 +100,10 @@ struct SlopeDetailView: View {
             }
             Section {
                 Button("Show on map") { onShow(way) }
-                Button("Navigate here") {
-                    model.navigator.navigate(to: way)
+                EndChoice(way: way) { end in
+                    model.navigator.navigate(to: way, end: end)
                     onShow(way)
                 }
-                .disabled(model.recorder.lastPoint == nil)
             } footer: {
                 Text("Routes respect your ability (\(model.settings.ability.label)) and avoid closed slopes and lifts. "
                      + "Always follow on-mountain signage and closures.")

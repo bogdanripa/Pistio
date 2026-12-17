@@ -347,7 +347,7 @@ struct PisteLabelView: View {
                     .frame(width: 20, height: 20)
                     .background(RoundedRectangle(cornerRadius: 4).fill(Color(argb: label.symbol == .bar ? style.BAR : style.HUT)))
                     .padding(1.5).background(RoundedRectangle(cornerRadius: 5).fill(.white))
-                if let level = label.toilets { WCTag(level: level, small: true).offset(x: 14, y: -10) }
+                // No "WC" tag on huts and bars: too much on the map. Their sheet still says so.
             }
         default: // toilets
             WCTag(level: label.toilets ?? .unknown, small: false)
@@ -453,8 +453,8 @@ struct LegRow: View {
                     Text("\(leg.title) \(Format.distance(leg.distance))").font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     Text(leg.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandNavy)
-                    Text(leg.kind == .ride ? "Ride · \(Format.duration(leg.duration))"
-                         : "\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))")
+                    Text(leg.rideLine(sp: AppModel.shared.speech) ?? (leg.kind == .ride ? "Ride · \(Format.duration(leg.duration))"
+                         : "\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

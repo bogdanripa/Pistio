@@ -49,15 +49,12 @@ struct WaySheet: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    HStack {
-                        Button(way.isLift ? sp.t(en: "Take me to it", ro: "Du-mă la ea") : sp.t(en: "Take me there", ro: "Du-mă acolo")) {
-                            _ = model.navigator.navigate(to: way)
-                            model.selectedWay = nil
-                        }
-                        // Works without a fix too: the navigator previews from the middle of the area.
-                        .buttonStyle(.borderedProminent)
-                        Button(sp.t(en: "Nickname", ro: "Poreclă")) { naming = true }.buttonStyle(.bordered)
+                    // Top or bottom? Each with how long it takes from here.
+                    EndChoice(way: way) { end in
+                        model.navigator.navigate(to: way, end: end)
+                        model.selectedWay = nil
                     }
+                    Button(sp.t(en: "Give it a nickname", ro: "Dă-i o poreclă")) { naming = true }.buttonStyle(.borderless)
                 }
                 links(d.leadsToLabel, d.leadsTo)
                 links(d.reachedFromLabel, d.reachedFrom)
@@ -135,6 +132,44 @@ struct WaySheet: View {
         case .community: return sp.t(en: "Pistio community", ro: "comunitatea Pistio")
         case .inferred: return sp.t(en: "inferred, not verified", ro: "dedus, neverificat")
         default: return "OpenStreetMap"
+        }
+    }
+}
+
+
+/// "Take me to…": the top or the bottom of a slope, a lift's bottom or top station, each with its time.
+struct EndChoice: View {
+    @Environment(AppModel.self) private var model
+    let way: MapWay
+    let go: (WayEnd) -> Void
+    @State private var options: [EndOption] = []
+
+    var body: some View {
+        let sp = model.speech
+        VStack(alignment: .leading, spacing: 6) {
+            Text(sp.t(en: "TAKE ME TO…", ro: "DU-MĂ LA…")).font(.caption.weight(.bold)).tracking(1.2).foregroundStyle(Color.brandBlue)
+            HStack(spacing: 8) {
+                ForEach([WayEnd.top, WayEnd.bottom], id: \.self) { end in
+                    let o = options.first { $0.end == end }
+                    let primary = way.isLift ? end == .bottom : end == .top
+                    Button { go(end) } label: {
+                        VStack(spacing: 2) {
+                            Text(o?.label ?? WayEnds.shared.label(way: way, end: end, sp: sp)).font(.subheadline.weight(.bold)).lineLimit(1)
+                            Text(o?.route.map { RouteAdvice.shared.about(seconds: $0.duration) }
+                                 ?? (options.isEmpty ? "…" : sp.t(en: "from the lifts", ro: "de la instalații")))
+                                .font(.caption)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .foregroundStyle(primary ? .white : Color.brandBlue)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(primary ? Color.brandBlue : Color.brandBlue.opacity(0.1)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .task(id: way.id) {
+            let nav = model.navigator, w = way
+            options = nav.endOptions(w)
         }
     }
 }

@@ -21,8 +21,40 @@ final class AppModel {
     /// The skier routes are planned for: level and colours from Settings, speed from the last recorded days (PersonalPace).
     var routingProfile: SkierProfile {
         let recent = logbook.days.sorted { $0.start > $1.start }.prefix(10).map(\.stats)
-        return PersonalPace.shared.apply(base: settings.profile, days: Array(recent))
+        return PaceBook.companion.profile(base: settings.profile, book: pace, days: Array(recent))
     }
+
+    /// Your own pace per colour, walking and at lifts (Waze-style), learned from every recorded day.
+    private(set) var pace: PaceBook = PaceBook.companion.decode(s: UserDefaults.standard.string(forKey: "paceBook"))
+
+    func setPace(_ b: PaceBook) {
+        pace = b
+        UserDefaults.standard.set(b.encode(), forKey: "paceBook")
+    }
+
+    func resetPace() {
+        // Keep the list of days already seen, so a reset doesn't relearn them all at once.
+        setPace(PaceBook(slopes: [:], walk: PaceStat(factor: 1, runs: 0, seconds: 0), liftWaits: [:], learnedDays: pace.learnedDays))
+        Diag.log("pace", "reset")
+    }
+
+    /// Learns your pace from a recorded day at the current map's ski area.
+    func learnPace(_ day: SkiDay) {
+        guard let map, day.resortId == nil || day.resortId == map.id else { return }
+        let before = pace, base = settings.profile
+        Task.detached(priority: .utility) { [weak self] in
+            let after = before.learn(day: day, map: map, base: base)
+            await MainActor.run {
+                guard let self, after != before else { return }
+                self.setPace(after)
+                Diag.log("pace", "learned", ["day": day.id, "slopes": after.slopes.mapValues { "\(String(format: "%.2f", $0.factor)) x\($0.runs)" }.description,
+                                            "walk": after.walk.factor, "liftWaits": after.liftWaits.mapValues { $0.count }.description])
+            }
+        }
+    }
+
+    /// Live lift waits from everyone at this ski area: area id, lift id → seconds, when fetched.
+    @ObservationIgnored private var liveWaits: (area: String, waits: [String: KotlinDouble], at: Date)?
     let resorts = ResortStore()
     let contributions = ContributionStore()
     /// The friends server: invites, friendships and live locations.
@@ -89,10 +121,18 @@ final class AppModel {
             // Measure the day's lift queues on the resort map off the main thread, then file it.
             Task.detached(priority: .utility) {
                 let measured = PistioCore.shared.withLiftQueues(day: day, map: map)
-                await MainActor.run { self?.logbook.add([measured]) }
+                await MainActor.run {
+                    self?.logbook.add([measured])
+                    Diag.log("recording", "day_finished", ["points": day.points.count, "runs": Int(day.stats.runs),
+                        "queues": measured.liftQueues.count, "skiing": day.stats.skiingTime, "lift": day.stats.liftTime, "top": day.stats.topSpeed])
+                    if self?.recorder.isDemo == false { self?.learnPace(measured) }
+                }
             }
         }
+        Diag.start(server: server, deviceId: settings.deviceID)
+        Diag.area = { [weak self] in self?.map?.id }
         recorder.onStart = { [weak self] in
+            Diag.log("recording", "start")
             self?.liveActivity.start()
             self?.lastQueue = nil
         }
@@ -185,6 +225,7 @@ final class AppModel {
     func start() async {
         guard !started else { return }
         started = true
+        pollLiveWaits()
         recorder.requestAuthorization()
         recorder.startMonitoring()
         logbook.load()
@@ -273,6 +314,12 @@ final class AppModel {
                     self.contributions.submit(Contribution.companion.queueTime(queue: q, resortId: map.id, authorId: self.userId,
                                                                                reporterAccuracy: accuracy))
                     self.lastQueue = q
+                    Diag.log("queues", "measured", ["lift": q.liftId, "wait": q.wait])
+                }
+                // Everyone's live waits come from these: sent right away when "Help improve tracks" is on.
+                if !fresh.isEmpty, self.settings.contributeTraces {
+                    let body = Telemetry.shared.queuesBody(area: map.id, queues: fresh)
+                    Task { let ok = await self.server.postQueues(body); Diag.log("queues", "uploaded", ["n": fresh.count, "ok": ok], level: ok ? "info" : "warn") }
                 }
             }
         }
@@ -291,9 +338,11 @@ final class AppModel {
 
     /// Routing conditions including fresh community reports for the current resort.
     var conditions: RoutingConditions {
-        PistioCore.shared.conditions(now: Date().epoch,
+        let c = PistioCore.shared.conditions(now: Date().epoch,
                                      liftsCloseAt: settings.liftsCloseToday.map { KotlinDouble(value: $0.epoch) },
                                      contributions: contributions.items(for: resorts.current?.id))
+        guard let live = liveWaits, live.area == resorts.current?.id, Date().timeIntervalSince(live.at) < 15 * 60 else { return c }
+        return c.withLiveWaits(waits: live.waits)
     }
 
     /// The resort map with verified community corrections applied (rebuilt when either changes).
@@ -306,10 +355,39 @@ final class AppModel {
         guard let base = resorts.current else { map = nil; router = nil; mapLabels = []; return }
         let m = PistioCore.shared.applyCorrections(map: base, contributions: contributions.items(for: base.id),
                                                    now: Date().epoch)
+        if map?.id != m.id {
+            Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count])
+            backfillPace(areaId: m.id)
+        }
         map = m
         router = Router(map: m)
         mapLabels = PisteMapStyle.shared.labels(map: m)
         friends.refresh(around: m)
+    }
+
+    /// Your pace from days recorded before this version: learned once per day.
+    private func backfillPace(areaId: String) {
+        let todo = logbook.days.filter { $0.resortId == areaId && !pace.learnedDays.contains($0.id) }.sorted { $0.start < $1.start }.suffix(10)
+        Task { @MainActor in
+            for d in todo { if let day = logbook.day(d.id) { learnPace(day); try? await Task.sleep(nanoseconds: 300_000_000) } }
+        }
+    }
+
+    /// Live lift waits at this ski area, every 2 minutes.
+    func pollLiveWaits() {
+        Task { @MainActor in
+            while true {
+                if let id = map?.id, server.hasSession {
+                    if let body = await server.liveQueues(area: id) {
+                        let waits = Telemetry.shared.parseLiveWaits(body: body)
+                        liveWaits = (id, waits, Date())
+                        Diag.log("queues", "live_fetched", ["lifts": waits.count,
+                            "waits": waits.map { "\($0.key):\(Int($0.value.doubleValue))" }.joined(separator: ", ")])
+                    } else { Diag.log("queues", "live_unavailable", level: "warn") }
+                }
+                try? await Task.sleep(nanoseconds: 120_000_000_000)
+            }
+        }
     }
 
     /// Friends I'm on a trip with; empty when there's no trip (then everyone counts).
