@@ -11,6 +11,7 @@ import app.pistio.core.map.WayType
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.Alias
 import app.pistio.core.social.AliasBook
+import app.pistio.core.routing.SlopeChoice
 import app.pistio.core.social.AliasScope
 
 enum class VoiceIntent {
@@ -25,6 +26,8 @@ enum class VoiceIntent {
     FIND_FOOD,
     /** "Where's a bar?", "o bere?". */
     FIND_DRINK,
+    /** "Avoid black slopes", "prefer red over black", "all slopes are fine". See [VoiceCommand.slopeChoices]. */
+    SET_ROUTE_PREFS,
     UNKNOWN,
 }
 
@@ -48,6 +51,8 @@ data class VoiceCommand(
     val stepFree: Boolean = false,
     /** NAVIGATE: the seeded local name that was understood ("Spinale", "5 Laghi"). */
     val place: Place? = null,
+    /** SET_ROUTE_PREFS: "blue" / "red" / "black" → what the skier now wants for that colour. */
+    val slopeChoices: Map<String, app.pistio.core.routing.SlopeChoice> = emptyMap(),
 ) {
     /** The [Need] behind a FIND_* intent. */
     val need: Need? get() = when (intent) {
@@ -121,6 +126,7 @@ object VoiceCommands {
                 return VoiceCommand(VoiceIntent.WHERE_AM_I, "")
         }
         if (!namesAPlace(t, map)) facility(t)?.let { return it }
+        routePrefs(t, s)?.let { return it }
         teach(t, map, s)?.let { return it }
 
         // A nickname or local name on its own ("N1", "Spinale", "5 lague") is a destination too.
@@ -243,6 +249,55 @@ object VoiceCommands {
                 hay.contains(" $name ") || name.split(' ').any { w -> w.length >= 4 && w !in genericPlaceWords && hay.contains(" $w ") }
             } == true
         } == true
+    }
+
+    private val colourWords = listOf(
+        "blue" to Regex("\\b(blue|blues|albastr\\w*)\\b"),
+        "red" to Regex("\\b(red|reds|ro[sș]ii|ro[sș]ie|ro[sș]iile)\\b"),
+        "black" to Regex("\\b(black|blacks|negr\\w*|neagr\\w*)\\b"),
+    )
+
+    /**
+     * "Avoid black slopes", "no blacks", "I'd rather not do reds", "prefer red over black", "blacks are fine",
+     * "all slopes are fine"; "fără pârtii negre", "mai bine fără roșii", "prefer roșii în loc de negre".
+     * Not "take me to red 53": a slope's name or number makes it a destination.
+     */
+    private fun routePrefs(t: String, s: Speech): VoiceCommand? {
+        if (Regex("\\d").containsMatchIn(t) || navigate.any { t.startsWith(it) || t.contains(" $it ") }) return null
+        val padded = " $t "
+        fun any(vararg w: String) = w.any { padded.contains(it) }
+        val all = any(" all slopes", " any slope", " every slope", " all colours", " all colors", " all the slopes",
+            " toate pârtiile", " toate partiile", " orice pârtie", " orice partie")
+        val found = colourWords.mapNotNull { (k, r) -> r.find(t)?.let { k to it.range.first } }.sortedBy { it.second }.map { it.first }
+        if (found.isEmpty() && !all) return null
+        val choices: Map<String, SlopeChoice>
+        val prefer = any(" prefer ", " over ", " rather than ", " instead of ", " decât ", " decat ", " în loc de ", " in loc de ")
+        val rather = any(" rather not ", " prefer not ", " if possible", " if i can", " mai bine nu", " mai bine fără", " mai bine fara",
+            " pe cât posibil", " pe cat posibil", " less ")
+        val avoid = any(" avoid", " no ", " without ", " don't want", " dont want", " not ", " never ", " skip ", " evit", " fără ", " fara ",
+            " nu vreau", " deloc")
+        val allow = any(" allow", " fine", " ok ", " okay", " happy with", " include", " accept", " can do", " permi", " e bine", " sunt bune",
+            " merg pe ", " pot ")
+        choices = when {
+            all && (allow || !avoid) -> mapOf("blue" to SlopeChoice.ALLOW, "red" to SlopeChoice.ALLOW, "black" to SlopeChoice.ALLOW)
+            prefer && !rather && found.size >= 2 -> mapOf(found[0] to SlopeChoice.ALLOW, found[1] to SlopeChoice.PREFER_AVOID)
+            rather -> found.associateWith { SlopeChoice.PREFER_AVOID }
+            avoid -> found.associateWith { SlopeChoice.AVOID }
+            allow -> found.associateWith { SlopeChoice.ALLOW }
+            else -> return null
+        }
+        return VoiceCommand(VoiceIntent.SET_ROUTE_PREFS, prefsReply(choices, s), slopeChoices = choices)
+    }
+
+    private fun prefsReply(c: Map<String, SlopeChoice>, s: Speech): String {
+        fun name(k: String) = when (k) { "blue" -> s.t("blue", "albastre"); "red" -> s.t("red", "roșii"); else -> s.t("black", "negre") }
+        fun list(choice: SlopeChoice) = c.filterValues { it == choice }.keys.map(::name).let { s.names(it) }
+        if (c.size == 3 && c.values.all { it == SlopeChoice.ALLOW }) return s.t("OK, every slope colour is fine.", "Bine, orice pârtie e bună.")
+        return listOfNotNull(
+            c.values.any { it == SlopeChoice.AVOID }.takeIf { it }?.let { s.t("OK, I'll keep you off ${list(SlopeChoice.AVOID)} slopes.", "Bine, evit pârtiile ${list(SlopeChoice.AVOID)}.") },
+            c.values.any { it == SlopeChoice.PREFER_AVOID }.takeIf { it }?.let { s.t("I'll use ${list(SlopeChoice.PREFER_AVOID)} slopes only when they save a lot of time.", "Folosesc pârtiile ${list(SlopeChoice.PREFER_AVOID)} doar când scurtează mult drumul.") },
+            c.values.any { it == SlopeChoice.ALLOW }.takeIf { it }?.let { s.t("${list(SlopeChoice.ALLOW).replaceFirstChar { it.uppercase() }} slopes are fine.", "Pârtiile ${list(SlopeChoice.ALLOW)} sunt în regulă.") },
+        ).joinToString(" ")
     }
 
     private fun facility(t: String): VoiceCommand? {

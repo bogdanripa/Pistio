@@ -16,6 +16,15 @@ import kotlin.math.roundToInt
  * Which ski area am I at? No picker: known areas first (pilot presets and ones already downloaded),
  * then OpenStreetMap — ski areas are mapped as `landuse=winter_sports` with a name and a boundary.
  */
+/** "Nearest ski area: Sinaia, about 120 km": shown when you're not at one. */
+data class NearestArea(val name: String, val distance: Double) {
+    /** "Nearest ski area: Sinaia, about 120 km away." */
+    fun label(s: app.pistio.core.i18n.Speech): String {
+        val km = (distance / 1000).let { if (it >= 20) (it / 5).roundToInt() * 5 else max(1, it.roundToInt()) }
+        return s.t("Nearest ski area: $name, about $km km away.", "Cea mai apropiată zonă de schi: $name, la aproximativ $km km.")
+    }
+}
+
 object ResortFinder {
     /** Within this of a known area's box counts as being there. */
     const val MARGIN = 1_500.0
@@ -36,6 +45,39 @@ object ResortFinder {
             (way["piste:type"="downhill"]($at);way["aerialway"]($at););
             out count;
         """.trimIndent()
+    }
+
+    /** How far to look for "the nearest ski area" when you're not at one (m). */
+    const val NEAREST_RADIUS = 150_000
+
+    /** Overpass: named ski areas within [NEAREST_RADIUS], with their bounds (for "nearest ski area: …"). */
+    fun nearestQuery(c: Coordinate): String {
+        val at = "around:$NEAREST_RADIUS,${c.latitude},${c.longitude}"
+        return """
+            [out:json][timeout:25];
+            (way["landuse"="winter_sports"]["name"]($at);relation["landuse"="winter_sports"]["name"]($at););
+            out tags bb qt;
+        """.trimIndent()
+    }
+
+    /**
+     * The nearest real ski area (not a sledging hill: its area spans at least 700 m) from [nearestQuery]'s
+     * answer and the areas Pistio already knows, with the distance to its middle. Null if none is in range.
+     */
+    fun nearest(json: String?, c: Coordinate, known: List<ResortInfo> = emptyList()): NearestArea? {
+        val found = mutableListOf<NearestArea>()
+        val elements = json?.let { runCatching { Json.parseToJsonElement(it).jsonObject["elements"]!!.jsonArray }.getOrNull() }.orEmpty()
+        for (e in elements) {
+            val o = e.jsonObject
+            val name = (o["tags"] as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull ?: continue
+            val b = o["bounds"] as? JsonObject ?: continue
+            fun d(k: String) = b[k]?.jsonPrimitive?.doubleOrNull
+            val box = BoundingBox(d("minlat") ?: continue, d("minlon") ?: continue, d("maxlat") ?: continue, d("maxlon") ?: continue)
+            if (Coordinate(box.minLatitude, box.minLongitude).distanceTo(Coordinate(box.maxLatitude, box.maxLongitude)) < 700) continue
+            found += NearestArea(name, box.center.distanceTo(c))
+        }
+        known.filter { it.id != "area-" && !it.id.startsWith("area-") }.forEach { found += NearestArea(it.name, it.box.center.distanceTo(c)) }
+        return found.filter { it.distance <= NEAREST_RADIUS * 1.2 }.minByOrNull { it.distance }
     }
 
     /**

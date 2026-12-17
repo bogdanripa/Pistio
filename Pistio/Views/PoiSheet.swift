@@ -38,7 +38,7 @@ struct PoiSheet: View {
             Text(kind).foregroundStyle(.secondary)
             Text(toiletLine.0).font(.headline).foregroundStyle(toiletLine.1)
             Button {
-                model.navigator.navigate(to: poi.coordinate, name: poi.name ?? poi.displayName)
+                model.navigator.navigate(to: poi.coordinate, name: poi.name ?? poi.displayName, overview: true)
                 dismiss()
             } label: {
                 Text(t("Take me there", "Du-mă acolo")).frame(maxWidth: .infinity)

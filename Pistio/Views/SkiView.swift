@@ -37,6 +37,11 @@ struct SkiView: View {
             }
         }
         .sheet(isPresented: $showRoute) { routeSheet }
+        // A route picked on screen opens as an itinerary first (steps, time, distance, Start).
+        .onChange(of: model.navigator.awaitingStart) { _, waiting in
+            // After the slope/place sheet has gone.
+            if waiting { Task { try? await Task.sleep(for: .milliseconds(650)); if model.navigator.awaitingStart { showRoute = true } } }
+        }
         .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color(uiColor: .systemBackground)) }
         .sheet(item: Binding(get: { model.navigator.nearbyPanel }, set: { model.navigator.nearbyPanel = $0 })) { panel in
             NearbySheet(panel: panel).presentationDetents([.fraction(0.42), .large])
@@ -248,6 +253,13 @@ struct SkiView: View {
                         if let area = model.navigator.previewArea {
                             Label("Directions start once you're at \(area).", systemImage: "location").font(.subheadline)
                         }
+                        if model.navigator.awaitingStart {
+                            Button { model.navigator.start(); showRoute = false } label: {
+                                Label("Go", systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        }
                     }
                     Section("Steps") { RouteStepsView(route: route) }
                 }
@@ -411,6 +423,10 @@ struct ResortPickerPrompt: View {
                 Text(model.speech.t(en: "Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
                                     ro: "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure."))
                     .font(.body(14)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
+                if let n = model.autoResort.nearest {
+                    Label(n.label(s: model.speech), systemImage: "mountain.2")
+                        .font(.body(14, .semibold)).foregroundStyle(Color.brandNavy).multilineTextAlignment(.center)
+                }
                 if model.recorder.lastPoint == nil {
                     Text(model.speech.t(en: "Waiting for your location…", ro: "Se așteaptă locația…"))
                         .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))

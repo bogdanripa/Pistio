@@ -289,6 +289,8 @@ fun SkiScreen(vm: AppViewModel) {
     problemPoi?.let { p ->
         ModalBottomSheet(onDismissRequest = { problemPoi = null }) { ReportProblemSheet(vm, poi = p) { problemPoi = null } }
     }
+    // A route picked on screen opens as an itinerary first (time, distance, steps, Go).
+    LaunchedEffect(route?.awaitingStart) { if (route?.awaitingStart == true) showRoute = true }
     if (showRoute) route?.let { r ->
         ModalBottomSheet(onDismissRequest = { showRoute = false }) {
             Column(Modifier.padding(16.dp).navigationBarsPadding()) {
@@ -302,6 +304,9 @@ fun SkiScreen(vm: AppViewModel) {
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
                 if (r.route.liftsClosed) Text("The lifts have closed for today: this is the way for when they open.",
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                if (r.awaitingStart) androidx.compose.material3.Button(onClick = { vm.startRoute(); showRoute = false },
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text("Go") }
                 r.previewArea?.let { Text("Directions start once you're at $it.", style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
                 RouteSteps(r.route)
@@ -497,6 +502,9 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech) {
             Text(sp.t("Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
                 "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure."),
                 style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            val nearest by vm.container.autoResort.nearest.collectAsStateWithLifecycle()
+            nearest?.let { Text(it.label(sp), style = MaterialTheme.typography.titleSmall, color = Brand.Navy,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
             if (rec.lastPoint == null) Text(sp.t("Waiting for your location…", "Se așteaptă locația…"),
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
             error?.let { Text(it, color = Brand.Signal, style = MaterialTheme.typography.bodySmall) }

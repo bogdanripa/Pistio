@@ -17,7 +17,10 @@ struct GuidanceBanner: View {
                     .frame(width: 52, height: 52)
                     .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
-                    if let area = nav.previewArea {
+                    if nav.awaitingStart {
+                        Text(nav.title ?? "Route").font(.title3.bold()).lineLimit(1)
+                        Text("\(Format.duration(nav.remainingSeconds)) · \(Format.distance(nav.route?.distance ?? 0))").font(.subheadline)
+                    } else if let area = nav.previewArea {
                         Text(nav.title ?? "Route").font(.title3.bold()).lineLimit(1)
                         Text("Directions start once you're at \(area).").font(.caption)
                     } else if nav.state == .arrived {
@@ -45,6 +48,16 @@ struct GuidanceBanner: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
             }
+            if nav.awaitingStart {
+                HStack(spacing: 10) {
+                    Button { model.navigator.start() } label: {
+                        Label("Go", systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button { showSteps = true } label: { Text("Steps").frame(minHeight: 34) }
+                        .buttonStyle(.bordered)
+                }
+            } else {
             Button { showSteps = true } label: {
                 HStack {
                     Text(nav.title ?? "Route").font(.caption.bold())
@@ -56,6 +69,7 @@ struct GuidanceBanner: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            }
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
@@ -63,6 +77,7 @@ struct GuidanceBanner: View {
 
     private var symbol: String {
         let nav = model.navigator
+        if nav.awaitingStart { return "map" }
         if nav.state == .arrived { return "flag.checkered" }
         if nav.state == .offRoute { return "arrow.uturn.backward" }
         guard let m = nav.next else { return "arrow.up" }

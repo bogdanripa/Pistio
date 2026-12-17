@@ -363,6 +363,10 @@ data class RoutePreferences(
         return base.copy(maxDifficulty = PisteDifficulty.EXPERT, avoid = colours(SlopeChoice.AVOID), preferAvoid = colours(SlopeChoice.PREFER_AVOID))
     }
 
+    /** These preferences with a spoken change applied ("avoid black slopes"): keys "blue", "red", "black". */
+    fun with(changes: Map<String, SlopeChoice>) = RoutePreferences(
+        blue = changes["blue"] ?: blue, red = changes["red"] ?: red, black = changes["black"] ?: black)
+
     /** "Avoid black slopes · Rather not red". Empty when everything is fine. */
     fun summary(s: app.pistio.core.i18n.Speech): String = listOfNotNull(
         line(blue, s.t("blue", "albastre"), s), line(red, s.t("red", "roșii"), s), line(black, s.t("black", "negre"), s),

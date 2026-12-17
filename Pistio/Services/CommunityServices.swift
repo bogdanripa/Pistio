@@ -10,6 +10,9 @@ import Shared
 final class AutoResort {
     /// "Welcome to …" on the Ski tab, set when an area opens because you arrived there.
     var welcome: String?
+    /// Away from the slopes: the nearest ski area, for the "You're not at a ski area" card.
+    var nearest: NearestArea?
+    @ObservationIgnored private var lastNearestLookup: Coordinate?
     @ObservationIgnored private let resorts: ResortStore
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var manualUntil: Double = 0
@@ -39,8 +42,23 @@ final class AutoResort {
             defer { busy = false }
             guard let data = try? await resorts.overpass(ResortFinder.shared.query(c: c)),
                   let json = String(data: data, encoding: .utf8),
-                  let found = ResortFinder.shared.parse(json: json, c: c, minWays: 8) else { return }
+                  let found = ResortFinder.shared.parse(json: json, c: c, minWays: 8) else {
+                await findNearest(c)
+                return
+            }
             open(found)
+        }
+    }
+
+    /// Not at a ski area: which one is closest (once every 20 km).
+    private func findNearest(_ c: Coordinate) async {
+        guard resorts.currentInfo == nil else { return }
+        if let last = lastNearestLookup, last.distanceTo(other: c) < 20_000, nearest != nil { return }
+        lastNearestLookup = c
+        nearest = ResortFinder.shared.nearest(json: nil, c: c, known: known)
+        let data = try? await resorts.overpass(ResortFinder.shared.nearestQuery(c: c))
+        if let data, let json = String(data: data, encoding: .utf8) {
+            nearest = ResortFinder.shared.nearest(json: json, c: c, known: known)
         }
     }
 
@@ -49,7 +67,7 @@ final class AutoResort {
         busy = true
         Task {
             await resorts.select(info)
-            if resorts.currentInfo?.id == info.id { welcome = info.name }
+            if resorts.currentInfo?.id == info.id { welcome = info.name; nearest = nil }
             busy = false
         }
     }

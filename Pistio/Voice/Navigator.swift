@@ -42,6 +42,9 @@ final class Navigator {
     private var pending: (destination: Coordinate, name: String)?
     /// Set while showing such a preview: the ski area the directions will start in.
     private(set) var previewArea: String?
+    /// A route picked on screen is shown first (steps, time, distance) and starts on "Start", like Waze.
+    /// Voice requests start straight away: the skier's hands are busy.
+    private(set) var awaitingStart = false
 
     private func inArea(_ c: Coordinate?) -> Bool {
         guard let c else { return false }
@@ -51,7 +54,7 @@ final class Navigator {
     /// Routes from the current position, or previews from the middle of the area when the skier isn't there yet.
     /// Always answers on screen: a route, or why there isn't one.
     @discardableResult
-    func navigate(to destination: Coordinate, name: String, announce: Bool = true) -> Bool {
+    func navigate(to destination: Coordinate, name: String, announce: Bool = true, overview: Bool = false) -> Bool {
         let sp = model.speech
         guard let map = model.map, let router = model.router, let node = map.nearestNode(to: destination) else {
             reply(sp.t(en: "That works once you're at a ski area.", ro: "Merge când sunteți într-o zonă de schi.")); return false
@@ -62,7 +65,7 @@ final class Navigator {
                 reply(sp.t(en: "I can't find a way to \(name) from here.", ro: "Nu găsesc o cale spre \(name) de aici.")); return false
             }
             pending = nil; previewArea = nil
-            follow(r, title: name, announce: announce && !r.liftsClosed)
+            if overview { showOverview(r, title: name) } else { follow(r, title: name, announce: announce && !r.liftsClosed) }
             if r.liftsClosed {
                 reply(sp.t(en: "The lifts have closed for today. Here's the way to \(name) for when they open.",
                            ro: "Instalațiile s-au închis azi. Iată drumul spre \(name) pentru când se redeschid."))
@@ -128,19 +131,35 @@ final class Navigator {
     /// "Take me there" from the list.
     func go(to option: NearbyOption) {
         nearbyPanel = nil
-        _ = navigate(to: option.poi.coordinate, name: Nearby.shared.title(option: option, s: model.speech))
+        _ = navigate(to: option.poi.coordinate, name: Nearby.shared.title(option: option, s: model.speech), overview: true)
     }
 
     /// A lift is joined at its bottom station, a slope at its start.
     @discardableResult
-    func navigate(to way: MapWay) -> Bool {
+    func navigate(to way: MapWay, overview: Bool = true) -> Bool {
         guard let start = way.geometry.first else { return false }
         let sp = model.speech
-        return navigate(to: start, name: sp.nickname(way: way) ?? sp.shortName(way: way))
+        return navigate(to: start, name: sp.nickname(way: way) ?? sp.shortName(way: way), overview: overview)
+    }
+
+    /// The itinerary, not yet followed: no progress, no voice until [start].
+    private func showOverview(_ r: Route, title: String) {
+        stop()
+        route = r; self.title = title; state = .onRoute
+        next = nil
+        distanceToNext = nil; remainingSeconds = r.duration
+        awaitingStart = true
+    }
+
+    /// "Start" on the itinerary.
+    func start() {
+        guard awaitingStart, let r = route, let t = title else { return }
+        follow(r, title: t, announce: !r.liftsClosed)
     }
 
     func follow(_ r: Route?, title: String, announce: Bool = true) {
         guard let r else { stop(); return }
+        awaitingStart = false
         route = r
         self.title = title
         state = .onRoute
@@ -155,7 +174,7 @@ final class Navigator {
 
     func stop() {
         route = nil; title = nil; progress = nil; guide = nil
-        pending = nil; previewArea = nil
+        pending = nil; previewArea = nil; awaitingStart = false
         next = nil; distanceToNext = nil
         speaker.stop()
         setNowPlaying(false)
@@ -291,6 +310,15 @@ final class Navigator {
             reply = model.regroup.status()
         case "FIND_TOILETS", "FIND_FOOD", "FIND_DRINK":
             reply = cmd.need.map { findNearby($0, stepFree: cmd.stepFree) } ?? cmd.reply
+        case "SET_ROUTE_PREFS":
+            model.settings.routePrefs = model.settings.routePrefs.with(changes: cmd.slopeChoices)
+            // Already on the way somewhere: plan it again with the new colours.
+            if progress != nil, let r = route, let name = title, let map = model.map, Int(r.destinationNode) < map.nodes.count {
+                navigate(to: map.nodes[Int(r.destinationNode)], name: name, announce: false)
+                reply = cmd.reply + " " + model.speech.t(en: "Route updated.", ro: "Traseu actualizat.")
+            } else {
+                reply = cmd.reply
+            }
         case "MUTE":
             model.settings.voiceGuidance = false
             reply = cmd.reply

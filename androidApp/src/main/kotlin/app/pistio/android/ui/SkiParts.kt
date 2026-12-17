@@ -99,11 +99,15 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(route.next?.turn.icon, null, tint = Brand.Blue, modifier = Modifier.size(36.dp))
+            Icon(if (route.awaitingStart) Icons.Filled.Map else route.next?.turn.icon, null, tint = Brand.Blue, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 val next = route.next
                 when {
+                    route.awaitingStart -> {
+                        Text(route.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${Format.duration(route.route.duration)} · ${Format.distance(route.route.distance)}", style = MaterialTheme.typography.bodyMedium)
+                    }
                     route.previewArea != null -> {
                         Text(route.title, style = MaterialTheme.typography.titleMedium)
                         Text("Directions start once you're at ${route.previewArea}.", style = MaterialTheme.typography.bodyMedium)
@@ -117,7 +121,12 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                     else -> Text(route.title, style = MaterialTheme.typography.titleMedium)
                 }
-                Text("${route.title} · ${Format.duration(route.remainingSeconds)}",
+                if (route.awaitingStart) {
+                    androidx.compose.material3.Button(onClick = { vm.startRoute() }, Modifier.padding(top = 6.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
+                        Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Go")
+                    }
+                } else Text("${route.title} · ${Format.duration(route.remainingSeconds)}",
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = { vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {

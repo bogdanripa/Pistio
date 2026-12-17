@@ -37,6 +37,8 @@ data class ActiveRoute(
     val remainingSeconds: Double = route.duration,
     /** Away from the ski area: the way from its middle; directions start in [previewArea]. */
     val previewArea: String? = null,
+    /** Picked on screen: shown as an itinerary until the skier taps Go. */
+    val awaitingStart: Boolean = false,
 )
 
 /** The last thing said, numbered so a watch can tap the wrist once per announcement. */
@@ -93,7 +95,7 @@ class Navigator(
      * Routes from the current position, or previews from the middle of the ski area when the skier isn't there
      * yet (guidance then starts on arrival). Always answers on screen: a route, or why there isn't one.
      */
-    fun navigateTo(destination: Coordinate, name: String, announce: Boolean = true): Boolean {
+    fun navigateTo(destination: Coordinate, name: String, announce: Boolean = true, overview: Boolean = false): Boolean {
         val s = speech()
         val (map, router) = mapState.value ?: run { reply(s.t("That works once you're at a ski area.", "Merge când sunteți într-o zonă de schi.")); return false }
         val node = map.nearestNode(destination) ?: run { reply(s.t("I can't find $name on the map.", "Nu găsesc $name pe hartă.")); return false }
@@ -102,7 +104,10 @@ class Navigator(
             val route = router.directions(me!!, node, settings.current.profile, conditions())
                 ?: run { reply(s.t("I can't find a way to $name from here.", "Nu găsesc o cale spre $name de aici.")); return false }
             pending = null
-            follow(route, name, announce && !route.liftsClosed)
+            if (overview) {
+                stop()
+                _active.value = ActiveRoute(route, name, remainingSeconds = route.duration, awaitingStart = true)
+            } else follow(route, name, announce && !route.liftsClosed)
             if (route.liftsClosed) reply(s.t("The lifts have closed for today. Here's the way to $name for when they open.",
                 "Instalațiile s-au închis azi. Iată drumul spre $name pentru când se redeschid."))
             else if (route.avoidedSlopes.isNotEmpty()) reply(s.t("Only way there includes ${route.avoidedSlopes.joinToString()}.",
@@ -120,7 +125,14 @@ class Navigator(
     }
 
     /** A lift is joined at its bottom station, a slope at its start. */
-    fun navigateTo(way: MapWay): Boolean = speech().let { s -> navigateTo(way.geometry.first(), s.nickname(way) ?: s.shortName(way)) }
+    fun navigateTo(way: MapWay, overview: Boolean = true): Boolean =
+        speech().let { s -> navigateTo(way.geometry.first(), s.nickname(way) ?: s.shortName(way), overview = overview) }
+
+    /** "Go" on the itinerary: guidance starts. */
+    fun start() {
+        val a = _active.value ?: return
+        if (a.awaitingStart) follow(a.route, a.title, announce = !a.route.liftsClosed)
+    }
 
     fun follow(route: Route?, title: String, announce: Boolean = true) {
         if (route == null) { stop(); return }
@@ -243,6 +255,15 @@ class Navigator(
             VoiceIntent.WHERE_AM_I -> whereAmI(map, s)
             VoiceIntent.GROUP_STATUS -> groupStatus?.invoke() ?: s.t("Nobody is sharing their location with you.", "Niciun prieten nu își partajează locația cu tine.")
             VoiceIntent.TEACH_ALIAS -> onTeach?.invoke(cmd) ?: VoiceCommands.taught(cmd.aliasPhrase.orEmpty(), null, cmd.aliasScope, s)
+            VoiceIntent.SET_ROUTE_PREFS -> {
+                settings.update { it.copy(routePrefs = it.routePrefs.with(cmd.slopeChoices)) }
+                // Already on the way somewhere: plan it again with the new colours.
+                val a = _active.value
+                if (a != null && map != null && a.previewArea == null && map.nodes.indices.contains(a.route.destinationNode)) {
+                    navigateTo(map.nodes[a.route.destinationNode], a.title, announce = false)
+                    cmd.reply + " " + s.t("Route updated.", "Traseu actualizat.")
+                } else cmd.reply
+            }
             VoiceIntent.MUTE -> { settings.update { it.copy(voiceGuidance = false) }; cmd.reply }
             VoiceIntent.UNMUTE -> { settings.update { it.copy(voiceGuidance = true) }; cmd.reply }
             VoiceIntent.FIND_TOILETS, VoiceIntent.FIND_FOOD, VoiceIntent.FIND_DRINK -> findNearby(cmd.need!!, cmd.stepFree)
@@ -288,7 +309,7 @@ class Navigator(
     /** "Take me there" from the list. */
     fun go(option: app.pistio.core.routing.NearbyOption) {
         _nearbyPanel.value = null
-        navigateTo(option.poi.coordinate, Nearby.title(option, speech()))
+        navigateTo(option.poi.coordinate, Nearby.title(option, speech()), overview = true)
     }
 
     private fun whereAmI(map: ResortMap?, s: Speech): String {
