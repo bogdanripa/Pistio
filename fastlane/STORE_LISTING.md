@@ -1,8 +1,11 @@
 # Store listing notes (draft)
 
 Metadata files: `fastlane/metadata/android/en-US` (Google Play, `fastlane supply` layout) and
-`fastlane/metadata/ios/en-US` (App Store, `fastlane deliver` layout). URLs are placeholders until the
-marketing site is live.
+`fastlane/metadata/ios/en-US` (App Store, `fastlane deliver` layout). Live URLs:
+- Marketing: https://pistio-coolify.bogdanripa.com/
+- Privacy policy: https://pistio-coolify.bogdanripa.com/privacy.html (Play: App content > Privacy policy)
+- Support: https://pistio-coolify.bogdanripa.com/support.html (Play: Store settings > contact website)
+- Terms: https://pistio-coolify.bogdanripa.com/terms.html
 
 ## Categories and ratings
 - App Store: primary **Sports**, secondary **Navigation**. Age rating 4+ (no objectionable content;
@@ -26,19 +29,20 @@ with an explanation. Video for the declaration: More > Reminders → turn on →
 at a ski area → reminder notification. If Play rejects this, ship without reminders on Android first.
 
 ## Privacy (App Store "App Privacy" / Play "Data safety")
-| Data | Collected | Linked to user | Purpose | Shared |
-| --- | --- | --- | --- | --- |
-| Precise location | Yes | Yes | App functionality (recording, navigation, friends you choose) | Only with friends the user picks |
-| Name, email (Google sign-in) | Yes | Yes | Account | No |
-| User content (map reports, landmarks) | Yes | Yes | App functionality | Shown to other users |
-| Audio (voice commands) | Processed on device, not collected | – | – | No |
-| Crash / diagnostics | No (none integrated yet) | – | – | – |
-No tracking, no ads, no data sold. Data is encrypted in transit. Users can delete their account
-(required by both stores: needs an in-app "Delete account" and a web URL before release).
+No tracking, no ads, no third-party analytics, no data sold. Data is encrypted in transit.
+
+| Data | Linked to user | Purpose | Notes |
+| --- | --- | --- | --- |
+| Name | Yes | App functionality, account | From Google sign-in |
+| Email address | Yes | Account | From Google sign-in |
+| User ID | Yes | Account | Google account id |
+| Precise location | Yes | App functionality | Only collected when the user shares it with friends; recording stays on the device |
+| Other user content (map contributions, problem reports) | Yes | App functionality | Shown to other users after moderation |
+| Audio (voice commands) | – | – | Processed on device, not collected |
+
+Account deletion: More > Delete account (in-app) and the privacy page (web).
 
 ## Still needed before release
-- Privacy policy and support URLs (placeholders above).
 - Screenshots: iPhone 6.9" (1320×2868) and 6.5", Play phone screenshots + 1024×500 feature graphic.
 - Google OAuth consent screen published (currently Testing: only test users can sign in).
 - A reviewer test account / demo mode note for App Review (Google sign-in only).
-- In-app account deletion.

@@ -6,14 +6,15 @@ plugins {
 
 android {
     namespace = "app.pistio.wear"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         // Must equal the phone app's id: the Wear OS Data Layer only connects apps with the same id.
         applicationId = "app.pistio.android"
         minSdk = 30
-        targetSdk = 34
-        versionCode = 1
+        targetSdk = 35
+        // Same listing as the phone app, so its version codes must never collide: 1_000_000 + n.
+        versionCode = 1_000_001
         versionName = "0.1.0"
     }
     compileOptions {
