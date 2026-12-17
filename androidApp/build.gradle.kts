@@ -15,6 +15,17 @@ val googleWebClientId: String = run {
         ?: ""
 }
 
+/**
+ * Release (upload key) signing, read from a properties file kept outside the repo:
+ * ~/.pistio/keystore.properties by default, or the path in PISTIO_KEYSTORE_PROPERTIES.
+ * Keys: storeFile, storePassword, keyAlias, keyPassword. Without it, release builds are unsigned.
+ */
+val releaseKeystore: Properties? = run {
+    val path = System.getenv("PISTIO_KEYSTORE_PROPERTIES")
+        ?: "${System.getProperty("user.home")}/.pistio/keystore.properties"
+    file(path).takeIf { it.exists() }?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -35,9 +46,21 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
+    signingConfigs {
+        releaseKeystore?.let { k ->
+            create("release") {
+                storeFile = file(k.getProperty("storeFile"))
+                storePassword = k.getProperty("storePassword")
+                keyAlias = k.getProperty("keyAlias")
+                keyPassword = k.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
     compileOptions {
