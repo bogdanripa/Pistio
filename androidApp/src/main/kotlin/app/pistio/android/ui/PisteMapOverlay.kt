@@ -33,6 +33,8 @@ class PisteMapOverlay(
     private val density: Float,
     private val onPoiTap: (PointOfInterest) -> Unit,
     private val onWayTap: (MapWay) -> Unit = {},
+    /** Your own track is on top: slopes and lifts step back (thinner, see-through). */
+    private val faded: Boolean = false,
 ) : Overlay() {
     private val labels = PisteMapStyle.labels(map)
     private var cachedZoom = Double.NaN
@@ -82,15 +84,18 @@ class PisteMapOverlay(
         val zoom = mapView.zoomLevelDouble
         val p = mapView.projection
         val d = density
-        val pw = PisteMapStyle.pisteWidth(zoom).toFloat() * d
-        val lw = PisteMapStyle.liftWidth(zoom).toFloat() * d
-        val cw = PisteMapStyle.casingWidth(zoom).toFloat() * d
+        val k = if (faded) 0.6f else 1f
+        val pw = PisteMapStyle.pisteWidth(zoom).toFloat() * d * k
+        val lw = PisteMapStyle.liftWidth(zoom).toFloat() * d * k
+        val cw = PisteMapStyle.casingWidth(zoom).toFloat() * d * k
+        line.alpha = 255
+        val fade = { c: Int -> if (faded) (c and 0x00FFFFFF) or (0x66 shl 24) else c }
 
-        drawWays(canvas, p, pistes, pw + 2 * cw) { PisteMapStyle.CASING.c() }
-        drawWays(canvas, p, pistes, pw) { PisteMapStyle.pisteColor(it.difficulty).c() }
-        drawWays(canvas, p, lifts, lw + 2 * cw) { PisteMapStyle.CASING.c() }
+        drawWays(canvas, p, pistes, pw + 2 * cw) { fade(PisteMapStyle.CASING.c()) }
+        drawWays(canvas, p, pistes, pw) { fade(PisteMapStyle.pisteColor(it.difficulty).c()) }
+        drawWays(canvas, p, lifts, lw + 2 * cw) { fade(PisteMapStyle.CASING.c()) }
         line.strokeCap = Paint.Cap.BUTT
-        drawWays(canvas, p, lifts, lw) { PisteMapStyle.LIFT.c() }
+        drawWays(canvas, p, lifts, lw) { fade(PisteMapStyle.LIFT.c()) }
         line.strokeCap = Paint.Cap.ROUND
 
         for (l in visible(zoom)) {

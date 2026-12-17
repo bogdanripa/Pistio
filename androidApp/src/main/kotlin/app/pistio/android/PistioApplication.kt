@@ -231,7 +231,8 @@ class AppContainer(app: Application) {
         scope.launch {
             tracker.state.map { it.liveStats }.distinctUntilChanged().collect {
                 val map = mapState.value?.first ?: return@collect
-                if (!tracker.state.value.isRecording) return@collect
+                // A demo morning is made up: nothing from it is measured or shared.
+                if (!tracker.state.value.isRecording || tracker.state.value.demo) return@collect
                 val points = tracker.recordedPoints()
                 val fresh = withContext(Dispatchers.Default) { queueWatcher.update(points, map) }
                 for (q in fresh) {

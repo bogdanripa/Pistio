@@ -60,6 +60,8 @@ data class RecordingState(
     val track: List<TrackPoint> = emptyList(),
     val segments: List<app.pistio.core.activity.ActivitySegment> = emptyList(),
     val runs: List<app.pistio.core.activity.RunSummary> = emptyList(),
+    /** Started from a made-up demo morning: nothing from it is shared. */
+    val demo: Boolean = false,
 )
 
 /**
@@ -137,7 +139,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         if (!_state.value.isRecording || demo.size <= 10) return
         points.clear(); points += demo
         val a = app.pistio.core.PistioCore.analyse(demo)
-        _state.update { it.copy(pointCount = demo.size, startedAt = demo.first().time, liveStats = a.stats, activity = a.activity,
+        _state.update { it.copy(demo = true, pointCount = demo.size, startedAt = demo.first().time, liveStats = a.stats, activity = a.activity,
             track = demo, segments = a.segments, runs = a.runs) }
     }
 
@@ -146,7 +148,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         points.clear()
         checkpoint.delete()
         _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null,
-            track = emptyList(), segments = emptyList(), runs = emptyList()) }
+            track = emptyList(), segments = emptyList(), runs = emptyList(), demo = false) }
         updateService()
         if (recorded.size >= 20) {
             scope.launch {
@@ -184,7 +186,8 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
                 _state.update { it.copy(liveStats = a.stats, activity = a.activity, track = snapshot, segments = a.segments, runs = a.runs) }
             }
         }
-        if (now - lastCheckpoint > 60_000) {
+        // A demo morning is never written down: after a restart it would pass for a real one.
+        if (now - lastCheckpoint > 60_000 && !_state.value.demo) {
             lastCheckpoint = now
             val snapshot = points.toList()
             scope.launch(Dispatchers.IO) {

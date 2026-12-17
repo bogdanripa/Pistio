@@ -18,6 +18,8 @@ final class LocationRecorder: NSObject {
     /// Today's skiing / lift stretches (track on the map) and runs (the drawer's list), refreshed with the stats.
     private(set) var liveSegments: [ActivitySegment] = []
     private(set) var liveRuns: [RunSummary] = []
+    /// This recording started from a made-up demo morning: never shared, never saved.
+    private(set) var isDemo = false
 
     var onLocation: ((TrackPoint) -> Void)?
     var onFinishDay: ((SkiDay) -> Void)?
@@ -66,6 +68,7 @@ final class LocationRecorder: NSObject {
         liveStats = .empty
         liveSegments = []
         liveRuns = []
+        isDemo = false
         isRecording = true
         beginBackgroundUpdates()
         manager.startUpdatingLocation()
@@ -75,6 +78,7 @@ final class LocationRecorder: NSObject {
     /// Developer demo: pretend the morning so far was [demo] (see DemoDay).
     func loadDemo(_ demo: [TrackPoint]) {
         guard isRecording, demo.count > 10 else { return }
+        isDemo = true
         points = demo
         let analysis = PistioCore.shared.analyse(points: points)
         liveStats = analysis.stats
@@ -126,7 +130,8 @@ final class LocationRecorder: NSObject {
             liveSegments = analysis.segments
             liveRuns = analysis.runs
         }
-        if now.timeIntervalSince(lastCheckpoint) > 60 {
+        // A demo morning is never written down: after a restart it would pass for a real one.
+        if now.timeIntervalSince(lastCheckpoint) > 60, !isDemo {
             lastCheckpoint = now
             FileStore.writeText(PistioJson.shared.encodePoints(list: points), to: Self.checkpointURL)
         }

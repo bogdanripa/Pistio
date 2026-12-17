@@ -3,8 +3,22 @@
 package app.pistio.android.ui
 
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.heightIn
 
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.heightIn
 
 import android.Manifest
 import android.os.Build
@@ -202,7 +216,11 @@ fun SkiScreen(vm: AppViewModel) {
     LaunchedEffect(socialGraph.friends.map { it.picture }) { socialGraph.friends.forEach { app.pistio.android.data.Photos.load(it.picture) } }
     var friendSheet by remember { mutableStateOf<String?>(null) }
     friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val tracking = rec.isRecording && rec.segments.any { it.kind != app.pistio.core.activity.ActivityKind.STOPPED }
     val items = buildList {
+        // Where you skied today: on top of the slopes, under friends and pins.
+        if (tracking) addAll(trackItems(rec.track, rec.segments, density))
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
         selectedWay?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
         route?.let { r -> addAll(routeItems(r.route, map?.ways.orEmpty(), focusedLeg)) }
@@ -231,7 +249,7 @@ fun SkiScreen(vm: AppViewModel) {
             onWayTap = { vm.selectedWay.value = it; vm.selectedPoi.value = null },
             onFriendTap = { friendSheet = it },
             onAreaTap = { id -> areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
-            onCameraSettled = { auto.cameraSettled(it) })
+            onCameraSettled = { auto.cameraSettled(it) }, fadedPistes = tracking)
 
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -414,7 +432,15 @@ private fun StartPanel(vm: AppViewModel, sp: Speech, resortName: String?) {
     val exploring by vm.container.autoResort.browsing.collectAsStateWithLifecycle()
     val welcome = welcomeRaw.takeIf { !exploring }
     var denied by remember { mutableStateOf(false) }
-    val start = { vm.container.autoResort.dismissWelcome(); vm.tracker.startRecording() }
+    val start = {
+        vm.container.autoResort.dismissWelcome(); vm.tracker.startRecording()
+        // Developer demo (adb shell setprop debug.pistio.demoday 1): a made-up morning on the open map.
+        val here = vm.tracker.state.value.lastPoint?.coordinate
+        val resort = vm.mapState.value?.first
+        if (here != null && resort != null && app.pistio.android.data.DemoSwitch.on()) {
+            vm.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(resort, here, app.pistio.core.Time.now()))
+        }
+    }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) start() else denied = true
     }
@@ -455,14 +481,37 @@ private fun StartPanel(vm: AppViewModel, sp: Speech, resortName: String?) {
 }
 
 /** Live day: what I'm doing, a big clock, poster numbers, and a deliberate Finish. */
+/** Live day, as a drawer: peek (what I'm doing, the clock, three numbers), half (all numbers, Finish), full (today's runs). */
 @Composable
 private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
     val s by vm.tracker.state.collectAsStateWithLifecycle()
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     var now by remember { mutableDoubleStateOf(Time.now()) }
     var confirm by remember { mutableStateOf(false) }
+    var stop by remember { mutableIntStateOf(1) } // 0 peek, 1 half, 2 full
+    var drag by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) { while (true) { now = Time.now(); kotlinx.coroutines.delay(1000) } }
+    val label = Color.White.copy(alpha = 0.6f)
+    val st = s.liveStats
+    Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(0, drag.coerceAtLeast(-60f).toInt()) }
+        .pointerInput(Unit) {
+            detectVerticalDragGestures(
+                onDragEnd = {
+                    if (drag < -120f) stop = (stop + if (drag < -500f) 2 else 1).coerceAtMost(2)
+                    else if (drag > 120f) stop = (stop - if (drag > 500f) 2 else 1).coerceAtLeast(0)
+                    drag = 0f
+                },
+                onDragCancel = { drag = 0f },
+            ) { change, dy -> change.consume(); drag += dy }
+        }
+        .animateContentSize()) {
     NightPanel {
+        Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).clickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+            onClickLabel = sp.t("Show more or less", "Arată mai mult sau mai puțin")) { stop = (stop + 1) % 3 },
+            contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp, 5.dp).background(Color.White.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -474,34 +523,71 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
                 Text(here?.let { sp.shortName(it) } ?: sp.t("Recording", "Se înregistrează"), style = MaterialTheme.typography.titleMedium,
                     color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(s.startedAt?.let { Format.clock(now - it) } ?: "0:00", style = MaterialTheme.typography.displaySmall, color = Color.White)
+            Column(horizontalAlignment = Alignment.End) {
+                Text(s.startedAt?.let { Format.clock(now - it) } ?: "0:00",
+                    style = if (stop == 0) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displaySmall, color = Color.White)
+                s.startedAt?.let { Text(sp.t("SINCE ", "DIN ") + Format.time(it), style = MaterialTheme.typography.labelSmall, color = label, letterSpacing = 0.8.sp) }
+            }
         }
         Spacer(Modifier.height(10.dp))
         Row {
-            val label = Color.White.copy(alpha = 0.6f)
-            BigStat(Format.distance(s.liveStats.downhillDistance), sp.t("Downhill", "Coborâre"), Modifier.weight(1f), Color.White, label)
-            BigStat("${s.liveStats.runs}", sp.t("Runs", "Coborâri"), Modifier.weight(0.7f), Color.White, label)
-            BigStat(Format.speed(s.liveStats.topSpeed), sp.t("Top", "Maxim"), Modifier.weight(1.1f), Brand.Teal, label)
-            BigStat(Format.distance(s.liveStats.verticalDescent), sp.t("Vertical", "Diferență"), Modifier.weight(1f), Color.White, label)
+            BigStat("${st.runs}", sp.t("Runs", "Coborâri"), Modifier.weight(1f), Color.White, label)
+            BigStat(Format.speed(st.topSpeed), sp.t("Top speed", "Viteză max"), Modifier.weight(1f), Brand.Teal, label)
+            BigStat(Format.distance(st.downhillDistance), sp.t("Skied", "Schiat"), Modifier.weight(1f), Color.White, label)
         }
-        val queue by vm.container.lastQueue.collectAsStateWithLifecycle()
-        queue?.let { q ->
+        if (stop >= 1) {
             Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).background(q.level.color, CircleShape))
-                Spacer(Modifier.width(8.dp))
-                Text(sp.t("Queue at ", "Coadă la ") + q.liftName + ": " + LiveReportStyle.wait(q.wait, sp),
-                    style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f))
-                Text(sp.t("SHARED", "TRIMIS"), style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
+            Row {
+                BigStat(Format.speed(st.averageSpeed), sp.t("Avg speed", "Viteză medie"), Modifier.weight(1f), Color.White, label)
+                BigStat(Format.distance(st.verticalDescent), sp.t("Vertical", "Diferență"), Modifier.weight(1f), Color.White, label)
+                BigStat("${st.liftRides}", sp.t("Lifts", "Instalații"), Modifier.weight(1f), Color.White, label)
+            }
+            val queue by vm.container.lastQueue.collectAsStateWithLifecycle()
+            queue?.let { q ->
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).background(q.level.color, CircleShape))
+                    Spacer(Modifier.width(8.dp))
+                    Text(sp.t("Queue at ", "Coadă la ") + q.liftName + ": " + LiveReportStyle.wait(q.wait, sp),
+                        style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f))
+                    Text(sp.t("SHARED", "TRIMIS"), style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
+                }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = { confirm = true }, Modifier.fillMaxWidth(),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Signal),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Signal)) {
-            Text(sp.t("Finish ski day", "Încheie ziua de schi"))
+        if (stop == 2) {
+            Spacer(Modifier.height(12.dp))
+            Text(sp.t("TODAY'S RUNS", "COBORÂRILE DE AZI"), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.2.sp)
+            if (s.runs.isEmpty()) Text(sp.t("Your runs show up here as you ski.", "Coborârile apar aici pe măsură ce schiezi."),
+                style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
+            else Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+                s.runs.asReversed().forEach { run ->
+                    Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(36.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                            Text("${run.number}", color = TrackColor, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("${Format.distance(run.distance)} · ${Format.distance(run.vertical)} ↓", color = Color.White,
+                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("${Format.time(run.start)} · ${Format.duration(run.duration)}", color = Color.White.copy(alpha = 0.65f),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(Format.speed(run.topSpeed), color = Brand.Teal, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    }
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+                }
+            }
         }
+        if (stop >= 1) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = { confirm = true }, Modifier.fillMaxWidth(),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Signal),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Signal)) {
+                Text(sp.t("Finish ski day", "Încheie ziua de schi"))
+            }
+        }
+    }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },

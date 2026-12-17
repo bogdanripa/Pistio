@@ -26,6 +26,26 @@ import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Overlay
 
+/** Your own track: magenta, unlike any piste colour (green, blue, red, black) or lift; same as the iPhone. */
+val TrackColor = Color(0xFFED1C9E)
+
+/** Today's track as map lines: skiing thick with a white edge, lifts dashed. */
+fun trackItems(points: List<app.pistio.core.TrackPoint>, segments: List<app.pistio.core.activity.ActivitySegment>, density: Float): List<MapItem> {
+    if (points.size < 2) return emptyList()
+    val step = maxOf(1, points.size / 3000)
+    val pieces = segments.mapNotNull { seg ->
+        if (seg.kind == app.pistio.core.activity.ActivityKind.STOPPED) return@mapNotNull null
+        val a = seg.startIndex; val b = minOf(seg.endIndex, points.lastIndex)
+        if (b <= a) return@mapNotNull null
+        val idx = (a..b step step).toMutableList().also { if (it.last() != b) it += b }
+        (seg.kind == app.pistio.core.activity.ActivityKind.LIFT) to idx.map { points[it].coordinate }
+    }
+    val w = 7f * density
+    return pieces.filter { !it.first }.map { MapItem.Line(it.second, Color.White, w + 5f * density) } +
+        pieces.filter { !it.first }.map { MapItem.Line(it.second, TrackColor, w) } +
+        pieces.filter { it.first }.map { MapItem.Line(it.second, TrackColor, w * 0.5f, floatArrayOf(6f * density, 6f * density)) }
+}
+
 /** Something to draw on top of the resort: a route, a track, a person, a report. */
 sealed interface MapItem {
     data class Line(val points: List<Coordinate>, val color: Color, val width: Float = 8f, val dash: FloatArray? = null, val round: Boolean = true) : MapItem
@@ -60,6 +80,8 @@ fun SkiMap(
     onAreaTap: (String) -> Unit = {},
     /** The camera has been still for a second on this view. */
     onCameraSettled: (BoundingBox) -> Unit = {},
+    /** Your track is drawn: fade the slopes and lifts under it. */
+    fadedPistes: Boolean = false,
 ) {
     val context = LocalContext.current
     val tap = rememberUpdatedState(onPoiTap)
@@ -94,12 +116,12 @@ fun SkiMap(
         onDispose { mapView.onPause(); mapView.onDetach() }
     }
     AndroidView(factory = { mapView }, modifier = modifier.clipToBounds()) { view ->
-        val state = Triple(resort?.id to resort?.ways?.size, items, focus)
+        val state = Triple(Triple(resort?.id, resort?.ways?.size, fadedPistes), items, focus)
         if (view.tag == state) return@AndroidView
         val previousFocus = (view.tag as? Triple<*, *, *>)?.third
         view.tag = state
         view.overlays.clear()
-        resort?.let { view.overlays += PisteMapOverlay(it, view.resources.displayMetrics.density, { poi -> tap.value(poi) }, { w -> wayTap.value(w) }) }
+        resort?.let { view.overlays += PisteMapOverlay(it, view.resources.displayMetrics.density, { poi -> tap.value(poi) }, { w -> wayTap.value(w) }, fadedPistes) }
         items.forEach { addItem(view, it, { id -> friendTap.value(id) }, { id -> areaTap.value(id) }) }
         if (focus != null && focus != previousFocus) {
             view.post {

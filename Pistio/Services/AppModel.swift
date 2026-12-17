@@ -252,7 +252,8 @@ final class AppModel {
 
     /// While recording: measure lift queues as they happen and share each wait once its ride is recognised.
     private func checkQueues() {
-        guard recorder.isRecording, let map, queueCheck == nil, Date().timeIntervalSince(lastQueueCheck) > 10 else { return }
+        // A demo morning is made up: nothing from it is measured or shared.
+        guard recorder.isRecording, !recorder.isDemo, let map, queueCheck == nil, Date().timeIntervalSince(lastQueueCheck) > 10 else { return }
         lastQueueCheck = Date()
         let points = recorder.points
         let watcher = queueWatcher
