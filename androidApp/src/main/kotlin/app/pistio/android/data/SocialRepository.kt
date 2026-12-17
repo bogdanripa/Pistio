@@ -37,6 +37,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
 
     /** Called with friends who appeared in a sync (someone opened my invite on their phone). */
     var onNewFriends: (List<app.pistio.core.social.Friend>) -> Unit = {}
+    private var synced = false
     private val aliasFile = File(dir, "aliases.json")
 
     private val _graph = MutableStateFlow(read(graphFile) { PistioJson.decodeSocial(it) } ?: SocialGraph())
@@ -95,7 +96,9 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
                 val known = _graph.value.friends.map { it.id }.toSet()
                 save(_graph.value.withServer(st.friends, st.groups))
                 val fresh = st.friends.filter { it.id !in known }
-                if (fresh.isNotEmpty()) onNewFriends(fresh)
+                // The first sync after launch only catches up (no "new friend" for everyone already there).
+                if (synced && fresh.isNotEmpty()) onNewFriends(fresh)
+                synced = true
             }
         }
     }

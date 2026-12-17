@@ -180,6 +180,8 @@ class AppContainer(app: Application) {
                 .setContentTitle(sp.t("New friend on Pistio", "Prieten nou pe Pistio")).setContentText(text)
                 .setContentIntent(open).setAutoCancel(true)
                 .setCategory(androidx.core.app.NotificationCompat.CATEGORY_SOCIAL)
+                // Quiet while skiing: it lands silently, no sound, no voice.
+                .setSilent(tracker.state.value.isRecording)
                 .build())
     }
 
