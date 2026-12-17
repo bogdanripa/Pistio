@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -227,7 +228,9 @@ fun SkiScreen(vm: AppViewModel) {
                     focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
-            if (map != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
+            if (map != null) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReportChip(sp.t("Report", "Raportează")) { reporting = true }
                 MapChip(sp.t("Toilets", "Toalete"), Icons.Filled.Wc) { vm.findNearby(Need.TOILETS) }
                 MapChip(sp.t("Food", "Mâncare"), Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }
@@ -355,7 +358,7 @@ private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLoca
 /** The Waze-style report button: warm and loud against the cold map so it's easy to find with gloves on. */
 @Composable
 private fun ReportChip(label: String, onClick: () -> Unit) {
-    AssistChip(onClick = onClick, label = { Text(label, fontWeight = FontWeight.ExtraBold) },
+    AssistChip(onClick = onClick, label = { Text(label, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false) },
         leadingIcon = { Icon(Icons.Filled.Campaign, null, Modifier.size(18.dp)) },
         colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFC2410C), labelColor = Color.White, leadingIconContentColor = Color.White),
         elevation = AssistChipDefaults.assistChipElevation(elevation = 3.dp), border = null)
@@ -363,7 +366,7 @@ private fun ReportChip(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun MapChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    AssistChip(onClick = onClick, label = { Text(label) }, leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
+    AssistChip(onClick = onClick, label = { Text(label, maxLines = 1, softWrap = false) }, leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
         colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = AssistChipDefaults.assistChipElevation(elevation = 3.dp), border = null)
 }
