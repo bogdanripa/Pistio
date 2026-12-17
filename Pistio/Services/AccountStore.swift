@@ -4,7 +4,7 @@ import UIKit
 import GoogleSignIn
 import Shared
 
-/// Google is the only way to sign in. The Google client ids come from build settings
+/// Sign in with Google, or continue as a local guest. The Google client ids come from build settings
 /// (Config/Secrets.xcconfig, not committed) into Info.plist; see docs/google-sign-in.md.
 @MainActor
 @Observable
@@ -58,13 +58,12 @@ final class AccountStore {
 
     func handle(_ url: URL) -> Bool { GIDSignIn.sharedInstance.handle(url) }
 
-    #if DEBUG
-    /// Development only, when no Google client is configured: a local stand-in account.
-    func continueAsDeveloper() {
-        save(Account(id: "dev-\(UUID().uuidString.prefix(8))", email: nil, name: "Developer",
+    /// Use Pistio without a Google account: a local profile that stays on this device.
+    /// Recording, navigation and the logbook work fully; friends see the name "Guest".
+    func continueAsGuest() {
+        save(Account(id: "guest-\(UUID().uuidString.prefix(8))", email: nil, name: "Guest",
                      pictureUrl: nil, signedInAt: Date().epoch))
     }
-    #endif
 
     func signOut() {
         if isConfigured { GIDSignIn.sharedInstance.signOut() }

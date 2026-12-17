@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Pistio accounts are Google accounts; there is no other way in.
+/// Sign in with Google, or continue without an account (a local guest profile).
 struct SignInView: View {
     @Environment(AppModel.self) private var model
 
@@ -29,10 +29,11 @@ struct SignInView: View {
             .disabled(account.busy)
             if account.busy { ProgressView() }
             if let e = account.error { Text(e).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
+            Button("Continue without an account") { account.continueAsGuest() }
+                .font(.subheadline.weight(.medium))
+                .disabled(account.busy)
             #if DEBUG
             if !account.isConfigured {
-                Button("Continue without Google (debug build)") { account.continueAsDeveloper() }
-                    .font(.footnote)
                 Text("Add your Google client ids to Config/Secrets.xcconfig — see docs/google-sign-in.md.")
                     .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
