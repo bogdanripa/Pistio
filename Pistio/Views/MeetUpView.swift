@@ -241,7 +241,7 @@ struct MeetUpView: View {
     }
 
     private func color(for id: String) -> Color {
-        let palette: [Color] = [.purple, .orange, .teal, .pink, .indigo, .mint]
+        let palette: [Color] = [.brandTeal, .purple, .orange, .pink, .indigo, .mint]
         let ids = participants.map(\.id)
         return palette[(ids.firstIndex(of: id) ?? 0) % palette.count]
     }

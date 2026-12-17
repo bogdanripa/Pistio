@@ -60,7 +60,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private const val ME = "me"
-private val palette = listOf(Color(0xFF7B1FA2), Color(0xFFEF6C00), Color(0xFF00897B), Color(0xFFD81B60), Color(0xFF3949AB))
+private val palette = listOf(Brand.Teal, Color(0xFF7B1FA2), Color(0xFFEF6C00), Color(0xFF00897B), Color(0xFFD81B60), Color(0xFF3949AB))
 
 /**
  * Smart Meet Up: pick friends and a meeting point (or get one recommended); everyone gets their own

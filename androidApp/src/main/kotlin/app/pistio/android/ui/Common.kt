@@ -41,9 +41,19 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
+/** Pistio brand colours (docs/brand). */
+object Brand {
+    val Blue = Color(0xFF0045FB)
+    val Teal = Color(0xFF00D8CC)
+    val Navy = Color(0xFF051840)
+}
+
 @Composable
 fun PistioTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF006BD9), secondary = Color(0xFF7B1FA2)), content = content)
+    MaterialTheme(
+        colorScheme = lightColorScheme(primary = Brand.Blue, secondary = Brand.Navy, tertiary = Brand.Teal),
+        content = content,
+    )
 }
 
 object Format {

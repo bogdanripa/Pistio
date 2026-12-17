@@ -1,3 +1,5 @@
+![Pistio — the Waze for skiing](docs/brand/banner.jpg)
+
 # Pistio
 
 Track your skiing. Navigate the mountain. Meet your friends. Improve the map together.
@@ -65,6 +67,13 @@ Kotlin core into `Shared.framework` (the first build takes a few minutes). Swift
 
 Set your development team on the Pistio target to run on a device. Background GPS needs a real device;
 in the simulator use *Features → Location → Freeway Drive* or a GPX file.
+
+## Brand
+
+`docs/brand/` holds the logo, banner and a 512 px icon (store listings). Colours: blue `#0045FB`,
+teal `#00D8CC`, navy `#051840` — `Brand` in the Android UI, `Color.brand…` and the accent colour on iOS.
+Active routes are drawn in teal so they don't read as a blue slope. App icons are generated from the mark
+in `docs/brand/logo.png` (Android adaptive + themed icon, iOS 1024 px icon).
 
 ## Build note
 

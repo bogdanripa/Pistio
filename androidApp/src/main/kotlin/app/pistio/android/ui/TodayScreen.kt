@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.res.painterResource
+import app.pistio.android.R
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -117,9 +121,9 @@ fun TodayScreen(vm: AppViewModel) {
     LaunchedEffect(map?.id) { focus = map?.boundingBox }
 
     val items = buildList {
-        route?.let { add(MapItem.Line(it.route.geometry, Color(0xCC7B1FA2), 14f)) }
+        route?.let { add(MapItem.Line(it.route.geometry, Brand.Teal.copy(alpha = 0.9f), 14f)) }
         friends.forEach { f -> add(MapItem.Dot(f.position, if (f.isStale()) Color.Gray else f.activity.color, f.name)) }
-        recording.lastPoint?.let { add(MapItem.Dot(it.coordinate, Color(0xFF006BD9), "You", 5.0)) }
+        recording.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
         // `contributions` is read so the map recomposes when reports change.
         if (contributions.isNotEmpty()) {
             vm.contributions.activeReports(map?.id).forEach { add(MapItem.Pin(it.coordinate, it.kind.label)) }
@@ -237,6 +241,9 @@ private fun ResortPicker(vm: AppViewModel, modifier: Modifier) {
                 CircularProgressIndicator()
                 Text("Downloading slopes and lifts…")
             } else {
+                Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(48.dp))
+                Text("The Waze for skiing.", style = MaterialTheme.typography.bodyMedium, color = Brand.Navy)
+                Spacer(Modifier.height(4.dp))
                 Text("Choose a ski area", style = MaterialTheme.typography.titleMedium)
                 ResortInfo.presets.forEach { r -> OutlinedButton(onClick = { vm.selectResort(r) }) { Text(r.name) } }
                 OutlinedButton(onClick = { rec.lastPoint?.let { vm.selectResort(ResortInfo.around(it.coordinate)) } },

@@ -53,7 +53,7 @@ struct TodayView: View {
             if let resort = model.map { ResortOverlay(map: resort) }
             if let route = model.activeRoute {
                 MapPolyline(coordinates: route.geometry.map(\.cl))
-                    .stroke(.purple, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                    .stroke(Color.brandTeal, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
             }
             ForEach(model.friends.friends) { f in
                 Annotation(f.name, coordinate: f.position.cl) {
@@ -161,7 +161,9 @@ struct ResortPickerPrompt: View {
             if model.resorts.isLoading {
                 ProgressView("Downloading slopes and lifts…")
             } else {
-                Text("Choose a ski area").font(.headline)
+                Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
+                Text("The Waze for skiing.").font(.subheadline).foregroundStyle(Color.brandNavy)
+                Text("Choose a ski area").font(.headline).padding(.top, 4)
                 ForEach(model.resorts.presets) { r in
                     Button(r.name) { Task { await model.resorts.select(r) } }
                         .buttonStyle(.bordered)

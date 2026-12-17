@@ -2,6 +2,13 @@ import SwiftUI
 import MapKit
 import Shared
 
+extension Color {
+    // Pistio brand (docs/brand); the accent colour is brand blue too.
+    static let brandBlue = Color(red: 0 / 255, green: 69 / 255, blue: 251 / 255)
+    static let brandTeal = Color(red: 0 / 255, green: 216 / 255, blue: 204 / 255)
+    static let brandNavy = Color(red: 5 / 255, green: 24 / 255, blue: 64 / 255)
+}
+
 enum Format {
     static func distance(_ m: Double) -> String {
         m >= 1000 ? String(format: "%.1f km", m / 1000) : "\(Int(m.rounded())) m"

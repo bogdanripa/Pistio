@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pistio brand -->
+    <color name="pistio_blue">#0045FB</color>
+    <color name="pistio_teal">#00D8CC</color>
+    <color name="pistio_navy">#051840</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>
