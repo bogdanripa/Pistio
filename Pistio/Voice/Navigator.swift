@@ -54,11 +54,21 @@ final class Navigator {
     func findNearby(_ need: Need, stepFree: Bool = false) -> String {
         let sp = model.speech
         guard let router = model.router else { return sp.t(en: "Choose a ski area first.", ro: "Alegeți mai întâi un domeniu schiabil.") }
-        guard let me = model.recorder.lastPoint?.coordinate else {
+        // Away from the ski area (or no GPS yet): answer from the middle of the area, without guiding.
+        let here = model.recorder.lastPoint?.coordinate
+        let inside = here.map { model.map?.boundingBox?.contains(c: $0) ?? false } ?? false
+        guard let me = inside ? here : model.map?.boundingBox?.center else {
             return sp.t(en: "I don't know where you are yet. Wait for GPS.", ro: "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
         }
         let result = Nearby.shared.find(router: router, from: me, need: need, profile: model.settings.profile,
                                         conditions: model.conditions, speech: sp, stepFreeOnly: stepFree, limit: 3)
+        if !inside {
+            let area = model.resorts.currentInfo?.name ?? sp.t(en: "the ski area", ro: "domeniu")
+            guard result.best != nil else {
+                return sp.t(en: "Nothing like that is mapped in \(area).", ro: "Nu e nimic de acest fel pe harta \(area).")
+            }
+            return sp.t(en: "You're not in \(area) yet. From the middle of it: ", ro: "Nu sunteți încă în \(area). Din mijlocul domeniului: ") + result.spoken
+        }
         if let best = result.best,
            let r = router.route(from: me, toNode: best.poi.nodeId, profile: model.settings.profile, conditions: model.conditions) {
             follow(r, title: best.poi.name ?? best.poi.displayName, announce: false)
@@ -136,6 +146,16 @@ final class Navigator {
     func announce(_ text: String, important: Bool = false) {
         publish(Announcement(text: text, kind: .info, turn: nil, short: nil))
         if important || model.settings.voiceGuidance { speaker.speak(text) }
+    }
+
+    /// Answer to a tap (Toilets, Food, Wait for group): spoken and shown in the bubble for a few seconds.
+    func reply(_ text: String) {
+        answer(text)
+        let shown = text
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            if self?.lastReply == shown { self?.lastReply = nil }
+        }
     }
 
     private func answer(_ text: String) {

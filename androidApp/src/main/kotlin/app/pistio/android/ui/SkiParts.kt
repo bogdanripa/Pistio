@@ -141,6 +141,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
     val listening by vm.voiceInput.listening.collectAsStateWithLifecycle()
     val heard by vm.voiceInput.heard.collectAsStateWithLifecycle()
     val spoken by vm.navigator.spoken.collectAsStateWithLifecycle()
+    val reply by vm.navigator.reply.collectAsStateWithLifecycle()
     var asked by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.navigator.listen()
@@ -148,6 +149,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val bubble = when {
             listening -> heard ?: "Listening… try \"let's go to slope 32\""
+            reply != null -> reply
             asked -> spoken?.announcement?.text
             else -> null
         }

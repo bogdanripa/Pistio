@@ -78,6 +78,7 @@ struct SkiView: View {
             .contentShape(Capsule())
             .onTapGesture { if model.map != nil { showSearch = true } }
             if model.map != nil {
+                ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     // Waze-style live report: warm and loud against the cold map, easy to hit with gloves on.
                     Button { reporting = true } label: {
@@ -85,21 +86,26 @@ struct SkiView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Color(argb: LiveReportStyle.shared.color(kind: .crowding)))
-                    Button { model.navigator.announce(model.navigator.findNearby(.toilets), important: true) } label: {
+                    Button { model.navigator.reply(model.navigator.findNearby(.toilets)) } label: {
                         Label(model.speech.t(en: "Toilets", ro: "Toalete"), systemImage: "toilet")
                     }
-                    Button { model.navigator.announce(model.navigator.findNearby(.food), important: true) } label: {
+                    Button { model.navigator.reply(model.navigator.findNearby(.food)) } label: {
                         Label(model.speech.t(en: "Food", ro: "Mâncare"), systemImage: "fork.knife")
                     }
                     if model.regroup.summary == nil, model.navigator.route == nil, !model.friends.friends.isEmpty, model.recorder.lastPoint != nil {
-                        Button { model.navigator.announce(model.regroup.start(), important: true) } label: {
+                        Button { model.navigator.reply(model.regroup.start()) } label: {
                             Label(model.speech.t(en: "Wait for group", ro: "Așteaptă grupul"), systemImage: "person.3")
                         }
                     }
                 }
                 .font(.subheadline)
+                .lineLimit(1)
+                .fixedSize()
                 .buttonStyle(.bordered)
+                .padding(4)
                 .background(.regularMaterial, in: Capsule())
+                }
+                .scrollClipDisabled()
             }
             NearbyBanner()
         }

@@ -59,6 +59,15 @@ class Navigator(
     val active: StateFlow<ActiveRoute?> = _active.asStateFlow()
     private val _spoken = MutableStateFlow<Spoken?>(null)
     val spoken: StateFlow<Spoken?> = _spoken.asStateFlow()
+    private val _reply = MutableStateFlow<String?>(null)
+    /** Answer to a tap (Toilets, Food, Wait for group), shown in the bubble for a few seconds. */
+    val reply: StateFlow<String?> = _reply.asStateFlow()
+
+    fun reply(text: String) {
+        answer(text)
+        _reply.value = text
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (_reply.value == text) _reply.value = null }, 10_000)
+    }
 
     private var progress: RouteProgress? = null
     private var guide: VoiceGuide? = null
@@ -215,9 +224,18 @@ class Navigator(
     fun findNearby(need: Need, stepFree: Boolean = false): String {
         val s = speech()
         val (map, router) = mapState.value ?: return s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil.")
-        val me = tracker.state.value.lastPoint?.coordinate
+        // Away from the ski area (or no GPS yet): answer from the middle of the area, without guiding.
+        val here = tracker.state.value.lastPoint?.coordinate
+        val box = map.boundingBox
+        val inside = here != null && box?.contains(here) == true
+        val me = (if (inside) here else box?.center)
             ?: return s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
         val result = Nearby.find(router, me, need, settings.current.ability.profile, conditions(), s, stepFree)
+        if (!inside) {
+            val area = map.name
+            if (result.best == null) return s.t("Nothing like that is mapped in $area.", "Nu e nimic de acest fel pe harta $area.")
+            return s.t("You're not in $area yet. From the middle of it: ", "Nu sunteți încă în $area. Din mijlocul domeniului: ") + result.spoken
+        }
         val best = result.best ?: return result.spoken
         val node = best.poi.nodeId
         router.route(me, node, settings.current.ability.profile, conditions())?.let { follow(it, best.poi.name ?: best.poi.displayName, announce = false) }
