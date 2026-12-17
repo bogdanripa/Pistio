@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
@@ -155,6 +156,8 @@ internal fun ReportTiles(vm: AppViewModel, sp: Speech, onSent: (() -> Unit)? = n
     val here = rec.lastPoint?.coordinate
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     var sent by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(notice) { if (notice != null) { kotlinx.coroutines.delay(3_000); notice = null } }
     LaunchedEffect(sent) { if (sent != null) { kotlinx.coroutines.delay(2_500); sent = null; onSent?.invoke() } }
     androidx.compose.animation.AnimatedContent(sent, label = "tiles") { done ->
         if (done != null) {
@@ -170,12 +173,25 @@ internal fun ReportTiles(vm: AppViewModel, sp: Speech, onSent: (() -> Unit)? = n
                 }
             }
         } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // A tap that can't send says why instead of doing nothing.
+            androidx.compose.animation.AnimatedVisibility(notice != null) {
+                Row(Modifier.fillMaxWidth().background(Brand.Blue, RoundedCornerShape(14.dp)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Info, null, Modifier.size(20.dp), tint = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text(notice ?: "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
             ContributionKind.liveReports.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { k ->
-                        ReportTile(k, sp, enabled = here != null && map != null, modifier = Modifier.weight(1f)) {
-                            val (ok, way) = vm.report(k)
-                            if (ok) {
+                        ReportTile(k, sp, enabled = true, modifier = Modifier.weight(1f)) {
+                            val r = vm.report(k)
+                            val way = r.way
+                            if (!r.sent) {
+                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                notice = r.problem
+                            } else {
                                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 val mins = (k.lifetime / 60).toInt()
                                 sent = LiveReportStyle.title(k, sp) + (way?.let { " · " + sp.shortName(it) } ?: "") +

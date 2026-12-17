@@ -287,15 +287,32 @@ final class AppModel {
     }
 
     /// One-tap live report ("crowded", "accident", …) where I am, pinned to the lift or slope I'm on.
-    /// Returns false when there's no map or position yet; otherwise what it was pinned to (nil: just this spot).
-    func report(_ kind: ContributionKind) -> (sent: Bool, way: MapWay?) {
-        guard let map, let p = recorder.lastPoint else { return (false, nil) }
+    /// Never silent: `problem` says why nothing was sent (no ski area or position yet, or already reported).
+    func report(_ kind: ContributionKind) -> (sent: Bool, way: MapWay?, problem: String?) {
+        let sp = speech
+        guard let map else {
+            Diag.log("report", "no_area", ["kind": kind.name], level: "warn")
+            return (false, nil, sp.t(en: "Reports work once you're at a ski area.", ro: "Raportările merg când sunteți într-o zonă de schi."))
+        }
+        guard let p = recorder.lastPoint else {
+            Diag.log("report", "no_position", ["kind": kind.name], level: "warn")
+            return (false, nil, sp.t(en: "Waiting for your position. Try again in a few seconds.", ro: "Aștept poziția. Încercați din nou în câteva secunde."))
+        }
         let way = PistioCore.shared.liveReportPin(map: map, at: p.coordinate)
+        // The same report twice in ten minutes is a double tap, not news.
+        let key = "\(kind.name)|\(way?.id ?? "spot")"
+        if let last = recentReports[key], Date().timeIntervalSince(last) < 600 {
+            Diag.log("report", "duplicate", ["kind": kind.name, "way": way?.id])
+            return (false, way, sp.t(en: "Already reported. Thanks!", ro: "Deja raportat. Mulțumim!"))
+        }
+        recentReports[key] = Date()
         contributions.submit(Contribution.companion.create(
             kind: kind, resortId: map.id, wayId: way?.id, coordinate: p.coordinate, value: kind == .longQueue ? "15 min" : "",
             authorId: userId, now: Date().epoch, reporterAccuracy: p.horizontalAccuracy, poiId: nil))
-        return (true, way)
+        Diag.log("report", "sent", ["kind": kind.name, "way": way?.id, "at": p.coordinate, "accuracy": p.horizontalAccuracy])
+        return (true, way, nil)
     }
+    @ObservationIgnored private var recentReports: [String: Date] = [:]
 
     /// While recording: measure lift queues as they happen and share each wait once its ride is recognised.
     private func checkQueues() {

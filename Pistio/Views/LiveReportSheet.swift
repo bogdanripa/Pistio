@@ -52,11 +52,14 @@ struct ReportTiles: View {
     /// Called after the "Sent" card has shown for a moment (the live sheet closes itself).
     var onSent: (() -> Void)? = nil
     @State private var sent: String?
+    /// Why a tap sent nothing (no position yet, already reported): shown, never silent.
+    @State private var notice: String?
     @State private var pressed: ContributionKind?
 
     var body: some View {
         let sp = model.speech
-        let enabled = model.recorder.lastPoint != nil && model.map != nil
+        // Always tappable: a tap that can't send says why instead of doing nothing.
+        let enabled = true
         ZStack {
             if let sent {
                 HStack(spacing: 14) {
@@ -77,19 +80,37 @@ struct ReportTiles: View {
                     if let onSent { onSent() } else { withAnimation(.spring) { self.sent = nil } }
                 }
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    ForEach(PistioCore.shared.liveReportKinds, id: \.self) { k in tile(k, sp: sp, enabled: enabled) }
+                VStack(spacing: 10) {
+                    if let notice {
+                        Label(notice, systemImage: "info.circle.fill")
+                            .font(.body(14, .bold)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 14))
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                            .task(id: notice) {
+                                try? await Task.sleep(for: .seconds(3))
+                                withAnimation(.spring) { self.notice = nil }
+                            }
+                    }
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        ForEach(PistioCore.shared.liveReportKinds, id: \.self) { k in tile(k, sp: sp, enabled: enabled) }
+                    }
                 }
                 .transition(.opacity)
             }
         }
         .sensoryFeedback(.success, trigger: sent) { _, new in new != nil }
+        .sensoryFeedback(.warning, trigger: notice) { _, new in new != nil }
     }
 
     private func tile(_ k: ContributionKind, sp: Speech, enabled: Bool) -> some View {
         Button {
             let r = model.report(k)
-            guard r.sent else { return }
+            guard r.sent else {
+                withAnimation(.spring) { notice = r.problem }
+                return
+            }
             let mins = Int(k.lifetime / 60)
             withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
                 sent = LiveReportStyle.shared.title(kind: k, sp: sp) + (r.way.map { " · " + sp.shortName(way: $0) } ?? "")
