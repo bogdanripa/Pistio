@@ -104,6 +104,8 @@ dependencies {
     implementation(libs.core.splashscreen)
     implementation(libs.osmdroid)
     implementation(libs.documentfile)
+    // QR codes for invites (friend next to you without the app).
+    implementation(libs.zxing.core)
     // Pinned: older transitive versions break registerForActivityResult.
     implementation(libs.fragment)
     // Sign in with Google (Credential Manager) — the only sign-in method.
