@@ -1,0 +1,246 @@
+import SwiftUI
+import MapKit
+import PistioCore
+
+/// Smart Meet Up: pick friends, pick (or get a recommended) meeting point, and everyone gets
+/// their own ordered slopes/lifts and ETA. Plans refresh live; the agreed meeting point never
+/// moves silently — the group is told and a new point is only proposed.
+struct MeetUpView: View {
+    @Environment(AppModel.self) private var model
+    @State private var selected: Set<String> = []
+    @State private var destination: String = Self.recommend
+    @State private var options: [MeetUpPlan] = []
+    @State private var plan: MeetUpPlan?
+    @State private var alerts: [String] = []
+    @State private var expanded: String?
+
+    static let recommend = "__recommend__"
+    static let meID = "me"
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if model.map == nil {
+                    ContentUnavailableView("No ski area loaded", systemImage: "mountain.2",
+                                           description: Text("Choose a ski area on the Today tab."))
+                } else if let plan {
+                    activePlan(plan)
+                } else {
+                    setup
+                }
+            }
+            .navigationTitle("Meet Up")
+            .task(id: plan?.meetingNode) { await liveUpdates() }
+        }
+    }
+
+    // MARK: Setup
+
+    @ViewBuilder private var setup: some View {
+        Section("Who's meeting") {
+            HStack {
+                Label("\(model.settings.displayName) (you)", systemImage: "person.fill")
+                Spacer()
+                Text(model.settings.ability.label).foregroundStyle(.secondary)
+            }
+            ForEach(model.friends.friends) { f in
+                Button { toggle(f.id) } label: {
+                    HStack {
+                        Image(systemName: selected.contains(f.id) ? "checkmark.circle.fill" : "circle")
+                        VStack(alignment: .leading) {
+                            Text(f.name)
+                            Text(friendStatus(f)).font(.caption).foregroundStyle(f.isStale() ? .orange : .secondary)
+                        }
+                        Spacer()
+                        Text(f.ability.label).foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            if model.friends.isDemo {
+                Text("Demo friends — live sharing needs the Pistio backend.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        Section("Where") {
+            Picker("Meeting point", selection: $destination) {
+                Text("Recommend the best spot").tag(Self.recommend)
+                ForEach(model.map?.pointsOfInterest ?? []) { poi in
+                    Text(poi.displayName).tag(poi.id)
+                }
+            }
+            .pickerStyle(.navigationLink)
+        }
+        Section {
+            Button("Plan meet-up") { makePlan() }
+                .disabled(selected.isEmpty || model.recorder.lastPoint == nil)
+        } footer: {
+            if model.recorder.lastPoint == nil { Text("Waiting for your GPS position…") }
+        }
+        if !options.isEmpty {
+            Section("Suggested meeting points") {
+                ForEach(options, id: \.meetingNode) { o in
+                    Button { adopt(o) } label: {
+                        VStack(alignment: .leading) {
+                            Text(o.meetingName).font(.headline)
+                            Text("Everyone there in \(Format.duration(o.latestArrival))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Active plan
+
+    @ViewBuilder private func activePlan(_ plan: MeetUpPlan) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(plan.meetingName).font(.title3.bold())
+                Text("Everyone there by \(Format.time(Date().addingTimeInterval(plan.latestArrival)))")
+                    .foregroundStyle(.secondary)
+            }
+            Map(initialPosition: .automatic) {
+                if let map = model.map {
+                    ResortOverlay(map: map)
+                    Marker(plan.meetingName, systemImage: "flag.checkered", coordinate: map.nodes[plan.meetingNode].cl)
+                }
+                ForEach(Array(plan.routes.keys.sorted()), id: \.self) { id in
+                    MapPolyline(coordinates: plan.routes[id]!.geometry.map(\.cl))
+                        .stroke(color(for: id), lineWidth: 5)
+                }
+            }
+            .frame(height: 260)
+            .listRowInsets(EdgeInsets())
+        }
+        ForEach(alerts, id: \.self) { a in
+            Label(a, systemImage: "bell.badge").foregroundStyle(.orange)
+        }
+        Section("Routes") {
+            ForEach(participants, id: \.id) { p in
+                if let route = plan.routes[p.id] {
+                    DisclosureGroup(isExpanded: Binding(get: { expanded == p.id },
+                                                        set: { expanded = $0 ? p.id : nil })) {
+                        RouteStepsView(route: route)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Circle().fill(color(for: p.id)).frame(width: 10, height: 10)
+                                Text(p.displayName).font(.headline)
+                                Spacer()
+                                Text("ETA \(Format.time(Date().addingTimeInterval(route.duration)))").monospacedDigit()
+                            }
+                            Text(route.summary.isEmpty ? "Already there" : route.summary)
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            ForEach(plan.unreachable, id: \.self) { id in
+                Label("\(name(id)) can't reach this point with open lifts and slopes at their level",
+                      systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+            }
+        }
+        Section {
+            if let mine = plan.routes[Self.meID] {
+                Button("Navigate me there") {
+                    model.follow(mine, title: plan.meetingName)
+                    model.selectedTab = .today
+                }
+            }
+            Button("Suggest a different meeting point") { proposeNewPoint() }
+            Button("End meet-up", role: .destructive) { self.plan = nil; alerts = [] }
+        }
+    }
+
+    // MARK: Logic
+
+    private var participants: [Participant] {
+        var list: [Participant] = []
+        if let me = model.recorder.lastPoint {
+            list.append(Participant(id: Self.meID, displayName: model.settings.displayName,
+                                    position: me.coordinate, profile: model.settings.profile, updatedAt: me.time))
+        }
+        list += model.friends.friends.filter { selected.contains($0.id) }.map(\.participant)
+        return list
+    }
+
+    private var planner: MeetUpPlanner? {
+        model.router.map { MeetUpPlanner(router: $0, conditions: model.conditions) }
+    }
+
+    private func makePlan() {
+        guard let planner else { return }
+        alerts = []
+        if destination == Self.recommend {
+            options = planner.recommend(participants)
+            if options.isEmpty { alerts = ["No meeting point is reachable for everyone right now."] }
+        } else if let poi = model.map?.pointsOfInterest.first(where: { $0.id == destination }) {
+            adopt(planner.plan(participants, to: poi.nodeID, name: poi.displayName))
+        }
+    }
+
+    private func adopt(_ p: MeetUpPlan) {
+        plan = p
+        options = []
+    }
+
+    private func proposeNewPoint() {
+        guard let planner, let current = plan else { return }
+        let better = planner.recommend(participants).first { $0.meetingNode != current.meetingNode }
+        if let better, better.latestArrival + 120 < current.latestArrival {
+            options = [better]
+            plan = nil
+            alerts = []
+        } else {
+            alerts.insert("\(current.meetingName) is still the quickest place for everyone.", at: 0)
+        }
+    }
+
+    /// Re-plans to the *same* meeting point as people move, flags material ETA changes and
+    /// stale positions. Never moves the meeting point on its own.
+    private func liveUpdates() async {
+        while !Task.isCancelled, plan != nil {
+            try? await Task.sleep(for: .seconds(15))
+            guard let old = plan, let planner else { continue }
+            model.friends.refresh(around: model.map)
+            let new = planner.plan(participants, to: old.meetingNode, name: old.meetingName)
+            var notes: [String] = []
+            for (id, route) in new.routes {
+                if let before = old.routes[id]?.duration,
+                   RouteProgress.isMaterialChange(old: before, new: route.duration) {
+                    let delta = Int(((route.duration - before) / 60).rounded())
+                    notes.append("\(name(id)): ETA \(delta > 0 ? "+" : "")\(delta) min")
+                }
+            }
+            for id in new.unreachable where old.routes[id] != nil {
+                notes.append("\(name(id)) can no longer reach \(old.meetingName). Consider a new meeting point.")
+            }
+            for p in planner.staleParticipants(participants) {
+                notes.append("\(p.displayName)'s location is out of date (no reception?)")
+            }
+            plan = new
+            alerts = notes
+        }
+    }
+
+    private func toggle(_ id: String) {
+        if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+    }
+
+    private func name(_ id: String) -> String {
+        id == Self.meID ? "You" : model.friends.friends.first { $0.id == id }?.name ?? id
+    }
+
+    private func friendStatus(_ f: Friend) -> String {
+        let place = f.currentWay.map { " · \($0)" } ?? ""
+        let age = f.isStale() ? "last seen \(Format.time(f.updatedAt))" : f.activity.label
+        return age + place
+    }
+
+    private func color(for id: String) -> Color {
+        let palette: [Color] = [.purple, .orange, .teal, .pink, .indigo, .mint]
+        let ids = participants.map(\.id)
+        return palette[(ids.firstIndex(of: id) ?? 0) % palette.count]
+    }
+}

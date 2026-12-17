@@ -1,0 +1,73 @@
+# XcodeGen spec — run `xcodegen generate` to create Pistio.xcodeproj (see README).
+name: Pistio
+options:
+  bundleIdPrefix: app.pistio
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+packages:
+  PistioCore:
+    path: Packages/PistioCore
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  Pistio:
+    type: application
+    platform: iOS
+    sources:
+      - path: Pistio
+    dependencies:
+      - package: PistioCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.pistio.ios
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # Set your team to run on a device: DEVELOPMENT_TEAM: XXXXXXXXXX
+    info:
+      path: Pistio/Info.plist
+      properties:
+        CFBundleDisplayName: Pistio
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [location]
+        NSLocationWhenInUseUsageDescription: >-
+          Pistio shows where you are on the mountain and records your ski day.
+        NSLocationAlwaysAndWhenInUseUsageDescription: >-
+          Pistio keeps recording your ski day while your phone is in your pocket.
+        LSSupportsOpeningDocumentsInPlace: false
+        UISupportsDocumentBrowser: false
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: app.pistio.skiz
+            UTTypeDescription: Ski Tracks track
+            UTTypeConformsTo: [public.data, public.zip-archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [skiz]
+          - UTTypeIdentifier: com.topografix.gpx
+            UTTypeDescription: GPX track
+            UTTypeConformsTo: [public.xml]
+            UTTypeTagSpecification:
+              public.filename-extension: [gpx]
+              public.mime-type: [application/gpx+xml]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Ski track
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [app.pistio.skiz, com.topografix.gpx]
+
+schemes:
+  Pistio:
+    build:
+      targets:
+        Pistio: all
+    test:
+      targets:
+        - package: PistioCore/PistioCoreTests
