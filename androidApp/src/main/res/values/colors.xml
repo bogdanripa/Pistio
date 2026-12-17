@@ -4,5 +4,6 @@
     <color name="pistio_blue">#0045FB</color>
     <color name="pistio_teal">#00D8CC</color>
     <color name="pistio_navy">#051840</color>
+    <color name="pistio_night">#020B22</color>
     <color name="ic_launcher_background">#FFFFFF</color>
 </resources>

@@ -101,6 +101,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.play.services.location)
     implementation(libs.androidx.work)
+    implementation(libs.core.splashscreen)
     implementation(libs.osmdroid)
     implementation(libs.documentfile)
     // Pinned: older transitive versions break registerForActivityResult.

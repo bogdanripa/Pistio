@@ -2,4 +2,11 @@
     <style name="Theme.Pistio" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- Launch screen: night sky, the app icon. API 31+ adds "powered by La Monitori" (values-v31). -->
+    <style name="Theme.Pistio.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/pistio_night</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.Pistio</item>
+    </style>
 </resources>

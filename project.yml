@@ -64,7 +64,11 @@ targets:
       path: Pistio/Info.plist
       properties:
         CFBundleDisplayName: Pistio
-        UILaunchScreen: {}
+        # Night background, Pistio icon, "powered by La Monitori" (art: docs/brand/make_splash.py).
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchImage
+          UIImageRespectsSafeAreaInsets: false
         # Anton (display) and Manrope (text), SIL Open Font License: docs/fonts.
         UIAppFonts: [Anton-Regular.ttf, Manrope-Medium.ttf, Manrope-SemiBold.ttf, Manrope-Bold.ttf, Manrope-ExtraBold.ttf]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
