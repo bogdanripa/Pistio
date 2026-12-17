@@ -2,6 +2,10 @@ package app.pistio.core.voice
 
 import app.pistio.core.Coordinate
 import app.pistio.core.map.MapWay
+import app.pistio.core.map.Place
+import app.pistio.core.map.Places
+import app.pistio.core.map.Fuzzy
+import app.pistio.core.routing.Need
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
 import app.pistio.core.i18n.Speech
@@ -15,6 +19,12 @@ enum class VoiceIntent {
     GROUP_STATUS,
     /** "Call this lift N1", "N1 is the Fortini chair", "N1 înseamnă telescaunul Fortini". */
     TEACH_ALIAS,
+    /** "Where are the toilets?", "toilets without stairs", "unde e toaleta?". See [VoiceCommand.stepFree]. */
+    FIND_TOILETS,
+    /** "Where can we eat?", "unde mâncăm?". */
+    FIND_FOOD,
+    /** "Where's a bar?", "o bere?". */
+    FIND_DRINK,
     UNKNOWN,
 }
 
@@ -34,7 +44,19 @@ data class VoiceCommand(
     val aliasScope: AliasScope = AliasScope.PERSONAL,
     /** NAVIGATE: the nickname that was understood, if any. */
     val alias: Alias? = null,
-)
+    /** FIND_TOILETS: only toilets known to be at slope level (no stairs in ski boots). */
+    val stepFree: Boolean = false,
+    /** NAVIGATE: the seeded local name that was understood ("Spinale", "5 Laghi"). */
+    val place: Place? = null,
+) {
+    /** The [Need] behind a FIND_* intent. */
+    val need: Need? get() = when (intent) {
+        VoiceIntent.FIND_TOILETS -> Need.TOILETS
+        VoiceIntent.FIND_FOOD -> Need.FOOD
+        VoiceIntent.FIND_DRINK -> Need.DRINK
+        else -> null
+    }
+}
 
 /**
  * Understands short spoken requests in English and Romanian: "let's go to slope 32", "take me to the
@@ -59,6 +81,9 @@ object VoiceCommands {
         "zero" to 0, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7,
         "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12, "thirteen" to 13, "fourteen" to 14,
         "fifteen" to 15, "sixteen" to 16, "seventeen" to 17, "eighteen" to 18, "nineteen" to 19,
+        // Italian and Romanian, for "cinque laghi" / "cinci lacuri".
+        "uno" to 1, "due" to 2, "tre" to 3, "quattro" to 4, "cinque" to 5, "sette" to 7, "otto" to 8, "dieci" to 10,
+        "doi" to 2, "două" to 2, "trei" to 3, "patru" to 4, "cinci" to 5, "șase" to 6, "sase" to 6, "șapte" to 7, "sapte" to 7, "zece" to 10,
     )
     private val tens = mapOf("twenty" to 20, "thirty" to 30, "forty" to 40, "fifty" to 50, "sixty" to 60, "seventy" to 70, "eighty" to 80, "ninety" to 90)
 
@@ -83,8 +108,9 @@ object VoiceCommands {
                 return VoiceCommand(VoiceIntent.MUTE, s.t("Voice guidance muted.", "Ghidarea vocală e oprită."))
             has("repeat", "say again", "what's next", "whats next", "what is next", "next instruction", "repetă", "repeta", "ce urmează", "ce urmeaza") ->
                 return VoiceCommand(VoiceIntent.REPEAT, "")
-            has("how long", "how far", "eta", "when do i arrive", "when will i get", "cât mai", "cat mai", "cât durează", "cat dureaza") ->
+            has("how long", "how far", "when do i arrive", "when will i get", "cât mai", "cat mai", "cât durează", "cat dureaza") ->
                 return VoiceCommand(VoiceIntent.ETA, "")
+            Regex("\\beta\\b").containsMatchIn(t) -> return VoiceCommand(VoiceIntent.ETA, "")
             has("where is everyone", "where's everyone", "wheres everyone", "where are the others", "where are my friends",
                 "where is the group", "where's the group", "is everyone coming", "is everyone ok", "is everyone okay",
                 "wait for the group", "waiting for the group", "wait for everyone", "regroup",
@@ -94,12 +120,16 @@ object VoiceCommands {
             has("where am i") || t == "unde sunt" || t.startsWith("unde sunt eu") ->
                 return VoiceCommand(VoiceIntent.WHERE_AM_I, "")
         }
+        if (!namesAPlace(t, map)) facility(t)?.let { return it }
         teach(t, map, s)?.let { return it }
 
-        // A nickname on its own ("N1", "the chair with the yellow bubble") is a destination too.
+        // A nickname or local name on its own ("N1", "Spinale", "5 lague") is a destination too.
         if (map != null) {
             val alias = s.aliases?.match(normaliseNumbers(t), map.id)
             if (alias != null && AliasBook.normalise(normaliseNumbers(t)) == AliasBook.normalise(alias.phrase)) return resolve(t, map, s)
+            val bare = Places.fold(normaliseNumbers(t))
+            val place = Places.match(normaliseNumbers(t), map.places)
+            if (place != null && (listOf(place.name) + place.spoken).any { Fuzzy.close(bare, Places.fold(it)) || Places.fold(it) == bare }) return resolve(t, map, s)
         }
 
         val trigger = navigate.firstOrNull { t.startsWith(it) || t.contains(" $it ") }
@@ -135,6 +165,28 @@ object VoiceCommands {
         val words = normaliseNumbers(target).split(' ', ',').filter { it.isNotBlank() }
         val wantPiste = words.any { it in pisteWords }
         val wantLift = words.any { it in liftWords } || liftWords.any { it.contains(' ') && target.contains(it) }
+
+        // Local names ("Spinale", "the 32", "5 lague"), unless the words say otherwise ("slope 32").
+        val place = Places.match(normaliseNumbers(target), map.places)?.takeIf { p ->
+            val w = map.ways[p.wayId]
+            w != null && (!wantPiste || w.type == WayType.PISTE) && (!wantLift || w.type == WayType.LIFT)
+        }
+        if (place != null) {
+            val way = map.ways.getValue(place.wayId)
+            val top = place.toTop || toTop
+            val dest = when {
+                top == place.toTop -> place.destination
+                top -> way.geometry.last()
+                else -> way.geometry.first()
+            }
+            val spoken = s.name(way)
+            val reply = when {
+                place.isArea -> s.t("Navigating to ${place.name}, the top of $spoken.", "Navighez spre ${place.name}, sus la $spoken.")
+                top -> s.t("Navigating to the top of $spoken.", "Navighez spre capătul de sus: $spoken.")
+                else -> s.t("Navigating to $spoken.", "Navighez spre $spoken.")
+            }
+            return VoiceCommand(VoiceIntent.NAVIGATE, reply, target, way, dest, place.name, place = place)
+        }
         val terms = words.filter { it !in pisteWords && it !in liftWords && it !in filler && it != "car" }
         if (terms.isEmpty()) return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Which slope or lift?", "Care pârtie sau instalație?"), query = target)
 
@@ -150,6 +202,8 @@ object VoiceCommands {
             ?: candidates.firstOrNull { w -> w.name?.lowercase()?.let { name -> terms.joinToString(" ") == name.lowercase() } == true }
             ?: map.search(terms.joinToString(" ")).firstOrNull { it in candidates }
             ?: candidates.firstOrNull { w -> terms.all { term -> (w.name.orEmpty() + " " + w.ref.orEmpty()).lowercase().contains(term) } }
+            // Misheard names: "spinal express", "pradalgo".
+            ?: terms.joinToString(" ").let { heard -> candidates.firstOrNull { w -> w.name?.let { Fuzzy.close(heard, it) } == true } }
 
         if (way != null) {
             val dest = if (toTop) way.geometry.last() else way.geometry.first()
@@ -170,6 +224,36 @@ object VoiceCommands {
             else -> s.t("anything called", "nimic cu numele")
         }
         return VoiceCommand(VoiceIntent.NAVIGATE, s.t("I couldn't find $what ${terms.joinToString(" ")}.", "Nu am găsit $what ${terms.joinToString(" ")}."), target)
+    }
+
+    private val toiletWords = listOf("toilet", "bathroom", "restroom", "rest room", "loo", "wc", "pee", "toaletă", "toaleta", "toalete", "baie", "bagno", "gabinetto")
+    private val stepFreeWords = listOf("without stairs", "no stairs", "slope level", "step free", "step-free", "fără scări", "fara scari", "la nivelul pârtiei", "la nivelul partiei", "senza scale")
+    private val foodWords = listOf("eat", "food", "lunch", "hungry", "restaurant", "hut", "rifugio", "baita", "mâncăm", "mancam", "mâncare", "mancare", "prânz", "pranz", "mi-e foame", "mie foame", "restaurant", "cabană", "cabana")
+    private val drinkWords = listOf("bar", "drink", "beer", "coffee", "bombardino", "vin brulé", "vin brule", "aperitivo", "bere", "cafea", "să bem", "sa bem", "o bere")
+
+    private val genericPlaceWords = setOf("rifugio", "baita", "malga", "ristorante", "restaurant", "pizzeria", "chalet", "hotel",
+        "caffe", "cafe", "stube", "toilette", "toilets", "bar", "cabana", "pub")
+
+    /** "Take me to Rifugio Graffer" names a hut: navigate there rather than to the nearest restaurant. */
+    private fun namesAPlace(t: String, map: ResortMap?): Boolean {
+        val hay = " ${Places.fold(t)} "
+        return map?.pointsOfInterest?.any { p ->
+            p.name?.let { n ->
+                val name = Places.fold(n)
+                hay.contains(" $name ") || name.split(' ').any { w -> w.length >= 4 && w !in genericPlaceWords && hay.contains(" $w ") }
+            } == true
+        } == true
+    }
+
+    private fun facility(t: String): VoiceCommand? {
+        val padded = " ${t.replace(Regex("[^\\p{L}0-9 -]"), " ")} "
+        fun any(words: List<String>) = words.any { padded.contains(" $it ") || (it.length > 4 && padded.contains(" $it")) }
+        return when {
+            any(toiletWords) -> VoiceCommand(VoiceIntent.FIND_TOILETS, "", stepFree = stepFreeWords.any { t.contains(it) })
+            any(drinkWords) -> VoiceCommand(VoiceIntent.FIND_DRINK, "")
+            any(foodWords) -> VoiceCommand(VoiceIntent.FIND_FOOD, "")
+            else -> null
+        }
     }
 
     private val groupSuffixes = listOf(

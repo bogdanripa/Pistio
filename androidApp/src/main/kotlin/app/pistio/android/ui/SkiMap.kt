@@ -1,10 +1,12 @@
 package app.pistio.android.ui
 
-import android.graphics.DashPathEffect
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -12,6 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import app.pistio.core.BoundingBox
 import app.pistio.core.Coordinate
+import app.pistio.core.map.PisteMapStyle
+import app.pistio.core.map.PointOfInterest
 import app.pistio.core.map.ResortMap
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -31,8 +35,8 @@ sealed interface MapItem {
 private fun Coordinate.geo() = GeoPoint(latitude, longitude)
 
 /**
- * OpenStreetMap-based map (osmdroid) showing slopes coloured by difficulty, lifts dashed, and
- * extra items. [focus] re-centres the camera whenever it changes.
+ * The resort drawn like a printed piste map (see [PisteMapOverlay]) on washed-out relief, plus extra
+ * items. [focus] re-centres the camera whenever it changes; [onPoiTap] reports taps on huts and WCs.
  */
 @Composable
 fun SkiMap(
@@ -40,12 +44,19 @@ fun SkiMap(
     items: List<MapItem>,
     focus: BoundingBox?,
     modifier: Modifier = Modifier,
+    onPoiTap: (PointOfInterest) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val tap = rememberUpdatedState(onPoiTap)
     val mapView = remember {
         MapView(context).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            // Relief and contours, desaturated and washed towards white like a printed map.
+            // OpenTopoMap's tile servers are for light use: production should serve its own tiles.
+            setTileSource(TileSourceFactory.OpenTopo)
+            overlayManager.tilesOverlay.setColorFilter(ColorMatrixColorFilter(ColorMatrix(PisteMapStyle.baseColorMatrix())))
+            overlayManager.tilesOverlay.loadingBackgroundColor = PisteMapStyle.SNOW.toInt()
             setMultiTouchControls(true)
+            isTilesScaledToDpi = true
             zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
             controller.setZoom(14.0)
         }
@@ -60,7 +71,7 @@ fun SkiMap(
         val previousFocus = (view.tag as? Triple<*, *, *>)?.third
         view.tag = state
         view.overlays.clear()
-        resort?.let { addResort(view, it) }
+        resort?.let { view.overlays += PisteMapOverlay(it, view.resources.displayMetrics.density) { poi -> tap.value(poi) } }
         items.forEach { addItem(view, it) }
         if (focus != null && focus != previousFocus) {
             view.post {
@@ -72,18 +83,6 @@ fun SkiMap(
     }
 }
 
-private fun addResort(view: MapView, resort: ResortMap) {
-    for (way in resort.catalog) {
-        view.overlays += Polyline(view).apply {
-            setPoints(way.geometry.map { it.geo() })
-            outlinePaint.color = way.color.copy(alpha = if (way.isLift) 0.9f else 0.8f).toArgb()
-            outlinePaint.strokeWidth = if (way.isLift) 4f else 7f
-            outlinePaint.strokeCap = Paint.Cap.ROUND
-            if (way.isLift) outlinePaint.pathEffect = DashPathEffect(floatArrayOf(14f, 10f), 0f)
-            title = way.displayName
-        }
-    }
-}
 
 private fun addItem(view: MapView, item: MapItem) {
     val overlay: Overlay = when (item) {

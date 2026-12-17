@@ -15,7 +15,7 @@ import kotlin.math.max
 object OsmImporter {
     const val ATTRIBUTION = "Map data © OpenStreetMap contributors (ODbL)"
 
-    /** Overpass QL for downhill pistes, lifts, restaurants and lift stations in a box. */
+    /** Overpass QL for downhill pistes, lifts, huts, bars, toilets and lift stations in a box. */
     fun overpassQuery(box: BoundingBox): String {
         val b = "${box.minLatitude},${box.minLongitude},${box.maxLatitude},${box.maxLongitude}"
         return """
@@ -24,7 +24,9 @@ object OsmImporter {
               way["piste:type"~"^(downhill|connection|skitour)$"]($b);
               way["aerialway"]($b);
               relation["route"="piste"]["piste:type"="downhill"]($b);
-              node["amenity"~"^(restaurant|cafe|bar|fast_food)$"]($b);
+              node["amenity"~"^(restaurant|cafe|bar|pub|fast_food|toilets)$"]($b);
+              way["amenity"~"^(restaurant|cafe|bar|pub|fast_food|toilets)$"]($b);
+              nw["tourism"="alpine_hut"]($b);
               node["aerialway"="station"]($b);
             );
             (._;>;);
@@ -41,10 +43,19 @@ object OsmImporter {
         val liftTransferRadius: Double = 120.0,
         /** OSM way ids of lifts that run both ways; see [ResortInfo.twoWayLifts]. */
         val twoWayLifts: Set<Long> = emptySet(),
+        /** Huts and toilets further than this from any slope or lift are in the village: left out. */
+        val poiSlopeRadius: Double = 120.0,
+        /** Toilets this close to a hut are that hut's toilets. */
+        val toiletsBelongToHut: Double = 60.0,
+        /** Local names for areas, lifts and slopes; see [ResortInfo.names]. */
+        val names: List<SeedName> = emptyList(),
     ) {
         companion object {
             /** Defaults plus whatever is known about this resort. */
-            fun forResort(id: String) = Options(twoWayLifts = ResortInfo.preset(id)?.twoWayLifts.orEmpty().toSet())
+            fun forResort(id: String): Options {
+                val info = ResortInfo.preset(id) ?: return Options()
+                return Options(twoWayLifts = info.twoWayLifts.toSet(), names = info.names)
+            }
         }
     }
 
@@ -98,6 +109,8 @@ object OsmImporter {
         val ways = LinkedHashMap<String, MapWay>()
         val lifts = mutableListOf<Pair<String, List<Int>>>()
         val pistes = mutableListOf<Pair<String, List<Int>>>()
+        val poiWays = mutableListOf<Pair<Long, Map<String, String>>>()
+        val poiWayNodes = HashMap<Long, List<Long>>()
 
         for (w in rawWays) {
             val tags = (w.tags ?: emptyMap()).toMutableMap()
@@ -107,6 +120,7 @@ object OsmImporter {
                 }
             }
             val refs = w.nodes ?: continue
+            if (isPoi(tags)) { poiWays += w.id to tags; poiWayNodes[w.id] = refs }
             val draft = wayFromTags(tags) ?: continue
             // Closed piste areas describe surfaces, not routable lines.
             if (tags["area"] == "yes" || (refs.first() == refs.last() && draft.type != WayType.LIFT)) continue
@@ -199,19 +213,66 @@ object OsmImporter {
                 .forEach { connect(top, it) }
         }
 
-        // Points of interest: restaurants and lift stations, plus every lift bottom.
+        // Points of interest: huts, bars and toilets on the mountain, lift stations, every lift bottom.
         val pois = mutableListOf<PointOfInterest>()
-        for ((osmId, tags) in nodeTags) {
-            val c = osmNodes[osmId] ?: continue
-            val kind = when {
-                tags["amenity"] in setOf("restaurant", "cafe", "bar", "fast_food") -> PointOfInterest.Kind.RESTAURANT
-                tags["aerialway"] == "station" -> PointOfInterest.Kind.LIFT_STATION
-                else -> continue
+        data class Raw(val id: String, val tags: Map<String, String>, val at: Coordinate, val osmNode: Long?)
+        val raw = mutableListOf<Raw>()
+        for ((osmId, tags) in nodeTags) if (isPoi(tags) || tags["aerialway"] == "station") {
+            raw += Raw("osm-node-$osmId", tags, osmNodes[osmId] ?: continue, osmId)
+        }
+        for ((osmId, tags) in poiWays) {
+            val pts = poiWayNodes[osmId].orEmpty().mapNotNull { osmNodes[it] }
+            if (pts.isEmpty()) continue
+            raw += Raw("osm-way-$osmId", tags, Coordinate(pts.map { it.latitude }.average(), pts.map { it.longitude }.average()), null)
+        }
+        // Nobody steps off a lift halfway up: attach places to slopes, paths and stations only.
+        val liftInterior = lifts.flatMap { (_, n) -> n.drop(1).dropLast(1) }.toSet() - pisteNodes
+        fun attach(r: Raw, radius: Double): Int? =
+            r.osmNode?.let { g.index[it] }?.takeIf { it !in liftInterior }
+                ?: grid.neighbours(r.at, radius).filter { it !in liftInterior }.minByOrNull { g.coords[it].distanceTo(r.at) }
+
+        val huts = raw.filter { foodOrDrink(it.tags) != null }
+        val toiletsRaw = raw.filter { it.tags["amenity"] == "toilets" }
+        val claimedToilets = mutableSetOf<String>()
+        for (r in huts) {
+            val node = attach(r, options.poiSlopeRadius) ?: continue // in the village
+            var toilets: Boolean? = when (r.tags["toilets"]) { "yes" -> true; "no" -> false; else -> null }
+            var level = levelFrom(r.tags, "toilets:")
+            if (level != ToiletLevel.UNKNOWN && toilets == null) toilets = true
+            val nearby = toiletsRaw.filter { it.at.distanceTo(r.at) <= options.toiletsBelongToHut }
+            for (t in nearby) {
+                claimedToilets += t.id
+                toilets = true
+                if (level == ToiletLevel.UNKNOWN) level = levelFrom(t.tags, "")
             }
-            val node = g.index[osmId]
-                ?: grid.neighbours(c, 150.0).minByOrNull { g.coords[it].distanceTo(c) }
-                ?: continue
-            pois += PointOfInterest("osm-node-$osmId", kind, tags["name"], c, node)
+            // The same hut mapped twice (a point and a building): keep one, merging what each knows.
+            val twin = pois.indexOfFirst { p -> p.name != null && r.tags["name"] != null && p.coordinate.distanceTo(r.at) < 100 &&
+                Places.fold(p.name) == Places.fold(r.tags["name"]!!) }
+            // Step-free (wheelchair) toilets are probably at slope level, but nobody has said so: INFERRED.
+            val source = when {
+                toilets == null -> null
+                level == ToiletLevel.SLOPE_LEVEL -> Provenance.INFERRED
+                else -> Provenance.OPEN_STREET_MAP
+            }
+            if (twin >= 0) {
+                val p = pois[twin]
+                pois[twin] = p.copy(toilets = p.toilets ?: toilets,
+                    toiletLevel = if (p.toiletLevel != ToiletLevel.UNKNOWN) p.toiletLevel else level,
+                    toiletSource = p.toiletSource ?: source)
+                continue
+            }
+            pois += PointOfInterest(r.id, foodOrDrink(r.tags)!!, r.tags["name"], r.at, node,
+                toilets = toilets, toiletLevel = level, toiletSource = source)
+        }
+        for (r in toiletsRaw) if (r.id !in claimedToilets) {
+            val node = attach(r, options.poiSlopeRadius) ?: continue
+            val level = levelFrom(r.tags, "")
+            pois += PointOfInterest(r.id, PointOfInterest.Kind.TOILETS, r.tags["name"], r.at, node, toilets = true,
+                toiletLevel = level, toiletSource = if (level == ToiletLevel.SLOPE_LEVEL) Provenance.INFERRED else Provenance.OPEN_STREET_MAP)
+        }
+        for (r in raw) if (r.tags["aerialway"] == "station") {
+            val node = attach(r, 150.0) ?: continue
+            pois += PointOfInterest(r.id, PointOfInterest.Kind.LIFT_STATION, r.tags["name"], r.at, node)
         }
         for ((wayId, nodes) in lifts) {
             val bottom = nodes.first()
@@ -220,7 +281,30 @@ object OsmImporter {
                 "${ways.getValue(wayId).displayName} (bottom)", g.coords[bottom], bottom)
         }
 
-        return ResortMap(id, name, g.coords.toList(), g.edges.toList(), ways, pois.sortedBy { it.id }, ATTRIBUTION)
+        return ResortMap(id, name, g.coords.toList(), g.edges.toList(), ways, pois.sortedBy { it.id }, ATTRIBUTION,
+            places = Places.resolve(options.names, ways.values))
+    }
+
+    private fun isPoi(tags: Map<String, String>) = foodOrDrink(tags) != null || tags["amenity"] == "toilets"
+
+    private fun foodOrDrink(tags: Map<String, String>): PointOfInterest.Kind? = when {
+        tags["amenity"] in setOf("restaurant", "fast_food") || tags["tourism"] == "alpine_hut" -> PointOfInterest.Kind.RESTAURANT
+        tags["amenity"] in setOf("bar", "pub", "cafe") -> PointOfInterest.Kind.BAR
+        else -> null
+    }
+
+    /**
+     * Only what OSM says outright: step-free (wheelchair) toilets need no stairs; a toilet on another
+     * floor than the entrance does. Usually unknown: the community fills it in.
+     */
+    private fun levelFrom(tags: Map<String, String>, prefix: String): ToiletLevel {
+        if (tags["${prefix}wheelchair"] == "yes" || (prefix.isEmpty() && tags["wheelchair"] == "yes")) return ToiletLevel.SLOPE_LEVEL
+        val lvl = tags["${prefix}level"] ?: if (prefix.isEmpty()) tags["level"] else null
+        return when {
+            lvl == null -> ToiletLevel.UNKNOWN
+            lvl.trim() == "0" -> ToiletLevel.UNKNOWN // ground floor isn't necessarily the slope side
+            else -> ToiletLevel.STAIRS
+        }
     }
 
     private fun wayFromTags(tags: Map<String, String>): MapWay? {

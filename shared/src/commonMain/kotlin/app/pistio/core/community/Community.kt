@@ -7,6 +7,8 @@ import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
 import app.pistio.core.routing.RoutingConditions
+import app.pistio.core.map.PointOfInterest
+import app.pistio.core.map.ToiletLevel
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
@@ -21,12 +23,17 @@ enum class ContributionKind(val label: String, val isTemporary: Boolean, /** Sec
     POINT_OF_INTEREST("Restaurant / meeting point", false, Double.POSITIVE_INFINITY),
     /** How to recognise a lift or slope ("blue bubble"), spoken by voice guidance. */
     LANDMARK("How to recognise it", false, Double.POSITIVE_INFINITY),
+    /** At a hut: "slope level", "stairs" or "none". */
+    TOILETS("Toilets", false, Double.POSITIVE_INFINITY),
     // Temporary conditions
     CLOSURE("Closed", true, 3 * 3600.0),
     LONG_QUEUE("Long queue", true, 45 * 60.0),
     CROWDING("Crowded", true, 45 * 60.0),
     ICY("Icy", true, 4 * 3600.0),
     HAZARD("Hazard", true, 4 * 3600.0);
+
+    /** Low-stakes facts show after one report; a wrong one costs a walk, not a fall. */
+    val appliesOnOneReport: Boolean get() = isTemporary || this == TOILETS
 
     companion object {
         val quickReports = listOf(CLOSURE, LONG_QUEUE, ICY, CROWDING, HAZARD)
@@ -56,6 +63,8 @@ data class Contribution(
     val status: ContributionStatus = ContributionStatus.PENDING,
     /** Reporter's GPS accuracy (m); poor fixes can be weighted down. */
     val reporterAccuracy: Double? = null,
+    /** The hut or bar it is about, for facts about places rather than slopes. */
+    val poiId: String? = null,
 ) {
     val expiresAt: Double? get() = if (kind.isTemporary) createdAt + kind.lifetime else null
 
@@ -64,9 +73,20 @@ data class Contribution(
 
     companion object {
         fun create(kind: ContributionKind, resortId: String, wayId: String?, coordinate: Coordinate, value: String,
-                   authorId: String, now: Double, reporterAccuracy: Double? = null) =
+                   authorId: String, now: Double, reporterAccuracy: Double? = null, poiId: String? = null) =
             Contribution(Uuid.random().toString(), kind, resortId, wayId, coordinate, value, authorId, now,
-                confirmations = setOf(authorId), reporterAccuracy = reporterAccuracy)
+                confirmations = setOf(authorId), reporterAccuracy = reporterAccuracy, poiId = poiId)
+
+        /** "The toilets at this hut are at slope level / down the stairs / there are none." */
+        fun toilets(poi: PointOfInterest, level: ToiletLevel?, resortId: String, authorId: String, now: Double) =
+            create(ContributionKind.TOILETS, resortId, null, poi.coordinate, toiletValue(level), authorId, now, poiId = poi.id)
+
+        fun toiletValue(level: ToiletLevel?): String = when (level) {
+            null -> "none"
+            ToiletLevel.SLOPE_LEVEL -> "slope level"
+            ToiletLevel.STAIRS -> "stairs"
+            ToiletLevel.UNKNOWN -> "yes"
+        }
     }
 }
 
@@ -83,7 +103,7 @@ data class ModerationPolicy(
         c.expiresAt?.let { if (now > it) return ContributionStatus.EXPIRED }
         if ((c.disputes - c.confirmations).size >= disputesToReject && c.score <= 0) return ContributionStatus.REJECTED
         if (c.status == ContributionStatus.VERIFIED) return ContributionStatus.VERIFIED // moderator decision sticks
-        val needed = if (c.kind.isTemporary) confirmationsForTemporary else confirmationsForPermanent
+        val needed = if (c.kind.appliesOnOneReport) confirmationsForTemporary else confirmationsForPermanent
         return if (c.confirmations.size >= needed && c.score > 0) ContributionStatus.VERIFIED else ContributionStatus.PENDING
     }
 }
@@ -94,8 +114,10 @@ data class ModerationPolicy(
  */
 fun ResortMap.applying(contributions: List<Contribution>, now: Double, policy: ModerationPolicy = ModerationPolicy()): ResortMap {
     val updated = ways.toMutableMap()
+    val toiletReports = mutableListOf<Contribution>()
     for (c in contributions) {
         if (c.resortId != id || c.kind.isTemporary || policy.evaluate(c, now) != ContributionStatus.VERIFIED) continue
+        if (c.kind == ContributionKind.TOILETS) { toiletReports += c; continue }
         val wid = c.wayId ?: continue
         val way = updated[wid] ?: continue
         val changed = when (c.kind) {
@@ -112,7 +134,17 @@ fun ResortMap.applying(contributions: List<Contribution>, now: Double, policy: M
             Provenance.COMMUNITY else way.provenance
         updated[wid] = changed.copy(provenance = provenance)
     }
-    return copy(ways = updated)
+    if (toiletReports.isEmpty()) return copy(ways = updated)
+    val pois = pointsOfInterest.map { poi ->
+        val latest = toiletReports.filter { it.poiId == poi.id }.maxByOrNull { it.createdAt } ?: return@map poi
+        when (latest.value.trim().lowercase()) {
+            "none", "no" -> poi.copy(toilets = false, toiletLevel = ToiletLevel.UNKNOWN, toiletSource = Provenance.COMMUNITY)
+            "slope level" -> poi.copy(toilets = true, toiletLevel = ToiletLevel.SLOPE_LEVEL, toiletSource = Provenance.COMMUNITY)
+            "stairs" -> poi.copy(toilets = true, toiletLevel = ToiletLevel.STAIRS, toiletSource = Provenance.COMMUNITY)
+            else -> poi.copy(toilets = true, toiletSource = Provenance.COMMUNITY)
+        }
+    }
+    return copy(ways = updated, pointsOfInterest = pois)
 }
 
 /**

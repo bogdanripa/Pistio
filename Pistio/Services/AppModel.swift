@@ -85,6 +85,12 @@ final class AppModel {
     }
 
     /// Saves a nickname for `way` (or the lift/slope I'm on) and says what was understood.
+    /// "The toilets here are at slope level / up or down stairs / there are none" (nil level: none).
+    func reportToilets(at poi: PointOfInterest, level: ToiletLevel?) {
+        guard let map else { return }
+        contributions.submit(Contribution.companion.toilets(poi: poi, level: level, resortId: map.id, authorId: userId, now: Date().epoch))
+    }
+
     func teach(phrase: String, way: MapWay?, scope: AliasScope, groupId: String?) -> String {
         let target = way ?? recorder.lastPoint.flatMap { p in map?.nearestWay(to: p.coordinate, maxDistance: 40) }
         if let target, let map {
@@ -106,13 +112,16 @@ final class AppModel {
     /// The resort map with verified community corrections applied (rebuilt when either changes).
     private(set) var map: ResortMap?
     private(set) var router: Router?
+    /// Piste-map labels for [map] (numbers, lift names, areas, huts, WCs), before decluttering.
+    private(set) var mapLabels: [MapLabel] = []
 
     private func refreshMap() {
-        guard let base = resorts.current else { map = nil; router = nil; return }
+        guard let base = resorts.current else { map = nil; router = nil; mapLabels = []; return }
         let m = PistioCore.shared.applyCorrections(map: base, contributions: contributions.items(for: base.id),
                                                    now: Date().epoch)
         map = m
         router = Router(map: m)
+        mapLabels = PisteMapStyle.shared.labels(map: m)
         friends.refresh(around: m)
     }
 

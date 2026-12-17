@@ -22,6 +22,17 @@ class RealDataTest {
         val lifts = map.catalog.filter { it.isLift }
         println("nodes ${map.nodes.size} edges ${map.edges.size} lifts ${lifts.size} pistes ${map.catalog.size - lifts.size} " +
             "named ${(map.namedCoverage * 100).toInt()}% POIs ${map.pointsOfInterest.size}")
+        // Local names and facilities, if the resort has them.
+        for (q in listOf("let's go to marileva", "take me to 32", "slope 32", "folgarida", "go to spinale", "groste",
+                "let's go to 5 lague", "fortini", "take me to 53", "red 53", "pradalago", "hai la cinci lacuri")) {
+            val c = app.pistio.core.voice.VoiceCommands.parse(q, map)
+            println("  voice \"$q\" → ${c.intent} ${c.destinationName ?: ""} | ${c.reply}")
+        }
+        for (p in map.places) {
+            val r = app.pistio.core.routing.Nearby.find(router, p.destination, app.pistio.core.routing.Need.TOILETS, SkierProfile.INTERMEDIATE, cond)
+            val f = app.pistio.core.routing.Nearby.find(router, p.destination, app.pistio.core.routing.Need.FOOD, SkierProfile.INTERMEDIATE, cond)
+            println("  at ${p.name}: ${r.spoken} / ${f.spoken}")
+        }
         var reachable = 0
         for (lift in lifts) {
             val tree = router.tree(lift.geometry.first(), SkierProfile.ADVANCED, cond)

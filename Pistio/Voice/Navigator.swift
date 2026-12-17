@@ -50,6 +50,22 @@ final class Navigator {
         return true
     }
 
+    /// "Where are the toilets?": the nearest by skiing time (stairs count against), and guide there.
+    func findNearby(_ need: Need, stepFree: Bool = false) -> String {
+        let sp = model.speech
+        guard let router = model.router else { return sp.t(en: "Choose a ski area first.", ro: "Alegeți mai întâi un domeniu schiabil.") }
+        guard let me = model.recorder.lastPoint?.coordinate else {
+            return sp.t(en: "I don't know where you are yet. Wait for GPS.", ro: "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
+        }
+        let result = Nearby.shared.find(router: router, from: me, need: need, profile: model.settings.profile,
+                                        conditions: model.conditions, speech: sp, stepFreeOnly: stepFree, limit: 3)
+        if let best = result.best,
+           let r = router.route(from: me, toNode: best.poi.nodeId, profile: model.settings.profile, conditions: model.conditions) {
+            follow(r, title: best.poi.name ?? best.poi.displayName, announce: false)
+        }
+        return result.spoken
+    }
+
     /// A lift is joined at its bottom station, a slope at its start.
     @discardableResult
     func navigate(to way: MapWay) -> Bool {
@@ -193,6 +209,8 @@ final class Navigator {
             reply = model.teach(phrase: cmd.aliasPhrase ?? "", way: cmd.way, scope: scope, groupId: group?.id)
         case "GROUP_STATUS":
             reply = model.regroup.status()
+        case "FIND_TOILETS", "FIND_FOOD", "FIND_DRINK":
+            reply = cmd.need.map { findNearby($0, stepFree: cmd.stepFree) } ?? cmd.reply
         case "MUTE":
             model.settings.voiceGuidance = false
             reply = cmd.reply

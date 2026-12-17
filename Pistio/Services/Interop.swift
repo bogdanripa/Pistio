@@ -20,6 +20,7 @@ extension PointOfInterest: Identifiable {}
 extension Contribution: Identifiable {}
 extension DaySummary: Identifiable {}
 extension ResortInfo: Identifiable {}
+extension MapLabel: Identifiable {}
 
 extension ContributionKind {
     /// `ContributionKind.NAME` clashes with the enum's `name` property in Objective-C.

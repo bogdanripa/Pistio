@@ -11,7 +11,7 @@ future backend can run the same rules on the JVM.
 
 ```
 shared/        Kotlin Multiplatform core → Android library, JVM, and Shared.framework for iOS
-androidApp/    Android app (Compose, osmdroid/OpenStreetMap tiles, fused location)
+androidApp/    Android app (Compose, osmdroid with OpenTopoMap relief, fused location)
 wearApp/       Wear OS companion (Compose for Wear, Data Layer to the phone)
 Pistio/        iOS app (SwiftUI, MapKit, CoreLocation), project generated from project.yml
 PistioWatch/   Apple Watch companion (SwiftUI, WatchConnectivity)
@@ -97,6 +97,69 @@ If someone went down the wrong side, Pistio may suggest a meeting point that bri
 sooner. It ends by itself two minutes after everyone is together. Until the live-location backend exists,
 friends are simulated (`DemoGroup`): one arrives quickly, one takes a few minutes, one stops halfway for
 six minutes.
+
+## The map
+
+The map is meant to read like the printed piste map at the lift station, not a road map with lines on top:
+
+- **Relief underneath, washed out.** OpenTopoMap tiles (contours and hill shading) with the colour drained and
+  lightened (`PisteMapStyle.baseColorMatrix()`), so the snow is pale and the runs stand out.
+- **Runs in piste colours** (green, blue, red, black, orange freeride), with a white casing. **Lifts in black.**
+- **Number discs** on the runs ("53" in a red disc), repeated every 900 m on long runs, with names when you zoom in.
+  **Lift labels** ("32 Fortini Express") run along the line. **Area names** (Spinale, Grostè, 5 Laghi…) appear
+  in large serif type.
+- **Huts and bars** as brown and purple badges. A **WC** tag shows which have toilets, and it is green when
+  the toilets are at slope level.
+- Labels never overlap. `PisteMapStyle.labels()` picks what to show at each zoom level, in priority order.
+
+All of this lives in the shared core, so Android (osmdroid overlay) and iOS (MapKit, muted, 3D relief) draw the
+same map. `PisteMapPreview` (JVM test) renders it to PNG from an OSM extract:
+
+```
+PISTIO_PREVIEW=out/ PISTIO_TILES=tiles/ PISTIO_OSM_JSON=campiglio.json \
+PISTIO_RESORT_ID=madonna-di-campiglio ./gradlew :shared:jvmTest --tests '*PisteMapPreview*'
+```
+
+Tap a hut to see its name, whether it has toilets and whether they are at slope level, plus **Take me there**.
+
+## Local names
+
+Each resort preset seeds the names people actually say (`ResortInfo.names`). For Madonna di Campiglio:
+
+| Said | Means |
+|---|---|
+| Marilleva / "marileva" | top of the Marilleva 900 gondola (12) |
+| Folgarida | top of the Folgarida gondola (1) |
+| Spinale | top of the Spinale Express (37) |
+| Grostè / "groste" | top of the Grostè gondola (46) |
+| 5 Laghi / "5 lague" / "cinci lacuri" | top of the 5 Laghi gondola (55) |
+| Pradalago | top of the Pradalago gondola (31) |
+| Fortini / "32" | the Fortini Express gondola (32) itself |
+| 53 / "red 53" | red slope 53, Pradalago diretta |
+
+An area means "the top of its main lift". "32" alone means the Fortini gondola, while "slope 32" means
+red 32 Mastellissima. Matching tolerates accents and small mistakes ("groste", "pradalgo"). Group nicknames still win.
+
+## Huts, bars and toilets
+
+The importer keeps restaurants, mountain huts, bars, cafés and toilets that are within 120 m of a slope or lift,
+and drops those down in the village. Campiglio gets about 55 places to eat or drink. Toilets within 60 m of a hut
+belong to the hut. A hut mapped twice in OSM appears once.
+
+**Toilets at slope level.** Hut toilets are often down a flight of stairs, which is hard in ski boots.
+OSM almost never says so. Pistio uses three levels:
+
+- **At slope level**: someone reported it, or (shown as "probably") the toilets are tagged wheelchair-accessible.
+- **Stairs**: someone reported it, or OSM gives a level other than ground.
+- **Unknown**: everything else. That is most huts today.
+
+One tap in the hut sheet (Slope level / Stairs / None) fixes it for everyone. A single report is enough
+(`ContributionKind.TOILETS`), and the latest one wins.
+
+**Asking.** Voice ("where are the toilets", "toilets without stairs", "unde e toaleta", "where can we eat",
+"o bere") or the **Nearest WC / Food** buttons find the nearest place **by skiing time**, not straight-line
+distance (`Nearby.find`). Toilets with stairs count as 4 minutes further, and unknown ones as 1.5 minutes.
+If the nearest toilets are not at slope level, the reply also gives the nearest that are.
 
 ## Friends and invites
 
@@ -222,7 +285,9 @@ rate-limited the build machine. Either works; reorder if you prefer.
   timestamps and swapped coordinates, with a GPX fallback. Test it against real exports, including older ones.
 - **Map data licence.** OSM data is ODbL: keep the attribution (shown in both apps) and respect share-alike
   if the derived map database is redistributed. Use an own Overpass/tile service in production;
-  the public instances have usage limits.
+  the public instances have usage limits. The relief tiles come from OpenTopoMap (CC-BY-SA, credited on the map).
+  Their servers are for light use only, so self-host or buy tiles before a public launch.
+- **Toilet levels.** Seed the slope-level status of the main huts from a visit, since OSM rarely has it.
 - **Pilot resort: Madonna di Campiglio** (Skiarea Campiglio Dolomiti di Brenta: Campiglio, Folgarida-Marilleva
   and Pinzolo). It is the first preset. Against real OSM data (December 2026) the importer builds a 2,966-node network
   with 60 lifts and 220 slopes, 74% of them named, and every lift bottom reaches every other for an advanced

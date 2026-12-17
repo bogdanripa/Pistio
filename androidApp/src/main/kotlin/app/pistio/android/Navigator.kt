@@ -22,6 +22,8 @@ import app.pistio.core.i18n.Speech
 import app.pistio.core.voice.VoiceCommand
 import app.pistio.core.voice.VoiceCommands
 import app.pistio.core.voice.VoiceIntent
+import app.pistio.core.routing.Nearby
+import app.pistio.core.routing.Need
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -202,10 +204,24 @@ class Navigator(
             VoiceIntent.TEACH_ALIAS -> onTeach?.invoke(cmd) ?: VoiceCommands.taught(cmd.aliasPhrase.orEmpty(), null, cmd.aliasScope, s)
             VoiceIntent.MUTE -> { settings.update { it.copy(voiceGuidance = false) }; cmd.reply }
             VoiceIntent.UNMUTE -> { settings.update { it.copy(voiceGuidance = true) }; cmd.reply }
+            VoiceIntent.FIND_TOILETS, VoiceIntent.FIND_FOOD, VoiceIntent.FIND_DRINK -> findNearby(cmd.need!!, cmd.stepFree)
             VoiceIntent.UNKNOWN -> cmd.reply
         }
         answer(reply)
         return reply
+    }
+
+    /** "Where are the toilets?": the nearest by skiing time, and start guiding there. */
+    fun findNearby(need: Need, stepFree: Boolean = false): String {
+        val s = speech()
+        val (map, router) = mapState.value ?: return s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil.")
+        val me = tracker.state.value.lastPoint?.coordinate
+            ?: return s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
+        val result = Nearby.find(router, me, need, settings.current.ability.profile, conditions(), s, stepFree)
+        val best = result.best ?: return result.spoken
+        val node = best.poi.nodeId
+        router.route(me, node, settings.current.ability.profile, conditions())?.let { follow(it, best.poi.name ?: best.poi.displayName, announce = false) }
+        return result.spoken
     }
 
     private fun whereAmI(map: ResortMap?, s: Speech): String {

@@ -79,6 +79,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun selectResort(info: app.pistio.core.map.ResortInfo, refresh: Boolean = false) =
         resorts.select(info, refresh) { loaded -> settings.update { it.copy(lastResortId = loaded.id) } }
 
+    /** "Nearest WC" / "Food" buttons: same as asking by voice. */
+    fun findNearby(need: app.pistio.core.routing.Need) = navigator.announce(navigator.findNearby(need), important = true)
+
+    fun navigateTo(poi: app.pistio.core.map.PointOfInterest) = navigator.navigateTo(poi.coordinate, poi.name ?: poi.displayName)
+
+    /** "The toilets here are at slope level / down the stairs / there are none" (null level: none). */
+    fun reportToilets(poi: app.pistio.core.map.PointOfInterest, level: app.pistio.core.map.ToiletLevel?) {
+        val map = map ?: return
+        contributions.submit(Contribution.toilets(poi, level, map.id, userId, Time.now()))
+    }
+
     fun submit(kind: ContributionKind, way: MapWay?, value: String) {
         val map = map ?: return
         val p = tracker.state.value.lastPoint

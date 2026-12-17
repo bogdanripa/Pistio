@@ -86,20 +86,128 @@ extension ActivityKind {
     }
 }
 
-/// Slopes and lifts drawn on a SwiftUI `Map`.
+extension Color {
+    /// ARGB from the shared piste-map palette.
+    init(argb: Int64) {
+        let v = UInt32(truncatingIfNeeded: argb)
+        self.init(.sRGB, red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255,
+                  blue: Double(v & 0xFF) / 255, opacity: Double((v >> 24) & 0xFF) / 255)
+    }
+}
+
+/// Slopes and lifts drawn like a printed piste map ([PisteMapStyle]): bold runs with a white edge in
+/// the European colours, thin black lifts. [zoom] sets the line widths.
 struct ResortOverlay: MapContent {
     let map: ResortMap
+    var zoom: Double = 14
+
+    private var style: PisteMapStyle { PisteMapStyle.shared }
+    private var pistes: [MapWay] {
+        map.catalog.filter { $0.type == .piste }.sorted { style.drawOrder(d: $0.difficulty) < style.drawOrder(d: $1.difficulty) }
+    }
+    private var lifts: [MapWay] { map.catalog.filter(\.isLift) }
 
     var body: some MapContent {
-        ForEach(map.catalog) { way in
-            if way.isLift {
-                MapPolyline(coordinates: way.geometry.map(\.cl))
-                    .stroke(.gray, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-            } else {
-                MapPolyline(coordinates: way.geometry.map(\.cl))
-                    .stroke(way.color.opacity(0.8), lineWidth: 3)
-            }
+        let pw = style.pisteWidth(zoom: zoom), lw = style.liftWidth(zoom: zoom), cw = style.casingWidth(zoom: zoom)
+        let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
+        ForEach(pistes) { way in
+            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.CASING), style: round(pw + 2 * cw))
         }
+        ForEach(pistes) { way in
+            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.pisteColor(d: way.difficulty)), style: round(pw))
+        }
+        ForEach(lifts) { way in
+            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.CASING), style: round(lw + 2 * cw))
+            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.LIFT), lineWidth: lw)
+        }
+    }
+}
+
+/// Run numbers, lift names, station blocks, area names, huts and WCs, already decluttered for the zoom.
+struct PisteLabels: MapContent {
+    let labels: [MapLabel]
+    var onPoi: (String) -> Void = { _ in }
+
+    var body: some MapContent {
+        ForEach(labels) { l in
+            Annotation("", coordinate: l.at.cl, anchor: .center) {
+                PisteLabelView(label: l)
+                    .offset(y: PisteMapStyle.shared.offsetY(symbol: l.symbol))
+                    .onTapGesture { if let id = l.poiId { onPoi(id) } }
+            }
+            .annotationTitles(.hidden)
+        }
+    }
+}
+
+struct PisteLabelView: View {
+    let label: MapLabel
+    private var style: PisteMapStyle { PisteMapStyle.shared }
+
+    var body: some View {
+        switch label.symbol {
+        case .station:
+            Rectangle().fill(Color(argb: style.LIFT)).frame(width: 7, height: 7)
+                .padding(1.5).background(Color.white)
+        case .pisteNumber:
+            Text(label.text)
+                .font(.system(size: label.text.count > 2 ? 10 : 12, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(Color(argb: style.pisteColor(d: label.difficulty))))
+                .padding(1.5).background(Circle().fill(.white))
+        case .pisteName:
+            Text(label.text).font(.system(size: 11, weight: .bold).italic())
+                .foregroundStyle(Color(argb: style.pisteColor(d: label.difficulty))).haloed()
+        case .lift:
+            Text(label.text).font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Color(argb: style.LIFT)).haloed()
+                .offset(y: -8)
+                .rotationEffect(.degrees(label.angle))
+        case .area:
+            Text(label.text).font(.system(size: 19, weight: .bold, design: .serif))
+                .foregroundStyle(Color(argb: style.AREA_TEXT)).haloed()
+        case .restaurant, .bar:
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: label.symbol == .bar ? "wineglass.fill" : "house.fill")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 20, height: 20)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Color(argb: label.symbol == .bar ? style.BAR : style.HUT)))
+                    .padding(1.5).background(RoundedRectangle(cornerRadius: 5).fill(.white))
+                if let level = label.toilets { WCTag(level: level, small: true).offset(x: 14, y: -10) }
+            }
+        default: // toilets
+            WCTag(level: label.toilets ?? .unknown, small: false)
+        }
+    }
+}
+
+/// "WC", green when the toilets are at slope level: no stairs in ski boots.
+struct WCTag: View {
+    let level: ToiletLevel
+    let small: Bool
+    var body: some View {
+        Text("WC").font(.system(size: small ? 8 : 10, weight: .heavy)).foregroundStyle(.white)
+            .padding(.horizontal, small ? 3 : 4).padding(.vertical, small ? 1 : 2)
+            .background(RoundedRectangle(cornerRadius: 3).fill(Color(argb: level == .slopeLevel ? PisteMapStyle.shared.WC_SLOPE_LEVEL : PisteMapStyle.shared.WC)))
+            .padding(1).background(RoundedRectangle(cornerRadius: 4).fill(.white))
+    }
+}
+
+extension View {
+    /// White outline around text, as printed maps do over the relief.
+    func haloed() -> some View {
+        shadow(color: .white, radius: 0, x: 1, y: 1).shadow(color: .white, radius: 0, x: -1, y: -1)
+            .shadow(color: .white, radius: 0, x: 1, y: -1).shadow(color: .white, radius: 0, x: -1, y: 1)
+    }
+}
+
+enum MapZoom {
+    /// Web Mercator zoom of a visible region `width` points wide, to match the shared label rules.
+    static func of(_ region: MKCoordinateRegion, width: CGFloat) -> Double {
+        guard region.span.longitudeDelta > 0, width > 0 else { return 14 }
+        return log2(360 * Double(width) / 256 / region.span.longitudeDelta)
     }
 }
 

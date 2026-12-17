@@ -8,6 +8,8 @@ struct TodayView: View {
     @State private var showSearch = false
     @State private var showSettings = false
     @State private var showRoute = false
+    @State private var zoom: Double = 14
+    @State private var selectedPoi: PointOfInterest?
 
     var body: some View {
         NavigationStack {
@@ -61,9 +63,51 @@ struct TodayView: View {
     }
 
     private var map: some View {
-        Map(position: $camera) {
-            UserAnnotation()
-            if let resort = model.map { ResortOverlay(map: resort) }
+        GeometryReader { geo in
+            Map(position: $camera) {
+                UserAnnotation()
+                if let resort = model.map {
+                    ResortOverlay(map: resort, zoom: zoom)
+                    PisteLabels(labels: PisteMapStyle.shared.visible(labels: model.mapLabels, zoom: zoom)) { id in
+                        selectedPoi = resort.pointsOfInterest.first { $0.id == id }
+                    }
+                }
+                mapExtras
+            }
+            .onMapCameraChange(frequency: .onEnd) { ctx in
+                zoom = MapZoom.of(ctx.region, width: geo.size.width)
+            }
+            // Muted base with real relief: tilt the map for a panorama like the printed one.
+            .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
+            .mapControls {
+                MapUserLocationButton()
+                MapCompass()
+                MapPitchToggle()
+                MapScaleView()
+            }
+            .overlay(alignment: .topLeading) {
+                if model.map != nil {
+                    HStack {
+                        Button { model.navigator.announce(model.navigator.findNearby(.toilets), important: true) } label: {
+                            Label(model.speech.t(en: "Nearest WC", ro: "Toaletă"), systemImage: "toilet")
+                        }
+                        Button { model.navigator.announce(model.navigator.findNearby(.food), important: true) } label: {
+                            Label(model.speech.t(en: "Food", ro: "Mâncare"), systemImage: "fork.knife")
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .background(.thinMaterial, in: Capsule())
+                    .padding(8)
+                }
+            }
+            .sheet(item: $selectedPoi) { poi in
+                PoiSheet(poi: model.map?.pointsOfInterest.first { $0.id == poi.id } ?? poi)
+                    .presentationDetents([.medium])
+            }
+        }
+    }
+
+    @MapContentBuilder private var mapExtras: some MapContent {
             if let route = model.navigator.route {
                 MapPolyline(coordinates: route.geometry.map(\.cl))
                     .stroke(Color.brandTeal, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
@@ -94,13 +138,6 @@ struct TodayView: View {
                 Marker(r.kind.label, systemImage: "exclamationmark.triangle", coordinate: r.coordinate.cl)
                     .tint(.yellow)
             }
-        }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
-        .mapControls {
-            MapUserLocationButton()
-            MapCompass()
-            MapScaleView()
-        }
     }
 
     private var routeSheet: some View {

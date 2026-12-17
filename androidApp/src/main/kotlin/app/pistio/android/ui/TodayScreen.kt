@@ -139,6 +139,7 @@ fun TodayScreen(vm: AppViewModel) {
     var showSettings by remember { mutableStateOf(false) }
     var showRoute by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf<BoundingBox?>(null) }
+    var selectedPoi by remember { mutableStateOf<app.pistio.core.map.PointOfInterest?>(null) }
     val map = mapState?.first
 
     LaunchedEffect(map?.id) { focus = map?.boundingBox }
@@ -167,10 +168,17 @@ fun TodayScreen(vm: AppViewModel) {
             actions = { IconButton(onClick = { showSearch = true }, enabled = map != null) { Icon(Icons.Filled.Search, "Search") } },
         )
         Box(Modifier.weight(1f)) {
-            SkiMap(map, items, focus, Modifier.fillMaxSize())
+            SkiMap(map, items, focus, Modifier.fillMaxSize(), onPoiTap = { selectedPoi = it })
             if (map != null) {
-                Text(OsmImporter.ATTRIBUTION, style = MaterialTheme.typography.labelSmall,
+                Text(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp))
+                val ro = vm.container.speech().lang == app.pistio.core.i18n.Lang.RO
+                Row(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.AssistChip(onClick = { vm.findNearby(app.pistio.core.routing.Need.TOILETS) },
+                        label = { Text(if (ro) "Toaletă" else "Nearest WC") })
+                    androidx.compose.material3.AssistChip(onClick = { vm.findNearby(app.pistio.core.routing.Need.FOOD) },
+                        label = { Text(if (ro) "Mâncare" else "Food") })
+                }
             }
             Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 VoiceButton(vm, Modifier.align(Alignment.End))
@@ -201,6 +209,15 @@ fun TodayScreen(vm: AppViewModel) {
         }
     }
     if (showSettings) ModalBottomSheet(onDismissRequest = { showSettings = false }) { SettingsSheet(vm) }
+    selectedPoi?.let { poi ->
+        // Show the latest version (a report changes the map).
+        val current = map?.pointsOfInterest?.firstOrNull { it.id == poi.id } ?: poi
+        ModalBottomSheet(onDismissRequest = { selectedPoi = null }) {
+            PoiSheet(current, vm.container.speech().lang == app.pistio.core.i18n.Lang.RO,
+                onGo = { vm.navigateTo(current); selectedPoi = null },
+                onReport = { level -> vm.reportToilets(current, level) })
+        }
+    }
     if (showRoute) route?.let { r ->
         ModalBottomSheet(onDismissRequest = { showRoute = false }) {
             Column(Modifier.padding(16.dp).navigationBarsPadding()) {

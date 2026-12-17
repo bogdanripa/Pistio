@@ -120,7 +120,17 @@ data class MapWay(
 
 internal fun String.capitalizeFirst() = replaceFirstChar { it.uppercaseChar() }
 
-/** A place a group can meet: lift station, restaurant, junction. */
+/** Where a hut's toilets are, seen from the slope. In ski boots, stairs matter. */
+@Serializable
+enum class ToiletLevel {
+    /** Step-free from the slope. */
+    SLOPE_LEVEL,
+    /** Down (usually) or up a flight of stairs. */
+    STAIRS,
+    UNKNOWN,
+}
+
+/** A place on the mountain: hut, bar, toilets, lift station, meeting point. */
 @Serializable
 data class PointOfInterest(
     val id: String,
@@ -128,11 +138,26 @@ data class PointOfInterest(
     val name: String?,
     val coordinate: Coordinate,
     val nodeId: Int,
+    /** Has toilets: true/false when known, null when nobody has said. TOILETS points are toilets. */
+    val toilets: Boolean? = null,
+    val toiletLevel: ToiletLevel = ToiletLevel.UNKNOWN,
+    /** Where [toilets]/[toiletLevel] came from. */
+    val toiletSource: Provenance? = null,
 ) {
     @Serializable
-    enum class Kind { RESTAURANT, LIFT_STATION, MEETING_POINT, JUNCTION, OTHER }
+    enum class Kind { RESTAURANT, BAR, TOILETS, LIFT_STATION, MEETING_POINT, JUNCTION, OTHER }
 
-    val displayName: String get() = name ?: kind.name.lowercase().replace('_', ' ')
+    val displayName: String get() = name ?: when (kind) {
+        Kind.RESTAURANT -> "mountain restaurant"
+        Kind.BAR -> "bar"
+        Kind.TOILETS -> "toilets"
+        else -> kind.name.lowercase().replace('_', ' ')
+    }
+
+    val servesFood: Boolean get() = kind == Kind.RESTAURANT
+    val servesDrinks: Boolean get() = kind == Kind.RESTAURANT || kind == Kind.BAR
+    val hasToilets: Boolean get() = kind == Kind.TOILETS || toilets == true
+    val toiletsAtSlopeLevel: Boolean get() = hasToilets && toiletLevel == ToiletLevel.SLOPE_LEVEL
 }
 
 /** A directed stretch of one [MapWay] in the routing graph. */
@@ -157,6 +182,8 @@ data class ResortMap(
     val pointsOfInterest: List<PointOfInterest> = emptyList(),
     /** Must be displayed wherever the map is shown. */
     val attribution: String,
+    /** Seeded local names: areas, and lifts/slopes by what people call them. */
+    val places: List<Place> = emptyList(),
 ) {
     val boundingBox: BoundingBox? get() = BoundingBox.enclosing(nodes)
 
