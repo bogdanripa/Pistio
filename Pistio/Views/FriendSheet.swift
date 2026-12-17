@@ -41,7 +41,7 @@ struct FriendSheet: View {
                 Button {
                     model.selectedTab = .ski
                     dismiss()
-                    model.navigator.navigate(to: live.position, name: name)
+                    model.navigator.navigate(to: live.position, name: name, overview: true)
                 } label: {
                     Label(sp.t(en: "Take me to \(name)", ro: "Du-mă la \(name)"), systemImage: "arrow.triangle.turn.up.right.diamond.fill")
                         .font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)

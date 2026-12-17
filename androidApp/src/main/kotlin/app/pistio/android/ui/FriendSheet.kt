@@ -113,7 +113,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                 Button(onClick = {
                     vm.tab.value = Tab.SKI
                     onDismiss()
-                    vm.navigator.navigateTo(live.position, name)
+                    vm.navigator.navigateTo(live.position, name, overview = true)
                 }, modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                     Icon(Icons.Filled.Directions, null)
