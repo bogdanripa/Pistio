@@ -70,7 +70,10 @@ object ManeuverBuilder {
             var target = i
             while (target < steps.size - 1 && foldable(steps[target], map)) target++
             val step = steps[target]
-            if (step.type == WayType.CONNECTOR) break
+            if (step.type == WayType.CONNECTOR) {
+                finalWalk(route, steps.getOrNull(i - 1), steps.subList(i, steps.size), along, map, speech)?.let { out += it.copy(stepIndex = i) }
+                break
+            }
             val boundaryIdx = steps[i].startIndex
             val d = along.getOrElse(boundaryIdx) { 0.0 }
             val prev = steps.getOrNull(i - 1)
@@ -143,6 +146,31 @@ object ManeuverBuilder {
             i = target + 1
         }
         return out
+    }
+
+    /** Shorter than this, the walk/skate at the very end goes unsaid: you can see where you're going. */
+    private const val FINAL_WALK = 40.0
+
+    /**
+     * The route ends on foot ([tail] is all walk/skate): "Leave the slope and walk the last 230 m to the top station of the Spinale
+     * Express gondola." Without it the last thing said was "continue onto red 73", which leads down to the village.
+     */
+    private fun finalWalk(route: Route, before: RouteStep?, tail: List<RouteStep>, along: DoubleArray, map: ResortMap, speech: Speech): Maneuver? {
+        val metres = tail.sumOf { it.distance }
+        if (metres < FINAL_WALK) return null
+        val end = tail.last().endNode
+        val at = if (end >= 0) map.nodes[end] else tail.last().endCoordinate
+        val lift = map.ways.values.firstOrNull { it.isLift && it.geometry.size >= 2 && it.geometry.last().distanceTo(at) < 1.0 }
+        val m = ((metres / 10).roundToInt() * 10)
+        val fromSlope = before?.type == WayType.PISTE
+        val lead = if (fromSlope) speech.t("Leave the slope and walk", "Ieșiți de pe pârtie și mergeți pe jos") else speech.t("Walk", "Mergeți pe jos")
+        val text = if (lift != null) speech.t("$lead the last $m m to the top station of ${speech.name(lift)}.",
+            "$lead ultimii $m m, până la stația de sus: ${speech.name(lift)}.")
+            else speech.t("$lead the last $m m to your destination.", "$lead ultimii $m m, până la destinație.")
+        val short = speech.t("Walk $m m", "Pe jos $m m") + (lift?.let { " · ${speech.t("Top station", "Stația de sus")} ${speech.nickname(it) ?: speech.shortName(it)}" } ?: "")
+        val startIdx = tail.first().startIndex
+        return Maneuver(0, route.geometry.getOrElse(startIdx) { at }, along.getOrElse(startIdx) { 0.0 }, Turn.STRAIGHT,
+            isLift = false, atLiftTop = false, text = text, short = short)
     }
 
     /** "the Fortini chairlift", "red 53, Lupului". */
