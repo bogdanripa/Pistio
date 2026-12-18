@@ -2,6 +2,7 @@ package app.pistio.core.routing
 
 import app.pistio.core.Coordinate
 import app.pistio.core.Geo
+import app.pistio.core.map.Elevation
 import app.pistio.core.map.MapEdge
 import app.pistio.core.map.OperatingStatus
 import app.pistio.core.map.PisteDifficulty
@@ -228,9 +229,19 @@ class Router(val map: ResortMap) {
                 }
                 cost
             }
-            WayType.CONNECTOR -> e.length / ((if (way.walkOnly) connectorSpeed else maxOf(connectorSpeed, profile.skateSpeed)) * profile.walkPace)
+            WayType.CONNECTOR -> {
+                // Uphill is walked, skis or not: nobody skates up a climb. Tobler's pace for the minutes; for picking
+                // the way, a climb in ski boots weighs more still, so a lift ending next door wins over a slog up.
+                val climb = elevation.climb(e.from, e.to)
+                if (climb > 0) {
+                    val factor = if (weighted) Elevation.uphillRouteWeight(climb, e.length) else Elevation.uphillTimeFactor(climb, e.length)
+                    e.length / (connectorSpeed * profile.walkPace) * factor
+                } else e.length / ((if (way.walkOnly) connectorSpeed else maxOf(connectorSpeed, profile.skateSpeed)) * profile.walkPace)
+            }
         }
     }
+
+    private val elevation: Elevation get() = map.elevation
 
     private val wayLength = HashMap<String, Double>()
 

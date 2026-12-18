@@ -114,9 +114,11 @@ class CampiglioDestinationTest {
         val r = assertNotNull(router.routeFromLift(boch, boch.geometry[1], 62, SkierProfile.INTERMEDIATE, cond))
         assertEquals(62, r.steps.last().endNode, r.summary)
         assertTrue(r.geometry.last().distanceTo(map.nodes[62]) < 1.0)
-        // No skating up to a top station: whatever is on foot at the end is walk-only, at walking pace.
+        // No skating up to a top station, and no 230 m climb either: since walking uphill costs what it should
+        // (UphillWalkTest), the way up is a lift that ends next to the station, then a short level walk.
         val tail = r.steps.takeLastWhile { it.type == WayType.CONNECTOR }
-        for (s in tail) assertTrue(map.ways.getValue(s.wayId).walkOnly, "${s.wayId} ${s.distance}")
+        for (s in tail) assertTrue(map.ways.getValue(s.wayId).walkOnly || s.distance < 50, "${s.wayId} ${s.distance}")
+        assertTrue(tail.sumOf { it.distance } < 60, r.summary)
         // And it's said: the last instruction isn't "continue onto red 73".
         for (sp in listOf(Speech.EN, Speech.RO)) {
             val last = ManeuverBuilder.build(r, map, sp).last()

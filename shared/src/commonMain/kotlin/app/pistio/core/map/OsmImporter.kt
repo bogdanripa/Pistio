@@ -29,6 +29,7 @@ object OsmImporter {
               way["amenity"~"^(restaurant|cafe|bar|pub|fast_food|toilets)$"]($b);
               nw["tourism"="alpine_hut"]($b);
               node["aerialway"="station"]($b);
+              node["natural"~"^(peak|saddle)$"]["ele"]($b);
             );
             (._;>;);
             out body;
@@ -52,6 +53,8 @@ object OsmImporter {
         val toiletsBelongToHut: Double = 60.0,
         /** Local names for areas, lifts and slopes; see [ResortInfo.names]. */
         val names: List<SeedName> = emptyList(),
+        /** A tagged height (a station, hut or peak) this close to the network says how high the nearest node is (m). */
+        val heightRadius: Double = 100.0,
     ) {
         companion object {
             /** Defaults plus whatever is known about this resort. */
@@ -322,8 +325,22 @@ object OsmImporter {
                 "${ways.getValue(wayId).displayName} (bottom)", g.coords[bottom], bottom)
         }
 
+        // Heights OSM gives (stations, huts, peaks, the odd slope node), pinned to the network; see [Elevation].
+        val marks = mutableListOf<HeightMark>()
+        fun mark(at: Coordinate, metres: Double, osmNode: Long?) {
+            osmNode?.let { g.index[it] }?.let { marks += HeightMark(it, metres); return }
+            val near = grid.neighbours(at, options.heightRadius).filter { it !in liftInterior }
+                .minByOrNull { g.coords[it].distanceTo(at) } ?: return
+            marks += HeightMark(near, metres, g.coords[near].distanceTo(at))
+        }
+        for ((osmId, tags) in nodeTags) Elevation.parseEle(tags["ele"])?.let { mark(osmNodes[osmId] ?: return@let, it, osmId) }
+        for ((osmId, tags) in poiWays) Elevation.parseEle(tags["ele"])?.let { metres ->
+            val pts = poiWayNodes[osmId].orEmpty().mapNotNull { osmNodes[it] }
+            if (pts.isNotEmpty()) mark(Coordinate(pts.map { it.latitude }.average(), pts.map { it.longitude }.average()), metres, null)
+        }
+
         return ResortMap(id, name, g.coords.toList(), g.edges.toList(), ways, pois.sortedBy { it.id }, ATTRIBUTION,
-            places = Places.resolve(options.names, ways.values)).withSlopeColours()
+            places = Places.resolve(options.names, ways.values), heightMarks = marks).withSlopeColours()
     }
 
     private fun isPoi(tags: Map<String, String>) = foodOrDrink(tags) != null || tags["amenity"] == "toilets"
