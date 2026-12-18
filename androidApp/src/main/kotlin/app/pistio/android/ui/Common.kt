@@ -1,9 +1,6 @@
 package app.pistio.android.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.filled.Tram
-import androidx.compose.material.icons.filled.NorthEast
-import androidx.compose.material.icons.filled.EventSeat
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +33,6 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.Snowboarding
-import androidx.compose.material.icons.filled.Stairs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -217,7 +213,7 @@ val MapWay.color: Color get() = if (type == WayType.PISTE) difficulty.color else
 
 val MapWay.icon: ImageVector
     get() = when (type) {
-        WayType.LIFT -> Icons.Filled.Stairs
+        WayType.LIFT -> app.pistio.core.map.LiftKind.of(liftType).imageVector
         WayType.PISTE -> Icons.Filled.DownhillSkiing
         WayType.CONNECTOR -> Icons.AutoMirrored.Filled.DirectionsWalk
     }
@@ -225,13 +221,14 @@ val MapWay.icon: ImageVector
 val ActivityKind.label get() = when (this) { ActivityKind.SKIING -> "Skiing"; ActivityKind.LIFT -> "On a lift"; ActivityKind.STOPPED -> "Stopped" }
 val ActivityKind.color get() = when (this) { ActivityKind.SKIING -> Color(0xFF1565C0); ActivityKind.LIFT -> Color(0xFFEF6C00); ActivityKind.STOPPED -> Color.Gray }
 val ActivityKind.icon get() = when (this) {
-    ActivityKind.SKIING -> Icons.Filled.Snowboarding; ActivityKind.LIFT -> Icons.Filled.Stairs; ActivityKind.STOPPED -> Icons.Filled.PauseCircle
+    ActivityKind.SKIING -> Icons.Filled.Snowboarding; ActivityKind.LIFT -> app.pistio.core.map.LiftKind.GENERIC.imageVector; ActivityKind.STOPPED -> Icons.Filled.PauseCircle
 }
 
 @Composable
 fun WayRow(way: MapWay, modifier: Modifier = Modifier) {
     Row(modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(32.dp).background(way.color, RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+        if (way.isLift) LiftTile(way.liftType)
+        else Box(Modifier.size(32.dp).background(way.color, RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
             Icon(way.icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -308,17 +305,7 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
 private fun LegIcon(leg: app.pistio.core.routing.ItineraryLeg) {
     val style = app.pistio.core.map.PisteMapStyle
     when (leg.kind) {
-        app.pistio.core.routing.LegKind.RIDE -> Box(Modifier.size(32.dp).background(Color(style.LIFT.toInt()), RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center) {
-            val icon = when (leg.liftType) {
-                app.pistio.core.map.LiftType.CHAIR_LIFT -> androidx.compose.material.icons.Icons.Filled.EventSeat
-                app.pistio.core.map.LiftType.DRAG_LIFT, app.pistio.core.map.LiftType.T_BAR, app.pistio.core.map.LiftType.J_BAR,
-                app.pistio.core.map.LiftType.PLATTER, app.pistio.core.map.LiftType.ROPE_TOW, app.pistio.core.map.LiftType.MAGIC_CARPET ->
-                    androidx.compose.material.icons.Icons.Filled.NorthEast
-                else -> androidx.compose.material.icons.Icons.Filled.Tram
-            }
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
-        }
+        app.pistio.core.routing.LegKind.RIDE -> LiftTile(leg.liftType)
         app.pistio.core.routing.LegKind.SKI -> Box(Modifier.size(32.dp).background(Color(style.pisteColor(leg.difficulty).toInt()), CircleShape)
             .border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.DownhillSkiing, null, tint = Color.White, modifier = Modifier.size(18.dp))

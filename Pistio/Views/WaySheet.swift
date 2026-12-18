@@ -23,6 +23,8 @@ struct WaySheet: View {
                             RoundedRectangle(cornerRadius: 12).fill(way.color).frame(width: 48, height: 48)
                             if let ref = way.ref, !way.isLift {
                                 Text(ref).font(.title3.weight(.black)).foregroundStyle(.white)
+                            } else if way.isLift {
+                                LiftIcon(kind: .of(way.liftType), size: 30).foregroundStyle(.white)
                             } else {
                                 Image(systemName: way.symbol).foregroundStyle(.white)
                             }

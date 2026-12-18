@@ -79,8 +79,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.Cable
-import androidx.compose.material.icons.filled.Chair
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Fullscreen
@@ -389,7 +387,7 @@ private fun FullScreenDay(vm: AppViewModel, ins: DayInsights, summary: DaySummar
 private fun EntryBadge(e: DayEntry, size: androidx.compose.ui.unit.Dp) {
     val (bg, icon) = when (e.kind) {
         DayEntryKind.RUN -> Color(DayInsights.colorOf(e.way)) to Icons.Filled.DownhillSkiing
-        DayEntryKind.LIFT -> Color(DayInsights.LIFT) to (if (e.way?.liftType?.isEnclosed == true) Icons.Filled.Cable else Icons.Filled.Chair)
+        DayEntryKind.LIFT -> Color(DayInsights.LIFT) to app.pistio.core.map.LiftKind.of(e.way?.liftType).imageVector
         DayEntryKind.BREAK -> Color(0xFFB0BEC5) to Icons.Filled.PauseCircle
     }
     Box(Modifier.size(size).background(bg, RoundedCornerShape(size * 0.3f)), contentAlignment = Alignment.Center) {

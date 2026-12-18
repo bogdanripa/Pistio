@@ -1,5 +1,6 @@
 package app.pistio.core
 
+import app.pistio.core.map.LiftKind
 import app.pistio.core.map.MapLabel
 import app.pistio.core.map.MapSymbol
 import app.pistio.core.map.OsmImporter
@@ -107,7 +108,17 @@ class PisteMapPreview {
                     val t = g.transform
                     g.translate(x, y); g.rotate(Math.toRadians(l.angle)); g.translate(0.0, -8.0)
                     g.font = Font(Font.SANS_SERIF, Font.BOLD, 11)
-                    centred(g, l.text, 0.0, 0.0, PisteMapStyle.LIFT.awt(), Color.WHITE)
+                    // The lift's icon ahead of its name, upright: 15 pt tile, 3 pt gap.
+                    val tw = g.fontMetrics.stringWidth(l.text)
+                    val left = -(15.0 + 3.0) / 2 - tw / 2.0
+                    val bt = g.transform
+                    g.translate(left + 7.5, 0.0); g.rotate(-Math.toRadians(l.angle))
+                    g.color = Color.WHITE; g.fill(RoundRectangle2D.Double(-9.0, -9.0, 18.0, 18.0, 9.0, 9.0))
+                    g.color = PisteMapStyle.LIFT.awt(); g.fill(RoundRectangle2D.Double(-7.5, -7.5, 15.0, 15.0, 7.0, 7.0))
+                    g.translate(-5.85, -5.85); g.scale(11.7 / 24, 11.7 / 24)
+                    g.color = Color.WHITE; g.fill(liftIconPath(LiftKind.of(l.liftType).iconPath))
+                    g.transform = bt
+                    centred(g, l.text, left + 18.0 + tw / 2.0, 0.0, PisteMapStyle.LIFT.awt(), Color.WHITE)
                     g.transform = t
                 }
                 MapSymbol.AREA -> {

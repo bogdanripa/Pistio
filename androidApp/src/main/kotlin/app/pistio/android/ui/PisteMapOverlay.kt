@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.MotionEvent
 import app.pistio.core.Coordinate
+import app.pistio.core.map.LiftKind
 import app.pistio.core.map.MapLabel
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.MapSymbol
@@ -192,7 +193,12 @@ class PisteMapOverlay(
                 MapSymbol.LIFT -> {
                     canvas.save()
                     canvas.rotate(l.angle.toFloat(), x, y)
-                    label(canvas, l.text, x, y - 8 * d, 11f, PisteMapStyle.LIFT.c())
+                    // The lift's icon ahead of its name, upright whatever the cable's angle.
+                    text.typeface = Typeface.DEFAULT_BOLD; text.textSize = 11f * d
+                    val tw = text.measureText(l.text)
+                    val left = x - (LIFT_BADGE + LIFT_GAP) * d / 2 - tw / 2
+                    liftBadge(canvas, LiftKind.of(l.liftType), left + LIFT_BADGE * d / 2, y - 8 * d, -l.angle.toFloat())
+                    label(canvas, l.text, left + (LIFT_BADGE + LIFT_GAP) * d + tw / 2, y - 8 * d, 11f, PisteMapStyle.LIFT.c())
                     canvas.restore()
                 }
                 MapSymbol.AREA -> label(canvas, l.text, x, y, 19f, PisteMapStyle.AREA_TEXT.c(), serif = true)
@@ -291,6 +297,21 @@ class PisteMapOverlay(
         canvas.drawText(s, x, baseline, text)
     }
 
+    /** A lift's icon on the map: white glyph on a near-black tile with a white rim, like the station blocks. */
+    private fun liftBadge(canvas: Canvas, kind: LiftKind, cx: Float, cy: Float, upright: Float) {
+        val d = density
+        val h = LIFT_BADGE * d / 2
+        canvas.save()
+        canvas.rotate(upright, cx, cy)
+        fill.color = Color.WHITE; canvas.drawRoundRect(RectF(cx - h - 1.5f * d, cy - h - 1.5f * d, cx + h + 1.5f * d, cy + h + 1.5f * d), 4.5f * d, 4.5f * d, fill)
+        fill.color = PisteMapStyle.LIFT.c(); canvas.drawRoundRect(RectF(cx - h, cy - h, cx + h, cy + h), 3.5f * d, 3.5f * d, fill)
+        val g = LIFT_BADGE * 0.78f * d
+        matrix.setScale(g / 24f, g / 24f); matrix.postTranslate(cx - g / 2, cy - g / 2)
+        kind.canvasPath().transform(matrix, path)
+        fill.color = Color.WHITE; canvas.drawPath(path, fill)
+        canvas.restore()
+    }
+
     private fun badge(canvas: Canvas, x: Float, y: Float, color: Int) {
         val d = density
         fill.color = Color.WHITE; canvas.drawRoundRect(RectF(x - 11.5f * d, y - 11.5f * d, x + 11.5f * d, y + 11.5f * d), 4.5f * d, 4.5f * d, fill)
@@ -333,3 +354,7 @@ class PisteMapOverlay(
         return true
     }
 }
+
+/** The lift icon tile beside a lift's name on the map, and the gap to the name (dp; the shared declutter counts them). */
+private const val LIFT_BADGE = 15f
+private const val LIFT_GAP = 3f

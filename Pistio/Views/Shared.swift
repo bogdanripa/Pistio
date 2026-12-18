@@ -411,8 +411,17 @@ struct PisteLabelView: View {
             Text(label.text).font(.system(size: 11, weight: .bold).italic())
                 .foregroundStyle(Color(argb: style.pisteColor(d: label.difficulty))).haloed()
         case .lift:
-            Text(label.text).font(.system(size: 11, weight: .bold))
-                .foregroundStyle(Color(argb: style.LIFT)).haloed()
+            // The lift's icon ahead of its name, kept upright whatever the cable's angle.
+            HStack(spacing: 3) {
+                LiftIcon(kind: label.liftKind ?? .generic, size: 11.7).foregroundStyle(.white)
+                    .frame(width: 15, height: 15)
+                    .background(RoundedRectangle(cornerRadius: 3.5).fill(Color(argb: style.LIFT)))
+                    .padding(1.5).background(RoundedRectangle(cornerRadius: 4.5).fill(.white))
+                    .rotationEffect(.degrees(-label.angle))
+                    .padding(-1.5)
+                Text(label.text).font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Color(argb: style.LIFT)).haloed()
+            }
                 .offset(y: -8)
                 .rotationEffect(.degrees(label.angle))
         case .area:
@@ -551,9 +560,7 @@ struct LegIcon: View {
     var body: some View {
         switch leg.kind {
         case .ride:
-            Image(systemName: Self.liftSymbol(leg.liftType)).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 32, height: 32)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color(argb: PisteMapStyle.shared.LIFT)))
+            LiftTile(kind: .of(leg.liftType))
         case .ski:
             Image(systemName: "figure.skiing.downhill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 32, height: 32)
@@ -561,14 +568,6 @@ struct LegIcon: View {
                 .overlay(Circle().stroke(.white, lineWidth: 1.5))
         default:
             Image(systemName: "figure.walk").font(.system(size: 13)).foregroundStyle(.secondary).frame(width: 32, height: 22)
-        }
-    }
-
-    static func liftSymbol(_ t: LiftType?) -> String {
-        switch t {
-        case .chairLift: return "chair.fill"
-        case .dragLift, .tBar, .jBar, .platter, .ropeTow, .magicCarpet: return "arrow.up.forward"
-        default: return "cablecar.fill"
         }
     }
 }

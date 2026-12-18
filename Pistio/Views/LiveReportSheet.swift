@@ -31,8 +31,7 @@ struct WayBadge: View {
     var body: some View {
         HStack(spacing: 6) {
             if way.isLift {
-                Image(systemName: LegIcon.liftSymbol(way.liftType)).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: 20, height: 20).background(RoundedRectangle(cornerRadius: 5).fill(Color(argb: PisteMapStyle.shared.LIFT)))
+                LiftTile(kind: .of(way.liftType), size: 20)
             } else {
                 Circle().fill(Color(argb: PisteMapStyle.shared.pisteColor(d: way.difficulty))).frame(width: 14, height: 14)
                     .overlay(Circle().stroke(.white, lineWidth: 1.5)).frame(width: 20, height: 20)

@@ -52,6 +52,8 @@ final class MapLayers: @unchecked Sendable {
         let poiId: String?
         let toilets: ToiletLevel?
         let offsetY: CGFloat
+        /// Lift names: the lift's kind, for its icon.
+        var liftKind: LiftKind? = nil
     }
 
     let pistes: [Line]
@@ -94,7 +96,8 @@ final class MapLayers: @unchecked Sendable {
             all = Perf.time("labels.declutter") {
                 PisteMapStyle.shared.visible(labels: rawLabels, zoom: Double(key) / 4).map { l in
                     Label(id: labelIds[l.id] ?? 0, symbol: l.symbol, text: l.text, at: l.at.cl, difficulty: l.difficulty, angle: l.angle,
-                          wayId: l.wayId, poiId: l.poiId, toilets: l.toilets, offsetY: CGFloat(PisteMapStyle.shared.offsetY(symbol: l.symbol)))
+                          wayId: l.wayId, poiId: l.poiId, toilets: l.toilets, offsetY: CGFloat(PisteMapStyle.shared.offsetY(symbol: l.symbol)),
+                          liftKind: l.symbol == .lift ? LiftKind.of(l.liftType) : nil)
                 }
             }
             visibleByZoom[key] = all

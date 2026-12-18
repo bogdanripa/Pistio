@@ -555,6 +555,11 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (s.isPaused) Box(Modifier.size(10.dp).background(Color.White.copy(alpha = 0.5f), CircleShape)) else PulsingDot()
             Spacer(Modifier.width(8.dp))
+            // On a lift: its icon ahead of "On Chairlift 56", white on the night panel.
+            app.pistio.core.activity.LiveStatus.liftKind(s.state, s.pause, mapState?.first, s.lastPoint?.coordinate)?.let { k ->
+                Icon(k.imageVector, k.spokenName, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+            }
             Text(app.pistio.core.activity.LiveStatus.line(s.state, s.pause, mapState?.first, s.lastPoint?.coordinate, sp),
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

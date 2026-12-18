@@ -110,7 +110,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (route.awaitingStart) Icons.Filled.Map else route.next?.turn.icon, null, tint = Brand.Blue, modifier = Modifier.size(36.dp))
+            Icon(if (route.awaitingStart) Icons.Filled.Map else route.next?.liftKind?.imageVector ?: route.next?.turn.icon, null, tint = Brand.Blue, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 val next = route.next

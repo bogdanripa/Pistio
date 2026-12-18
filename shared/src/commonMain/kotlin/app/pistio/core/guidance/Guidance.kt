@@ -3,6 +3,7 @@ package app.pistio.core.guidance
 import app.pistio.core.Coordinate
 import app.pistio.core.Geo
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.LiftKind
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
@@ -40,6 +41,8 @@ data class Maneuver(
     val text: String,
     /** Compact form for a watch or banner, e.g. "Keep left · Red 53". */
     val short: String,
+    /** The lift to board, for its icon in the banner; null when this isn't a lift. */
+    val liftKind: LiftKind? = null,
 )
 
 /** Something to say. [turn] lets a watch pick a haptic pattern. */
@@ -134,7 +137,8 @@ object ManeuverBuilder {
                 }
                 if (text != null) {
                     val m = Maneuver(target, route.geometry[boundaryIdx], d, turn, isLift, atLiftTop, text,
-                        "${if (step.riding) speech.t("Ride to the top", "Urcare până sus") else shortTurn(turn, isLift, ro)} · ${called.short(speech) ?: named?.let { speech.nickname(it) ?: speech.shortName(it) } ?: step.title}")
+                        "${if (step.riding) speech.t("Ride to the top", "Urcare până sus") else shortTurn(turn, isLift, ro)} · ${called.short(speech) ?: named?.let { speech.nickname(it) ?: speech.shortName(it) } ?: step.title}",
+                        liftKind = if (isLift) LiftKind.of(way?.liftType) else null)
                     val last = out.lastOrNull()
                     // Junctions this close together are said in one breath: "Turn left, then keep right onto …".
                     if (last != null && !last.isLift && d - last.distanceAlong < CHAIN) {

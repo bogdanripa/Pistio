@@ -375,9 +375,16 @@ private struct EntryBadge: View {
 
     var body: some View {
         let (bg, symbol): (Color, String) = entry.isRun ? (Color(argb: DayInsights.companion.colorOf(way: entry.way)), "figure.skiing.downhill")
-            : entry.isLift ? (Color(argb: DayInsights.companion.LIFT), entry.way?.liftType?.isEnclosed == true ? "cablecar" : "chair.lounge")
+            : entry.isLift ? (Color(argb: DayInsights.companion.LIFT), "")
             : (Color(white: 0.72), "pause.circle")
-        Image(systemName: symbol).font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(.white)
+        Group {
+            if entry.isLift {
+                LiftIcon(kind: .of(entry.way?.liftType), size: size * 0.66)
+            } else {
+                Image(systemName: symbol).font(.system(size: size * 0.5, weight: .bold))
+            }
+        }
+            .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(bg, in: RoundedRectangle(cornerRadius: size * 0.3))
     }
