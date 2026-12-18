@@ -16,6 +16,9 @@ struct SkiView: View {
     @State private var friendSheet: FriendID?
     @State private var settle: Task<Void, Never>?
     @State private var awayDismissed = false
+    /// Around the visible map: lines and labels outside it aren't drawn when zoomed in.
+    @State private var viewBox: ViewBox?
+    @State private var track = LiveTrackLayer()
 
     var body: some View {
         @Bindable var model = model
@@ -105,6 +108,10 @@ struct SkiView: View {
                 withAnimation { camera = .region(box.region) }
             }
         }
+        // Your track: rebuilt from new fixes at most every couple of seconds (see LiveTrackLayer).
+        .onChange(of: model.recorder.points.count, initial: true) { _, _ in
+            track.update(points: model.recorder.points, segments: model.recorder.liveSegments)
+        }
         .onChange(of: model.autoResort.away) { _, away in if away { awayDismissed = false } }
         .onChange(of: model.map?.id) { _, _ in
             // An area you zoomed into: the camera stays where you put it.
@@ -183,23 +190,28 @@ struct SkiView: View {
                         .stroke(Color.brandTeal.opacity(0.6), style: StrokeStyle(lineWidth: 14, lineCap: .round, lineJoin: .round))
                 }
                 let tracking = model.recorder.isRecording && model.recorder.liveSegments.contains { $0.kind != .stopped }
-                if let resort = model.map {
-                    ResortOverlay(map: resort, zoom: zoom, faded: tracking)
-                    PisteLabels(labels: Perf.time("labels.visible") { PisteMapStyle.shared.visible(labels: model.mapLabels, zoom: zoom) }) { id in
+                if let resort = model.map, let layers = MapLayerCache.shared.layers(for: resort) {
+                    ResortOverlay(layers: layers, zoom: zoom, faded: tracking, view: viewBox)
+                    PisteLabels(labels: layers.labels(zoom: zoom, view: viewBox)) { id in
                         selectedPoi = resort.pointsOfInterest.first { $0.id == id }
                     } onWay: { id in
                         model.selectedWay = resort.ways[id]
                     }
                 }
                 if tracking {
-                    TrackOverlay(points: model.recorder.points, segments: model.recorder.liveSegments)
+                    TrackOverlay(lines: track.lines)
                 }
                 mapExtras
             }
             .onMapCameraChange(frequency: .continuous) { _ in Perf.count("camera.continuous") }
             .onMapCameraChange(frequency: .onEnd) { ctx in
                 Perf.count("camera.end")
-                zoom = MapZoom.of(ctx.region, width: geo.size.width)
+                // In quarter steps: a pan (same zoom, give or take rounding) then changes nothing on the map.
+                let z = (MapZoom.of(ctx.region, width: geo.size.width) * 4).rounded() / 4
+                if z != zoom { zoom = z }
+                // Lines and labels within a screen of the view either way: panning that far needs no redraw.
+                let box = ViewBox(ctx.region, grow: 1)
+                if !(viewBox?.covers(ctx.region) ?? false) { viewBox = box }
                 metresPerPoint = ctx.region.span.longitudeDelta * 111_320 * cos(ctx.region.center.latitude * .pi / 180) / max(geo.size.width, 1)
                 // Once the map has been still for a second: name the ski areas in sight, or open the one zoomed into.
                 let r = ctx.region

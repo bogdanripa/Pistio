@@ -398,6 +398,8 @@ final class AppModel {
         map = m
         router = Perf.time("area.router") { Router(map: m) }
         mapLabels = Perf.time("area.labels") { PisteMapStyle.shared.labels(map: m) }
+        // Slopes, lifts and labels pre-built for the map, off the main thread.
+        MapLayerCache.shared.prepare(m, labels: mapLabels)
         friends.refresh(around: m)
     }
 

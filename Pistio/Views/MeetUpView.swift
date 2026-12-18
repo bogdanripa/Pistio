@@ -102,7 +102,7 @@ struct MeetUpView: View {
             }
             Map(initialPosition: .automatic) {
                 if let map = model.map {
-                    ResortOverlay(map: map)
+                    if let layers = MapLayerCache.shared.layers(for: map) { ResortOverlay(layers: layers, zoom: 13) }
                     Marker(plan.meetingName, systemImage: "flag.checkered", coordinate: map.nodes[Int(plan.meetingNode)].cl)
                 }
                 ForEach(Array(plan.routes.keys.sorted()), id: \.self) { id in

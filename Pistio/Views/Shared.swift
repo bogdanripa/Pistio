@@ -223,68 +223,140 @@ extension Color {
 }
 
 /// Slopes and lifts drawn like a printed piste map ([PisteMapStyle]): bold runs with a white edge in
-/// the European colours, thin black lifts. [zoom] sets the line widths.
+/// the European colours, thin black lifts. [zoom] sets the line widths and how simplified the lines are.
+/// Drawn from the area's pre-built [MapLayers] (slopes of one colour chained, simplified by zoom); with
+/// [view], zoomed in, only lines near it.
 struct ResortOverlay: MapContent {
-    let map: ResortMap
+    let layers: MapLayers
     var zoom: Double = 14
     /// Your own track is on top: slopes and lifts step back (thinner, see-through).
     var faded: Bool = false
+    var view: ViewBox? = nil
 
     private var style: PisteMapStyle { PisteMapStyle.shared }
-    private var pistes: [MapWay] {
-        map.catalog.filter { $0.type == .piste }.sorted { style.drawOrder(d: $0.difficulty) < style.drawOrder(d: $1.difficulty) }
-    }
-    private var lifts: [MapWay] { map.catalog.filter(\.isLift) }
 
     var body: some MapContent {
         let _ = Perf.count("resortOverlay.body")
         let k = faded ? 0.6 : 1.0, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
         let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
-        ForEach(pistes) { way in
-            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.CASING).opacity(a), style: round(pw + 2 * cw))
+        let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
+        let pistes = layers.lines(layers.pistes, zoom: zoom, view: view)
+        let lifts = layers.lines(layers.lifts, zoom: zoom, view: view)
+        let colors = Dictionary(uniqueKeysWithValues: layers.pistes.map { ($0.id, $0.color.opacity(a)) })
+        ForEach(pistes, id: \.id) { l in
+            MapPolyline(coordinates: l.coords).stroke(casing, style: round(pw + 2 * cw))
         }
-        ForEach(pistes) { way in
-            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.pisteColor(d: way.difficulty)).opacity(a), style: round(pw))
+        ForEach(pistes, id: \.id) { l in
+            MapPolyline(coordinates: l.coords).stroke(colors[l.id] ?? .gray, style: round(pw))
         }
-        ForEach(lifts) { way in
-            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.CASING).opacity(a), style: round(lw + 2 * cw))
-            MapPolyline(coordinates: way.geometry.map(\.cl)).stroke(Color(argb: style.LIFT).opacity(a), lineWidth: lw)
+        ForEach(lifts, id: \.id) { l in
+            MapPolyline(coordinates: l.coords).stroke(casing, style: round(lw + 2 * cw))
+            MapPolyline(coordinates: l.coords).stroke(lift, lineWidth: lw)
         }
     }
 }
 
-/// Where you skied: a thick bright line with a white edge on top of everything; lifts you rode as a thinner
-/// dark line with light dashes, so a ride up never looks like a descent. [LiveTrack] also draws a climb the
-/// live analysis hasn't confirmed yet (you're still on the gondola) as a lift.
-struct TrackOverlay: MapContent {
-    let points: [TrackPoint]
-    let segments: [ActivitySegment]
-    var width: Double = 7
+/// Today's track, as Swift lines ready to draw: descents by speed band over a white edge, lifts dashed.
+/// Rebuilt from [LiveSpeedTrack] (incremental) at most every couple of seconds, not on every redraw.
+struct TrackLines: Equatable {
+    var version = 0
+    var casings: [[CLLocationCoordinate2D]] = []
+    /// Per speed band, slowest first.
+    var bands: [[[CLLocationCoordinate2D]]] = []
+    var lifts: [[CLLocationCoordinate2D]] = []
+    static func == (a: TrackLines, b: TrackLines) -> Bool { a.version == b.version }
+}
 
-    private struct Piece: Identifiable { let id: Int; let lift: Bool; let coords: [CLLocationCoordinate2D] }
+@MainActor @Observable
+final class LiveTrackLayer {
+    private(set) var lines = TrackLines()
+    @ObservationIgnored private let speed = LiveSpeedTrack()
+    @ObservationIgnored private var last = Date.distantPast
+    @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var segmentCount = -1
 
-    private var pieces: [Piece] {
-        // Thin out very long days so the map stays smooth (~3000 points drawn at most).
-        LiveTrack.shared.pieces(points: points, segments: segments, maxPoints: 3000).enumerated().map { i, p in
-            Piece(id: i, lift: p.lift, coords: p.coordinates.map(\.cl))
+    /// New fixes or a new analysis: redraw now if it's been a while (or the analysis changed), else shortly.
+    func update(points: [TrackPoint], segments: [ActivitySegment]) {
+        if points.count < 2 { if lines.version != 0 || !lines.casings.isEmpty { lines = TrackLines(version: lines.version + 1) }; return }
+        let wait = 2.0 - Date().timeIntervalSince(last)
+        if wait <= 0 || segments.count != segmentCount {
+            rebuild(points, segments)
+        } else if pending == nil {
+            pending = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                guard let self, !Task.isCancelled else { return }
+                self.pending = nil
+                self.rebuild(self.latest().points, self.latest().segments)
+            }
         }
+        latestPoints = points; latestSegments = segments
     }
 
+    @ObservationIgnored private var latestPoints: [TrackPoint] = []
+    @ObservationIgnored private var latestSegments: [ActivitySegment] = []
+    private func latest() -> (points: [TrackPoint], segments: [ActivitySegment]) { (latestPoints, latestSegments) }
+
+    private func rebuild(_ points: [TrackPoint], _ segments: [ActivitySegment]) {
+        pending?.cancel(); pending = nil
+        last = Date(); segmentCount = segments.count
+        let t = Perf.time("track.rebuild") { () -> TrackLines in
+            // Thin out very long days so the map stays smooth (~3000 points drawn at most).
+            let l = speed.update(points: points, segments: segments, maxPoints: 3000)
+            return TrackLines(version: lines.version + 1,
+                              casings: l.casings.map { $0.map(\.cl) },
+                              bands: l.bands.map { $0.map { $0.map(\.cl) } },
+                              lifts: l.lifts.map { $0.map(\.cl) })
+        }
+        lines = t
+    }
+}
+
+/// Where you skied: descents coloured by speed (yellow slow → red fast, [SpeedBands]) over a white edge, on top
+/// of everything; lifts you rode as a thinner dark line with light dashes, so a ride up never looks like a
+/// descent. [LiveTrack] also draws a climb the live analysis hasn't confirmed yet (still on the gondola) as a lift.
+struct TrackOverlay: MapContent {
+    let lines: TrackLines
+    var width: Double = 7
+
     var body: some MapContent {
-        let all = pieces
-        ForEach(all.filter { !$0.lift }) { p in
-            MapPolyline(coordinates: p.coords).stroke(.white, style: StrokeStyle(lineWidth: width + 5, lineCap: .round, lineJoin: .round))
+        let _ = Perf.count("trackOverlay.body")
+        let round = StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
+        ForEach(lines.casings.indices, id: \.self) { i in
+            MapPolyline(coordinates: lines.casings[i]).stroke(.white, style: StrokeStyle(lineWidth: width + 5, lineCap: .round, lineJoin: .round))
         }
-        ForEach(all.filter { !$0.lift }) { p in
-            MapPolyline(coordinates: p.coords).stroke(Color.track, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        ForEach(lines.bands.indices, id: \.self) { b in
+            ForEach(lines.bands[b].indices, id: \.self) { i in
+                MapPolyline(coordinates: lines.bands[b][i]).stroke(Color.speedBand(b), style: round)
+            }
         }
-        ForEach(all.filter(\.lift)) { p in
-            MapPolyline(coordinates: p.coords).stroke(Color.trackLiftCasing, style: StrokeStyle(lineWidth: width * 0.6 + 2, lineCap: .round, lineJoin: .round))
+        ForEach(lines.lifts.indices, id: \.self) { i in
+            MapPolyline(coordinates: lines.lifts[i]).stroke(Color.trackLiftCasing, style: StrokeStyle(lineWidth: width * 0.6 + 2, lineCap: .round, lineJoin: .round))
         }
-        ForEach(all.filter(\.lift)) { p in
-            MapPolyline(coordinates: p.coords).stroke(Color.trackLiftDash, style: StrokeStyle(lineWidth: width * 0.4, lineCap: .butt, lineJoin: .round, dash: [7, 5]))
+        ForEach(lines.lifts.indices, id: \.self) { i in
+            MapPolyline(coordinates: lines.lifts[i]).stroke(Color.trackLiftDash, style: StrokeStyle(lineWidth: width * 0.4, lineCap: .butt, lineJoin: .round, dash: [7, 5]))
         }
+    }
+}
+
+extension Color {
+    private static let speedBands: [Color] = SpeedBands.shared.COLORS.map { Color(argb: $0.int64Value) }
+    /// Speed band [b] of [SpeedBands]: yellow (slow) → orange → red (fast).
+    static func speedBand(_ b: Int) -> Color { speedBands[max(0, min(b, speedBands.count - 1))] }
+}
+
+/// "slow → fast" for a speed-coloured track: the gradient with the day's km/h at each end.
+struct SpeedLegend: View {
+    let scale: SpeedBands.Scale
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(Format.speed(scale.slow)).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            LinearGradient(colors: (0..<Int(SpeedBands.shared.COUNT)).map(Color.speedBand), startPoint: .leading, endPoint: .trailing)
+                .frame(width: 90, height: 6).clipShape(Capsule())
+            Text(Format.speed(scale.fast)).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Speed, slow \(Format.speed(scale.slow)) to fast \(Format.speed(scale.fast))")
     }
 }
 
@@ -298,16 +370,16 @@ extension Color {
 
 /// Run numbers, lift names, station blocks, area names, huts and WCs, already decluttered for the zoom.
 struct PisteLabels: MapContent {
-    let labels: [MapLabel]
+    let labels: [MapLayers.Label]
     var onPoi: (String) -> Void = { _ in }
     /// Run numbers and lift names sit on their line and catch the tap: open that slope or lift.
     var onWay: (String) -> Void = { _ in }
 
     var body: some MapContent {
         ForEach(labels) { l in
-            Annotation("", coordinate: l.at.cl, anchor: .center) {
+            Annotation("", coordinate: l.at, anchor: .center) {
                 PisteLabelView(label: l)
-                    .offset(y: PisteMapStyle.shared.offsetY(symbol: l.symbol))
+                    .offset(y: l.offsetY)
                     .onTapGesture { if let id = l.poiId { onPoi(id) } else if let id = l.wayId { onWay(id) } }
             }
             .annotationTitles(.hidden)
@@ -316,7 +388,7 @@ struct PisteLabels: MapContent {
 }
 
 struct PisteLabelView: View {
-    let label: MapLabel
+    let label: MapLayers.Label
     private var style: PisteMapStyle { PisteMapStyle.shared }
 
     var body: some View {
