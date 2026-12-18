@@ -11,6 +11,8 @@ struct FriendBubble: View {
     var updatedAt: Date? = nil
     var stale = false
     var concern = false
+    /// The friend whose shared ride I follow: a teal halo.
+    var highlight = false
 
     var body: some View {
         VStack(spacing: 2) {
@@ -30,6 +32,7 @@ struct FriendBubble: View {
                     }
                     Triangle().fill(.white).frame(width: 12, height: 8)
                 }
+                .background(alignment: .top) { if highlight { Circle().stroke(Color.brandTeal, lineWidth: 3).frame(width: 50, height: 50).offset(y: -6) } }
                 if let statusSymbol, let status {
                     Image(systemName: statusSymbol)
                         .font(.system(size: 9, weight: .bold))

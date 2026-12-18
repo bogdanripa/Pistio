@@ -118,6 +118,37 @@ final class PistioServer {
         }
     }
 
+    // MARK: Share a ride (server/rideshare.js)
+
+    /// I'm navigating to [d] and share it with friends live at this ski area.
+    func createShare(_ d: ShareDestination, area: String?) async throws -> RideShare {
+        var dest: [String: Any] = ["lat": d.lat, "lon": d.lon, "name": d.name]
+        if let k = d.kind { dest["kind"] = k }
+        if let r = d.ref { dest["ref"] = r }
+        var body: [String: Any] = ["destination": dest]
+        if let area { body["area"] = area }
+        return try PistioJson.shared.decodeRideShare(s: try await text("POST", "/api/shares", body))
+    }
+
+    /// Friends' shares I can follow, the one I follow, and my own with its followers.
+    func shares() async throws -> RideSharesReply {
+        try PistioJson.shared.decodeRideShares(s: try await text("GET", "/api/shares", nil))
+    }
+
+    func followShare(_ id: String) async throws -> RideShare {
+        try PistioJson.shared.decodeRideShare(s: try await text("POST", "/api/shares/\(Self.escape(id))/follow", nil))
+    }
+
+    func unfollowShare(_ id: String) async throws { _ = try await call("DELETE", "/api/shares/\(Self.escape(id))/follow") }
+
+    func endShare(_ id: String) async throws { _ = try await call("POST", "/api/shares/\(Self.escape(id))/end") }
+
+    private func text(_ method: String, _ path: String, _ body: [String: Any]?) async throws -> String {
+        let data = try await raw(method, path, body, auth: true)
+        guard let s = String(data: data, encoding: .utf8) else { throw ServerError(status: 0, code: "bad_reply") }
+        return s
+    }
+
     // MARK: Photo
 
     /// A picture as the server gives it (an https URL, or a path to a photo someone uploaded) as a URL.

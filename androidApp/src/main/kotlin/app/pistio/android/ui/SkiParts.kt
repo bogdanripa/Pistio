@@ -153,6 +153,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "End route") }
         }
     }
+    RideShareRow(vm, route)
     // A clearly faster way showed up (busy lift, another turn taken): one tap to take it, never switched by itself.
     route.fasterLine?.let { line ->
         Row(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),

@@ -24,6 +24,7 @@ struct SkiView: View {
             VStack(spacing: 8) {
                 if model.map != nil { HStack { Spacer(); VoiceButton() }.padding(.horizontal) }
                 VStack(spacing: 8) {
+                    if let offer = model.rideShares.offer { RideShareOfferCard(share: offer) }
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
                     if let g = model.regroup.summary { GroupCard(summary: g) }
                     if (model.map == nil || model.autoResort.away) && !awayDismissed {
@@ -267,7 +268,7 @@ struct SkiView: View {
                 ForEach(model.friends.friends.filter { model.crewIds.isEmpty || model.crewIds.contains($0.id) }) { f in
                     Annotation("", coordinate: f.position.cl, anchor: .bottom) {
                         FriendBubble(name: f.name, picture: picture(f.id), status: f.activity.color, statusSymbol: f.activity.symbol,
-                                     updatedAt: f.updatedAt, stale: f.isStale())
+                                     updatedAt: f.updatedAt, stale: f.isStale(), highlight: f.id == model.rideShares.leaderId)
                             .onTapGesture { friendSheet = FriendID(id: f.id) }
                     }
                 }

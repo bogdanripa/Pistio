@@ -61,7 +61,9 @@ sealed interface MapItem {
     /** A friend: round avatar with initials, white ring, tail and a name pill (faded when stale). */
     data class Friend(val at: Coordinate, val name: String, val status: Color?, val stale: Boolean,
                       val minutesAgo: Int = 0, val concern: Boolean = false, val id: String = "",
-                      val photo: android.graphics.Bitmap? = null) : MapItem
+                      val photo: android.graphics.Bitmap? = null,
+                      /** The friend whose shared ride I follow: a teal ring instead of white. */
+                      val highlight: Boolean = false) : MapItem
 }
 
 private fun Coordinate.geo() = GeoPoint(latitude, longitude)
@@ -260,6 +262,7 @@ private fun friendBubble(density: Float, f: MapItem.Friend): android.graphics.Bi
     }
     c.drawPath(tail, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
     // Ring and avatar
+    if (f.highlight) c.drawCircle(cx, cy, r + 6f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Brand.Teal.toArgb() })
     c.drawCircle(cx, cy, r + 3f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
     c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (f.concern) 0xFFC62828.toInt() else friendColor(clean); this.alpha = alpha })
     val photo = f.photo
