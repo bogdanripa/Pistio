@@ -46,6 +46,8 @@ data class WatchState(
     val lastAnnouncement: String? = null,
     /** Increases with every announcement; the watch vibrates when it changes. */
     val announcementId: Long = 0,
+    /** Following a friend's shared ride: "Following Bogdan → Rifugio Graffer" (or its "ended" line). */
+    val following: String? = null,
 )
 
 object WatchPaths {

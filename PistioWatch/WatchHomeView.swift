@@ -52,6 +52,9 @@ struct WatchHomeView: View {
 
     @ViewBuilder
     private func navigating(_ s: WatchSnapshot) -> some View {
+        if let f = s.following {
+            Text(f).font(.caption2.bold()).foregroundStyle(teal).multilineTextAlignment(.center).lineLimit(2)
+        }
         if s.offRoute {
             Text("Off route").font(.headline).foregroundStyle(.orange)
         } else {

@@ -137,7 +137,15 @@ final class ServerFriendsService: LiveLocationService {
         Task { await poll() }
     }
 
+    /// Rides friends share (and mine), fetched in the same loop right after their locations.
+    @ObservationIgnored var afterPoll: (() async -> Void)?
+
     private func poll() async {
+        await pollLocations()
+        await afterPoll?()
+    }
+
+    private func pollLocations() async {
         lastPoll = Date()
         guard let list = try? await server.locations() else { return }
         serverFriends = list.map { l in

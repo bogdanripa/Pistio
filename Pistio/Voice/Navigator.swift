@@ -215,6 +215,7 @@ final class Navigator {
         setNowPlaying(true)
         if announce, let a = guide?.start() { guidance(a) }
         model.watchIfReady?.push()
+        model.rideSharesIfReady?.routeChanged()
     }
 
     func stop() {
@@ -228,6 +229,7 @@ final class Navigator {
         speaker.stop()
         setNowPlaying(false)
         model.watchIfReady?.push()
+        model.rideSharesIfReady?.routeChanged()
     }
 
     /// Called for every GPS fix.
@@ -250,6 +252,7 @@ final class Navigator {
             progress = nil
             next = nil; distanceToNext = nil; remainingSeconds = 0
             setNowPlaying(false)
+            model.rideSharesIfReady?.routeChanged()
         case .offRoute:
             if let router = model.router,
                let r = router.route(from: point.coordinate, toNode: current.destinationNode,

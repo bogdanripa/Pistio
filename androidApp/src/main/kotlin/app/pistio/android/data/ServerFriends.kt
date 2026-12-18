@@ -80,7 +80,15 @@ class ServerFriendsService(
         scope.launch { poll() }
     }
 
+    /** Rides friends share (and mine), fetched in the same loop right after their locations. */
+    @Volatile var afterPoll: (suspend () -> Unit)? = null
+
     private suspend fun poll() {
+        pollLocations()
+        afterPoll?.let { runCatching { it() } }
+    }
+
+    private suspend fun pollLocations() {
         lastPoll = Time.now()
         val list = runCatching { server.locations() }.onFailure { app.pistio.android.Diag.error("friends", "locations_failed", it) }.getOrNull() ?: return
         app.pistio.android.Diag.log("friends", "locations", mapOf("n" to list.size), "debug")

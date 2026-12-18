@@ -39,6 +39,8 @@ class WatchBridge(
     resortName: StateFlow<String?>,
     group: StateFlow<RegroupSummary?>,
     private val speech: () -> app.pistio.core.i18n.Speech,
+    /** "Following Bogdan → Rifugio Graffer" while following a friend's shared ride. */
+    following: StateFlow<String?>,
 ) {
     private val data = Wearable.getDataClient(context)
     private var lastPush = 0L
@@ -48,7 +50,7 @@ class WatchBridge(
         scope.launch {
             combine(navigator.active, navigator.spoken, tracker, account, resortName) { route, spoken, rec, acct, resort ->
                 state(route, spoken, rec, acct, resort)
-            }.combine(group) { s, g -> withGroup(s, g) }.collect { push(it) }
+            }.combine(group) { s, g -> withGroup(s, g) }.combine(following) { s, f -> s.copy(following = f) }.collect { push(it) }
         }
     }
 
