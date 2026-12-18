@@ -39,7 +39,7 @@
         <a class="btn btn-glow" href="#download" data-download>Download Pistio</a>
         <a class="btn btn-ghost" href="#features">See what it does ↓</a>
       </div>
-      <p class="store-note">Beta is open: TestFlight on iPhone, Google Play testing on Android. Stores coming this season.</p>
+      <p class="store-note">Beta is open: TestFlight on iPhone, direct download on Android. Stores coming this season.</p>
     </div>
 
     <div class="phone" aria-hidden="true">
@@ -183,7 +183,7 @@
     <h2 class="display" id="dl-title">What do you <span class="glow-text">ride with?</span></h2>
     <div class="dl-pick">
       <button type="button" class="dl-tile" data-go="ios"><span class="display">iPhone</span><small>iOS · via TestFlight</small></button>
-      <button type="button" class="dl-tile" data-go="android"><span class="display">Android</span><small>Google Play test · or APK</small></button>
+      <button type="button" class="dl-tile" data-go="android"><span class="display">Android</span><small data-android-sub>Direct APK download</small></button>
     </div>
   </div>
 
@@ -238,7 +238,7 @@
   </div>
 
   <div class="dl-step" data-step="apk" hidden>
-    <button class="dl-back" type="button" data-go="android">← Back</button>
+    <button class="dl-back" type="button" data-go="apk-back">← Back</button>
     <h2 class="display">Direct <span class="glow-text">download</span></h2>
     <p>The latest Android build, straight from us. You'll update by hand: come back here for new builds.</p>
     <a class="btn btn-glow dl-apk" data-apk href="/download/pistio.apk" download>Download the APK</a>
@@ -268,8 +268,13 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 (()=>{
   const dlg=document.getElementById('download');
   if(!dlg||!dlg.showModal)return;
-  let openedAt=0,apkChecked=false;
-  const show=step=>{dlg.querySelectorAll('.dl-step').forEach(s=>s.hidden=s.dataset.step!==step);
+  let openedAt=0,apkChecked=false,playTest=false;
+  // The Google Play test sign-up shows only once the server says testers can install (PLAY_TEST_OPEN).
+  const info=fetch('/api/android/latest').then(r=>r.json()).catch(()=>({}));
+  info.then(r=>{playTest=!!r.playTest;if(playTest)dlg.querySelector('[data-android-sub]').textContent='Google Play test · or APK'});
+  const show=step=>{if(step==='android'&&!playTest)step='apk';
+    if(step==='apk-back')step=playTest?'android':'pick';
+    dlg.querySelectorAll('.dl-step').forEach(s=>s.hidden=s.dataset.step!==step);
     const f=dlg.querySelector(`[data-step="${step}"] input:not([tabindex]),[data-step="${step}"] .dl-tile`);f&&f.focus();
     if(step==='apk')checkApk();};
   const open=(step='pick')=>{if(!dlg.open){dlg.showModal();openedAt=Date.now()}show(step);
@@ -283,7 +288,7 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
     if(e.target===dlg)close()});
   async function checkApk(){if(apkChecked)return;apkChecked=true;
     const ver=dlg.querySelector('.dl-ver'),btn=dlg.querySelector('[data-apk]');
-    try{const r=await(await fetch('/api/android/latest')).json();
+    try{const r=await info;if(!('available' in r))return;
       if(r.available){ver.textContent=`Version ${r.version}${r.size?` · ${(r.size/1048576).toFixed(1)} MB`:''}`;ver.hidden=false}
       else{btn.classList.add('off');btn.removeAttribute('href');btn.textContent='New build landing soon';
         ver.textContent='No Android build is up right now. Check back in a bit.';ver.hidden=false}

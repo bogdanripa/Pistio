@@ -49,7 +49,7 @@ test('the APK link redirects to the newest published build, cached', async () =>
   assert.equal(r.status, 302);
   assert.equal(r.headers.get('location'), 'https://x/4.apk');
   const info = await (await fetch(base + '/api/android/latest')).json();
-  assert.deepEqual(info, { available: true, version: '1.0.0 (4)', size: 4, url: '/download/pistio.apk' });
+  assert.deepEqual(info, { available: true, version: '1.0.0 (4)', size: 4, url: '/download/pistio.apk', playTest: false });
   assert.equal(githubCalls, 1);
 });
 
