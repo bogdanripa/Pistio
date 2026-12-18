@@ -40,7 +40,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -188,6 +191,9 @@ fun SkiScreen(vm: AppViewModel) {
     var focusedLeg by remember { mutableStateOf<Int?>(null) }
     var problemPoi by remember { mutableStateOf<PointOfInterest?>(null) }
     var reporting by remember { mutableStateOf(false) }
+    // The live drawer: 0 peek, 1 half, 2 full (all the way up, over the search bar and the cards). A new day opens half way.
+    var drawer by remember(rec.startedAt) { mutableIntStateOf(1) }
+    val drawerFull = rec.isRecording && drawer == 2
     val selectedPoiState by vm.selectedPoi.collectAsStateWithLifecycle()
     val selectedWayState by vm.selectedWay.collectAsStateWithLifecycle()
     val selectedPoi = selectedPoiState
@@ -290,8 +296,9 @@ fun SkiScreen(vm: AppViewModel) {
             NearbyBanner(vm)
         }
 
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (drawerFull) Modifier.fillMaxHeight().statusBarsPadding() else Modifier),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!drawerFull) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
                 if (map != null) {
                     Text(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
                         fontSize = 9.sp, color = Color(0xFF444444), maxLines = 2,
@@ -300,7 +307,7 @@ fun SkiScreen(vm: AppViewModel) {
                 Spacer(Modifier.width(12.dp))
                 VoiceButton(vm, Modifier)
             }
-            Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!drawerFull) Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 shareView.offer?.let { RideShareOfferCard(vm, it) }
                 route?.let { RouteBanner(vm, it, onOpen = { showRoute = true }, onClose = { vm.follow(null, "") }) }
                 group?.let { g ->
@@ -313,7 +320,8 @@ fun SkiScreen(vm: AppViewModel) {
                 }
                 if ((map == null || away) && !awayDismissed) WelcomeCard(vm, sp, onClose = if (map != null) ({ awayDismissed = true }) else null)
             }
-            if (rec.isRecording) RecordingPanel(vm, sp) else StartPanel(vm, sp, map?.name)
+            if (rec.isRecording) RecordingPanel(vm, sp, drawer, { drawer = it }, if (drawerFull) Modifier.weight(1f) else Modifier)
+            else StartPanel(vm, sp, map?.name)
         }
     }
 
@@ -429,9 +437,10 @@ private fun MapChip(label: String, icon: androidx.compose.ui.graphics.vector.Ima
 
 /** Night-sky bottom panel shared by Start and the live day. */
 @Composable
-private fun NightPanel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), shadowElevation = 16.dp, color = Color.Transparent) {
-        Column(Modifier.background(Brand.hero).padding(horizontal = 22.dp, vertical = 18.dp), content = content)
+private fun NightPanel(fill: Boolean = false, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val tall = if (fill) Modifier.fillMaxHeight() else Modifier
+    Surface(Modifier.fillMaxWidth().then(tall), shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), shadowElevation = 16.dp, color = Color.Transparent) {
+        Column(tall.background(Brand.hero).padding(horizontal = 22.dp, vertical = 18.dp), content = content)
     }
 }
 
@@ -520,34 +529,38 @@ private fun PulsingDot() {
     }
 }
 
-/** Live day, as a drawer: peek (what I'm doing, the clock, three numbers), half (all numbers, Finish), full (today's runs). */
+/**
+ * Live day, as a drawer: peek (what I'm doing, the clock, three numbers), half (all numbers, Finish), full (all the way
+ * up: today's runs and lifts, scrolling, with Pause and Finish kept at the bottom). [stop]: 0 peek, 1 half, 2 full.
+ */
 @Composable
-private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
+private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int) -> Unit, modifier: Modifier = Modifier) {
     val s by vm.tracker.state.collectAsStateWithLifecycle()
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     var now by remember { mutableDoubleStateOf(Time.now()) }
     var confirm by remember { mutableStateOf(false) }
-    var stop by remember { mutableIntStateOf(1) } // 0 peek, 1 half, 2 full
     var drag by remember { mutableFloatStateOf(0f) }
+    val currentStop by androidx.compose.runtime.rememberUpdatedState(stop)
     LaunchedEffect(Unit) { while (true) { now = Time.now(); kotlinx.coroutines.delay(1000) } }
     val label = Color.White.copy(alpha = 0.6f)
     val st = s.liveStats
-    Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(0, drag.coerceAtLeast(-60f).toInt()) }
+    Box(modifier.offset { androidx.compose.ui.unit.IntOffset(0, drag.coerceAtLeast(-60f).toInt()) }
         .pointerInput(Unit) {
             detectVerticalDragGestures(
                 onDragEnd = {
-                    if (drag < -120f) stop = (stop + if (drag < -500f) 2 else 1).coerceAtMost(2)
-                    else if (drag > 120f) stop = (stop - if (drag > 500f) 2 else 1).coerceAtLeast(0)
+                    val stop = currentStop
+                    if (drag < -120f) onStop((stop + if (drag < -500f) 2 else 1).coerceAtMost(2))
+                    else if (drag > 120f) onStop((stop - if (drag > 500f) 2 else 1).coerceAtLeast(0))
                     drag = 0f
                 },
                 onDragCancel = { drag = 0f },
             ) { change, dy -> change.consume(); drag += dy }
         }
         .animateContentSize()) {
-    NightPanel {
+    NightPanel(fill = stop == 2) {
         Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).clickable(
             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-            onClickLabel = sp.t("Show more or less", "Arată mai mult sau mai puțin")) { stop = (stop + 1) % 3 },
+            onClickLabel = sp.t("Show more or less", "Arată mai mult sau mai puțin")) { onStop((stop + 1) % 3) },
             contentAlignment = Alignment.Center) {
             Box(Modifier.size(44.dp, 5.dp).background(Color.White.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
         }
@@ -569,7 +582,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
         }
         Row(verticalAlignment = Alignment.Bottom) {
             Text(s.startedAt?.let { Format.clock(now - it) } ?: "0:00",
-                style = if (stop == 0) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displaySmall, color = Color.White)
+                style = if (stop == 1) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineLarge, color = Color.White)
             Spacer(Modifier.width(10.dp))
             s.startedAt?.let { Text(sp.t("SINCE ", "DIN ") + Format.time(it), style = MaterialTheme.typography.labelSmall, color = label,
                 letterSpacing = 0.8.sp, modifier = Modifier.padding(bottom = 6.dp)) }
@@ -612,25 +625,17 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
             }
         }
         if (stop == 2) {
+            // Runs and lift rides as they happened, newest on top; the list takes the rest of the screen and scrolls.
             Spacer(Modifier.height(12.dp))
-            Text(sp.t("TODAY'S RUNS", "COBORÂRILE DE AZI"), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.2.sp)
-            if (s.runs.isEmpty()) Text(sp.t("Your runs show up here as you ski.", "Coborârile apar aici pe măsură ce schiezi."),
-                style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
-            else Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
-                s.runs.asReversed().forEach { run ->
-                    Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(36.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                            Text("${run.number}", color = TrackColor, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("${Format.distance(run.distance)} · ${Format.distance(run.vertical)} ↓", color = Color.White,
-                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("${Format.time(run.start)} · ${Format.duration(run.duration)}", color = Color.White.copy(alpha = 0.65f),
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                        Text(Format.speed(run.topSpeed), color = Brand.Teal, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-                    }
+            Text(sp.t("TODAY", "AZI"), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.2.sp)
+            if (s.timeline.isEmpty()) {
+                Text(sp.t("Your runs and lifts show up here as you ski.", "Coborârile și urcările apar aici pe măsură ce schiezi."),
+                    style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
+                Spacer(Modifier.weight(1f))
+            } else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)) {
+                items(s.timeline.asReversed(), key = { it.id }) { item ->
+                    item.run?.let { LiveRunRow(it) }
+                    item.lift?.let { LiveLiftRow(it, sp) }
                     HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
                 }
             }
@@ -662,6 +667,50 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
         confirmButton = { TextButton(onClick = { confirm = false; vm.tracker.stopRecording() }) { Text(sp.t("Finish", "Închei")) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.t("Keep recording", "Continui")) } },
     )
+}
+
+/** "3  1.2 km · 340 m down · 4 min   62 km/h" */
+@Composable
+private fun LiveRunRow(run: app.pistio.core.activity.RunSummary) {
+    Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            Text("${run.number}", color = TrackColor, fontWeight = FontWeight.Black, fontSize = 18.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("${Format.distance(run.distance)} · ${Format.distance(run.vertical)} ↓", color = Color.White,
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("${Format.time(run.start)} · ${Format.duration(run.duration)}", color = Color.White.copy(alpha = 0.65f),
+                style = MaterialTheme.typography.bodySmall)
+        }
+        Text(Format.speed(run.topSpeed), color = Brand.Teal, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+    }
+}
+
+/**
+ * A lift ride in the "Today" list, quieter than a run: its icon in a dashed ring, muted text, the climb on the right.
+ * "Gondola 37 Spinale  10:42 · 6 min · queue 3 min   ↑ 600 m"
+ */
+@Composable
+private fun LiveLiftRow(ride: app.pistio.core.activity.LiftRide, sp: Speech) {
+    val details = listOfNotNull(Format.time(ride.start), Format.duration(ride.duration), app.pistio.core.activity.DayTimeline.waitLabel(ride, sp))
+        .joinToString(" · ")
+    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.08f), CircleShape).drawBehind {
+            val w = 1.5.dp.toPx()
+            drawCircle(Color.White.copy(alpha = 0.45f), radius = size.minDimension / 2 - w / 2,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
+        }, contentAlignment = Alignment.Center) {
+            Icon(ride.kind.imageVector, ride.kind.spokenName, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(app.pistio.core.activity.DayTimeline.title(ride, sp), color = Color.White.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(details, color = Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("↑ ${Format.distance(ride.vertical)}", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+    }
 }
 
 /** "George is nearby": a friend from my crew just came within a few hundred metres after a while away. */

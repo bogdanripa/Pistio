@@ -49,6 +49,8 @@ object PistioCore {
         val runs: List<app.pistio.core.activity.RunSummary> = emptyList(),
         /** The live state (see LiveActivityDetector); null until there's enough data ("Starting…"). */
         val state: ActivityKind? = null,
+        /** Today's runs and lift rides, oldest first: the drawer's "Today" list (see DayTimeline). */
+        val timeline: List<app.pistio.core.activity.TimelineItem> = emptyList(),
     )
 
     fun analyse(points: List<TrackPoint>): LiveAnalysis = analyseLive(points, null, null, points.lastOrNull()?.time ?: 0.0)
@@ -62,12 +64,14 @@ object PistioCore {
         val segmenter = ActivitySegmenter()
         val segments = segmenter.segment(points)
         val state = app.pistio.core.activity.LiveActivityDetector.classify(points, segments, map, previous, now)
+        val runs = StatsCalculator.runs(points, segments, segmenter)
         return LiveAnalysis(
             StatsCalculator.compute(points, segments, segmenter),
             state ?: ActivityKind.STOPPED,
             segments,
-            StatsCalculator.runs(points, segments, segmenter),
+            runs,
             state,
+            app.pistio.core.activity.DayTimeline.build(points, segments, runs, map),
         )
     }
 

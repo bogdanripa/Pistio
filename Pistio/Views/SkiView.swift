@@ -19,15 +19,18 @@ struct SkiView: View {
     /// Around the visible map: lines and labels outside it aren't drawn when zoomed in.
     @State private var viewBox: ViewBox?
     @State private var track = LiveTrackLayer()
+    /// The live drawer's height; pulled all the way up it covers the search bar and the cards.
+    @State private var drawer: RecordingPanel.Stop = .half
 
     var body: some View {
         @Bindable var model = model
         let _ = Perf.count("skiView.body")
+        let drawerFull = model.recorder.isRecording && drawer == .full
         ZStack(alignment: .bottom) {
             map.ignoresSafeArea(edges: .top)
             VStack(spacing: 8) {
-                if model.map != nil { HStack { Spacer(); VoiceButton() }.padding(.horizontal) }
-                VStack(spacing: 8) {
+                if model.map != nil, !drawerFull { HStack { Spacer(); VoiceButton() }.padding(.horizontal) }
+                if !drawerFull { VStack(spacing: 8) {
                     if let offer = model.rideShares.offer { RideShareOfferCard(share: offer) }
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
                     if let g = model.regroup.summary { GroupCard(summary: g) }
@@ -35,11 +38,11 @@ struct SkiView: View {
                         ResortPickerPrompt { withAnimation { awayDismissed = true } }
                     }
                 }
-                .padding(.horizontal)
-                if model.recorder.isRecording { RecordingPanel() } else { StartPanel() }
+                .padding(.horizontal) }
+                if model.recorder.isRecording { RecordingPanel(stop: $drawer) } else { StartPanel() }
             }
         }
-        .safeAreaInset(edge: .top) { topBar }
+        .safeAreaInset(edge: .top) { if !drawerFull { topBar.transition(.move(edge: .top).combined(with: .opacity)) } }
         .sheet(isPresented: $showSearch) {
             SlopeSearchView { way in
                 showSearch = false
@@ -114,6 +117,8 @@ struct SkiView: View {
             track.update(points: model.recorder.points, segments: model.recorder.liveSegments)
         }
         .onChange(of: model.autoResort.away) { _, away in if away { awayDismissed = false } }
+        // A new day opens the drawer half way again.
+        .onChange(of: model.recorder.isRecording) { _, _ in drawer = .half }
         .onChange(of: model.map?.id) { _, _ in
             // An area you zoomed into: the camera stays where you put it.
             if model.autoResort.browsing { return }
@@ -446,7 +451,8 @@ struct RecordingPanel: View {
     enum Stop: Int { case peek, half, full }
     @Environment(AppModel.self) private var model
     @State private var confirm = false
-    @State private var stop: Stop = .half
+    /// Peek, half, or full: all the way up, under the status bar (the search bar and cards step aside).
+    @Binding var stop: Stop
     @State private var drag: CGFloat = 0
 
     var body: some View {
@@ -482,7 +488,7 @@ struct RecordingPanel: View {
             }
             if let start = recorder.points.first?.time {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(stop == .peek ? 40 : 52).monospacedDigit()).foregroundStyle(.white)
+                    Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(stop == .half ? 52 : 40).monospacedDigit()).foregroundStyle(.white)
                     Text(sp.t(en: "SINCE ", ro: "DIN ") + Format.time(start)).font(.body(11, .bold)).tracking(0.8).foregroundStyle(label)
                     Spacer(minLength: 0)
                 }
@@ -524,20 +530,23 @@ struct RecordingPanel: View {
                 }
             }
             if stop == .full {
-                Text(sp.t(en: "TODAY'S RUNS", ro: "COBORÂRILE DE AZI")).font(.body(12, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
-                if recorder.liveRuns.isEmpty {
-                    Text(sp.t(en: "Your runs show up here as you ski.", ro: "Coborârile apar aici pe măsură ce schiezi."))
+                // Runs and lift rides as they happened, newest on top; the list fills the screen and scrolls.
+                Text(sp.t(en: "TODAY", ro: "AZI")).font(.body(12, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
+                if recorder.liveTimeline.isEmpty {
+                    Text(sp.t(en: "Your runs and lifts show up here as you ski.", ro: "Coborârile și urcările apar aici pe măsură ce schiezi."))
                         .font(.body(15)).foregroundStyle(.white.opacity(0.75))
+                    Spacer(minLength: 0)
                 } else {
                     ScrollView {
-                        VStack(spacing: 0) {
-                            ForEach(recorder.liveRuns.reversed(), id: \.number) { run in
-                                LiveRunRow(run: run)
+                        LazyVStack(spacing: 0) {
+                            ForEach(recorder.liveTimeline.reversed(), id: \.id) { item in
+                                if let run = item.run { LiveRunRow(run: run) }
+                                else if let lift = item.lift { LiveLiftRow(ride: lift) }
                                 Divider().overlay(.white.opacity(0.15))
                             }
                         }
                     }
-                    .frame(maxHeight: 260)
+                    .frame(maxHeight: .infinity)
                 }
             }
             if stop != .peek {
@@ -562,6 +571,7 @@ struct RecordingPanel: View {
                 }
             }
         }
+        .frame(maxHeight: stop == .full ? .infinity : nil, alignment: .top)
         .nightPanel()
         .offset(y: max(drag, -24))
         .gesture(DragGesture(minimumDistance: 8)
@@ -596,6 +606,32 @@ struct LiveRunRow: View {
             Text(Format.speed(run.topSpeed)).font(.display(22)).foregroundStyle(Color.brandTeal)
         }
         .padding(.vertical, 8)
+    }
+}
+
+/// A lift ride in the "Today" list, quieter than a run: its icon in a dashed ring, muted text, the climb on the right.
+/// "Gondola 37 Spinale  10:42 · 6 min · queue 3 min   ↑ 600 m"
+struct LiveLiftRow: View {
+    @Environment(AppModel.self) private var model
+    let ride: LiftRide
+    var body: some View {
+        let sp = model.speech
+        let details = [Format.time(ride.start), Format.duration(ride.duration), DayTimeline.shared.waitLabel(ride: ride, sp: sp)]
+            .compactMap { $0 }.joined(separator: " · ")
+        HStack(spacing: 12) {
+            LiftIcon(kind: ride.kind, size: 20).foregroundStyle(.white.opacity(0.85))
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(.white.opacity(0.08)))
+                .overlay(Circle().strokeBorder(.white.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(DayTimeline.shared.title(ride: ride, sp: sp)).font(.body(15, .bold)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                Text(details).font(.body(13)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+            }
+            Spacer()
+            Text("↑ \(Format.distance(ride.vertical))").font(.body(15, .heavy)).foregroundStyle(.white.opacity(0.6)).monospacedDigit()
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
     }
 }
 
