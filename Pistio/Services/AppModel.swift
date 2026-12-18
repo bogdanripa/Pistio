@@ -109,6 +109,19 @@ final class AppModel {
         social = SocialStore(server: server)
         account.server = server
         let account = self.account
+        // The server forgot this phone's session (expired, or revoked by an account change elsewhere).
+        // Polls have stopped already (no token). The store reviewer has no Google or Apple account behind
+        // the session, so they see the sign-in screen again; everyone else gets one quiet attempt to open
+        // a new session with the token at hand (the next launch tries again).
+        var retried = false
+        server.onSessionLost = { [weak self] in
+            let review = account.account?.id.hasPrefix("review:") ?? false
+            Diag.log("auth", "session_lost", ["review": review], level: "warn")
+            if review { account.signOut() } else if !retried {
+                retried = true
+                Task { await self?.connectServer() }
+            }
+        }
         friends.isGuest = { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
         _autoResort = AutoResort(resorts: resorts)
         _navigator = Navigator(model: self)
@@ -424,19 +437,29 @@ final class AppModel {
         }
     }
 
-    /// Live lift waits at this ski area, every 2 minutes.
+    /// Live lift waits at this ski area, every 2 minutes. An empty answer is not an error (nobody measured
+    /// a queue lately). When the server is down or restarting it backs off and says so once per streak
+    /// (debug: the server's problem, not this phone's); a real error (4xx) is a warning, also once per streak.
     func pollLiveWaits() {
         Task { @MainActor in
+            let backoff = Backoff(baseS: 120, maxS: 900)
             while true {
-                if let id = map?.id, server.hasSession {
-                    if let body = await server.liveQueues(area: id) {
+                if let id = map?.id, server.hasSession, backoff.ready(now: Date().epoch),
+                   let reply = await server.liveQueues(area: id) {
+                    let (status, body) = reply
+                    if (200..<300).contains(status) {
+                        _ = backoff.succeeded()
                         let waits = Telemetry.shared.parseLiveWaits(body: body)
                         liveWaits = (id, body, Date())
                         Diag.log("queues", "live_fetched", ["lifts": waits.count,
                             "waits": waits.map { "\($0.key):\(Int($0.value.doubleValue))" }.joined(separator: ", ")])
-                    } else { Diag.log("queues", "live_unavailable", level: "warn") }
+                    } else if status != 401, backoff.failed(now: Date().epoch) {
+                        let transient = Backoff.companion.isTransient(status: Int32(status))
+                        Diag.log("queues", "live_unavailable", ["status": status], level: transient ? "debug" : "warn")
+                    }
                 }
-                try? await Task.sleep(nanoseconds: 120_000_000_000)
+                let wait = max(120, backoff.waitS(now: Date().epoch))
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
             }
         }
     }

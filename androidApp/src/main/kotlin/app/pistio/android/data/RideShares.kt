@@ -10,6 +10,7 @@ import app.pistio.core.PistioJson
 import app.pistio.core.Time
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortMap
+import app.pistio.core.net.Backoff
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.routing.Router
 import app.pistio.core.social.RideShare
@@ -51,6 +52,8 @@ class RideShareController(
     private var followingId: String? = null
     private var followedAt = 0.0
     private var lastReply = RideSharesReply()
+    /** Server down or restarting: skip polls for a while and log once per streak. */
+    private val backoff = Backoff(baseS = 15.0, maxS = 600.0)
 
     /** Signed in with a server session (guests and the demo have nothing to share with), or the debug fake. */
     val canShare: Boolean get() = (!isGuest() && server.hasSession) || DebugShare.on(context)
@@ -62,7 +65,14 @@ class RideShareController(
     /** Called right after friends' locations are fetched. */
     suspend fun poll() {
         val reply = if (!isGuest() && server.hasSession) {
-            runCatching { server.shares() }.onFailure { Diag.error("share", "poll_failed", it) }.getOrNull() ?: return
+            if (!backoff.ready(Time.now())) return
+            runCatching { server.shares() }.getOrElse { e ->
+                val status = PistioServer.status(e)
+                if (!Backoff.isSignedOut(status) && backoff.failed(Time.now())) {
+                    Diag.error("share", "poll_failed", e, mapOf("status" to status, "retryInS" to backoff.waitS(Time.now()).toInt()))
+                }
+                return
+            }.also { backoff.succeeded().takeIf { n -> n > 0 }?.let { n -> Diag.log("share", "poll_recovered", mapOf("failures" to n)) } }
         } else RideSharesReply()
         apply(reply)
     }

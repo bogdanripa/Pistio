@@ -29,6 +29,13 @@ class PistioServer(context: Context) {
 
     class Error(val status: Int, val code: String) : Exception("$status $code")
 
+    /**
+     * The server said this phone's session is no longer valid (401 on a call that sent one). The token
+     * is already forgotten, so every poll stops on its own; the app re-establishes the session once or
+     * shows signed-out.
+     */
+    @Volatile var onSessionLost: (() -> Unit)? = null
+
     suspend fun signIn(idToken: String, name: String?): Boolean = runCatching {
         val r = call("POST", "/api/session", JSONObject().put("idToken", idToken).apply { if (name != null) put("name", name) }, auth = false)
         token = r.getString("token")
@@ -180,9 +187,14 @@ class PistioServer(context: Context) {
     /** Lift waits measured from my track. True once stored. */
     suspend fun postQueues(body: String): Boolean = token?.let { raw("POST", "/api/queues", body, it)?.first in 200..299 } ?: false
 
-    /** Live waits at [area] (GET /api/queues), the raw JSON; null when unreachable or not deployed yet. */
-    suspend fun liveQueues(area: String): String? = token?.let { t ->
-        raw("GET", "/api/queues?area=${enc(area)}", null, t)?.takeIf { it.first in 200..299 }?.second
+    /**
+     * Live waits at [area] (GET /api/queues): the HTTP status and the raw JSON. Status 0 when there was
+     * no answer (offline, timeout); null without a session.
+     */
+    suspend fun liveQueues(area: String): Pair<Int, String>? = token?.let { t ->
+        val r = raw("GET", "/api/queues?area=${enc(area)}", null, t) ?: return@let 0 to ""
+        if (r.first == 401) sessionLost()
+        r
     }
 
     private suspend fun raw(method: String, path: String, body: String?, auth: String?): Pair<Int, String>? = withContext(Dispatchers.IO) {
@@ -223,7 +235,7 @@ class PistioServer(context: Context) {
                 val code = c.responseCode
                 val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
-                if (code == 401 && auth) token = null
+                if (code == 401 && auth) sessionLost()
                 if (code >= 400) throw Error(code, json.optString("error", "http_$code"))
                 json
             } finally {
@@ -231,7 +243,23 @@ class PistioServer(context: Context) {
             }
         }
 
+    private fun sessionLost() {
+        if (token == null) return
+        token = null
+        onSessionLost?.invoke()
+    }
+
     companion object {
+        /**
+         * The HTTP status behind a failed call: the server's, 0 when there was no answer at all (timeout,
+         * offline, DNS), -1 for anything else (a bug on our side, a reply we couldn't read).
+         */
+        fun status(t: Throwable): Int = when (t) {
+            is Error -> t.status
+            is java.io.IOException -> 0
+            else -> -1
+        }
+
         /** Same host as the website and the invite links. */
         const val BASE = "https://pistio-coolify.bogdanripa.com"
     }

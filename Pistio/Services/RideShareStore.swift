@@ -18,6 +18,8 @@ final class RideShareStore {
         didSet { UserDefaults.standard.set(PistioJson.shared.encodeRideShareMemory(m: memory), forKey: Self.memoryKey) }
     }
     private static let memoryKey = "rideShareMemory"
+    /// Server down or restarting: skip polls for a while and log once per streak.
+    @ObservationIgnored private let backoff = Backoff(baseS: 15, maxS: 600)
 
     init(model: AppModel) {
         self.model = model
@@ -37,8 +39,18 @@ final class RideShareStore {
 
     /// Called right after friends' locations are fetched.
     func poll() async {
-        guard canShare else { return }
-        do { apply(try await model.server.shares()) } catch { Diag.error("share", "poll_failed", error) }
+        guard canShare, backoff.ready(now: Date().epoch) else { return }
+        do {
+            let reply = try await model.server.shares()
+            let ended = backoff.succeeded()
+            if ended > 0 { Diag.log("share", "poll_recovered", ["failures": Int(ended)]) }
+            apply(reply)
+        } catch {
+            let status = PistioServer.status(of: error)
+            if !Backoff.companion.isSignedOut(status: Int32(status)), backoff.failed(now: Date().epoch) {
+                Diag.error("share", "poll_failed", error, ["status": status, "retryInS": Int(backoff.waitS(now: Date().epoch))])
+            }
+        }
     }
 
     private func apply(_ reply: RideSharesReply) {
