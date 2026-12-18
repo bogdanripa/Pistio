@@ -62,6 +62,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Notifications
@@ -542,9 +544,10 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
         }
         // One status line: pulsing dot, "Recording · Skiing" / "· On Chairlift 56" / "· Paused"; altitude on the right.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PulsingDot()
+            if (s.isPaused) Box(Modifier.size(10.dp).background(Color.White.copy(alpha = 0.5f), CircleShape)) else PulsingDot()
             Spacer(Modifier.width(8.dp))
-            Text(app.pistio.core.activity.LiveStatus.line(s.state, mapState?.first, s.lastPoint?.coordinate, sp),
+            Text(if (s.isPaused) app.pistio.core.activity.LiveStatus.paused(s.pause, sp)
+                else app.pistio.core.activity.LiveStatus.line(s.state, mapState?.first, s.lastPoint?.coordinate, sp),
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             app.pistio.core.activity.LiveStatus.altitude(s.altitude ?: s.lastPoint?.altitude)?.let {
@@ -617,10 +620,20 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
         }
         if (stop >= 1) {
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = { confirm = true }, Modifier.fillMaxWidth(),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Signal),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Signal)) {
-                Text(sp.t("Finish ski day", "Încheie ziua de schi"))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Pause saves battery (low-power location, nothing recorded); an automatic pause resumes on its own.
+                if (!s.demo) OutlinedButton(onClick = { if (s.isPaused) vm.tracker.resume() else vm.tracker.pause() }, Modifier.weight(1f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Teal),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Teal)) {
+                    Icon(if (s.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (s.isPaused) sp.t("Resume", "Reia") else sp.t("Pause", "Pauză"))
+                }
+                OutlinedButton(onClick = { confirm = true }, Modifier.weight(1f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Signal),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Signal)) {
+                    Text(sp.t("Finish ski day", "Încheie ziua de schi"), maxLines = 1)
+                }
             }
         }
     }

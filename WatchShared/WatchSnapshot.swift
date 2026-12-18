@@ -16,6 +16,8 @@ struct WatchSnapshot: Codable, Equatable {
     var remainingSeconds: Double?
     var offRoute = false
     var recording = false
+    /// The recording is paused (by hand or after standing still).
+    var paused = false
     /// "SKIING", "LIFT", "STOPPED".
     var activity: String?
     var runs = 0
@@ -46,6 +48,8 @@ enum WatchAction: String {
     case stopNavigation = "STOP_NAVIGATION"
     case startRecording = "START_RECORDING"
     case stopRecording = "STOP_RECORDING"
+    case pauseRecording = "PAUSE_RECORDING"
+    case resumeRecording = "RESUME_RECORDING"
     case repeatInstruction = "REPEAT"
     case groupStart = "GROUP_START"
     case groupStop = "GROUP_STOP"

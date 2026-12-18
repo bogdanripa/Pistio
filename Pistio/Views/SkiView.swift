@@ -444,8 +444,13 @@ struct RecordingPanel: View {
                 .accessibilityLabel(sp.t(en: "Show more or less", ro: "Arată mai mult sau mai puțin"))
             // One status line: pulsing dot, "Recording · Skiing" / "· On Chairlift 56" / "· Paused"; altitude on the right.
             HStack(spacing: 8) {
-                PulsingDot()
-                Text(LiveStatus.shared.line(activity: recorder.liveState, map: model.map, at: recorder.lastPoint?.coordinate, sp: sp))
+                if recorder.isPaused {
+                    Circle().fill(.white.opacity(0.5)).frame(width: 10, height: 10).accessibilityHidden(true)
+                } else {
+                    PulsingDot()
+                }
+                Text(recorder.isPaused ? LiveStatus.shared.paused(reason: recorder.pauseReason, sp: sp)
+                     : LiveStatus.shared.line(activity: recorder.liveState, map: model.map, at: recorder.lastPoint?.coordinate, sp: sp))
                     .font(.body(15, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 6)
                 if let alt = LiveStatus.shared.altitude(metres: recorder.altitude.map { KotlinDouble(value: $0) } ?? recorder.lastPoint?.altitude) {
@@ -509,12 +514,25 @@ struct RecordingPanel: View {
                 }
             }
             if stop != .peek {
-                Button { confirm = true } label: {
-                    Text(sp.t(en: "Finish ski day", ro: "Încheie ziua de schi")).font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
-                        .overlay(Capsule().stroke(Color.brandSignal, lineWidth: 1))
-                        .foregroundStyle(Color.brandSignal)
+                HStack(spacing: 10) {
+                    // Pause saves battery (low-power location, nothing recorded); an automatic pause resumes on its own.
+                    if !recorder.isDemo {
+                        Button { recorder.isPaused ? recorder.resumeRecording() : recorder.pause() } label: {
+                            Label(recorder.isPaused ? sp.t(en: "Resume", ro: "Reia") : sp.t(en: "Pause", ro: "Pauză"),
+                                  systemImage: recorder.isPaused ? "play.fill" : "pause.fill")
+                                .font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .overlay(Capsule().stroke(Color.brandTeal, lineWidth: 1))
+                                .foregroundStyle(Color.brandTeal)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button { confirm = true } label: {
+                        Text(sp.t(en: "Finish ski day", ro: "Încheie ziua de schi")).font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
+                            .overlay(Capsule().stroke(Color.brandSignal, lineWidth: 1))
+                            .foregroundStyle(Color.brandSignal)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
         .nightPanel()

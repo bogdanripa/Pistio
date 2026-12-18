@@ -87,9 +87,13 @@ struct WatchHomeView: View {
     @ViewBuilder
     private func idle(_ s: WatchSnapshot) -> some View {
         if s.recording {
-            Text(activity(s.activity)).font(.headline).foregroundStyle(teal)
+            Text(activity(s)).font(.headline).foregroundStyle(teal)
             Text("\(s.runs) runs · \(Int(s.verticalMetres.rounded())) m").font(.body.monospacedDigit())
             Text("Top \(Int((s.topSpeed * 3.6).rounded())) km/h").font(.caption2).foregroundStyle(.secondary)
+            Button { link.send(s.paused ? .resumeRecording : .pauseRecording) } label: {
+                Label(s.paused ? "Resume" : "Pause", systemImage: s.paused ? "play.fill" : "pause.fill")
+            }
+            .font(.footnote)
         } else {
             Text("Say “take me to slope 32” or “where is everyone?”")
                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -98,8 +102,9 @@ struct WatchHomeView: View {
         }
     }
 
-    private func activity(_ a: String?) -> String {
-        switch a { case "LIFT": "On the lift"; case "SKIING": "Skiing"; default: "Recording" }
+    private func activity(_ s: WatchSnapshot) -> String {
+        if s.paused { return "Paused" }
+        return switch s.activity { case "LIFT": "On the lift"; case "SKIING": "Skiing"; default: "Recording" }
     }
 
     private func distance(_ m: Double) -> String {

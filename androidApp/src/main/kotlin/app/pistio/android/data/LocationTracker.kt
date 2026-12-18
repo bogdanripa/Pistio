@@ -67,7 +67,11 @@ data class RecordingState(
     val demo: Boolean = false,
     /** Barometric altitude anchored by GPS (see AltitudeFusion), or GPS alone on phones without a barometer. */
     val altitude: Double? = null,
-)
+    /** Paused by hand (MANUAL) or after standing still (AUTO, see AutoPause): low-power location, no track. */
+    val pause: app.pistio.core.activity.PauseReason? = null,
+) {
+    val isPaused: Boolean get() = pause != null
+}
 
 /**
  * Collects GPS fixes (from the foreground map or the recording service), computes live stats and
@@ -129,11 +133,44 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         baroOn = on
     }
 
+    private val autoPause = app.pistio.core.activity.AutoPause()
+    private var autoPauseMap: String? = null
+
+    /** Low-power location: paused, and not guiding or waiting for the group (they need every fix). */
+    val lowPower: Boolean get() = _state.value.isRecording && _state.value.isPaused && !isNavigating && !isRegrouping
+
+    /** Pauses the recording by hand: it waits for [resume], whatever the skier does. */
+    fun pause() {
+        if (!_state.value.isRecording || _state.value.demo) return
+        val change = autoPause.pause(System.currentTimeMillis() / 1000.0)
+        if (change != null) apply(change) else _state.update { it.copy(pause = autoPause.reason) }
+    }
+
+    fun resume() { autoPause.resume(System.currentTimeMillis() / 1000.0)?.let { apply(it) } }
+
+    /** A pause or a resume: logged (never a position), barometer and GPS to low power or back. */
+    private fun apply(change: app.pistio.core.activity.PauseChange) {
+        if (change.mode == app.pistio.core.activity.RecordingMode.PAUSED) {
+            _state.update { it.copy(pause = change.reason) }
+            setState(ActivityKind.STOPPED)
+            app.pistio.android.Diag.log("recording", "pause", mapOf("reason" to change.reason.name.lowercase()))
+            barometer(false)
+        } else {
+            _state.update { it.copy(pause = null) }
+            app.pistio.android.Diag.log("recording", "resume", mapOf("reason" to change.reason.name.lowercase(),
+                "pausedS" to change.pausedFor.toInt(), "trigger" to change.trigger))
+            barometer(true)
+            analyse(force = true)
+        }
+        updateService()
+    }
+
     fun startRecording() {
         app.pistio.android.Diag.log("recording", "start")
         points.clear()
         barometer(true)
         restored = false
+        autoPause.reset()
         _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint, startedAt = System.currentTimeMillis() / 1000.0)
         updateService()
     }
@@ -178,12 +215,12 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             if (!_state.value.isRecording) return@launch
             _state.update { it.copy(liveStats = r.stats, track = snapshot, segments = r.segments, runs = r.runs) }
             val recent = snapshot.lastOrNull()?.let { System.currentTimeMillis() / 1000.0 - it.time < 180 } ?: false
-            setState(if (recent) r.state else null)
+            setState(if (_state.value.isPaused) ActivityKind.STOPPED else if (recent) r.state else null)
         }
     }
 
     /** Resumes the foreground service after a restart if a recording was in progress. */
-    fun resumeIfNeeded() { if (_state.value.isRecording) barometer(true); updateService() }
+    fun resumeIfNeeded() { if (_state.value.isRecording && !_state.value.isPaused) barometer(true); updateService() }
 
     fun setNavigating(on: Boolean) {
         isNavigating = on
@@ -221,11 +258,12 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     fun stopRecording() {
         app.pistio.android.Diag.log("recording", "stop", mapOf("points" to points.size))
         barometer(false)
+        autoPause.reset()
         val recorded = points.toList()
         points.clear()
         checkpoint.delete()
         _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null,
-            track = emptyList(), segments = emptyList(), runs = emptyList(), demo = false, state = null, activity = ActivityKind.STOPPED) }
+            track = emptyList(), segments = emptyList(), runs = emptyList(), demo = false, state = null, activity = ActivityKind.STOPPED, pause = null) }
         updateService()
         if (recorded.size >= 20) {
             scope.launch {
@@ -236,9 +274,11 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     }
 
     fun ingest(locations: List<Location>) {
+        if (_state.value.isRecording) currentMap().let { map ->
+            if (map?.id != autoPauseMap) { autoPauseMap = map?.id; autoPause.useMap(map) }
+        }
         for (loc in locations) {
-            // Discard poor fixes; they ruin speeds and run detection.
-            if (!loc.hasAccuracy() || loc.accuracy > 50f) continue
+            if (!loc.hasAccuracy()) continue
             val p = TrackPoint(
                 time = loc.time / 1000.0,
                 coordinate = Coordinate(loc.latitude, loc.longitude),
@@ -246,7 +286,11 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
                 horizontalAccuracy = loc.accuracy.toDouble(),
                 speed = if (loc.hasSpeed()) loc.speed.toDouble() else null,
             )
-            if (_state.value.isRecording) {
+            // Every fix, poor ones too (they weigh less), decides whether to pause or resume.
+            if (_state.value.isRecording && !_state.value.demo) autoPause.onFix(p, _state.value.state)?.let { apply(it) }
+            // Discard poor fixes; they ruin speeds and run detection.
+            if (loc.accuracy > 50f) continue
+            if (_state.value.isRecording && !_state.value.isPaused) {
                 val last = points.lastOrNull()
                 if (last == null || p.time > last.time) points += p
             }
@@ -254,7 +298,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             _state.update { it.copy(lastPoint = p, pointCount = points.size, altitude = fusion.altitude) }
             listeners.forEach { it(p) }
         }
-        if (!_state.value.isRecording) return
+        if (!_state.value.isRecording || _state.value.isPaused) return
         val now = System.currentTimeMillis()
         if (now - lastStats > 10_000) analyse()
         // A demo morning is never written down: after a restart it would pass for a real one.
@@ -284,7 +328,7 @@ class RecordingService : LifecycleService() {
         // Re-posted only when what it shows changes (stats every ~10 s, altitude in 10 m steps).
         lifecycleScope.launch {
             tracker.state.map { s ->
-                listOf(s.isRecording, s.liveStats, s.state, s.lastPoint?.altitude?.let { (it / 10).roundToInt() }, wayHere(s)?.id)
+                listOf(s.isRecording, s.pause, s.liveStats, s.state, s.lastPoint?.altitude?.let { (it / 10).roundToInt() }, wayHere(s)?.id)
             }.distinctUntilChanged().collect {
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
             }
@@ -300,6 +344,9 @@ class RecordingService : LifecycleService() {
             tracker.stopRecording()
             return START_NOT_STICKY
         }
+        // From the notification; both end in a refresh, which comes back here with the new request.
+        if (intent?.action == ACTION_PAUSE) { tracker.pause(); return START_STICKY }
+        if (intent?.action == ACTION_RESUME) { tracker.resume(); return START_STICKY }
         if (intent?.action == ACTION_STOP || !tracker.hasPermission) {
             stopSelf()
             return START_NOT_STICKY
@@ -307,10 +354,20 @@ class RecordingService : LifecycleService() {
         // Location only: voice requests listen while the app is on screen (no microphone service type).
         val location = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), location)
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000)
-            .setMinUpdateDistanceMeters(3f)
-            .setWaitForAccurateLocation(false)
-            .build()
+        // Paused: network-grade fixes every 30-60 s and only after moving 30 m (GPS mostly off), enough to notice
+        // the skier moving off. Same foreground service and permission (no background location).
+        val request = if (tracker.lowPower) {
+            LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 45_000)
+                .setMinUpdateIntervalMillis(30_000)
+                .setMaxUpdateDelayMillis(60_000)
+                .setMinUpdateDistanceMeters(30f)
+                .build()
+        } else {
+            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000)
+                .setMinUpdateDistanceMeters(3f)
+                .setWaitForAccurateLocation(false)
+                .build()
+        }
         client.requestLocationUpdates(request, callback, Looper.getMainLooper())
         return START_STICKY
     }
@@ -341,7 +398,7 @@ class RecordingService : LifecycleService() {
         val stats = st.liveStats
         val resort = container.mapState.value?.first?.name
         val here = wayHere(st)?.let { sp.shortName(it) }
-        val activity = when (st.state) {
+        val activity = if (st.isPaused) app.pistio.core.activity.LiveStatus.paused(st.pause, sp) else when (st.state) {
             ActivityKind.SKIING -> sp.t("Skiing", "Schiezi")
             ActivityKind.LIFT -> sp.t("On a lift", "Pe instalație")
             ActivityKind.STOPPED -> sp.t("Stopped", "Oprit")
@@ -353,6 +410,9 @@ class RecordingService : LifecycleService() {
             sp.t("top ${(stats.topSpeed * 3.6).roundToInt()} km/h", "maxim ${(stats.topSpeed * 3.6).roundToInt()} km/h")).joinToString(" · ")
         val finish = PendingIntent.getService(this, 1, Intent(this, RecordingService::class.java).setAction(ACTION_FINISH),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val pauseOrResume = PendingIntent.getService(this, 2,
+            Intent(this, RecordingService::class.java).setAction(if (st.isPaused) ACTION_RESUME else ACTION_PAUSE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return b.setContentTitle(listOfNotNull(activity, here).joinToString(" · "))
             .setContentText(line)
             .setSubText(resort)
@@ -361,6 +421,7 @@ class RecordingService : LifecycleService() {
             .setUsesChronometer(true)
             .setShowWhen(true)
             .setWhen(((st.startedAt ?: (System.currentTimeMillis() / 1000.0)) * 1000).toLong())
+            .addAction(0, if (st.isPaused) sp.t("Resume", "Reia") else sp.t("Pause", "Pauză"), pauseOrResume)
             .addAction(0, sp.t("Finish", "Închei"), finish)
             .build()
     }
@@ -370,6 +431,8 @@ class RecordingService : LifecycleService() {
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "stop"
         private const val ACTION_FINISH = "finish"
+        private const val ACTION_PAUSE = "pause"
+        private const val ACTION_RESUME = "resume"
 
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))

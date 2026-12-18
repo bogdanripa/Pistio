@@ -13,6 +13,11 @@ object LiveStatus {
     fun line(activity: ActivityKind?, map: ResortMap?, at: Coordinate?, sp: Speech): String =
         sp.t("Recording", "Înregistrez") + " · " + what(activity, map, at, sp)
 
+    /** The status line while the recording is paused: "Paused · resumes when you move" (auto) or "Paused" (by hand). */
+    fun paused(reason: PauseReason?, sp: Speech): String =
+        if (reason == PauseReason.AUTO) sp.t("Paused · resumes when you move", "Pauză · repornește când te miști")
+        else sp.t("Paused", "Pauză")
+
     fun what(activity: ActivityKind?, map: ResortMap?, at: Coordinate?, sp: Speech): String {
         val near = if (map != null && at != null) map.nearestWay(at, 50.0) else null
         return when (activity) {
