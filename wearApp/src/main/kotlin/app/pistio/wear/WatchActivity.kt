@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.GroupOff
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TurnLeft
 import androidx.compose.material.icons.filled.TurnRight
@@ -113,7 +115,7 @@ private fun WatchScreen(state: WatchState, connected: Boolean, onMic: () -> Unit
             !state.signedIn -> Message("Sign in on your phone")
             state.navigating -> Navigating(state)
             state.groupWaiting -> Group(state)
-            else -> Idle(state)
+            else -> Idle(state, onAction)
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,15 +171,18 @@ private fun Group(s: WatchState) {
 }
 
 @Composable
-private fun Idle(s: WatchState) {
+private fun Idle(s: WatchState, onAction: (String) -> Unit) {
     Text(s.resort ?: "Pistio", fontWeight = FontWeight.Bold, color = BrandTeal)
     if (s.recording) {
         Text(
-            when (s.activity) { "LIFT" -> "On the lift"; "SKIING" -> "Skiing"; else -> "Recording" },
+            s.status ?: if (s.paused) "Paused" else when (s.activity) { "LIFT" -> "On the lift"; "SKIING" -> "Skiing"; else -> "Recording" },
             style = MaterialTheme.typography.caption1,
         )
-        Text("${s.runs} runs · ${s.verticalMetres.roundToInt()} m", style = MaterialTheme.typography.body2)
-        Text("Top ${(s.topSpeed * 3.6).roundToInt()} km/h", style = MaterialTheme.typography.caption3, color = Color.LightGray)
+        Text("${s.runs} runs · ${"%.1f".format(s.skiedMetres / 1000)} km", style = MaterialTheme.typography.body2)
+        Text("↓ ${s.verticalMetres.roundToInt()} m · Top ${(s.topSpeed * 3.6).roundToInt()} km/h", style = MaterialTheme.typography.caption3, color = Color.LightGray)
+        Spacer(Modifier.height(4.dp))
+        if (s.paused) SmallButton(Icons.Filled.PlayArrow, "Resume recording", BrandNavy) { onAction("RESUME_RECORDING") }
+        else SmallButton(Icons.Filled.Pause, "Pause recording", Color.DarkGray) { onAction("PAUSE_RECORDING") }
     } else {
         Text("Say “take me to slope 32”", textAlign = TextAlign.Center, style = MaterialTheme.typography.caption2, color = Color.LightGray)
     }

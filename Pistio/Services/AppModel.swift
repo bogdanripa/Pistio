@@ -115,6 +115,10 @@ final class AppModel {
         _nearby = NearbyAnnouncer { [weak self] text in self?.navigator.announce(text, important: true) }
         recorder.onStop = { [weak self] in self?.liveActivity.end() }
         recorder.onLocation = { [weak self] point in self?.handle(point) }
+        recorder.onStateChange = { [weak self] in
+            self?.watch.push()
+            self?.liveActivity.refresh()
+        }
         recorder.onFinishDay = { [weak self] day in
             self?.presence.clearNotifications()
             let map = self?.map
@@ -151,6 +155,10 @@ final class AppModel {
         social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
         friends.sharing = { [weak self] in self?.settings.shareLiveLocation ?? false }
         friends.recording = { [weak self] in self?.recorder.isRecording ?? false }
+        friends.pausedAt = { [weak self] in
+            guard let r = self?.recorder, r.isRecording, r.isPaused, !r.isDemo else { return nil }
+            return r.lastPoint
+        }
         friends.currentArea = { [weak self] in self?.map?.id }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }

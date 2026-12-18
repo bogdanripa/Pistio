@@ -52,9 +52,12 @@ final class WatchBridge: NSObject {
         s.remainingSeconds = nav.route == nil ? nil : (nav.remainingSeconds / 30).rounded() * 30
         s.offRoute = nav.state == .offRoute
         s.recording = rec.isRecording
+        s.paused = rec.isPaused
         s.activity = rec.currentActivity.name
+        s.status = LiveStatus.shared.label(mode: rec.liveMode, sp: model.speech)
         s.runs = Int(rec.liveStats.runs)
         s.verticalMetres = rec.liveStats.verticalDescent
+        s.skiedMetres = (rec.liveStats.downhillDistance / 100).rounded() * 100
         s.topSpeed = rec.liveStats.topSpeed
         if let g = model.regroupIfReady?.summary {
             s.groupWaiting = true
@@ -77,6 +80,8 @@ final class WatchBridge: NSObject {
             case .stopNavigation: model.navigator.stop()
             case .startRecording: if !model.recorder.isRecording { model.recorder.startRecording() }
             case .stopRecording: if model.recorder.isRecording { model.recorder.stopRecording() }
+            case .pauseRecording: model.recorder.pause()
+            case .resumeRecording: model.recorder.resumeRecording()
             case .repeatInstruction: model.navigator.handleVoice("repeat")
             case .groupStart: model.navigator.handleVoice("where is everyone")
             case .groupStop: model.regroup.stop()

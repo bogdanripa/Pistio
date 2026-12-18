@@ -65,9 +65,12 @@ class WatchBridge(
         remainingSeconds = route?.remainingSeconds?.let { (it / 30).roundToInt() * 30.0 },
         offRoute = route?.state == RouteProgress.State.OFF_ROUTE,
         recording = rec.isRecording,
-        activity = rec.activity.name,
+        paused = rec.isPaused,
+        activity = rec.mode.activity.name,
+        status = app.pistio.core.activity.LiveStatus.label(rec.mode, speech()),
         runs = rec.liveStats.runs,
         verticalMetres = rec.liveStats.verticalDescent,
+        skiedMetres = (rec.liveStats.downhillDistance / 100).roundToInt() * 100.0,
         topSpeed = rec.liveStats.topSpeed,
         lastAnnouncement = spoken?.announcement?.text,
         announcementId = spoken?.id ?: 0,
@@ -113,6 +116,8 @@ class PhoneWearService : WearableListenerService() {
                         if (app.isVisible) tracker.startRecording() else app.container.presence.askToStart()
                     }
                     "STOP_RECORDING" -> if (tracker.state.value.isRecording) tracker.stopRecording()
+                    "PAUSE_RECORDING" -> tracker.pause()
+                    "RESUME_RECORDING" -> tracker.resume()
                     "REPEAT" -> navigator.handleVoice("repeat")
                     "GROUP_START" -> navigator.handleVoice("where is everyone")
                     "GROUP_STOP" -> app.container.regroup.stop()

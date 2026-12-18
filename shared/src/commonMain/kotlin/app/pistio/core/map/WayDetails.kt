@@ -35,7 +35,7 @@ data class WayDetails(
             fun startsNear(c: app.pistio.core.Coordinate) = others.filter { it.geometry.first().distanceTo(c) <= LINK }
             fun endsNear(c: app.pistio.core.Coordinate) = others.filter { it.geometry.last().distanceTo(c) <= LINK }
             // Lifts first, then slopes from easiest; at most a handful each.
-            val order = compareBy<MapWay>({ !it.isLift }, { it.difficulty?.ordinal ?: 9 }, { it.displayName })
+            val order = compareBy<MapWay>({ !it.isLift }, { it.signedDifficulty?.ordinal ?: 9 }, { it.displayName })
             val leads = startsNear(end).sortedWith(order).take(6)
             // Lifts: the slopes that end at its bottom. Slopes: the lifts whose top is at its start.
             val from = (if (way.isLift) endsNear(start).filter { !it.isLift } else endsNear(start).filter { it.isLift })
@@ -62,7 +62,7 @@ data class WayDetails(
             val parts = mutableListOf<String>()
             when (way.type) {
                 WayType.PISTE -> {
-                    parts += way.difficulty?.let { s.t("${it.colorName.replaceFirstChar(Char::uppercaseChar)} slope", "Pârtie ${Speech.roColour(it)}") }
+                    parts += way.signedDifficulty?.let { s.t("${it.colorName.replaceFirstChar(Char::uppercaseChar)} slope", "Pârtie ${Speech.roColour(it)}") }
                         ?: s.t("Slope, difficulty unknown", "Pârtie, dificultate necunoscută")
                     parts += length
                 }

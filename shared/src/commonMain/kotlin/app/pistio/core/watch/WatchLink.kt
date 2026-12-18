@@ -23,10 +23,16 @@ data class WatchState(
     val remainingSeconds: Double? = null,
     val offRoute: Boolean = false,
     val recording: Boolean = false,
+    /** The recording is paused (by hand or after standing still); [activity] is then "STOPPED". */
+    val paused: Boolean = false,
     /** "SKIING", "LIFT", "STOPPED". */
     val activity: String? = null,
+    /** The phone's live status word, as on its Lock Screen ("Skiing", "On a lift", "Stopped", "Paused"); see LiveStatus. */
+    val status: String? = null,
     val runs: Int = 0,
     val verticalMetres: Double = 0.0,
+    /** Ski distance (SkiDayStats.downhillDistance), the phone's "Skied". */
+    val skiedMetres: Double = 0.0,
     val topSpeed: Double = 0.0,
     /** Waiting for the group ("where is everyone?"). */
     val groupWaiting: Boolean = false,
@@ -47,7 +53,10 @@ object WatchPaths {
     const val STATE = "/pistio/state"
     /** Watch → phone: recognised speech text, handled like a phone voice command. */
     const val VOICE = "/pistio/voice"
-    /** Watch → phone: "STOP_NAVIGATION", "START_RECORDING", "STOP_RECORDING", "REPEAT", "GROUP_START", "GROUP_STOP". */
+    /**
+     * Watch → phone: "STOP_NAVIGATION", "START_RECORDING", "STOP_RECORDING", "PAUSE_RECORDING", "RESUME_RECORDING",
+     * "REPEAT", "GROUP_START", "GROUP_STOP".
+     */
     const val ACTION = "/pistio/action"
 }
 

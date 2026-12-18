@@ -75,6 +75,8 @@ final class ServerFriendsService: LiveLocationService {
     @ObservationIgnored var isGuest: () -> Bool = { false }
     @ObservationIgnored var sharing: () -> Bool = { false }
     @ObservationIgnored var recording: () -> Bool = { false }
+    /// While the recording is paused, the last fix: re-shared every minute so friends see "paused", not "last seen".
+    @ObservationIgnored var pausedAt: () -> TrackPoint? = { nil }
     @ObservationIgnored var currentWay: () -> String? = { nil }
     /// The ski area you're in: friends see you only when they're at the same one (the server compares).
     @ObservationIgnored var currentArea: () -> String? = { nil }
@@ -104,6 +106,8 @@ final class ServerFriendsService: LiveLocationService {
                         if (try? await self.server.pauseLocation()) != nil { self.pausedSent = true }
                     }
                     if self.sharing() { self.pausedSent = false }
+                    // Paused: low-power fixes come rarely (only after moving 50 m).
+                    if let p = self.pausedAt(), Date().timeIntervalSince(self.lastSent) > 60 { self.publish(p, activity: .stopped) }
                 }
                 try? await Task.sleep(for: .seconds(busy ? 15 : 60))
             }

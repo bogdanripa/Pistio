@@ -10,7 +10,11 @@ import app.pistio.core.map.ResortMap
  * the first minute and a half of every ride reads "Skiing". Here the last ~30 s of fixes decide instead:
  * - a sustained climb (altitude rising at [Config.liftClimbRate] for at least [Config.minSpan]) is a lift;
  * - so is a gentler climb along a lift line of the loaded map;
- * - a lift stays a lift through the level or dipping stretches of a cabin ride and through short stops;
+ * - a lift stays a lift through the level or dipping stretches of a cabin ride and through short stops; standing
+ *   still for longer than [Config.liftStopHold] is a stop (off the lift at the top, at the hut), unless the skier is
+ *   still mid-way along the lift's line (a chair held in the wind);
+ * - no fixes for [Config.silentAfter] means the skier hasn't moved (the phones only report a fix every few metres):
+ *   standing still, judged at [now] rather than at the last fix, so a state never sticks while nothing comes in;
  * - too little recent data (a fresh start, or the first seconds after the app was relaunched) keeps the
  *   [previous] state, or says nothing (null: "Starting…") rather than guessing "Skiing".
  */
@@ -33,18 +37,31 @@ object LiveActivityDetector {
         /** Dropping faster than this (m/s) ends a lift ride (cabins dip a little mid-way). */
         val liftDrop: Double = -0.3,
         val stopSpeed: Double = 0.8,
+        /** Standing still this long (s) after a lift ride is a stop, not the lift any more. */
+        val liftStopHold: Double = 75.0,
+        /** Within this (m) of where the skier stands counts as the same spot. */
+        val stillRadius: Double = 20.0,
+        /** No fix for this long (s): the skier hasn't moved. */
+        val silentAfter: Double = 30.0,
+        /** Mid-way along a lift's line: this far (m) from both of its stations. */
+        val stationClearance: Double = 80.0,
     )
 
     private val default = Config()
 
-    /** The live state, or null while there isn't enough data to tell. */
+    /** The live state, or null while there isn't enough data to tell. [now] (epoch s) defaults to the last fix. */
     fun classify(
         points: List<TrackPoint>,
         segments: List<ActivitySegment>,
         map: ResortMap?,
         previous: ActivityKind?,
+        now: Double? = null,
         config: Config = default,
     ): ActivityKind? {
+        if (points.isEmpty()) return previous
+        val end = maxOf(now ?: points.last().time, points.last().time)
+        // Nothing heard for a while: the skier hasn't moved. Without a state to go on (a fresh relaunch), still unknown.
+        if (end - points.last().time >= config.silentAfter) return previous?.let { still(points, map, it, end, config) }
         val tail = recent(points, config)
         if (tail.size < config.minFixes || tail.last().time - tail.first().time < config.minSpan) return previous
         val rate = climbRate(tail)
@@ -53,10 +70,7 @@ object LiveActivityDetector {
         val onLiftLine = map?.nearestWay(last.coordinate, config.lineDistance)?.isLift == true
         val gain = if (rate != null) rate * (last.time - tail.first().time) else 0.0
 
-        if (speed < config.stopSpeed) {
-            // Chairlifts and cabins stop now and then; a skier standing still is paused.
-            return if (previous == ActivityKind.LIFT) ActivityKind.LIFT else ActivityKind.STOPPED
-        }
+        if (speed < config.stopSpeed) return still(points, map, previous, end, config)
         if (rate == null) {
             // Moving, but no altitudes: the map or the day's segments are all there is.
             return when {
@@ -70,6 +84,28 @@ object LiveActivityDetector {
             previous == ActivityKind.LIFT && rate > config.liftDrop && (onLiftLine || map == null) -> ActivityKind.LIFT
             else -> ActivityKind.SKIING
         }
+    }
+
+    /**
+     * Standing still: a stop, except on a lift for the first [Config.liftStopHold] seconds (chairs and cabins stop
+     * now and then) or for as long as the skier is mid-way along a lift's line, away from its stations.
+     */
+    private fun still(points: List<TrackPoint>, map: ResortMap?, previous: ActivityKind?, end: Double, config: Config): ActivityKind {
+        if (previous != ActivityKind.LIFT) return ActivityKind.STOPPED
+        if (end - stillSince(points, config) < config.liftStopHold) return ActivityKind.LIFT
+        val at = points.last().coordinate
+        val lift = map?.nearestWay(at, config.lineDistance)?.takeIf { it.isLift && it.geometry.size >= 2 }
+        val midLine = lift != null && lift.geometry.first().distanceTo(at) > config.stationClearance &&
+            lift.geometry.last().distanceTo(at) > config.stationClearance
+        return if (midLine) ActivityKind.LIFT else ActivityKind.STOPPED
+    }
+
+    /** When the skier arrived where they stand: the first of the latest fixes all within [Config.stillRadius]. */
+    internal fun stillSince(points: List<TrackPoint>, config: Config = default): Double {
+        val here = points.last().coordinate
+        var k = points.size - 1
+        while (k > 0 && points[k - 1].coordinate.distanceTo(here) <= config.stillRadius) k--
+        return points[k].time
     }
 
     /** The fixes of the last [Config.window] seconds, after the last long gap. */

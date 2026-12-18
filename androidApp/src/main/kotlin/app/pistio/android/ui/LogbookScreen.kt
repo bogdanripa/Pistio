@@ -193,7 +193,7 @@ private fun DayRow(d: DaySummary, modifier: Modifier) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(d.name ?: Format.day(d.start), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${d.stats.runs} runs · ${Format.distance(d.stats.verticalDescent)} vertical" +
+                Text("${d.stats.runs} runs · ${Format.distance(d.stats.downhillDistance)} · ${Format.distance(d.stats.verticalDescent)} vertical" +
                     if (d.queueTime >= 60) " · ${Format.duration(d.queueTime)} in queues" else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -354,7 +354,7 @@ private fun FullScreenDay(vm: AppViewModel, ins: DayInsights, summary: DaySummar
                 Column(Modifier.fillMaxWidth().height(screen * 0.72f).navigationBarsPadding()) {
                     Column(Modifier.padding(horizontal = 20.dp)) {
                         Text(Format.day(summary.start).uppercase(), fontFamily = PistioType.Display, style = MaterialTheme.typography.titleLarge, color = Brand.Navy)
-                        Text("${ins.stats.runs} ${sp.t("runs", "coborâri")} · ${Format.distance(ins.stats.verticalDescent)} ${sp.t("vertical", "diferență de nivel")} · " +
+                        Text("${ins.stats.runs} ${sp.t("runs", "coborâri")} · ${Format.distance(ins.stats.downhillDistance)} ${sp.t("skied", "schiat")} · ${Format.distance(ins.stats.verticalDescent)} ${sp.t("vertical", "diferență de nivel")} · " +
                             "${ins.stats.liftRides} ${sp.t("lifts", "urcări")}", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (ins.speedLines.isNotEmpty()) SpeedLegend(ins.speedScale, sp, Modifier.padding(top = 6.dp))

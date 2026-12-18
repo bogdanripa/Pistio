@@ -102,6 +102,24 @@ class ActivitySegmenter(val config: Config = Config()) {
         }
         segs = merge(segs).toMutableList()
 
+        // ...and ends it early: the last seconds of the ride, still climbing, look like skiing when the run starts
+        // right at the top. They'd start the run on whatever slope runs under the lift's line (Boch's line above
+        // blue 72) and add the chair's last 50-100 m to it. Up to 30 s of climbing right after a lift is the lift.
+        for (j in 1 until segs.size) {
+            val s = segs[j]
+            if (s.kind != ActivityKind.SKIING || segs[j - 1].kind != ActivityKind.LIFT) continue
+            var i = s.startIndex
+            while (i <= s.endIndex && points[i].time - s.start <= 30 && alt[i] >= alt[i - 1]) i++
+            if (i == s.startIndex) continue
+            if (i > s.endIndex) {
+                segs[j] = s.copy(kind = ActivityKind.LIFT)
+            } else {
+                segs[j - 1] = segs[j - 1].copy(endIndex = i - 1, end = points[i].time)
+                segs[j] = s.copy(startIndex = i, start = points[i].time)
+            }
+        }
+        segs = merge(segs).toMutableList()
+
         // Gondolas often run level or dip slightly mid-way (Fortini, Grostè, Pradalago in Campiglio). A short,
         // straight, steady stretch without real descent between two lift parts is the same ride.
         var k = 1
@@ -219,7 +237,13 @@ class ActivitySegmenter(val config: Config = Config()) {
 /** Day or lifetime statistics. Distances in metres, speeds in m/s, times in seconds. */
 @Serializable
 data class SkiDayStats(
+    /**
+     * Ski distance: the headline "Skied"/"Distance" everywhere (drawer, Live Activity, notification, watch,
+     * logbook). Counted runs only (no lifts, walks, queues or stops), poor and standing-still fixes left out, with
+     * the drop (3D). See [StatsCalculator.skiDistance].
+     */
     val downhillDistance: Double = 0.0,
+    /** Ski distance plus lift rides. Not a headline: Ski Tracks and friends show ski distance only. */
     val totalDistance: Double = 0.0,
     val topSpeed: Double = 0.0,
     val averageSpeed: Double = 0.0,
@@ -303,8 +327,10 @@ object StatsCalculator {
      * Bumped whenever runs or stats are counted differently, so the apps recompute saved days once.
      * 2: runs no longer split at short stops; top speed must hold for 3 s and GPS jumps are dropped.
      * 3: a lift ridden while the recording was paused ends the run; recordings cut by a restart are joined.
+     * 4: the last climbing seconds of a lift ride are the ride, not the start of the next run.
+     * 5: distance is ski distance (runs only, 3D), without poor fixes or GPS wander while standing still.
      */
-    const val VERSION = 3
+    const val VERSION = 5
 
     /** Huts and bars of [map] where a long stop ends a run. */
     fun huts(map: ResortMap?): List<Coordinate> =
@@ -337,19 +363,25 @@ object StatsCalculator {
                     total += distance(points, seg.startIndex, seg.endIndex)
                 }
                 ActivityKind.SKIING -> {
-                    val d = distance(points, seg.startIndex, seg.endIndex)
-                    downhill += d
-                    total += d
                     skiing += seg.duration
                     vertical += descent(alt, seg)
                     top = max(top, topSpeed(points, seg.startIndex, seg.endIndex))
                 }
             }
         }
-        val runs = runGroups(points, segments, huts).count { g -> g.sumOf { descent(alt, segments[it]) } >= MIN_RUN_DESCENT }
+        // Ski distance: the runs only. A walk between two lifts, a shuffle in a queue or over to a hut isn't skiing.
+        var runs = 0
+        var runTime = 0.0
+        for (g in runGroups(points, segments, huts)) {
+            if (g.sumOf { descent(alt, segments[it]) } < MIN_RUN_DESCENT) continue
+            runs++
+            runTime += g.sumOf { segments[it].duration }
+            downhill += g.sumOf { skiDistance(points, alt, segments[it].startIndex, segments[it].endIndex) }
+        }
+        total += downhill
         return SkiDayStats(
             downhillDistance = downhill, totalDistance = total, topSpeed = top,
-            averageSpeed = if (skiing > 0) downhill / skiing else 0.0,
+            averageSpeed = if (runTime > 0) downhill / runTime else 0.0,
             maxAltitude = if (hasAlt) alt.max() else null, minAltitude = if (hasAlt) alt.min() else null,
             verticalDescent = vertical, runs = runs, liftRides = lifts,
             skiingTime = skiing, liftTime = lift, breakTime = breaks,
@@ -421,7 +453,7 @@ object StatsCalculator {
         for (k in group) {
             val s = segments[k]
             moving += s.duration
-            dist += distance(points, s.startIndex, s.endIndex)
+            dist += skiDistance(points, alt, s.startIndex, s.endIndex)
             down += descent(alt, s)
             top = max(top, topSpeed(points, s.startIndex, s.endIndex))
         }
@@ -437,7 +469,53 @@ object StatsCalculator {
         return d
     }
 
-    /** Distance along the track, skipping teleports between fixes. */
+    /** Fixes less accurate than this (metres) don't count towards ski distance... */
+    const val DISTANCE_ACCURACY = 25.0
+
+    /** ...unless most fixes of the stretch are (a poor GPS day): then only those beyond this one are left out. */
+    private const val DISTANCE_ACCURACY_FALLBACK = 50.0
+
+    /** A fix reporting less than this speed (m/s) is standing still: its wander isn't distance. */
+    const val STILL_SPEED = 0.8
+
+    /** Moves shorter than this (metres) from the last counted fix are wander; they add up once they go somewhere. */
+    const val MIN_STEP = 4.0
+
+    /**
+     * Ski distance over [from]..[to], in metres: what Ski Tracks and friends call distance.
+     * - fixes less accurate than [DISTANCE_ACCURACY] are skipped (see [DISTANCE_ACCURACY_FALLBACK]);
+     * - standing still (both ends of a step below [STILL_SPEED], reported by the GPS) adds nothing;
+     * - steps are measured from the last counted fix and only once they reach [MIN_STEP], so wander doesn't add up
+     *   while a real move does (at 1 Hz a skier covers 5-20 m a fix, far above it);
+     * - with the smoothed drop ([alt]): the length along the slope, not its map projection;
+     * - teleports (faster than [MAX_PLAUSIBLE_SPEED]) are skipped, as in [distance].
+     */
+    fun skiDistance(p: List<TrackPoint>, alt: DoubleArray, from: Int, to: Int): Double {
+        if (to <= from) return 0.0
+        var good = 0
+        for (i in from..to) if ((p[i].horizontalAccuracy ?: 0.0) <= DISTANCE_ACCURACY) good++
+        val limit = if (good * 2 >= to - from + 1) DISTANCE_ACCURACY else DISTANCE_ACCURACY_FALLBACK
+        var d = 0.0
+        var anchor = -1
+        for (i in from..to) {
+            val q = p[i]
+            if ((q.horizontalAccuracy ?: 0.0) > limit) continue
+            if (anchor < 0) { anchor = i; continue }
+            val a = p[anchor]
+            val dt = q.time - a.time
+            if (dt <= 0) continue
+            val h = a.coordinate.distanceTo(q.coordinate)
+            val still = (q.speed ?: Double.MAX_VALUE) < STILL_SPEED && (a.speed ?: Double.MAX_VALUE) < STILL_SPEED
+            if (still || h / dt > MAX_PLAUSIBLE_SPEED) { anchor = i; continue }
+            if (h < MIN_STEP) continue
+            val dz = alt[i] - alt[anchor]
+            d += kotlin.math.sqrt(h * h + dz * dz)
+            anchor = i
+        }
+        return d
+    }
+
+    /** Distance along the track, skipping teleports between fixes (lift rides, legs on the map). */
     fun distance(p: List<TrackPoint>, from: Int, to: Int): Double {
         var d = 0.0
         for (i in from + 1..to) {

@@ -16,10 +16,16 @@ struct WatchSnapshot: Codable, Equatable {
     var remainingSeconds: Double?
     var offRoute = false
     var recording = false
+    /// The recording is paused (by hand or after standing still).
+    var paused = false
     /// "SKIING", "LIFT", "STOPPED".
     var activity: String?
+    /// The phone's live status word, as on its Lock Screen ("Skiing", "Stopped", "Paused"); nil from older phones.
+    var status: String?
     var runs = 0
     var verticalMetres = 0.0
+    /// Ski distance (SkiDayStats.downhillDistance), the phone's "Skied". Optional: an older phone doesn't send it.
+    var skiedMetres: Double?
     var topSpeed = 0.0
     /// Waiting for the group.
     var groupWaiting = false
@@ -46,6 +52,8 @@ enum WatchAction: String {
     case stopNavigation = "STOP_NAVIGATION"
     case startRecording = "START_RECORDING"
     case stopRecording = "STOP_RECORDING"
+    case pauseRecording = "PAUSE_RECORDING"
+    case resumeRecording = "RESUME_RECORDING"
     case repeatInstruction = "REPEAT"
     case groupStart = "GROUP_START"
     case groupStop = "GROUP_STOP"
