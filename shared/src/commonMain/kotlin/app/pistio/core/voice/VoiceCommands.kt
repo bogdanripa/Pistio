@@ -11,6 +11,7 @@ import app.pistio.core.map.Fuzzy
 import app.pistio.core.routing.Need
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
+import app.pistio.core.map.LiftType
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.Alias
 import app.pistio.core.social.AliasBook
@@ -76,17 +77,40 @@ data class VoiceCommand(
 object VoiceCommands {
     private val navigate = listOf(
         "let's go to", "lets go to", "let us go to", "take me to", "navigate to", "directions to", "route to",
-        "how do i get to", "get me to", "head to", "go to", "bring me to", "find",
+        "how do i get to", "get me to", "guide me to", "head to", "go to", "bring me to", "find",
         "du-mă la", "du-ma la", "du mă la", "du ma la", "hai la", "hai spre", "mergem la", "mergem spre",
         "navighează la", "navigheaza la", "navighează spre", "navigheaza spre", "vreau să ajung la",
         "vreau sa ajung la", "vreau la", "spre", "let's take", "lets take", "take", "luăm", "luam",
+        "ghidează-mă la", "ghideaza-ma la", "ghidează-mă spre", "ghideaza-ma spre", "guide me",
+        // "Du-mă sus la telegondola Spinale", "du-mă în vârful …": the end words stay in the target.
+        "du-mă", "du-ma", "du mă", "du ma", "ghidează-mă", "ghideaza-ma",
     )
     private val pisteWords = setOf("slope", "piste", "run", "trail", "pârtia", "partia", "pârtie", "partie", "pârtiei")
     private val liftWords = setOf(
         "lift", "chair", "chairlift", "chair lift", "gondola", "cable car", "drag", "draglift", "t-bar", "button",
         "telescaun", "telescaunul", "telegondola", "telegondolă", "teleschi", "teleschiul", "telecabina", "telecabină",
+        "gondolas", "chairs", "chairlifts", "cabin", "cable", "cablecar", "telescaunului", "telegondolei", "telecabinei", "teleschiului",
+        "seggiovia", "cabinovia", "funivia", "skilift",
     )
-    private val filler = setOf("the", "a", "to", "number", "nr", "no", "please", "top", "bottom", "of", "la", "de", "numărul", "numarul", "sus", "jos", "base", "foot", "summit", "upper", "lower", "baza", "bază", "vârful", "varful")
+
+    /** The kind of lift named ("the Spinale gondola", "telescaunul Spinale"); a gondola and a chair can share a name. */
+    private val liftKinds: List<Pair<Set<LiftType>, Set<String>>> = listOf(
+        setOf(LiftType.GONDOLA, LiftType.CABLE_CAR, LiftType.MIXED_LIFT, LiftType.FUNICULAR) to setOf(
+            "gondola", "gondolas", "cabin", "cable car", "cablecar", "telegondola", "telegondolă", "telegondolei",
+            "telecabina", "telecabină", "telecabinei", "cabinovia", "funivia", "funicular"),
+        setOf(LiftType.CHAIR_LIFT, LiftType.MIXED_LIFT) to setOf(
+            "chair", "chairs", "chairlift", "chairlifts", "chair lift", "telescaun", "telescaunul", "telescaunului", "seggiovia"),
+        setOf(LiftType.DRAG_LIFT, LiftType.T_BAR, LiftType.J_BAR, LiftType.PLATTER, LiftType.ROPE_TOW) to setOf(
+            "drag", "draglift", "drag lift", "t-bar", "button", "teleschi", "teleschiul", "teleschiului", "skilift"),
+    )
+
+    /** The lift types the words name, or null when they name none (or contradict each other). */
+    private fun spokenLiftTypes(words: List<String>, text: String): Set<LiftType>? {
+        val hit = liftKinds.filter { (_, ws) -> ws.any { w -> if (' ' in w) text.contains(w) else w in words } }
+        return if (hit.size == 1) hit.single().first else null
+    }
+    private val filler = setOf("the", "a", "to", "number", "nr", "no", "please", "top", "bottom", "of", "la", "de", "numărul", "numarul", "sus", "jos", "base", "foot", "summit", "upper", "lower", "baza", "bază", "vârful", "varful",
+        "on", "in", "în", "pe", "at", "station", "stația", "statia", "stației", "statiei", "end", "capătul", "capatul", "ei", "lui", "up", "me", "us")
     private val numbers = mapOf(
         "zero" to 0, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7,
         "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12, "thirteen" to 13, "fourteen" to 14,
@@ -193,26 +217,32 @@ object VoiceCommands {
         val words = normaliseNumbers(target).split(' ', ',').filter { it.isNotBlank() }
         val wantPiste = words.any { it in pisteWords }
         val wantLift = words.any { it in liftWords } || liftWords.any { it.contains(' ') && target.contains(it) }
+        // "The Spinale gondola" is gondola 37, "the Spinale chair" chairlift 38: the kind said picks between them.
+        val kinds = if (wantLift) spokenLiftTypes(words, target.lowercase()) else null
+        fun kindOk(w: MapWay) = kinds == null || w.liftType in kinds
 
-        // Local names ("Spinale", "the 32", "5 lague"), unless the words say otherwise ("slope 32").
+        // Local names ("Spinale", "the 32", "5 lague"), unless the words say otherwise ("slope 32", "Spinale chair").
         val place = Places.match(normaliseNumbers(target), map.places)?.takeIf { p ->
             val w = map.ways[p.wayId]
-            w != null && (!wantPiste || w.type == WayType.PISTE) && (!wantLift || w.type == WayType.LIFT)
+            w != null && (!wantPiste || w.type == WayType.PISTE) && (!wantLift || (w.type == WayType.LIFT && kindOk(w)))
         }
         if (place != null) {
             val way = map.ways.getValue(place.wayId)
-            val top = place.toTop || toTop
+            // "Spinale" is the top of its gondola; "the bottom of the Spinale gondola" is still the bottom.
+            val top = if (end == null || !way.isLift) place.toTop || toTop else toTop
             val dest = when {
                 top == place.toTop -> place.destination
                 else -> WayEnds.coordinate(way, if (top) WayEnd.TOP else WayEnd.BOTTOM)
             }
             val spoken = s.name(way)
             val reply = when {
-                place.isArea -> s.t("Navigating to ${place.name}, the top of $spoken.", "Navighez spre ${place.name}, sus la $spoken.")
+                place.isArea && top -> s.t("Navigating to ${place.name}, the top of $spoken.", "Navighez spre ${place.name}, sus la $spoken.")
                 top -> s.t("Navigating to the top of $spoken.", "Navighez spre capătul de sus: $spoken.")
                 else -> s.t("Navigating to $spoken.", "Navighez spre $spoken.")
             }
-            return VoiceCommand(VoiceIntent.NAVIGATE, reply, target, way, dest, place.name, place = place)
+            val called = if (top == place.toTop) place.name
+                else WayEnds.name(way, if (top) WayEnd.TOP else WayEnd.BOTTOM, s)
+            return VoiceCommand(VoiceIntent.NAVIGATE, reply, target, way, dest, called, place = place)
         }
         val terms = words.filter { it !in pisteWords && it !in liftWords && it !in filler && it != "car" }
         if (terms.isEmpty()) return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Which slope or lift?", "Care pârtie sau instalație?"), query = target)
@@ -222,6 +252,16 @@ object VoiceCommands {
                 wantPiste && !wantLift -> it.type == WayType.PISTE
                 wantLift && !wantPiste -> it.type == WayType.LIFT
                 else -> true
+            }
+        }.let { all -> all.filter(::kindOk).ifEmpty { all } }
+        // A bare name shared by a lift and its slopes ("Spinale": gondola 37, chairlift 38, black 70, red 73) is the
+        // area: the top of its main lift, the biggest cabin first, then the longest. A hut or peak only if no lift has it.
+        if (!wantPiste && !wantLift && terms.none { it.all(Char::isDigit) }) {
+            val named = candidates.filter { w -> w.name?.let { n -> val nw = Places.fold(n).split(' '); terms.all { Places.fold(it) in nw } } == true }
+            val lifts = named.filter { it.isLift }
+            if (lifts.isNotEmpty() && named.size > 1) {
+                val main = lifts.maxWith(compareBy<MapWay>({ it.liftType?.isEnclosed == true }, { it.length }))
+                return endOf(main, end ?: WayEnd.TOP, target, s, s.shortName(main))
             }
         }
         val number = terms.firstOrNull { it.all(Char::isDigit) }
