@@ -62,7 +62,8 @@ final class LiveActivityController {
         // The same state as the drawer and the watch (LiveStatus): a pause shows as paused, not "Stopped".
         let mode = r.liveMode
         return .init(
-            altitude: r.lastPoint?.altitude.map { Int(($0.doubleValue / 10).rounded()) * 10 },
+            // The barometer-smoothed altitude when there is one; never a bogus 0 m (mock or no-altitude fixes).
+            altitude: (r.altitude ?? r.lastPoint?.altitude?.doubleValue).flatMap { abs($0) >= 0.5 ? Int(($0 / 10).rounded()) * 10 : nil },
             // Ski distance (runs only), the same value as the drawer's "Skied": never lifts or walks.
             distanceKm: (s.downhillDistance / 100).rounded() / 10,
             verticalM: Int(s.verticalDescent.rounded()),
