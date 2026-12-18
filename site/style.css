@@ -215,3 +215,7 @@ footer a:hover{color:#fff}
 @media (prefers-reduced-motion:reduce){.dl[open]{animation:none}}
 @media (max-width:520px){.nav nav a.hide-xs{display:none}}
 .dl button.btn{font-family:inherit;cursor:pointer;background-color:transparent}.dl button.btn-ghost{color:#fff}
+.dl-alt{font-size:14px;margin:18px 0 0!important;text-align:center}
+.dl-alt button{border:0;background:none;padding:0;color:var(--teal);font:800 14px Manrope,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.dl-step .dl-apk+.dl-alt{margin-top:14px!important}
+.dl h2{padding-right:44px}

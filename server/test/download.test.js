@@ -74,6 +74,16 @@ test('a TestFlight request is stored and notified once a day per email', async (
   assert.ok(rows[0].notified_at);
 });
 
+test('Android Play test requests carry their platform and dedupe separately from iOS', async () => {
+  const n = notices.length;
+  await post({ email: 'ana@example.com', platform: 'android', t: 5000 }, '4.4.4.4');
+  await settle();
+  assert.equal(notices.length, n + 1);
+  assert.equal(notices.at(-1).platform, 'android');
+  const row = (await pool.query(`SELECT platform FROM testflight_requests ORDER BY id DESC LIMIT 1`)).rows[0];
+  assert.equal(row.platform, 'android');
+});
+
 test('bad emails are refused; honeypot and too-fast forms are quietly dropped', async () => {
   assert.equal((await post({ email: 'not-an-email', t: 5000 }, '3.3.3.3')).status, 400);
   const before = (await pool.query('SELECT count(*)::int AS n FROM testflight_requests')).rows[0].n;
