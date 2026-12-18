@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanSamples, liveWaits, cleanLogs, MAX_SAMPLES_PER_POST } from '../telemetry.js';
+import { cleanSamples, liveWaits, cleanLogs, plausibleRide, liftRides, MAX_SAMPLES_PER_POST } from '../telemetry.js';
 
 const now = 1_800_000_000;
 
@@ -17,9 +17,9 @@ test('queue samples: bad ones are dropped, good ones kept', () => {
     { wait: 60 },
   ] }, now);
   assert.equal(area, 'madonna');
-  assert.deepEqual(samples, [{ liftId: 'w1', wait: 240, measuredAt: now - 60, ride: 300, slot: null, dayType: null }]);
+  assert.deepEqual(samples, [{ liftId: 'w1', wait: 240, measuredAt: now - 60, ride: 300, slot: null, dayType: null, liftLength: null }]);
   assert.deepEqual(cleanSamples({ samples: [] }, now).samples, []);
-  assert.equal(cleanSamples({ area: 'a', samples: Array(200).fill({ liftId: 'x', wait: 1, measuredAt: now, ride: 300 }) }, now).samples.length,
+  assert.equal(cleanSamples({ area: 'a', samples: Array.from({ length: 200 }, (_, i) => ({ liftId: 'x', wait: 1, measuredAt: now - i, ride: 300 })) }, now).samples.length,
     MAX_SAMPLES_PER_POST);
 });
 
@@ -82,7 +82,7 @@ test('ride times: per-lift median, needs two rides, bad rides dropped', async ()
   const { samples } = cleanSamples({ area: 'x', samples: [
     { liftId: 'a', wait: 60, measuredAt: now, ride: 5, slot: 21, dayType: 'we' },
     { liftId: 'a', wait: 60, measuredAt: now, ride: 400, slot: 99, dayType: 'nope' },
-    { liftId: 'a', wait: 60, measuredAt: now, ride: 410, slot: 21, dayType: 'we' }] }, now);
+    { liftId: 'a', wait: 60, measuredAt: now - 1, ride: 410, slot: 21, dayType: 'we' }] }, now);
   assert.deepEqual(samples.map((x) => [x.ride, x.slot, x.dayType]), [[400, null, null], [410, 21, 'we']]);
 });
 
@@ -115,4 +115,37 @@ test('today factor: busier than usual, shrunk while samples are few, applied to 
   const none = todayForecast(usual, now);
   assert.equal(none.factor, 1);
   assert.deepEqual(none.forecast, {});
+});
+
+test('queue samples: one measurement sent twice in a post counts once; the lift length is kept when sane', () => {
+  const t = 1_800_000_000;
+  const { samples } = cleanSamples({ area: 'm', samples: [
+    { liftId: 'w1', wait: 55, measuredAt: t - 600, ride: 94, liftLength: 1329.4 },
+    { liftId: 'w1', wait: 55, measuredAt: t - 600, ride: 348, liftLength: 1329 },
+    { liftId: 'w2', wait: 30, measuredAt: t - 600, ride: 200, liftLength: 3 },
+    { liftId: 'w3', wait: 30, measuredAt: t - 600, ride: 200, liftLength: 'long' },
+  ] }, t);
+  assert.deepEqual(samples.map((x) => [x.liftId, x.ride, x.liftLength]), [['w1', 94, 1329.4], ['w2', 200, null], ['w3', 200, null]]);
+});
+
+test('ride plausibility: against the lift length, else the crowd\'s usual ride, else only the 20–3600 s bounds', () => {
+  // Nube d'Oro, a 1329 m chair: 94 s (sent mid-ride) would be 14 m/s; 348 s is the real ride.
+  assert.equal(plausibleRide(94, 1329, null), null);
+  assert.equal(plausibleRide(348, 1329, null), 348);
+  // Spinale, a 1525 m gondola: 192 s (cut off by a relaunch) is 7.9 m/s.
+  assert.equal(plausibleRide(192, 1525, 340), null);
+  // The length wins over a (possibly skewed) usual ride.
+  assert.equal(plausibleRide(600, 2271, 100), 600);
+  // No length (apps before build 12): judged against the usual ride.
+  assert.equal(plausibleRide(94, null, 341), null);
+  assert.equal(plausibleRide(348, null, 341), 348);
+  assert.equal(plausibleRide(1100, null, 341), null);
+  // Nothing known: kept (cleanSamples already bounds it to 20–3600 s).
+  assert.equal(plausibleRide(94, null, undefined), 94);
+  assert.equal(plausibleRide(null, 1329, 341), null);
+  // The usual ride needs three rides before it judges anything.
+  const now = 1_800_000_000;
+  const rows = [340, 350].map((r) => ({ lift_id: 'a', ride_s: r, measured_at: now - 60 }));
+  assert.equal(liftRides(rows, now, 3).a, undefined);
+  assert.equal(liftRides([...rows, { lift_id: 'a', ride_s: 345, measured_at: now - 60 }], now, 3).a, 345);
 });

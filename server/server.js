@@ -18,7 +18,7 @@ import { createApkResolver } from './apk.js';
 import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
 import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
-import { TELEMETRY_SCHEMA, cleanSamples, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
+import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
   '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com,' +
@@ -617,11 +617,27 @@ export function createApp({
       if (!queueLimit(me)) throw new HttpError(429, 'slow_down');
       const { area, samples } = cleanSamples(await readJson(req), now());
       if (!area) throw new HttpError(400, 'no_area');
+      if (!samples.length) return { ok: true, stored: 0 };
+      // The crowd's usual ride per lift, to judge rides sent without the lift's length (apps before build 12).
+      const t = now();
+      const hist = await q('SELECT lift_id, ride_s, measured_at FROM queue_samples WHERE area = $1 AND lift_id = ANY($2) AND ride_s IS NOT NULL AND measured_at > $3',
+        [area, [...new Set(samples.map((x) => x.liftId))], t - HISTORY_DAYS * 86400]);
+      const typical = liftRides(hist.rows, t, TYPICAL_RIDE_SAMPLES);
+      let stored = 0;
       for (const x of samples) {
-        await q('INSERT INTO queue_samples (area, lift_id, wait_s, measured_at, user_id, ride_s, slot, day_type) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-          [area, x.liftId, x.wait, x.measuredAt, me, x.ride, x.slot, x.dayType]);
+        const ride = plausibleRide(x.ride, x.liftLength, typical[x.liftId]);
+        // Each measurement once: older apps send it again on every launch. The first copy stays; a re-send only
+        // brings a longer plausible ride (the first was sent mid-ride).
+        const r = await q(`INSERT INTO queue_samples (area, lift_id, wait_s, measured_at, user_id, ride_s, slot, day_type)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING`,
+          [area, x.liftId, x.wait, x.measuredAt, me, ride, x.slot, x.dayType]);
+        if (r.rowCount) stored++;
+        else if (ride != null) {
+          await q('UPDATE queue_samples SET ride_s = $4 WHERE user_id = $1 AND lift_id = $2 AND measured_at = $3 AND (ride_s IS NULL OR ride_s < $4)',
+            [me, x.liftId, x.measuredAt, ride]);
+        }
       }
-      return { ok: true, stored: samples.length };
+      return { ok: true, stored };
     },
 
     /**

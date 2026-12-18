@@ -26,6 +26,8 @@ data class LiftQueue(
     /** When the ride ended (top station). */
     val rideEnd: Double,
     val bottom: Coordinate,
+    /** The lift's length (m), so the server can tell a whole ride from a cut-off one. Null in days saved before. */
+    val liftLength: Double? = null,
 ) {
     val wait: Double get() = max(0.0, boardedAt - joinedAt)
     val level: QueueLevel get() = QueueLevel.of(wait)
@@ -140,7 +142,7 @@ class LiftQueueDetector(private val map: ResortMap, private val config: Config =
             val joined = backOfLine(points, board, bottom, afterRide)
             val wait = leg.start - points[joined].time
             if (wait > config.maxQueue) continue
-            out += LiftQueue(lift.id, lift.displayName, minOf(points[joined].time, leg.start), leg.start, leg.end, bottom)
+            out += LiftQueue(lift.id, lift.displayName, minOf(points[joined].time, leg.start), leg.start, leg.end, bottom, lift.length)
         }
         return out
     }
@@ -210,25 +212,72 @@ class LiftQueueDetector(private val map: ResortMap, private val config: Config =
 
 /**
  * Detects queues while recording. Call [update] with the points so far (every few seconds is plenty);
- * it returns each newly finished wait once — as soon as the ride after it is recognised as a lift ride —
- * so it can be shared with the community while it still says something about the line right now.
+ * it returns each finished wait exactly once, as soon as the ride after it has ended (the skier got off at the
+ * top, or has been off the lift for [longSettle]), so the sample carries the whole ride, not the part ridden so far.
+ *
+ * What was already returned survives app launches: the apps keep [saved] on disk and [restore] it at launch.
+ * Without that, a relaunch mid-day re-detected the last 75 minutes and shared every wait in them again.
  */
-class LiveQueueWatcher(private val lookback: Double = 75 * 60.0) {
+class LiveQueueWatcher(
+    private val lookback: Double = 75 * 60.0,
+    /** Off the lift this long (s) at its top station, and the ride is over. */
+    private val settle: Double = 60.0,
+    /** Off the lift this long (s) anywhere, and the ride is over (got off at a mid-station, lost GPS at the top). */
+    private val longSettle: Double = 5 * 60.0,
+) {
     private var detector: LiftQueueDetector? = null
-    private val reported = mutableListOf<Double>()
+    private val sent = mutableListOf<Sent>()
+
+    private data class Sent(val liftId: String, val boardedAt: Double)
 
     fun update(points: List<TrackPoint>, map: ResortMap): List<LiftQueue> {
         if (points.size < 10) return emptyList()
         val d = detector?.takeIf { it.mapId == map.id } ?: LiftQueueDetector(map).also { detector = it }
-        val from = points.last().time - lookback
+        val now = points.last().time
+        val from = now - lookback
         val start = points.indexOfFirst { it.time >= from }.coerceAtLeast(0)
         val tail = points.subList(start, points.size)
         val fresh = d.detect(tail).filter { q ->
             // A wait cut off by the start of the window isn't a measurement.
-            q.joinedAt > tail.first().time && reported.none { abs(it - q.boardedAt) < 180 }
+            q.joinedAt > tail.first().time && rideOver(q, tail, now, map) && !wasSent(q)
         }
-        reported += fresh.map { it.boardedAt }
-        if (reported.size > 200) reported.subList(0, reported.size - 200).clear()
+        sent += fresh.map { Sent(it.liftId, it.boardedAt) }
+        sent.removeAll { now - it.boardedAt > KEEP }
+        if (sent.size > MAX_KEPT) sent.subList(0, sent.size - MAX_KEPT).clear()
         return fresh
+    }
+
+    /** The same boarding, found again (re-detection can shift it by a few seconds). */
+    private fun wasSent(q: LiftQueue) = sent.any { abs(it.boardedAt - q.boardedAt) < SAME_BOARDING }
+
+    private fun rideOver(q: LiftQueue, p: List<TrackPoint>, now: Double, map: ResortMap): Boolean {
+        val off = now - q.rideEnd
+        if (off >= longSettle) return true
+        if (off < settle) return false
+        val top = map.ways[q.liftId]?.geometry?.lastOrNull() ?: return false
+        val end = p.lastOrNull { it.time <= q.rideEnd } ?: return false
+        return end.coordinate.distanceTo(top) <= TOP_RADIUS
+    }
+
+    /** What was already shared, one "liftId<TAB>boardedAt" per line: keep it on disk, [restore] it at launch. */
+    fun saved(): String = sent.joinToString("\n") { "${it.liftId}\t${it.boardedAt.toLong()}" }
+
+    /** Picks up [saved] from before a relaunch (anything unreadable is ignored). */
+    fun restore(saved: String?) {
+        val list = saved.orEmpty().lines().mapNotNull { line ->
+            val parts = line.split('\t')
+            val at = parts.getOrNull(1)?.toDoubleOrNull() ?: return@mapNotNull null
+            Sent(parts[0], at)
+        }
+        sent.clear()
+        sent += list.takeLast(MAX_KEPT)
+    }
+
+    companion object {
+        private const val SAME_BOARDING = 180.0
+        private const val TOP_RADIUS = 150.0
+        /** Sent boardings are remembered this long (s): longer than any recording. */
+        private const val KEEP = 24 * 3600.0
+        private const val MAX_KEPT = 300
     }
 }
