@@ -11,8 +11,14 @@ struct GuidanceBanner: View {
         @Bindable var settings = model.settings
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 30, weight: .semibold))
+                Group {
+                    // Boarding a lift: that lift's icon (gondola, chair, cable car, drag) instead of an arrow.
+                    if let k = liftKind {
+                        LiftIcon(kind: k, size: 36)
+                    } else {
+                        Image(systemName: symbol).font(.system(size: 30, weight: .semibold))
+                    }
+                }
                     .foregroundStyle(.white)
                     .frame(width: 52, height: 52)
                     .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 12))
@@ -95,6 +101,12 @@ struct GuidanceBanner: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
+    }
+
+    private var liftKind: LiftKind? {
+        let nav = model.navigator
+        if nav.awaitingStart || nav.state == .arrived || nav.state == .offRoute { return nil }
+        return nav.next?.liftKind
     }
 
     private var symbol: String {

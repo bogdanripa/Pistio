@@ -467,6 +467,11 @@ struct RecordingPanel: View {
                 } else {
                     PulsingDot()
                 }
+                // On a lift: its icon ahead of "On Chairlift 56", white on the night panel.
+                if let k = LiveStatus.shared.liftKind(activity: recorder.liveState, pause: recorder.pauseReason, map: model.map,
+                                                      at: recorder.lastPoint?.coordinate) {
+                    LiftIcon(kind: k, size: 20).foregroundStyle(.white)
+                }
                 Text(LiveStatus.shared.line(activity: recorder.liveState, pause: recorder.pauseReason, map: model.map,
                                             at: recorder.lastPoint?.coordinate, sp: sp))
                     .font(.body(15, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)

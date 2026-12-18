@@ -191,7 +191,7 @@ object PisteMapStyle {
     /** Approximate footprint in screen points, generous so text never collides. */
     private fun size(l: MapLabel): Pair<Double, Double> = when (l.symbol) {
         MapSymbol.AREA -> 11.0 * l.text.length + 10 to 22.0
-        MapSymbol.LIFT -> 6.5 * l.text.length + 8 to 16.0
+        MapSymbol.LIFT -> 6.5 * l.text.length + 8 + 18 to 18.0 // + the lift icon ahead of the name
         MapSymbol.PISTE_NUMBER -> 24.0 to 24.0
         MapSymbol.PISTE_NAME -> 6.5 * l.text.length + 8 to 16.0
         MapSymbol.STATION -> 8.0 to 8.0

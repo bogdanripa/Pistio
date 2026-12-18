@@ -55,10 +55,14 @@ struct SlopeRow: View {
     let way: MapWay
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: way.symbol)
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 7).fill(way.color))
+            if way.isLift {
+                LiftTile(kind: .of(way.liftType), size: 30)
+            } else {
+                Image(systemName: way.symbol)
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(way.color))
+            }
             VStack(alignment: .leading) {
                 Text(way.displayName)
                 Text("\(way.kindLabel) · \(Format.distance(way.length))")

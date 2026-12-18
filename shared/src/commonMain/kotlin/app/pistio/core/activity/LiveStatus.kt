@@ -2,7 +2,9 @@ package app.pistio.core.activity
 
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.LiftKind
 import app.pistio.core.map.ResortMap
+import app.pistio.core.map.liftKind
 import kotlin.math.roundToInt
 
 /**
@@ -71,6 +73,15 @@ object LiveStatus {
     fun paused(reason: PauseReason?, sp: Speech): String =
         if (reason == PauseReason.AUTO) sp.t("Paused · resumes when you move", "Pauză · repornește când te miști")
         else sp.t("Paused", "Pauză")
+
+    /**
+     * The kind of lift you're riding, for the icon next to "On Chairlift 56": null unless recording on a lift
+     * that's on the map (paused, skiing, or on a lift we can't place shows no lift icon).
+     */
+    fun liftKind(activity: ActivityKind?, pause: PauseReason?, map: ResortMap?, at: Coordinate?): LiftKind? {
+        if (pause != null || activity != ActivityKind.LIFT || map == null || at == null) return null
+        return map.nearestWay(at, 50.0)?.liftKind
+    }
 
     fun what(activity: ActivityKind?, map: ResortMap?, at: Coordinate?, sp: Speech): String {
         val near = if (map != null && at != null) map.nearestWay(at, 50.0) else null
