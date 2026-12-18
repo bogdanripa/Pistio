@@ -116,6 +116,34 @@ object Logbook {
             }
             .sortedByDescending { it.label }
 
+    /** Recordings this close together (seconds between one's end and the next one's start) are one day. */
+    const val RESUME_GAP = 15 * 60.0
+
+    /**
+     * The saved recording that [next] picks up from, if any: a restart or relaunch that started a new recording
+     * mid-day (even mid-run) within [RESUME_GAP] of where the last one stopped. Imported tracks are never joined.
+     */
+    fun continued(days: List<DaySummary>, next: SkiDay): DaySummary? {
+        if (next.source != TrackSource.RECORDED || next.points.isEmpty()) return null
+        return days.filter { d ->
+            d.source == TrackSource.RECORDED && d.id != next.id &&
+                next.start - d.end <= RESUME_GAP && d.start - next.end <= RESUME_GAP
+        }.minByOrNull { d -> kotlin.math.abs(next.start - d.end) }
+    }
+
+    /**
+     * [a] and [b] as one recording (keeping [a]'s id): points merged in time order without duplicates, segments
+     * and stats recomputed. The run in progress when the first recording stopped carries on into the second
+     * unless a lift was ridden in between (see [StatsCalculator.runGroups]).
+     */
+    fun join(a: SkiDay, b: SkiDay): SkiDay {
+        val points = (a.points + b.points).sortedBy { it.time }
+            .fold(ArrayList<TrackPoint>()) { acc, p -> if (acc.isEmpty() || p.time > acc.last().time) acc += p; acc }
+        val queues = (a.liftQueues + b.liftQueues).distinctBy { it.boardedAt }.sortedBy { it.boardedAt }
+        return SkiDay.create(a.name ?: b.name, TrackSource.RECORDED, a.originalFileName ?: b.originalFileName, points,
+            a.resortId ?: b.resortId, a.importedAt ?: b.importedAt, a.id).copy(liftQueues = queues)
+    }
+
     /** GPX 1.1 export of a day (keeps the original points). */
     fun toGpx(day: SkiDay): String = buildString {
         append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')

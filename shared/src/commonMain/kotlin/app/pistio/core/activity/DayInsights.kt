@@ -266,12 +266,26 @@ class DayInsights private constructor(
 
         // ---- Words ----
 
-        /** "Red 77 Fortini", "Gondola 37 Spinale", "Run 4", "Break". */
+        /** Most slopes named in a run's title; more end in "…". */
+        const val MAX_TITLE_SLOPES = 3
+
+        /** "Red 77 Fortini", "Blue 72 → Red 73", "Gondola 37 Spinale", "Run 4", "Break". */
         fun title(e: DayEntry, sp: Speech): String = when (e.kind) {
-            DayEntryKind.RUN -> e.way?.let { sp.shortName(it) }
+            DayEntryKind.RUN -> runName(e, sp)
                 ?: if (e.number > 0) sp.t("Run ${e.number}", "Coborârea ${e.number}") else sp.t("Skiing", "Schi")
             DayEntryKind.LIFT -> e.way?.let { sp.shortName(it) } ?: sp.t("Lift", "Teleschi")
             DayEntryKind.BREAK -> sp.t("Break", "Pauză")
+        }
+
+        /**
+         * A run is named after every slope it took, in order, each once: "Blue 72 → Red 73"; past
+         * [MAX_TITLE_SLOPES] the rest is "…". One slope: just its name. Null when no slope was matched.
+         */
+        private fun runName(e: DayEntry, sp: Speech): String? {
+            val slopes = e.slopes.distinctBy { it.id }
+            if (slopes.size <= 1) return (slopes.firstOrNull() ?: e.way)?.let { sp.shortName(it) }
+            val named = slopes.take(MAX_TITLE_SLOPES).joinToString(" → ") { sp.shortName(it) }
+            return if (slopes.size > MAX_TITLE_SLOPES) "$named …" else named
         }
 
         /** "2.1 km · 3 min · top 68 km/h", "8 min · waited 4 min", "25 min". */
