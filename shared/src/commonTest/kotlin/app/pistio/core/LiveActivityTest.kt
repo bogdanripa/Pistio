@@ -181,3 +181,13 @@ class LiveActivityTest {
         assertEquals("paused", LiveMode.PAUSED.key)
     }
 }
+
+class LiveAltitudeTextTest {
+    @kotlin.test.Test
+    fun noBogusZeroAltitude() {
+        kotlin.test.assertNull(app.pistio.core.activity.LiveStatus.altitude(0.0))
+        kotlin.test.assertNull(app.pistio.core.activity.LiveStatus.altitude(null))
+        kotlin.test.assertEquals("▲ 2,097 m", app.pistio.core.activity.LiveStatus.altitude(2097.2))
+        kotlin.test.assertEquals("▲ 850 m", app.pistio.core.activity.LiveStatus.altitude(850.0))
+    }
+}

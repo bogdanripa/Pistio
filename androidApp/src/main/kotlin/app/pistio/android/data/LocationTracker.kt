@@ -440,7 +440,7 @@ class RecordingService : LifecycleService() {
         // The same state as the drawer and the watch (LiveStatus).
         val activity = if (st.isPaused) app.pistio.core.activity.LiveStatus.paused(st.pause, sp)
             else app.pistio.core.activity.LiveStatus.label(st.mode, sp)
-        val altitude = st.lastPoint?.altitude?.let { "${it.roundToInt()} m" }
+        val altitude = (st.altitude ?: st.lastPoint?.altitude)?.takeIf { kotlin.math.abs(it) >= 0.5 }?.let { "${it.roundToInt()} m" }
         // Ski distance (runs only), the same value as the drawer's "Skied" and the watch.
         val distance = app.pistio.android.ui.Format.distance(stats.downhillDistance)
         val line = listOfNotNull(altitude, distance, sp.t("${stats.runs} runs", "${stats.runs} coborâri"),

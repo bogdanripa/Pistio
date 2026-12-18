@@ -86,7 +86,11 @@ object LiveStatus {
     }
 
     /** "▲ 1,842 m", or null without an altitude. */
-    fun altitude(metres: Double?): String? = metres?.let {
+    /**
+     * "▲ 2,100 m", or null when there's no real altitude: some fixes (mock locations, a few phones before the
+     * first good GPS lock) report exactly 0 m, and showing "▲ 0 m" on a mountain is just wrong.
+     */
+    fun altitude(metres: Double?): String? = metres?.takeIf { it.isFinite() && kotlin.math.abs(it) >= 0.5 }?.let {
         val m = it.roundToInt()
         val s = if (m >= 1000) "${m / 1000},${(m % 1000).toString().padStart(3, '0')}" else "$m"
         "▲ $s m"
