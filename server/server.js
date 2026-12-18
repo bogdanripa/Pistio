@@ -315,7 +315,7 @@ export function createApp({
     },
 
     /**
-     * iOS beta request from the website: { email, name?, website (honeypot, must stay empty), t (ms the
+     * Beta request from the website: { email, name?, platform: 'ios' | 'android' (default ios), website (honeypot, must stay empty), t (ms the
      * form was open) }. Stored, then Bogdan is told so he can add them to TestFlight. Bots get a quiet
      * "ok" so they learn nothing.
      */
@@ -327,15 +327,18 @@ export function createApp({
       const email = str(body.email, 254)?.toLowerCase();
       if (!validEmail(email)) throw new HttpError(400, 'bad_email');
       const name = str(body.name, 80);
+      const platform = body.platform === 'android' ? 'android' : 'ios';
       const dup = await q(
-        `SELECT 1 FROM testflight_requests WHERE lower(email) = $1 AND created_at > now() - interval '1 day' LIMIT 1`, [email]);
+        `SELECT 1 FROM testflight_requests
+          WHERE lower(email) = $1 AND platform = $2 AND created_at > now() - interval '1 day' LIMIT 1`, [email, platform]);
       const r = await q(
-        `INSERT INTO testflight_requests (email, name, ip_hash, user_agent) VALUES ($1, $2, $3, $4) RETURNING id, created_at`,
-        [email, name, sha256(`testflight:${ip}`), str(req.headers['user-agent'], 300)]);
+        `INSERT INTO testflight_requests (email, name, ip_hash, user_agent, platform) VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, created_at`,
+        [email, name, sha256(`testflight:${ip}`), str(req.headers['user-agent'], 300), platform]);
       if (!dup.rowCount) {
         const { id, created_at: createdAt } = r.rows[0];
         // After answering: the visitor shouldn't wait on SMTP.
-        setImmediate(() => notifyTestflight({ email, name, createdAt })
+        setImmediate(() => notifyTestflight({ email, name, platform, createdAt })
           .then((warn) => q('UPDATE testflight_requests SET notified_at = now(), notify_error = $2 WHERE id = $1', [id, warn]))
           .catch((e) => {
             console.error('testflight notify failed:', e.message);

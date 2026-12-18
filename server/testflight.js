@@ -1,5 +1,5 @@
-// iOS beta requests from the website: someone leaves the email of their Apple account, we keep it and
-// tell Bogdan so he can add them as a TestFlight tester.
+// Beta requests from the website: someone leaves the email of their Apple account (iPhone, TestFlight)
+// or Google account (Android, Google Play testing track), we keep it and tell Bogdan so he can add them.
 //
 // Where the notice goes is server-side configuration only (never in the site):
 //   TESTFLIGHT_NOTIFY_TO   address that receives the requests
@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS testflight_requests (
   notify_error text
 );
 CREATE INDEX IF NOT EXISTS testflight_requests_email ON testflight_requests (lower(email));
+ALTER TABLE testflight_requests ADD COLUMN IF NOT EXISTS platform text NOT NULL DEFAULT 'ios';
 `;
 
 const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
@@ -52,20 +53,23 @@ export function createNotifier(env = process.env, fetchImpl = fetch) {
   if (tg) channels.push('telegram');
 
   async function notify(r) {
+    const android = r.platform === 'android';
     const lines = [
-      'New Pistio iOS beta request',
+      `New Pistio ${android ? 'Android (Google Play test)' : 'iOS (TestFlight)'} beta request`,
       '',
-      `Apple ID email: ${r.email}`,
+      `${android ? 'Google account' : 'Apple ID'} email: ${r.email}`,
       ...(r.name ? [`Name: ${r.name}`] : []),
       `When: ${new Date(r.createdAt).toISOString()}`,
       '',
-      'Add them in App Store Connect > Pistio > TestFlight > the external testers group.',
+      android
+        ? 'Add them in Play Console > Pistio > Test and release > Testing > the testers list. They get the opt-in link on the website.'
+        : 'Add them in App Store Connect > Pistio > TestFlight > the external testers group.',
     ];
     const errors = [];
     let sent = 0;
     if (mailer && to) {
       try {
-        await mailer.sendMail({ from, to, replyTo: r.email, subject: `Pistio TestFlight request: ${r.email}`, text: lines.join('\n') });
+        await mailer.sendMail({ from, to, replyTo: r.email, subject: `Pistio ${android ? 'Google Play test' : 'TestFlight'} request: ${r.email}`, text: lines.join('\n') });
         sent++;
       } catch (e) { errors.push(`email: ${e.message}`); }
     }
