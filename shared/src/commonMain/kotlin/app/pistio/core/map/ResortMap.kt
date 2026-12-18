@@ -209,7 +209,12 @@ data class ResortMap(
     val attribution: String,
     /** Seeded local names: areas, and lifts/slopes by what people call them. */
     val places: List<Place> = emptyList(),
+    /** Heights OSM tags at or near nodes (stations, huts, peaks); the rest is worked out, see [elevation]. */
+    val heightMarks: List<HeightMark> = emptyList(),
 ) {
+    /** Every node's height, estimated from the map alone (tagged heights, lifts going up, slopes going down). */
+    val elevation: Elevation by lazy { Elevation.of(this) }
+
     val boundingBox: BoundingBox? get() = BoundingBox.enclosing(nodes)
 
     /**
