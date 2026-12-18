@@ -95,7 +95,17 @@ data class MapWay(
      * groomed cat tracks) are skied or skated.
      */
     val walkOnly: Boolean = false,
+    /**
+     * Pistes: the colour of the whole slope as signed and spoken: the length-weighted dominant difficulty of all
+     * ways with the same number and name (see [ResortMap.withSlopeColours]). OSM often tags a short piece of a
+     * slope differently (Campiglio's red 73 starts with a short "easy" way); [difficulty] stays per way, for
+     * routing. Null when not worked out (then [difficulty]).
+     */
+    val slopeDifficulty: PisteDifficulty? = null,
 ) {
+    /** The colour a slope is called by and shown in: [slopeDifficulty], else this way's own [difficulty]. */
+    val signedDifficulty: PisteDifficulty? get() = slopeDifficulty ?: difficulty
+
     val length: Double get() = Geo.pathLength(geometry)
     val isLift: Boolean get() = type == WayType.LIFT
     val isNamed: Boolean get() = name != null || ref != null
@@ -106,10 +116,10 @@ data class MapWay(
             val label = listOfNotNull(ref, name).joinToString(" ")
             return when (type) {
                 WayType.PISTE -> {
-                    val colour = difficulty?.colorName ?: "slope"
+                    val colour = signedDifficulty?.colorName ?: "slope"
                     when {
                         label.isEmpty() -> "Unnamed $colour slope"
-                        difficulty == null -> "Slope $label"
+                        signedDifficulty == null -> "Slope $label"
                         else -> "${colour.capitalizeFirst()} $label"
                     }
                 }
@@ -124,7 +134,7 @@ data class MapWay(
     /** "red slope", "chairlift", "connector". */
     val kindLabel: String
         get() = when (type) {
-            WayType.PISTE -> difficulty?.let { "${it.colorName} slope" } ?: "slope (difficulty unknown)"
+            WayType.PISTE -> signedDifficulty?.let { "${it.colorName} slope" } ?: "slope (difficulty unknown)"
             WayType.LIFT -> liftType?.displayName ?: "lift"
             WayType.CONNECTOR -> "connector"
         }
@@ -199,6 +209,27 @@ data class ResortMap(
 ) {
     val boundingBox: BoundingBox? get() = BoundingBox.enclosing(nodes)
 
+    /**
+     * This map with every piste's [MapWay.slopeDifficulty] set: ways with the same number and name are one slope,
+     * coloured by the difficulty that covers most of its length (ties go to the harder one). Unlabelled ways keep
+     * their own colour.
+     */
+    fun withSlopeColours(): ResortMap {
+        val groups = ways.values.filter { it.type == WayType.PISTE && it.isNamed }.groupBy { slopeGroup(it) }
+        val colour = HashMap<String, PisteDifficulty?>()
+        for ((key, parts) in groups) {
+            val byDifficulty = parts.filter { it.difficulty != null }.groupBy { it.difficulty!! }
+                .mapValues { (_, ws) -> ws.sumOf { it.length } }
+            colour[key] = byDifficulty.entries.maxWithOrNull(compareBy({ it.value }, { it.key.ordinal }))?.key
+        }
+        var changed = false
+        val updated = ways.mapValues { (_, w) ->
+            val signed = if (w.type == WayType.PISTE && w.isNamed) colour[slopeGroup(w)] else null
+            if (signed == w.slopeDifficulty) w else { changed = true; w.copy(slopeDifficulty = signed) }
+        }
+        return if (changed) copy(ways = updated) else this
+    }
+
     /** Slopes and lifts, sorted by name (connectors excluded). */
     val catalog: List<MapWay> by lazy {
         ways.values.filter { it.type != WayType.CONNECTOR }.sortedWith(compareBy(NaturalOrder) { it.displayName })
@@ -209,13 +240,16 @@ data class ResortMap(
         val terms = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
         if (terms.isEmpty()) return catalog
         return catalog.filter { way ->
-            val hay = listOf(way.displayName, way.name.orEmpty(), way.ref.orEmpty(), way.difficulty?.osmValue.orEmpty())
+            val hay = listOf(way.displayName, way.name.orEmpty(), way.ref.orEmpty(), way.signedDifficulty?.osmValue.orEmpty())
                 .joinToString(" ").lowercase()
-            terms.all { t -> hay.contains(t) || (PisteDifficulty.parse(t)?.let { it == way.difficulty } ?: false) }
+            terms.all { t -> hay.contains(t) || (PisteDifficulty.parse(t)?.let { it == way.signedDifficulty } ?: false) }
         }
     }
 
     /** Share of catalog entries that have a name or number. */
+    private fun slopeGroup(w: MapWay): String =
+        "${w.ref?.trim()?.lowercase().orEmpty()}|${w.name?.trim()?.lowercase().orEmpty()}"
+
     val namedCoverage: Double
         get() = if (catalog.isEmpty()) 0.0 else catalog.count { it.isNamed }.toDouble() / catalog.size
 

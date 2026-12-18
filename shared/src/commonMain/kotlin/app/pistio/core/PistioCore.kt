@@ -51,16 +51,17 @@ object PistioCore {
         val state: ActivityKind? = null,
     )
 
-    fun analyse(points: List<TrackPoint>): LiveAnalysis = analyseLive(points, null, null)
+    fun analyse(points: List<TrackPoint>): LiveAnalysis = analyseLive(points, null, null, points.lastOrNull()?.time ?: 0.0)
 
     /**
-     * [analyse] plus the live state: the last ~30 s decide (a climb is a lift at once), [map] adds lift lines,
-     * and [previous] carries the state over stretches with too few fixes (a fresh relaunch).
+     * [analyse] plus the live state at [now] (epoch s): the last ~30 s decide (a climb is a lift at once), [map]
+     * adds lift lines, [previous] carries the state over stretches with too few fixes (a fresh relaunch), and no
+     * fixes for a while (the phone reports one every few metres) means standing still.
      */
-    fun analyseLive(points: List<TrackPoint>, map: ResortMap?, previous: ActivityKind?): LiveAnalysis {
+    fun analyseLive(points: List<TrackPoint>, map: ResortMap?, previous: ActivityKind?, now: Double): LiveAnalysis {
         val segmenter = ActivitySegmenter()
         val segments = segmenter.segment(points)
-        val state = app.pistio.core.activity.LiveActivityDetector.classify(points, segments, map, previous)
+        val state = app.pistio.core.activity.LiveActivityDetector.classify(points, segments, map, previous, now)
         return LiveAnalysis(
             StatsCalculator.compute(points, segments, segmenter),
             state ?: ActivityKind.STOPPED,
@@ -69,6 +70,13 @@ object PistioCore {
             state,
         )
     }
+
+    /**
+     * Just the live state at [now], cheap: for the apps' clock tick while no fixes come in (standing still sends
+     * none), so "Skiing" or "On a lift" never sticks after the skier stops.
+     */
+    fun liveState(points: List<TrackPoint>, map: ResortMap?, previous: ActivityKind?, now: Double): ActivityKind? =
+        app.pistio.core.activity.LiveActivityDetector.classify(points, emptyList(), map, previous, now)
 
     fun recordedDay(points: List<TrackPoint>): SkiDay =
         SkiDay.create(name = null, source = TrackSource.RECORDED, originalFileName = null, points = points)

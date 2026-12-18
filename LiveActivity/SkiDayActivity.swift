@@ -28,7 +28,7 @@ struct SkiDayAttributes: ActivityAttributes {
         var verticalM: Int
         var runs: Int
         var topSpeedKmh: Int
-        /// "skiing", "lift" or "stopped".
+        /// "starting", "skiing", "lift", "stopped" or "paused" (LiveMode.key in Shared).
         var activity: String
         /// Localised activity label ("Skiing", "Pe instalație").
         var activityLabel: String

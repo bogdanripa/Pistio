@@ -185,13 +185,13 @@ object Itinerary {
         // The run's own pieces give its colours, in order ("blue/red"); unnamed bits only when that's all there is.
         val own = pistes.filter { runKey(ways[it.wayId]) == d.key }.ifEmpty { pistes }
         val colours = mutableListOf<PisteDifficulty>()
-        own.mapNotNull { ways[it.wayId]?.difficulty }.forEach { if (colours.lastOrNull() != it) colours += it }
+        own.mapNotNull { ways[it.wayId]?.signedDifficulty }.forEach { if (colours.lastOrNull() != it) colours += it }
         val colourText = colours.map { it.colorName }.distinct().joinToString("/")
         val main = own.maxBy { it.distance }
         val way = ways[main.wayId]
         val name = if (d.key != null && way != null) label(way.ref, way.name) else ""
         val title = listOf("Ski", colourText, name).filter { it.isNotBlank() }.joinToString(" ")
-        val hardest = own.mapNotNull { ways[it.wayId]?.difficulty }.maxByOrNull { it.ordinal }
+        val hardest = own.mapNotNull { ways[it.wayId]?.signedDifficulty }.maxByOrNull { it.ordinal }
         return ItineraryLeg(LegKind.SKI, title, listOfNotNull(name.ifBlank { null }), distance, duration, start, end, hardest, null, steps)
     }
 
@@ -205,7 +205,7 @@ object Itinerary {
                 val b = s.endIndex.coerceIn(a, g.lastIndex.coerceAtLeast(0))
                 if (b <= a) continue
                 val kind = kindOf(s)
-                val diff = if (kind == LegKind.SKI) ways[s.wayId]?.difficulty else null
+                val diff = if (kind == LegKind.SKI) ways[s.wayId]?.signedDifficulty else null
                 val last = out.lastOrNull()
                 if (last != null && last.kind == kind && last.difficulty == diff && last.leg == li) {
                     out[out.lastIndex] = last.copy(points = last.points + g.subList(a + 1, b + 1))

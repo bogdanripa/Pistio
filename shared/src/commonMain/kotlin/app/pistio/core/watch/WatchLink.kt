@@ -27,6 +27,8 @@ data class WatchState(
     val paused: Boolean = false,
     /** "SKIING", "LIFT", "STOPPED". */
     val activity: String? = null,
+    /** The phone's live status word, as on its Lock Screen ("Skiing", "On a lift", "Stopped", "Paused"); see LiveStatus. */
+    val status: String? = null,
     val runs: Int = 0,
     val verticalMetres: Double = 0.0,
     val topSpeed: Double = 0.0,

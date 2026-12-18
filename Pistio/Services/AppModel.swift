@@ -115,6 +115,10 @@ final class AppModel {
         _nearby = NearbyAnnouncer { [weak self] text in self?.navigator.announce(text, important: true) }
         recorder.onStop = { [weak self] in self?.liveActivity.end() }
         recorder.onLocation = { [weak self] point in self?.handle(point) }
+        recorder.onStateChange = { [weak self] in
+            self?.watch.push()
+            self?.liveActivity.refresh()
+        }
         recorder.onFinishDay = { [weak self] day in
             self?.presence.clearNotifications()
             let map = self?.map

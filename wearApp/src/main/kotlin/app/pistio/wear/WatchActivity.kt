@@ -175,7 +175,7 @@ private fun Idle(s: WatchState, onAction: (String) -> Unit) {
     Text(s.resort ?: "Pistio", fontWeight = FontWeight.Bold, color = BrandTeal)
     if (s.recording) {
         Text(
-            if (s.paused) "Paused" else when (s.activity) { "LIFT" -> "On the lift"; "SKIING" -> "Skiing"; else -> "Recording" },
+            s.status ?: if (s.paused) "Paused" else when (s.activity) { "LIFT" -> "On the lift"; "SKIING" -> "Skiing"; else -> "Recording" },
             style = MaterialTheme.typography.caption1,
         )
         Text("${s.runs} runs · ${s.verticalMetres.roundToInt()} m", style = MaterialTheme.typography.body2)

@@ -54,6 +54,7 @@ final class WatchBridge: NSObject {
         s.recording = rec.isRecording
         s.paused = rec.isPaused
         s.activity = rec.currentActivity.name
+        s.status = LiveStatus.shared.label(mode: rec.liveMode, sp: model.speech)
         s.runs = Int(rec.liveStats.runs)
         s.verticalMetres = rec.liveStats.verticalDescent
         s.topSpeed = rec.liveStats.topSpeed

@@ -50,7 +50,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS logs_device_event ON logs (device_id, event_id
 export const LIVE_WINDOW_S = 30 * 60;
 /** A sample's weight halves about every 10 minutes. */
 const DECAY_S = 600;
-export const MAX_WAIT_S = 90 * 60;
+export const MAX_WAIT_S = 60 * 60;
+/** A wait counts only when the ride after it was measured too (s): no ride, no proof the skier boarded. */
+export const MIN_RIDE_S = 20;
+export const MAX_RIDE_S = 3600;
 export const QUEUE_RETENTION_DAYS = 120;
 /** Usual waits and ride times look this far back, older samples counting less (half weight per ~30 days). */
 export const HISTORY_DAYS = 120;
@@ -72,12 +75,14 @@ export function cleanSamples(body, now) {
     if (!liftId || wait === null || at === null) return [];
     if (wait < 0 || wait > MAX_WAIT_S) return [];
     if (at > now + 300 || at < now - 12 * 3600) return [];
-    let ride = n(x?.ride);
-    if (ride !== null && (ride < 20 || ride > 3600)) ride = null;
+    // The phones send a wait only once the ride up that lift has been recognised, with its duration so far.
+    // Without a plausible ride it isn't a queue (a hut next to the station, a stale or hand-made sample).
+    const ride = n(x?.ride);
+    if (ride === null || ride < MIN_RIDE_S || ride > MAX_RIDE_S) return [];
     let slot = n(x?.slot);
     if (slot !== null && (slot < 0 || slot > 47)) slot = null;
     const dayType = DAY_TYPES.includes(x?.dayType) ? x.dayType : null;
-    return [{ liftId, wait: Math.round(wait), measuredAt: at, ride: ride === null ? null : Math.round(ride),
+    return [{ liftId, wait: Math.round(wait), measuredAt: at, ride: Math.round(ride),
       slot: slot === null ? null : Math.floor(slot), dayType }];
   });
   return { area, samples };
