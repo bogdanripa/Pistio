@@ -46,6 +46,26 @@ enum Perf {
         lock.lock(); counters["\(name)", default: 0] += 1; lock.unlock()
     }
 
+    nonisolated(unsafe) private static var marked: Set<String> = []
+
+    /// Logs [name] the first time only (e.g. the first time the slopes are on the map), with the time since launch.
+    static func once(_ name: StaticString) {
+        guard enabled else { return }
+        lock.lock(); let first = marked.insert("\(name)").inserted; lock.unlock()
+        guard first else { return }
+        let sinceLaunch = Date().timeIntervalSince(launch) * 1000
+        log.info("mark \(name, privacy: .public) at \(sinceLaunch, format: .fixed(precision: 0), privacy: .public) ms after launch")
+    }
+
+    /// When the process started.
+    static let launch: Date = {
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.size
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        sysctl(&mib, 4, &info, &size, nil, 0)
+        let t = info.kp_proc.p_starttime
+        return Date(timeIntervalSince1970: Double(t.tv_sec) + Double(t.tv_usec) / 1e6)
+    }()
+
     // MARK: Frame watch
 
     @MainActor private static var link: CADisplayLink?

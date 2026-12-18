@@ -25,9 +25,9 @@ object SpeedBands {
     /** Below this (m/s) you're standing, not skiing: left out of the scale. */
     const val MOVING = 1.5
     /** Smoothing window either side of a fix (s). */
-    private const val WINDOW = 4.0
+    const val WINDOW = 8.0
     /** Shorter runs of one band (in segments) take the band before them. */
-    private const val MIN_RUN = 3
+    private const val MIN_RUN = 8
 
     /** [slow] and [fast] in m/s: at or below [slow] is band 0, at or above [fast] the last band. */
     data class Scale(val slow: Double, val fast: Double) {
@@ -157,7 +157,7 @@ class LiveSpeedTrack {
         if (points.size > bands.size) bands = bands.copyOf(max(points.size, bands.size * 2))
         // Re-band the fixes whose smoothing window saw new points (the last ~WINDOW seconds) and the new ones.
         var from = count
-        while (from > 0 && points.size > 0 && points[points.lastIndex].time - points[from - 1].time <= 10.0) from--
+        while (from > 0 && points.size > 0 && points[points.lastIndex].time - points[from - 1].time <= 2 * SpeedBands.WINDOW) from--
         for (i in from until points.size) bands[i] = sc.band(SpeedBands.speedAt(points, cum, i))
         count = points.size
 

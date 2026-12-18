@@ -9,8 +9,10 @@ struct PerfScript: ViewModifier {
     @Binding var camera: MapCameraPosition
 
     func body(content: Content) -> some View {
-        content.task(id: model.map?.id) {
+        // `-perfWaitRecording 1`: the tour starts once a recording is on (e.g. a `-demoDay YES` morning).
+        content.task(id: "\(model.map?.id ?? "")|\(model.recorder.isRecording)") {
             guard Perf.enabled, UserDefaults.standard.bool(forKey: "perfScript"), let box = model.map?.boundingBox else { return }
+            if UserDefaults.standard.bool(forKey: "perfWaitRecording") && !model.recorder.isRecording { return }
             try? await Task.sleep(for: .seconds(6))
             Perf.log.info("perf script: start")
             let c = box.center

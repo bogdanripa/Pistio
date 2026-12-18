@@ -237,6 +237,7 @@ struct ResortOverlay: MapContent {
 
     var body: some MapContent {
         let _ = Perf.count("resortOverlay.body")
+        let _ = Perf.once("first.overlay")
         let k = faded ? 0.6 : 1.0, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
         let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
