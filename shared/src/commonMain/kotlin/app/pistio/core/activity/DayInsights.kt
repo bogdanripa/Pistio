@@ -243,6 +243,7 @@ class DayInsights private constructor(
                     pause = rest, box = boxOf(points, s.startIndex, s.endIndex))
             }
             entries.sortBy { it.start }
+            tidyBreaks(entries, points)
 
             // Track pieces, coloured by slope.
             val step = max(1, points.size / 3000)
@@ -260,7 +261,30 @@ class DayInsights private constructor(
             val scale = SpeedBands.scale(SpeedBands.speeds(points, descents.map { it.startIndex..it.endIndex }))
             val bands = SpeedBands.bands(points, scale)
             val speedLines = descents.flatMap { SpeedBands.lines(points, bands, it.startIndex, it.endIndex, step, it.entry) }
-            return DayInsights(points, segments, stats, entries, pieces, alt, hasAlt, speedLines, scale)
+            // The header counts what the list shows: a cabin ride in pieces is one ride there too.
+            val shown = if (onMap) stats.copy(liftRides = entries.count { it.isLift }) else stats
+            return DayInsights(points, segments, shown, entries, pieces, alt, hasAlt, speedLines, scale)
+        }
+
+        /**
+         * Breaks as the skier remembers them: back-to-back ones (with only a shuffle that isn't a row between, the
+         * walk out of a station, over to a hut) are one break, from the first one's start to the last one's end.
+         * A day doesn't start or end with one: standing about before the first lift or after the last run (the
+         * recording started at home, stopped on the bus) is no break of the day. [entries] is in time order.
+         */
+        internal fun tidyBreaks(entries: MutableList<DayEntry>, points: List<TrackPoint>) {
+            var k = 1
+            while (k < entries.size) {
+                val a = entries[k - 1]
+                val b = entries[k]
+                if (a.isBreak && b.isBreak) {
+                    entries[k - 1] = a.copy(endIndex = b.endIndex, end = b.end, pause = b.end - a.start,
+                        box = boxOf(points, a.startIndex, b.endIndex))
+                    entries.removeAt(k)
+                } else k++
+            }
+            while (entries.firstOrNull()?.isBreak == true) entries.removeAt(0)
+            while (entries.lastOrNull()?.isBreak == true) entries.removeAt(entries.lastIndex)
         }
 
         /**
@@ -298,7 +322,7 @@ class DayInsights private constructor(
         fun title(e: DayEntry, sp: Speech): String = when (e.kind) {
             DayEntryKind.RUN -> runName(e, sp)
                 ?: if (e.number > 0) sp.t("Run ${e.number}", "Coborârea ${e.number}") else sp.t("Skiing", "Schi")
-            DayEntryKind.LIFT -> e.way?.let { sp.shortName(it) } ?: sp.t("Lift", "Teleschi")
+            DayEntryKind.LIFT -> e.way?.let { sp.shortName(it) } ?: sp.t("Lift", "Instalație")
             DayEntryKind.BREAK -> sp.t("Break", "Pauză")
         }
 
@@ -307,7 +331,9 @@ class DayInsights private constructor(
          * [MAX_TITLE_SLOPES] the rest is "…". One slope: just its name. Null when no slope was matched.
          */
         private fun runName(e: DayEntry, sp: Speech): String? {
-            val slopes = e.slopes.distinctBy { slopeKey(it) }
+            // A bare "Blue slope" (a piece with no number or name) says nothing next to named slopes.
+            val all = e.slopes.distinctBy { slopeKey(it) }
+            val slopes = all.filter { it.isNamed }.ifEmpty { all }
             if (slopes.size <= 1) return (slopes.firstOrNull() ?: e.way)?.let { sp.shortName(it) }
             val named = slopes.take(MAX_TITLE_SLOPES).joinToString(" → ") { sp.shortName(it) }
             return if (slopes.size > MAX_TITLE_SLOPES) "$named …" else named

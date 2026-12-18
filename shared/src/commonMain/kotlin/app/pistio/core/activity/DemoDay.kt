@@ -2,6 +2,7 @@ package app.pistio.core.activity
 
 import app.pistio.core.Coordinate
 import app.pistio.core.TrackPoint
+import app.pistio.core.map.MapWay
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
 import app.pistio.core.routing.Router
@@ -67,5 +68,44 @@ object DemoDay {
         }
         val shift = end - t
         return out.map { it.copy(time = it.time + shift) }
+    }
+
+    /**
+     * A made-up day for the Logbook, for simulator screenshots of the day view (debug builds only; a demo morning
+     * is never saved as a real day): 4 minutes in the queue at the bottom of [lift] with the phone standing still,
+     * the ride up with a good fix only every [cabinFix] seconds (as a phone in a gondola records it), then the demo
+     * morning from its top, ending [end].
+     */
+    fun loggedDay(map: ResortMap, lift: MapWay, end: Double, cabinFix: Double = 75.0): List<TrackPoint> {
+        val g = lift.geometry
+        if (g.size < 2) return emptyList()
+        val after = track(map, g.last(), end)
+        if (after.isEmpty()) return emptyList()
+        val legs = g.zipWithNext()
+        val length = legs.sumOf { (a, b) -> a.distanceTo(b) }
+        val climb = 0.35 * length
+        val speed = 4.5
+        val t0 = after.first().time - length / speed - 2
+        val ride = mutableListOf<TrackPoint>()
+        var s = 0.0
+        while (s <= length) {
+            var rest = s
+            var c = g.last()
+            for ((a, b) in legs) {
+                val d = a.distanceTo(b)
+                if (rest <= d && d > 0) {
+                    c = Coordinate(a.latitude + (b.latitude - a.latitude) * rest / d, a.longitude + (b.longitude - a.longitude) * rest / d)
+                    break
+                }
+                rest -= d
+            }
+            ride += TrackPoint(t0 + s / speed, c, 1500.0 + climb * s / length, 5.0, speed)
+            s += speed * 2
+        }
+        val every = maxOf(1, (cabinFix / 2).toInt())
+        val sparse = ride.filterIndexed { i, _ -> i % every == 0 } + ride.last()
+        val queue = listOf(TrackPoint(t0 - 240, g.first(), 1500.0, 5.0, 0.0), TrackPoint(t0 - 225, g.first(), 1500.5, 5.0, 0.0))
+        // The morning's made-up altitudes start at 1500 m: from the top of this ride instead.
+        return queue + sparse.distinctBy { it.time } + after.map { p -> p.copy(altitude = p.altitude?.plus(climb)) }
     }
 }
