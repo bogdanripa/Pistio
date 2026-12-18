@@ -63,6 +63,8 @@ data class RecordingState(
     val track: List<TrackPoint> = emptyList(),
     val segments: List<app.pistio.core.activity.ActivitySegment> = emptyList(),
     val runs: List<app.pistio.core.activity.RunSummary> = emptyList(),
+    /** Today's runs and lift rides, oldest first: the drawer's "Today" list (see DayTimeline). */
+    val timeline: List<app.pistio.core.activity.TimelineItem> = emptyList(),
     /** Started from a made-up demo morning: nothing from it is shared. */
     val demo: Boolean = false,
     /** Barometric altitude anchored by GPS (see AltitudeFusion), or GPS alone on phones without a barometer. */
@@ -244,7 +246,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             analysing = false
             val r = a.getOrNull() ?: return@launch
             if (!_state.value.isRecording) return@launch
-            _state.update { it.copy(liveStats = r.stats, track = snapshot, segments = r.segments, runs = r.runs) }
+            _state.update { it.copy(liveStats = r.stats, track = snapshot, segments = r.segments, runs = r.runs, timeline = r.timeline) }
             // Judged at the clock: a restored checkpoint with no fresh fixes stays "Starting…", a long silence is a stop.
             setState(if (_state.value.isPaused) ActivityKind.STOPPED else r.state)
         }
@@ -285,9 +287,10 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     fun loadDemo(demo: List<TrackPoint>) {
         if (!_state.value.isRecording || demo.size <= 10) return
         points.clear(); points += demo
-        val a = app.pistio.core.PistioCore.analyse(demo)
+        // With the map: the demo's lifts named and drawn by kind in the drawer's list.
+        val a = app.pistio.core.PistioCore.analyseLive(demo, currentMap(), null, demo.last().time)
         _state.update { it.copy(demo = true, pointCount = demo.size, startedAt = demo.first().time, liveStats = a.stats, activity = a.activity,
-            state = a.state, track = demo, segments = a.segments, runs = a.runs) }
+            state = a.state, track = demo, segments = a.segments, runs = a.runs, timeline = a.timeline) }
     }
 
     fun stopRecording() {
@@ -301,7 +304,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         points.clear()
         checkpoint.delete()
         _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null,
-            track = emptyList(), segments = emptyList(), runs = emptyList(), demo = false, state = null, activity = ActivityKind.STOPPED, pause = null) }
+            track = emptyList(), segments = emptyList(), runs = emptyList(), timeline = emptyList(), demo = false, state = null, activity = ActivityKind.STOPPED, pause = null) }
         updateService()
         // A made-up demo morning is never saved to the Logbook (it would pass for a real day).
         if (recorded.size >= 20 && !wasDemo) {

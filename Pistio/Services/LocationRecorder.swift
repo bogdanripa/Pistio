@@ -31,6 +31,8 @@ final class LocationRecorder: NSObject {
     /// Today's skiing / lift stretches (track on the map) and runs (the drawer's list), refreshed with the stats.
     private(set) var liveSegments: [ActivitySegment] = []
     private(set) var liveRuns: [RunSummary] = []
+    /// Today's runs and lift rides, oldest first (the drawer's "Today" list, see DayTimeline).
+    private(set) var liveTimeline: [TimelineItem] = []
     /// This recording started from a made-up demo morning: never shared, never saved.
     private(set) var isDemo = false
     /// Barometric altitude, which iOS anchors with GPS (iPhone 12 and later); nil elsewhere, where GPS altitude stands.
@@ -125,6 +127,7 @@ final class LocationRecorder: NSObject {
         liveStats = .empty
         liveSegments = []
         liveRuns = []
+        liveTimeline = []
         setState(nil)
         isDemo = false
         isRecording = true
@@ -144,11 +147,13 @@ final class LocationRecorder: NSObject {
         guard isRecording, demo.count > 10 else { return }
         isDemo = true
         points = demo
-        let analysis = PistioCore.shared.analyse(points: points)
+        // With the map: the demo's lifts named and drawn by kind in the drawer's list.
+        let analysis = PistioCore.shared.analyseLive(points: points, map: currentMap(), previous: nil, now: points.last?.time ?? 0)
         liveStats = analysis.stats
         setState(analysis.state)
         liveSegments = analysis.segments
         liveRuns = analysis.runs
+        liveTimeline = analysis.timeline
     }
 
     func stopRecording() {
@@ -273,6 +278,7 @@ final class LocationRecorder: NSObject {
                 self.liveStats = analysis.stats
                 self.liveSegments = analysis.segments
                 self.liveRuns = analysis.runs
+                self.liveTimeline = analysis.timeline
                 // Judged at the clock: a restored checkpoint with no fresh fixes stays "Starting…", a long silence is a stop.
                 self.setState(self.isPaused ? .stopped : analysis.state)
             }

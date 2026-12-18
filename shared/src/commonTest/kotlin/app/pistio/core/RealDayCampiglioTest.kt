@@ -11,6 +11,10 @@ import app.pistio.core.activity.DayEntryKind
 import app.pistio.core.activity.DayInsights
 import app.pistio.core.activity.SkiDay
 import app.pistio.core.activity.TrackSource
+import app.pistio.core.activity.DayTimeline
+import app.pistio.core.activity.TimelineKind
+import app.pistio.core.community.LiveReportStyle
+import app.pistio.core.map.LiftKind
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.OsmImporter
@@ -22,6 +26,7 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -203,6 +208,63 @@ class RealDayCampiglioTest {
             val longStops = day.segments.filter { it.kind == ActivityKind.STOPPED && it.duration > 20 * 60 }
             assertEquals(2, longStops.size, tag)
         }
+    }
+
+    /**
+     * The live drawer's "Today" list: runs and lift rides interleaved in the order skied, each lift with its kind
+     * (gondola, chair), its climb, and the queue measured before it.
+     */
+    @Test
+    fun todaysListInterleavesRunsAndLifts() {
+        for (walk in listOf(60, 120, 180)) for (queue in listOf(0, 45, 90)) {
+            val tag = "walk $walk s, queue $queue s"
+            val points = day(walk, queue)
+            val live = PistioCore.analyseLive(points, map, null, points.last().time)
+            val items = live.timeline
+            val r = TimelineKind.RUN
+            val l = TimelineKind.LIFT
+            assertEquals(listOf(l, r, l, r, l, l, r), items.map { it.kind },
+                "$tag: " + items.joinToString { if (it.isRun) "run ${it.run!!.number}" else DayTimeline.title(it.lift!!, sp) })
+            // Ordered, and the runs are the stats' runs, untouched.
+            assertEquals(items.sortedBy { it.start }, items, tag)
+            assertEquals(live.runs, items.mapNotNull { it.run }, tag)
+            assertEquals(live.stats.liftRides, items.count { it.isLift }, tag)
+            assertEquals(items.size, items.map { it.id }.toSet().size, "$tag: ids are unique")
+
+            val lifts = items.mapNotNull { it.lift }
+            assertEquals(listOf("Spinale", "Boch", "Spinale", "Spinale II"), lifts.map { it.way?.name }, tag)
+            assertEquals(listOf(LiftKind.GONDOLA, LiftKind.CHAIR, LiftKind.GONDOLA, LiftKind.CHAIR), lifts.map { it.kind }, tag)
+            assertEquals("Gondola 37 Spinale", DayTimeline.title(lifts[0], sp), tag)
+            // Climbs as built: 600, 300, 600 and 160 m (smoothing shaves a little off each end).
+            for ((ride, climb) in lifts.zip(listOf(600.0, 300.0, 600.0, 160.0))) {
+                assertTrue(ride.vertical in climb * 0.85..climb * 1.02, "$tag: ${ride.way?.name} climbed ${ride.vertical}")
+                assertTrue(ride.duration > 60, "$tag: ${ride.way?.name} ride ${ride.duration}")
+            }
+            // A run starts after the lift before it ends.
+            for ((a, b) in items.zipWithNext()) {
+                val aEnd = a.run?.end ?: a.lift!!.end
+                assertTrue(b.start >= aEnd - 31, "$tag: ${a.id} ends ${aEnd - t0}, ${b.id} starts ${b.start - t0}")
+            }
+            // The queue at the chair, as measured: at least the time he stood there; a slow walk over (under the
+            // detector's shuffle speed, within its radius) may count too.
+            val chair = lifts[3]
+            if (queue >= 45) {
+                val w = assertNotNull(chair.wait, "$tag: chair queue not measured")
+                assertTrue(w in queue - 20.0..queue + walk + 40.0, "$tag: chair queue $w")
+                val words = LiveReportStyle.wait(w, sp)
+                assertEquals(if (w < 60) words else "queue $words", DayTimeline.waitLabel(chair, sp), tag)
+            }
+            // The Boch queue: a minute at its bottom station.
+            val boch = assertNotNull(lifts[1].wait, "$tag: Boch queue not measured")
+            assertTrue(boch in 30.0..100.0, "$tag: Boch queue $boch")
+        }
+        // Without a map: the same order, lifts unnamed.
+        val points = day()
+        val bare = PistioCore.analyseLive(points, null, null, points.last().time).timeline
+        assertEquals(listOf(TimelineKind.LIFT, TimelineKind.RUN, TimelineKind.LIFT, TimelineKind.RUN, TimelineKind.LIFT, TimelineKind.LIFT, TimelineKind.RUN),
+            bare.map { it.kind })
+        assertTrue(bare.mapNotNull { it.lift }.all { it.way == null && it.kind == LiftKind.GENERIC && it.wait == null })
+        assertEquals("Lift", DayTimeline.title(bare.first().lift!!, sp))
     }
 
     /**

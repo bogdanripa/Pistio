@@ -125,11 +125,15 @@ class LiftQueueDetector(private val map: ResortMap, private val config: Config =
     val mapId: String get() = map.id
     private val huts = map.pointsOfInterest.filter { it.servesDrinks }.map { it.coordinate }
 
-    fun detect(points: List<TrackPoint>, segments: List<ActivitySegment> = ActivitySegmenter().segment(points)): List<LiftQueue> {
+    fun detect(points: List<TrackPoint>, segments: List<ActivitySegment> = ActivitySegmenter().segment(points)): List<LiftQueue> =
+        if (points.size < 2) emptyList() else detectOnLegs(points, onMap.legs(points, segments))
+
+    /** [detect] on legs already placed on this map ([DayOnMap.legs]), so a caller that has them doesn't match the day twice. */
+    fun detectOnLegs(points: List<TrackPoint>, legs: List<DayLeg>): List<LiftQueue> {
         if (points.size < 2) return emptyList()
         val out = mutableListOf<LiftQueue>()
         var previousRideEnd = Double.NEGATIVE_INFINITY
-        for (leg in onMap.legs(points, segments)) {
+        for (leg in legs) {
             if (leg.kind != ActivityKind.LIFT) continue
             val lift = leg.way
             val afterRide = previousRideEnd // a queue can't start before the last ride ended
