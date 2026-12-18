@@ -63,6 +63,12 @@ class RouteTracker(val route: Route, private val otherLifts: List<MapWay> = empt
         const val AT_LIFT_METRES = 40.0
         /** Ridden this far (m) into a lift: boarded, the wait is over. */
         const val BOARDED_METRES = 30.0
+        /**
+         * Within this (m) of the bottom station of the route's next lift (or, before joining, of the route's start)
+         * counts as on the route: the queue, the ski rack, the boarding gates. Lift lines are drawn from the station
+         * node, often a hundred metres from where people stand; without this, waiting for the chair replans forever.
+         */
+        const val NEAR_LIFT_METRES = 150.0
         /** Projections within this (m) of the best are equal: take the earliest, so loops and switchbacks don't skip ahead. */
         private const val TIE = 15.0
 
@@ -131,9 +137,11 @@ class RouteTracker(val route: Route, private val otherLifts: List<MapWay> = empt
         if (riding != null) {
             offCount = 0; offSince = null
         } else if (!poor) {
+            val waiting = nearBoarding(p)
             val wrong = if (d > WRONG_LIFT_OFF_METRES) otherLifts.firstOrNull { app.pistio.core.Geo.distanceToPath(p, it.geometry) <= WRONG_LIFT_METRES } else null
-            val wrongLift = wrong != null
-            if (d > OFF_ROUTE_METRES || wrongLift) {
+            // Standing among the stations, next to another lift's bottom, isn't riding it; riding it soon leaves the area.
+            val wrongLift = wrong != null && !(waiting && wrong.geometry.first().distanceTo(p) <= NEAR_LIFT_METRES)
+            if ((d > OFF_ROUTE_METRES && !waiting) || wrongLift) {
                 offCount++
                 if (offSince == null) offSince = fix.time
                 val (fixes, seconds) = when {
@@ -154,6 +162,30 @@ class RouteTracker(val route: Route, private val otherLifts: List<MapWay> = empt
         }
         last = snapshot(reroute, reason, d, fix.time, liftId)
         return last
+    }
+
+    /** After a reroute that gave the same way back: start counting a detour afresh. */
+    fun resetOffRoute() {
+        offCount = 0; offSince = null
+    }
+
+    /**
+     * Near where the skier is meant to be next: the bottom station of the next lift on the route not yet boarded,
+     * or (before joining) the route's start. See [NEAR_LIFT_METRES].
+     */
+    private fun nearBoarding(p: Coordinate): Boolean {
+        if (!joined && g.isNotEmpty() && p.distanceTo(g.first()) <= NEAR_LIFT_METRES) return true
+        val steps = route.steps
+        var k = currentStep()
+        while (k < steps.size) {
+            val s = steps[k]
+            if (s.type == WayType.LIFT && !s.riding) {
+                val boarded = along - cum.getOrElse(s.startIndex) { 0.0 } >= BOARDED_METRES
+                if (!boarded) return g.getOrNull(s.startIndex)?.let { p.distanceTo(it) <= NEAR_LIFT_METRES } == true
+            }
+            k++
+        }
+        return false
     }
 
     private fun snapshot(reroute: Boolean, reason: String?, offBy: Double, now: Double?, liftId: String? = null): RouteTrack {

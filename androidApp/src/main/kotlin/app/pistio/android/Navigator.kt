@@ -128,6 +128,7 @@ class Navigator(
                 "distance" to route.distance, "steps" to route.steps.map { it.wayId }, "waits" to route.steps.filter { it.wait > 0 }.map { "${it.wayId}:${it.wait.toInt()}${if (it.liveWait) "L" else ""}" },
                 "liftsClosed" to route.liftsClosed, "riding" to riding?.id, "avoided" to route.avoidedSlopes, "profile" to profileTag(), "ms" to (System.nanoTime() - t0) / 1_000_000))
             pending = null
+            rerouteGate.reset()
             if (overview) {
                 stop()
                 _active.value = ActiveRoute(route, name, remainingSeconds = route.duration, awaitingStart = true)
@@ -234,6 +235,7 @@ class Navigator(
         if (_active.value != null && progress != null) Diag.log("guidance", "stopped", mapOf("to" to _active.value?.title,
             "remaining" to _active.value?.remainingSeconds, "elapsed" to guidedSince?.let { app.pistio.core.Time.now() - it.first }))
         guidedSince = null
+        rerouteGate.reset()
         pending = null
         progress = null
         guide = null
@@ -298,7 +300,7 @@ class Navigator(
                 tracker.setNavigating(false)
                 headset?.active = false
             }
-            t.needsReroute -> reroute(point, current, t)
+            t.needsReroute && reroute(point, current, t) -> Unit // replanned, or no way from here
             else -> {
                 // The line and the list follow the skier, redrawn every few metres rather than every fix.
                 val moved = t.along - lastShownAlong >= 15 || t.stepIndex != lastShownStep
@@ -324,36 +326,42 @@ class Navigator(
 
     private var lastShownAlong = -1.0
     private var lastShownStep = -1
-    /** When the last reroute happened and when "New route" was last said (s). */
+    /** When the last reroute happened (s). */
     private var lastReroute = 0.0
-    private var lastRerouteSpoken = 0.0
+    /** Holds back replans that give the same way, and "New route" said twice (shared with iOS). */
+    private val rerouteGate = app.pistio.core.routing.RerouteGate()
 
     /**
      * Off the route for long enough, or boarding a lift that isn't on it: plan again from here (from that lift's top
-     * when boarding one). "Rerouting…" shows briefly; "New route." is said at most once a minute and only when the
-     * way really changed, so GPS trouble never turns into chatter.
+     * when boarding one). "Rerouting…" shows briefly; "New route." is said once per route and at most once a minute
+     * ([app.pistio.core.routing.RerouteGate]). A replan that gives the same way back changes nothing and holds further
+     * replans for 2 min. Returns false when nothing changed (held back, or the same way): carry on as on the route.
      */
-    private fun reroute(point: TrackPoint, current: ActiveRoute, t: app.pistio.core.routing.RouteTrack) {
-        val (map, router) = mapState.value ?: return
+    private fun reroute(point: TrackPoint, current: ActiveRoute, t: app.pistio.core.routing.RouteTrack): Boolean {
+        val (map, router) = mapState.value ?: return false
+        val now = app.pistio.core.Time.now()
+        if (!rerouteGate.mayRequest(now, point.coordinate, boarding = t.liftId != null)) return false
         val boarding = t.liftId?.let { map.ways[it] }
         val r = router.route(point.coordinate, boarding, current.route.destinationNode, profile(), conditions())
-        Diag.log("routing", "off_route", mapOf("at" to point.coordinate, "reason" to t.reason, "lift" to t.liftId, "off" to t.offBy,
-            "rerouted" to (r != null), "eta" to r?.duration))
         if (r == null) {
+            Diag.log("routing", "off_route", mapOf("at" to point.coordinate, "reason" to t.reason, "lift" to t.liftId, "off" to t.offBy, "rerouted" to false))
             _active.value = current.copy(state = RouteProgress.State.OFF_ROUTE)
-            return
+            return true
         }
-        val now = app.pistio.core.Time.now()
-        val changed = r.steps.map { it.wayId } != t.remaining.steps.map { it.wayId }
+        if (!rerouteGate.accept(now, point.coordinate, t.remaining, r)) {
+            Diag.log("routing", "off_route", mapOf("at" to point.coordinate, "reason" to t.reason, "off" to t.offBy, "rerouted" to false, "same" to true))
+            progress?.resetOffRoute()
+            return false
+        }
+        Diag.log("routing", "off_route", mapOf("at" to point.coordinate, "reason" to t.reason, "lift" to t.liftId, "off" to t.offBy,
+            "rerouted" to true, "eta" to r.duration))
         lastReroute = now
-        if (changed && now - lastRerouteSpoken >= 60) {
-            lastRerouteSpoken = now
-            guidance(VoiceGuide.rerouteIn(speech()))
-        }
+        if (rerouteGate.shouldSpeak(now, r)) guidance(VoiceGuide.rerouteIn(speech()))
         follow(r, current.title, announce = false)
         _active.value = _active.value?.copy(rerouting = true)
         main.postDelayed({ _active.value?.let { a -> if (a.rerouting && app.pistio.core.Time.now() - lastReroute >= REROUTING_SHOWN - 0.5) _active.value = a.copy(rerouting = false) } },
             (REROUTING_SHOWN * 1000).toLong())
+        return true
     }
 
     private companion object {

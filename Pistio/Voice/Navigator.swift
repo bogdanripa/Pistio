@@ -22,7 +22,8 @@ final class Navigator {
     @ObservationIgnored private var lastShownAlong = -1.0
     @ObservationIgnored private var lastShownStep: Int32 = -1
     @ObservationIgnored private var lastReroute = Date.distantPast
-    @ObservationIgnored private var lastRerouteSpoken = Date.distantPast
+    /// Holds back replans that give the same way, and "New route" said twice (shared with Android).
+    @ObservationIgnored private let rerouteGate = RerouteGate()
     /// A clearly faster way than the one being followed (a lift got busy, you took another turn): offered, never switched to by itself.
     private(set) var faster: (route: Route, line: String)?
     @ObservationIgnored private var lastFasterCheck = Date.distantPast
@@ -99,6 +100,7 @@ final class Navigator {
                 "liftsClosed": r.liftsClosed, "riding": riding?.id, "avoided": r.avoidedSlopes.joined(separator: ","), "profile": profileTag,
                 "ms": Int(Date().timeIntervalSince(t0) * 1000)])
             pending = nil; previewArea = nil
+            rerouteGate.reset()
             if overview { showOverview(r, title: name) } else { follow(r, title: name, announce: announce && !r.liftsClosed) }
             if r.liftsClosed {
                 reply(sp.t(en: "The lifts have closed for today. Here's the way to \(name) for when they open.",
@@ -249,6 +251,7 @@ final class Navigator {
             Diag.log("guidance", "stopped", ["to": title, "remaining": remainingSeconds, "elapsed": guidedSince.map { Date().timeIntervalSince($0.at) }])
         }
         guidedSince = nil
+        rerouteGate.reset()
         route = nil; title = nil; progress = nil; guide = nil; focusedLeg = nil; remaining = nil; rerouting = false
         pending = nil; previewArea = nil; awaitingStart = false
         next = nil; distanceToNext = nil
@@ -281,8 +284,8 @@ final class Navigator {
             remaining = t.remaining; rerouting = false
             setNowPlaying(false)
             model.rideSharesIfReady?.routeChanged()
-        } else if t.needsReroute {
-            reroute(from: point, track: t)
+        } else if t.needsReroute, reroute(from: point, track: t) {
+            // Replanned (or no way from here): handled.
         } else {
             state = .onRoute
             // The line and the list follow the skier, redrawn every few metres rather than every fix.
@@ -302,22 +305,28 @@ final class Navigator {
     private static let reroutingShown: TimeInterval = 4
 
     /// Off the route for long enough, or boarding a lift that isn't on it: plan again from here (from that lift's top
-    /// when boarding one). "Rerouting…" shows briefly; "New route." is said at most once a minute and only when the
-    /// way really changed, so GPS trouble never turns into chatter.
-    private func reroute(from point: TrackPoint, track t: RouteTrack) {
-        guard let current = route, let router = model.router else { return }
+    /// when boarding one). "Rerouting…" shows briefly; "New route." is said once per route and at most once a minute
+    /// ([RerouteGate]). A replan that gives the same way back changes nothing and holds further replans for 2 min.
+    /// Returns false when nothing changed (held back, or the same way): carry on as on the route.
+    private func reroute(from point: TrackPoint, track t: RouteTrack) -> Bool {
+        guard let current = route, let router = model.router else { return false }
+        let now = Date().timeIntervalSince1970
+        guard rerouteGate.mayRequest(now: now, at: point.coordinate, boarding: t.liftId != nil) else { return false }
         let boarding = t.liftId.flatMap { model.map?.ways[$0] }
         guard let r = router.route(from: point.coordinate, riding: boarding, toNode: current.destinationNode,
                                    profile: model.routingProfile, conditions: model.conditions) else {
             Diag.log("routing", "off_route", ["at": point.coordinate, "reason": t.reason, "off": t.offBy, "rerouted": false])
             state = .offRoute
-            return
+            return true
+        }
+        guard rerouteGate.accept(now: now, at: point.coordinate, current: t.remaining, fresh: r) else {
+            Diag.log("routing", "off_route", ["at": point.coordinate, "reason": t.reason, "off": t.offBy, "rerouted": false, "same": true])
+            progress?.resetOffRoute()
+            return false
         }
         Diag.log("routing", "off_route", ["at": point.coordinate, "reason": t.reason, "lift": t.liftId, "off": t.offBy, "rerouted": true, "eta": r.duration])
-        let changed = r.steps.map(\.wayId) != t.remaining.steps.map(\.wayId)
         lastReroute = Date()
-        if changed, Date().timeIntervalSince(lastRerouteSpoken) >= 60 {
-            lastRerouteSpoken = Date()
+        if rerouteGate.shouldSpeak(now: now, route: r) {
             guidance(VoiceGuide.companion.rerouteIn(speech: model.speech))
         }
         follow(r, title: title ?? "", announce: false)
@@ -328,6 +337,7 @@ final class Navigator {
             self.rerouting = false
             self.model.watchIfReady?.push()
         }
+        return true
     }
 
     /// "Arrive 14:32": now + what's left, so standing still pushes it back by itself.
