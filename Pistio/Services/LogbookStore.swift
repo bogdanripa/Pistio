@@ -26,7 +26,12 @@ final class LogbookStore {
 
     func add(_ new: [SkiDay]) {
         var known = fingerprints
-        let fresh = new.filter { known.insert($0.fingerprint).inserted }
+        // A recording started again after a restart continues the day (and the run) it was cut from.
+        let fresh = new.filter { known.insert($0.fingerprint).inserted }.map { d -> SkiDay in
+            guard let prev = Logbook.shared.continued(days: days, next: d), let saved = day(prev.id) else { return d }
+            days.removeAll { $0.id == prev.id }
+            return Logbook.shared.join(a: saved, b: d)
+        }
         guard !fresh.isEmpty else { return }
         for d in fresh { FileStore.writeText(PistioJson.shared.encodeDay(day: d), to: url(for: d.id)) }
         days = (days + fresh.map { DaySummary.companion.of(day: $0) }).sorted { $0.start > $1.start }

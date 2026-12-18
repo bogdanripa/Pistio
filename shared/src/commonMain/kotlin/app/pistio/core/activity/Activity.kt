@@ -59,7 +59,10 @@ class ActivitySegmenter(val config: Config = Config()) {
             }
         }
         for (i in 1 until points.size) {
-            if (points[i].time - points[i - 1].time > config.maxGap) raw[i - 1] = ActivityKind.STOPPED
+            // A gap in the recording (app killed, no fix) is a stop; so is a shorter one that climbed like a lift,
+            // so the lift ridden while nothing was recorded still ends the run before it.
+            val dt = points[i].time - points[i - 1].time
+            if (dt > config.maxGap || (dt > config.minStopDuration && climbedAcross(points, i))) raw[i - 1] = ActivityKind.STOPPED
         }
 
         var segs = group(raw, points).toMutableList()
@@ -89,6 +92,16 @@ class ActivitySegmenter(val config: Config = Config()) {
             segs = merge(segs).toMutableList()
         }
 
+        // The centred climb window starts a lift ride late: the first seconds after boarding look like skiing, which
+        // would pull the queue at the bottom into the run before it. A short climbing stretch right before a lift is the lift.
+        for (j in 0 until segs.size - 1) {
+            val s = segs[j]
+            if (s.kind == ActivityKind.SKIING && segs[j + 1].kind == ActivityKind.LIFT && s.duration <= 30 &&
+                alt[s.endIndex] >= alt[s.startIndex]
+            ) segs[j] = s.copy(kind = ActivityKind.LIFT)
+        }
+        segs = merge(segs).toMutableList()
+
         // Gondolas often run level or dip slightly mid-way (Fortini, Grostè, Pradalago in Campiglio). A short,
         // straight, steady stretch without real descent between two lift parts is the same ride.
         var k = 1
@@ -103,6 +116,13 @@ class ActivitySegmenter(val config: Config = Config()) {
             } else k++
         }
         return segs
+    }
+
+    /** True when the track rose at least [Config.minLiftClimb] between fix [i] - 1 and fix [i]. */
+    fun climbedAcross(p: List<TrackPoint>, i: Int): Boolean {
+        val a = p[i - 1].altitude ?: return false
+        val b = p[i].altitude ?: return false
+        return b - a >= config.minLiftClimb
     }
 
     private fun looksLikeCabin(p: List<TrackPoint>, alt: DoubleArray, s: ActivitySegment): Boolean {
@@ -282,8 +302,9 @@ object StatsCalculator {
     /**
      * Bumped whenever runs or stats are counted differently, so the apps recompute saved days once.
      * 2: runs no longer split at short stops; top speed must hold for 3 s and GPS jumps are dropped.
+     * 3: a lift ridden while the recording was paused ends the run; recordings cut by a restart are joined.
      */
-    const val VERSION = 2
+    const val VERSION = 3
 
     /** Huts and bars of [map] where a long stop ends a run. */
     fun huts(map: ResortMap?): List<Coordinate> =
@@ -367,12 +388,26 @@ object StatsCalculator {
                 ActivityKind.LIFT -> close()
                 ActivityKind.STOPPED -> {
                     val at = points[(s.startIndex + s.endIndex) / 2].coordinate
-                    if (s.duration > LONG_BREAK || (s.duration > HUT_BREAK && huts.any { it.distanceTo(at) <= HUT_RADIUS })) close()
+                    if (s.duration > LONG_BREAK || (s.duration > HUT_BREAK && huts.any { it.distanceTo(at) <= HUT_RADIUS }) ||
+                        liftInGap(points, s)
+                    ) close()
                 }
             }
         }
         close()
         return out
+    }
+
+    /**
+     * A stop that hides a lift ride: the recording paused (app killed, relaunched) and picked up again higher
+     * up. Nothing else about a stop or a gap ends a run, so a descent resumed after a restart stays one run.
+     */
+    private fun liftInGap(points: List<TrackPoint>, s: ActivitySegment): Boolean {
+        val segmenter = ActivitySegmenter()
+        for (i in s.startIndex + 1..min(s.endIndex + 1, points.lastIndex)) {
+            if (points[i].time - points[i - 1].time > segmenter.config.minStopDuration && segmenter.climbedAcross(points, i)) return true
+        }
+        return false
     }
 
     /** One run from a group of skiing segments; stops between them count as pause, not skiing. */

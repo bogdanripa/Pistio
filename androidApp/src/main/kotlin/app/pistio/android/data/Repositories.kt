@@ -52,7 +52,13 @@ class LogbookRepository(filesDir: File, private val scope: CoroutineScope) {
 
     fun add(new: List<SkiDay>) {
         val known = fingerprints
-        val fresh = new.filter { it.fingerprint !in known }
+        // A recording started again after a restart continues the day (and the run) it was cut from.
+        val fresh = new.filter { it.fingerprint !in known }.map { d ->
+            val prev = Logbook.continued(_days.value, d) ?: return@map d
+            val saved = runCatching { PistioJson.decodeDay(File(dir, "${prev.id}.json").readText()) }.getOrNull() ?: return@map d
+            _days.update { list -> list.filter { it.id != prev.id } }
+            Logbook.join(saved, d)
+        }
         if (fresh.isEmpty()) return
         _days.update { (it + fresh.map(DaySummary::of)).sortedByDescending { d -> d.start } }
         val snapshot = _days.value
