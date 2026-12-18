@@ -71,6 +71,11 @@ object LiveActivityDetector {
         val gain = if (rate != null) rate * (last.time - tail.first().time) else 0.0
 
         if (speed < config.stopSpeed) return still(points, map, previous, end, config)
+        // Moving, but the day's segments call it a stop: a ride in a bus or car (see ActivitySegmenter). Not skiing.
+        val lastSeg = segments.lastOrNull()
+        if (lastSeg != null && lastSeg.kind == ActivityKind.STOPPED && lastSeg.endIndex == points.lastIndex &&
+            lastSeg.start <= tail.first().time
+        ) return ActivityKind.STOPPED
         if (rate == null) {
             // Moving, but no altitudes: the map or the day's segments are all there is.
             return when {

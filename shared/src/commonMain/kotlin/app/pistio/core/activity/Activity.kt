@@ -41,6 +41,20 @@ class ActivitySegmenter(val config: Config = Config()) {
         /** Longest level/dipping stretch inside one cabin ride (seconds), and how far it may drop (metres). */
         val maxCabinFlat: Double = 600.0,
         val maxCabinDip: Double = 30.0,
+        /**
+         * A vehicle (the bus back to the hotel, a car): averaging at least [vehicleSpeed] (m/s, ≈ 25 km/h) over
+         * [vehicleWindow] seconds on the level, uphill, or downhill gentler than [vehicleGrade] (drop per metre),
+         * for at least [minVehicleDuration] seconds. A skier can't hold that on a road's gradient; the fastest
+         * cabins move about 6 m/s along their line.
+         */
+        val vehicleSpeed: Double = 7.0,
+        val vehicleWindow: Double = 60.0,
+        val vehicleGrade: Double = -0.03,
+        val minVehicleDuration: Double = 90.0,
+        /** A climb taken for a lift ride is a vehicle (a bus up a road) only this fast (m/s, ≈ 32 km/h). */
+        val vehicleLiftSpeed: Double = 9.0,
+        /** Around a ride, travel without a ski slope's drop (gentler than this per metre) is the same ride. */
+        val vehicleEdgeGrade: Double = -0.05,
     )
 
     fun segment(points: List<TrackPoint>): List<ActivitySegment> {
@@ -133,7 +147,86 @@ class ActivitySegmenter(val config: Config = Config()) {
                 k = maxOf(1, k - 1)
             } else k++
         }
-        return segs
+        return withoutVehicles(points, alt, segs)
+    }
+
+    /**
+     * Rides in a vehicle are neither skiing nor a lift: they become stops, so they add no distance, vertical, top
+     * speed or lift ride, and (moving, unlike a real stop) they end the run before them ([StatsCalculator.runGroups]).
+     * A ride is a stretch of at least [Config.minVehicleDuration] holding [Config.vehicleSpeed] without a ski
+     * slope's drop, widened over the slow, level bits around it (pulling away, the stops) up to where a real
+     * descent or a lift begins. A bus down a steep valley road still looks like skiing: only the map could tell.
+     */
+    private fun withoutVehicles(p: List<TrackPoint>, alt: DoubleArray, segs: List<ActivitySegment>): List<ActivitySegment> {
+        if (p.size < 3) return segs
+        val kind = arrayOfNulls<ActivityKind>(p.size)
+        for (s in segs) for (i in s.startIndex..s.endIndex) kind[i] = s.kind
+        // Metres and seconds of unbroken travel up to each fix, so any window's travel is a subtraction.
+        val cumD = DoubleArray(p.size)
+        val cumT = DoubleArray(p.size)
+        for (k in 1 until p.size) {
+            val dt = p[k].time - p[k - 1].time
+            val on = dt > 0 && dt <= MAX_STEP_GAP
+            cumD[k] = cumD[k - 1] + if (on) p[k - 1].coordinate.distanceTo(p[k].coordinate) else 0.0
+            cumT[k] = cumT[k - 1] + if (on) dt else 0.0
+        }
+        fun travel(a: Int, b: Int) = (cumD[b] - cumD[a]) to (cumT[b] - cumT[a])
+        fun level(i: Int): Boolean {
+            if (kind[i] == ActivityKind.LIFT) return false
+            val (a, b) = window(p, i, 15.0)
+            val path = travel(a, b).first
+            // Under 1 m/s across the window (standing, shuffling) is no ski descent, whatever the smoothed altitude says.
+            return path < 30.0 || alt[b] - alt[a] >= config.vehicleEdgeGrade * path
+        }
+        val fast = BooleanArray(p.size) { i ->
+            val (a, b) = window(p, i, config.vehicleWindow / 2)
+            // Without altitudes there's no telling a road from a slope.
+            if (p[a].altitude == null || p[b].altitude == null) return@BooleanArray false
+            val (path, dt) = travel(a, b)
+            if (dt < config.vehicleWindow * 2 / 3) return@BooleanArray false
+            val v = path / dt
+            // What the segmenter took for a lift is one only at a lift's pace: no cabin or chair moves 9 m/s.
+            v >= config.vehicleSpeed && alt[b] - alt[a] >= config.vehicleGrade * path &&
+                (kind[i] != ActivityKind.LIFT || v >= config.vehicleLiftSpeed)
+        }
+        val vehicle = BooleanArray(p.size)
+        var i = 0
+        while (i < p.size) {
+            if (!fast[i]) { i++; continue }
+            var j = i
+            while (j + 1 < p.size && fast[j + 1] && p[j + 1].time - p[j].time <= config.maxGap) j++
+            if (p[j].time - p[i].time >= config.minVehicleDuration) {
+                var a = i
+                while (a > 0 && level(a - 1) && p[a].time - p[a - 1].time <= config.maxGap) a--
+                var b = j
+                while (b < p.size - 1 && level(b + 1) && p[b + 1].time - p[b].time <= config.maxGap) b++
+                for (k in a..b) vehicle[k] = true
+            }
+            i = j + 1
+        }
+        if (vehicle.none { it }) return segs
+        // No lift ride has a bus ride in it: a "lift" that does was the bus climbing a road, all of it.
+        for (s in segs) if (s.kind == ActivityKind.LIFT && (s.startIndex..s.endIndex).any { vehicle[it] }) {
+            for (k in s.startIndex..s.endIndex) vehicle[k] = true
+        }
+        val out = mutableListOf<ActivitySegment>()
+        for (s in segs) {
+            var a = s.startIndex
+            for (k in s.startIndex..s.endIndex) {
+                val last = k == s.endIndex
+                if (!last && vehicle[k + 1] == vehicle[k]) continue
+                val kd = if (vehicle[a]) ActivityKind.STOPPED else s.kind
+                val end = if (last) s.end else p[k + 1].time
+                out += ActivitySegment(kd, a, k, if (a == s.startIndex) s.start else p[a].time, end)
+                a = k + 1
+            }
+        }
+        return merge(out)
+    }
+
+    private companion object {
+        /** Fixes further apart than this (s) aren't one continuous move. */
+        const val MAX_STEP_GAP = 15.0
     }
 
     /** True when the track rose at least [Config.minLiftClimb] between fix [i] - 1 and fix [i]. */
@@ -314,6 +407,9 @@ object StatsCalculator {
     /** ...at no less than this share of that speed in any second of it. */
     private const val HOLD = 0.75
 
+    /** When at least this share of a stretch's fixes report a (Doppler) speed, top speed is those speeds alone. */
+    private const val DOPPLER_SHARE = 0.8
+
     /** A run ends at a lift, or after a stop this long (seconds)... */
     const val LONG_BREAK = 12 * 60.0
 
@@ -329,8 +425,10 @@ object StatsCalculator {
      * 3: a lift ridden while the recording was paused ends the run; recordings cut by a restart are joined.
      * 4: the last climbing seconds of a lift ride are the ride, not the start of the next run.
      * 5: distance is ski distance (runs only, 3D), without poor fixes or GPS wander while standing still.
+     * 6: rides in a bus or car aren't skiing; vertical and top speed count runs only; top speed trusts the phone's
+     *    own (Doppler) speed over speeds worked out from positions.
      */
-    const val VERSION = 5
+    const val VERSION = 6
 
     /** Huts and bars of [map] where a long stop ends a run. */
     fun huts(map: ResortMap?): List<Coordinate> =
@@ -362,21 +460,21 @@ object StatsCalculator {
                     lift += seg.duration
                     total += distance(points, seg.startIndex, seg.endIndex)
                 }
-                ActivityKind.SKIING -> {
-                    skiing += seg.duration
-                    vertical += descent(alt, seg)
-                    top = max(top, topSpeed(points, seg.startIndex, seg.endIndex))
-                }
+                ActivityKind.SKIING -> skiing += seg.duration
             }
         }
-        // Ski distance: the runs only. A walk between two lifts, a shuffle in a queue or over to a hut isn't skiing.
+        // Ski distance, vertical and top speed: the runs only. A walk between two lifts, a shuffle in a queue or
+        // over to a hut isn't skiing, and neither is what's left of a bus ride around a stop (see the segmenter).
         var runs = 0
         var runTime = 0.0
         for (g in runGroups(points, segments, huts)) {
-            if (g.sumOf { descent(alt, segments[it]) } < MIN_RUN_DESCENT) continue
+            val drop = g.sumOf { descent(alt, segments[it]) }
+            if (drop < MIN_RUN_DESCENT) continue
             runs++
             runTime += g.sumOf { segments[it].duration }
+            vertical += drop
             downhill += g.sumOf { skiDistance(points, alt, segments[it].startIndex, segments[it].endIndex) }
+            for (k in g) top = max(top, topSpeed(points, segments[k].startIndex, segments[k].endIndex))
         }
         total += downhill
         return SkiDayStats(
@@ -421,7 +519,7 @@ object StatsCalculator {
                 ActivityKind.STOPPED -> {
                     val at = points[(s.startIndex + s.endIndex) / 2].coordinate
                     if (s.duration > LONG_BREAK || (s.duration > HUT_BREAK && huts.any { it.distanceTo(at) <= HUT_RADIUS }) ||
-                        liftInGap(points, s)
+                        liftInGap(points, s) || travelled(points, s) >= RIDE_DISTANCE
                     ) close()
                 }
             }
@@ -440,6 +538,26 @@ object StatsCalculator {
             if (points[i].time - points[i - 1].time > segmenter.config.minStopDuration && segmenter.climbedAcross(points, i)) return true
         }
         return false
+    }
+
+    /** A "stop" that went this far (metres) was a ride in a vehicle ([ActivitySegmenter]): it ends the run. */
+    const val RIDE_DISTANCE = 500.0
+
+    /**
+     * How far the track went while [s] was a stop, over unbroken fixes only: each stretch of fixes no more than
+     * 15 s apart counts end to end. Standing still wanders a few metres; a gap (the app killed mid-run, picked up
+     * further down) isn't a move, so a run resumed after a restart stays one run.
+     */
+    private fun travelled(points: List<TrackPoint>, s: ActivitySegment): Double {
+        var d = 0.0
+        var a = s.startIndex
+        for (i in s.startIndex + 1..s.endIndex + 1) {
+            if (i > s.endIndex || points[i].time - points[i - 1].time > 15.0) {
+                d += points[a].coordinate.distanceTo(points[i - 1].coordinate)
+                a = i
+            }
+        }
+        return d
     }
 
     /** One run from a group of skiing segments; stops between them count as pause, not skiing. */
@@ -576,6 +694,10 @@ object StatsCalculator {
             lastRep = s
             lastT = p[i].time
         }
+        // With Doppler speeds on (nearly) every fix, they decide alone. Speeds worked out from positions catch the
+        // GPS snapping back after a stretch of poor fixes (accuracy 40 m → 5 m, 60 m "covered" in 2 s): Ski Tracks
+        // tracks replayed showed 80-109 km/h tops where the phone's own speed never passed 66.
+        val doppler = acc.count { (p[it].speed ?: -1.0) >= 0 } >= acc.size * DOPPLER_SHARE
         var best = 0.0
         var a = 0
         var dist = 0.0
@@ -587,6 +709,12 @@ object StatsCalculator {
             }
             val dt = p[acc[b]].time - p[acc[a]].time
             if (dt < SUSTAIN - 0.5) continue
+            if (doppler) {
+                var held = Double.MAX_VALUE
+                for (k in a..b) held = if (rep[k].isNaN()) Double.NaN else min(held, rep[k])
+                if (!held.isNaN()) best = max(best, held)
+                continue
+            }
             var v = dist / dt
             // Held, not a burst: every step in the window is close to the window's speed.
             var steady = true
