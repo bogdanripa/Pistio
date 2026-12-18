@@ -45,20 +45,24 @@ export function createShakeMatcher({
     if (!s.gather) s.gather = setTimeout(() => settle(s), gatherMs);
   }
 
-  /** My shake: resolves with the ids of people who shook with me (empty after waitMs). */
-  function shake(user, pos = {}) {
+  /**
+   * My shake: resolves with the ids of people who shook with me (empty after waitMs). [friends] are
+   * people I'm already friends with: we never match each other, so three shaking together where two
+   * are already friends each see only the new person.
+   */
+  function shake(user, pos = {}, friends = new Set()) {
     const t = now();
     shakes = shakes.filter((s) => t - s.at <= windowS);
     for (const s of shakes.filter((s) => s.user === user)) { settle(s); }
     shakes = shakes.filter((s) => s.user !== user);
 
-    const others = shakes.filter((s) => !s.done);
+    const others = shakes.filter((s) => !s.done && !friends.has(s.user) && !s.friends.has(user));
     const close = others.filter((s) => near(s.pos, pos) === true);
     const unknown = others.filter((s) => near(s.pos, pos) === null);
     // With positions on both sides they must be close. Without, only a lone shake in the window counts.
     const matches = close.length ? close : (others.length === 1 && unknown.length === 1 ? unknown : []);
 
-    const mine = { user, pos, at: t, found: [], done: false };
+    const mine = { user, pos, friends, at: t, found: [], done: false };
     mine.promise = new Promise((resolve) => { mine.resolve = resolve; });
     mine.timer = setTimeout(() => settle(mine), waitMs);
     shakes.push(mine);

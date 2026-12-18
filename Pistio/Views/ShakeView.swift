@@ -142,9 +142,12 @@ struct ShakeView: View {
         Task {
             await model.connectServer()
             do {
+                // Already friends: leave them out silently (the server does too); one new person left goes straight to confirm.
+                let friendIds = Set(model.social.graph.friends.map { $0.id })
                 let people = try await model.server.shake(lat: fresh ? loc?.coordinate.latitude : nil,
                                                           lon: fresh ? loc?.coordinate.longitude : nil,
                                                           accuracy: fresh ? loc?.horizontalAccuracy : nil)
+                    .filter { !friendIds.contains($0.id) }
                 phase = people.isEmpty ? .nobody : .found(people)
                 if !people.isEmpty { UINotificationFeedbackGenerator().notificationOccurred(.success) }
             } catch { phase = .failed }
@@ -160,10 +163,21 @@ struct ShakeView: View {
                     phase = .friends(p.name)
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 } else {
-                    phase = .declined(p.name)
+                    phase = await alreadyFriends(p) ? .friends(p.name) : .declined(p.name)
                 }
-            } catch { phase = .failed }
+            } catch {
+                // The answer can get lost (poor signal on a lift, a server hiccup) after the friendship
+                // was made: check the friends list before saying it failed.
+                phase = await alreadyFriends(p) ? .friends(p.name) : .failed
+            }
         }
+    }
+
+    /// Re-reads the friends list from the server: true when [p] is a friend now.
+    private func alreadyFriends(_ p: PistioServer.ShakePerson) async -> Bool {
+        guard let graph = try? await model.server.social() else { return false }
+        model.social.apply(server: graph)
+        return graph.friends.contains { $0.id == p.id }
     }
 }
 

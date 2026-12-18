@@ -86,11 +86,21 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
         scope.launch {
             runCatching { vm.container.connectServer(null) }
             phase = try {
+                // Already friends: leave them out silently (the server does too); one new person left goes straight to confirm.
+                val friendIds = vm.container.social.graph.value.friends.map { it.id }.toSet()
                 val people = vm.container.server.shake(loc?.latitude, loc?.longitude, loc?.accuracy?.toDouble())
+                    .filter { it.id !in friendIds }
                 if (people.isEmpty()) ShakePhase.Nobody else ShakePhase.Found(people)
             } catch (e: Exception) { ShakePhase.Failed }
         }
     }
+
+    /** Re-reads the friends list from the server: true when [id] is a friend now. */
+    suspend fun alreadyFriends(id: String): Boolean = runCatching {
+        val st = vm.container.server.social()
+        vm.social.apply(st)
+        st.friends.any { it.id == id }
+    }.getOrDefault(false)
 
     fun confirm(p: PistioServer.ShakePerson) {
         phase = ShakePhase.Confirming(p)
@@ -98,8 +108,12 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
             phase = try {
                 val st = vm.container.server.pickShake(p.id)
                 if (st != null) { vm.social.apply(st); haptics.performHapticFeedback(HapticFeedbackType.LongPress); ShakePhase.Friends(p.name) }
-                else ShakePhase.Declined(p.name)
-            } catch (e: Exception) { ShakePhase.Failed }
+                else if (alreadyFriends(p.id)) ShakePhase.Friends(p.name) else ShakePhase.Declined(p.name)
+            } catch (e: Exception) {
+                // The answer can get lost (poor signal on a lift, a server hiccup) after the friendship
+                // was made: check the friends list before saying it failed.
+                if (alreadyFriends(p.id)) ShakePhase.Friends(p.name) else ShakePhase.Failed
+            }
         }
     }
 

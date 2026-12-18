@@ -44,3 +44,22 @@ test('friends only when both pick each other, and only people from my shake', as
   await x; await y;
   assert.equal(await m.pick('x', 'y'), false); // y never confirmed
 });
+
+test('people who are already friends never match each other; each sees only the new person', async () => {
+  const m = createShakeMatcher(opts);
+  // a and b are friends already; c is new. All three shake together.
+  const a = m.shake('a', { lat: 46, lon: 10 }, new Set(['b']));
+  const b = m.shake('b', { lat: 46.0005, lon: 10 }, new Set(['a']));
+  const c = m.shake('c', { lat: 46.0002, lon: 10 });
+  assert.deepEqual(await a, ['c']);
+  assert.deepEqual(await b, ['c']);
+  assert.deepEqual((await c).sort(), ['a', 'b']);
+});
+
+test('two friends shaking alone see nothing, even without positions', async () => {
+  const m = createShakeMatcher(opts);
+  const a = m.shake('a', {}, new Set(['b']));
+  const b = m.shake('b', {}, new Set(['a']));
+  assert.deepEqual(await a, []);
+  assert.deepEqual(await b, []);
+});
