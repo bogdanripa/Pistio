@@ -85,3 +85,22 @@ test('usual waits by half hour and day type, borrowing neighbours', async () => 
   assert.equal(t.L['we-16'], undefined, 'one sample is not a pattern');
   assert.equal(t.L['wd-21'], undefined);
 });
+
+test('today factor: busier than usual, shrunk while samples are few, applied to the rest of today', async () => {
+  const { todayForecast } = await import('../telemetry.js');
+  const now = 1_800_000_000;
+  const day = 86400;
+  const usual = [];
+  for (const back of [1, 2, 3, 8, 9]) for (const slot of [20, 21, 22, 23, 24]) usual.push({ lift_id: 'L', wait_s: 300, measured_at: now - back * 7 * day, slot, day_type: 'we' });
+  const one = todayForecast([...usual, { lift_id: 'L', wait_s: 600, measured_at: now - 600, slot: 21, day_type: 'we' }], now);
+  assert.ok(one.factor > 1 && one.factor < 1.3, `one sample barely moves it: ${one.factor}`);
+  const many = [...usual, ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ lift_id: 'L', wait_s: 600, measured_at: now - 300 - i * 120, slot: 21, day_type: 'we' }))];
+  const t = todayForecast(many, now);
+  assert.ok(t.factor > 1.5, `eight samples at twice usual: ${t.factor}`);
+  assert.ok(t.lifts.L > 1.5);
+  assert.equal(t.forecast.L['we-20'], undefined, 'past slots are not forecast');
+  assert.ok(t.forecast.L['we-23'] > 450, JSON.stringify(t.forecast));
+  const none = todayForecast(usual, now);
+  assert.equal(none.factor, 1);
+  assert.deepEqual(none.forecast, {});
+});
