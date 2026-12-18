@@ -204,7 +204,6 @@ struct SkiView: View {
                 }
                 mapExtras
             }
-            .onMapCameraChange(frequency: .continuous) { _ in Perf.count("camera.continuous") }
             .onMapCameraChange(frequency: .onEnd) { ctx in
                 Perf.count("camera.end")
                 // In quarter steps: a pan (same zoom, give or take rounding) then changes nothing on the map.
