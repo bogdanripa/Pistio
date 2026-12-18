@@ -130,6 +130,13 @@ struct DayDetailView: View {
                         Color.clear.contentShape(Rectangle()).onTapGesture { fullscreen = true }
                         if let selected { SelectionChip(insights: ins, index: selected).padding(10) }
                     }
+                    .overlay(alignment: .bottomLeading) {
+                        if !ins.speedLines.isEmpty {
+                            SpeedLegend(scale: ins.speedScale)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(.white.opacity(0.9), in: Capsule()).padding(10)
+                        }
+                    }
                     .overlay(alignment: .bottomTrailing) {
                         Button { fullscreen = true } label: {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
@@ -206,8 +213,9 @@ private struct DayMapView: View {
     var body: some View {
         Map(position: $position, interactionModes: interactive ? .all : []) {
             if let resort = model.map, let first = insights.points.first,
-               resort.boundingBox?.expanded(metres: 2000).contains(c: first.coordinate) == true {
-                ResortOverlay(map: resort, zoom: 13, faded: true)
+               resort.boundingBox?.expanded(metres: 2000).contains(c: first.coordinate) == true,
+               let layers = MapLayerCache.shared.layers(for: resort) {
+                ResortOverlay(layers: layers, zoom: 13, faded: true)
             }
             DayTrackOverlay(insights: insights, selected: selected)
         }
@@ -235,22 +243,36 @@ private struct DayTrackOverlay: MapContent {
         let dashed: Bool
     }
 
+    private struct Speed: Identifiable {
+        let id: Int
+        let coords: [CLLocationCoordinate2D]
+        let band: Int
+    }
+
     var body: some MapContent {
         let all = insights.pieces.enumerated().map { i, p in
             (Piece(id: i, coords: p.path.map(\.cl), color: Color(argb: p.color), dashed: p.dashed), selected == nil || Int(p.entry) == selected)
         }
+        // Descents are coloured by speed (yellow slow → red fast) over the white edge of their piece.
+        let speeds = insights.speedLines.enumerated().map { i, l in
+            (Speed(id: i, coords: l.coordinates.map(\.cl), band: Int(l.band)), selected == nil || Int(l.entry) == selected)
+        }
         let on = all.filter(\.1).map(\.0), off = all.filter { !$0.1 }.map(\.0)
+        let fast = speeds.filter(\.1).map(\.0), dim = speeds.filter { !$0.1 }.map(\.0)
         let w: Double = selected == nil ? 5 : 6.5
         // Everything else steps back when one run or lift is picked.
-        ForEach(off) { p in
+        ForEach(off.filter(\.dashed)) { p in
             MapPolyline(coordinates: p.coords).stroke(p.color.opacity(0.22),
-                style: StrokeStyle(lineWidth: p.dashed ? 2 : 3, lineCap: .round, lineJoin: .round, dash: p.dashed ? [5, 5] : []))
+                style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: [5, 5]))
+        }
+        ForEach(dim) { l in
+            MapPolyline(coordinates: l.coords).stroke(Color.speedBand(l.band).opacity(0.25), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         }
         ForEach(on) { p in
             MapPolyline(coordinates: p.coords).stroke(.white, style: StrokeStyle(lineWidth: p.dashed ? w * 0.55 + 3 : w + 4, lineCap: .round, lineJoin: .round))
         }
-        ForEach(on.filter { !$0.dashed }) { p in
-            MapPolyline(coordinates: p.coords).stroke(p.color, style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
+        ForEach(fast) { l in
+            MapPolyline(coordinates: l.coords).stroke(Color.speedBand(l.band), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
         }
         ForEach(on.filter(\.dashed)) { p in
             MapPolyline(coordinates: p.coords).stroke(p.color, style: StrokeStyle(lineWidth: w * 0.55, lineCap: .butt, dash: [6, 5]))
@@ -322,6 +344,7 @@ private struct FullScreenDayView: View {
                         Text(title.uppercased()).font(.display(24)).foregroundStyle(Color.brandInk)
                         Text("\(insights.stats.runs) \(sp.t(en: "runs", ro: "coborâri")) · \(Format.distance(insights.stats.downhillDistance)) \(sp.t(en: "skied", ro: "schiat")) · \(Format.distance(insights.stats.verticalDescent)) \(sp.t(en: "vertical", ro: "diferență de nivel")) · \(insights.stats.liftRides) \(sp.t(en: "lifts", ro: "urcări"))")
                             .font(.body(13)).foregroundStyle(.secondary)
+                        if !insights.speedLines.isEmpty { SpeedLegend(scale: insights.speedScale).padding(.top, 4) }
                     }
                     .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)
                     LazyVStack(spacing: 0) {
