@@ -52,6 +52,7 @@ final class WatchBridge: NSObject {
         s.remainingSeconds = nav.route == nil ? nil : (nav.remainingSeconds / 30).rounded() * 30
         s.offRoute = nav.state == .offRoute
         s.recording = rec.isRecording
+        s.paused = rec.isPaused
         s.activity = rec.currentActivity.name
         s.runs = Int(rec.liveStats.runs)
         s.verticalMetres = rec.liveStats.verticalDescent
@@ -77,6 +78,8 @@ final class WatchBridge: NSObject {
             case .stopNavigation: model.navigator.stop()
             case .startRecording: if !model.recorder.isRecording { model.recorder.startRecording() }
             case .stopRecording: if model.recorder.isRecording { model.recorder.stopRecording() }
+            case .pauseRecording: model.recorder.pause()
+            case .resumeRecording: model.recorder.resumeRecording()
             case .repeatInstruction: model.navigator.handleVoice("repeat")
             case .groupStart: model.navigator.handleVoice("where is everyone")
             case .groupStop: model.regroup.stop()

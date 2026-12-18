@@ -17,8 +17,13 @@ final class LocationRecorder: NSObject {
     private(set) var liveStats = SkiDayStats.empty
     /// What the skier is doing now (see LiveActivityDetector); nil until there's enough data ("Starting…").
     private(set) var liveState: ActivityKind?
-    /// [liveState], or stopped while it isn't known (friends' map, the watch, the Lock Screen).
-    var currentActivity: ActivityKind { liveState ?? .stopped }
+    /// [liveState], or stopped while it isn't known or the recording is paused (friends' map, the watch, the Lock Screen).
+    var currentActivity: ActivityKind { isPaused ? .stopped : liveState ?? .stopped }
+    /// Paused by hand (.manual) or after standing still (.auto, see AutoPause): low-power location, no track.
+    private(set) var pauseReason: PauseReason?
+    var isPaused: Bool { pauseReason != nil }
+    @ObservationIgnored private let autoPause = AutoPause()
+    @ObservationIgnored private var autoPauseMap: String?
     /// The ski area map, for matching a climb to a lift line.
     @ObservationIgnored var currentMap: () -> ResortMap? = { nil }
     /// Today's skiing / lift stretches (track on the map) and runs (the drawer's list), refreshed with the stats.
@@ -87,7 +92,7 @@ final class LocationRecorder: NSObject {
 
     /// Location for the map, without recording.
     func startMonitoring() {
-        if isRecording { beginBackgroundUpdates(); startAltimeter() }
+        if isRecording { beginBackgroundUpdates(); if !isPaused { startAltimeter() } }
         manager.startUpdatingLocation()
     }
 
@@ -120,6 +125,9 @@ final class LocationRecorder: NSObject {
         beginBackgroundUpdates()
         manager.startUpdatingLocation()
         startAltimeter()
+        autoPause.reset()
+        pauseReason = nil
+        fullPower()
         onStart?(false)
     }
 
@@ -137,6 +145,9 @@ final class LocationRecorder: NSObject {
 
     func stopRecording() {
         isRecording = false
+        autoPause.reset()
+        pauseReason = nil
+        fullPower()
         stopAltimeter()
         manager.allowsBackgroundLocationUpdates = false
         manager.showsBackgroundLocationIndicator = false
@@ -149,6 +160,46 @@ final class LocationRecorder: NSObject {
         onStop?()
         guard recorded.count >= 20 else { return }
         onFinishDay?(PistioCore.shared.recordedDay(points: recorded))
+    }
+
+    /// Pauses the recording by hand: it waits for [resumeRecording], whatever the skier does.
+    func pause() {
+        guard isRecording, !isDemo else { return }
+        if let change = autoPause.pause(now: Date().epoch) { apply(change) } else { pauseReason = autoPause.reason }
+    }
+
+    func resumeRecording() {
+        if let change = autoPause.resume(now: Date().epoch) { apply(change) }
+    }
+
+    /// A pause or a resume, by hand or on its own: logged (never a position) and GPS to low power or back.
+    private func apply(_ change: PauseChange) {
+        if change.mode == .paused {
+            pauseReason = change.reason
+            setState(.stopped)
+            Diag.log("recording", "pause", ["reason": change.reason.name.lowercased()])
+            lowPower()
+        } else {
+            pauseReason = nil
+            Diag.log("recording", "resume", ["reason": change.reason.name.lowercased(), "pausedS": Int(change.pausedFor),
+                                             "trigger": change.trigger])
+            fullPower()
+            analyse(force: true)
+        }
+    }
+
+    /// Paused: cell / Wi-Fi grade fixes, only after moving 50 m, and no barometer. Updates keep running, with the
+    /// background session, so the app stays alive to notice the skier moving off (and friends still see where they are).
+    private func lowPower() {
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.distanceFilter = 50
+        stopAltimeter()
+    }
+
+    private func fullPower() {
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.distanceFilter = 3
+        if isRecording { startAltimeter() }
     }
 
     /// Before starting updates: set after, a session started in the background isn't a background session.
@@ -185,28 +236,35 @@ final class LocationRecorder: NSObject {
                 self.liveSegments = analysis.segments
                 self.liveRuns = analysis.runs
                 let recent = snapshot.last.map { Date().epoch - $0.time < 180 } ?? false
-                self.setState(recent ? analysis.state : nil)
+                self.setState(self.isPaused ? .stopped : recent ? analysis.state : nil)
             }
         }
     }
 
     fileprivate func ingest(_ locations: [CLLocation]) {
+        if isRecording, autoPauseMap != currentMap()?.id {
+            autoPauseMap = currentMap()?.id
+            autoPause.useMap(map: currentMap())
+        }
         for loc in locations {
-            // Discard poor fixes; they ruin speeds and run detection.
-            guard loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 50 else { continue }
+            guard loc.horizontalAccuracy >= 0 else { continue }
             let point = TrackPoint(time: loc.timestamp.epoch,
                                    coordinate: Coordinate(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude),
                                    altitude: loc.verticalAccuracy >= 0 ? KotlinDouble(value: loc.altitude) : nil,
                                    horizontalAccuracy: KotlinDouble(value: loc.horizontalAccuracy),
                                    speed: loc.speed >= 0 ? KotlinDouble(value: loc.speed) : nil)
+            // Every fix, poor ones too (they weigh less), decides whether to pause or resume.
+            if isRecording, !isDemo, let change = autoPause.onFix(p: point, activity: liveState) { apply(change) }
+            // Discard poor fixes; they ruin speeds and run detection.
+            guard loc.horizontalAccuracy <= 50 else { continue }
             lastPoint = point
-            if isRecording {
+            if isRecording, !isPaused {
                 if let last = points.last, point.time <= last.time { continue }
                 points.append(point)
             }
             onLocation?(point)
         }
-        guard isRecording else { return }
+        guard isRecording, !isPaused else { return }
         let now = Date()
         if now.timeIntervalSince(lastStatsUpdate) > 10 { analyse() }
         // A demo morning is never written down: after a restart it would pass for a real one.

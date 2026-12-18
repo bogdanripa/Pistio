@@ -29,6 +29,8 @@ class ServerFriendsService(
     private val battery: () -> Int?,
     /** The ski area you're in: friends see you only when they're at the same one (the server compares). */
     private val currentArea: () -> String? = { null },
+    /** While the recording is paused, the last fix: re-shared every minute so friends see "paused", not "last seen". */
+    private val pausedAt: () -> TrackPoint? = { null },
 ) : LiveLocationService {
     private val _friends = MutableStateFlow<List<Friend>>(emptyList())
     override val friends: StateFlow<List<Friend>> = _friends.asStateFlow()
@@ -50,6 +52,8 @@ class ServerFriendsService(
                     // Turned sharing off: friends see "location paused" instead of a stale dot.
                     if (!sharing() && !pausedSent) runCatching { server.pauseLocation(); pausedSent = true }
                     if (sharing()) pausedSent = false
+                    // Paused: low-power fixes come rarely (only after moving 30 m).
+                    pausedAt()?.let { p -> if (Time.now() - lastSent > 60) publish(p, ActivityKind.STOPPED) }
                 }
                 delay(if (busy) 15_000 else 60_000)
             }
