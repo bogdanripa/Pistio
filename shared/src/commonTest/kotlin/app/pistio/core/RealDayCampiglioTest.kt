@@ -1,6 +1,11 @@
 package app.pistio.core
 
 import app.pistio.core.activity.ActivityKind
+import app.pistio.core.activity.AutoPause
+import app.pistio.core.activity.LiveActivityDetector
+import app.pistio.core.activity.PauseChange
+import app.pistio.core.activity.PauseReason
+import app.pistio.core.activity.RecordingMode
 import app.pistio.core.activity.DayEntryKind
 import app.pistio.core.activity.DayInsights
 import app.pistio.core.activity.SkiDay
@@ -162,6 +167,44 @@ class RealDayCampiglioTest {
             // The stop segments themselves.
             val longStops = day.segments.filter { it.kind == ActivityKind.STOPPED && it.duration > 20 * 60 }
             assertEquals(2, longStops.size, tag)
+        }
+    }
+
+    /**
+     * The recorder's auto-pause, fed fix by fix with the live state as the app does: the drinks at the hut by the
+     * chair's top station pause it after the 5 min threshold and the run away from it resumes it. The short stops
+     * (the junction, the queue at Boch, the walk and queue between gondola and chair) never pause it.
+     */
+    @Test
+    fun theStopAtTheHutAutoPausesAndSkiingAwayResumes() {
+        for ((walk, queue) in listOf(60 to 0, 120 to 45, 180 to 90)) {
+            val tag = "walk $walk s, queue $queue s"
+            val points = day(walk, queue)
+            val insights = DayInsights.of(SkiDay.create(null, TrackSource.RECORDED, null, points).withLiftQueues(map), map)
+            val (bottom, drinks) = insights.entries.filter { it.isBreak }
+
+            val pause = AutoPause().apply { useMap(map) }
+            var live: ActivityKind? = null
+            val changes = mutableListOf<Pair<Double, PauseChange>>()
+            for (i in points.indices) {
+                live = LiveActivityDetector.classify(points.subList(0, i + 1), emptyList(), map, live)
+                pause.onFix(points[i], live)?.let { changes += points[i].time to it }
+            }
+            // Leave the long stop at the bottom station out: it's in the gondola queue's radius, where auto-pause
+            // waits 25 min (the stop's length), so it may pause just as he boards and resume right away.
+            val elsewhere = changes.filter { (t, _) -> t !in bottom.start..bottom.end + 60 }
+            assertEquals(2, elsewhere.size, "$tag: ${changes.map { (t, c) -> "${t - t0} ${c.mode} ${c.trigger}" }}")
+            val (pausedAt, paused) = elsewhere[0]
+            val (resumedAt, resumed) = elsewhere[1]
+            assertEquals(RecordingMode.PAUSED, paused.mode, tag)
+            assertEquals(PauseReason.AUTO, paused.reason, tag)
+            // 5 min after he stopped moving: that's at the chair's top station, a minute's shuffle before the hut.
+            assertTrue(pausedAt - drinks.start in 3 * 60.0..5 * 60.0 + 60, "$tag: paused ${pausedAt - drinks.start} s into the stop")
+            assertEquals(RecordingMode.RECORDING, resumed.mode, tag)
+            assertEquals(PauseReason.AUTO, resumed.reason, tag)
+            assertTrue(resumedAt - drinks.end in -5.0..30.0, "$tag: resumed ${resumedAt - drinks.end} s after the stop")
+            assertTrue(resumed.pausedFor in 19 * 60.0..21 * 60.0, "$tag: paused for ${resumed.pausedFor}")
+            assertTrue(!pause.isPaused, tag)
         }
     }
 }
