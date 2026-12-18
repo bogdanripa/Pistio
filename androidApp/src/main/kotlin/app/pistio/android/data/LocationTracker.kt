@@ -405,7 +405,8 @@ class RecordingService : LifecycleService() {
             null -> sp.t("Recording", "Înregistrez")
         }
         val altitude = st.lastPoint?.altitude?.let { "${it.roundToInt()} m" }
-        val distance = if (stats.totalDistance >= 1000) "%.1f km".format(stats.totalDistance / 1000) else "${stats.totalDistance.roundToInt()} m"
+        // Ski distance (runs only), the same value as the drawer's "Skied" and the watch.
+        val distance = app.pistio.android.ui.Format.distance(stats.downhillDistance)
         val line = listOfNotNull(altitude, distance, sp.t("${stats.runs} runs", "${stats.runs} coborâri"),
             sp.t("top ${(stats.topSpeed * 3.6).roundToInt()} km/h", "maxim ${(stats.topSpeed * 3.6).roundToInt()} km/h")).joinToString(" · ")
         val finish = PendingIntent.getService(this, 1, Intent(this, RecordingService::class.java).setAction(ACTION_FINISH),
