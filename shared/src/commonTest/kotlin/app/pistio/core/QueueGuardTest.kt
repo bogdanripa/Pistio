@@ -104,13 +104,13 @@ class QueueGuardTest {
         val down = skiDown(first.last().time + 1)
         val line = queue(down, 4 * 60, Coordinate(45.0004, 25.0003))
         val up = ride(line)
-        val day = first + down + line + up
+        val day = first + down + line + up + skiDown(up.last().time + 1)
         val q = shared(day)
         assertEquals(1, q.size, q.toString())
         assertEquals("Chairlift 40 Nube d'Oro", q.single().liftName)
         assertTrue(abs(q.single().wait - 240) < 60, "wait ${q.single().wait}")
-        // Shared while riding, before the top.
-        assertTrue(q.single().rideEnd < up.last().time)
+        // Shared once the ride is over, so it carries the whole ride, bottom to top.
+        assertTrue(abs(q.single().rideEnd - up.last().time) < 30, "ride ${q.single().rideEnd - q.single().boardedAt}")
         // The logbook measures the same wait (and the first ride of the day as a walk-on).
         assertTrue(abs(logbook(day).last().wait - 240) < 60)
     }
@@ -124,7 +124,8 @@ class QueueGuardTest {
         val atHut = queue(down, 60, back).map { it.copy(coordinate = Coordinate(back.latitude + 2e-5 * sin(it.time), back.longitude)) }
         val resumed = listOf(atHut.last().copy(time = atHut.last().time + 8 * 60))
         val line = queue(resumed, 2 * 60, back)
-        val day = first + down + atHut + resumed + line + ride(line)
+        val up = ride(line)
+        val day = first + down + atHut + resumed + line + up + skiDown(up.last().time + 1)
         val q = shared(day)
         assertEquals(1, q.size, q.toString())
         assertTrue(q.single().wait < 3 * 60, "wait ${q.single().wait}")

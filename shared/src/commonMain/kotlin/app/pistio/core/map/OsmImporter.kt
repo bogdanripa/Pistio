@@ -236,7 +236,12 @@ object OsmImporter {
             val ends = if (ways.getValue(wayId).bidirectional) listOf(nodes.first(), nodes.last()) else listOf(nodes.last())
             val line = ways.getValue(wayId).geometry
             for (top in ends) nearestPerPiste(top).forEach { station(top, it, line, top, atTop = true) }
-            val starts = if (ways.getValue(wayId).bidirectional) ends else listOf(nodes.first())
+            // A two-way lift's upper station (Spinale Express, `oneway=no`, drawn upwards like every lift) is boarded
+            // to ride down, but it's still at the top: slopes pass it lower down, so getting there from one is the walk
+            // up that the top-station pass above already adds. Skating "into" it from a slope 230 m below made routes
+            // end with an unannounced climb. Only the village links, which may be drawn either way, skate in at both.
+            val drawnEitherWay = wayId.removePrefix("osm-way-").toLongOrNull() in options.twoWayLifts
+            val starts = if (drawnEitherWay) ends else listOf(nodes.first())
             for (bottom in starts) nearestPerPiste(bottom).forEach { station(it, bottom, line, bottom, atTop = false) }
         }
         // Multi-section lifts (Pinzolo–Campiglio Express) are separate ways meeting at one station:

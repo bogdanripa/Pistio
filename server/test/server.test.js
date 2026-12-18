@@ -264,6 +264,62 @@ test('lift waits: measured queues come back as live waits at the same area only'
   assert.equal((await call('GET', '/api/queues?area=elsewhere', b)).body.lifts.length, 0);
 });
 
+test('lift waits: a measurement sent again (older apps, on every launch) is stored once, with the whole ride', async () => {
+  const a = await signIn('q3', 'Relauncher');
+  const t = Date.now() / 1000;
+  const at = t - 900.0002277;
+  const post = (ride, extra = {}) => call('POST', '/api/queues', a, { area: 'campiglio', samples: [
+    { liftId: 'osm-way-47405266', wait: 0, measuredAt: at, ride, slot: 23, dayType: 'wd', ...extra }] });
+  // First sent ~30 s into the ride, then again after each relaunch with the ride as recomputed.
+  assert.equal((await post(31)).body.stored, 1);
+  for (const ride of [572, 572, 587, 587]) {
+    const r = await post(ride);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.stored, 0);
+  }
+  const rows = async () => (await pool.query("SELECT wait_s, ride_s FROM queue_samples WHERE user_id = 'google:q3'")).rows;
+  assert.deepEqual(await rows(), [{ wait_s: 0, ride_s: 587 }]);
+  // A shorter or implausible re-send never shortens it.
+  await post(100, { liftLength: 2271 });
+  await post(450);
+  assert.deepEqual(await rows(), [{ wait_s: 0, ride_s: 587 }]);
+  // From apps that send the lift length: a ride faster than any lift is not kept as a ride, the wait still is.
+  const r = await call('POST', '/api/queues', a, { area: 'campiglio', samples: [
+    { liftId: 'osm-way-47405315', wait: 55, measuredAt: t - 300, ride: 94, liftLength: 1329 },
+    { liftId: 'osm-way-47405315', wait: 55, measuredAt: t - 300, ride: 94, liftLength: 1329 }] });
+  assert.equal(r.body.stored, 1);
+  assert.deepEqual((await pool.query("SELECT wait_s, ride_s FROM queue_samples WHERE user_id = 'google:q3' AND lift_id = 'osm-way-47405315'")).rows,
+    [{ wait_s: 55, ride_s: null }]);
+  const live = await call('GET', '/api/queues?area=campiglio', a);
+  assert.equal(live.status, 200);
+  assert.deepEqual(live.body.lifts.map((l) => [l.liftId, l.samples]), [['osm-way-47405266', 1], ['osm-way-47405315', 1]]);
+});
+
+test('lift waits: the one-off cleanup backs up duplicates, keeps the whole ride, and is safe to run again', async () => {
+  // As production was before this migration: no unique index, the same measurement stored several times.
+  await pool.query('DROP INDEX queue_samples_user_lift_at');
+  const ins = (user, lift, at, ride) => pool.query(
+    "INSERT INTO queue_samples (area, lift_id, wait_s, measured_at, user_id, ride_s, slot, day_type) VALUES ('dd', $1, 22, $2, $3, $4, 24, 'wd')",
+    [lift, at, user, ride]);
+  for (const ride of [101, 106, 428, 436, 436]) await ins('u:1', 'L1', 1797592155.000248, ride);
+  for (const ride of [94, 348, 348]) await ins('u:1', 'L2', 1797583577.0001874, ride);
+  for (const ride of [33, 145]) await ins('u:2', 'L1', 1797589731.0005026, ride);
+  await ins('u:2', 'L1', 1797593629.0001893, 93); // no duplicate: untouched
+  await ins('u:2', 'L3', 1797593000, null); // no ride at all
+  await ins('u:2', 'L3', 1797593000, null);
+  const before = (await pool.query("SELECT count(*)::int AS n FROM queue_samples WHERE area = 'dd'")).rows[0].n;
+  await migrate(pool);
+  await migrate(pool); // a second deploy: nothing more happens
+  const kept = (await pool.query("SELECT user_id, lift_id, ride_s FROM queue_samples WHERE area = 'dd' ORDER BY user_id, lift_id, measured_at")).rows;
+  assert.deepEqual(kept.map((r) => `${r.user_id} ${r.lift_id} ${r.ride_s}`),
+    ['u:1 L1 436', 'u:1 L2 348', 'u:2 L1 145', 'u:2 L1 93', 'u:2 L3 null']);
+  const backup = (await pool.query("SELECT count(*)::int AS n FROM queue_samples_dupes_20261218 WHERE area = 'dd'")).rows[0].n;
+  assert.equal(backup + kept.length, before); // every row is in one place or the other
+  assert.equal(backup, 4 + 2 + 1 + 1);
+  // Now the index guards it.
+  await assert.rejects(ins('u:1', 'L1', 1797592155.000248, 436));
+});
+
 test('logs: stored with or without a session', async () => {
   const a = await signIn('l1', 'Logger');
   const body = { deviceId: 'dev-1', platform: 'android', appVersion: '1.0.1', build: '6',

@@ -114,7 +114,9 @@ class AppContainer(app: Application) {
     val presence = PresenceManager(app)
     val autoResort = AutoResort(resorts, scope, app.filesDir)
     val problems = ProblemRepository(app.filesDir, scope)
-    private val queueWatcher = LiveQueueWatcher()
+    /** Remembers across launches which waits it already shared, so a relaunch mid-day doesn't send them again. */
+    private val queuePrefs = app.getSharedPreferences("queues", android.content.Context.MODE_PRIVATE)
+    private val queueWatcher = LiveQueueWatcher().apply { restore(queuePrefs.getString("sent", null)) }
     /** The last lift queue measured today, for the live panel. */
     val lastQueue = MutableStateFlow<LiftQueue?>(null)
 
@@ -338,7 +340,7 @@ class AppContainer(app: Application) {
             }
         }
         scope.launch { tracker.state.map { it.startedAt }.distinctUntilChanged().collect { lastQueue.value = null } }
-        // Lift queues, measured while recording and shared as soon as the ride after them is recognised.
+        // Lift queues, measured while recording and shared once each, as soon as the ride after them has ended.
         scope.launch {
             tracker.state.map { it.liveStats }.distinctUntilChanged().collect {
                 val map = mapState.value?.first ?: return@collect
@@ -346,6 +348,7 @@ class AppContainer(app: Application) {
                 if (!tracker.state.value.isRecording || tracker.state.value.demo) return@collect
                 val points = tracker.recordedPoints()
                 val fresh = withContext(Dispatchers.Default) { queueWatcher.update(points, map) }
+                if (fresh.isNotEmpty()) queuePrefs.edit().putString("sent", queueWatcher.saved()).apply()
                 for (q in fresh) {
                     contributions.submit(Contribution.queueTime(q, map.id, userId, tracker.state.value.lastPoint?.horizontalAccuracy))
                     lastQueue.value = q
