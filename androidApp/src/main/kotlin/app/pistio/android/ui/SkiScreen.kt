@@ -458,7 +458,7 @@ private fun StartPanel(vm: AppViewModel, sp: Speech, resortName: String?) {
                     color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(sp.t("Runs, lifts, speed, and where your crew is.", "Coborâri, instalații, viteză și unde e gașca."),
                     style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
-                if (settings.skiDayReminders) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                if (settings.skiDayReminders && app.pistio.android.data.PresenceManager.ENABLED) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp), tint = Brand.Teal)
                     Spacer(Modifier.width(4.dp))
                     Text(sp.t("We'll remind you if you forget", "Îți amintim dacă uiți"), style = MaterialTheme.typography.labelMedium, color = Brand.Teal)
@@ -839,7 +839,7 @@ fun MoreScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize()) {
         HeroHeader(sp.t("Pistio", "Pistio"), sp.t("Settings & community", "Setări și comunitate"))
         SettingsSheet(vm) {
-            ReminderSettings(vm, sp)
+            if (app.pistio.android.data.PresenceManager.ENABLED) ReminderSettings(vm, sp)
             ListItem(headlineContent = { Text(sp.t("Improve the map", "Îmbunătățește harta")) },
                 supportingContent = { Text(sp.t("Report closures and queues, name slopes, fix mistakes", "Închideri, cozi, nume de pârtii, greșeli")) },
                 leadingContent = { Icon(Icons.Filled.Map, null) },

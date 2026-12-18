@@ -64,6 +64,10 @@ class PistioApplication : Application() {
     lateinit var container: AppContainer
         private set
 
+    /** Activities on screen. Location in a foreground service needs one visible when the service starts. */
+    private var visibleActivities = 0
+    val isVisible: Boolean get() = visibleActivities > 0
+
     override fun onCreate() {
         super.onCreate()
         // OSM tile servers require an identifying user agent.
@@ -71,6 +75,15 @@ class PistioApplication : Application() {
         Configuration.getInstance().osmdroidBasePath = cacheDir.resolve("osmdroid")
         Configuration.getInstance().osmdroidTileCache = cacheDir.resolve("osmdroid/tiles")
         container = AppContainer(this)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: android.app.Activity) { visibleActivities++ }
+            override fun onActivityStopped(a: android.app.Activity) { visibleActivities = (visibleActivities - 1).coerceAtLeast(0) }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityResumed(a: android.app.Activity) {}
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
         runCatching { container.presence.refresh() }
     }
 }
