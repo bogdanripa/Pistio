@@ -25,6 +25,42 @@ ALTER TABLE queue_samples ADD COLUMN IF NOT EXISTS ride_s integer;
 ALTER TABLE queue_samples ADD COLUMN IF NOT EXISTS slot smallint;
 ALTER TABLE queue_samples ADD COLUMN IF NOT EXISTS day_type text;
 CREATE INDEX IF NOT EXISTS queue_samples_area_time ON queue_samples (area, measured_at);
+-- One row per measurement (user, lift, boarding time). Until December 2026 the apps sent every wait again on each
+-- launch, ~90 s into the ride the first time and with the whole ride on the re-sends. Once, before the unique index
+-- exists: the extra copies are moved to queue_samples_dupes_20261218 (kept, so nothing is lost), keeping per
+-- measurement the row with the longest plausible ride (the ride only grows while it is in progress), else the first.
+-- Safe to run twice: once the index exists this does nothing.
+CREATE TABLE IF NOT EXISTS queue_samples_dupes_20261218 (
+  id bigint PRIMARY KEY,
+  area text,
+  lift_id text,
+  wait_s integer,
+  measured_at double precision,
+  user_id text,
+  created_at timestamptz,
+  ride_s integer,
+  slot smallint,
+  day_type text,
+  archived_at timestamptz NOT NULL DEFAULT now()
+);
+DO $$
+BEGIN
+  IF to_regclass('queue_samples_user_lift_at') IS NULL THEN
+    LOCK TABLE queue_samples IN SHARE ROW EXCLUSIVE MODE;
+    IF to_regclass('queue_samples_user_lift_at') IS NULL THEN
+      INSERT INTO queue_samples_dupes_20261218 (id, area, lift_id, wait_s, measured_at, user_id, created_at, ride_s, slot, day_type)
+        SELECT q.id, q.area, q.lift_id, q.wait_s, q.measured_at, q.user_id, q.created_at, q.ride_s, q.slot, q.day_type
+        FROM queue_samples q
+        JOIN (SELECT id, row_number() OVER (PARTITION BY user_id, lift_id, measured_at
+                ORDER BY (ride_s BETWEEN 20 AND 3600) DESC NULLS LAST, ride_s DESC NULLS LAST, id) AS rn
+              FROM queue_samples WHERE user_id IS NOT NULL) r ON r.id = q.id
+        WHERE r.rn > 1
+        ON CONFLICT (id) DO NOTHING;
+      DELETE FROM queue_samples q USING queue_samples_dupes_20261218 d WHERE q.id = d.id;
+      CREATE UNIQUE INDEX IF NOT EXISTS queue_samples_user_lift_at ON queue_samples (user_id, lift_id, measured_at);
+    END IF;
+  END IF;
+END $$;
 CREATE TABLE IF NOT EXISTS logs (
   id bigserial PRIMARY KEY,
   ts timestamptz NOT NULL,
@@ -54,6 +90,12 @@ export const MAX_WAIT_S = 60 * 60;
 /** A wait counts only when the ride after it was measured too (s): no ride, no proof the skier boarded. */
 export const MIN_RIDE_S = 20;
 export const MAX_RIDE_S = 3600;
+/** No lift is faster than this over a whole ride (m/s): a shorter ride was cut off (sent mid-ride, GPS lost). */
+export const MAX_LIFT_SPEED = 7;
+/** Without the lift's length: a ride under half or over 3× the crowd's usual ride for that lift isn't trusted… */
+export const RIDE_BAND = [0.5, 3];
+/** …once that usual ride rests on this many rides. */
+export const TYPICAL_RIDE_SAMPLES = 3;
 export const QUEUE_RETENTION_DAYS = 120;
 /** Usual waits and ride times look this far back, older samples counting less (half weight per ~30 days). */
 export const HISTORY_DAYS = 120;
@@ -82,10 +124,32 @@ export function cleanSamples(body, now) {
     let slot = n(x?.slot);
     if (slot !== null && (slot < 0 || slot > 47)) slot = null;
     const dayType = DAY_TYPES.includes(x?.dayType) ? x.dayType : null;
+    // The lift's length (m), sent by apps since build 12: lets the ride be checked against it.
+    let liftLength = n(x?.liftLength);
+    if (liftLength !== null && (liftLength < 10 || liftLength > 20000)) liftLength = null;
     return [{ liftId, wait: Math.round(wait), measuredAt: at, ride: Math.round(ride),
-      slot: slot === null ? null : Math.floor(slot), dayType }];
+      slot: slot === null ? null : Math.floor(slot), dayType, liftLength }];
   });
-  return { area, samples };
+  // The same measurement twice in one post counts once.
+  const seen = new Set();
+  return { area, samples: samples.filter((x) => {
+    const key = `${x.liftId}|${x.measuredAt}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }) };
+}
+
+/**
+ * The ride (s) to store with a sample, or null when it can't be the whole ride: faster than any lift over
+ * [liftLength], else outside [RIDE_BAND] × the lift's [typical] ride. The wait still counts (the ride, at least
+ * [MIN_RIDE_S] long, proved the boarding); only ride-time learning skips it.
+ */
+export function plausibleRide(ride, liftLength, typical) {
+  if (ride == null) return null;
+  if (liftLength) return liftLength / ride <= MAX_LIFT_SPEED ? ride : null;
+  if (typical) return ride >= typical * RIDE_BAND[0] && ride <= typical * RIDE_BAND[1] ? ride : null;
+  return ride;
 }
 
 /**
@@ -120,8 +184,8 @@ function weightedMedian(list) {
   return list[list.length - 1].v;
 }
 
-/** Per lift, the median ride time (s) over the season, recent rides counting more; needs 2 rides. */
-export function liftRides(rows, now) {
+/** Per lift, the median ride time (s) over the season, recent rides counting more; needs [minSamples] rides. */
+export function liftRides(rows, now, minSamples = 2) {
   const by = new Map();
   for (const r of rows) {
     if (r.ride_s == null) continue;
@@ -131,7 +195,7 @@ export function liftRides(rows, now) {
     by.get(r.lift_id).push({ v: r.ride_s, w: Math.exp(-age / HISTORY_DECAY_S) });
   }
   const out = {};
-  for (const [lift, list] of by) if (list.length >= 2) out[lift] = weightedMedian(list);
+  for (const [lift, list] of by) if (list.length >= minSamples) out[lift] = weightedMedian(list);
   return out;
 }
 

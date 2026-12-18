@@ -135,7 +135,7 @@ object Telemetry {
 
     /**
      * POST /api/queues body: the waits this phone measured, each with the ride (s, bottom to top) when known,
-     * the local half hour it was measured in (`slot`, 0–47) and whether that was a weekday or the weekend
+     * the lift's length (m) when known (the server checks the ride against it), the local half hour it was measured in (`slot`, 0–47) and whether that was a weekday or the weekend
      * (`dayType` "wd"/"we"), so the server can learn each lift's usual wait by time of day.
      * [rides] (lift id → s) fills in a ride the queue itself doesn't know.
      */
@@ -150,6 +150,7 @@ object Telemetry {
                     put("wait", JsonPrimitive(it.wait))
                     put("measuredAt", JsonPrimitive(it.boardedAt))
                     if (ride != null) put("ride", JsonPrimitive(ride))
+                    it.liftLength?.takeIf { l -> l > 0 }?.let { l -> put("liftLength", JsonPrimitive(round(l))) }
                     put("slot", JsonPrimitive(slot))
                     put("dayType", JsonPrimitive(day))
                 })

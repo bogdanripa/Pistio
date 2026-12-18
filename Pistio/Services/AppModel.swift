@@ -217,7 +217,13 @@ final class AppModel {
 
     /// The last lift queue measured today (shown on the live panel, shared as a live queue time).
     private(set) var lastQueue: LiftQueue?
-    @ObservationIgnored private let queueWatcher = PistioCore.shared.liveQueueWatcher()
+    /// Remembers across launches which waits it already shared, so a relaunch mid-day doesn't send them again.
+    @ObservationIgnored private let queueWatcher: LiveQueueWatcher = {
+        let w = PistioCore.shared.liveQueueWatcher()
+        w.restore(saved: UserDefaults.standard.string(forKey: AppModel.queuesSentKey))
+        return w
+    }()
+    private static let queuesSentKey = "queues.sent"
     @ObservationIgnored private var queueCheck: Task<Void, Never>?
     @ObservationIgnored private var lastQueueCheck = Date.distantPast
 
@@ -338,7 +344,7 @@ final class AppModel {
     }
     @ObservationIgnored private var recentReports: [String: Date] = [:]
 
-    /// While recording: measure lift queues as they happen and share each wait once its ride is recognised.
+    /// While recording: measure lift queues as they happen and share each wait once, after the ride up has ended.
     private func checkQueues() {
         // A demo morning is made up: nothing from it is measured or shared.
         guard recorder.isRecording, !recorder.isDemo, let map, queueCheck == nil, Date().timeIntervalSince(lastQueueCheck) > 10 else { return }
@@ -351,6 +357,7 @@ final class AppModel {
             await MainActor.run {
                 guard let self else { return }
                 self.queueCheck = nil
+                if !fresh.isEmpty { UserDefaults.standard.set(watcher.saved(), forKey: AppModel.queuesSentKey) }
                 for q in fresh {
                     self.contributions.submit(Contribution.companion.queueTime(queue: q, resortId: map.id, authorId: self.userId,
                                                                                reporterAccuracy: accuracy))
