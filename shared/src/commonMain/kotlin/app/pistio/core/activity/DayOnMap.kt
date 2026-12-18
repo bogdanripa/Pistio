@@ -47,6 +47,13 @@ class DayOnMap(private val map: ResortMap, private val config: Config = Config()
         val waitRadius: Double = 120.0,
     )
 
+    private companion object {
+        /** Fixes further apart than this (s) leave a gap: nothing is known about the time between them. */
+        const val GAP = 60.0
+        /** Legs this close (s) are back to back. */
+        const val TOUCH = 5.0
+    }
+
     private val index = EdgeIndex(map)
 
     fun legs(points: List<TrackPoint>, segments: List<ActivitySegment> = ActivitySegmenter().segment(points)): List<DayLeg> {
@@ -73,12 +80,43 @@ class DayOnMap(private val map: ResortMap, private val config: Config = Config()
                     val dt = points[i].time - points[i - 1].time
                     if (dt > 0 && d / dt <= StatsCalculator.MAX_PLAUSIBLE_SPEED) dist += d // skip GPS jumps
                 }
-                out += DayLeg(seg.kind, points[a].time, points[b].time, way, dist,
+                // A ride's last good fix can be short of the top (no fix in the cabin's last minute): it ends where
+                // the next stretch starts.
+                val end = if (lift && run.last == ids.lastIndex && seg.end - points[b].time > 2) seg.end else points[b].time
+                out += DayLeg(seg.kind, points[a].time, end, way, dist,
                     if (lift) max(0.0, alt[b] - alt[a]) else max(0.0, alt[a] - alt[b]), wait,
                     points[a].coordinate, points[b].coordinate)
             }
         }
-        return joinCabinRides(out)
+        return joinCabinRides(out).map { if (it.kind == ActivityKind.LIFT) boarded(points, it) else it }
+    }
+
+    /**
+     * A ride seen across a gap in the recording (paused while standing at the bottom, no good fix in the queue
+     * or the cabin) starts where the gap starts, queue and all. When that makes it clearly longer than the lift
+     * takes, it starts one ride time before it ended, never after the first fix past the gap: the rest was the queue.
+     */
+    private fun boarded(points: List<TrackPoint>, leg: DayLeg): DayLeg {
+        val way = leg.way ?: return leg
+        val type = way.liftType ?: return leg
+        val ride = way.rideTime?.takeIf { it > 0 } ?: (way.length / type.lineSpeed)
+        if (ride <= 0 || leg.duration <= ride * 1.3 + 60) return leg
+        var i = indexAt(points, leg.start)
+        while (i < points.lastIndex && points[i + 1].time <= leg.end && points[i + 1].time - points[i].time <= GAP) i++
+        if (i >= points.lastIndex || points[i + 1].time > leg.end) return leg
+        val start = minOf(points[i + 1].time, maxOf(leg.start, leg.end - ride))
+        if (start <= leg.start) return leg
+        return leg.copy(start = start, waitBefore = leg.waitBefore + (start - leg.start))
+    }
+
+    private fun indexAt(p: List<TrackPoint>, t: Double): Int {
+        var lo = 0
+        var hi = p.lastIndex
+        while (lo < hi) {
+            val mid = (lo + hi) / 2
+            if (p[mid].time < t) lo = mid + 1 else hi = mid
+        }
+        return lo
     }
 
     /**
@@ -113,6 +151,37 @@ class DayOnMap(private val map: ResortMap, private val config: Config = Config()
             // A lift "ride" of a few seconds is noise at a station.
             if (!(cur.kind == ActivityKind.LIFT && cur.duration < 15 && cur.vertical < 10)) out += cur
             i++
+        }
+        return foldSlivers(out)
+    }
+
+    /**
+     * A ride matched to the next lift's line (or a lift crossing above) for its first or last seconds (Grostè 1's
+     * top station is Grostè 2's bottom one) is still one ride: a lift piece shorter than a lift ride with barely any
+     * climb, right against another ride, joins it.
+     */
+    private fun foldSlivers(legs: List<DayLeg>): List<DayLeg> {
+        val cfg = ActivitySegmenter.Config()
+        fun sliver(l: DayLeg) = l.kind == ActivityKind.LIFT && l.duration < cfg.minLiftDuration && l.vertical < cfg.minLiftClimb / 2
+        fun ride(l: DayLeg?) = l != null && l.kind == ActivityKind.LIFT && !sliver(l)
+        val out = legs.toMutableList()
+        var k = 0
+        while (k < out.size) {
+            val r = out[k]
+            if (sliver(r)) {
+                val prev = out.getOrNull(k - 1)?.takeIf { ride(it) && r.start - it.end <= TOUCH }
+                val next = out.getOrNull(k + 1)?.takeIf { ride(it) && it.start - r.end <= TOUCH }
+                if (prev != null) {
+                    out[k - 1] = prev.copy(end = r.end, to = r.to, distance = prev.distance + r.distance, vertical = prev.vertical + r.vertical)
+                    out.removeAt(k); continue
+                }
+                if (next != null) {
+                    out[k + 1] = next.copy(start = r.start, from = r.from, distance = next.distance + r.distance,
+                        vertical = next.vertical + r.vertical, waitBefore = maxOf(next.waitBefore, r.waitBefore))
+                    out.removeAt(k); continue
+                }
+            }
+            k++
         }
         return out
     }

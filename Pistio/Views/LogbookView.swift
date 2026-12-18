@@ -68,6 +68,20 @@ struct LogbookView: View {
                 await model.logbook.recomputeAll(map: model.map)
                 UserDefaults.standard.set(current, forKey: key)
             }
+            #if DEBUG
+            // Simulator screenshots of the day view (launch with -seedSyntheticDay YES): a made-up day on the open map,
+            // its first gondola ridden with a good fix only every 75 s. Never in App Store builds, never a real track.
+            .task(id: model.map?.id) {
+                guard UserDefaults.standard.bool(forKey: "seedSyntheticDay"), let map = model.map else { return }
+                let gondolas = map.ways.values.filter { $0.type == .lift && $0.liftType == .gondola }
+                guard let lift = gondolas.first(where: { $0.name?.contains("Spinale") == true })
+                        ?? gondolas.max(by: { $0.length < $1.length }) else { return }
+                let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12.5 * 3600).timeIntervalSince1970
+                let points = DemoDay.shared.loggedDay(map: map, lift: lift, end: noon, cabinFix: 75)
+                guard points.count > 20 else { return }
+                model.logbook.add([PistioCore.shared.withLiftQueues(day: PistioCore.shared.recordedDay(points: points), map: map)])
+            }
+            #endif
             .sheet(item: $export) { item in
                 ShareLink(item: item.url) { Label("Share export", systemImage: "square.and.arrow.up") }
                     .padding()
@@ -250,16 +264,18 @@ private struct DayTrackOverlay: MapContent {
     }
 
     var body: some MapContent {
+        // A break has no track of its own: picking one marks the spot and leaves the whole day drawn.
+        let focus = selected.flatMap { i in i < insights.entries.count && !insights.entries[i].isBreak ? i : nil }
         let all = insights.pieces.enumerated().map { i, p in
-            (Piece(id: i, coords: p.path.map(\.cl), color: Color(argb: p.color), dashed: p.dashed), selected == nil || Int(p.entry) == selected)
+            (Piece(id: i, coords: p.path.map(\.cl), color: Color(argb: p.color), dashed: p.dashed), focus == nil || Int(p.entry) == focus)
         }
         // Descents are coloured by speed (yellow slow → magenta fast) over a dark edge; lifts keep a white one.
         let speeds = insights.speedLines.enumerated().map { i, l in
-            (Speed(id: i, coords: l.coordinates.map(\.cl), band: Int(l.band)), selected == nil || Int(l.entry) == selected)
+            (Speed(id: i, coords: l.coordinates.map(\.cl), band: Int(l.band)), focus == nil || Int(l.entry) == focus)
         }
         let on = all.filter(\.1).map(\.0), off = all.filter { !$0.1 }.map(\.0)
         let fast = speeds.filter(\.1).map(\.0), dim = speeds.filter { !$0.1 }.map(\.0)
-        let w: Double = selected == nil ? 5 : 6.5
+        let w: Double = focus == nil ? 5 : 6.5
         // Everything else steps back when one run or lift is picked.
         ForEach(off.filter(\.dashed)) { p in
             MapPolyline(coordinates: p.coords).stroke(p.color.opacity(0.22),
@@ -463,7 +479,7 @@ private struct EntryDetail: View {
                         MiniStat(value: Format.duration(e.movingTime), label: sp.t(en: "Ride", ro: "Urcare"))
                         MiniStat(value: e.wait >= 30 ? Format.duration(e.wait) : sp.t(en: "None", ro: "Deloc"), label: sp.t(en: "Queue", ro: "Coadă"),
                                  color: e.wait >= 300 ? .brandSignal : .brandInk)
-                        MiniStat(value: "+" + Format.distance(e.vertical), label: sp.t(en: "Climb", ro: "Urcă"))
+                        MiniStat(value: "+" + Format.distance(e.vertical), label: sp.t(en: "Climb", ro: "Diferență"))
                     }
                 }
             }

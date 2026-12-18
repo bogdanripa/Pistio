@@ -168,6 +168,54 @@ class DayInsightsTest {
         assertTrue(Regex("^1,\\d km · 2 min · max 36 km/h$").matches(DayInsights.subtitle(run, sp)), DayInsights.subtitle(run, sp))
     }
 
+    @Test
+    fun aFirstLiftWithASparseCabinAndAQueueIsALiftNotBreaks() {
+        // The recording starts in the queue at the bottom (standing still: two fixes, then none), and the cabin
+        // gives a good fix only every 75 s (poor ones are dropped): what the Spinale gondola looked like on a
+        // recorded day, which used to read "Break, Break, Red 73".
+        val map = SampleResort.map()
+        val lift = map.ways.values.first { it.name == "Fortini" }
+        val black = map.ways.values.first { it.ref == "7" }
+        val bottom = lift.geometry.first()
+        val queue = listOf(TrackPoint(origin.time, bottom, 1500.0, speed = 0.0), TrackPoint(origin.time + 20, bottom, 1500.5, speed = 0.0))
+        val cabin = along(lift.geometry, origin.time + 240, 3.0) { f -> 1500 + 300 * f }
+        val sparse = cabin.filterIndexed { i, _ -> i % 75 == 0 } + cabin.last()
+        val run = along(black.geometry, cabin.last().time + 1, 10.0) { f -> 1800 - 300 * f }
+        val day = SkiDay.create(null, TrackSource.RECORDED, null, queue + sparse + run)
+        assertTrue(sparse.zipWithNext().all { (a, b) -> b.time - a.time > 60 || b === sparse.last() }, "gaps over a minute")
+
+        for (m in listOf(map, null)) {
+            val insights = DayInsights.of(day, m)
+            val rows = insights.entries
+            assertEquals(listOf(DayEntryKind.LIFT, DayEntryKind.RUN), rows.map { it.kind }, "map: ${m != null}")
+            assertEquals(1, insights.stats.liftRides)
+            assertEquals(1, insights.stats.runs)
+            // The ride spans the cabin, from boarding to the top.
+            assertTrue(rows[0].start <= sparse.first().time && rows[0].end >= cabin.last().time - 1, "${rows[0]}")
+            assertNear(300.0, rows[0].vertical, 30.0)
+        }
+        assertEquals("Chairlift Fortini", DayInsights.title(DayInsights.of(day, map).entries[0], Speech(Lang.EN, null)))
+    }
+
+    @Test
+    fun adjacentBreaksMergeAndTheDayDoesNotEndOnOne() {
+        // At the top: 5 min stood, a short shuffle over to a hut (no row of its own), 13 min there, then the run;
+        // and 10 minutes stood about at the bottom before the recording was stopped.
+        val points = day { top ->
+            val a = stop(top, 300)
+            val walk = stretch(a.last(), 40, 1.0, 0.0)
+            val b = stop(walk.last(), 780)
+            val run = stretch(b.last(), 120, 10.0, -1.25, north = false)
+            a + walk + b + run + stop(run.last(), 600)
+        }
+        val insights = DayInsights.of(SkiDay.create(null, TrackSource.RECORDED, null, points), null)
+        val rows = insights.entries
+        assertEquals(listOf(DayEntryKind.LIFT, DayEntryKind.BREAK, DayEntryKind.RUN), rows.map { it.kind })
+        assertNear(300.0 + 40 + 780, rows[1].pause, 5.0)
+        assertNear(rows[1].pause, rows[1].duration, 1.0)
+        assertEquals("19 min", DayInsights.subtitle(rows[1], Speech(Lang.EN, null)))
+    }
+
     /** Points along [path] at [speed] m/s, 1 Hz, with altitude from [alt] (0..1 progress → metres). */
     private fun along(path: List<Coordinate>, t0: Double, speed: Double, alt: (Double) -> Double): List<TrackPoint> {
         val legs = path.zipWithNext()

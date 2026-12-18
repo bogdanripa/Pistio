@@ -274,9 +274,11 @@ private fun DayMap(vm: AppViewModel, ins: DayInsights, selected: Int?, modifier:
     SkiMap(vm.map, items, focus, modifier, fadedPistes = true)
 }
 
-private fun dayItems(ins: DayInsights, selected: Int?, density: Float): List<MapItem> {
+private fun dayItems(ins: DayInsights, picked: Int?, density: Float): List<MapItem> {
     val w = 6f * density
     val dash = floatArrayOf(6f * density, 6f * density)
+    // A break has no track of its own: picking one marks the spot and leaves the whole day drawn.
+    val selected = picked?.takeIf { ins.entries.getOrNull(it)?.isBreak == false }
     val (on, off) = ins.pieces.partition { selected == null || it.entry == selected }
     val styles = mutableListOf<PathStyle>()
     // Everything else steps back when one run or lift is picked.
@@ -302,7 +304,7 @@ private fun dayItems(ins: DayInsights, selected: Int?, density: Float): List<Map
         styles += PathStyle(ps.map { it.path }, Color(color).toArgb(), w * 0.55f * wide, dash, round = false)
     }
     val out = mutableListOf<MapItem>(MapItem.Paths(styles))
-    selected?.let { ins.entries.getOrNull(it) }?.let { e ->
+    picked?.let { ins.entries.getOrNull(it) }?.let { e ->
         out += MapItem.Dot(ins.points[e.startIndex].coordinate, Brand.Teal, "Start", 5.0)
         out += MapItem.Dot(ins.points[e.endIndex].coordinate, Brand.Navy, "End", 5.0)
     }
@@ -449,7 +451,7 @@ private fun EntryDetail(ins: DayInsights, e: DayEntry, sp: Speech) {
                 MiniStat(Format.duration(e.movingTime), sp.t("Ride", "Urcare"), Modifier.weight(1f))
                 MiniStat(if (e.wait >= 30) Format.duration(e.wait) else sp.t("None", "Deloc"), sp.t("Queue", "Coadă"), Modifier.weight(1f),
                     if (e.wait >= 300) Brand.Signal else Color.Unspecified)
-                MiniStat("+" + Format.distance(e.vertical), sp.t("Climb", "Urcă"), Modifier.weight(1f))
+                MiniStat("+" + Format.distance(e.vertical), sp.t("Climb", "Diferență"), Modifier.weight(1f))
             }
             DayEntryKind.BREAK -> {}
         }

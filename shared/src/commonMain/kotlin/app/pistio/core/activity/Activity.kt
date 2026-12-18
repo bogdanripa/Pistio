@@ -5,6 +5,7 @@ import app.pistio.core.TrackPoint
 import app.pistio.core.map.PointOfInterest
 import app.pistio.core.map.ResortMap
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -55,6 +56,17 @@ class ActivitySegmenter(val config: Config = Config()) {
         val vehicleLiftSpeed: Double = 9.0,
         /** Around a ride, travel without a ski slope's drop (gentler than this per metre) is the same ride. */
         val vehicleEdgeGrade: Double = -0.05,
+        /**
+         * A gap in the recording that climbed at least [minLiftClimb] at this pace (m/s) or more is a lift ride (with
+         * its queue, when that went unrecorded too): the slowest chairs climb about 0.5 m/s, a queue plus a ride
+         * still averages above this, and a long lunch followed by a lift doesn't.
+         */
+        val gapLiftRate: Double = 0.25,
+        /** A ride's ends stretch over a steady straight climb at least this fast (m/s), for up to [maxLiftEdge] s... */
+        val liftEdgeSpeed: Double = 1.5,
+        val maxLiftEdge: Double = 180.0,
+        /** ...that rose at least this much (m). */
+        val minLiftEdgeClimb: Double = 5.0,
     )
 
     fun segment(points: List<TrackPoint>): List<ActivitySegment> {
@@ -73,10 +85,12 @@ class ActivitySegmenter(val config: Config = Config()) {
             }
         }
         for (i in 1 until points.size) {
-            // A gap in the recording (app killed, no fix) is a stop; so is a shorter one that climbed like a lift,
-            // so the lift ridden while nothing was recorded still ends the run before it.
+            // A gap in the recording (app killed, paused, no good fix in a cabin) that climbed at a lift's pace is a
+            // lift ridden while little was recorded; any other long gap, or one that climbed slowly (a long lunch,
+            // then a lift), is a stop, which still ends the run before it ([StatsCalculator.runGroups]).
             val dt = points[i].time - points[i - 1].time
-            if (dt > config.maxGap || (dt > config.minStopDuration && climbedAcross(points, i))) raw[i - 1] = ActivityKind.STOPPED
+            if (dt > config.minStopDuration && rodeAcross(points, i)) raw[i - 1] = ActivityKind.LIFT
+            else if (dt > config.maxGap || (dt > config.minStopDuration && climbedAcross(points, i))) raw[i - 1] = ActivityKind.STOPPED
         }
 
         var segs = group(raw, points).toMutableList()
@@ -87,7 +101,10 @@ class ActivitySegmenter(val config: Config = Config()) {
                     segs[k] = s.copy(kind = neighbourKind(segs, k))
                 s.kind == ActivityKind.LIFT -> {
                     val climb = alt[s.endIndex] - alt[s.startIndex]
-                    if (climb < config.minLiftClimb || s.duration < config.minLiftDuration) {
+                    // A ride seen through a gap is a ride however few fixes it has (see rodeAcross).
+                    val gapRide = (s.startIndex..s.endIndex).any { it < points.lastIndex &&
+                        points[it + 1].time - points[it].time > config.minStopDuration && rodeAcross(points, it + 1) }
+                    if (!gapRide && (climb < config.minLiftClimb || s.duration < config.minLiftDuration)) {
                         segs[k] = s.copy(kind = ActivityKind.SKIING)
                     }
                 }
@@ -110,11 +127,20 @@ class ActivitySegmenter(val config: Config = Config()) {
         // would pull the queue at the bottom into the run before it. A short climbing stretch right before a lift is the lift.
         for (j in 0 until segs.size - 1) {
             val s = segs[j]
-            if (s.kind == ActivityKind.SKIING && segs[j + 1].kind == ActivityKind.LIFT && s.duration <= 30 &&
-                alt[s.endIndex] >= alt[s.startIndex]
-            ) segs[j] = s.copy(kind = ActivityKind.LIFT)
+            if (s.kind != ActivityKind.SKIING || segs[j + 1].kind != ActivityKind.LIFT) continue
+            if (s.duration <= 30 && alt[s.endIndex] >= alt[s.startIndex]) {
+                segs[j] = s.copy(kind = ActivityKind.LIFT)
+                continue
+            }
+            // A chair that climbs gently out of the station (under the 0.4 m/s the climb window needs) is still the
+            // chair: a steady, straight, climbing move right before the ride is the ride.
+            val from = liftEdge(points, alt, segs[j + 1].startIndex, s.startIndex, forward = false)
+            if (from < segs[j + 1].startIndex) {
+                segs[j] = s.copy(endIndex = from - 1, end = points[from].time)
+                segs[j + 1] = segs[j + 1].copy(startIndex = from, start = points[from].time)
+            }
         }
-        segs = merge(segs).toMutableList()
+        segs = merge(segs.filter { it.endIndex >= it.startIndex }).toMutableList()
 
         // ...and ends it early: the last seconds of the ride, still climbing, look like skiing when the run starts
         // right at the top. They'd start the run on whatever slope runs under the lift's line (Boch's line above
@@ -124,6 +150,9 @@ class ActivitySegmenter(val config: Config = Config()) {
             if (s.kind != ActivityKind.SKIING || segs[j - 1].kind != ActivityKind.LIFT) continue
             var i = s.startIndex
             while (i <= s.endIndex && points[i].time - s.start <= 30 && alt[i] >= alt[i - 1]) i++
+            // ...and longer when it's still a chair's steady, straight climb (Boch's last minute is gentle).
+            val far = liftEdge(points, alt, s.startIndex - 1, s.endIndex, forward = true)
+            if (far + 1 > i) i = far + 1
             if (i == s.startIndex) continue
             if (i > s.endIndex) {
                 segs[j] = s.copy(kind = ActivityKind.LIFT)
@@ -227,6 +256,49 @@ class ActivitySegmenter(val config: Config = Config()) {
     private companion object {
         /** Fixes further apart than this (s) aren't one continuous move. */
         const val MAX_STEP_GAP = 15.0
+    }
+
+    /**
+     * How far a lift ride that ends (or starts) at fix [edge] really goes, stepping [forward] (or back) no further
+     * than [limit] nor [Config.maxLiftEdge] seconds: over fixes still climbing (smoothed, a little noise allowed)
+     * at a lift's walking-pace-or-more along a straight line. [edge] itself when the next fix isn't like that, or
+     * when the stretch climbed under [Config.minLiftEdgeClimb]. Skiers don't climb steadily in a straight line.
+     */
+    private fun liftEdge(p: List<TrackPoint>, alt: DoubleArray, edge: Int, limit: Int, forward: Boolean): Int {
+        val step = if (forward) 1 else -1
+        var i = edge
+        while (true) {
+            val n = i + step
+            if (if (forward) n > limit else n < limit) break
+            if (abs(p[n].time - p[edge].time) > config.maxLiftEdge) break
+            val (a, b) = window(p, n, 5.0)
+            val dt = p[b].time - p[a].time
+            var d = 0.0
+            for (k in a + 1..b) d += p[k - 1].coordinate.distanceTo(p[k].coordinate)
+            if (dt <= 0 || d / dt < config.liftEdgeSpeed) break
+            val rising = if (forward) alt[n] >= alt[i] - 0.3 else alt[n] <= alt[i] + 0.3
+            if (!rising) break
+            i = n
+        }
+        if (i == edge) return edge
+        val lo = min(i, edge)
+        val hi = max(i, edge)
+        if (alt[hi] - alt[lo] < config.minLiftEdgeClimb) return edge
+        var path = 0.0
+        for (k in lo + 1..hi) path += p[k - 1].coordinate.distanceTo(p[k].coordinate)
+        val straight = p[lo].coordinate.distanceTo(p[hi].coordinate)
+        return if (path > 0 && straight / path >= 0.95) i else edge
+    }
+
+    /**
+     * True when fix [i] is at least [Config.minLiftClimb] above fix [i] - 1 and the climb across the gap between
+     * them is a lift's pace ([Config.gapLiftRate]): a ride with no good fixes in the cabin, or recorded only in part.
+     */
+    fun rodeAcross(p: List<TrackPoint>, i: Int): Boolean {
+        val dt = p[i].time - p[i - 1].time
+        val a = p[i - 1].altitude ?: return false
+        val b = p[i].altitude ?: return false
+        return dt > 0 && b - a >= config.minLiftClimb && (b - a) / dt >= config.gapLiftRate
     }
 
     /** True when the track rose at least [Config.minLiftClimb] between fix [i] - 1 and fix [i]. */
@@ -427,8 +499,10 @@ object StatsCalculator {
      * 5: distance is ski distance (runs only, 3D), without poor fixes or GPS wander while standing still.
      * 6: rides in a bus or car aren't skiing; vertical and top speed count runs only; top speed trusts the phone's
      *    own (Doppler) speed over speeds worked out from positions.
+     * 7: a gap in the recording that climbed at a lift's pace (no good fix in the cabin, paused in the queue) is a
+     *    lift ride, not a stop; a chair's gentle first and last minutes are the ride, not skiing.
      */
-    const val VERSION = 6
+    const val VERSION = 7
 
     /** Huts and bars of [map] where a long stop ends a run. */
     fun huts(map: ResortMap?): List<Coordinate> =
