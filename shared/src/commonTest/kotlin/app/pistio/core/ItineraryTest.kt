@@ -32,12 +32,12 @@ class ItineraryTest {
     private fun daolasa() {
         add("g37", WayType.LIFT, "Gondola 37 Spinale", 2400.0, 600.0, lift = LiftType.GONDOLA, ref = "37", name = "Spinale")
         add("w1", WayType.CONNECTOR, "Walk", 16.0, 15.0)
-        add("u1", WayType.PISTE, "Unnamed blue slope", 12.0, 5.0, PisteDifficulty.EASY, named = false)
+        add("u1", WayType.PISTE, "Blue slope", 12.0, 5.0, PisteDifficulty.EASY, named = false)
         add("b73", WayType.PISTE, "Blue 73 Spinale", 900.0, 120.0, PisteDifficulty.EASY, ref = "73", name = "Spinale")
         add("r73", WayType.PISTE, "Red 73 Spinale", 700.0, 80.0, PisteDifficulty.INTERMEDIATE, ref = "73", name = "Spinale")
         add("w3", WayType.CONNECTOR, "Walk", 140.0, 90.0)
         add("r77", WayType.PISTE, "Red 77 Fortini", 800.0, 90.0, PisteDifficulty.INTERMEDIATE, ref = "77", name = "Fortini")
-        add("u2", WayType.PISTE, "Unnamed blue slope", 57.0, 10.0, PisteDifficulty.EASY, named = false)
+        add("u2", WayType.PISTE, "Blue slope", 57.0, 10.0, PisteDifficulty.EASY, named = false)
         add("w2", WayType.CONNECTOR, "Walk", 66.0, 50.0)
         add("g32", WayType.LIFT, "Gondola 32 Fortini Express", 1800.0, 480.0, lift = LiftType.GONDOLA, ref = "32", name = "Fortini Express")
         add("b50", WayType.PISTE, "Blue 50 Pradalago facile", 1200.0, 150.0, PisteDifficulty.EASY, ref = "50", name = "Pradalago facile")
@@ -82,7 +82,7 @@ class ItineraryTest {
 
     @Test
     fun aFewMetresOfSlopeToTheLiftAreNotAStep() {
-        add("u", WayType.PISTE, "Unnamed blue slope", 23.0, 20.0, PisteDifficulty.EASY, named = false)
+        add("u", WayType.PISTE, "Blue slope", 23.0, 20.0, PisteDifficulty.EASY, named = false)
         add("g", WayType.LIFT, "Gondola 55 5 Laghi", 1900.0, 420.0, lift = LiftType.GONDOLA, ref = "55", name = "5 Laghi")
         add("r", WayType.PISTE, "Red 53", 1500.0, 200.0, PisteDifficulty.INTERMEDIATE, ref = "53", name = null)
         val legs = Itinerary.legs(route(), ways)
@@ -119,14 +119,14 @@ class ItineraryTest {
     @Test
     fun aLongUnnamedSlopeBetweenLiftsGetsItsColour() {
         add("g1", WayType.LIFT, "Chair 1", 900.0, 300.0, lift = LiftType.CHAIR_LIFT, ref = "1", name = null)
-        add("u", WayType.PISTE, "Unnamed red slope", 600.0, 90.0, PisteDifficulty.INTERMEDIATE, named = false)
+        add("u", WayType.PISTE, "Red slope", 600.0, 90.0, PisteDifficulty.INTERMEDIATE, named = false)
         add("g2", WayType.LIFT, "Drag 2", 400.0, 200.0, lift = LiftType.T_BAR, ref = "2", name = "Baby")
-        assertEquals(listOf("Take chairlift 1", "Ski red", "Take drag lift 2 Baby"), Itinerary.legs(route(), ways).map { it.title })
+        assertEquals(listOf("Take chairlift 1", "Ski red towards drag lift 2 Baby", "Take drag lift 2 Baby"), Itinerary.legs(route(), ways).map { it.title })
     }
 
     @Test
     fun onlyAnUnnamedSlopeStillGetsALine() {
-        add("u", WayType.PISTE, "Unnamed red slope", 90.0, 20.0, PisteDifficulty.INTERMEDIATE, named = false)
+        add("u", WayType.PISTE, "Red slope", 90.0, 20.0, PisteDifficulty.INTERMEDIATE, named = false)
         assertEquals("Ski red", Itinerary.legs(route(), ways).single().title)
     }
 

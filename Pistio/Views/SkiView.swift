@@ -506,12 +506,16 @@ struct RecordingPanel: View {
                     }
                 }
                 if let q = model.lastQueue {
-                    HStack(spacing: 8) {
-                        Circle().fill(q.color).frame(width: 9, height: 9)
-                        Text(sp.t(en: "Queue at ", ro: "Coadă la ") + q.liftName + ": " + LiveReportStyle.shared.wait(seconds: q.wait, sp: sp))
-                            .font(.body(14, .heavy)).foregroundStyle(.white).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Text(sp.t(en: "SHARED", ro: "TRIMIS")).font(.body(11, .bold)).tracking(0.8).foregroundStyle(Color.brandTeal)
+                    // Past tense, and gone 10 min after that ride: not "you're queueing" while you sit in a hut.
+                    TimelineView(.periodic(from: .now, by: 30)) { tl in
+                        if let line = q.drawerLine(now: tl.date.timeIntervalSince1970, sp: sp) {
+                            HStack(spacing: 8) {
+                                Circle().fill(q.color).frame(width: 9, height: 9)
+                                Text(line).font(.body(14, .heavy)).foregroundStyle(.white).lineLimit(1)
+                                Spacer(minLength: 0)
+                                Text(sp.t(en: "SHARED", ro: "TRIMIS")).font(.body(11, .bold)).tracking(0.8).foregroundStyle(Color.brandTeal)
+                            }
+                        }
                     }
                 }
             }

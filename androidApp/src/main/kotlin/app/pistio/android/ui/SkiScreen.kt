@@ -590,12 +590,16 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
                 LiveStat("${st.liftRides}", "", sp.t("Lifts", "Instalații"), Modifier.weight(1f))
             }
             val queue by vm.container.lastQueue.collectAsStateWithLifecycle()
-            queue?.let { q ->
+            // Past tense, and gone 10 min after that ride: not "you're queueing" while you sit in a hut.
+            val now by androidx.compose.runtime.produceState(System.currentTimeMillis() / 1000.0) {
+                while (true) { kotlinx.coroutines.delay(30_000); value = System.currentTimeMillis() / 1000.0 }
+            }
+            queue?.let { q -> q.drawerLine(now, sp)?.let { line -> q to line } }?.let { (q, line) ->
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(9.dp).background(q.level.color, CircleShape))
                     Spacer(Modifier.width(8.dp))
-                    Text(sp.t("Queue at ", "Coadă la ") + q.liftName + ": " + LiveReportStyle.wait(q.wait, sp),
+                    Text(line,
                         style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f))
                     Text(sp.t("SHARED", "TRIMIS"), style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
@@ -788,7 +792,7 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // Several unnamed blue slopes read as one chip ("Unnamed blue slope ×3").
+                    // Several unnamed blue slopes read as one chip ("Blue slope ×3").
                     ways.groupBy { sp.shortName(it) }.forEach { (name, same) ->
                         val w = same.first()
                         AssistChip(onClick = { onPick(w) }, label = { Text(if (same.size > 1) "$name ×${same.size}" else name, maxLines = 1) },
