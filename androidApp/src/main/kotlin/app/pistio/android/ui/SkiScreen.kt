@@ -550,8 +550,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (s.isPaused) Box(Modifier.size(10.dp).background(Color.White.copy(alpha = 0.5f), CircleShape)) else PulsingDot()
             Spacer(Modifier.width(8.dp))
-            Text(if (s.isPaused) app.pistio.core.activity.LiveStatus.paused(s.pause, sp)
-                else app.pistio.core.activity.LiveStatus.line(s.state, mapState?.first, s.lastPoint?.coordinate, sp),
+            Text(app.pistio.core.activity.LiveStatus.line(s.state, s.pause, mapState?.first, s.lastPoint?.coordinate, sp),
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             app.pistio.core.activity.LiveStatus.altitude(s.altitude ?: s.lastPoint?.altitude)?.let {

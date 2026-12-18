@@ -51,3 +51,24 @@ class CampiglioRouteTest {
         assertTrue(checked > 100)
     }
 }
+
+/** Red 73 "Spinale diretta" is five OSM ways; the short one at the top is tagged easy. It's red, everywhere. */
+class CampiglioSlopeColourTest {
+    private val map = OsmImporter.build("madonna-di-campiglio", "Campiglio",
+        CampiglioSlopeColourTest::class.java.getResource("/campiglio-osm.json")!!.readText())
+
+    @Test
+    fun red73IsRedFromTheTopOfSpinale() {
+        val parts = map.ways.values.filter { it.type == WayType.PISTE && it.ref == "73" }
+        assertTrue(parts.any { it.difficulty == PisteDifficulty.EASY }, "the data still has the easy-tagged piece")
+        assertTrue(parts.all { it.signedDifficulty == PisteDifficulty.INTERMEDIATE }, parts.joinToString { "${it.id} ${it.signedDifficulty}" })
+        val top = parts.first { it.difficulty == PisteDifficulty.EASY }
+        assertEquals("red 73, Spinale diretta", app.pistio.core.i18n.Speech.EN.officialName(top))
+        // From Spinale's top station, the first instruction down 73 says red.
+        val start = top.geometry.first()
+        val end = parts.maxBy { it.length }.geometry.last()
+        val r = assertNotNull(Router(map).route(start, map.nearestNode(end)!!, SkierProfile.INTERMEDIATE, RoutingConditions(1_700_000_000.0)))
+        val text = app.pistio.core.guidance.ManeuverBuilder.build(r, map).first().text
+        assertTrue(!text.contains("blue 73"), text)
+    }
+}

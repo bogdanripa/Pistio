@@ -3,6 +3,7 @@ package app.pistio.core
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.activity.AutoPause
 import app.pistio.core.activity.LiveActivityDetector
+import app.pistio.core.activity.LiveStatus
 import app.pistio.core.activity.PauseChange
 import app.pistio.core.activity.PauseReason
 import app.pistio.core.activity.RecordingMode
@@ -242,6 +243,77 @@ class RealDayCampiglioTest {
         }
     }
 
+    /**
+     * The recorder as the phones run it, not the logbook: fixes only every few metres (the distance filter, so few
+     * while standing), auto-pause dropping the paused stretch, the app killed and relaunched once (its checkpoint
+     * restored, no live state), the drawer's numbers from [PistioCore.analyseLive] every 10 s and a clock tick every
+     * 15 s while nothing comes in. The drawer counts the same three runs as the logbook, never more on the way, and
+     * never says "Skiing" or "On a lift" at the hut.
+     */
+    @Test
+    fun theLiveDrawerCountsThreeRunsAndKnowsHeIsAtTheHut() {
+        for ((walk, queue) in listOf(60 to 0, 120 to 45, 180 to 90)) {
+            val tag = "walk $walk s, queue $queue s"
+            val all = day(walk, queue)
+            val insights = DayInsights.of(SkiDay.create(null, TrackSource.RECORDED, null, all).withLiftQueues(map), map)
+            val (bottom, drinks) = insights.entries.filter { it.isBreak }
+            // Killed during the stop at the bottom: two minutes of nothing, then relaunched from the checkpoint.
+            val killedFrom = bottom.start + 5 * 60
+            val killedTo = killedFrom + 120
+
+            val pause = AutoPause().apply { useMap(map) }
+            val recorded = mutableListOf<TrackPoint>()
+            var state: ActivityKind? = null
+            var runs = 0
+            var lastAnalysis = Double.NEGATIVE_INFINITY
+            var lastFix: TrackPoint? = null
+            val atHut = mutableListOf<Pair<Double, String>>()
+            var t = all.first().time
+            var i = 0
+            val end = all.last().time
+            while (t <= end) {
+                // The fixes the phone delivers this second (none while killed, few while standing).
+                while (i < all.size && all[i].time <= t) {
+                    val p = all[i++]
+                    if (p.time in killedFrom..killedTo) continue
+                    val last = lastFix
+                    if (last != null && last.coordinate.distanceTo(p.coordinate) < 3.0) continue
+                    if (last != null && last.time < killedFrom && p.time > killedTo) state = null // relaunched: unknown
+                    lastFix = p
+                    pause.onFix(p, state)?.let { if (it.mode == RecordingMode.PAUSED) state = ActivityKind.STOPPED }
+                    if (!pause.isPaused) recorded += p
+                }
+                if (t in killedFrom..killedTo) { t += 1; continue }
+                // The clock: auto-pause and the live state move on without fixes too.
+                if ((t - all.first().time).toLong() % 15 == 0L && recorded.isNotEmpty()) {
+                    pause.tick(t, state)?.let { if (it.mode == RecordingMode.PAUSED) state = ActivityKind.STOPPED }
+                    if (!pause.isPaused) state = PistioCore.liveState(recorded, map, state, t)
+                }
+                if (!pause.isPaused && recorded.size > 10 && t - lastAnalysis >= 10) {
+                    lastAnalysis = t
+                    val a = PistioCore.analyseLive(recorded, map, state, t)
+                    state = a.state
+                    assertEquals(a.stats.runs, a.runs.size, "$tag: drawer runs vs its list at ${t - t0}")
+                    assertTrue(a.stats.runs >= runs, "$tag: the run count went down at ${t - t0}: $runs → ${a.stats.runs}")
+                    runs = a.stats.runs
+                    assertTrue(runs <= 3, "$tag: $runs runs at ${t - t0}")
+                }
+                if (t >= drinks.start + 90 && t <= drinks.end - 5) {
+                    atHut += t to LiveStatus.label(state, pause.reason, sp)
+                }
+                t += 1
+            }
+            val final = PistioCore.analyseLive(recorded, map, state, end)
+            assertEquals(3, final.stats.runs, tag)
+            assertEquals(3, final.runs.size, tag)
+            // At the hut: stopped, then paused; never skiing or on the lift.
+            assertTrue(atHut.isNotEmpty())
+            assertTrue(atHut.all { it.second == "Stopped" || it.second == "Paused" },
+                "$tag: " + atHut.filter { it.second != "Stopped" && it.second != "Paused" }.take(5).map { "${it.first - drinks.start} ${it.second}" })
+            assertTrue(atHut.any { it.second == "Paused" }, tag)
+        }
+    }
+
     /** The descents of [day] as drawn: path length with the drop (3D), runs only. */
     private fun descentPaths(): Double {
         fun len(path: List<Coordinate>, drop: Double): Double {
@@ -265,7 +337,7 @@ class RealDayCampiglioTest {
         for ((tag, rng) in listOf("clean" to null, "jitter" to Random(7), "jitter 2" to Random(2026))) {
             val points = day(rng = rng)
             val logged = SkiDay.create(null, TrackSource.RECORDED, null, points).withLiftQueues(map)
-            val live = PistioCore.analyseLive(points, map, null).stats
+            val live = PistioCore.analyseLive(points, map, null, points.last().time).stats
             for (st in listOf(logged.stats, live)) {
                 assertTrue(kotlin.math.abs(st.downhillDistance - descents) <= descents * 0.05,
                     "$tag: ski distance ${st.downhillDistance} vs descents $descents")
@@ -274,7 +346,7 @@ class RealDayCampiglioTest {
             // One value: the runs add up to the headline, in the logbook and in the drawer's run list.
             val insights = DayInsights.of(logged, map)
             assertEquals(logged.stats.downhillDistance, insights.runs.sumOf { it.distance }, 1.0, tag)
-            assertEquals(live.downhillDistance, PistioCore.analyseLive(points, map, null).runs.sumOf { it.distance }, 1.0, tag)
+            assertEquals(live.downhillDistance, PistioCore.analyseLive(points, map, null, points.last().time).runs.sumOf { it.distance }, 1.0, tag)
         }
         // The stops' wander and the poor fixes add (almost) nothing.
         val clean = SkiDay.create(null, TrackSource.RECORDED, null, day()).stats.downhillDistance

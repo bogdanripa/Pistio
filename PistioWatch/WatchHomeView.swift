@@ -106,6 +106,7 @@ struct WatchHomeView: View {
     }
 
     private func activity(_ s: WatchSnapshot) -> String {
+        if let status = s.status { return status }
         if s.paused { return "Paused" }
         return switch s.activity { case "LIFT": "On the lift"; case "SKIING": "Skiing"; default: "Recording" }
     }

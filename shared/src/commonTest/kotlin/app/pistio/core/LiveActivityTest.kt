@@ -3,7 +3,9 @@ package app.pistio.core
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.activity.ActivitySegmenter
 import app.pistio.core.activity.LiveActivityDetector
+import app.pistio.core.activity.LiveMode
 import app.pistio.core.activity.LiveStatus
+import app.pistio.core.activity.PauseReason
 import app.pistio.core.i18n.Speech
 import kotlin.math.sin
 import kotlin.test.Test
@@ -73,8 +75,8 @@ class LiveActivityTest {
         // Eight seconds of fixes after pressing Start: nothing to tell yet.
         val start = leg(null, 8, 10.0, -3.0, t0 = 1000.0)
         assertNull(analyse(start))
-        assertNull(PistioCore.analyseLive(start, null, null).state)
-        assertEquals(ActivityKind.STOPPED, PistioCore.analyseLive(start, null, null).activity)
+        assertNull(PistioCore.analyseLive(start, null, null, start.last().time).state)
+        assertEquals(ActivityKind.STOPPED, PistioCore.analyseLive(start, null, null, start.last().time).activity)
         val sp = Speech(app.pistio.core.i18n.Lang.EN, null)
         assertEquals("Recording · Starting…", LiveStatus.line(null, null, null, sp))
         // Relaunched mid-ride: the checkpoint said lift, and a few fresh fixes after the gap don't change that.
@@ -94,5 +96,88 @@ class LiveActivityTest {
         val ride = leg(null, 90, 5.0, 2.5, t0 = 1000.0)
         assertEquals(ActivityKind.LIFT, analyse(ride + leg(ride.last(), 30, 0.1, 0.0), previous = ActivityKind.LIFT))
         assertTrue(LiveActivityDetector.label(null) == "starting" && LiveActivityDetector.label(ActivityKind.LIFT) == "lift")
+    }
+
+    @Test
+    fun standingStillAfterALiftBecomesAStopNotALiftForever() {
+        // Off the chair at the top: a few seconds' shuffle, then standing there (the hut terrace, a map check).
+        val ride = leg(null, 240, 2.5, 1.2, t0 = 1000.0)
+        val off = leg(ride.last(), 10, 1.0, 0.0)
+        var prev: ActivityKind? = ActivityKind.LIFT
+        val states = mutableListOf<Pair<Int, ActivityKind?>>()
+        var points = ride + off
+        for (s in 1..300) {
+            points = points + leg(points.last(), 1, 0.1, 0.0)
+            prev = analyse(points, prev)
+            states += s to prev
+        }
+        // The first minute is still the lift (chairs stop now and then)...
+        assertTrue(states.filter { it.first <= 45 }.all { it.second == ActivityKind.LIFT }, states.take(60).toString())
+        // ...but after ~60–90 s of standing it's a stop, and it stays one.
+        val firstStop = states.first { it.second == ActivityKind.STOPPED }.first
+        assertTrue(firstStop in 60..90, "stopped after $firstStop s")
+        assertTrue(states.filter { it.first >= firstStop }.all { it.second == ActivityKind.STOPPED })
+    }
+
+    @Test
+    fun noFixesWhileStandingStillIsAStopJudgedAtNow() {
+        // Phones send a fix only every few metres: standing still, nothing comes in. Judged at the clock, not the last fix.
+        val ski = leg(null, 120, 10.0, -3.0, t0 = 1000.0)
+        val end = ski.last().time
+        val detector = LiveActivityDetector
+        assertEquals(ActivityKind.SKIING, detector.classify(ski, emptyList(), null, ActivityKind.SKIING, end + 5))
+        assertEquals(ActivityKind.STOPPED, detector.classify(ski, emptyList(), null, ActivityKind.SKIING, end + 40))
+        assertEquals(ActivityKind.STOPPED, PistioCore.liveState(ski, null, ActivityKind.SKIING, end + 25 * 60))
+        // Off a lift, silent: the lift for a minute, then a stop.
+        val ride = leg(null, 240, 2.5, 1.2, t0 = 1000.0)
+        val top = ride.last().time
+        assertEquals(ActivityKind.LIFT, detector.classify(ride, emptyList(), null, ActivityKind.LIFT, top + 40))
+        assertEquals(ActivityKind.STOPPED, detector.classify(ride, emptyList(), null, ActivityKind.LIFT, top + 90))
+        // Unknown stays unknown (a relaunch with no fresh fixes): "Starting…", never a guess.
+        assertNull(detector.classify(ski, emptyList(), null, null, end + 600))
+    }
+
+    @Test
+    fun aChairHeldMidLineStaysALift() {
+        val map = SampleResort.map()
+        val lift = map.ways.values.first { it.name == "Fortini" }
+        val a = lift.geometry.first()
+        val b = lift.geometry.last()
+        fun at(f: Double) = Coordinate(a.latitude + (b.latitude - a.latitude) * f, a.longitude + (b.longitude - a.longitude) * f)
+        // Riding to half-way, then held there for three minutes.
+        val ride = (0..60).map { i -> TrackPoint(i.toDouble(), at(i / 120.0), 1500.0 + 1.0 * i, 5.0, 2.5) }
+        val held = (1..180).map { i -> TrackPoint(60.0 + i, at(0.5), 1560.0, 5.0, 0.0) }
+        assertEquals(ActivityKind.LIFT, LiveActivityDetector.classify(ride + held, emptyList(), map, ActivityKind.LIFT))
+        assertEquals(ActivityKind.LIFT, LiveActivityDetector.classify(ride, emptyList(), map, ActivityKind.LIFT, 60.0 + 300))
+        // At its top station, it's a stop.
+        val atTop = (1..120).map { i -> TrackPoint(60.0 + i, b, 1700.0, 5.0, 0.0) }
+        assertEquals(ActivityKind.STOPPED, LiveActivityDetector.classify(ride + atTop, emptyList(), map, ActivityKind.LIFT))
+    }
+
+    @Test
+    fun everySurfaceShowsTheSameState() {
+        val sp = Speech(app.pistio.core.i18n.Lang.EN, null)
+        // A pause wins over whatever the detector last said: the drawer can't say "Skiing" while the Lock Screen says "Paused".
+        for (a in listOf(null, ActivityKind.SKIING, ActivityKind.LIFT, ActivityKind.STOPPED)) {
+            assertEquals(LiveMode.PAUSED, LiveStatus.mode(a, PauseReason.AUTO))
+            assertEquals("Paused · resumes when you move", LiveStatus.line(a, PauseReason.AUTO, null, null, sp))
+            assertEquals("Paused", LiveStatus.line(a, PauseReason.MANUAL, null, null, sp))
+            assertEquals("Paused", LiveStatus.label(a, PauseReason.AUTO, sp))
+            assertEquals(ActivityKind.STOPPED, LiveStatus.mode(a, PauseReason.MANUAL).activity)
+        }
+        val cases = mapOf(
+            null to Triple(LiveMode.STARTING, "Recording · Starting…", "Starting…"),
+            ActivityKind.SKIING to Triple(LiveMode.SKIING, "Recording · Skiing", "Skiing"),
+            ActivityKind.LIFT to Triple(LiveMode.LIFT, "Recording · On a lift", "On a lift"),
+            ActivityKind.STOPPED to Triple(LiveMode.STOPPED, "Recording · Stopped", "Stopped"),
+        )
+        for ((a, expected) in cases) {
+            val (mode, line, label) = expected
+            assertEquals(mode, LiveStatus.mode(a, null))
+            assertEquals(line, LiveStatus.line(a, null, null, null, sp))
+            assertEquals(label, LiveStatus.label(a, null, sp))
+        }
+        assertEquals("stopped", LiveMode.STOPPED.key)
+        assertEquals("paused", LiveMode.PAUSED.key)
     }
 }

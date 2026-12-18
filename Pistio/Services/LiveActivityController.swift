@@ -59,12 +59,8 @@ final class LiveActivityController {
         let sp = model.speech
         let s = r.liveStats
         let place = r.lastPoint.flatMap { p in model.map?.nearestWay(to: p.coordinate, maxDistance: 40) }.map { sp.shortName(way: $0) }
-        let activity: String
-        switch r.currentActivity {
-        case .skiing: activity = "skiing"
-        case .lift: activity = "lift"
-        default: activity = "stopped"
-        }
+        // The same state as the drawer and the watch (LiveStatus): a pause shows as paused, not "Stopped".
+        let mode = r.liveMode
         return .init(
             altitude: r.lastPoint?.altitude.map { Int(($0.doubleValue / 10).rounded()) * 10 },
             // Ski distance (runs only), the same value as the drawer's "Skied": never lifts or walks.
@@ -72,10 +68,8 @@ final class LiveActivityController {
             verticalM: Int(s.verticalDescent.rounded()),
             runs: Int(s.runs),
             topSpeedKmh: Int((s.topSpeed * 3.6).rounded()),
-            activity: activity,
-            activityLabel: activity == "skiing" ? sp.t(en: "Skiing", ro: "Schiezi")
-                : activity == "lift" ? sp.t(en: "On a lift", ro: "Pe instalație")
-                : r.liveState == nil ? sp.t(en: "Recording", ro: "Înregistrez") : sp.t(en: "Stopped", ro: "Oprit"),
+            activity: mode.key,
+            activityLabel: LiveStatus.shared.label(mode: mode, sp: sp),
             place: place,
             guidance: model.navigator.route != nil ? model.navigator.lastSpoken?.text : nil)
     }

@@ -100,7 +100,7 @@ object PisteMapStyle {
         // a number, so a run named "7" and a run numbered 7 never share a group.
         fun labelOf(w: MapWay): String? = w.ref?.takeIf { it.isNotBlank() } ?: w.name?.takeIf { it.isNotBlank() }
         val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 && labelOf(it) != null }
-        for ((key, parts) in pistes.groupBy { Triple(labelOf(it)!!.lowercase(), it.difficulty, !it.ref.isNullOrBlank()) }) {
+        for ((key, parts) in pistes.groupBy { Triple(labelOf(it)!!.lowercase(), it.signedDifficulty, !it.ref.isNullOrBlank()) }) {
             val numbered = key.third
             val chosen = mutableListOf<Coordinate>()
             for (way in parts.sortedByDescending { it.length }) {
@@ -114,7 +114,7 @@ object PisteMapStyle {
                     labelOf(way)!!,
                     mid,
                     minZoom = (if (numbered) 13.5 else 15.0) + if (chosen.size > 1) 1.0 else 0.0,
-                    difficulty = way.difficulty, wayId = way.id,
+                    difficulty = way.signedDifficulty, wayId = way.id,
                 )
             }
         }

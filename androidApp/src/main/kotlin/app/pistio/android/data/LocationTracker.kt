@@ -71,6 +71,8 @@ data class RecordingState(
     val pause: app.pistio.core.activity.PauseReason? = null,
 ) {
     val isPaused: Boolean get() = pause != null
+    /** The one live mode every surface shows (drawer, notification, watch), from [state] and [pause] (see LiveStatus). */
+    val mode: app.pistio.core.activity.LiveMode get() = app.pistio.core.activity.LiveStatus.mode(state, pause)
 }
 
 /**
@@ -98,6 +100,8 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     var isNavigating = false
         private set
     private var serviceRunning = false
+    /** Ticks while recording: standing still sends no fixes, yet auto-pause and the live state must move on. */
+    private var clock: kotlinx.coroutines.Job? = null
 
     init {
         // Resume a recording interrupted by the process being killed.
@@ -173,6 +177,31 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         autoPause.reset()
         _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint, startedAt = System.currentTimeMillis() / 1000.0)
         updateService()
+        startClock()
+    }
+
+    private fun startClock() {
+        clock?.cancel()
+        clock = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(15_000)
+                tick()
+            }
+        }
+    }
+
+    /**
+     * No fixes for a while (standing still, indoors): auto-pause may still pause, and the live state moves on
+     * ("On a lift" becomes "Stopped" a minute after getting off) instead of sticking at the last thing it saw.
+     */
+    private fun tick() {
+        val st = _state.value
+        if (!st.isRecording || st.demo || st.isPaused) return
+        val now = System.currentTimeMillis() / 1000.0
+        autoPause.tick(now, st.state)?.let { apply(it); return }
+        val last = points.lastOrNull() ?: return
+        if (analysing || now - last.time < 20) return
+        setState(app.pistio.core.PistioCore.liveState(points.toList(), currentMap(), st.state, now))
     }
 
     /**
@@ -185,6 +214,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         val last = points.lastOrNull()
         val gap = last?.let { System.currentTimeMillis() / 1000.0 - it.time }
         app.pistio.android.Diag.log("recording", "resume", mapOf("points" to points.size, "gap" to gap?.toInt()))
+        startClock()
         analyse(force = true)
     }
 
@@ -208,19 +238,24 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         val snapshot = points.toList()
         val map = currentMap()
         val previous = _state.value.state
+        val now = System.currentTimeMillis() / 1000.0
         scope.launch {
-            val a = runCatching { withContext(Dispatchers.Default) { app.pistio.core.PistioCore.analyseLive(snapshot, map, previous) } }
+            val a = runCatching { withContext(Dispatchers.Default) { app.pistio.core.PistioCore.analyseLive(snapshot, map, previous, now) } }
             analysing = false
             val r = a.getOrNull() ?: return@launch
             if (!_state.value.isRecording) return@launch
             _state.update { it.copy(liveStats = r.stats, track = snapshot, segments = r.segments, runs = r.runs) }
-            val recent = snapshot.lastOrNull()?.let { System.currentTimeMillis() / 1000.0 - it.time < 180 } ?: false
-            setState(if (_state.value.isPaused) ActivityKind.STOPPED else if (recent) r.state else null)
+            // Judged at the clock: a restored checkpoint with no fresh fixes stays "Starting…", a long silence is a stop.
+            setState(if (_state.value.isPaused) ActivityKind.STOPPED else r.state)
         }
     }
 
     /** Resumes the foreground service after a restart if a recording was in progress. */
-    fun resumeIfNeeded() { if (_state.value.isRecording && !_state.value.isPaused) barometer(true); updateService() }
+    fun resumeIfNeeded() {
+        if (_state.value.isRecording && !_state.value.isPaused) barometer(true)
+        if (_state.value.isRecording && clock == null) startClock()
+        updateService()
+    }
 
     fun setNavigating(on: Boolean) {
         isNavigating = on
@@ -259,6 +294,8 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         app.pistio.android.Diag.log("recording", "stop", mapOf("points" to points.size))
         barometer(false)
         autoPause.reset()
+        clock?.cancel()
+        clock = null
         val recorded = points.toList()
         points.clear()
         checkpoint.delete()
@@ -398,12 +435,9 @@ class RecordingService : LifecycleService() {
         val stats = st.liveStats
         val resort = container.mapState.value?.first?.name
         val here = wayHere(st)?.let { sp.shortName(it) }
-        val activity = if (st.isPaused) app.pistio.core.activity.LiveStatus.paused(st.pause, sp) else when (st.state) {
-            ActivityKind.SKIING -> sp.t("Skiing", "Schiezi")
-            ActivityKind.LIFT -> sp.t("On a lift", "Pe instalație")
-            ActivityKind.STOPPED -> sp.t("Stopped", "Oprit")
-            null -> sp.t("Recording", "Înregistrez")
-        }
+        // The same state as the drawer and the watch (LiveStatus).
+        val activity = if (st.isPaused) app.pistio.core.activity.LiveStatus.paused(st.pause, sp)
+            else app.pistio.core.activity.LiveStatus.label(st.mode, sp)
         val altitude = st.lastPoint?.altitude?.let { "${it.roundToInt()} m" }
         // Ski distance (runs only), the same value as the drawer's "Skied" and the watch.
         val distance = app.pistio.android.ui.Format.distance(stats.downhillDistance)

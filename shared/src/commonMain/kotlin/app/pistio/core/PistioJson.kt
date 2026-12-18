@@ -59,7 +59,7 @@ object PistioJson {
 
     fun encodeMap(map: ResortMap): String = json.encodeToString(ResortMap.serializer(), map)
     @Throws(Exception::class)
-    fun decodeMap(s: String): ResortMap = json.decodeFromString(ResortMap.serializer(), s)
+    fun decodeMap(s: String): ResortMap = json.decodeFromString(ResortMap.serializer(), s).withSlopeColours()
 
     fun encodeResorts(list: List<ResortInfo>): String = json.encodeToString(ListSerializer(ResortInfo.serializer()), list)
     @Throws(Exception::class)
