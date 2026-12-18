@@ -102,6 +102,24 @@ class ActivitySegmenter(val config: Config = Config()) {
         }
         segs = merge(segs).toMutableList()
 
+        // ...and ends it early: the last seconds of the ride, still climbing, look like skiing when the run starts
+        // right at the top. They'd start the run on whatever slope runs under the lift's line (Boch's line above
+        // blue 72) and add the chair's last 50-100 m to it. Up to 30 s of climbing right after a lift is the lift.
+        for (j in 1 until segs.size) {
+            val s = segs[j]
+            if (s.kind != ActivityKind.SKIING || segs[j - 1].kind != ActivityKind.LIFT) continue
+            var i = s.startIndex
+            while (i <= s.endIndex && points[i].time - s.start <= 30 && alt[i] >= alt[i - 1]) i++
+            if (i == s.startIndex) continue
+            if (i > s.endIndex) {
+                segs[j] = s.copy(kind = ActivityKind.LIFT)
+            } else {
+                segs[j - 1] = segs[j - 1].copy(endIndex = i - 1, end = points[i].time)
+                segs[j] = s.copy(startIndex = i, start = points[i].time)
+            }
+        }
+        segs = merge(segs).toMutableList()
+
         // Gondolas often run level or dip slightly mid-way (Fortini, Grostè, Pradalago in Campiglio). A short,
         // straight, steady stretch without real descent between two lift parts is the same ride.
         var k = 1
@@ -303,8 +321,9 @@ object StatsCalculator {
      * Bumped whenever runs or stats are counted differently, so the apps recompute saved days once.
      * 2: runs no longer split at short stops; top speed must hold for 3 s and GPS jumps are dropped.
      * 3: a lift ridden while the recording was paused ends the run; recordings cut by a restart are joined.
+     * 4: the last climbing seconds of a lift ride are the ride, not the start of the next run.
      */
-    const val VERSION = 3
+    const val VERSION = 4
 
     /** Huts and bars of [map] where a long stop ends a run. */
     fun huts(map: ResortMap?): List<Coordinate> =

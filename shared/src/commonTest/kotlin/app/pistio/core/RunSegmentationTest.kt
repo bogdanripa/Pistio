@@ -158,30 +158,30 @@ class RunSegmentationTest {
         val segs = ActivitySegmenter().segment(joined.points)
         assertEquals(2, StatsCalculator.runs(joined.points, segs).size)
     }
+}
 
-    /** Points along [path] at [speed] m/s, 1 Hz, with altitude from [alt] (0..1 progress → metres). */
-    private fun along(path: List<Coordinate>, t0: Double, speed: Double, alt: (Double) -> Double): List<TrackPoint> {
-        val legs = path.zipWithNext()
-        val total = legs.sumOf { (a, b) -> a.distanceTo(b) }
-        val out = mutableListOf<TrackPoint>()
-        var s = 0.0
-        var t = t0
-        while (s <= total) {
-            var rest = s
-            var c = path.last()
-            for ((a, b) in legs) {
-                val d = a.distanceTo(b)
-                if (rest <= d) {
-                    val f = rest / d
-                    c = Coordinate(a.latitude + (b.latitude - a.latitude) * f, a.longitude + (b.longitude - a.longitude) * f)
-                    break
-                }
-                rest -= d
+/** Points along [path] at [speed] m/s, 1 Hz, with altitude from [alt] (0..1 progress → metres). */
+internal fun along(path: List<Coordinate>, t0: Double, speed: Double, alt: (Double) -> Double): List<TrackPoint> {
+    val legs = path.zipWithNext()
+    val total = legs.sumOf { (a, b) -> a.distanceTo(b) }
+    val out = mutableListOf<TrackPoint>()
+    var s = 0.0
+    var t = t0
+    while (s <= total) {
+        var rest = s
+        var c = path.last()
+        for ((a, b) in legs) {
+            val d = a.distanceTo(b)
+            if (rest <= d) {
+                val f = rest / d
+                c = Coordinate(a.latitude + (b.latitude - a.latitude) * f, a.longitude + (b.longitude - a.longitude) * f)
+                break
             }
-            out += TrackPoint(t, c, altitude = alt(s / total), speed = speed)
-            s += speed
-            t += 1.0
+            rest -= d
         }
-        return out
+        out += TrackPoint(t, c, altitude = alt(s / total), speed = speed)
+        s += speed
+        t += 1.0
     }
+    return out
 }
