@@ -289,8 +289,9 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             }
         }
         ToggleRow("Spoken turn-by-turn guidance", s.voiceGuidance) { v -> vm.settings.update { it.copy(voiceGuidance = v) } }
-        Text("Quiet until a junction or lift is close. Ask with the mic button, a headset button press or your watch: " +
-            "\"let's go to slope 32\", \"what's next\", \"how long\", \"stop navigation\".", style = MaterialTheme.typography.bodySmall)
+        Text("Quiet until a junction or lift is close. Ask with the mic button or your watch: " +
+            "\"let's go to slope 32\", \"what's next\", \"how long\", \"stop navigation\". " +
+            "With the screen off, a headset button press repeats the next step.", style = MaterialTheme.typography.bodySmall)
         SectionTitle("Privacy")
         ToggleRow("Share my live location with friends", s.shareLiveLocation) { v ->
             app.pistio.android.Diag.log("sharing", "toggled", mapOf("on" to v))

@@ -76,7 +76,7 @@ class PresenceManager(private val context: Context) {
     fun refresh() { runCatching { rearm() } }
 
     private fun rearm() {
-        val on = container.settings.current.skiDayReminders && hasBackgroundPermission
+        val on = ENABLED && container.settings.current.skiDayReminders && hasBackgroundPermission
         val wm = WorkManager.getInstance(context)
         if (!on) {
             wm.cancelUniqueWork(PERIODIC)
@@ -169,6 +169,13 @@ class PresenceManager(private val context: Context) {
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION)
     }
 
+    /** Started from the watch while the phone app is in the background: one tap opens the app and starts. */
+    fun askToStart() {
+        val sp = container.speech()
+        notify(NudgeKind.START, sp.t("Start your ski day?", "Pornești ziua de schi?"),
+            sp.t("Tap to start recording on your phone.", "Atinge ca să pornești înregistrarea pe telefon."))
+    }
+
     private fun notify(kind: NudgeKind, title: String, text: String) {
         if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) return
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -206,6 +213,12 @@ class PresenceManager(private val context: Context) {
         const val ACTION_GEOFENCE = "app.pistio.GEOFENCE"
         const val ACTION_NOT_TODAY = "app.pistio.NOT_TODAY"
         const val ACTION_DISMISS = "app.pistio.DISMISS"
+        /**
+         * Automatic ski-day reminders need "Allow all the time" location (geofences and periodic checks).
+         * Off for the first Play release, which ships without background location; recording and
+         * navigation with the screen off use the foreground service and don't need it.
+         */
+        const val ENABLED = false
         private const val CHANNEL = "reminders"
         private const val NOTIFICATION = 42
         private const val PERIODIC = "presence"

@@ -107,7 +107,11 @@ class PhoneWearService : WearableListenerService() {
                 WatchPaths.VOICE -> navigator.handleVoice(text)
                 WatchPaths.ACTION -> when (text) {
                     "STOP_NAVIGATION" -> navigator.stop()
-                    "START_RECORDING" -> if (!tracker.state.value.isRecording) tracker.startRecording()
+                    // Android only lets the app start GPS while it's on screen (no background location),
+                    // so from the background the phone shows a one-tap "Start" notification instead.
+                    "START_RECORDING" -> if (!tracker.state.value.isRecording) {
+                        if (app.isVisible) tracker.startRecording() else app.container.presence.askToStart()
+                    }
                     "STOP_RECORDING" -> if (tracker.state.value.isRecording) tracker.stopRecording()
                     "REPEAT" -> navigator.handleVoice("repeat")
                     "GROUP_START" -> navigator.handleVoice("where is everyone")
