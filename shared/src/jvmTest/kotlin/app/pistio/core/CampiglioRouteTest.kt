@@ -52,6 +52,62 @@ class CampiglioRouteTest {
     }
 }
 
+/** About a third of Campiglio's piste ways have no number or name; directions never call one "Unnamed". */
+class CampiglioUnnamedSlopeTest {
+    private val map = OsmImporter.build("madonna-di-campiglio", "Campiglio",
+        CampiglioUnnamedSlopeTest::class.java.getResource("/campiglio-osm.json")!!.readText())
+    private val router = Router(map)
+    private val cond = RoutingConditions(1_700_000_000.0)
+    private fun lift(ref: String) = map.catalog.first { it.isLift && it.ref == ref }
+    private fun route(from: String, to: String) =
+        assertNotNull(router.route(lift(from).geometry.last(), map.nearestNode(lift(to).geometry.first())!!, SkierProfile.INTERMEDIATE, cond))
+
+    @Test
+    fun aShortUnnamedStartJoinsTheRunItLeadsInto() {
+        // From the top of chairlift 3 Spolverino: 47 m of unnamed blue, then blue 7 Panoramica.
+        val r = route("3", "5")
+        val first = r.steps.first { it.type == WayType.PISTE }
+        assertTrue(map.ways.getValue(first.wayId).isNamed.not() && first.distance < 80, r.summary)
+        val ms = app.pistio.core.guidance.ManeuverBuilder.build(r, map)
+        assertEquals("Start down blue 7, Panoramica.", ms.first().text)
+        assertEquals("Straight on · Blue 7 Panoramica", ms.first().short)
+        // The itinerary line for blue 7 includes the 47 m and its time.
+        val legs = Itinerary.legs(r, map.ways)
+        assertEquals("Ski blue 7 Panoramica", legs.first().title)
+        val seven = r.steps.takeWhile { map.ways[it.wayId]?.ref != "12" }
+        assertEquals(seven.sumOf { it.distance }, legs.first().distance, 0.01)
+        assertEquals(seven.sumOf { it.duration }, legs.first().duration, 0.01)
+    }
+
+    @Test
+    fun aLongUnnamedStretchSaysWhereItLeads() {
+        // 439 m of unnamed blue off red 48 Fiocco di neve, towards red 52 Pradalago provetti.
+        val r = route("35", "38")
+        val texts = app.pistio.core.guidance.ManeuverBuilder.build(r, map).map { it.text }
+        assertTrue("Turn right onto the blue slope towards red 52, Pradalago provetti." in texts, texts.joinToString("\n"))
+        val ro = app.pistio.core.guidance.ManeuverBuilder.build(r, map, app.pistio.core.i18n.Speech.RO).map { it.short }
+        assertTrue("Dreapta · Pârtie albastră către Roșie 52 Pradalago provetti" in ro, ro.joinToString("\n"))
+    }
+
+    @Test
+    fun noInstructionOrItineraryLineSaysUnnamed() {
+        val lifts = map.catalog.filter { it.isLift }
+        var checked = 0
+        for (a in lifts) for (b in lifts) {
+            if (a.id == b.id) continue
+            val r = router.route(a.geometry.last(), map.nearestNode(b.geometry.first())!!, SkierProfile.INTERMEDIATE, cond) ?: continue
+            checked++
+            for (sp in listOf(app.pistio.core.i18n.Speech.EN, app.pistio.core.i18n.Speech.RO)) {
+                for (m in app.pistio.core.guidance.ManeuverBuilder.build(r, map, sp)) {
+                    assertTrue(!m.text.contains("nnamed") && !m.short.contains("nnamed"), "${a.displayName} → ${b.displayName}: ${m.short} / ${m.text}")
+                }
+            }
+            for (leg in Itinerary.legs(r, map.ways)) assertTrue(!leg.title.contains("nnamed"), leg.title)
+        }
+        assertTrue(checked > 100)
+    }
+}
+
 /** Red 73 "Spinale diretta" is five OSM ways; the short one at the top is tagged easy. It's red, everywhere. */
 class CampiglioSlopeColourTest {
     private val map = OsmImporter.build("madonna-di-campiglio", "Campiglio",

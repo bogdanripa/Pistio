@@ -131,3 +131,66 @@ class GuidanceTest {
         assertTrue(guide.eta().text.endsWith("to Fortini."))
     }
 }
+
+/**
+ * Three little areas, none with a name on its first piece of slope:
+ * - a 330 m unnamed blue that runs into blue 7 "Panoramica";
+ * - a 330 m unnamed red down to the "Vigo" chairlift;
+ * - a lone unnamed blue.
+ */
+private const val UNNAMED = """
+{"elements":[
+  {"type":"node","id":1,"lat":45.030,"lon":25.000},
+  {"type":"node","id":2,"lat":45.027,"lon":25.000},
+  {"type":"node","id":3,"lat":45.018,"lon":25.000},
+  {"type":"node","id":4,"lat":45.030,"lon":25.050},
+  {"type":"node","id":5,"lat":45.027,"lon":25.050},
+  {"type":"node","id":6,"lat":45.036,"lon":25.050},
+  {"type":"node","id":7,"lat":45.030,"lon":25.100},
+  {"type":"node","id":8,"lat":45.027,"lon":25.100},
+  {"type":"way","id":20,"nodes":[1,2],"tags":{"piste:type":"downhill","piste:difficulty":"easy"}},
+  {"type":"way","id":21,"nodes":[2,3],"tags":{"piste:type":"downhill","piste:difficulty":"easy","ref":"7","name":"Panoramica"}},
+  {"type":"way","id":22,"nodes":[4,5],"tags":{"piste:type":"downhill","piste:difficulty":"intermediate"}},
+  {"type":"way","id":23,"nodes":[5,6],"tags":{"aerialway":"chair_lift","name":"Vigo"}},
+  {"type":"way","id":24,"nodes":[7,8],"tags":{"piste:type":"downhill","piste:difficulty":"easy"}}
+]}
+"""
+
+class UnnamedSlopeGuidanceTest {
+    private val map = OsmImporter.build("u", "U", UNNAMED)
+    private val cond = RoutingConditions(1_700_000_000.0)
+
+    private fun route(from: Coordinate, to: Coordinate) =
+        assertNotNull(Router(map).route(from, map.nearestNode(to)!!, SkierProfile.INTERMEDIATE, cond))
+
+    private fun first(from: Coordinate, to: Coordinate, sp: app.pistio.core.i18n.Speech = app.pistio.core.i18n.Speech.EN) =
+        ManeuverBuilder.build(route(from, to), map, sp).first()
+
+    @Test
+    fun anUnnamedPieceGoesByTheRunItJoins() {
+        val m = first(Coordinate(45.030, 25.000), Coordinate(45.018, 25.000))
+        assertEquals("Start down blue 7, Panoramica.", m.text)
+        assertEquals("Straight on · Blue 7 Panoramica", m.short)
+        // The join itself is no new instruction: it's the same run.
+        assertEquals(1, ManeuverBuilder.build(route(Coordinate(45.030, 25.000), Coordinate(45.018, 25.000)), map).size)
+        assertEquals("Porniți pe pârtia albastră 7, Panoramica.", first(Coordinate(45.030, 25.000), Coordinate(45.018, 25.000), app.pistio.core.i18n.Speech.RO).text)
+    }
+
+    @Test
+    fun otherwiseItSaysWhereItLeads() {
+        val m = first(Coordinate(45.030, 25.050), Coordinate(45.036, 25.050))
+        assertEquals("Start down the red slope towards the Vigo chairlift.", m.text)
+        assertEquals("Straight on · Red slope towards Chairlift Vigo", m.short)
+        val ro = first(Coordinate(45.030, 25.050), Coordinate(45.036, 25.050), app.pistio.core.i18n.Speech.RO)
+        assertEquals("Porniți pe pârtia roșie către telescaunul Vigo.", ro.text)
+        assertEquals("Înainte · Pârtie roșie către Telescaun Vigo", ro.short)
+    }
+
+    @Test
+    fun elseJustItsColourAndNeverUnnamed() {
+        val m = first(Coordinate(45.030, 25.100), Coordinate(45.027, 25.100))
+        assertEquals("Start down the blue slope.", m.text)
+        assertEquals("Straight on · Blue slope", m.short)
+        assertTrue(map.ways.values.none { it.displayName.contains("Unnamed") }, map.ways.values.joinToString { it.displayName })
+    }
+}

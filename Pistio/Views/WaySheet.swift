@@ -106,7 +106,7 @@ struct WaySheet: View {
         }
     }
 
-    /// Several unnamed blue slopes read as one row ("Unnamed blue slope ×3").
+    /// Several unnamed blue slopes read as one row ("Blue slope ×3").
     @ViewBuilder private func links(_ title: String, _ ways: [MapWay]) -> some View {
         if !ways.isEmpty {
             let sp = model.speech

@@ -110,7 +110,10 @@ data class MapWay(
     val isLift: Boolean get() = type == WayType.LIFT
     val isNamed: Boolean get() = name != null || ref != null
 
-    /** "Red 53 Lupului", "Chairlift Fortini", "Unnamed blue slope". */
+    /**
+     * "Red 53 Lupului", "Chairlift Fortini", "Blue slope". Never "Unnamed …": directions name an unnamed piece by
+     * the run it joins instead (see `ManeuverBuilder`); lists just say what it is.
+     */
     val displayName: String
         get() {
             val label = listOfNotNull(ref, name).joinToString(" ")
@@ -118,14 +121,14 @@ data class MapWay(
                 WayType.PISTE -> {
                     val colour = signedDifficulty?.colorName ?: "slope"
                     when {
-                        label.isEmpty() -> "Unnamed $colour slope"
+                        label.isEmpty() -> signedDifficulty?.let { "${it.colorName.capitalizeFirst()} slope" } ?: "Slope"
                         signedDifficulty == null -> "Slope $label"
                         else -> "${colour.capitalizeFirst()} $label"
                     }
                 }
                 WayType.LIFT -> {
                     val t = liftType?.displayName ?: "lift"
-                    if (label.isEmpty()) "Unnamed $t" else "${t.capitalizeFirst()} $label"
+                    if (label.isEmpty()) t.capitalizeFirst() else "${t.capitalizeFirst()} $label"
                 }
                 WayType.CONNECTOR -> name ?: "Walk / skate"
             }
