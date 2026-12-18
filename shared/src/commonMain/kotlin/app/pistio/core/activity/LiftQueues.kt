@@ -3,6 +3,11 @@ package app.pistio.core.activity
 import app.pistio.core.Coordinate
 import app.pistio.core.TrackPoint
 import app.pistio.core.map.ResortMap
+import app.pistio.core.community.LiveReportStyle
+import app.pistio.core.i18n.Speech
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.max
@@ -24,6 +29,26 @@ data class LiftQueue(
 ) {
     val wait: Double get() = max(0.0, boardedAt - joinedAt)
     val level: QueueLevel get() = QueueLevel.of(wait)
+
+    /**
+     * The live drawer's line, in the past tense so nobody reads it as "you're queueing now":
+     * "Last queue: Chairlift 40 Nube d'Oro, walk-on, 11:02". Null once the ride ended more than [FRESH] ago:
+     * sitting in a hut an hour later, an old queue is just noise.
+     */
+    fun drawerLine(now: Double, sp: Speech): String? = drawerLine(now, sp, TimeZone.currentSystemDefault())
+
+    fun drawerLine(now: Double, sp: Speech, zone: TimeZone): String? {
+        if (now - rideEnd > FRESH) return null
+        val t = Instant.fromEpochMilliseconds((boardedAt * 1000).toLong()).toLocalDateTime(zone)
+        val clock = "${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
+        val w = LiveReportStyle.wait(wait, sp)
+        return sp.t("Last queue: $liftName, $w, $clock", "Ultima coadă: $liftName, $w, $clock")
+    }
+
+    companion object {
+        /** How long after the ride the drawer still shows its queue (s). */
+        const val FRESH = 10 * 60.0
+    }
 }
 
 /** How bad a wait was; both apps colour queues by this so they agree. */

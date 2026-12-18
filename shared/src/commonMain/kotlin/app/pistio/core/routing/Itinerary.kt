@@ -11,7 +11,8 @@ enum class LegKind { RIDE, SKI, WALK }
 
 /**
  * One line of the itinerary as people read it: "Take gondola 37 Spinale", "Ski blue/red 73 Spinale".
- * Every lift and every named run is its own line; walks and unnamed bits are folded into the run next to them.
+ * Every lift and every named run is its own line; walks and unnamed bits are folded into the run next to them
+ * (its distance and time with them). An unnamed run with nothing to fold into says where it leads.
  * The turn-by-turn [RouteStep]s stay untouched underneath (guidance still announces every junction).
  */
 data class ItineraryLeg(
@@ -145,8 +146,17 @@ object Itinerary {
                 ordered.removeAt(i)
             } else i++
         }
-        return ordered.map { leg(it, ways) }
+        val legs = ordered.map { leg(it, ways) }
+        // A run with no name of its own says where it goes: "Ski red towards drag lift 2 Baby", never "Unnamed".
+        return legs.mapIndexed { k, leg ->
+            val next = legs.getOrNull(k + 1)
+            if (leg.kind != LegKind.SKI || leg.via.isNotEmpty() || next == null || next.kind == LegKind.WALK) leg
+            else leg.copy(title = "${leg.title} towards ${towards(next)}")
+        }
     }
+
+    /** "drag lift 2 Baby", "red 12 Busa del Vigo": the next line's title without its verb. */
+    private fun towards(leg: ItineraryLeg): String = leg.title.substringAfter(' ')
 
     /** Runs shorter than this are folded into the step next to them (m). */
     const val SHORT_RUN = 80.0

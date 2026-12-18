@@ -65,9 +65,10 @@ object ManeuverBuilder {
         val steps = route.steps
         var i = 0
         while (i < steps.size) {
-            // Walk/skate connectors are folded into the instruction for what comes after them.
+            // Walk/skate connectors and short unnamed bits of slope are folded into the instruction for what comes
+            // after them: "Start down blue 7, Panoramica", not "Start down the blue slope, then continue onto blue 7".
             var target = i
-            while (target < steps.size - 1 && steps[target].type == WayType.CONNECTOR) target++
+            while (target < steps.size - 1 && foldable(steps[target], map)) target++
             val step = steps[target]
             if (step.type == WayType.CONNECTOR) break
             val boundaryIdx = steps[i].startIndex
@@ -109,10 +110,13 @@ object ManeuverBuilder {
                 }
             }
             if (decision) {
-                val name = way?.let { speech.name(it) } ?: step.title
-                val prevWay = prev?.let { map.ways[it.wayId] }
-                val sameSlope = !isLift && prevWay != null && prevWay.type == WayType.PISTE && way != null &&
-                    (way.name ?: way.ref) != null && way.name == prevWay.name && way.ref == prevWay.ref
+                // An unnamed piece of slope goes by the run it belongs to, else by where it leads.
+                val called = UnnamedSlopes.resolve(steps, target, map)
+                val named = called.run ?: way
+                val name = called.text(speech) ?: named?.let { speech.name(it) } ?: step.title
+                val prevWay = if (i > 0) UnnamedSlopes.resolve(steps, i - 1, map).let { it.run ?: map.ways[steps[i - 1].wayId] } else null
+                val sameSlope = !isLift && prevWay != null && prevWay.type == WayType.PISTE && named != null &&
+                    (named.name ?: named.ref) != null && named.name == prevWay.name && named.ref == prevWay.ref
                 val text = when {
                     i == 0 && !isLift -> speech.t("Start down $name.", "Porniți pe $name.") + (way?.hint?.let { speech.t(" Look for $it.", " Reper: $it.") } ?: "")
                     sameSlope && turn != Turn.STRAIGHT -> capitalize(speech.t("${verbOf(turn, false).substringBefore(" onto")} to stay on $name.",
@@ -122,7 +126,7 @@ object ManeuverBuilder {
                 }
                 if (text != null) {
                     val m = Maneuver(target, route.geometry[boundaryIdx], d, turn, isLift, atLiftTop, text,
-                        "${shortTurn(turn, isLift, ro)} · ${way?.let { speech.nickname(it) ?: speech.shortName(it) } ?: step.title}")
+                        "${shortTurn(turn, isLift, ro)} · ${called.short(speech) ?: named?.let { speech.nickname(it) ?: speech.shortName(it) } ?: step.title}")
                     val last = out.lastOrNull()
                     // Junctions this close together are said in one breath: "Turn left, then keep right onto …".
                     if (last != null && !last.isLift && d - last.distanceAlong < CHAIN) {
@@ -138,6 +142,10 @@ object ManeuverBuilder {
 
     /** "the Fortini chairlift", "red 53, Lupului". */
     fun spokenName(way: MapWay): String = Speech.EN.officialName(way)
+
+    /** Not worth an instruction of its own: a walk/skate, or a few metres of unnamed slope. */
+    private fun foldable(step: RouteStep, map: ResortMap): Boolean = step.type == WayType.CONNECTOR ||
+        (step.type == WayType.PISTE && step.distance < UnnamedSlopes.SHORT && map.ways[step.wayId]?.isNamed == false)
 
     private fun phrase(turn: Turn, isLift: Boolean, atTop: Boolean, name: String, way: MapWay?, neighbours: Boolean, ro: Boolean): String {
         val prefix = if (!atTop) "" else if (ro) "Sus, " else "At the top, "
@@ -405,5 +413,76 @@ class VoiceGuide(val route: Route, val maneuvers: List<Maneuver>, val destinatio
         fun rerouteIn(speech: Speech) = Announcement(speech.t("New route.", "Traseu nou."), Announcement.Kind.REROUTE)
 
         fun roundDistance(m: Double): String = Speech.EN.distance(m)
+    }
+}
+
+/**
+ * What to call a piste way with no number or name on a route. Never "Unnamed blue slope": in order,
+ * - the run it belongs to, a same-colour named slope it continues into or comes out of ("blue 7, Panoramica");
+ * - else the blue slope towards the next named slope or lift ("the blue slope towards the Vigo chairlift");
+ * - else just "the blue slope".
+ */
+object UnnamedSlopes {
+    /** Unnamed slope pieces shorter than this are folded into the next instruction (m). */
+    const val SHORT = 80.0
+
+    /** [run]: the named slope it belongs to; [towards]: where it leads; [colour] for the bare "the blue slope". */
+    data class Called(val run: MapWay?, val towards: MapWay?, val way: MapWay?) {
+        /** Sentence form, or null when [run] (or the way itself) names it. */
+        fun text(sp: Speech): String? {
+            if (run != null || way == null || way.type != WayType.PISTE || way.isNamed) return null
+            val bare = bare(sp, way)
+            return towards?.let { sp.t("$bare towards ${sp.officialName(it)}", "$bare către ${sp.officialName(it)}") } ?: bare
+        }
+
+        /** Card form: "Blue slope towards Chairlift 5 Vigo" / "Pârtie albastră către Telescaun 5 Vigo". */
+        fun short(sp: Speech): String? {
+            if (run != null || way == null || way.type != WayType.PISTE || way.isNamed) return null
+            val bare = sp.shortName(way)
+            return towards?.let { sp.t("$bare towards ${sp.shortName(it)}", "$bare către ${sp.shortName(it)}") } ?: bare
+        }
+
+        private fun bare(sp: Speech, way: MapWay): String {
+            val d = way.signedDifficulty
+            return if (sp.isRomanian) (d?.let { "pârtia ${Speech.roColour(it)}" } ?: "pârtia")
+            else "the ${d?.colorName ?: "unmarked"} slope"
+        }
+    }
+
+    /** What to call `steps[index]`. Named ways and lifts come back as they are (`run` null, `towards` null). */
+    fun resolve(steps: List<RouteStep>, index: Int, map: ResortMap): Called {
+        val step = steps.getOrNull(index) ?: return Called(null, null, null)
+        val way = map.ways[step.wayId]
+        if (way == null || way.type != WayType.PISTE || way.isNamed) return Called(null, null, way)
+        val colour = way.signedDifficulty
+        val next = neighbour(steps, index, +1, map)
+        val prev = neighbour(steps, index, -1, map)
+        fun sameRun(w: MapWay?) = w != null && w.type == WayType.PISTE && colour != null && w.signedDifficulty == colour
+        val run = next.takeIf { sameRun(it) } ?: prev.takeIf { sameRun(it) }
+        return Called(run, if (run == null) next ?: liftAtEnd(steps, map) else null, way)
+    }
+
+    /** A route that ends at a lift's bottom station is going to that lift. */
+    private fun liftAtEnd(steps: List<RouteStep>, map: ResortMap): MapWay? {
+        val end = steps.lastOrNull()?.endCoordinate ?: return null
+        return map.ways.values.asSequence()
+            .filter { it.isLift && it.isNamed && it.geometry.isNotEmpty() }
+            .map { it to it.geometry.first().distanceTo(end) }
+            .filter { it.second < LIFT_AT_END }
+            .minByOrNull { it.second }?.first
+    }
+
+    /** How close a lift's bottom station is to the end of the route for the route to be heading there (m). */
+    private const val LIFT_AT_END = 60.0
+
+    /** The first named slope or lift from [index] in [dir], past walks and other unnamed bits; stops at a lift. */
+    private fun neighbour(steps: List<RouteStep>, index: Int, dir: Int, map: ResortMap): MapWay? {
+        var k = index + dir
+        while (k in steps.indices) {
+            val w = map.ways[steps[k].wayId]
+            if (w != null && (w.type == WayType.LIFT || (w.type == WayType.PISTE && w.isNamed))) return w
+            k += dir
+        }
+        return null
     }
 }

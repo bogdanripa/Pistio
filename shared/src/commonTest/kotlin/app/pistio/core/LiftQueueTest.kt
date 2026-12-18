@@ -198,3 +198,25 @@ class LiftQueueTest {
         assertTrue(ContributionKind.QUEUE_TIME !in ContributionKind.liveReports)
     }
 }
+
+/** The live drawer's queue line: past tense, and only for a while after that ride. */
+class QueueDrawerLineTest {
+    private val utc = kotlinx.datetime.TimeZone.UTC
+    // Joined 11:00:30, boarded 11:01:10 (walk-on), at the top at 11:08.
+    private val q = app.pistio.core.activity.LiftQueue("l40", "Chairlift 40 Nube d'Oro",
+        joinedAt = 1_700_046_030.0, boardedAt = 1_700_046_070.0, rideEnd = 1_700_046_480.0, bottom = Coordinate(46.0, 10.0))
+
+    @Test
+    fun saysItIsThePastAndWhen() {
+        assertEquals("Last queue: Chairlift 40 Nube d'Oro, walk-on, 11:01", q.drawerLine(q.rideEnd + 60, app.pistio.core.i18n.Speech.EN, utc))
+        assertEquals("Ultima coadă: Chairlift 40 Nube d'Oro, fără coadă, 11:01", q.drawerLine(q.rideEnd + 60, app.pistio.core.i18n.Speech.RO, utc))
+    }
+
+    @Test
+    fun goneTenMinutesAfterTheRide() {
+        assertNotNull(q.drawerLine(q.rideEnd + 9 * 60, app.pistio.core.i18n.Speech.EN, utc))
+        kotlin.test.assertNull(q.drawerLine(q.rideEnd + 11 * 60, app.pistio.core.i18n.Speech.EN, utc))
+        // An hour later in the hut: nothing.
+        kotlin.test.assertNull(q.drawerLine(q.rideEnd + 3600, app.pistio.core.i18n.Speech.EN, utc))
+    }
+}
