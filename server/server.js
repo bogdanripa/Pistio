@@ -16,6 +16,7 @@ import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
 import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox } from './overpass.js';
 import { createApkResolver } from './apk.js';
 import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
+import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
 import { TELEMETRY_SCHEMA, cleanSamples, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
@@ -247,6 +248,8 @@ export function createApp({
   testflightLimit = createRateLimiter({ max: 5, windowMs: 3600 * 1000 }),
   queueLimit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }),
   logLimit = createRateLimiter({ max: 240, windowMs: 3600 * 1000 }),
+  reviewLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  env = process.env,
 }) {
   const q = (text, params) => pool.query(text, params);
 
@@ -379,6 +382,29 @@ export function createApp({
         const refresh = await apple.refreshToken(code);
         if (refresh) await q('UPDATE users SET apple_refresh_token = $2 WHERE id = $1', [who.id, refresh]);
       }
+      return session;
+    },
+
+    /**
+     * Store reviewer sign-in: { email, password } -> same answer as /api/session, for the fixed user
+     * review:play. Exactly one account, from PISTIO_REVIEW_EMAIL / PISTIO_REVIEW_PASSWORD; 404 when
+     * either is unset. Each sign-in also refreshes two demo friends at Madonna di Campiglio.
+     */
+    'POST /api/auth/review': async (req) => {
+      const cfg = reviewConfig(env);
+      if (!cfg) throw new HttpError(404, 'not_found');
+      const ip = clientIp(req);
+      if (!reviewLimit(ip)) {
+        console.log('review sign-in: rate limited', JSON.stringify({ ip }));
+        throw new HttpError(429, 'too_many_requests');
+      }
+      const body = await readJson(req, 4096);
+      const email = typeof body.email === 'string' ? body.email.slice(0, 254) : '';
+      const ok = reviewCredentialsMatch(cfg, email, typeof body.password === 'string' ? body.password.slice(0, 256) : '');
+      console.log('review sign-in:', ok ? 'ok' : 'failed', JSON.stringify({ ip, email: email.trim().toLowerCase() }));
+      if (!ok) throw new HttpError(401, 'bad_credentials');
+      const session = await startSession(REVIEW_USER, REVIEW_USER.name);
+      await seedReviewFriends(q, now());
       return session;
     },
 
@@ -675,7 +701,7 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs'].includes(key) };
+    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs'].includes(key) };
   });
 
   return async function handle(req, res) {

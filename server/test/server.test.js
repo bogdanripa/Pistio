@@ -30,7 +30,8 @@ before(async () => {
     if (url.includes('overpass-api.de')) return new Response('busy', { status: 429 });
     return new Response('{"elements":[{"type":"way","id":1}]}', { status: 200 });
   } });
-  server = http.createServer(createApp({ pool, verify, apple, overpass, shakes: createShakeMatcher({ waitMs: 1500, gatherMs: 100, pickWaitMs: 1500 }) }));
+  server = http.createServer(createApp({ pool, verify, apple, overpass, shakes: createShakeMatcher({ waitMs: 1500, gatherMs: 100, pickWaitMs: 1500 }),
+    env: { PISTIO_REVIEW_EMAIL: 'review@pistio.app', PISTIO_REVIEW_PASSWORD: 'test-only' } }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -270,4 +271,26 @@ test('logs: stored with or without a session', async () => {
   assert.equal((await call('POST', '/api/logs', null, body)).body.stored, 1);
   const rows = (await pool.query("SELECT user_id FROM logs WHERE device_id = 'dev-1' ORDER BY id")).rows;
   assert.deepEqual(rows.map((r) => r.user_id), ['google:l1', null]);
+});
+
+test('store reviewer sign-in: a session with two demo friends at Campiglio, refreshed each time', async () => {
+  assert.equal((await call('POST', '/api/auth/review', null, { email: 'review@pistio.app', password: 'nope' })).status, 401);
+  const r = await call('POST', '/api/auth/review', null, { email: 'Review@pistio.app', password: 'test-only' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.user, { id: 'review:play', name: 'Play Reviewer' });
+  const token = r.body.token;
+  const social = await call('GET', '/api/social', token);
+  assert.deepEqual(social.body.friends.map((f) => f.name).sort(), ['Elena', 'Marco']);
+  const back = await pool.query(`SELECT user_id FROM friendships WHERE friend_id = 'review:play' ORDER BY user_id`);
+  assert.deepEqual(back.rows.map((x) => x.user_id), ['review:friend-1', 'review:friend-2']);
+  // The reviewer is placed at Campiglio until the phone shares, so the friends show on the map.
+  const locs = await call('GET', '/api/locations', token);
+  assert.deepEqual(locs.body.friends.map((f) => f.name).sort(), ['Elena', 'Marco']);
+  await pool.query(`UPDATE locations SET updated_at = 1 WHERE user_id LIKE 'review:friend-%'`);
+  const again = await call('POST', '/api/auth/review', null, { email: 'review@pistio.app', password: 'test-only' });
+  assert.equal(again.status, 200);
+  const fresh = await pool.query(`SELECT count(*)::int AS n FROM locations WHERE user_id LIKE 'review:friend-%' AND updated_at > $1`,
+    [Date.now() / 1000 - 60]);
+  assert.equal(fresh.rows[0].n, 2);
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM friendships WHERE user_id = 'review:play'`)).rows[0].n, 2);
 });
