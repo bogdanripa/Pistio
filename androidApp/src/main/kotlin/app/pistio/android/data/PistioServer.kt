@@ -35,6 +35,18 @@ class PistioServer(context: Context) {
         true
     }.getOrDefault(false)
 
+    /**
+     * Store reviewer sign-in (Play reviewers can't use Google): email and password for the one review
+     * account. On success the session is kept like any other; returns the server's user id and name.
+     * Fails with [Error] (401 bad_credentials, 429 too_many_requests, 404 not configured) or an IO error.
+     */
+    suspend fun signInReview(email: String, password: String): Pair<String, String> {
+        val r = call("POST", "/api/auth/review", JSONObject().put("email", email).put("password", password), auth = false)
+        val user = r.getJSONObject("user")
+        token = r.getString("token")
+        return user.getString("id") to user.optString("name", "Play Reviewer")
+    }
+
     fun signOut() { token = null }
 
     suspend fun setName(name: String) { call("PUT", "/api/me", JSONObject().put("name", name)) }

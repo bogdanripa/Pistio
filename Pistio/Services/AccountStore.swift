@@ -102,6 +102,34 @@ final class AccountStore {
         }
     }
 
+    /// Store reviewer sign-in: trades the review account's email and password for a server session, then
+    /// signs in like Google does. The password is never stored or logged. Returns an error to show under
+    /// the fields, or nil on success.
+    func signInReview(email: String, password: String, speech sp: Speech) async -> String? {
+        guard let server else { return sp.t(en: "Couldn't sign in. Try again.", ro: "Nu s-a putut face conectarea. Încearcă din nou.") }
+        busy = true
+        defer { busy = false }
+        let mail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            let user = try await server.signInReview(email: mail, password: password)
+            error = nil
+            save(Account(id: user.id, email: mail, name: user.name, pictureUrl: nil, signedInAt: Date().epoch))
+            Diag.log("account", "review_signin_ok")
+            return nil
+        } catch let e as PistioServer.ServerError {
+            Diag.log("account", "review_signin_failed", ["status": e.status, "code": e.code], level: "warn")
+            switch e.status {
+            case 401: return sp.t(en: "Wrong email or password.", ro: "Email sau parolă greșită.")
+            case 429: return sp.t(en: "Too many attempts. Try again later.", ro: "Prea multe încercări. Încearcă mai târziu.")
+            case 404: return sp.t(en: "Reviewer sign-in isn't available.", ro: "Conectarea pentru evaluatori nu e disponibilă.")
+            default: return sp.t(en: "Couldn't sign in. Try again.", ro: "Nu s-a putut face conectarea. Încearcă din nou.")
+            }
+        } catch {
+            Diag.log("account", "review_signin_failed", ["error": "network"], level: "warn")
+            return sp.t(en: "Couldn't sign in. Check your connection.", ro: "Nu s-a putut face conectarea. Verifică internetul.")
+        }
+    }
+
     #if DEBUG
     /// Simulator testing only: a local profile (never in App Store builds).
     func continueAsDeveloper() {

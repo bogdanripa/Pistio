@@ -39,6 +39,18 @@ final class PistioServer {
         return true
     }
 
+    /// Store reviewer sign-in (App/Play reviewers can't always use Google): email and password for the one
+    /// review account. On success the session is kept like any other; returns the server's user id and name.
+    /// Throws ServerError (401 bad_credentials, 429 too_many_requests, 404 not configured) or a network error.
+    func signInReview(email: String, password: String) async throws -> (id: String, name: String) {
+        let r = try await call("POST", "/api/auth/review", ["email": email, "password": password], auth: false)
+        guard let t = r["token"] as? String, let user = r["user"] as? [String: Any], let id = user["id"] as? String else {
+            throw ServerError(status: 0, code: "bad_response")
+        }
+        token = t
+        return (id, user["name"] as? String ?? "Play Reviewer")
+    }
+
     func signOut() { token = nil }
 
     func setName(_ name: String) async throws { _ = try await call("PUT", "/api/me", ["name": name]) }

@@ -163,6 +163,14 @@ fun SignInScreen(vm: AppViewModel) {
             }
             error?.let { Text(it, color = Color(0xFFFFB3A6), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
+            // Store reviewers can't use Google sign-in: a quiet email/password way in for them.
+            var reviewOpen by remember { mutableStateOf(false) }
+            val ro = vm.container.speech().lang == app.pistio.core.i18n.Lang.RO
+            TextButton(onClick = { reviewOpen = true }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(if (ro) "Evaluator? Conectare cu email" else "App reviewer? Sign in with email",
+                    style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.55f))
+            }
+            if (reviewOpen) ReviewerSignInDialog(vm, ro) { reviewOpen = false }
             if (BuildConfig.DEBUG) TextButton(onClick = { vm.account.signInDeveloper() }, Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Developer sign-in (debug builds only)", color = Color.White.copy(alpha = 0.7f))
             }
@@ -172,6 +180,59 @@ fun SignInScreen(vm: AppViewModel) {
             PoweredByLaMonitori(modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 18.dp))
         }
     }
+}
+
+/** Email and password for the store reviewer account; errors show under the fields. */
+@Composable
+private fun ReviewerSignInDialog(vm: AppViewModel, ro: Boolean, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val submit = {
+        if (!busy && email.isNotBlank() && password.isNotEmpty()) {
+            busy = true
+            error = null
+            scope.launch {
+                vm.account.signInReview(email, password, ro)
+                    .onSuccess { onDismiss() }
+                    .onFailure { error = it.message }
+                busy = false
+            }
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(if (ro) "Conectare evaluator" else "Reviewer sign-in") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = email, onValueChange = { email = it; error = null }, singleLine = true, enabled = !busy,
+                    label = { Text("Email") }, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Email, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = password, onValueChange = { password = it; error = null }, singleLine = true, enabled = !busy,
+                    label = { Text(if (ro) "Parolă" else "Password") }, modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }),
+                    isError = error != null,
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { submit() }, enabled = !busy && email.isNotBlank() && password.isNotEmpty()) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(if (ro) "Conectare" else "Sign in")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(if (ro) "Anulează" else "Cancel") } },
+    )
 }
 
 /** The four-colour Google "G" mark, drawn so no extra asset is needed. */

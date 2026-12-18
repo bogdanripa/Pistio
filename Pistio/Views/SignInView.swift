@@ -82,6 +82,7 @@ struct SplashView: View {
 /// Sign in with Apple or Google, on the website's night sky with its poster headline.
 struct SignInView: View {
     @Environment(AppModel.self) private var model
+    @State private var reviewOpen = false
 
     var body: some View {
         let account = model.account
@@ -129,6 +130,12 @@ struct SignInView: View {
                     if let e = account.error {
                         Text(e).font(.footnote).foregroundStyle(Color(red: 1, green: 0.7, blue: 0.65)).multilineTextAlignment(.center)
                     }
+                    // Store reviewers can't use Google sign-in: a quiet email/password way in for them.
+                    Button(model.speech.t(en: "App reviewer? Sign in with email", ro: "Evaluator? Conectare cu email")) {
+                        reviewOpen = true
+                    }
+                    .font(.caption).foregroundStyle(.white.opacity(0.55))
+                    .disabled(account.busy)
                     #if DEBUG
                     Button("Developer sign-in (debug builds only)") { account.continueAsDeveloper() }
                         .font(.caption).foregroundStyle(.white.opacity(0.7))
@@ -142,6 +149,73 @@ struct SignInView: View {
             .padding(.horizontal, 28).padding(.vertical, 16)
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $reviewOpen) { ReviewerSignInSheet().presentationDetents([.medium]) }
+    }
+}
+
+/// Email and password for the store reviewer account; errors show under the fields.
+struct ReviewerSignInSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var password = ""
+    @State private var error: String?
+    @FocusState private var focus: Field?
+    private enum Field { case email, password }
+
+    var body: some View {
+        let sp = model.speech
+        let busy = model.account.busy
+        let ready = !email.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty && !busy
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Email", text: $email)
+                        .textContentType(.username).keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .focused($focus, equals: .email).submitLabel(.next)
+                        .onSubmit { focus = .password }
+                    SecureField(sp.t(en: "Password", ro: "Parolă"), text: $password)
+                        .textContentType(.password)
+                        .focused($focus, equals: .password).submitLabel(.go)
+                        .onSubmit { if ready { submit() } }
+                } footer: {
+                    if let error { Text(error).foregroundStyle(.red) }
+                }
+                .disabled(busy)
+                Section {
+                    Button { submit() } label: {
+                        HStack {
+                            Text(sp.t(en: "Sign in", ro: "Conectare"))
+                            if busy { Spacer(); ProgressView() }
+                        }
+                    }
+                    .disabled(!ready)
+                }
+            }
+            .navigationTitle(sp.t(en: "Reviewer sign-in", ro: "Conectare evaluator"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(sp.t(en: "Cancel", ro: "Anulează")) { dismiss() }.disabled(busy)
+                }
+            }
+            .onChange(of: email) { error = nil }
+            .onChange(of: password) { error = nil }
+            .onAppear { focus = .email }
+        }
+    }
+
+    private func submit() {
+        error = nil
+        Task {
+            if let e = await model.account.signInReview(email: email, password: password, speech: model.speech) {
+                error = e
+            } else {
+                dismiss()
+                await model.connectServer()
+            }
+        }
     }
 }
 

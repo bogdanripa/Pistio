@@ -78,7 +78,7 @@ class AccountRepository(private val context: Context) {
      * once, to open a friends-server session for people who signed in before the server existed).
      */
     suspend fun silentIdToken(activityContext: Context): String? {
-        if (!isConfigured || account.value == null || isGuest) return null
+        if (!isConfigured || account.value == null || isGuest || isReview) return null
         return runCatching {
             val option = GetGoogleIdOption.Builder()
                 .setServerClientId(webClientId)
@@ -90,6 +90,37 @@ class AccountRepository(private val context: Context) {
             (credential as? CustomCredential)?.let { GoogleIdTokenCredential.createFrom(it.data).idToken }
         }.getOrNull()?.also { idToken = it }
     }
+
+    /**
+     * Store reviewer sign-in (Google Play reviewers can't use Google sign-in): trades the review
+     * account's email and password for a server session, then signs in like Google does. The
+     * password is never stored or logged. Failures carry a message to show under the fields.
+     */
+    suspend fun signInReview(email: String, password: String, ro: Boolean): Result<Account> {
+        val srv = server ?: return Result.failure(IllegalStateException("No server"))
+        return try {
+            val (id, name) = srv.signInReview(email.trim(), password)
+            val account = Account(id, email.trim(), name, null, Time.now())
+            save(account)
+            app.pistio.android.Diag.log("account", "review_signin_ok")
+            Result.success(account)
+        } catch (e: PistioServer.Error) {
+            app.pistio.android.Diag.log("account", "review_signin_failed", mapOf("status" to e.status, "code" to e.code), "warn")
+            val t = { en: String, roText: String -> if (ro) roText else en }
+            Result.failure(IllegalStateException(when (e.status) {
+                401 -> t("Wrong email or password.", "Email sau parolă greșită.")
+                429 -> t("Too many attempts. Try again later.", "Prea multe încercări. Încearcă mai târziu.")
+                404 -> t("Reviewer sign-in isn't available.", "Conectarea pentru evaluatori nu e disponibilă.")
+                else -> t("Couldn't sign in. Try again.", "Nu s-a putut face conectarea. Încearcă din nou.")
+            }))
+        } catch (e: Exception) {
+            app.pistio.android.Diag.log("account", "review_signin_failed", mapOf("error" to (e::class.simpleName ?: "io")), "warn")
+            Result.failure(IllegalStateException(if (ro) "Nu s-a putut face conectarea. Verifică internetul." else "Couldn't sign in. Check your connection."))
+        }
+    }
+
+    /** Signed in with the store reviewer account (no Google session behind it). */
+    val isReview: Boolean get() = account.value?.id?.startsWith("review:") == true
 
     /** Use Pistio without a Google account: a local guest profile that stays on this device. */
     /** Emulator testing only: a local profile, never in release builds. */

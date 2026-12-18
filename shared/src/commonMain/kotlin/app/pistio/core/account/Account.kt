@@ -17,8 +17,8 @@ data class Account(
     /** Epoch seconds. */
     val signedInAt: Double,
 ) {
-    /** Stable user id for contributions and groups. */
-    val userId: String get() = "google:$id"
+    /** Stable user id for contributions and groups (the store reviewer's account already carries the server id). */
+    val userId: String get() = if (id.startsWith("review:")) id else "google:$id"
 
     val firstName: String get() = name?.substringBefore(' ')?.takeIf { it.isNotBlank() } ?: email?.substringBefore('@') ?: "Skier"
 }
