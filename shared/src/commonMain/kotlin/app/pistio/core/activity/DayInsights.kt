@@ -99,9 +99,10 @@ class DayInsights private constructor(
     val mostSkiedSlope: SlopeCount?
         get() {
             val counts = HashMap<String, SlopeCount>()
-            for (r in runs) for (w in r.slopes.distinctBy { it.id }) {
-                val c = counts[w.id]
-                counts[w.id] = SlopeCount(w, (c?.times ?: 0) + 1, (c?.distance ?: 0.0) + if (w.id == r.way?.id) r.distance else 0.0)
+            for (r in runs) for (w in r.slopes.distinctBy { slopeKey(it) }) {
+                val key = slopeKey(w)
+                val c = counts[key]
+                counts[key] = SlopeCount(w, (c?.times ?: 0) + 1, (c?.distance ?: 0.0) + if (r.way?.let { slopeKey(it) } == key) r.distance else 0.0)
             }
             return counts.values.maxWithOrNull(compareBy<SlopeCount>({ it.times }, { it.distance }))
         }
@@ -157,6 +158,9 @@ class DayInsights private constructor(
     }
 
     companion object {
+        /** Flat stretches that aren't runs are listed ("Skiing") only from this far (metres). */
+        const val MIN_SKIING_ROW = 300.0
+
         /** Track colour away from every mapped slope. */
         const val UNMATCHED: Long = 0xFF4B5563
         /** Lifts ridden: dark dashes. */
@@ -203,10 +207,12 @@ class DayInsights private constructor(
                     legs[k].kind == ActivityKind.SKIING && legIdx[k].first >= r.startIndex && legIdx[k].second <= r.endIndex
                 }
                 val slopes = inside.mapNotNull { legs[it].way }.filter { it.type == WayType.PISTE }
-                val ordered = slopes.fold(mutableListOf<MapWay>()) { acc, w -> if (acc.lastOrNull()?.id != w.id) acc += w; acc }
-                val main = inside.filter { legs[it].way?.type == WayType.PISTE }.groupBy { legs[it].way!!.id }
+                val ordered = slopes.fold(mutableListOf<MapWay>()) { acc, w -> if (acc.lastOrNull()?.let { slopeKey(it) } != slopeKey(w)) acc += w; acc }
+                val main = inside.filter { legs[it].way?.type == WayType.PISTE }.groupBy { slopeKey(legs[it].way!!) }
                     .maxByOrNull { (_, ks) -> ks.sumOf { legs[it].distance } }?.let { legs[it.value.first()].way }
                 val counted = r.vertical >= 30.0
+                // A walk or a shuffle in a queue between two lifts (or over to a hut) isn't a row of its own.
+                if (!counted && r.distance < MIN_SKIING_ROW) continue
                 if (counted) number++
                 entries += DayEntry(DayEntryKind.RUN, if (counted) number else 0, r.startIndex, r.endIndex, r.start, r.end, main,
                     ordered, r.distance, r.vertical, r.duration, r.pause, r.topSpeed, 0.0, boxOf(points, r.startIndex, r.endIndex))
@@ -245,6 +251,13 @@ class DayInsights private constructor(
             return DayInsights(points, segments, stats, entries, pieces, alt, hasAlt)
         }
 
+        /**
+         * One slope as the skier knows it. OSM often splits a piste into several ways with the same number and name
+         * (Campiglio's red 73 is five); they are one slope in titles and counts. Unlabelled ways stay apart.
+         */
+        fun slopeKey(way: MapWay): String =
+            if (way.ref == null && way.name == null) "id:${way.id}" else "${way.type}|${way.ref}|${way.name}|${way.difficulty}"
+
         /** Colour of skiing on [way]: the slope's colour on the piste map, neutral elsewhere. */
         fun colorOf(way: MapWay?): Long = when {
             way == null -> UNMATCHED
@@ -282,7 +295,7 @@ class DayInsights private constructor(
          * [MAX_TITLE_SLOPES] the rest is "…". One slope: just its name. Null when no slope was matched.
          */
         private fun runName(e: DayEntry, sp: Speech): String? {
-            val slopes = e.slopes.distinctBy { it.id }
+            val slopes = e.slopes.distinctBy { slopeKey(it) }
             if (slopes.size <= 1) return (slopes.firstOrNull() ?: e.way)?.let { sp.shortName(it) }
             val named = slopes.take(MAX_TITLE_SLOPES).joinToString(" → ") { sp.shortName(it) }
             return if (slopes.size > MAX_TITLE_SLOPES) "$named …" else named
