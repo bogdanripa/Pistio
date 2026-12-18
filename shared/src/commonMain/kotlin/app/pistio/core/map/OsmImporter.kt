@@ -318,7 +318,7 @@ object OsmImporter {
         }
 
         return ResortMap(id, name, g.coords.toList(), g.edges.toList(), ways, pois.sortedBy { it.id }, ATTRIBUTION,
-            places = Places.resolve(options.names, ways.values))
+            places = Places.resolve(options.names, ways.values)).withSlopeColours()
     }
 
     private fun isPoi(tags: Map<String, String>) = foodOrDrink(tags) != null || tags["amenity"] == "toilets"

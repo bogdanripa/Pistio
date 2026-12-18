@@ -254,9 +254,10 @@ test('lift waits: measured queues come back as live waits at the same area only'
   const t = Date.now() / 1000;
   assert.equal((await call('POST', '/api/queues', null, { area: 'x', samples: [] })).status, 401);
   const r = await call('POST', '/api/queues', a, { area: 'madonna', samples: [
-    { liftId: 'w1', wait: 300, measuredAt: t - 60 }, { liftId: 'w1', wait: -1, measuredAt: t }] });
+    { liftId: 'w1', wait: 300, measuredAt: t - 60, ride: 420 }, { liftId: 'w1', wait: -1, measuredAt: t, ride: 420 },
+    { liftId: 'w1', wait: 300, measuredAt: t - 60 }] });
   assert.equal(r.body.stored, 1);
-  await call('POST', '/api/queues', b, { area: 'madonna', samples: [{ liftId: 'w1', wait: 240, measuredAt: t - 30 }] });
+  await call('POST', '/api/queues', b, { area: 'madonna', samples: [{ liftId: 'w1', wait: 240, measuredAt: t - 30, ride: 400 }] });
   const live = await call('GET', '/api/queues?area=madonna', b);
   assert.equal(live.body.lifts.length, 1);
   assert.equal(live.body.lifts[0].samples, 2);

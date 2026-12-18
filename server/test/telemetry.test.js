@@ -6,7 +6,10 @@ const now = 1_800_000_000;
 
 test('queue samples: bad ones are dropped, good ones kept', () => {
   const { area, samples } = cleanSamples({ area: 'madonna', samples: [
-    { liftId: 'w1', wait: 240.4, measuredAt: now - 60 },
+    { liftId: 'w1', wait: 240.4, measuredAt: now - 60, ride: 300 },
+    { liftId: 'w1', wait: 240, measuredAt: now - 60 }, // no ride: never boarded
+    { liftId: 'w1', wait: 240, measuredAt: now - 60, ride: 5 }, // a "ride" of seconds: GPS noise at the station
+    { liftId: 'w1', wait: 70 * 60, measuredAt: now - 60, ride: 300 }, // over an hour: a break, not a queue
     { liftId: 'w1', wait: -5, measuredAt: now },
     { liftId: 'w1', wait: 99999, measuredAt: now },
     { liftId: 'w2', wait: 60, measuredAt: now + 3600 },
@@ -14,9 +17,9 @@ test('queue samples: bad ones are dropped, good ones kept', () => {
     { wait: 60 },
   ] }, now);
   assert.equal(area, 'madonna');
-  assert.deepEqual(samples, [{ liftId: 'w1', wait: 240, measuredAt: now - 60, ride: null, slot: null, dayType: null }]);
+  assert.deepEqual(samples, [{ liftId: 'w1', wait: 240, measuredAt: now - 60, ride: 300, slot: null, dayType: null }]);
   assert.deepEqual(cleanSamples({ samples: [] }, now).samples, []);
-  assert.equal(cleanSamples({ area: 'a', samples: Array(200).fill({ liftId: 'x', wait: 1, measuredAt: now }) }, now).samples.length,
+  assert.equal(cleanSamples({ area: 'a', samples: Array(200).fill({ liftId: 'x', wait: 1, measuredAt: now, ride: 300 }) }, now).samples.length,
     MAX_SAMPLES_PER_POST);
 });
 
@@ -77,9 +80,10 @@ test('ride times: per-lift median, needs two rides, bad rides dropped', async ()
   assert.ok(r.a >= 400 && r.a <= 420, JSON.stringify(r));
   assert.equal(r.b, undefined);
   const { samples } = cleanSamples({ area: 'x', samples: [
-    { liftId: 'a', wait: 60, measuredAt: now, ride: 5, slot: 99, dayType: 'nope' },
+    { liftId: 'a', wait: 60, measuredAt: now, ride: 5, slot: 21, dayType: 'we' },
+    { liftId: 'a', wait: 60, measuredAt: now, ride: 400, slot: 99, dayType: 'nope' },
     { liftId: 'a', wait: 60, measuredAt: now, ride: 410, slot: 21, dayType: 'we' }] }, now);
-  assert.deepEqual(samples.map((x) => [x.ride, x.slot, x.dayType]), [[null, null, null], [410, 21, 'we']]);
+  assert.deepEqual(samples.map((x) => [x.ride, x.slot, x.dayType]), [[400, null, null], [410, 21, 'we']]);
 });
 
 test('usual waits by half hour and day type, borrowing neighbours', async () => {

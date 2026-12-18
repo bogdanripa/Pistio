@@ -256,13 +256,13 @@ class DayInsights private constructor(
          * (Campiglio's red 73 is five); they are one slope in titles and counts. Unlabelled ways stay apart.
          */
         fun slopeKey(way: MapWay): String =
-            if (way.ref == null && way.name == null) "id:${way.id}" else "${way.type}|${way.ref}|${way.name}|${way.difficulty}"
+            if (way.ref == null && way.name == null) "id:${way.id}" else "${way.type}|${way.ref}|${way.name}|${way.signedDifficulty}"
 
         /** Colour of skiing on [way]: the slope's colour on the piste map, neutral elsewhere. */
         fun colorOf(way: MapWay?): Long = when {
             way == null -> UNMATCHED
             way.type == WayType.LIFT -> LIFT
-            way.type == WayType.PISTE && way.difficulty != null -> PisteMapStyle.pisteColor(way.difficulty)
+            way.type == WayType.PISTE && way.signedDifficulty != null -> PisteMapStyle.pisteColor(way.signedDifficulty)
             else -> UNMATCHED
         }
 

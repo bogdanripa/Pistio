@@ -164,7 +164,7 @@ fun ResortMap.applying(contributions: List<Contribution>, now: Double, policy: M
             Provenance.COMMUNITY else way.provenance
         updated[wid] = changed.copy(provenance = provenance)
     }
-    if (toiletReports.isEmpty()) return copy(ways = updated)
+    if (toiletReports.isEmpty()) return copy(ways = updated).withSlopeColours()
     val pois = pointsOfInterest.map { poi ->
         val latest = toiletReports.filter { it.poiId == poi.id }.maxByOrNull { it.createdAt } ?: return@map poi
         when (latest.value.trim().lowercase()) {
@@ -174,7 +174,7 @@ fun ResortMap.applying(contributions: List<Contribution>, now: Double, policy: M
             else -> poi.copy(toilets = true, toiletSource = Provenance.COMMUNITY)
         }
     }
-    return copy(ways = updated, pointsOfInterest = pois)
+    return copy(ways = updated, pointsOfInterest = pois).withSlopeColours()
 }
 
 /**

@@ -20,6 +20,8 @@ struct WatchSnapshot: Codable, Equatable {
     var paused = false
     /// "SKIING", "LIFT", "STOPPED".
     var activity: String?
+    /// The phone's live status word, as on its Lock Screen ("Skiing", "Stopped", "Paused"); nil from older phones.
+    var status: String?
     var runs = 0
     var verticalMetres = 0.0
     /// Ski distance (SkiDayStats.downhillDistance), the phone's "Skied". Optional: an older phone doesn't send it.

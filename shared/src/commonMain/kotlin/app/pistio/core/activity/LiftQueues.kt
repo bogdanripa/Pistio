@@ -64,25 +64,39 @@ data class QueueTotals(val rides: Int, val queued: Int, val total: Double, val l
  * than a queue shuffle ([Config.shuffleSpeed], net displacement over [Config.window] seconds). Skiing in breaks
  * the walk, so the wait starts where the skier arrived at the back of the line.
  *
- * Two guards keep breaks out: standing still in one spot (within [Config.stillRadius]) for more than
- * [Config.maxStill] is a rest, not a queue (queues creep forward), and a "wait" over [Config.maxQueue] is
- * dropped as a break at the bottom station.
+ * A wait is only a wait when it ends in a real ride up that lift: the ride must last [Config.minRideTime] and go
+ * [Config.minRideProgress] metres (or [Config.minRideShare] of the lift) up its line from the bottom station, so GPS
+ * wander at a hut by the station, or a few metres along the line, never makes a sample.
+ *
+ * Guards keep breaks out: standing still in one spot (within [Config.stillRadius]) for more than [Config.maxStill]
+ * is a rest, not a queue (queues creep forward), and only [Config.maxStillAtHut] next to a hut or restaurant; a gap
+ * in the track over [Config.maxGap] (the recording paused, or the app not running) ends the walk back, so paused
+ * time never counts; and a "wait" over [Config.maxQueue] is dropped as a break at the bottom station.
  */
 class LiftQueueDetector(private val map: ResortMap, private val config: Config = Config()) {
     data class Config(
         val radius: Double = 150.0,
         val shuffleSpeed: Double = 1.0,
         val window: Double = 20.0,
-        val maxGap: Double = 600.0,
+        val maxGap: Double = 180.0,
         val stillRadius: Double = 20.0,
         val maxStill: Double = 12 * 60.0,
-        val maxQueue: Double = 45 * 60.0,
+        /** Next to a hut or restaurant ([hutRadius] m), standing still this long is sitting there, not queueing. */
+        val maxStillAtHut: Double = 4 * 60.0,
+        val hutRadius: Double = 25.0,
+        val maxQueue: Double = 30 * 60.0,
+        /** The ride after the wait: at least this long (s)... */
+        val minRideTime: Double = 45.0,
+        /** ...and this far up the lift from its bottom station (m), or this share of a shorter lift. */
+        val minRideProgress: Double = 250.0,
+        val minRideShare: Double = 0.4,
         /** The segmenter may mark a ride as starting a little late; look this far back for the loading area. */
         val boardingSlack: Double = 60.0,
     )
 
     private val onMap = DayOnMap(map)
     val mapId: String get() = map.id
+    private val huts = map.pointsOfInterest.filter { it.servesDrinks }.map { it.coordinate }
 
     fun detect(points: List<TrackPoint>, segments: List<ActivitySegment> = ActivitySegmenter().segment(points)): List<LiftQueue> {
         if (points.size < 2) return emptyList()
@@ -97,6 +111,7 @@ class LiftQueueDetector(private val map: ResortMap, private val config: Config =
             val bottom = lift.geometry.first()
             val board = indexAt(points, leg.start)
             if (points[board].coordinate.distanceTo(bottom) > config.radius) continue // joined mid-line, or GPS caught up late
+            if (!rodeUp(leg, lift)) continue // no real ride up this lift: whatever came before wasn't its queue
             val joined = backOfLine(points, board, bottom, afterRide)
             val wait = leg.start - points[joined].time
             if (wait > config.maxQueue) continue
@@ -122,7 +137,7 @@ class LiftQueueDetector(private val map: ResortMap, private val config: Config =
             if (!near(i) || !slow(p, i)) break
             if (q.coordinate.distanceTo(p[anchor].coordinate) > config.stillRadius) {
                 anchor = i
-            } else if (p[anchor].time - q.time > config.maxStill) {
+            } else if (p[anchor].time - q.time > stillLimit(p[anchor].coordinate)) {
                 // Sitting in one spot this long is a rest; the queue started when they left it.
                 return anchor
             }
@@ -130,6 +145,18 @@ class LiftQueueDetector(private val map: ResortMap, private val config: Config =
             i--
         }
         return joined
+    }
+
+    private fun stillLimit(at: Coordinate): Double =
+        if (huts.any { it.distanceTo(at) <= config.hutRadius }) config.maxStillAtHut else config.maxStill
+
+    /** The ride really went up [lift]: long enough, and from near its bottom station well up its line, towards the top. */
+    private fun rodeUp(leg: DayLeg, lift: app.pistio.core.map.MapWay): Boolean {
+        if (leg.duration < config.minRideTime) return false
+        val bottom = lift.geometry.first()
+        val top = lift.geometry.last()
+        val need = minOf(config.minRideProgress, config.minRideShare * lift.length)
+        return leg.to.distanceTo(bottom) - leg.from.distanceTo(bottom) >= need && leg.to.distanceTo(top) < leg.from.distanceTo(top)
     }
 
     /** Net displacement speed around point [i]; standing in a line barely moves even when GPS jitters. */

@@ -62,6 +62,7 @@ private func symbol(_ activity: String) -> String {
     switch activity {
     case "skiing": return "figure.skiing.downhill"
     case "lift": return "cablecar.fill"
+    case "paused": return "pause.circle.fill"
     default: return "snowflake"
     }
 }

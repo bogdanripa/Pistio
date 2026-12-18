@@ -49,7 +49,7 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
         val label = listOfNotNull(way.ref, way.name).joinToString(" ")
         return when (way.type) {
             WayType.PISTE -> {
-                val colour = way.difficulty?.let { roColour(it) }
+                val colour = way.signedDifficulty?.let { roColour(it) }
                 when {
                     label.isEmpty() -> "Pârtie ${colour ?: "nemarcată"}"
                     colour == null -> "Pârtia $label"
@@ -99,7 +99,7 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
             }
         }
         WayType.PISTE -> {
-            val colour = way.difficulty?.colorName
+            val colour = way.signedDifficulty?.colorName
             when {
                 way.ref != null -> listOfNotNull("${colour ?: "slope"} ${way.ref}", way.name).joinToString(", ")
                 way.name != null -> "the ${colour?.let { "$it " } ?: ""}${way.name} slope"
@@ -116,7 +116,7 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
             if (label.isEmpty()) noun else "$noun $label"
         }
         WayType.PISTE -> {
-            val colour = way.difficulty?.let { roColour(it) }
+            val colour = way.signedDifficulty?.let { roColour(it) }
             val head = if (colour != null) "pârtia $colour" else "pârtia"
             when {
                 way.ref != null -> listOfNotNull("$head ${way.ref}", way.name).joinToString(", ")
