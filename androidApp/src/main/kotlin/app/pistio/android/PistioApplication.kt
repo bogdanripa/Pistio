@@ -20,6 +20,9 @@ import app.pistio.android.data.Settings
 import app.pistio.android.data.SocialRepository
 import app.pistio.android.data.PistioServer
 import app.pistio.android.data.ServerFriendsService
+import app.pistio.android.data.RideShareController
+import app.pistio.android.data.DebugShare
+import app.pistio.core.social.RideShares
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.MapWay
 import app.pistio.core.social.AliasScope
@@ -198,8 +201,14 @@ class AppContainer(app: Application) {
             n.paceBook = { pace.value }
         }
     val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator, ::speech)
+    /** Share a ride / follow a friend's: polled right after friends' locations. */
+    val rideShares = RideShareController(app, server, scope, navigator, mapState, ::speech,
+        isGuest = { account.isGuest }, recording = { tracker.state.value.isRecording })
     val watch = WatchBridge(app, scope, navigator, tracker.state, account.account,
-        mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary, ::speech)
+        mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary, ::speech,
+        following = rideShares.view.map { v -> v.following?.let { f ->
+            if (f.ended) RideShares.endedLine(f, speech()) else RideShares.followingLine(f, speech())
+        } }.stateIn(scope, SharingStarted.Eagerly, null))
 
     /** Saves a nickname for [way] (or the lift/slope I'm on) and says what was understood. */
     fun teach(phrase: String, way: MapWay?, scope: AliasScope, groupId: String?): String {
@@ -246,6 +255,9 @@ class AppContainer(app: Application) {
 
     init {
         social.onNewFriends = ::announceNewFriends
+        friends.afterPoll = { rideShares.poll() }
+        // The debug fake share (debug builds only) shows up as soon as a map is open.
+        if (DebugShare.on(app)) scope.launch { mapState.collect { rideShares.refreshLocal() } }
         // While the app is open, pick up friends who just accepted an invite.
         scope.launch {
             while (true) {

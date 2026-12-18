@@ -71,6 +71,7 @@ struct GuidanceBanner: View {
             }
             .buttonStyle(.plain)
             }
+            RideShareRow()
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
@@ -152,5 +153,71 @@ struct VoiceButton: View {
         if denied { return "Allow microphone and speech recognition in Settings to talk to Pistio." }
         if input.listening { return input.heard.isEmpty ? "Listening… try “take me to slope 32”" : input.heard }
         return model.navigator.lastReply ?? ""
+    }
+}
+
+/// Under the nav card: "Share ride" while I'm guided somewhere; once shared, who follows (small avatars)
+/// and Stop. Following a friend's ride instead: "Following Bogdan → Rifugio Graffer", or a quiet "ended".
+struct RideShareRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let shares = model.rideShares
+        let sp = model.speech
+        let nav = model.navigator
+        if let f = shares.following {
+            HStack(spacing: 8) {
+                Avatar(name: f.owner.name, picture: f.owner.picture, size: 24, ring: f.ended ? nil : .brandTeal, ringWidth: 2)
+                Text(f.ended ? RideShares.shared.endedLine(s: f, sp: sp) : RideShares.shared.followingLine(s: f, sp: sp))
+                    .font(.caption.weight(f.ended ? .regular : .bold))
+                    .foregroundStyle(f.ended ? Color.secondary : Color.brandNavy)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+        } else if let m = shares.mine {
+            HStack(spacing: 8) {
+                if m.followers.isEmpty {
+                    Image(systemName: "person.2.fill").foregroundStyle(Color.brandBlue)
+                } else {
+                    HStack(spacing: -8) {
+                        ForEach(m.followers.prefix(4), id: \.id) { p in Avatar(name: p.name, picture: p.picture, size: 24, ring: .white, ringWidth: 2) }
+                    }
+                }
+                Text(RideShares.shared.followersLine(mine: m, sp: sp)).font(.caption.bold()).foregroundStyle(Color.brandNavy).lineLimit(1)
+                Spacer(minLength: 0)
+                Button { shares.endMine() } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .accessibilityLabel(sp.t(en: "Stop sharing", ro: "Nu mai partaja"))
+            }
+        } else if shares.canShare, nav.previewArea == nil, nav.state != .arrived {
+            Button { shares.share() } label: {
+                Label(sp.t(en: "Share ride", ro: "Partajează drumul"), systemImage: "square.and.arrow.up").font(.caption.bold())
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+}
+
+/// A friend's ride: "Bogdan is heading to Rifugio Graffer · Follow?" One tap to follow, one to put away.
+struct RideShareOfferCard: View {
+    @Environment(AppModel.self) private var model
+    let share: RideShare
+
+    var body: some View {
+        let sp = model.speech
+        HStack(spacing: 10) {
+            Avatar(name: share.owner.name, picture: share.owner.picture, size: 40, ring: .brandTeal, ringWidth: 2)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(RideShares.shared.offerLine(s: share, sp: sp)).font(.body(15, .bold)).foregroundStyle(.white).lineLimit(2)
+                Text(RideShares.shared.followQuestion(sp: sp)).font(.caption).foregroundStyle(Color.brandTeal)
+            }
+            Spacer(minLength: 0)
+            Button(sp.t(en: "Follow", ro: "Urmează")) { model.rideShares.follow(share) }
+                .font(.body(14, .heavy)).buttonStyle(.borderedProminent).tint(.white).foregroundStyle(Color.brandNavy)
+            Button { model.rideShares.dismiss(share) } label: { Image(systemName: "xmark") }
+                .foregroundStyle(.white.opacity(0.7)).accessibilityLabel(sp.t(en: "Not now", ro: "Nu acum"))
+        }
+        .padding(12)
+        .background(Brand.hero, in: RoundedRectangle(cornerRadius: 16))
     }
 }

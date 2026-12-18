@@ -298,3 +298,86 @@ test('store reviewer sign-in: a session with two demo friends at Campiglio, refr
   assert.equal(fresh.rows[0].n, 2);
   assert.equal((await pool.query(`SELECT count(*)::int AS n FROM friendships WHERE user_id = 'review:play'`)).rows[0].n, 2);
 });
+
+test('shared rides: friends at the same area see, follow and get told it ended', async () => {
+  const bogdan = await signIn('ride-1', 'Bogdan');
+  const ana = await signIn('ride-2', 'Ana');
+  const stranger = await signIn('ride-3', 'Stranger');
+  await call('POST', '/api/invites', bogdan, { id: 'inv-ride', expiresAt: later });
+  await call('POST', '/api/invites/inv-ride/accept', ana);
+  const graffer = { lat: 46.2465, lon: 10.8530, name: 'Rifugio Graffer', kind: 'poi', ref: 'n42' };
+  for (const [tok, lat] of [[bogdan, 46.2305], [ana, 46.2290], [stranger, 46.2280]]) {
+    await call('PUT', '/api/location', tok, { lat, lon: 10.8235, area: 'madonna-di-campiglio' });
+  }
+
+  assert.equal((await call('POST', '/api/shares', null, { destination: graffer })).status, 401);
+  assert.equal((await call('POST', '/api/shares', bogdan, { destination: { name: 'nowhere' } })).body.error, 'bad_destination');
+  const made = await call('POST', '/api/shares', bogdan, { destination: graffer });
+  assert.equal(made.status, 200);
+  const id = made.body.share.id;
+  assert.equal(made.body.share.destination.name, 'Rifugio Graffer');
+  assert.equal(made.body.share.area, 'madonna-di-campiglio');
+  assert.deepEqual(made.body.share.followers, []);
+
+  // A friend at the same area sees it; a stranger next to us doesn't.
+  const seen = await call('GET', '/api/shares', ana);
+  assert.deepEqual(seen.body.shares.map((s) => [s.id, s.owner.name, s.following, s.ended]), [[id, 'Bogdan', false, false]]);
+  assert.equal(seen.body.mine, null);
+  assert.deepEqual((await call('GET', '/api/shares', stranger)).body.shares, []);
+  assert.equal((await call('POST', `/api/shares/${id}/follow`, stranger)).status, 404);
+
+  // Ana goes home: gone for her.
+  await call('PUT', '/api/location', ana, { lat: 44.43, lon: 26.10, area: 'bucharest' });
+  assert.deepEqual((await call('GET', '/api/shares', ana)).body.shares, []);
+  await call('PUT', '/api/location', ana, { lat: 46.2290, lon: 10.8235, area: 'madonna-di-campiglio' });
+
+  // Follow: the sharer sees who.
+  const f = await call('POST', `/api/shares/${id}/follow`, ana);
+  assert.equal(f.status, 200);
+  assert.equal(f.body.share.following, true);
+  assert.equal(f.body.share.followerCount, 1);
+  const mine = (await call('GET', '/api/shares', bogdan)).body.mine;
+  assert.deepEqual(mine.followers.map((x) => x.name), ['Ana']);
+  assert.deepEqual((await call('GET', `/api/shares/${id}/followers`, bogdan)).body.followers.map((x) => x.name), ['Ana']);
+  assert.equal((await call('GET', `/api/shares/${id}/followers`, ana)).status, 404);
+
+  // Only the sharer ends it; the follower then sees it as ended.
+  assert.equal((await call('POST', `/api/shares/${id}/end`, ana)).status, 404);
+  assert.equal((await call('POST', `/api/shares/${id}/end`, bogdan)).status, 200);
+  const after = (await call('GET', '/api/shares', ana)).body.shares;
+  assert.deepEqual(after.map((s) => [s.id, s.ended, s.following]), [[id, true, true]]);
+  assert.equal((await call('GET', '/api/shares', bogdan)).body.mine, null);
+  assert.equal((await call('POST', `/api/shares/${id}/follow`, ana)).status, 410);
+
+  // A new share ends the old one; unfollowing works; 30 minutes end it too.
+  const two = (await call('POST', '/api/shares', bogdan, { destination: graffer })).body.share.id;
+  const three = (await call('POST', '/api/shares', bogdan, { destination: { ...graffer, name: 'Top of Spinale' } })).body.share.id;
+  assert.equal((await pool.query('SELECT ended FROM ride_shares WHERE id = $1', [two])).rows[0].ended, true);
+  await call('POST', `/api/shares/${three}/follow`, ana);
+  assert.equal((await call('DELETE', `/api/shares/${three}/follow`, ana)).status, 200);
+  assert.equal((await call('GET', '/api/shares', bogdan)).body.mine.followers.length, 0);
+  await pool.query('UPDATE ride_shares SET ends_at = $2 WHERE id = $1', [three, Date.now() / 1000 - 1]);
+  assert.deepEqual((await call('GET', '/api/shares', ana)).body.shares, []);
+
+  // Deleting the account removes its shares.
+  await call('DELETE', '/api/me', bogdan);
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM ride_shares WHERE owner_id = 'google:ride-1'`)).rows[0].n, 0);
+});
+
+test('shared rides: the store reviewer and real people never see each other', async () => {
+  const r = await call('POST', '/api/auth/review', null, { email: 'review@pistio.app', password: 'test-only' });
+  const reviewer = r.body.token;
+  const real = await signIn('ride-real', 'Real');
+  // Even if a real person befriended the reviewer, shares stay apart.
+  await call('POST', '/api/invites', real, { id: 'inv-ride-review', expiresAt: later });
+  await call('POST', '/api/invites/inv-ride-review/accept', reviewer);
+  await call('PUT', '/api/location', real, { lat: 46.2300, lon: 10.8240, area: 'madonna-di-campiglio' });
+  await call('PUT', '/api/location', reviewer, { lat: 46.2290, lon: 10.8270, area: 'madonna-di-campiglio' });
+  const dest = { lat: 46.2465, lon: 10.8530, name: 'Rifugio Graffer' };
+  const realShare = (await call('POST', '/api/shares', real, { destination: dest })).body.share.id;
+  const reviewShare = (await call('POST', '/api/shares', reviewer, { destination: dest })).body.share.id;
+  assert.deepEqual((await call('GET', '/api/shares', reviewer)).body.shares, []);
+  assert.deepEqual((await call('GET', '/api/shares', real)).body.shares, []);
+  assert.equal((await call('POST', `/api/shares/${realShare}/follow`, reviewer)).status, 404);
+  assert.equal((await call('POST', `/api/shares/${reviewShare}/follow`, real)).status, 404);
+});

@@ -142,6 +142,8 @@ private fun Navigating(s: WatchState) {
         Text("Rerouting…", color = Color(0xFFFFB300), fontWeight = FontWeight.Bold)
         return
     }
+    // Following a friend's shared ride: who, and where to.
+    s.following?.let { Text(it, color = BrandTeal, textAlign = TextAlign.Center, maxLines = 2, style = MaterialTheme.typography.caption3) }
     Icon(turnIcon(s.nextTurn), contentDescription = null, tint = BrandTeal, modifier = Modifier.size(40.dp))
     s.distanceToNext?.let {
         Text("${VoiceGuide.roundDistance(it)} m", fontSize = 22.sp, fontWeight = FontWeight.Bold)

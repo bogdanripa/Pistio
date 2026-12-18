@@ -178,6 +178,9 @@ fun SkiScreen(vm: AppViewModel) {
     val friends by vm.friends.friends.collectAsStateWithLifecycle()
     val contributions by vm.contributions.all.collectAsStateWithLifecycle()
     val group by vm.regroup.summary.collectAsStateWithLifecycle()
+    val shareView by vm.container.rideShares.view.collectAsStateWithLifecycle()
+    // Following a friend's shared ride: their marker stands out.
+    val leaderId = shareView.following?.takeIf { !it.ended }?.owner?.id
     val sp = vm.container.speech()
     var showSearch by remember { mutableStateOf(false) }
     var showRoute by remember { mutableStateOf(false) }
@@ -242,7 +245,7 @@ fun SkiScreen(vm: AppViewModel) {
             val crew = vm.container.crewIds()
             friends.filter { crew.isEmpty() || it.id in crew }
                 .forEach { f -> add(MapItem.Friend(f.position, f.name, f.activity.color, f.isStale(), ((app.pistio.core.Time.now() - f.updatedAt) / 60).toInt(),
-                    id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)))) }
+                    id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId)) }
         }
         rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
         if (contributions.isNotEmpty()) {
@@ -293,6 +296,7 @@ fun SkiScreen(vm: AppViewModel) {
                 VoiceButton(vm, Modifier)
             }
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                shareView.offer?.let { RideShareOfferCard(vm, it) }
                 route?.let { RouteBanner(vm, it, onOpen = { showRoute = true }, onClose = { vm.follow(null, "") }) }
                 group?.let { g ->
                     GroupCard(g, sp, onStop = { vm.regroup.stop() }, onMeetElsewhere = g.alternative?.let { alt ->

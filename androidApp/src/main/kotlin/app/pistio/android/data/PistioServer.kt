@@ -103,6 +103,25 @@ class PistioServer(context: Context) {
         }
     }
 
+    // Share a ride (server/rideshare.js). Never called with a local (debug) share.
+
+    /** I'm navigating to [d] and share it with friends live at this ski area. */
+    suspend fun createShare(d: app.pistio.core.social.ShareDestination, area: String?): app.pistio.core.social.RideShare =
+        app.pistio.core.PistioJson.decodeRideShare(call("POST", "/api/shares", JSONObject()
+            .put("destination", JSONObject(app.pistio.core.PistioJson.encodeShareDestination(d)))
+            .apply { area?.let { put("area", it) } }).toString())
+
+    /** Friends' shares I can follow, the one I follow, and my own with its followers. */
+    suspend fun shares(): app.pistio.core.social.RideSharesReply =
+        app.pistio.core.PistioJson.decodeRideShares(call("GET", "/api/shares").toString())
+
+    suspend fun followShare(id: String): app.pistio.core.social.RideShare =
+        app.pistio.core.PistioJson.decodeRideShare(call("POST", "/api/shares/${enc(id)}/follow").toString())
+
+    suspend fun unfollowShare(id: String) { call("DELETE", "/api/shares/${enc(id)}/follow") }
+
+    suspend fun endShare(id: String) { call("POST", "/api/shares/${enc(id)}/end") }
+
     /** My picture as friends see it (a URL or a /api/photos path), and whether I uploaded it. */
     suspend fun me(): Pair<String?, Boolean> {
         val o = call("GET", "/api/me")

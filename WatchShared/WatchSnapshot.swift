@@ -31,6 +31,8 @@ struct WatchSnapshot: Codable, Equatable {
     var groupConcern: String?
     var lastAnnouncement: String?
     var announcementId: Int64 = 0
+    /// Following a friend's shared ride: "Following Bogdan → Rifugio Graffer" (or its "ended" line).
+    var following: String?
 
     static let stateKey = "state"
     /// Watch → phone message keys.

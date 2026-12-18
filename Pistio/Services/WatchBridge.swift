@@ -66,6 +66,9 @@ final class WatchBridge: NSObject {
         }
         s.lastAnnouncement = nav.lastSpoken?.text
         s.announcementId = nav.spokenId
+        if let f = model.rideSharesIfReady?.following {
+            s.following = f.ended ? RideShares.shared.endedLine(s: f, sp: model.speech) : RideShares.shared.followingLine(s: f, sp: model.speech)
+        }
         return s
     }
 

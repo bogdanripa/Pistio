@@ -95,6 +95,25 @@ object PistioJson {
     fun decodeServerSocial(s: String): app.pistio.core.social.SocialGraph =
         json.decodeFromString(app.pistio.core.social.SocialGraph.serializer(), s)
 
+    /** GET /api/shares. */
+    @Throws(Exception::class)
+    fun decodeRideShares(s: String): app.pistio.core.social.RideSharesReply =
+        json.decodeFromString(app.pistio.core.social.RideSharesReply.serializer(), s)
+
+    /** POST /api/shares and /api/shares/:id/follow: { share }. */
+    @Throws(Exception::class)
+    fun decodeRideShare(s: String): app.pistio.core.social.RideShare =
+        json.decodeFromString(app.pistio.core.social.RideShareReply.serializer(), s).share
+
+    fun encodeShareDestination(d: app.pistio.core.social.ShareDestination): String =
+        json.encodeToString(app.pistio.core.social.ShareDestination.serializer(), d)
+
+    fun encodeRideShareMemory(m: app.pistio.core.social.RideShareMemory): String =
+        json.encodeToString(app.pistio.core.social.RideShareMemory.serializer(), m)
+
+    fun decodeRideShareMemory(s: String): app.pistio.core.social.RideShareMemory =
+        runCatching { json.decodeFromString(app.pistio.core.social.RideShareMemory.serializer(), s) }.getOrDefault(app.pistio.core.social.RideShareMemory())
+
     fun encodeStrings(list: List<String>): String = json.encodeToString(ListSerializer(String.serializer()), list)
 }
 

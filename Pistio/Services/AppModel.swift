@@ -88,6 +88,10 @@ final class AppModel {
     var watch: WatchBridge { _watch! }
     /// nil while AppModel is still being set up.
     var watchIfReady: WatchBridge? { _watch }
+    /// Share a ride / follow a friend's (observable itself).
+    @ObservationIgnored private var _rideShares: RideShareStore?
+    var rideShares: RideShareStore { _rideShares! }
+    var rideSharesIfReady: RideShareStore? { _rideShares }
     /// "Waiting for the group" (observable itself).
     @ObservationIgnored private var _regroup: RegroupController?
     var regroup: RegroupController { _regroup! }
@@ -109,6 +113,7 @@ final class AppModel {
         _autoResort = AutoResort(resorts: resorts)
         _navigator = Navigator(model: self)
         _regroup = RegroupController(model: self)
+        _rideShares = RideShareStore(model: self)
         _watch = WatchBridge(model: self)
         _presence = PresenceMonitor(model: self)
         _liveActivity = LiveActivityController(model: self)
@@ -156,6 +161,7 @@ final class AppModel {
             return r.lastPoint
         }
         friends.currentArea = { [weak self] in self?.map?.id }
+        friends.afterPoll = { [weak self] in await self?.rideShares.poll() }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
             return self.map?.nearestWay(to: p.coordinate, maxDistance: 40)?.displayName
