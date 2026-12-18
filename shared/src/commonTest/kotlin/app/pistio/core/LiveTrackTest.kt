@@ -13,7 +13,7 @@ class LiveTrackTest {
     }
 
     @Test
-    fun liftSegmentsAreLiftsAndStopsAreLeftOut() {
+    fun liftSegmentsAreLiftsAndStopsArePartOfTheLine() {
         val p = track(600) { 2000.0 }
         val segs = listOf(
             ActivitySegment(ActivityKind.LIFT, 0, 200, 0.0, 200.0),

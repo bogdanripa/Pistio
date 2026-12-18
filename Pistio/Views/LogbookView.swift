@@ -253,7 +253,7 @@ private struct DayTrackOverlay: MapContent {
         let all = insights.pieces.enumerated().map { i, p in
             (Piece(id: i, coords: p.path.map(\.cl), color: Color(argb: p.color), dashed: p.dashed), selected == nil || Int(p.entry) == selected)
         }
-        // Descents are coloured by speed (yellow slow → red fast) over the white edge of their piece.
+        // Descents are coloured by speed (yellow slow → magenta fast) over a dark edge; lifts keep a white one.
         let speeds = insights.speedLines.enumerated().map { i, l in
             (Speed(id: i, coords: l.coordinates.map(\.cl), band: Int(l.band)), selected == nil || Int(l.entry) == selected)
         }
@@ -269,7 +269,7 @@ private struct DayTrackOverlay: MapContent {
             MapPolyline(coordinates: l.coords).stroke(Color.speedBand(l.band).opacity(0.25), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         }
         ForEach(on) { p in
-            MapPolyline(coordinates: p.coords).stroke(.white, style: StrokeStyle(lineWidth: p.dashed ? w * 0.55 + 3 : w + 4, lineCap: .round, lineJoin: .round))
+            MapPolyline(coordinates: p.coords).stroke(p.dashed ? .white : Color.trackCasing, style: StrokeStyle(lineWidth: p.dashed ? w * 0.55 + 3 : w + 4, lineCap: .round, lineJoin: .round))
         }
         ForEach(fast) { l in
             MapPolyline(coordinates: l.coords).stroke(Color.speedBand(l.band), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))

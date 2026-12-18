@@ -288,9 +288,9 @@ private fun dayItems(ins: DayInsights, selected: Int?, density: Float): List<Map
     }
     val wide = if (selected != null) 1.35f else 1f
     val (lifts, runs) = on.partition { it.dashed }
-    styles += PathStyle(runs.map { it.path }, android.graphics.Color.WHITE, (w + 5f * density) * wide)
+    styles += PathStyle(runs.map { it.path }, SpeedBands.CASING.toInt(), (w + 4f * density) * wide)
     styles += PathStyle(lifts.map { it.path }, android.graphics.Color.WHITE, (w * 0.55f + 4f * density) * wide)
-    // Runs coloured by speed (yellow → red); a run without speed lines keeps its slope's colour.
+    // Runs coloured by speed (yellow → magenta) over a dark edge; a run without speed lines keeps its slope's colour.
     val speed = if (selected != null) ins.speedLinesOf(selected) else ins.speedLines
     val coloured = speed.mapTo(HashSet()) { it.entry }
     runs.filter { it.entry !in coloured }.groupBy { it.color }.forEach { (color, ps) ->
@@ -311,7 +311,7 @@ private fun dayItems(ins: DayInsights, selected: Int?, density: Float): List<Map
     return out
 }
 
-/** "Speed 12 km/h ▬▬▬ 45 km/h": what the track's yellow → red means on this day. */
+/** "Speed 12 km/h ▬▬▬ 45 km/h": what the track's yellow → magenta means on this day. */
 @Composable
 private fun SpeedLegend(scale: SpeedBands.Scale, sp: Speech, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
