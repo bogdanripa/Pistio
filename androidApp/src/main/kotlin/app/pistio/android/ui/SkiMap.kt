@@ -36,7 +36,7 @@ val TrackLiftDash = Color(0xFFE5E7EB)
 
 /**
  * Today's track as one map item (one [PathsOverlay], a handful of paths, never one overlay per segment):
- * descents coloured by speed, yellow (slow) → red (fast), over a white edge; lifts a thinner dark line with
+ * one connected line, descents coloured by speed, yellow (slow) → magenta (fast), over a dark edge; lifts a thinner dark line with
  * light dashes (see [app.pistio.core.activity.LiveTrack], which also treats a not-yet-confirmed climb as a lift).
  * [speed] is the recording's one [app.pistio.core.activity.LiveSpeedTrack]: it only works out the new fixes.
  */
@@ -46,7 +46,7 @@ fun trackItems(speed: app.pistio.core.activity.LiveSpeedTrack, points: List<app.
     val t0 = System.nanoTime()
     val t = speed.update(points, segments)
     val w = 7f * density
-    val styles = listOf(PathStyle(t.casings, android.graphics.Color.WHITE, w + 5f * density)) +
+    val styles = listOf(PathStyle(t.casings, app.pistio.core.activity.SpeedBands.CASING.toInt(), w + 4f * density)) +
         t.bands.mapIndexed { band, lines -> PathStyle(lines, app.pistio.core.activity.SpeedBands.COLORS[band].toInt(), w) } +
         PathStyle(t.lifts, TrackLiftCasing.toArgb(), w * 0.6f + 2f * density) +
         PathStyle(t.lifts, TrackLiftDash.toArgb(), w * 0.4f, floatArrayOf(7f * density, 5f * density), round = false)

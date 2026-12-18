@@ -13,7 +13,8 @@ data class LivePiece(val lift: Boolean, val coordinates: List<Coordinate>)
  * Lift segments from the live analysis are lifts. The newest stretch is often not confirmed yet (a lift
  * only becomes one after [ActivitySegmenter.Config.minLiftDuration] and [ActivitySegmenter.Config.minLiftClimb]),
  * and points may run past the last segment: there, a sustained climb is drawn as a lift too.
- * Stopped segments are left out. Neighbouring pieces share their end point so the line stays continuous.
+ * Everything that isn't a lift ride is the track line, stops included ([still] marks the inside of a stop, which
+ * is drawn straight across), so the track is one connected line: neighbouring pieces share their end point.
  * Lift rides are near-straight, so they are simplified: a dash pattern then runs along the cable instead of
  * restarting at every GPS fix.
  */
@@ -34,29 +35,39 @@ object LiveTrack {
         }
     }
 
-    /** The stretches of [points] in order: lift rides (true) and the rest (false), as fix index ranges. */
+    /**
+     * The stretches of [points] in order: lift rides (true) and the rest (false), as fix index ranges. They cover
+     * the whole track and each starts at the fix the one before it ended on.
+     */
     fun ranges(points: List<TrackPoint>, segments: List<ActivitySegment>): List<Pair<Boolean, IntRange>> {
         if (points.size < 2) return emptyList()
         val last = points.lastIndex
-        // Kind per stretch; null = not known to be a lift (skiing, walking, or not analysed yet).
-        val stretches = mutableListOf<Triple<Boolean?, Int, Int>>()
-        var covered = -1
-        for (seg in segments) {
-            val a = seg.startIndex.coerceIn(0, last); val b = minOf(seg.endIndex, last)
-            if (b < a) continue
-            covered = maxOf(covered, b)
-            if (seg.kind == ActivityKind.STOPPED) continue
-            stretches += Triple(if (seg.kind == ActivityKind.LIFT) true else null, a, b)
-        }
-        if (covered < last) stretches += Triple(null, maxOf(0, covered), last)
-
         var alt: DoubleArray? = null
-        val out = mutableListOf<Pair<Boolean, IntRange>>()
-        for ((lift, a, b) in stretches) {
-            if (b <= a) continue
-            if (lift == true) { out += true to (a..b); continue }
+        fun rest(a: Int, b: Int): List<Pair<Boolean, IntRange>> {
+            if (b <= a) return emptyList()
             val smoothed = alt ?: ActivitySegmenter().smoothedAltitudes(points).also { alt = it }
-            out += splitClimbs(points, smoothed, a, b)
+            return splitClimbs(points, smoothed, a, b)
+        }
+        val out = mutableListOf<Pair<Boolean, IntRange>>()
+        var from = 0
+        for (seg in segments) {
+            if (seg.kind != ActivityKind.LIFT) continue
+            val a = maxOf(seg.startIndex, from).coerceAtMost(last); val b = minOf(seg.endIndex, last)
+            if (b <= a) continue
+            out += rest(from, a)
+            out += true to (a..b)
+            from = b
+        }
+        out += rest(from, last)
+        return out
+    }
+
+    /** Fixes inside a stop (all but its first and last): the track line runs straight across them. */
+    fun still(points: List<TrackPoint>, segments: List<ActivitySegment>): BooleanArray {
+        val out = BooleanArray(points.size)
+        for (seg in segments) {
+            if (seg.kind != ActivityKind.STOPPED) continue
+            for (i in seg.startIndex + 1 until minOf(seg.endIndex, points.size)) out[i] = true
         }
         return out
     }
@@ -101,6 +112,14 @@ object LiveTrack {
             if (p[t].time - p[s].time >= MIN_CLIMB_DURATION && alt[t] - alt[s] >= MIN_CLIMB) climbs += s..t
             k = e + 1
         }
+        // A gap in the recording that ends well above where it started (the app was killed on a lift): a lift too,
+        // so the straight line across it is drawn dashed, not as a descent.
+        val segmenter = ActivitySegmenter()
+        for (i in a + 1..b) {
+            if (p[i].time - p[i - 1].time > segmenter.config.minStopDuration && segmenter.climbedAcross(p, i) &&
+                climbs.none { i - 1 in it || i in it }) climbs += (i - 1)..i
+        }
+        climbs.sortBy { it.first }
         if (climbs.isEmpty()) return listOf(false to (a..b))
         val out = mutableListOf<Pair<Boolean, IntRange>>()
         var from = a

@@ -14,7 +14,9 @@ import app.pistio.core.community.QueueTimes
 import app.pistio.core.community.ReportSource
 import app.pistio.core.community.applying
 import app.pistio.core.routing.RoutingConditions
+import app.pistio.core.telemetry.Telemetry
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
@@ -136,7 +138,8 @@ class LiftQueueTest {
     @Test
     fun liveWatcherReportsEachWaitOnceWhileRecording() {
         val first = ride(0.0)
-        val all = first + lap(first.last().time + 1, wait = 420)
+        val queued = lap(first.last().time + 1, wait = 420)
+        val all = first + queued + skiDown(queued.last().time + 1)
         val watcher = LiveQueueWatcher()
         val found = mutableListOf<app.pistio.core.activity.LiftQueue>()
         var reportedAt: Double? = null
@@ -149,8 +152,60 @@ class LiftQueueTest {
         // The first ride starts the recording (no wait seen), so only the queued one counts.
         assertEquals(1, found.size, found.toString())
         assertTrue(abs(found.single().wait - 420) < 60)
-        // Shared during the ride, not at the end of the day.
-        assertTrue(reportedAt!! < all.last().time)
+        // Shared right after the ride (not before it ended, not at the end of the day).
+        assertTrue(reportedAt!! >= queued.last().time && reportedAt!! < all.last().time, "reported at $reportedAt")
+    }
+
+    /** Fed every 10 s as the apps do; returns each sample with the track time it was shared at. */
+    private fun watch(watcher: LiveQueueWatcher, points: List<TrackPoint>, from: Int = 20): List<Pair<Double, app.pistio.core.activity.LiftQueue>> {
+        val out = mutableListOf<Pair<Double, app.pistio.core.activity.LiftQueue>>()
+        for (n in (from..points.size step 10) + points.size) out += watcher.update(points.subList(0, n), map).map { points[n - 1].time to it }
+        return out
+    }
+
+    @Test
+    fun eachWaitIsSharedOnceAfterItsRideWithTheWholeRide() {
+        // Two queued laps of Fortini and a run down: the bug sent a sample ~90 s into each ride ("ride": 94 s for a
+        // 330 s chair), then again on every relaunch with a different ride.
+        val first = ride(0.0)
+        val lap1 = lap(first.last().time + 1, wait = 240)
+        val lap2 = lap(lap1.last().time + 1, wait = 360)
+        val day = first + lap1 + lap2 + skiDown(lap2.last().time + 1)
+        val fullRide = ride(0.0).let { it.last().time - it.first().time }
+
+        val watcher = LiveQueueWatcher()
+        val shared = watch(watcher, day)
+        assertEquals(2, shared.size, shared.toString())
+        for ((at, q) in shared) {
+            // Not while riding: only after the top, and with the ride bottom to top.
+            assertTrue(at >= q.rideEnd + 60, "shared ${at - q.rideEnd} s after the ride")
+            assertTrue(abs((q.rideEnd - q.boardedAt) - fullRide) < 30, "ride ${q.rideEnd - q.boardedAt} of $fullRide")
+            assertEquals(fortini.length, q.liftLength)
+        }
+        assertTrue(abs(shared[0].second.wait - 240) < 60)
+        assertTrue(abs(shared[1].second.wait - 360) < 60)
+
+        // The app is relaunched mid-day: the restored watcher re-detects the same morning and shares nothing again...
+        val relaunched = LiveQueueWatcher().apply { restore(watcher.saved()) }
+        assertEquals(emptyList(), watch(relaunched, day, from = day.size).map { it.second })
+        // ...while one that forgot (the bug) would send both again.
+        assertEquals(2, watch(LiveQueueWatcher(), day, from = day.size).size)
+
+        // Relaunched mid-way: what was sent before stays sent, what comes after is still shared, once.
+        val cut = first.size + lap1.size + 200 // skiing down to the second lap's queue
+        val before = LiveQueueWatcher().also { watch(it, day.subList(0, cut)) }
+        val after = LiveQueueWatcher().apply { restore(before.saved()) }
+        assertEquals(listOf(360), watch(after, day, from = cut).map { (it.second.wait / 60).roundToInt() * 60 })
+        // Garbage on disk is ignored, not fatal.
+        LiveQueueWatcher().restore("nonsense\n\tx\n")
+    }
+
+    @Test
+    fun theUploadCarriesTheLiftLength() {
+        val first = ride(0.0)
+        val q = LiftQueueDetector(map).detect(first + lap(first.last().time + 1, wait = 300)).last()
+        val body = Telemetry.queuesBody("m", listOf(q), emptyMap(), kotlinx.datetime.TimeZone.UTC)
+        assertTrue(body.contains("\"liftLength\":${kotlin.math.round(fortini.length)}"), body)
     }
 
     @Test

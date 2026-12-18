@@ -244,6 +244,39 @@ class RealDayCampiglioTest {
     }
 
     /**
+     * The live map's track of the whole day, fed as the phone records it (fixes every few metres, the analysis
+     * every few seconds): one connected line through every stop and lift, and the speed colours spread over the
+     * bands, not nearly all in the fastest one.
+     */
+    @Test
+    fun theLiveTrackIsOneLineAndUsesTheWholeSpeedScale() {
+        val all = day(rng = Random(7))
+        val fixes = mutableListOf<TrackPoint>()
+        for (p in all) if (fixes.isEmpty() || fixes.last().coordinate.distanceTo(p.coordinate) >= 3.0) fixes += p
+        val live = app.pistio.core.activity.LiveSpeedTrack()
+        var segments = emptyList<app.pistio.core.activity.ActivitySegment>()
+        var lines: app.pistio.core.activity.LiveTrackLines? = null
+        for (n in 2..fixes.size) {
+            val sub = fixes.subList(0, n)
+            if (n % 20 == 0 || n == fixes.size) segments = PistioCore.analyse(sub).segments
+            if (n % 4 == 0 || n == fixes.size) lines = live.update(sub, segments)
+        }
+        val l = lines!!
+        val pieces = l.bands.flatten() + l.lifts
+        // Every piece starts where another ends (but the first) and ends where another starts (but the newest).
+        val starts = (pieces.map { it.first() } + fixes.last().coordinate).groupingBy { it }.eachCount()
+        val ends = (pieces.map { it.last() } + fixes.first().coordinate).groupingBy { it }.eachCount()
+        assertEquals(starts, ends, "loose ends in the track")
+        assertEquals(4, l.lifts.size)
+        // The four runs and the walk are spread over the scale: the top band holds well under half of the line.
+        val length = DoubleArray(l.bands.size)
+        l.bands.forEachIndexed { b, ls -> ls.forEach { c -> for (i in 1 until c.size) length[b] += c[i - 1].distanceTo(c[i]) } }
+        val share = length.map { it / length.sum() }
+        assertTrue(share.count { it > 0.05 } >= 4, "bands used: $share")
+        assertTrue(share.last() < 0.4, "top band: $share")
+    }
+
+    /**
      * The recorder as the phones run it, not the logbook: fixes only every few metres (the distance filter, so few
      * while standing), auto-pause dropping the paused stretch, the app killed and relaunched once (its checkpoint
      * restored, no live state), the drawer's numbers from [PistioCore.analyseLive] every 10 s and a clock tick every
