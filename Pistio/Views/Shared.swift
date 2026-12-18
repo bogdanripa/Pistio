@@ -258,7 +258,7 @@ struct ResortOverlay: MapContent {
     }
 }
 
-/// Today's track, as Swift lines ready to draw: descents by speed band over a white edge, lifts dashed.
+/// Today's track, as Swift lines ready to draw: descents by speed band over a dark edge, lifts dashed.
 /// Rebuilt from [LiveSpeedTrack] (incremental) at most every couple of seconds, not on every redraw.
 struct TrackLines: Equatable {
     var version = 0
@@ -313,7 +313,8 @@ final class LiveTrackLayer {
     }
 }
 
-/// Where you skied: descents coloured by speed (yellow slow → red fast, [SpeedBands]) over a white edge, on top
+/// Where you skied: one connected line, descents coloured by speed (yellow slow → magenta fast, [SpeedBands]) over a
+/// dark edge, on top
 /// of everything; lifts you rode as a thinner dark line with light dashes, so a ride up never looks like a
 /// descent. [LiveTrack] also draws a climb the live analysis hasn't confirmed yet (still on the gondola) as a lift.
 struct TrackOverlay: MapContent {
@@ -324,7 +325,7 @@ struct TrackOverlay: MapContent {
         let _ = Perf.count("trackOverlay.body")
         let round = StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
         ForEach(lines.casings.indices, id: \.self) { i in
-            MapPolyline(coordinates: lines.casings[i]).stroke(.white, style: StrokeStyle(lineWidth: width + 5, lineCap: .round, lineJoin: .round))
+            MapPolyline(coordinates: lines.casings[i]).stroke(Color.trackCasing, style: StrokeStyle(lineWidth: width + 4, lineCap: .round, lineJoin: .round))
         }
         ForEach(lines.bands.indices, id: \.self) { b in
             ForEach(lines.bands[b].indices, id: \.self) { i in
@@ -342,8 +343,10 @@ struct TrackOverlay: MapContent {
 
 extension Color {
     private static let speedBands: [Color] = SpeedBands.shared.COLORS.map { Color(argb: $0.int64Value) }
-    /// Speed band [b] of [SpeedBands]: yellow (slow) → orange → red (fast).
+    /// Speed band [b] of [SpeedBands]: yellow (slow) → pink → magenta (fast), never a piste colour.
     static func speedBand(_ b: Int) -> Color { speedBands[max(0, min(b, speedBands.count - 1))] }
+    /// The dark edge under the speed colours.
+    static let trackCasing = Color(argb: SpeedBands.shared.CASING)
 }
 
 /// "slow → fast" for a speed-coloured track: the gradient with the day's km/h at each end.
