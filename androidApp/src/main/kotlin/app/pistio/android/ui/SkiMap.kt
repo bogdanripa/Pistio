@@ -29,21 +29,24 @@ import org.osmdroid.views.overlay.Overlay
 /** Your own track: magenta, unlike any piste colour (green, blue, red, black) or lift; same as the iPhone. */
 val TrackColor = Color(0xFFED1C9E)
 
-/** Today's track as map lines: skiing thick with a white edge, lifts dashed. */
+/** Lift rides on your live track: light dashes on a dark cable, so they never read as a descent. */
+val TrackLiftCasing = Color(0xFF2B2F36)
+val TrackLiftDash = Color(0xFFE5E7EB)
+
+/**
+ * Today's track as map lines: skiing thick magenta with a white edge; lifts a thinner dark line with light
+ * dashes (see [app.pistio.core.activity.LiveTrack], which also treats a not-yet-confirmed climb as a lift).
+ */
 fun trackItems(points: List<app.pistio.core.TrackPoint>, segments: List<app.pistio.core.activity.ActivitySegment>, density: Float): List<MapItem> {
-    if (points.size < 2) return emptyList()
-    val step = maxOf(1, points.size / 3000)
-    val pieces = segments.mapNotNull { seg ->
-        if (seg.kind == app.pistio.core.activity.ActivityKind.STOPPED) return@mapNotNull null
-        val a = seg.startIndex; val b = minOf(seg.endIndex, points.lastIndex)
-        if (b <= a) return@mapNotNull null
-        val idx = (a..b step step).toMutableList().also { if (it.last() != b) it += b }
-        (seg.kind == app.pistio.core.activity.ActivityKind.LIFT) to idx.map { points[it].coordinate }
-    }
+    val pieces = app.pistio.core.activity.LiveTrack.pieces(points, segments)
+    if (pieces.isEmpty()) return emptyList()
     val w = 7f * density
-    return pieces.filter { !it.first }.map { MapItem.Line(it.second, Color.White, w + 5f * density) } +
-        pieces.filter { !it.first }.map { MapItem.Line(it.second, TrackColor, w) } +
-        pieces.filter { it.first }.map { MapItem.Line(it.second, TrackColor, w * 0.5f, floatArrayOf(6f * density, 6f * density)) }
+    val runs = pieces.filter { !it.lift }
+    val lifts = pieces.filter { it.lift }
+    return runs.map { MapItem.Line(it.coordinates, Color.White, w + 5f * density) } +
+        runs.map { MapItem.Line(it.coordinates, TrackColor, w) } +
+        lifts.map { MapItem.Line(it.coordinates, TrackLiftCasing, w * 0.6f + 2f * density) } +
+        lifts.map { MapItem.Line(it.coordinates, TrackLiftDash, w * 0.4f, floatArrayOf(7f * density, 5f * density), round = false) }
 }
 
 /** Something to draw on top of the resort: a route, a track, a person, a report. */
@@ -143,6 +146,9 @@ private fun addItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit 
             outlinePaint.strokeCap = if (item.round) Paint.Cap.ROUND else Paint.Cap.BUTT
             outlinePaint.strokeJoin = Paint.Join.ROUND
             item.dash?.let { outlinePaint.pathEffect = android.graphics.DashPathEffect(it, 0f) }
+            // No empty osmdroid bubble on tap: let it through to the slope or lift underneath.
+            infoWindow = null
+            setOnClickListener { _, _, _ -> false }
         }
         is MapItem.Dot -> Polygon(view).apply {
             points = Polygon.pointsAsCircle(item.at.geo(), item.radius * 4)

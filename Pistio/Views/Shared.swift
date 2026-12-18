@@ -253,7 +253,9 @@ struct ResortOverlay: MapContent {
     }
 }
 
-/// Where you skied: a thick bright line with a white edge on top of everything; lifts you rode dashed.
+/// Where you skied: a thick bright line with a white edge on top of everything; lifts you rode as a thinner
+/// dark line with light dashes, so a ride up never looks like a descent. [LiveTrack] also draws a climb the
+/// live analysis hasn't confirmed yet (you're still on the gondola) as a lift.
 struct TrackOverlay: MapContent {
     let points: [TrackPoint]
     let segments: [ActivitySegment]
@@ -262,15 +264,9 @@ struct TrackOverlay: MapContent {
     private struct Piece: Identifiable { let id: Int; let lift: Bool; let coords: [CLLocationCoordinate2D] }
 
     private var pieces: [Piece] {
-        guard points.count > 1 else { return [] }
         // Thin out very long days so the map stays smooth (~3000 points drawn at most).
-        let step = max(1, points.count / 3000)
-        return segments.enumerated().compactMap { i, seg in
-            guard seg.kind != .stopped else { return nil }
-            let a = Int(seg.startIndex), b = min(Int(seg.endIndex), points.count - 1)
-            guard b > a else { return nil }
-            var idx = Array(stride(from: a, through: b, by: step)); if idx.last != b { idx.append(b) }
-            return Piece(id: i, lift: seg.kind == .lift, coords: idx.map { points[$0].coordinate.cl })
+        LiveTrack.shared.pieces(points: points, segments: segments, maxPoints: 3000).enumerated().map { i, p in
+            Piece(id: i, lift: p.lift, coords: p.coordinates.map(\.cl))
         }
     }
 
@@ -283,7 +279,10 @@ struct TrackOverlay: MapContent {
             MapPolyline(coordinates: p.coords).stroke(Color.track, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
         }
         ForEach(all.filter(\.lift)) { p in
-            MapPolyline(coordinates: p.coords).stroke(Color.track, style: StrokeStyle(lineWidth: width * 0.5, lineCap: .round, dash: [6, 6]))
+            MapPolyline(coordinates: p.coords).stroke(Color.trackLiftCasing, style: StrokeStyle(lineWidth: width * 0.6 + 2, lineCap: .round, lineJoin: .round))
+        }
+        ForEach(all.filter(\.lift)) { p in
+            MapPolyline(coordinates: p.coords).stroke(Color.trackLiftDash, style: StrokeStyle(lineWidth: width * 0.4, lineCap: .butt, lineJoin: .round, dash: [7, 5]))
         }
     }
 }
@@ -291,6 +290,9 @@ struct TrackOverlay: MapContent {
 extension Color {
     /// Your own track: magenta, unlike any piste colour (green, blue, red, black) or lift.
     static let track = Color(red: 0.93, green: 0.11, blue: 0.62)
+    /// Lift rides on your track: light dashes on a dark cable.
+    static let trackLiftCasing = Color(red: 0.17, green: 0.18, blue: 0.21)
+    static let trackLiftDash = Color(red: 0.90, green: 0.91, blue: 0.92)
 }
 
 /// Run numbers, lift names, station blocks, area names, huts and WCs, already decluttered for the zoom.
