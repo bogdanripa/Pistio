@@ -71,15 +71,22 @@ object Diag {
     /** On background, and every minute. */
     fun flushSoon() { scope?.launch(Dispatchers.IO) { flush() } }
 
+    /**
+     * Sends what's waiting, one batch at a time (the lock and [LogBuffer.claim] keep it to one send at once).
+     * A batch leaves the buffer only after a 2xx, and the buffer is saved right after each one, so neither a
+     * retry nor a restart sends it again (the server drops repeats by id too).
+     */
     suspend fun flush() = lock.withLock {
         val s = server ?: return@withLock
         while (true) {
-            val batch = synchronized(buffer) { buffer.batch(100) }
+            val batch = synchronized(buffer) { buffer.claim(100) }
             if (batch.isEmpty()) break
-            val ok = s.postLogs(Telemetry.logsBody(batch, deviceId, "android", version, build))
+            val ok = runCatching { s.postLogs(Telemetry.logsBody(batch, deviceId, "android", version, build)) }.getOrDefault(false)
+            synchronized(buffer) { if (ok) buffer.sent(batch) else buffer.failed(batch) }
+            save()
             if (!ok) break
-            synchronized(buffer) { buffer.sent(batch.size) }
         }
-        runCatching { synchronized(buffer) { file?.writeText(buffer.encode()) } }
     }
+
+    private fun save() { runCatching { synchronized(buffer) { file?.writeText(buffer.encode()) } } }
 }

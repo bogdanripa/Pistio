@@ -26,10 +26,34 @@ class TelemetryTest {
         val b = LogBuffer(max = 3)
         repeat(5) { b.add(Telemetry.event(it.toDouble(), "info", "app", "e$it", null, emptyMap())) }
         assertEquals(listOf("e2", "e3", "e4"), b.batch().map { it.event })
-        b.sent(2)
+        b.sent(b.batch().take(2))
         val again = LogBuffer(max = 3).also { it.load(b.encode()) }
         assertEquals(listOf("e4"), again.batch().map { it.event })
         assertTrue(Telemetry.logsBody(again.batch(), "d", "ios", "1.0.1", "6").contains("\"events\":[{"))
+    }
+
+    @Test
+    fun aBatchIsSentOnceAndOnlyItsEventsGo() {
+        val b = LogBuffer(max = 3)
+        repeat(3) { b.add(Telemetry.event(it.toDouble(), "info", "app", "e$it", null, emptyMap())) }
+        val out = b.claim(2)
+        assertEquals(listOf("e0", "e1"), out.map { it.event })
+        // Never two batches out at once.
+        assertEquals(emptyList(), b.claim(2))
+        // The buffer overflows while the batch is out: e0 is dropped, e3 and e4 arrive.
+        b.add(Telemetry.event(3.0, "info", "app", "e3", null, emptyMap()))
+        b.add(Telemetry.event(4.0, "info", "app", "e4", null, emptyMap()))
+        b.sent(out)
+        // Only the sent events go (not the first two of what's there now).
+        assertEquals(listOf("e2", "e3", "e4"), b.batch().map { it.event })
+        val next = b.claim(10)
+        b.failed(next)
+        assertEquals(next.map { it.id }, b.claim(10).map { it.id })
+        // Every event has its own id, sent to the server and kept across a restart.
+        assertEquals(3, next.mapNotNull { it.id }.toSet().size)
+        assertTrue(Telemetry.logsBody(next, "d", "ios", "1", "7").contains("\"id\":\"${next[0].id}\""))
+        val again = LogBuffer().also { it.load(b.encode()) }
+        assertEquals(next.map { it.id }, again.batch().map { it.id })
     }
 
     @Test

@@ -5,14 +5,18 @@ import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortMap
 import kotlin.math.roundToInt
 
-/** The one status line of the live drawer: "Recording · Skiing", "Recording · On Chairlift 56 Miramonti", "Recording · Paused". */
+/**
+ * The one status line of the live drawer: "Recording · Skiing", "Recording · On Chairlift 56 Miramonti",
+ * "Recording · Paused", or "Recording · Starting…" while there isn't enough data to tell (null activity).
+ */
 object LiveStatus {
-    fun line(activity: ActivityKind, map: ResortMap?, at: Coordinate?, sp: Speech): String =
+    fun line(activity: ActivityKind?, map: ResortMap?, at: Coordinate?, sp: Speech): String =
         sp.t("Recording", "Înregistrez") + " · " + what(activity, map, at, sp)
 
-    fun what(activity: ActivityKind, map: ResortMap?, at: Coordinate?, sp: Speech): String {
+    fun what(activity: ActivityKind?, map: ResortMap?, at: Coordinate?, sp: Speech): String {
         val near = if (map != null && at != null) map.nearestWay(at, 50.0) else null
         return when (activity) {
+            null -> sp.t("Starting…", "Pornesc…")
             ActivityKind.LIFT -> near?.takeIf { it.isLift }?.let { sp.t("On ", "Pe ") + sp.shortName(it) } ?: sp.t("On a lift", "Pe lift")
             ActivityKind.SKIING -> near?.takeIf { !it.isLift && it.isNamed }?.let { sp.t("Skiing ", "Schiez pe ") + sp.shortName(it) }
                 ?: sp.t("Skiing", "Schiez")

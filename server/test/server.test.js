@@ -271,6 +271,10 @@ test('logs: stored with or without a session', async () => {
   assert.equal((await call('POST', '/api/logs', null, body)).body.stored, 1);
   const rows = (await pool.query("SELECT user_id FROM logs WHERE device_id = 'dev-1' ORDER BY id")).rows;
   assert.deepEqual(rows.map((r) => r.user_id), ['google:l1', null]);
+  // Resent with the same event id (a retry after a lost reply): stored once.
+  const again = { ...body, events: [{ ...body.events[0], id: 'e-1' }] };
+  assert.equal((await call('POST', '/api/logs', null, again)).body.stored, 1);
+  assert.equal((await call('POST', '/api/logs', null, again)).body.stored, 0);
 });
 
 test('store reviewer sign-in: a session with two demo friends at Campiglio, refreshed each time', async () => {

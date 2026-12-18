@@ -291,6 +291,8 @@ class AppContainer(app: Application) {
         }
         Diag.init(app, server, settings.deviceId, scope)
         Diag.area = { mapState.value?.first?.id }
+        tracker.currentMap = { mapState.value?.first }
+        tracker.resumeRestored()
         // Ski area loaded (or changed).
         scope.launch {
             mapState.map { it?.first }.distinctUntilChanged { a, b -> a?.id == b?.id }.collect { m ->

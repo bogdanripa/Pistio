@@ -42,20 +42,31 @@ object PistioCore {
     /** Stats and current activity of a recording in progress. */
     data class LiveAnalysis(
         val stats: SkiDayStats,
+        /** What the skier is doing now ([state]), or STOPPED while that isn't known yet. */
         val activity: ActivityKind,
         /** Skiing / lift / stopped stretches so far: today's track on the map. */
         val segments: List<app.pistio.core.activity.ActivitySegment> = emptyList(),
         val runs: List<app.pistio.core.activity.RunSummary> = emptyList(),
+        /** The live state (see LiveActivityDetector); null until there's enough data ("Starting…"). */
+        val state: ActivityKind? = null,
     )
 
-    fun analyse(points: List<TrackPoint>): LiveAnalysis {
+    fun analyse(points: List<TrackPoint>): LiveAnalysis = analyseLive(points, null, null)
+
+    /**
+     * [analyse] plus the live state: the last ~30 s decide (a climb is a lift at once), [map] adds lift lines,
+     * and [previous] carries the state over stretches with too few fixes (a fresh relaunch).
+     */
+    fun analyseLive(points: List<TrackPoint>, map: ResortMap?, previous: ActivityKind?): LiveAnalysis {
         val segmenter = ActivitySegmenter()
         val segments = segmenter.segment(points)
+        val state = app.pistio.core.activity.LiveActivityDetector.classify(points, segments, map, previous)
         return LiveAnalysis(
             StatsCalculator.compute(points, segments, segmenter),
-            segments.lastOrNull()?.kind ?: ActivityKind.STOPPED,
+            state ?: ActivityKind.STOPPED,
             segments,
             StatsCalculator.runs(points, segments, segmenter),
+            state,
         )
     }
 

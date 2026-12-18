@@ -52,7 +52,10 @@ data class RecordingState(
     val isRecording: Boolean = false,
     val pointCount: Int = 0,
     val liveStats: SkiDayStats = SkiDayStats(),
+    /** What the skier is doing now ([state]), or STOPPED while that isn't known yet. */
     val activity: ActivityKind = ActivityKind.STOPPED,
+    /** The live state (see LiveActivityDetector); null until there's enough data ("Starting…"). */
+    val state: ActivityKind? = null,
     val lastPoint: TrackPoint? = null,
     /** When this ski day's recording started (epoch seconds). */
     val startedAt: Double? = null,
@@ -82,6 +85,11 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     private var lastStats = 0L
     private var lastCheckpoint = 0L
     private val checkpoint = File(context.filesDir, "recording/in-progress.json")
+    /** The ski area map, for matching a climb to a lift line. */
+    var currentMap: () -> app.pistio.core.map.ResortMap? = { null }
+    /** Restored from the checkpoint at launch; [resumeRestored] picks it up. */
+    private var restored = false
+    private var analysing = false
     /** GPS also runs in the background while a route is being followed, for voice guidance. */
     var isNavigating = false
         private set
@@ -93,6 +101,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             runCatching { PistioJson.decodePoints(checkpoint.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
                 points += it
                 _state.value = RecordingState(isRecording = true, pointCount = it.size, lastPoint = it.last(), startedAt = it.first().time)
+                restored = true
             }
         }
     }
@@ -124,8 +133,53 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         app.pistio.android.Diag.log("recording", "start")
         points.clear()
         barometer(true)
+        restored = false
         _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint, startedAt = System.currentTimeMillis() / 1000.0)
         updateService()
+    }
+
+    /**
+     * A recording restored from the checkpoint (the process was killed and restarted): the same day goes on.
+     * Logged as a resume, not a new start; stats, track and state come back from the saved points.
+     */
+    fun resumeRestored() {
+        if (!restored || !_state.value.isRecording) return
+        restored = false
+        val last = points.lastOrNull()
+        val gap = last?.let { System.currentTimeMillis() / 1000.0 - it.time }
+        app.pistio.android.Diag.log("recording", "resume", mapOf("points" to points.size, "gap" to gap?.toInt()))
+        analyse(force = true)
+    }
+
+    /** Logs a change of the live state (never every fix, never a position). */
+    private fun setState(new: ActivityKind?) {
+        val old = _state.value.state
+        if (old == new) return
+        _state.update { it.copy(state = new, activity = new ?: ActivityKind.STOPPED) }
+        if (_state.value.isRecording) app.pistio.android.Diag.log("activity", "state",
+            mapOf("from" to app.pistio.core.activity.LiveActivityDetector.label(old), "to" to app.pistio.core.activity.LiveActivityDetector.label(new)))
+    }
+
+    /**
+     * Stats, segments, runs and the live state, worked out off the main thread. The state is only taken from a
+     * recent track: a checkpoint minutes old says nothing about now ("Starting…").
+     */
+    private fun analyse(force: Boolean = false) {
+        if (!_state.value.isRecording || analysing || (!force && points.size <= 10)) return
+        analysing = true
+        lastStats = System.currentTimeMillis()
+        val snapshot = points.toList()
+        val map = currentMap()
+        val previous = _state.value.state
+        scope.launch {
+            val a = runCatching { withContext(Dispatchers.Default) { app.pistio.core.PistioCore.analyseLive(snapshot, map, previous) } }
+            analysing = false
+            val r = a.getOrNull() ?: return@launch
+            if (!_state.value.isRecording) return@launch
+            _state.update { it.copy(liveStats = r.stats, track = snapshot, segments = r.segments, runs = r.runs) }
+            val recent = snapshot.lastOrNull()?.let { System.currentTimeMillis() / 1000.0 - it.time < 180 } ?: false
+            setState(if (recent) r.state else null)
+        }
     }
 
     /** Resumes the foreground service after a restart if a recording was in progress. */
@@ -161,7 +215,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         points.clear(); points += demo
         val a = app.pistio.core.PistioCore.analyse(demo)
         _state.update { it.copy(demo = true, pointCount = demo.size, startedAt = demo.first().time, liveStats = a.stats, activity = a.activity,
-            track = demo, segments = a.segments, runs = a.runs) }
+            state = a.state, track = demo, segments = a.segments, runs = a.runs) }
     }
 
     fun stopRecording() {
@@ -171,7 +225,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         points.clear()
         checkpoint.delete()
         _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null,
-            track = emptyList(), segments = emptyList(), runs = emptyList(), demo = false) }
+            track = emptyList(), segments = emptyList(), runs = emptyList(), demo = false, state = null, activity = ActivityKind.STOPPED) }
         updateService()
         if (recorded.size >= 20) {
             scope.launch {
@@ -202,14 +256,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         }
         if (!_state.value.isRecording) return
         val now = System.currentTimeMillis()
-        if (now - lastStats > 10_000 && points.size > 10) {
-            lastStats = now
-            val snapshot = points.toList()
-            scope.launch {
-                val a = withContext(Dispatchers.Default) { app.pistio.core.PistioCore.analyse(snapshot) }
-                _state.update { it.copy(liveStats = a.stats, activity = a.activity, track = snapshot, segments = a.segments, runs = a.runs) }
-            }
-        }
+        if (now - lastStats > 10_000) analyse()
         // A demo morning is never written down: after a restart it would pass for a real one.
         if (now - lastCheckpoint > 60_000 && !_state.value.demo) {
             lastCheckpoint = now
@@ -237,7 +284,7 @@ class RecordingService : LifecycleService() {
         // Re-posted only when what it shows changes (stats every ~10 s, altitude in 10 m steps).
         lifecycleScope.launch {
             tracker.state.map { s ->
-                listOf(s.isRecording, s.liveStats, s.activity, s.lastPoint?.altitude?.let { (it / 10).roundToInt() }, wayHere(s)?.id)
+                listOf(s.isRecording, s.liveStats, s.state, s.lastPoint?.altitude?.let { (it / 10).roundToInt() }, wayHere(s)?.id)
             }.distinctUntilChanged().collect {
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
             }
@@ -294,10 +341,11 @@ class RecordingService : LifecycleService() {
         val stats = st.liveStats
         val resort = container.mapState.value?.first?.name
         val here = wayHere(st)?.let { sp.shortName(it) }
-        val activity = when (st.activity) {
+        val activity = when (st.state) {
             ActivityKind.SKIING -> sp.t("Skiing", "Schiezi")
             ActivityKind.LIFT -> sp.t("On a lift", "Pe instalație")
-            else -> sp.t("Stopped", "Oprit")
+            ActivityKind.STOPPED -> sp.t("Stopped", "Oprit")
+            null -> sp.t("Recording", "Înregistrez")
         }
         val altitude = st.lastPoint?.altitude?.let { "${it.roundToInt()} m" }
         val distance = if (stats.totalDistance >= 1000) "%.1f km".format(stats.totalDistance / 1000) else "${stats.totalDistance.roundToInt()} m"

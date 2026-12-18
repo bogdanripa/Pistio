@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS logs (
 );
 CREATE INDEX IF NOT EXISTS logs_ts ON logs (ts);
 CREATE INDEX IF NOT EXISTS logs_category_ts ON logs (category, ts);
+ALTER TABLE logs ADD COLUMN IF NOT EXISTS event_id text;
+CREATE UNIQUE INDEX IF NOT EXISTS logs_device_event ON logs (device_id, event_id) WHERE event_id IS NOT NULL;
 `;
 
 /** A wait older than this isn't live any more (s). */
@@ -209,9 +211,13 @@ export function cleanLogs(body, now) {
   const device = s(body?.deviceId, 80), platform = s(body?.platform, 20);
   const appVersion = s(body?.appVersion, 20), build = s(body?.build, 20);
   if (!Array.isArray(body?.events)) return [];
+  const seen = new Set();
   return body.events.slice(0, MAX_LOGS_PER_POST).flatMap((e) => {
     const event = s(e?.event, 80), category = s(e?.category, 40);
     if (!event || !category) return [];
+    // The apps give each event an id; a repeat (a retry after a lost reply, a relaunch) is dropped.
+    const id = device ? s(e?.id, 64) : null;
+    if (id) { if (seen.has(id)) return []; seen.add(id); }
     let ts = n(e?.ts);
     if (ts === null || ts > now + 600 || ts < now - 14 * 86400) ts = now;
     let data = null;
@@ -220,6 +226,6 @@ export function cleanLogs(body, now) {
       data = text.length <= 4000 ? text : JSON.stringify({ truncated: text.slice(0, 3900) });
     }
     const level = ['debug', 'info', 'warn', 'error'].includes(e?.level) ? e.level : 'info';
-    return [{ ts, device, platform, appVersion, build, level, category, event, area: s(e?.area, 80), data }];
+    return [{ ts, device, platform, appVersion, build, level, category, event, area: s(e?.area, 80), data, id }];
   });
 }
