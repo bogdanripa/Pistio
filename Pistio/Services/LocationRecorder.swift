@@ -165,9 +165,12 @@ final class LocationRecorder: NSObject {
         setState(nil)
         FileStore.remove(Self.checkpointURL)
         let recorded = points
+        let wasDemo = isDemo
+        isDemo = false
         points = []
         onStop?()
-        guard recorded.count >= 20 else { return }
+        // A made-up demo morning is never saved to the Logbook (it would pass for a real day).
+        guard recorded.count >= 20, !wasDemo else { return }
         onFinishDay?(PistioCore.shared.recordedDay(points: recorded))
     }
 
