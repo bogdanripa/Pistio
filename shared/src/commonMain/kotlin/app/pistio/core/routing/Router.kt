@@ -142,6 +142,11 @@ data class RouteStep(
     /** Lifts: the skier is already riding it (the route was asked for on the chair); just ride on to the top. */
     val riding: Boolean = false,
 ) {
+    companion object {
+        /** [wayId] of the walk from where the skier is to where the network starts (not a way on the map). */
+        const val TO_START = "to-start"
+    }
+
     val instruction: String
         get() = when (type) {
             WayType.LIFT -> "Take $title"
@@ -191,6 +196,8 @@ class Router(val map: ResortMap) {
         const val VILLAGE_WALK_SPEED = 1.1
         /** through streets rather than in a straight line. */
         const val STREET_DETOUR = 1.3
+        /** A route whose first point is further than this (m) from the skier gets a walk to it in front. */
+        const val START_SNAP = 10.0
         /** Walking in ski boots (m/s): footpaths, stairs, back across a station area ([SkierProfile.skateSpeed] skis the rest). */
         const val CONNECTOR_SPEED = 1.7
     }
@@ -330,7 +337,8 @@ class Router(val map: ResortMap) {
         route(to, tree, profile, conditions, 0.0)
 
     /** [startAt]: seconds before this route starts (the rest of a lift ride), so waits and closing times are timed right. */
-    private fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions, startAt: Double): Route? {
+    private fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions, startAt: Double,
+                      from: Coordinate? = null): Route? {
         if (!tree.isReachable(to)) return null
         val edgeIds = mutableListOf<Int>()
         var n = to
@@ -371,7 +379,28 @@ class Router(val map: ResortMap) {
                     waitSource = w?.source?.key ?: "", waitAt = w?.at ?: 0.0)
             }
         }
-        return Route(steps, elapsed - startAt, distance, geometry, to)
+        val r = Route(steps, elapsed - startAt, distance, geometry, to)
+        return if (from == null) r else startingAt(r, from, partial != null)
+    }
+
+    /**
+     * The route begins where the skier is, never at a node the router snapped to a walk away (a lift's bottom station
+     * seen from its queue): partway along the first edge the line starts at them; otherwise a short "walk / skate to
+     * the start" ([RouteStep.TO_START]) is put in front. A route that starts 100 m away looks "off route" at once.
+     */
+    private fun startingAt(r: Route, from: Coordinate, partial: Boolean): Route {
+        if (r.geometry.isEmpty() || r.steps.isEmpty()) return r
+        val first = r.geometry.first()
+        val d = first.distanceTo(from)
+        if (d <= START_SNAP) return r
+        if (partial) return r.copy(geometry = listOf(from) + r.geometry.drop(1))
+        // Time 0: the ETA has never counted this walk (the search's start seeds aren't in [Route.duration]); the ETA
+        // calibration is tuned that way, so changing it is for another day.
+        val dt = 0.0
+        val walk = RouteStep(RouteStep.TO_START, "Walk / skate", WayType.CONNECTOR, d, dt, first,
+            startIndex = 0, endIndex = 1, startNode = -1, endNode = r.steps.first().startNode)
+        val steps = listOf(walk) + r.steps.map { it.copy(startIndex = it.startIndex + 1, endIndex = it.endIndex + 1) }
+        return r.copy(steps = steps, duration = r.duration + dt, distance = r.distance + d, geometry = listOf(from) + r.geometry)
     }
 
     /**
@@ -398,8 +427,8 @@ class Router(val map: ResortMap) {
             ?: conditions.liftsCloseAt?.let { route(from, toNode, profile, conditions.copy(liftsCloseAt = null))?.copy(liftsClosed = true) }
 
     fun route(from: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
-        route(toNode, tree(from, profile, conditions), profile, conditions)
-            ?: relaxedRoute(profile) { p -> route(toNode, tree(from, p, conditions), p, conditions) }
+        route(toNode, tree(from, profile, conditions), profile, conditions, 0.0, from)
+            ?: relaxedRoute(profile) { p -> route(toNode, tree(from, p, conditions), p, conditions, 0.0, from) }
 
     /** Within this (m) of a lift's line while the live state says LIFT: riding that lift. */
     val RIDING_LINE = 30.0
