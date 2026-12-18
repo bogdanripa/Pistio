@@ -15,6 +15,14 @@ final class Navigator {
     private(set) var next: Maneuver?
     private(set) var distanceToNext: Double?
     private(set) var remainingSeconds: Double = 0
+    /// While guiding: the way from where the skier is (passed steps dropped, the line starting here).
+    private(set) var remaining: Route?
+    /// Just replanned after a wrong turn: "Rerouting…" shows for a few seconds.
+    private(set) var rerouting = false
+    @ObservationIgnored private var lastShownAlong = -1.0
+    @ObservationIgnored private var lastShownStep: Int32 = -1
+    @ObservationIgnored private var lastReroute = Date.distantPast
+    @ObservationIgnored private var lastRerouteSpoken = Date.distantPast
     /// A clearly faster way than the one being followed (a lift got busy, you took another turn): offered, never switched to by itself.
     private(set) var faster: (route: Route, line: String)?
     @ObservationIgnored private var lastFasterCheck = Date.distantPast
@@ -26,7 +34,7 @@ final class Navigator {
 
     let voiceInput = VoiceInput()
     @ObservationIgnored private let speaker = VoiceOutput()
-    @ObservationIgnored private var progress: RouteProgress?
+    @ObservationIgnored private var progress: RouteTracker?
     @ObservationIgnored private var guide: VoiceGuide?
     @ObservationIgnored private unowned let model: AppModel
 
@@ -38,6 +46,21 @@ final class Navigator {
     }
 
     var isNavigating: Bool { route != nil && state != .arrived }
+
+    /// What to draw and list: what's left of the way while guiding, else all of it.
+    var shownRoute: Route? { awaitingStart || previewArea != nil ? route : (remaining ?? route) }
+
+    /// What's left of the itinerary, current line first, for the watch: passed lines are gone.
+    var upcoming: [String] {
+        guard isNavigating, !awaitingStart, let r = shownRoute, let ways = model.map?.ways else { return [] }
+        return Itinerary.shared.legs(route: r, ways: ways).prefix(4).map(\.title)
+    }
+
+    /// The lift being ridden, when the live state says LIFT and the position is on a lift's line: routes start at its top.
+    func ridingLift(at c: Coordinate?) -> MapWay? {
+        guard let c, let router = model.router else { return nil }
+        return router.liftBeingRidden(at: c, activity: model.recorder.currentActivity)
+    }
 
     // MARK: Following a route
 
@@ -65,14 +88,15 @@ final class Navigator {
         let here = model.recorder.lastPoint?.coordinate
         if inArea(here), let me = here {
             let t0 = Date()
-            guard let r = router.directions(from: me, toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions) else {
+            let riding = ridingLift(at: me)
+            guard let r = router.directions(from: me, riding: riding, toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions) else {
                 Diag.log("routing", "no_route", ["to": name, "toNode": node.intValue, "from": me, "profile": profileTag], level: "warn")
                 reply(sp.t(en: "I can't find a way to \(name) from here.", ro: "Nu găsesc o cale spre \(name) de aici.")); return false
             }
             Diag.log("routing", "route", ["to": name, "toNode": node.intValue, "from": me, "eta": r.duration, "distance": r.distance,
                 "steps": r.steps.map(\.wayId).joined(separator: ","),
                 "waits": r.steps.filter { $0.wait > 0 }.map { "\($0.wayId):\(Int($0.wait))\($0.liveWait ? "L" : "")" }.joined(separator: ","),
-                "liftsClosed": r.liftsClosed, "avoided": r.avoidedSlopes.joined(separator: ","), "profile": profileTag,
+                "liftsClosed": r.liftsClosed, "riding": riding?.id, "avoided": r.avoidedSlopes.joined(separator: ","), "profile": profileTag,
                 "ms": Int(Date().timeIntervalSince(t0) * 1000)])
             pending = nil; previewArea = nil
             if overview { showOverview(r, title: name) } else { follow(r, title: name, announce: announce && !r.liftsClosed) }
@@ -132,7 +156,7 @@ final class Navigator {
         if list {
             nearbyPanel = NearbyPanel(need: need, options: result.options, away: !inside, area: area, summary: spoken)
         } else if inside, let best = result.best,
-           let r = router.route(from: me, toNode: best.poi.nodeId, profile: model.routingProfile, conditions: model.conditions) {
+           let r = router.route(from: me, riding: ridingLift(at: me), toNode: best.poi.nodeId, profile: model.routingProfile, conditions: model.conditions) {
             follow(r, title: best.poi.name ?? best.poi.displayName, announce: false)
         }
         return spoken
@@ -208,7 +232,9 @@ final class Navigator {
         route = r
         self.title = title
         state = .onRoute
-        progress = RouteProgress(route: r)
+        progress = RouteTracker.companion.create(route: r, map: model.map)
+        remaining = r
+        lastShownAlong = -1; lastShownStep = -1
         let sp = model.speech
         guide = model.map.map { PistioCore.shared.voiceGuide(route: r, map: $0, destinationName: title, speech: sp) }
         refresh()
@@ -223,7 +249,7 @@ final class Navigator {
             Diag.log("guidance", "stopped", ["to": title, "remaining": remainingSeconds, "elapsed": guidedSince.map { Date().timeIntervalSince($0.at) }])
         }
         guidedSince = nil
-        route = nil; title = nil; progress = nil; guide = nil; focusedLeg = nil
+        route = nil; title = nil; progress = nil; guide = nil; focusedLeg = nil; remaining = nil; rerouting = false
         pending = nil; previewArea = nil; awaitingStart = false
         next = nil; distanceToNext = nil
         speaker.stop()
@@ -238,11 +264,12 @@ final class Navigator {
             navigate(to: p.destination, name: p.name)
             return
         }
-        guard let p = progress, let current = route else { return }
+        guard let p = progress, route != nil else { return }
         if let a = guide?.update(position: point.coordinate, speed: point.speed) { guidance(a) }
-        state = p.update(position: point.coordinate, time: KotlinDouble(value: point.time))
-        switch state {
-        case .arrived:
+        let riding = ridingLift(at: point.coordinate)
+        let t = p.update(fix: point, riding: riding?.id)
+        if t.state == .arrived {
+            state = .arrived
             // The number that tunes the ETAs: what we promised vs how long it really took.
             if let g = guidedSince {
                 let actual = point.time - g.at.timeIntervalSince1970
@@ -251,19 +278,55 @@ final class Navigator {
             guidedSince = nil
             progress = nil
             next = nil; distanceToNext = nil; remainingSeconds = 0
+            remaining = t.remaining; rerouting = false
             setNowPlaying(false)
             model.rideSharesIfReady?.routeChanged()
-        case .offRoute:
-            if let router = model.router,
-               let r = router.route(from: point.coordinate, toNode: current.destinationNode,
-                                    profile: model.routingProfile, conditions: model.conditions) {
-                Diag.log("routing", "off_route", ["at": point.coordinate, "rerouted": true, "eta": r.duration])
-                guidance(VoiceGuide.companion.rerouteIn(speech: model.speech))
-                follow(r, title: title ?? "", announce: false)
+        } else if t.needsReroute {
+            reroute(from: point, track: t)
+        } else {
+            state = .onRoute
+            // The line and the list follow the skier, redrawn every few metres rather than every fix.
+            if t.along - lastShownAlong >= 15 || t.stepIndex != lastShownStep {
+                if t.stepIndex != lastShownStep { focusedLeg = nil }
+                lastShownAlong = t.along; lastShownStep = t.stepIndex
+                remaining = t.remaining
             }
-        default:
+            if rerouting, Date().timeIntervalSince(lastReroute) >= Self.reroutingShown { rerouting = false }
             refresh()
+            remainingSeconds = t.remainingSeconds
             checkForFasterRoute(from: point.coordinate)
+        }
+    }
+
+    /// How long "Rerouting…" stays up (s).
+    private static let reroutingShown: TimeInterval = 4
+
+    /// Off the route for long enough, or boarding a lift that isn't on it: plan again from here (from that lift's top
+    /// when boarding one). "Rerouting…" shows briefly; "New route." is said at most once a minute and only when the
+    /// way really changed, so GPS trouble never turns into chatter.
+    private func reroute(from point: TrackPoint, track t: RouteTrack) {
+        guard let current = route, let router = model.router else { return }
+        let boarding = t.liftId.flatMap { model.map?.ways[$0] }
+        guard let r = router.route(from: point.coordinate, riding: boarding, toNode: current.destinationNode,
+                                   profile: model.routingProfile, conditions: model.conditions) else {
+            Diag.log("routing", "off_route", ["at": point.coordinate, "reason": t.reason, "off": t.offBy, "rerouted": false])
+            state = .offRoute
+            return
+        }
+        Diag.log("routing", "off_route", ["at": point.coordinate, "reason": t.reason, "lift": t.liftId, "off": t.offBy, "rerouted": true, "eta": r.duration])
+        let changed = r.steps.map(\.wayId) != t.remaining.steps.map(\.wayId)
+        lastReroute = Date()
+        if changed, Date().timeIntervalSince(lastRerouteSpoken) >= 60 {
+            lastRerouteSpoken = Date()
+            guidance(VoiceGuide.companion.rerouteIn(speech: model.speech))
+        }
+        follow(r, title: title ?? "", announce: false)
+        rerouting = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.reroutingShown))
+            guard let self, Date().timeIntervalSince(self.lastReroute) >= Self.reroutingShown - 0.5 else { return }
+            self.rerouting = false
+            self.model.watchIfReady?.push()
         }
     }
 
@@ -277,7 +340,7 @@ final class Navigator {
         guard faster == nil, let current = route, let router = model.router, Date().timeIntervalSince(lastFasterCheck) > 60 else { return }
         lastFasterCheck = Date()
         // Same profile and conditions, but on the current route the live queues count too.
-        guard let alt = router.route(from: here, toNode: current.destinationNode, profile: model.routingProfile, conditions: model.conditions),
+        guard let alt = router.route(from: here, riding: ridingLift(at: here), toNode: current.destinationNode, profile: model.routingProfile, conditions: model.conditions),
               let saved = RouteAdvice.shared.savings(remaining: remainingSeconds, current: current, alternative: alt)?.doubleValue else { return }
         faster = (alt, RouteAdvice.shared.fasterLine(saved: saved, via: RouteAdvice.shared.via(current: current, alternative: alt), sp: model.speech))
         Diag.log("routing", "faster_offered", ["saved": saved, "remaining": remainingSeconds, "alt": alt.duration])

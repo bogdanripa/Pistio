@@ -22,6 +22,10 @@ data class WatchState(
     val distanceToNext: Double? = null,
     val remainingSeconds: Double? = null,
     val offRoute: Boolean = false,
+    /** Just replanned after a wrong turn: "Rerouting…" for a few seconds. */
+    val rerouting: Boolean = false,
+    /** What's left of the itinerary, current line first ("Take chairlift 5 Vigo", "Ski red 12 Busa del Vigo"); passed lines are gone. */
+    val upcoming: List<String> = emptyList(),
     val recording: Boolean = false,
     /** The recording is paused (by hand or after standing still); [activity] is then "STOPPED". */
     val paused: Boolean = false,

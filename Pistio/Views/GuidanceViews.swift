@@ -26,6 +26,8 @@ struct GuidanceBanner: View {
                         Text("Directions start once you're at \(area).").font(.caption)
                     } else if nav.state == .arrived {
                         Text("You've arrived").font(.title3.bold())
+                    } else if nav.rerouting {
+                        Text(model.speech.t(en: "Rerouting…", ro: "Recalculez…")).font(.title3.bold()).foregroundStyle(Color.brandBlue)
                     } else if nav.state == .offRoute {
                         Text("Off route").font(.title3.bold()).foregroundStyle(.orange)
                         Text("No open way back from here. Head towards the route.").font(.caption)
@@ -62,7 +64,8 @@ struct GuidanceBanner: View {
             Button { showSteps = true } label: {
                 HStack {
                     Text(nav.title ?? "Route").font(.caption.bold())
-                    Text("· " + nav.arrivalLine).font(.caption)
+                    // The clock keeps moving, so "arrive 14:32" slides later while you stand still or queue.
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in Text("· " + nav.arrivalLine).font(.caption) }
                     Spacer()
                     Image(systemName: "list.bullet").font(.caption)
                 }

@@ -51,6 +51,8 @@ final class WatchBridge: NSObject {
         s.distanceToNext = nav.distanceToNext.map { ($0 / 10).rounded() * 10 }
         s.remainingSeconds = nav.route == nil ? nil : (nav.remainingSeconds / 30).rounded() * 30
         s.offRoute = nav.state == .offRoute
+        s.rerouting = nav.rerouting
+        s.upcoming = nav.upcoming
         s.recording = rec.isRecording
         s.paused = rec.isPaused
         s.activity = rec.currentActivity.name

@@ -42,7 +42,14 @@ data class ActiveRoute(
     /** A clearly faster way (busy lift, you took another turn): offered with a banner, never switched to by itself. */
     val faster: Route? = null,
     val fasterLine: String? = null,
-)
+    /** While guiding: the route from where the skier is (passed steps dropped, the line starting here). */
+    val remaining: Route? = null,
+    /** Just replanned after a wrong turn: "Rerouting…" shows for a few seconds. */
+    val rerouting: Boolean = false,
+) {
+    /** What to draw and list: what's left of the way while guiding, else all of it. */
+    val shown: Route get() = remaining ?: route
+}
 
 /** The last thing said, numbered so a watch can tap the wrist once per announcement. */
 data class Spoken(val id: Long, val announcement: Announcement)
@@ -76,7 +83,7 @@ class Navigator(
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (_reply.value == text) _reply.value = null }, 10_000)
     }
 
-    private var progress: RouteProgress? = null
+    private var progress: app.pistio.core.routing.RouteTracker? = null
     private var guide: VoiceGuide? = null
     private var counter = 0L
     private val main = Handler(Looper.getMainLooper())
@@ -87,6 +94,12 @@ class Navigator(
     }
 
     fun attachHeadset(button: HeadsetButton) { headset = button }
+
+    /** The lift being ridden, when the live state says LIFT and the position is on a lift's line: routes start at its top. */
+    fun ridingLift(at: Coordinate? = tracker.state.value.lastPoint?.coordinate): MapWay? {
+        val router = mapState.value?.second ?: return null
+        return at?.let { router.liftBeingRidden(it, tracker.state.value.mode.activity) }
+    }
 
     /** Routes from the current position to [destination]. Returns false if there's no position or no way there. */
     /** Away from the ski area: where to start guiding once the skier gets there. */
@@ -105,14 +118,15 @@ class Navigator(
         val me = tracker.state.value.lastPoint?.coordinate
         if (inArea(me)) {
             val t0 = System.nanoTime()
-            val route = router.directions(me!!, node, profile(), conditions())
+            val riding = ridingLift(me)
+            val route = router.directions(me!!, riding, node, profile(), conditions())
                 ?: run {
                     Diag.log("routing", "no_route", mapOf("to" to name, "toNode" to node, "from" to me, "profile" to profileTag()), "warn")
                     reply(s.t("I can't find a way to $name from here.", "Nu găsesc o cale spre $name de aici.")); return false
                 }
             Diag.log("routing", "route", mapOf("to" to name, "toNode" to node, "from" to me, "eta" to route.duration,
                 "distance" to route.distance, "steps" to route.steps.map { it.wayId }, "waits" to route.steps.filter { it.wait > 0 }.map { "${it.wayId}:${it.wait.toInt()}${if (it.liveWait) "L" else ""}" },
-                "liftsClosed" to route.liftsClosed, "avoided" to route.avoidedSlopes, "profile" to profileTag(), "ms" to (System.nanoTime() - t0) / 1_000_000))
+                "liftsClosed" to route.liftsClosed, "riding" to riding?.id, "avoided" to route.avoidedSlopes, "profile" to profileTag(), "ms" to (System.nanoTime() - t0) / 1_000_000))
             pending = null
             if (overview) {
                 stop()
@@ -168,9 +182,10 @@ class Navigator(
         if (route == null) { stop(); return }
         if (guidedSince == null) guidedSince = app.pistio.core.Time.now() to route.duration
         Diag.log("guidance", "follow", mapOf("to" to title, "eta" to route.duration, "steps" to route.steps.size))
-        progress = RouteProgress(route)
+        progress = app.pistio.core.routing.RouteTracker.create(route, mapState.value?.first)
+        lastShownAlong = -1.0
         guide = mapState.value?.first?.let { VoiceGuide.create(route, it, title, speech()) }
-        _active.value = ActiveRoute(route, title, next = guide?.next, distanceToNext = guide?.distanceToNext)
+        _active.value = ActiveRoute(route, title, next = guide?.next, distanceToNext = guide?.distanceToNext, remaining = route)
         tracker.setNavigating(true)
         headset?.active = true
         if (announce) guide?.start()?.let { guidance(it) }
@@ -208,7 +223,7 @@ class Navigator(
         if (current.faster != null || now - lastFasterCheck < 60) return
         lastFasterCheck = now
         val router = mapState.value?.second ?: return
-        val alt = router.route(here, current.route.destinationNode, profile(), conditions()) ?: return
+        val alt = router.route(here, ridingLift(here), current.route.destinationNode, profile(), conditions()) ?: return
         val A = app.pistio.core.routing.RouteAdvice
         val saved = A.savings(current.remainingSeconds, current.route, alt) ?: return
         _active.value = _active.value?.copy(faster = alt, fasterLine = A.fasterLine(saved, A.via(current.route, alt), speech()))
@@ -266,8 +281,10 @@ class Navigator(
         val p = progress ?: return
         val g = guide
         g?.update(point.coordinate, point.speed)?.let { guidance(it) }
-        when (p.update(point.coordinate, point.time)) {
-            RouteProgress.State.ARRIVED -> {
+        val riding = ridingLift(point.coordinate)
+        val t = p.update(point, riding?.id)
+        when {
+            t.state == RouteProgress.State.ARRIVED -> {
                 // The number that tunes the ETAs: what we promised vs how long it really took.
                 guidedSince?.let { (t0, eta) ->
                     val actual = point.time - t0
@@ -276,30 +293,72 @@ class Navigator(
                 }
                 guidedSince = null
                 progress = null
-                _active.value = current.copy(state = RouteProgress.State.ARRIVED, next = null, distanceToNext = null, remainingSeconds = 0.0)
+                _active.value = current.copy(state = RouteProgress.State.ARRIVED, next = null, distanceToNext = null, remainingSeconds = 0.0,
+                    remaining = t.remaining, rerouting = false)
                 tracker.setNavigating(false)
                 headset?.active = false
             }
-            RouteProgress.State.OFF_ROUTE -> {
-                val router = mapState.value?.second
-                val r = router?.route(point.coordinate, current.route.destinationNode, profile(), conditions())
-                Diag.log("routing", "off_route", mapOf("at" to point.coordinate, "rerouted" to (r != null), "eta" to r?.duration))
-                if (r != null) {
-                    guidance(VoiceGuide.rerouteIn(speech()))
-                    follow(r, current.title, announce = false)
-                } else {
-                    _active.value = current.copy(state = RouteProgress.State.OFF_ROUTE)
-                }
-            }
-            RouteProgress.State.ON_ROUTE -> {
+            t.needsReroute -> reroute(point, current, t)
+            else -> {
+                // The line and the list follow the skier, redrawn every few metres rather than every fix.
+                val moved = t.along - lastShownAlong >= 15 || t.stepIndex != lastShownStep
+                if (moved) { lastShownAlong = t.along; lastShownStep = t.stepIndex }
                 val updated = current.copy(
                     state = RouteProgress.State.ON_ROUTE, next = g?.next, distanceToNext = g?.distanceToNext,
-                    remainingSeconds = g?.remainingSeconds ?: current.remainingSeconds,
+                    remainingSeconds = t.remainingSeconds,
+                    remaining = if (moved) t.remaining else current.remaining,
+                    rerouting = current.rerouting && app.pistio.core.Time.now() - lastReroute < REROUTING_SHOWN,
                 )
                 _active.value = updated
                 checkForFasterRoute(point.coordinate, updated)
             }
         }
+    }
+
+    /** What's left of the itinerary, current line first, for the watch: passed lines are gone. */
+    fun upcoming(a: ActiveRoute?, limit: Int = 4): List<String> {
+        if (a == null || a.awaitingStart || a.state == RouteProgress.State.ARRIVED) return emptyList()
+        val ways = mapState.value?.first?.ways ?: return emptyList()
+        return app.pistio.core.routing.Itinerary.legs(a.shown, ways).take(limit).map { it.title }
+    }
+
+    private var lastShownAlong = -1.0
+    private var lastShownStep = -1
+    /** When the last reroute happened and when "New route" was last said (s). */
+    private var lastReroute = 0.0
+    private var lastRerouteSpoken = 0.0
+
+    /**
+     * Off the route for long enough, or boarding a lift that isn't on it: plan again from here (from that lift's top
+     * when boarding one). "Rerouting…" shows briefly; "New route." is said at most once a minute and only when the
+     * way really changed, so GPS trouble never turns into chatter.
+     */
+    private fun reroute(point: TrackPoint, current: ActiveRoute, t: app.pistio.core.routing.RouteTrack) {
+        val (map, router) = mapState.value ?: return
+        val boarding = t.liftId?.let { map.ways[it] }
+        val r = router.route(point.coordinate, boarding, current.route.destinationNode, profile(), conditions())
+        Diag.log("routing", "off_route", mapOf("at" to point.coordinate, "reason" to t.reason, "lift" to t.liftId, "off" to t.offBy,
+            "rerouted" to (r != null), "eta" to r?.duration))
+        if (r == null) {
+            _active.value = current.copy(state = RouteProgress.State.OFF_ROUTE)
+            return
+        }
+        val now = app.pistio.core.Time.now()
+        val changed = r.steps.map { it.wayId } != t.remaining.steps.map { it.wayId }
+        lastReroute = now
+        if (changed && now - lastRerouteSpoken >= 60) {
+            lastRerouteSpoken = now
+            guidance(VoiceGuide.rerouteIn(speech()))
+        }
+        follow(r, current.title, announce = false)
+        _active.value = _active.value?.copy(rerouting = true)
+        main.postDelayed({ _active.value?.let { a -> if (a.rerouting && app.pistio.core.Time.now() - lastReroute >= REROUTING_SHOWN - 0.5) _active.value = a.copy(rerouting = false) } },
+            (REROUTING_SHOWN * 1000).toLong())
+    }
+
+    private companion object {
+        /** How long "Rerouting…" stays up (s). */
+        const val REROUTING_SHOWN = 4.0
     }
 
     // Voice requests
@@ -391,7 +450,7 @@ class Navigator(
             _nearbyPanel.value = NearbyPanel(need, result.options, !inside, area, spoken)
         } else if (inside) {
             result.best?.let { best ->
-                router.route(me, best.poi.nodeId, profile(), conditions())
+                router.route(me, ridingLift(me), best.poi.nodeId, profile(), conditions())
                     ?.let { follow(it, best.poi.name ?: best.poi.displayName, announce = false) }
             }
         }

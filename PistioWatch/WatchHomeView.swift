@@ -58,6 +58,9 @@ struct WatchHomeView: View {
         if s.offRoute {
             Text("Off route").font(.headline).foregroundStyle(.orange)
         } else {
+            if s.rerouting == true {
+                Text("Rerouting…").font(.caption.bold()).foregroundStyle(.orange)
+            }
             Image(systemName: symbol(s.nextTurn))
                 .font(.system(size: 34, weight: .bold))
                 .foregroundStyle(teal)
@@ -69,6 +72,10 @@ struct WatchHomeView: View {
             if let r = s.remainingSeconds {
                 Text("\(max(1, Int((r / 60).rounded()))) min to \(s.destination ?? "go")")
                     .font(.caption2).foregroundStyle(.secondary)
+            }
+            // Only what's still ahead: lines drop off as they're done.
+            ForEach(Array((s.upcoming ?? []).dropFirst().prefix(3).enumerated()), id: \.offset) { _, line in
+                Text("then \(line)").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         Button { link.send(.repeatInstruction) } label: { Label("Repeat", systemImage: "speaker.wave.2") }

@@ -94,7 +94,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         val me = rec.lastPoint?.coordinate ?: return@remember null
         val node = live?.takeIf { canSee }?.let { map.nearestNode(it.position) } ?: return@remember null
         if (map.boundingBox?.contains(me) != true) null
-        else router.directions(me, node, vm.navigator.profile(), vm.container.conditions())
+        else router.directions(me, vm.navigator.ridingLift(me), node, vm.navigator.profile(), vm.container.conditions())
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {

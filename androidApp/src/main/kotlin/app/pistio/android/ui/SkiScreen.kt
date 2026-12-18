@@ -233,7 +233,7 @@ fun SkiScreen(vm: AppViewModel) {
         if (tracking) addAll(trackItems(rec.track, rec.segments, density))
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
         selectedWay?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
-        route?.let { r -> addAll(routeItems(r.route, map?.ways.orEmpty(), focusedLeg)) }
+        route?.let { r -> addAll(routeItems(r.shown, map?.ways.orEmpty(), focusedLeg)) }
         nearbyPanel?.options?.forEachIndexed { i, o -> add(MapItem.Numbered(o.poi.coordinate, i + 1, o.poi.name ?: o.poi.displayName)) }
         val g = group
         if (g != null) {
@@ -375,11 +375,11 @@ fun SkiScreen(vm: AppViewModel) {
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.t("Go", "Pornim"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                 r.previewArea?.let { Text(sp.t("Directions start once you're at $it.", "Indicațiile încep când ajungi în $it."), style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
-                RouteSteps(r.route, map?.ways.orEmpty(), focusedLeg, sp) { leg ->
+                RouteSteps(r.shown, map?.ways.orEmpty(), focusedLeg, sp) { leg ->
                     focusedLeg = leg
                     // That part of the way above the sheet; tapped again, the whole way.
-                    val pts = leg?.let { i -> app.pistio.core.routing.Itinerary.legs(r.route, map?.ways.orEmpty()).getOrNull(i) }
-                        ?.let { l -> r.route.geometry.subList(l.startIndex, minOf(l.endIndex + 1, r.route.geometry.size)) } ?: r.route.geometry
+                    val pts = leg?.let { i -> app.pistio.core.routing.Itinerary.legs(r.shown, map?.ways.orEmpty()).getOrNull(i) }
+                        ?.let { l -> r.shown.geometry.subList(l.startIndex, minOf(l.endIndex + 1, r.shown.geometry.size)) } ?: r.shown.geometry
                     BoundingBox.enclosing(pts)?.let { b ->
                         val dLat = maxOf(b.maxLatitude - b.minLatitude, 0.003)
                         focus = BoundingBox(b.minLatitude - dLat * 1.4, b.minLongitude - 0.001, b.maxLatitude + dLat * 0.2, b.maxLongitude + 0.001)

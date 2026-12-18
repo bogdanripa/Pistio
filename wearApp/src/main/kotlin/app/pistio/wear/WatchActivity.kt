@@ -139,9 +139,10 @@ private fun Message(text: String) = Text(text, textAlign = TextAlign.Center, sty
 @Composable
 private fun Navigating(s: WatchState) {
     if (s.offRoute) {
-        Text("Rerouting…", color = Color(0xFFFFB300), fontWeight = FontWeight.Bold)
+        Text("Off route", color = Color(0xFFFFB300), fontWeight = FontWeight.Bold)
         return
     }
+    if (s.rerouting) Text("Rerouting…", color = Color(0xFFFFB300), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.caption1)
     // Following a friend's shared ride: who, and where to.
     s.following?.let { Text(it, color = BrandTeal, textAlign = TextAlign.Center, maxLines = 2, style = MaterialTheme.typography.caption3) }
     Icon(turnIcon(s.nextTurn), contentDescription = null, tint = BrandTeal, modifier = Modifier.size(40.dp))
@@ -157,6 +158,10 @@ private fun Navigating(s: WatchState) {
     )
     s.remainingSeconds?.let {
         Text("${(it / 60).roundToInt().coerceAtLeast(1)} min to ${s.destination ?: "go"}", style = MaterialTheme.typography.caption3, color = Color.LightGray)
+    }
+    // Only what's still ahead: lines drop off as they're done.
+    s.upcoming.drop(1).take(3).forEach {
+        Text("then $it", style = MaterialTheme.typography.caption3, color = Color.LightGray, maxLines = 1, textAlign = TextAlign.Center)
     }
 }
 

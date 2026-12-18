@@ -33,7 +33,7 @@ import kotlin.math.roundToInt
 class WatchBridge(
     context: Context,
     scope: CoroutineScope,
-    navigator: Navigator,
+    private val navigator: Navigator,
     tracker: StateFlow<RecordingState>,
     account: StateFlow<Account?>,
     resortName: StateFlow<String?>,
@@ -66,6 +66,8 @@ class WatchBridge(
         distanceToNext = route?.distanceToNext?.let { (it / 10).roundToInt() * 10.0 },
         remainingSeconds = route?.remainingSeconds?.let { (it / 30).roundToInt() * 30.0 },
         offRoute = route?.state == RouteProgress.State.OFF_ROUTE,
+        rerouting = route?.rerouting == true,
+        upcoming = navigator.upcoming(route),
         recording = rec.isRecording,
         paused = rec.isPaused,
         activity = rec.mode.activity.name,

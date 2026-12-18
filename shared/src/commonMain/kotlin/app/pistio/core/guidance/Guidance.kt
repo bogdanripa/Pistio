@@ -81,7 +81,11 @@ object ManeuverBuilder {
             val incoming = heading(route.geometry, along, d - 60, d - 15)
             val turn: Turn
             val decision: Boolean
-            if (isLift) {
+            if (step.riding) {
+                // Already on it: nothing to choose, just say so.
+                turn = Turn.STRAIGHT
+                decision = true
+            } else if (isLift) {
                 // Where the bottom station lies relative to the approach.
                 val lead = pointAt(route.geometry, along, d - 30)
                 val station = route.geometry[steps[target].startIndex]
@@ -118,6 +122,7 @@ object ManeuverBuilder {
                 val sameSlope = !isLift && prevWay != null && prevWay.type == WayType.PISTE && named != null &&
                     (named.name ?: named.ref) != null && named.name == prevWay.name && named.ref == prevWay.ref
                 val text = when {
+                    step.riding -> speech.t("Ride $name to the top.", "Urcați cu $name până sus.")
                     i == 0 && !isLift -> speech.t("Start down $name.", "Porniți pe $name.") + (way?.hint?.let { speech.t(" Look for $it.", " Reper: $it.") } ?: "")
                     sameSlope && turn != Turn.STRAIGHT -> capitalize(speech.t("${verbOf(turn, false).substringBefore(" onto")} to stay on $name.",
                         "${verbOf(turn, true).substringBefore(" spre").substringBefore(" pe")} ca să rămâneți pe $name."))
@@ -126,7 +131,7 @@ object ManeuverBuilder {
                 }
                 if (text != null) {
                     val m = Maneuver(target, route.geometry[boundaryIdx], d, turn, isLift, atLiftTop, text,
-                        "${shortTurn(turn, isLift, ro)} · ${called.short(speech) ?: named?.let { speech.nickname(it) ?: speech.shortName(it) } ?: step.title}")
+                        "${if (step.riding) speech.t("Ride to the top", "Urcare până sus") else shortTurn(turn, isLift, ro)} · ${called.short(speech) ?: named?.let { speech.nickname(it) ?: speech.shortName(it) } ?: step.title}")
                     val last = out.lastOrNull()
                     // Junctions this close together are said in one breath: "Turn left, then keep right onto …".
                     if (last != null && !last.isLift && d - last.distanceAlong < CHAIN) {

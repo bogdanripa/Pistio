@@ -129,6 +129,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                     route.state == RouteProgress.State.ARRIVED -> Text("Arrived: ${route.title}", style = MaterialTheme.typography.titleMedium)
                     route.state == RouteProgress.State.OFF_ROUTE -> Text("Off route — no way back found", style = MaterialTheme.typography.titleMedium)
+                    route.rerouting -> Text(sp.t("Rerouting…", "Recalculez…"), style = MaterialTheme.typography.titleMedium, color = Brand.Blue)
                     next != null -> {
                         route.distanceToNext?.let { Text(Format.distance(it), style = MaterialTheme.typography.labelLarge, color = Brand.Blue) }
                         Text(next.short.substringBefore(" · "), style = MaterialTheme.typography.titleMedium)
