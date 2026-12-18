@@ -70,6 +70,7 @@ class WatchBridge(
         status = app.pistio.core.activity.LiveStatus.label(rec.mode, speech()),
         runs = rec.liveStats.runs,
         verticalMetres = rec.liveStats.verticalDescent,
+        skiedMetres = (rec.liveStats.downhillDistance / 100).roundToInt() * 100.0,
         topSpeed = rec.liveStats.topSpeed,
         lastAnnouncement = spoken?.announcement?.text,
         announcementId = spoken?.id ?: 0,

@@ -57,6 +57,7 @@ final class WatchBridge: NSObject {
         s.status = LiveStatus.shared.label(mode: rec.liveMode, sp: model.speech)
         s.runs = Int(rec.liveStats.runs)
         s.verticalMetres = rec.liveStats.verticalDescent
+        s.skiedMetres = (rec.liveStats.downhillDistance / 100).rounded() * 100
         s.topSpeed = rec.liveStats.topSpeed
         if let g = model.regroupIfReady?.summary {
             s.groupWaiting = true

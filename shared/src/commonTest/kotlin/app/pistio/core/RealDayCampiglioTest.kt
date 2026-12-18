@@ -15,8 +15,11 @@ import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.ResortMap
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -72,11 +75,41 @@ class RealDayCampiglioTest {
     private val chairBottom = Coordinate(45.0106, 25.0010)
     private val hut = Coordinate(45.0162, 25.0034)
 
-    /** Standing still for [seconds] after [last], with a few metres of GPS wander. */
-    private fun stand(last: TrackPoint, seconds: Int, at: Coordinate = last.coordinate): List<TrackPoint> = (1..seconds).map { s ->
-        val wobble = 4e-5 * sin(s / 37.0)
-        TrackPoint(last.time + s, Coordinate(at.latitude + wobble, at.longitude + 4e-5 * cos(s / 53.0)), last.altitude,
-            speed = 0.1 + 0.1 * sin(s / 11.0).let { it * it })
+    /**
+     * Standing still for [seconds] after [last], with a few metres of GPS wander; with [rng], a rougher random walk
+     * (1-5 m a fix, up to 15 m from the spot) and the odd poor fix, like a phone in a pocket at a hut table.
+     */
+    private fun stand(last: TrackPoint, seconds: Int, at: Coordinate = last.coordinate, rng: Random? = null): List<TrackPoint> {
+        var east = 0.0
+        var north = 0.0
+        return (1..seconds).map { s ->
+            if (rng == null) {
+                val wobble = 4e-5 * sin(s / 37.0)
+                TrackPoint(last.time + s, Coordinate(at.latitude + wobble, at.longitude + 4e-5 * cos(s / 53.0)), last.altitude,
+                    speed = 0.1 + 0.1 * sin(s / 11.0).let { it * it })
+            } else {
+                val step = 1.0 + 4.0 * rng.nextDouble()
+                val dir = rng.nextDouble() * 2 * PI
+                east += step * cos(dir)
+                north += step * sin(dir)
+                val r = sqrt(east * east + north * north)
+                if (r > 15.0) { east *= 15.0 / r; north *= 15.0 / r }
+                val poor = rng.nextInt(60) == 0
+                val e = if (poor) east + 35.0 else east
+                TrackPoint(last.time + s, offset(at, north, e), (last.altitude ?: 0.0) + rng.nextDouble() * 6 - 3,
+                    horizontalAccuracy = if (poor) 45.0 else 5.0 + 10 * rng.nextDouble(), speed = 0.4 * rng.nextDouble())
+            }
+        }
+    }
+
+    private fun offset(c: Coordinate, north: Double, east: Double) =
+        Coordinate(c.latitude + north / 111_320.0, c.longitude + east / (111_320.0 * cos(c.latitude * PI / 180)))
+
+    /** [pts] as a phone reports them: 5 m fixes, and every 45th one a 30 m stray at 40 m accuracy. */
+    private fun noisy(pts: List<TrackPoint>, rng: Random?): List<TrackPoint> = if (rng == null) pts else pts.mapIndexed { i, p ->
+        if (p.horizontalAccuracy != null) p
+        else if (i % 45 == 22) p.copy(coordinate = offset(p.coordinate, 30.0 * (rng.nextDouble() - 0.5), 30.0), horizontalAccuracy = 40.0)
+        else p.copy(horizontalAccuracy = 5.0)
     }
 
     private fun after(prev: List<TrackPoint>) = prev.last().time + 1
@@ -85,9 +118,10 @@ class RealDayCampiglioTest {
      * The day. [walk] seconds from the gondola's top station to the chair (flat, a few metres down), then [queue]
      * seconds standing at the chair; [bottomStop] and [hutStop] are the two long breaks.
      */
-    private fun day(walk: Int = 120, queue: Int = 45, bottomStop: Int = 25 * 60, hutStop: Int = 25 * 60): List<TrackPoint> {
+    private fun day(walk: Int = 120, queue: Int = 45, bottomStop: Int = 25 * 60, hutStop: Int = 25 * 60, rng: Random? = null): List<TrackPoint> {
         val out = mutableListOf<TrackPoint>()
-        fun add(pts: List<TrackPoint>) { out += pts }
+        fun add(pts: List<TrackPoint>) { out += noisy(pts, rng) }
+        fun stand(last: TrackPoint, seconds: Int) = this.stand(last, seconds, rng = rng)
         // 1. Spinale up, blue 72, a stop, red 73 to the Boch chair, Boch up.
         add(along(listOf(village, top), t0, 5.0) { f -> 1500 + 600 * f })
         add(along(listOf(top, junction), after(out), 10.0) { f -> 2100 - 150 * f })
@@ -278,5 +312,48 @@ class RealDayCampiglioTest {
                 "$tag: " + atHut.filter { it.second != "Stopped" && it.second != "Paused" }.take(5).map { "${it.first - drinks.start} ${it.second}" })
             assertTrue(atHut.any { it.second == "Paused" }, tag)
         }
+    }
+
+    /** The descents of [day] as drawn: path length with the drop (3D), runs only. */
+    private fun descentPaths(): Double {
+        fun len(path: List<Coordinate>, drop: Double): Double {
+            val h = path.zipWithNext().sumOf { (a, b) -> a.distanceTo(b) }
+            return sqrt(h * h + drop * drop)
+        }
+        return len(listOf(top, junction), 150.0) + len(listOf(junction, bochBottom), 150.0) +
+            len(listOf(top, Coordinate(45.0085, 25.0045), junction, bochBottom), 300.0) +
+            len(listOf(bochBottom, Coordinate(45.0005, 25.003), village), 300.0) +
+            len(listOf(hut, chairTop, Coordinate(45.008, 24.995), village), 750.0)
+    }
+
+    /**
+     * Ski distance, as Ski Tracks counts it: the three descents and nothing else. Not the four lift rides (~3.9 km),
+     * the walk to the chair, the wander through the 25 min stops (a 15 m random walk, the odd 45 m-accuracy fix) or
+     * the 40 m-accuracy strays along the way. Before (build 7): 6.0 km in the drawer, 11.4 km on the Lock Screen.
+     */
+    @Test
+    fun distanceIsTheDescentsOnly() {
+        val descents = descentPaths()
+        for ((tag, rng) in listOf("clean" to null, "jitter" to Random(7), "jitter 2" to Random(2026))) {
+            val points = day(rng = rng)
+            val logged = SkiDay.create(null, TrackSource.RECORDED, null, points).withLiftQueues(map)
+            val live = PistioCore.analyseLive(points, map, null, points.last().time).stats
+            for (st in listOf(logged.stats, live)) {
+                assertTrue(kotlin.math.abs(st.downhillDistance - descents) <= descents * 0.05,
+                    "$tag: ski distance ${st.downhillDistance} vs descents $descents")
+                assertTrue(st.totalDistance > st.downhillDistance + 3000, "$tag: total ${st.totalDistance} keeps the lifts")
+            }
+            // One value: the runs add up to the headline, in the logbook and in the drawer's run list.
+            val insights = DayInsights.of(logged, map)
+            assertEquals(logged.stats.downhillDistance, insights.runs.sumOf { it.distance }, 1.0, tag)
+            assertEquals(live.downhillDistance, PistioCore.analyseLive(points, map, null, points.last().time).runs.sumOf { it.distance }, 1.0, tag)
+        }
+        // The stops' wander and the poor fixes add (almost) nothing.
+        val clean = SkiDay.create(null, TrackSource.RECORDED, null, day()).stats.downhillDistance
+        val noisy = SkiDay.create(null, TrackSource.RECORDED, null, day(rng = Random(7))).stats.downhillDistance
+        assertTrue(kotlin.math.abs(noisy - clean) < 25, "jitter added ${noisy - clean} m")
+        // ...and twice as long at the hut changes nothing either.
+        val longer = SkiDay.create(null, TrackSource.RECORDED, null, day(hutStop = 50 * 60, rng = Random(7))).stats.downhillDistance
+        assertTrue(kotlin.math.abs(longer - noisy) < 25, "a longer hut stop added ${longer - noisy} m")
     }
 }

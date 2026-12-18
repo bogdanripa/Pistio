@@ -24,6 +24,8 @@ struct WatchSnapshot: Codable, Equatable {
     var status: String?
     var runs = 0
     var verticalMetres = 0.0
+    /// Ski distance (SkiDayStats.downhillDistance), the phone's "Skied". Optional: an older phone doesn't send it.
+    var skiedMetres: Double?
     var topSpeed = 0.0
     /// Waiting for the group.
     var groupWaiting = false

@@ -96,7 +96,7 @@ struct DayRow: View {
             .background(Brand.hero, in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.name ?? Format.day(day.start)).font(.body(16, .bold)).lineLimit(1)
-                Text("\(day.stats.runs) runs · \(Format.distance(day.stats.verticalDescent)) vertical"
+                Text("\(day.stats.runs) runs · \(Format.distance(day.stats.downhillDistance)) · \(Format.distance(day.stats.verticalDescent)) vertical"
                      + (day.queueTime >= 60 ? " · \(Format.duration(day.queueTime)) in queues" : ""))
                     .font(.body(13)).foregroundStyle(.secondary).lineLimit(1)
                 if day.source != TrackSource.recorded { Text(day.source.name).font(.body(11, .bold)).foregroundStyle(Color.brandLink) }
@@ -320,7 +320,7 @@ private struct FullScreenDayView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title.uppercased()).font(.display(24)).foregroundStyle(Color.brandInk)
-                        Text("\(insights.stats.runs) \(sp.t(en: "runs", ro: "coborâri")) · \(Format.distance(insights.stats.verticalDescent)) \(sp.t(en: "vertical", ro: "diferență de nivel")) · \(insights.stats.liftRides) \(sp.t(en: "lifts", ro: "urcări"))")
+                        Text("\(insights.stats.runs) \(sp.t(en: "runs", ro: "coborâri")) · \(Format.distance(insights.stats.downhillDistance)) \(sp.t(en: "skied", ro: "schiat")) · \(Format.distance(insights.stats.verticalDescent)) \(sp.t(en: "vertical", ro: "diferență de nivel")) · \(insights.stats.liftRides) \(sp.t(en: "lifts", ro: "urcări"))")
                             .font(.body(13)).foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)

@@ -23,7 +23,7 @@ struct SkiDayAttributes: ActivityAttributes {
 
     struct ContentState: Codable, Hashable {
         var altitude: Int?
-        /// Total distance in km.
+        /// Ski distance in km (SkiDayStats.downhillDistance: runs only, like the drawer's "Skied").
         var distanceKm: Double
         var verticalM: Int
         var runs: Int
