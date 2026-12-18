@@ -311,10 +311,15 @@ export function createApp({
       return RAW;
     },
 
-    /** What the download button offers: { available, version?, size? }. */
+    /** What the download button offers: { available, version?, size?, playTest }. */
     'GET /api/android/latest': async () => {
       const apk = await latestApk().catch(() => null);
-      return apk ? { available: true, version: apk.version, size: apk.size, url: '/download/pistio.apk' } : { available: false };
+      // PLAY_TEST_OPEN=1 (Pironman env) shows the Google Play test sign-up on the site. Off until testers
+      // can actually install from the closed track; until then Android visitors get the APK only.
+      const playTest = process.env.PLAY_TEST_OPEN === '1';
+      return apk
+        ? { available: true, version: apk.version, size: apk.size, url: '/download/pistio.apk', playTest }
+        : { available: false, playTest };
     },
 
     /**
