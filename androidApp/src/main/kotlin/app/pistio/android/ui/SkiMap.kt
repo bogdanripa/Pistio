@@ -6,6 +6,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -34,23 +35,30 @@ val TrackLiftCasing = Color(0xFF2B2F36)
 val TrackLiftDash = Color(0xFFE5E7EB)
 
 /**
- * Today's track as map lines: skiing thick magenta with a white edge; lifts a thinner dark line with light
- * dashes (see [app.pistio.core.activity.LiveTrack], which also treats a not-yet-confirmed climb as a lift).
+ * Today's track as one map item (one [PathsOverlay], a handful of paths, never one overlay per segment):
+ * descents coloured by speed, yellow (slow) → red (fast), over a white edge; lifts a thinner dark line with
+ * light dashes (see [app.pistio.core.activity.LiveTrack], which also treats a not-yet-confirmed climb as a lift).
+ * [speed] is the recording's one [app.pistio.core.activity.LiveSpeedTrack]: it only works out the new fixes.
  */
-fun trackItems(points: List<app.pistio.core.TrackPoint>, segments: List<app.pistio.core.activity.ActivitySegment>, density: Float): List<MapItem> {
-    val pieces = app.pistio.core.activity.LiveTrack.pieces(points, segments)
-    if (pieces.isEmpty()) return emptyList()
+fun trackItems(speed: app.pistio.core.activity.LiveSpeedTrack, points: List<app.pistio.core.TrackPoint>,
+               segments: List<app.pistio.core.activity.ActivitySegment>, density: Float): List<MapItem> {
+    if (points.size < 2) return emptyList()
+    val t0 = System.nanoTime()
+    val t = speed.update(points, segments)
     val w = 7f * density
-    val runs = pieces.filter { !it.lift }
-    val lifts = pieces.filter { it.lift }
-    return runs.map { MapItem.Line(it.coordinates, Color.White, w + 5f * density) } +
-        runs.map { MapItem.Line(it.coordinates, TrackColor, w) } +
-        lifts.map { MapItem.Line(it.coordinates, TrackLiftCasing, w * 0.6f + 2f * density) } +
-        lifts.map { MapItem.Line(it.coordinates, TrackLiftDash, w * 0.4f, floatArrayOf(7f * density, 5f * density), round = false) }
+    val styles = listOf(PathStyle(t.casings, android.graphics.Color.WHITE, w + 5f * density)) +
+        t.bands.mapIndexed { band, lines -> PathStyle(lines, app.pistio.core.activity.SpeedBands.COLORS[band].toInt(), w) } +
+        PathStyle(t.lifts, TrackLiftCasing.toArgb(), w * 0.6f + 2f * density) +
+        PathStyle(t.lifts, TrackLiftDash.toArgb(), w * 0.4f, floatArrayOf(7f * density, 5f * density), round = false)
+    android.util.Log.i("PistioPerf", "live track: ${points.size} fixes -> ${t.casings.size} descents, ${t.bands.sumOf { it.size }} band lines, " +
+        "${t.lifts.size} lifts in ${(System.nanoTime() - t0) / 1e6} ms")
+    return listOf(MapItem.Paths(styles))
 }
 
 /** Something to draw on top of the resort: a route, a track, a person, a report. */
 sealed interface MapItem {
+    /** Many lines in a few styles, drawn as one [PathsOverlay]. Same instance → the overlay is kept. */
+    class Paths(val styles: List<PathStyle>) : MapItem
     data class Line(val points: List<Coordinate>, val color: Color, val width: Float = 8f, val dash: FloatArray? = null, val round: Boolean = true) : MapItem
     data class Dot(val at: Coordinate, val color: Color, val title: String, val radius: Double = 6.0) : MapItem
     data class Pin(val at: Coordinate, val title: String) : MapItem
@@ -63,6 +71,9 @@ sealed interface MapItem {
                       val minutesAgo: Int = 0, val concern: Boolean = false, val id: String = "",
                       val photo: android.graphics.Bitmap? = null) : MapItem
 }
+
+/** Counters for the "PistioPerf" log (adb logcat -s PistioPerf). */
+object PerfLog { var rebuilds = 0; var pisteOverlays = 0; var pathBuilds = 0; var layers = 0; var draws = 0; var drawNs = 0L }
 
 private fun Coordinate.geo() = GeoPoint(latitude, longitude)
 
@@ -118,14 +129,49 @@ fun SkiMap(
         mapView.onResume()
         onDispose { mapView.onPause(); mapView.onDetach() }
     }
+    // The piste network: one overlay per ski area, its lines built once off the main thread.
+    val pisteKey = resort?.let { it.id to it.ways.size }
+    val piste = remember(pisteKey) {
+        resort?.let { r ->
+            val t0 = System.nanoTime()
+            PisteMapOverlay(r, context.resources.displayMetrics.density, { poi -> tap.value(poi) }, { w -> wayTap.value(w) }).also {
+                it.layers = PisteLayersCache.cached(r)
+                PerfLog.pisteOverlays++
+                android.util.Log.i("PistioPerf", "piste overlay #${PerfLog.pisteOverlays} created in ${(System.nanoTime() - t0) / 1e6} ms")
+            }
+        }
+    }
+    LaunchedEffect(piste) {
+        val r = resort ?: return@LaunchedEffect
+        if (piste?.layers == null) {
+            val l = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PisteLayersCache.build(r) }
+            piste?.layers = l
+            mapView.invalidate()
+        }
+    }
+    // Overlays of the last items, reused for items that haven't changed (a GPS fix only moves your dot).
+    val made = remember { HashMap<MapItem, ArrayDeque<Overlay>>() }
     AndroidView(factory = { mapView }, modifier = modifier.clipToBounds()) { view ->
-        val state = Triple(Triple(resort?.id, resort?.ways?.size, fadedPistes), items, focus)
+        val state = Triple(Pair(piste, fadedPistes), items, focus)
         if (view.tag == state) return@AndroidView
         val previousFocus = (view.tag as? Triple<*, *, *>)?.third
         view.tag = state
+        val t0 = System.nanoTime()
+        piste?.faded = fadedPistes
+        val old = HashMap(made)
+        made.clear()
+        var created = 0
+        val overlays = items.map { item ->
+            val o = old[item]?.removeFirstOrNull() ?: run { created++; makeItem(view, item, { id -> friendTap.value(id) }, { id -> areaTap.value(id) }) }
+            made.getOrPut(item) { ArrayDeque() }.addLast(o)
+            o
+        }
         view.overlays.clear()
-        resort?.let { view.overlays += PisteMapOverlay(it, view.resources.displayMetrics.density, { poi -> tap.value(poi) }, { w -> wayTap.value(w) }, fadedPistes) }
-        items.forEach { addItem(view, it, { id -> friendTap.value(id) }, { id -> areaTap.value(id) }) }
+        piste?.let { view.overlays += it }
+        view.overlays.addAll(overlays)
+        PerfLog.rebuilds++
+        android.util.Log.i("PistioPerf", "update#${PerfLog.rebuilds}: ${items.size} items, $created new overlays, piste kept " +
+            "(${PerfLog.pisteOverlays} built) in ${(System.nanoTime() - t0) / 1e6} ms")
         if (focus != null && focus != previousFocus) {
             view.post {
                 if (focus.maxLatitude - focus.minLatitude < 1e-5) view.controller.animateTo(GeoPoint(focus.center.latitude, focus.center.longitude), 16.0, 600L)
@@ -136,9 +182,9 @@ fun SkiMap(
     }
 }
 
-
-private fun addItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit = {}, onAreaTap: (String) -> Unit = {}) {
-    val overlay: Overlay = when (item) {
+private fun makeItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit = {}, onAreaTap: (String) -> Unit = {}): Overlay =
+    when (item) {
+        is MapItem.Paths -> PathsOverlay(item.styles)
         is MapItem.Line -> Polyline(view).apply {
             setPoints(item.points.map { it.geo() })
             outlinePaint.color = item.color.toArgb()
@@ -184,8 +230,6 @@ private fun addItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit 
             if (item.id.isNotEmpty()) setOnMarkerClickListener { _, _ -> onFriendTap(item.id); true }
         }
     }
-    view.overlays += overlay
-}
 
 private const val FRIEND_TAIL_FRACTION = 50f / 74f
 

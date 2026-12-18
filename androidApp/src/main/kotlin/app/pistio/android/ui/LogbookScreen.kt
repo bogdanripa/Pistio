@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.core.BoundingBox
 import app.pistio.core.activity.DayEntry
+import app.pistio.core.activity.SpeedBands
 import app.pistio.core.activity.DayEntryKind
 import app.pistio.core.activity.DayInsights
 import app.pistio.core.activity.DaySummary
@@ -241,6 +243,7 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
                     Icon(Icons.Filled.Fullscreen, sp.t("Full-screen map", "Hartă pe tot ecranul"))
                 }
             }
+            if (ins.speedLines.isNotEmpty()) SpeedLegend(ins.speedScale, sp, Modifier.padding(top = 8.dp, start = 4.dp))
             SectionTitle(sp.t("Stats", "Statistici"), Modifier.padding(top = 16.dp))
             StatsGrid(ins.stats)
             HighlightsCard(ins, sp, onOpen = { selected = it })
@@ -262,7 +265,7 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
     if (fullscreen && full != null) FullScreenDay(vm, full, summary, sp, selected, { selected = it }) { fullscreen = false }
 }
 
-/** The track on the resort: each run in its slope's colour with a white edge, lifts dark and dashed; one entry can be picked out. */
+/** The track on the resort: runs coloured by speed (yellow → red) with a white edge, lifts dark and dashed; one entry can be picked out. */
 @Composable
 private fun DayMap(vm: AppViewModel, ins: DayInsights, selected: Int?, modifier: Modifier) {
     val density = LocalDensity.current.density
@@ -277,21 +280,48 @@ private fun dayItems(ins: DayInsights, selected: Int?, density: Float): List<Map
     val w = 6f * density
     val dash = floatArrayOf(6f * density, 6f * density)
     val (on, off) = ins.pieces.partition { selected == null || it.entry == selected }
-    val out = mutableListOf<MapItem>()
+    val styles = mutableListOf<PathStyle>()
     // Everything else steps back when one run or lift is picked.
-    off.forEach { p ->
-        out += MapItem.Line(p.path, Color(p.color).copy(alpha = 0.22f), if (p.dashed) w * 0.4f else w * 0.6f, if (p.dashed) dash else null)
+    off.groupBy { it.color to it.dashed }.forEach { (key, ps) ->
+        val (color, dashed) = key
+        styles += PathStyle(ps.map { it.path }, Color(color).copy(alpha = 0.22f).toArgb(), if (dashed) w * 0.4f else w * 0.6f, if (dashed) dash else null)
     }
     val wide = if (selected != null) 1.35f else 1f
-    on.filter { !it.dashed }.forEach { out += MapItem.Line(it.path, Color.White, (w + 5f * density) * wide) }
-    on.filter { it.dashed }.forEach { out += MapItem.Line(it.path, Color.White, (w * 0.55f + 4f * density) * wide) }
-    on.filter { !it.dashed }.forEach { out += MapItem.Line(it.path, Color(it.color), w * wide) }
-    on.filter { it.dashed }.forEach { out += MapItem.Line(it.path, Color(it.color), w * 0.55f * wide, dash, round = false) }
+    val (lifts, runs) = on.partition { it.dashed }
+    styles += PathStyle(runs.map { it.path }, android.graphics.Color.WHITE, (w + 5f * density) * wide)
+    styles += PathStyle(lifts.map { it.path }, android.graphics.Color.WHITE, (w * 0.55f + 4f * density) * wide)
+    // Runs coloured by speed (yellow → red); a run without speed lines keeps its slope's colour.
+    val speed = if (selected != null) ins.speedLinesOf(selected) else ins.speedLines
+    val coloured = speed.mapTo(HashSet()) { it.entry }
+    runs.filter { it.entry !in coloured }.groupBy { it.color }.forEach { (color, ps) ->
+        styles += PathStyle(ps.map { it.path }, Color(color).toArgb(), w * wide)
+    }
+    val bands = speed.groupBy { it.band }
+    for (band in SpeedBands.COLORS.indices) bands[band]?.let { ls ->
+        styles += PathStyle(ls.map { it.coordinates }, SpeedBands.COLORS[band].toInt(), w * wide)
+    }
+    lifts.groupBy { it.color }.forEach { (color, ps) ->
+        styles += PathStyle(ps.map { it.path }, Color(color).toArgb(), w * 0.55f * wide, dash, round = false)
+    }
+    val out = mutableListOf<MapItem>(MapItem.Paths(styles))
     selected?.let { ins.entries.getOrNull(it) }?.let { e ->
         out += MapItem.Dot(ins.points[e.startIndex].coordinate, Brand.Teal, "Start", 5.0)
         out += MapItem.Dot(ins.points[e.endIndex].coordinate, Brand.Navy, "End", 5.0)
     }
     return out
+}
+
+/** "Speed 12 km/h ▬▬▬ 45 km/h": what the track's yellow → red means on this day. */
+@Composable
+private fun SpeedLegend(scale: SpeedBands.Scale, sp: Speech, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(sp.t("Speed", "Viteză"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        Text(Format.speed(scale.slow), style = MaterialTheme.typography.labelSmall)
+        Box(Modifier.padding(horizontal = 6.dp).width(84.dp).height(6.dp)
+            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(SpeedBands.COLORS.map { Color(it) }), RoundedCornerShape(3.dp)))
+        Text(Format.speed(scale.fast), style = MaterialTheme.typography.labelSmall)
+    }
 }
 
 /** The picked run or lift's name and numbers, over the map. */
@@ -327,6 +357,7 @@ private fun FullScreenDay(vm: AppViewModel, ins: DayInsights, summary: DaySummar
                         Text("${ins.stats.runs} ${sp.t("runs", "coborâri")} · ${Format.distance(ins.stats.verticalDescent)} ${sp.t("vertical", "diferență de nivel")} · " +
                             "${ins.stats.liftRides} ${sp.t("lifts", "urcări")}", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (ins.speedLines.isNotEmpty()) SpeedLegend(ins.speedScale, sp, Modifier.padding(top = 6.dp))
                     }
                     Spacer(Modifier.height(8.dp))
                     LazyColumn(Modifier.fillMaxWidth()) {

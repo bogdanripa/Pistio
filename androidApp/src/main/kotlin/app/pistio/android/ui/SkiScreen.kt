@@ -223,9 +223,14 @@ fun SkiScreen(vm: AppViewModel) {
     friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val tracking = rec.isRecording && rec.segments.any { it.kind != app.pistio.core.activity.ActivityKind.STOPPED }
+    // One speed-colour analysis per recording; the track is redrawn only when the tracker publishes a new one (~10 s).
+    val speedTrack = remember(rec.startedAt) { app.pistio.core.activity.LiveSpeedTrack() }
+    val trackLayer = remember(speedTrack, rec.track, rec.segments, tracking) {
+        if (tracking) trackItems(speedTrack, rec.track, rec.segments, density) else emptyList()
+    }
     val items = buildList {
         // Where you skied today: on top of the slopes, under friends and pins.
-        if (tracking) addAll(trackItems(rec.track, rec.segments, density))
+        addAll(trackLayer)
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
         selectedWay?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
         route?.let { r -> addAll(routeItems(r.route, map?.ways.orEmpty(), focusedLeg)) }

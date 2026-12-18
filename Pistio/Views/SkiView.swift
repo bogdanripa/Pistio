@@ -19,6 +19,7 @@ struct SkiView: View {
 
     var body: some View {
         @Bindable var model = model
+        let _ = Perf.count("skiView.body")
         ZStack(alignment: .bottom) {
             map.ignoresSafeArea(edges: .top)
             VStack(spacing: 8) {
@@ -174,6 +175,7 @@ struct SkiView: View {
         GeometryReader { geo in
           MapReader { proxy in
             Map(position: $camera) {
+                let _ = Perf.count("map.content")
                 UserAnnotation()
                 if let way = model.selectedWay {
                     // The tapped slope or lift glows so it's obvious which one the sheet is about.
@@ -183,7 +185,7 @@ struct SkiView: View {
                 let tracking = model.recorder.isRecording && model.recorder.liveSegments.contains { $0.kind != .stopped }
                 if let resort = model.map {
                     ResortOverlay(map: resort, zoom: zoom, faded: tracking)
-                    PisteLabels(labels: PisteMapStyle.shared.visible(labels: model.mapLabels, zoom: zoom)) { id in
+                    PisteLabels(labels: Perf.time("labels.visible") { PisteMapStyle.shared.visible(labels: model.mapLabels, zoom: zoom) }) { id in
                         selectedPoi = resort.pointsOfInterest.first { $0.id == id }
                     } onWay: { id in
                         model.selectedWay = resort.ways[id]
@@ -194,7 +196,9 @@ struct SkiView: View {
                 }
                 mapExtras
             }
+            .onMapCameraChange(frequency: .continuous) { _ in Perf.count("camera.continuous") }
             .onMapCameraChange(frequency: .onEnd) { ctx in
+                Perf.count("camera.end")
                 zoom = MapZoom.of(ctx.region, width: geo.size.width)
                 metresPerPoint = ctx.region.span.longitudeDelta * 111_320 * cos(ctx.region.center.latitude * .pi / 180) / max(geo.size.width, 1)
                 // Once the map has been still for a second: name the ski areas in sight, or open the one zoomed into.
@@ -228,6 +232,8 @@ struct SkiView: View {
                 MapPitchToggle()
                 MapScaleView()
             }
+            .perfScript(camera: $camera)
+            .onAppear { Perf.startFrameWatch() }
             .sheet(item: $selectedPoi) { poi in
                 PoiSheet(poi: model.map?.pointsOfInterest.first { $0.id == poi.id } ?? poi)
                     .presentationDetents([.medium])

@@ -1,6 +1,7 @@
 package app.pistio.android.ui
 
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
@@ -16,7 +17,9 @@ import app.pistio.core.map.PisteMapStyle
 import app.pistio.core.map.PointOfInterest
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.ToiletLevel
-import app.pistio.core.map.WayType
+import app.pistio.core.map.LayerLine
+import app.pistio.core.map.PisteLayers
+import app.pistio.core.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
@@ -27,21 +30,28 @@ import kotlin.math.hypot
 /**
  * Slopes, lifts and labels drawn in the printed piste-map style of [PisteMapStyle]: the same
  * colours, widths, label placement and decluttering as iOS and the preview renderer.
+ *
+ * Lines come from the pre-built [PisteLayers] ([layers], set once built off the main thread): ONE [Path]
+ * per style (all slope edges, then one per slope colour, then lifts), simplified for the zoom and holding
+ * only the lines near the view. The paths are in fixed Mercator units, so panning and zooming only move
+ * the canvas; they're rebuilt when the view leaves the area they cover or the zoom changes level.
+ * The overlay lives as long as the ski area: a GPS fix or a new marker never rebuilds it.
  */
 class PisteMapOverlay(
     private val map: ResortMap,
     private val density: Float,
     private val onPoiTap: (PointOfInterest) -> Unit,
     private val onWayTap: (MapWay) -> Unit = {},
-    /** Your own track is on top: slopes and lifts step back (thinner, see-through). */
-    private val faded: Boolean = false,
 ) : Overlay() {
+    /** Your own track is on top: slopes and lifts step back (thinner, see-through). */
+    var faded: Boolean = false
+    /** The area's pre-built lines; nothing but labels is drawn until they arrive. */
+    var layers: PisteLayers? = null
+        set(value) { if (field !== value) { field = value; built = null } }
+
     private val labels = PisteMapStyle.labels(map)
     private var cachedZoom = Double.NaN
     private var cachedVisible = emptyList<MapLabel>()
-    private val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 }
-        .sortedBy { PisteMapStyle.drawOrder(it.difficulty) }
-    private val lifts = map.ways.values.filter { it.isLift && it.geometry.size >= 2 }
     private val pois = map.pointsOfInterest.associateBy { it.id }
 
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -52,6 +62,22 @@ class PisteMapOverlay(
     private val halo = Paint(text).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; color = Color.WHITE }
     private val point = Point()
     private val path = Path()
+    private val geo = GeoPoint(0.0, 0.0)
+    private val matrix = android.graphics.Matrix()
+
+    /** The paths for one level and area of the map, and (Android 10+) a GPU layer of them drawn at one zoom. */
+    private class Built(val level: Int, val area: BoundingBox, val casing: Path, val fills: List<Pair<Int, Path>>, val lifts: Path, val origin: GeoPoint) {
+        var layer: Any? = null
+    }
+    private var built: Built? = null
+        set(value) { (field?.layer as? PisteLayer)?.release(); field = value }
+    private var lastScale = 0f
+    private var scaleChangedAt = 0L
+    /** Each line's points in local units, per level, converted once. */
+    private val local = HashMap<Long, FloatArray>()
+    private var ox = 0.0
+    private var oy = 0.0
+    private var origin: GeoPoint? = null
 
     private fun Long.c() = this.toInt()
 
@@ -62,41 +88,91 @@ class PisteMapOverlay(
     }
 
     private fun project(p: Projection, lat: Double, lon: Double): Point {
-        p.toPixels(GeoPoint(lat, lon), point)
+        geo.setCoords(lat, lon)
+        p.toPixels(geo, point)
         return point
     }
 
-    private fun drawWays(canvas: Canvas, p: Projection, ways: List<app.pistio.core.map.MapWay>, width: Float, color: (app.pistio.core.map.MapWay) -> Int) {
-        for (w in ways) {
-            path.reset()
-            w.geometry.forEachIndexed { i, c ->
-                val pt = project(p, c.latitude, c.longitude)
-                if (i == 0) path.moveTo(pt.x.toFloat(), pt.y.toFloat()) else path.lineTo(pt.x.toFloat(), pt.y.toFloat())
-            }
-            line.strokeWidth = width
-            line.color = color(w)
-            canvas.drawPath(path, line)
+    private fun localOf(l: LayerLine, level: Int): FloatArray = local.getOrPut(l.index.toLong() * 8 + level) {
+        val c = l.coordinates(level)
+        FloatArray(c.size * 2).also { a ->
+            c.forEachIndexed { i, p -> a[2 * i] = (MapGeometry.x(p.longitude) - ox).toFloat(); a[2 * i + 1] = (MapGeometry.y(p.latitude) - oy).toFloat() }
         }
+    }
+
+    private fun Path.addLine(a: FloatArray) {
+        if (a.size < 4) return
+        moveTo(a[0], a[1])
+        var i = 2
+        while (i < a.size) { lineTo(a[i], a[i + 1]); i += 2 }
+    }
+
+    private fun build(l: PisteLayers, level: Int, view: BoundingBox): Built {
+        val t0 = System.nanoTime()
+        if (origin == null) {
+            val o = (l.pistes + l.lifts).firstOrNull()?.box?.center ?: Coordinate(view.center.latitude, view.center.longitude)
+            origin = GeoPoint(o.latitude, o.longitude); ox = MapGeometry.x(o.longitude); oy = MapGeometry.y(o.latitude)
+        }
+        // Cover the view and a third of a view around it, so a pan doesn't rebuild at once.
+        val dLat = (view.maxLatitude - view.minLatitude) * 0.3; val dLon = (view.maxLongitude - view.minLongitude) * 0.3
+        val area = BoundingBox(view.minLatitude - dLat, view.minLongitude - dLon, view.maxLatitude + dLat, view.maxLongitude + dLon)
+        fun near(b: BoundingBox) = b.maxLatitude >= area.minLatitude && b.minLatitude <= area.maxLatitude &&
+            b.maxLongitude >= area.minLongitude && b.minLongitude <= area.maxLongitude
+        val casing = Path()
+        val fills = LinkedHashMap<Int, Path>()
+        var lines = 0
+        for (pl in l.pistes) {
+            if (!near(pl.box)) continue
+            val a = localOf(pl, level)
+            casing.addLine(a)
+            fills.getOrPut(pl.color.c()) { Path() }.addLine(a)
+            lines++
+        }
+        val lifts = Path()
+        for (ll in l.lifts) if (near(ll.box)) { lifts.addLine(localOf(ll, level)); lines++ }
+        PerfLog.pathBuilds++
+        android.util.Log.i("PistioPerf", "piste paths #${PerfLog.pathBuilds}: level $level, $lines/${l.lineCount} lines, ${fills.size} colours in ${(System.nanoTime() - t0) / 1e6} ms")
+        return Built(level, area, casing, fills.toList(), lifts, origin!!)
     }
 
     override fun draw(canvas: Canvas, mapView: MapView, shadow: Boolean) {
         if (shadow) return
+        val t0 = System.nanoTime()
+        try { drawAll(canvas, mapView) } finally {
+            PerfLog.draws++; PerfLog.drawNs += System.nanoTime() - t0
+            if (PerfLog.draws == 60) {
+                android.util.Log.i("PistioPerf", "piste draw (UI thread) avg ${PerfLog.drawNs / PerfLog.draws / 1e6} ms over the last 60 frames")
+                PerfLog.draws = 0; PerfLog.drawNs = 0
+            }
+        }
+    }
+
+    private fun drawAll(canvas: Canvas, mapView: MapView) {
         val zoom = mapView.zoomLevelDouble
         val p = mapView.projection
         val d = density
-        val k = if (faded) 0.6f else 1f
-        val pw = PisteMapStyle.pisteWidth(zoom).toFloat() * d * k
-        val lw = PisteMapStyle.liftWidth(zoom).toFloat() * d * k
-        val cw = PisteMapStyle.casingWidth(zoom).toFloat() * d * k
-        line.alpha = 255
-        val fade = { c: Int -> if (faded) (c and 0x00FFFFFF) or (0x66 shl 24) else c }
-
-        drawWays(canvas, p, pistes, pw + 2 * cw) { fade(PisteMapStyle.CASING.c()) }
-        drawWays(canvas, p, pistes, pw) { fade(PisteMapStyle.pisteColor(it.difficulty).c()) }
-        drawWays(canvas, p, lifts, lw + 2 * cw) { fade(PisteMapStyle.CASING.c()) }
-        line.strokeCap = Paint.Cap.BUTT
-        drawWays(canvas, p, lifts, lw) { fade(PisteMapStyle.LIFT.c()) }
-        line.strokeCap = Paint.Cap.ROUND
+        val l = layers
+        if (l != null) {
+            val level = PisteLayers.level(zoom)
+            val vb = p.boundingBox
+            val view = BoundingBox(vb.latSouth, vb.lonWest, vb.latNorth, vb.lonEast)
+            var b = built
+            if (b == null || b.level != level || view.minLatitude < b.area.minLatitude || view.maxLatitude > b.area.maxLatitude ||
+                view.minLongitude < b.area.minLongitude || view.maxLongitude > b.area.maxLongitude) {
+                b = build(l, level, view); built = b
+            }
+            val sc = MapGeometry.scale(p)
+            val now = android.os.SystemClock.uptimeMillis()
+            if (sc != lastScale) { lastScale = sc; scaleChangedAt = now }
+            val zooming = now - scaleChangedAt < 150
+            val drawn = !zooming && android.os.Build.VERSION.SDK_INT >= 29 && canvas.isHardwareAccelerated && drawLayer(canvas, p, b, sc, zoom)
+            if (!drawn) {
+                // Pinching (or no GPU layer): the paths themselves, until the zoom settles.
+                MapGeometry.toScreen(p, b.origin, point, matrix)
+                drawLines(canvas, b, zoom, matrix)
+                if (zooming) mapView.postInvalidateDelayed(160)
+            }
+        }
 
         for (l in visible(zoom)) {
             val pt = project(p, l.at.latitude, l.at.longitude)
@@ -128,6 +204,78 @@ class PisteMapOverlay(
                 MapSymbol.TOILETS -> wc(canvas, x, y, l.toilets ?: ToiletLevel.UNKNOWN, small = false)
             }
         }
+    }
+
+    /** The slopes and lifts of [b], mapped to the canvas by [m] (local units to pixels). */
+    private fun drawLines(canvas: Canvas, b: Built, zoom: Double, m: Matrix) {
+        val d = density
+        val k = if (faded) 0.6f else 1f
+        val pw = PisteMapStyle.pisteWidth(zoom).toFloat() * d * k
+        val lw = PisteMapStyle.liftWidth(zoom).toFloat() * d * k
+        val cw = PisteMapStyle.casingWidth(zoom).toFloat() * d * k
+        val fade = { c: Int -> if (faded) (c and 0x00FFFFFF) or (0x66 shl 24) else c }
+        line.alpha = 255
+        line.strokeCap = Paint.Cap.ROUND
+        line.strokeWidth = pw + 2 * cw; line.color = fade(PisteMapStyle.CASING.c())
+        b.casing.transform(m, path); canvas.drawPath(path, line)
+        line.strokeWidth = pw
+        for ((color, fp) in b.fills) { line.color = fade(color); fp.transform(m, path); canvas.drawPath(path, line) }
+        b.lifts.transform(m, path)
+        line.strokeWidth = lw + 2 * cw; line.color = fade(PisteMapStyle.CASING.c())
+        canvas.drawPath(path, line)
+        line.strokeCap = Paint.Cap.BUTT
+        line.strokeWidth = lw; line.color = fade(PisteMapStyle.LIFT.c())
+        canvas.drawPath(path, line)
+        line.strokeCap = Paint.Cap.ROUND
+    }
+
+    /**
+     * Draws [b] from a GPU layer: rasterised once at this zoom, then only moved while panning (one textured
+     * quad a frame instead of re-stroking every slope). Re-recorded when the zoom, area or fading changes.
+     */
+    @androidx.annotation.RequiresApi(29)
+    private fun drawLayer(canvas: Canvas, p: Projection, b: Built, s: Float, zoom: Double): Boolean {
+        var rec = b.layer as? PisteLayer
+        if (rec == null || rec.faded != faded || kotlin.math.abs(s / rec.scale - 1f) > 0.001f) {
+            rec?.release()
+            val t0 = System.nanoTime()
+            val left = ((MapGeometry.x(b.area.minLongitude) - ox) * s).toFloat()
+            val top = ((MapGeometry.y(b.area.maxLatitude) - oy) * s).toFloat()
+            val w = ((MapGeometry.x(b.area.maxLongitude) - ox) * s - left).toInt() + 1
+            val h = ((MapGeometry.y(b.area.minLatitude) - oy) * s - top).toInt() + 1
+            if (w <= 0 || h <= 0 || w > 4096 || h > 4096) { b.layer = null; return false }
+            val node = android.graphics.RenderNode("pistes")
+            node.setPosition(0, 0, w, h)
+            node.setUseCompositingLayer(true, null)
+            val c = node.beginRecording(w, h)
+            matrix.setScale(s, s)
+            matrix.postTranslate(-left, -top)
+            drawLines(c, b, zoom, matrix)
+            node.endRecording()
+            rec = PisteLayer(node, s, left, top, faded)
+            b.layer = rec
+            PerfLog.layers++
+            android.util.Log.i("PistioPerf", "piste layer #${PerfLog.layers}: ${w}x$h px recorded in ${(System.nanoTime() - t0) / 1e6} ms")
+        }
+        p.toPixels(b.origin, point)
+        canvas.save()
+        canvas.translate(point.x.toFloat(), point.y.toFloat())
+        val k = s / rec.scale
+        canvas.scale(k, k)
+        canvas.translate(rec.left, rec.top)
+        canvas.drawRenderNode(rec.node)
+        canvas.restore()
+        return true
+    }
+
+    @androidx.annotation.RequiresApi(29)
+    private class PisteLayer(val node: android.graphics.RenderNode, val scale: Float, val left: Float, val top: Float, val faded: Boolean) {
+        fun release() = node.discardDisplayList()
+    }
+
+    override fun onDetach(mapView: MapView?) {
+        built = null
+        super.onDetach(mapView)
     }
 
     private fun label(canvas: Canvas, s: String, x: Float, y: Float, sizeSp: Float, color: Int,

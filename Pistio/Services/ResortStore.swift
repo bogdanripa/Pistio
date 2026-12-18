@@ -93,7 +93,7 @@ final class ResortStore {
             let text = try String(contentsOf: file, encoding: .utf8)
             let (id, name) = (info.id, info.name)
             let map = try await Task.detached(priority: .userInitiated) {
-                try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text)
+                try Perf.time("area.parse") { try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text) }
             }.value
             guard !map.ways.isEmpty else { throw URLError(.zeroByteResource) }
             recent[info.id] = map
