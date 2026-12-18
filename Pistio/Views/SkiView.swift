@@ -445,7 +445,7 @@ struct RecordingPanel: View {
             // One status line: pulsing dot, "Recording · Skiing" / "· On Chairlift 56" / "· Paused"; altitude on the right.
             HStack(spacing: 8) {
                 PulsingDot()
-                Text(LiveStatus.shared.line(activity: recorder.currentActivity, map: model.map, at: recorder.lastPoint?.coordinate, sp: sp))
+                Text(LiveStatus.shared.line(activity: recorder.liveState, map: model.map, at: recorder.lastPoint?.coordinate, sp: sp))
                     .font(.body(15, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 6)
                 if let alt = LiveStatus.shared.altitude(metres: recorder.altitude.map { KotlinDouble(value: $0) } ?? recorder.lastPoint?.altitude) {

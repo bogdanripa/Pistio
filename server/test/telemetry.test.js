@@ -55,6 +55,14 @@ test('logs: fields are cleaned, sizes capped, bad timestamps replaced', () => {
   assert.equal(out[0].device, 'd1');
 });
 
+test('logs: an event id repeated in one batch is kept once; no id or no device, no dedupe', () => {
+  const ev = (id) => ({ id, ts: now, category: 'app', event: 'start' });
+  const out = cleanLogs({ deviceId: 'd1', events: [ev('a1'), ev('a1'), ev('b2'), ev(undefined), ev(undefined)] }, now);
+  assert.deepEqual(out.map((e) => e.id), ['a1', 'b2', null, null]);
+  assert.deepEqual(cleanLogs({ events: [ev('a1'), ev('a1')] }, now).map((e) => e.id), [null, null]);
+  assert.equal(cleanLogs({ deviceId: 'd1', events: [ev('x'.repeat(100))] }, now)[0].id.length, 64);
+});
+
 test('ride times: per-lift median, needs two rides, bad rides dropped', async () => {
   const { liftRides, cleanSamples } = await import('../telemetry.js');
   const now = 1_800_000_000;

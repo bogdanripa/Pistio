@@ -30,28 +30,50 @@ data class LogEvent(
     val event: String,
     val area: String? = null,
     val data: Map<String, JsonElement> = emptyMap(),
+    /** Unique per event, so the server can drop one it already has (a retry after a lost reply, a relaunch). */
+    val id: String? = null,
 )
 
 /**
  * The apps' diagnostic log: events wait here (and on disk, via [encode]/[decode]) until a batch reaches the
  * server. Nothing is lost when offline or when the server isn't ready (404): the batch simply stays, and the
  * oldest events go first when the buffer is full.
+ *
+ * Sending: [claim] a batch, post it, then [sent] (2xx) or [failed]. Only one batch is out at a time, and
+ * [sent] removes exactly the events of that batch (by id), even if the buffer overflowed meanwhile.
+ * Callers should write [encode] to disk after every [sent], so a relaunch doesn't send them again.
  */
 class LogBuffer(private val max: Int = 5000) {
     private val events = ArrayDeque<LogEvent>()
+    private var inFlight: Set<String>? = null
 
     val size: Int get() = events.size
 
     fun add(e: LogEvent) {
-        events.addLast(e)
+        events.addLast(withId(e))
         while (events.size > max) events.removeFirst()
     }
 
-    /** The next batch to send (not removed until [sent]). */
+    /** The next batch (not removed until [sent]). */
     fun batch(n: Int = 100): List<LogEvent> = events.take(n)
 
-    /** The server has the first [n] events. */
-    fun sent(n: Int) { repeat(minOf(n, events.size)) { events.removeFirst() } }
+    /** The next batch to send, or empty when there's nothing to send or a batch is already out. */
+    fun claim(n: Int = 100): List<LogEvent> {
+        if (inFlight != null) return emptyList()
+        val b = events.take(n)
+        if (b.isNotEmpty()) inFlight = b.mapNotNull { it.id }.toSet()
+        return b
+    }
+
+    /** The server has [batch] (it answered 2xx): those events go. */
+    fun sent(batch: List<LogEvent>) {
+        val ids = batch.mapNotNull { it.id }.toSet()
+        events.removeAll { it.id in ids }
+        inFlight = null
+    }
+
+    /** Sending [batch] failed: it stays, to be sent later. */
+    fun failed(@Suppress("UNUSED_PARAMETER") batch: List<LogEvent>) { inFlight = null }
 
     fun encode(): String = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(LogEvent.serializer()), events.toList())
 
@@ -59,10 +81,17 @@ class LogBuffer(private val max: Int = 5000) {
         val list = s?.takeIf { it.isNotBlank() }?.let {
             runCatching { json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(LogEvent.serializer()), it) }.getOrNull()
         } ?: return
-        events.clear(); list.takeLast(max).forEach { events.addLast(it) }
+        events.clear(); list.takeLast(max).forEach { events.addLast(withId(it)) }
     }
 
-    companion object { private val json = Json { ignoreUnknownKeys = true } }
+    private fun withId(e: LogEvent): LogEvent = if (e.id != null) e else e.copy(id = newId())
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /** 16 random hex digits. */
+        fun newId(): String = kotlin.random.Random.nextLong().toULong().toString(16).padStart(16, '0')
+    }
 }
 
 object Telemetry {
@@ -78,7 +107,7 @@ object Telemetry {
 
     /** An event with [data] made safe: values become JSON, strings scrubbed. */
     fun event(ts: Double, level: String, category: String, event: String, area: String?, data: Map<String, Any?>): LogEvent =
-        LogEvent(ts, level, category, event, area, data.mapValues { (_, v) -> element(v) })
+        LogEvent(ts, level, category, event, area, data.mapValues { (_, v) -> element(v) }, LogBuffer.newId())
 
     private fun element(v: Any?): JsonElement = when (v) {
         null -> JsonNull

@@ -641,13 +641,17 @@ export function createApp({
       const key = me || str(b.deviceId, 80) || req.socket.remoteAddress || 'anon';
       if (!logLimit(key)) throw new HttpError(429, 'slow_down');
       const events = cleanLogs(b, now());
+      let stored = 0;
       for (const e of events) {
-        await q(
-          `INSERT INTO logs (ts, user_id, device_id, platform, app_version, build, level, category, event, area, data)
-           VALUES (to_timestamp($1), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)`,
-          [e.ts, me, e.device, e.platform, e.appVersion, e.build, e.level, e.category, e.event, e.area, e.data]);
+        // An event this device already sent (same id) is skipped: the apps may resend after a lost reply.
+        const r = await q(
+          `INSERT INTO logs (ts, user_id, device_id, platform, app_version, build, level, category, event, area, data, event_id)
+           VALUES (to_timestamp($1), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12)
+           ON CONFLICT (device_id, event_id) WHERE event_id IS NOT NULL DO NOTHING`,
+          [e.ts, me, e.device, e.platform, e.appVersion, e.build, e.level, e.category, e.event, e.area, e.data, e.id]);
+        stored += r.rowCount ?? 0;
       }
-      return { ok: true, stored: events.length };
+      return { ok: true, stored, received: events.length };
     },
 
     /** My latest position, or `paused: true` when I've turned sharing off. */

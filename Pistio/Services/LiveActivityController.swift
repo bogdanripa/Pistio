@@ -73,7 +73,8 @@ final class LiveActivityController {
             topSpeedKmh: Int((s.topSpeed * 3.6).rounded()),
             activity: activity,
             activityLabel: activity == "skiing" ? sp.t(en: "Skiing", ro: "Schiezi")
-                : activity == "lift" ? sp.t(en: "On a lift", ro: "Pe instalație") : sp.t(en: "Stopped", ro: "Oprit"),
+                : activity == "lift" ? sp.t(en: "On a lift", ro: "Pe instalație")
+                : r.liveState == nil ? sp.t(en: "Recording", ro: "Înregistrez") : sp.t(en: "Stopped", ro: "Oprit"),
             place: place,
             guidance: model.navigator.route != nil ? model.navigator.lastSpoken?.text : nil)
     }

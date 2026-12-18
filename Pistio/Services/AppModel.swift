@@ -131,11 +131,21 @@ final class AppModel {
         }
         Diag.start(server: server, deviceId: settings.deviceID)
         Diag.area = { [weak self] in self?.map?.id }
-        recorder.onStart = { [weak self] in
-            Diag.log("recording", "start")
-            self?.liveActivity.start()
-            self?.lastQueue = nil
+        recorder.onStart = { [weak self] resumed in
+            guard let self else { return }
+            if resumed {
+                // Relaunched mid-recording (a crash, or iOS ending and relaunching the app): the same day goes on.
+                let gap = self.recorder.points.last.map { Date().epoch - $0.time }
+                Diag.log("recording", "resume", ["points": self.recorder.points.count, "gap": gap.map { Int($0) }])
+            } else {
+                Diag.log("recording", "start")
+                self.lastQueue = nil
+            }
+            self.liveActivity.start()
         }
+        recorder.currentMap = { [weak self] in self?.map }
+        // Resume right away, not when the first view appears: a background relaunch may show none.
+        recorder.resume()
         resorts.onChange = { [weak self] in self?.refreshMap() }
         contributions.onChange = { [weak self] in self?.refreshMap() }
         social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }

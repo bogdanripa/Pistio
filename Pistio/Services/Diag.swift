@@ -11,7 +11,6 @@ enum Diag {
     private static let queue = DispatchQueue(label: "app.pistio.diag")
     private static var server: PistioServer?
     private static var deviceId = "unknown"
-    private static var flushing = false
     /// The ski area the app is at, for every event.
     static var area: () -> String? = { nil }
 
@@ -74,8 +73,18 @@ enum Diag {
         }
         let e = Telemetry.shared.event(ts: Date().timeIntervalSince1970, level: level, category: category, event: event,
                                        area: area(), data: clean)
-        queue.async { buffer.add(e: e) }
+        queue.async {
+            buffer.add(e: e)
+            // On disk within a few seconds, so what led up to a crash or a kill isn't lost with the process.
+            guard !saveScheduled else { return }
+            saveScheduled = true
+            queue.asyncAfter(deadline: .now() + 5) {
+                saveScheduled = false
+                try? buffer.encode().write(to: file, atomically: true, encoding: .utf8)
+            }
+        }
     }
+    private static var saveScheduled = false
 
     static func error(_ category: String, _ event: String, _ error: Error, _ data: [String: Any?] = [:]) {
         var d = data
@@ -83,22 +92,24 @@ enum Diag {
         log(category, event, d, level: "error")
     }
 
+    /// On the diag queue, so saves never overwrite a newer copy with an older one.
     static func save() {
-        let text = queue.sync { buffer.encode() }
-        try? text.write(to: file, atomically: true, encoding: .utf8)
+        queue.sync { try? buffer.encode().write(to: file, atomically: true, encoding: .utf8) }
     }
 
+    /// Sends what's waiting, one batch at a time. A batch leaves the buffer only after a 2xx, and the buffer is
+    /// saved right after each one, so neither a retry nor a relaunch sends it again (the server drops repeats by id too).
     static func flush() async {
         guard let server else { return }
-        let go: Bool = queue.sync { if flushing { return false }; flushing = true; return true }
-        guard go else { return }
-        defer { queue.sync { flushing = false }; save() }
         while true {
-            let batch = queue.sync { buffer.batch(n: 100) }
+            // Empty when nothing waits or another flush has a batch out: never two sends at once.
+            let batch = queue.sync { buffer.claim(n: 100) }
             if batch.isEmpty { break }
             let body = Telemetry.shared.logsBody(events: batch, deviceId: deviceId, platform: "ios", appVersion: version, build: build)
-            guard await server.postLogs(body) else { break }
-            queue.sync { buffer.sent(n: Int32(batch.count)) }
+            let ok = await server.postLogs(body)
+            queue.sync { ok ? buffer.sent(batch: batch) : buffer.failed(batch: batch) }
+            save()
+            if !ok { break }
         }
     }
 }
