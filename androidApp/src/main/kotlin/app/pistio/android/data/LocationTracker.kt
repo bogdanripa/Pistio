@@ -297,12 +297,14 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         clock?.cancel()
         clock = null
         val recorded = points.toList()
+        val wasDemo = _state.value.demo
         points.clear()
         checkpoint.delete()
         _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null,
             track = emptyList(), segments = emptyList(), runs = emptyList(), demo = false, state = null, activity = ActivityKind.STOPPED, pause = null) }
         updateService()
-        if (recorded.size >= 20) {
+        // A made-up demo morning is never saved to the Logbook (it would pass for a real day).
+        if (recorded.size >= 20 && !wasDemo) {
             scope.launch {
                 val day = withContext(Dispatchers.Default) { SkiDay.create(null, TrackSource.RECORDED, null, recorded) }
                 onDayFinished?.invoke(day)

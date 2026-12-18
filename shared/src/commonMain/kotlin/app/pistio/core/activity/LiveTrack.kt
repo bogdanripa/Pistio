@@ -25,6 +25,17 @@ object LiveTrack {
     private const val MIN_CLIMB = 30.0
 
     fun pieces(points: List<TrackPoint>, segments: List<ActivitySegment>, maxPoints: Int = 3000): List<LivePiece> {
+        val out = ranges(points, segments)
+        val step = maxOf(1, points.size / maxPoints)
+        return out.map { (lift, r) ->
+            val idx = (r step step).toMutableList().also { if (it.last() != r.last) it += r.last }
+            val coords = idx.map { points[it].coordinate }
+            LivePiece(lift, if (lift) simplify(coords, LIFT_TOLERANCE) else coords)
+        }
+    }
+
+    /** The stretches of [points] in order: lift rides (true) and the rest (false), as fix index ranges. */
+    fun ranges(points: List<TrackPoint>, segments: List<ActivitySegment>): List<Pair<Boolean, IntRange>> {
         if (points.size < 2) return emptyList()
         val last = points.lastIndex
         // Kind per stretch; null = not known to be a lift (skiing, walking, or not analysed yet).
@@ -47,13 +58,7 @@ object LiveTrack {
             val smoothed = alt ?: ActivitySegmenter().smoothedAltitudes(points).also { alt = it }
             out += splitClimbs(points, smoothed, a, b)
         }
-
-        val step = maxOf(1, points.size / maxPoints)
-        return out.map { (lift, r) ->
-            val idx = (r step step).toMutableList().also { if (it.last() != r.last) it += r.last }
-            val coords = idx.map { points[it].coordinate }
-            LivePiece(lift, if (lift) simplify(coords, LIFT_TOLERANCE) else coords)
-        }
+        return out
     }
 
     /** Lift rides are drawn within this many metres of the recorded fixes. */

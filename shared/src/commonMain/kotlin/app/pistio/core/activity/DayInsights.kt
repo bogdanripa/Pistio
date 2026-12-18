@@ -87,7 +87,14 @@ class DayInsights private constructor(
     val pieces: List<TrackPiece>,
     private val altitudes: DoubleArray,
     val hasAltitude: Boolean,
+    /** Descents coloured by speed (drawn over the white edge of the run [pieces]); lifts stay in [pieces]. */
+    val speedLines: List<SpeedLine> = emptyList(),
+    /** The day's speed scale behind [speedLines], for the "slow → fast" legend. */
+    val speedScale: SpeedBands.Scale = SpeedBands.Scale(3.0, 12.0),
 ) {
+    /** Speed lines of one entry, for highlighting it on the map. */
+    fun speedLinesOf(entry: Int): List<SpeedLine> = speedLines.filter { it.entry == entry }
+
     val runs: List<DayEntry> get() = entries.filter { it.isRun && it.number > 0 }
     val lifts: List<DayEntry> get() = entries.filter { it.isLift }
 
@@ -248,7 +255,12 @@ class DayInsights private constructor(
                 val lift = l.kind == ActivityKind.LIFT
                 TrackPiece(l.kind, l.way, a, b, thin(points, a, b, step), if (lift) LIFT else colorOf(l.way), lift, entry)
             }
-            return DayInsights(points, segments, stats, entries, pieces, alt, hasAlt)
+            // Descents by speed, on the day's own scale.
+            val descents = pieces.filter { !it.dashed }
+            val scale = SpeedBands.scale(SpeedBands.speeds(points, descents.map { it.startIndex..it.endIndex }))
+            val bands = SpeedBands.bands(points, scale)
+            val speedLines = descents.flatMap { SpeedBands.lines(points, bands, it.startIndex, it.endIndex, step, it.entry) }
+            return DayInsights(points, segments, stats, entries, pieces, alt, hasAlt, speedLines, scale)
         }
 
         /**

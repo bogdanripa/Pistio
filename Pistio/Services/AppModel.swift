@@ -395,15 +395,17 @@ final class AppModel {
 
     private func refreshMap() {
         guard let base = resorts.current else { map = nil; router = nil; mapLabels = []; return }
-        let m = PistioCore.shared.applyCorrections(map: base, contributions: contributions.items(for: base.id),
-                                                   now: Date().epoch)
+        let m = Perf.time("area.applyCorrections") { PistioCore.shared.applyCorrections(map: base, contributions: contributions.items(for: base.id),
+                                                   now: Date().epoch) }
         if map?.id != m.id {
             Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count])
             backfillPace(areaId: m.id)
         }
         map = m
-        router = Router(map: m)
-        mapLabels = PisteMapStyle.shared.labels(map: m)
+        router = Perf.time("area.router") { Router(map: m) }
+        mapLabels = Perf.time("area.labels") { PisteMapStyle.shared.labels(map: m) }
+        // Slopes, lifts and labels pre-built for the map, off the main thread.
+        MapLayerCache.shared.prepare(m, labels: mapLabels)
         friends.refresh(around: m)
     }
 
