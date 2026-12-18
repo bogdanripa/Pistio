@@ -542,7 +542,9 @@ export function createApp({
       const lat = num(b.lat); const lon = num(b.lon);
       const pos = lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
         ? { lat, lon, acc: Math.max(0, Math.min(num(b.accuracy) ?? 0, 1000)) } : {};
-      const ids = await shakes.shake(me, pos);
+      // People I'm already friends with never match me (we'd just see each other again).
+      const fr = await q('SELECT friend_id FROM friendships WHERE user_id = $1', [me]);
+      const ids = await shakes.shake(me, pos, new Set(fr.rows.map((r) => r.friend_id)));
       if (!ids.length) return { people: [] };
       const r = await q(`SELECT id, name, ${PIC('users')} AS picture FROM users WHERE id = ANY($1)`, [ids]);
       return { people: ids.map((id) => r.rows.find((u) => u.id === id)).filter(Boolean)
@@ -560,9 +562,14 @@ export function createApp({
       let mutual;
       try { mutual = await shakes.pick(me, them); } catch { throw new HttpError(409, 'not_shaken'); }
       if (!mutual) return { matched: false };
-      const made = await q(
+      // Both phones get here at the same moment. Insert the two rows in the same order on both sides
+      // (smaller id first), or the two inserts lock each other (deadlock) and one phone gets an error.
+      const [lo, hi] = me < them ? [me, them] : [them, me];
+      const insert = () => q(
         `INSERT INTO friendships (user_id, friend_id, since, via_invite)
-         VALUES ($1, $2, $3, 'shake'), ($2, $1, $3, 'shake') ON CONFLICT DO NOTHING`, [me, them, now()]);
+         VALUES ($1, $2, $3, 'shake'), ($2, $1, $3, 'shake') ON CONFLICT DO NOTHING`, [lo, hi, now()]);
+      let made;
+      try { made = await insert(); } catch (e) { if (e?.code !== '40P01') throw e; made = await insert(); }
       const u = await q(`SELECT id, name, ${PIC('users')} AS picture FROM users WHERE id = $1`, [them]);
       if (!u.rowCount) return { matched: false };
       return {
