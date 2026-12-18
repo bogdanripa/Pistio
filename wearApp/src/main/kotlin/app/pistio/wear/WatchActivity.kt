@@ -178,8 +178,8 @@ private fun Idle(s: WatchState, onAction: (String) -> Unit) {
             if (s.paused) "Paused" else when (s.activity) { "LIFT" -> "On the lift"; "SKIING" -> "Skiing"; else -> "Recording" },
             style = MaterialTheme.typography.caption1,
         )
-        Text("${s.runs} runs · ${s.verticalMetres.roundToInt()} m", style = MaterialTheme.typography.body2)
-        Text("Top ${(s.topSpeed * 3.6).roundToInt()} km/h", style = MaterialTheme.typography.caption3, color = Color.LightGray)
+        Text("${s.runs} runs · ${"%.1f".format(s.skiedMetres / 1000)} km", style = MaterialTheme.typography.body2)
+        Text("↓ ${s.verticalMetres.roundToInt()} m · Top ${(s.topSpeed * 3.6).roundToInt()} km/h", style = MaterialTheme.typography.caption3, color = Color.LightGray)
         Spacer(Modifier.height(4.dp))
         if (s.paused) SmallButton(Icons.Filled.PlayArrow, "Resume recording", BrandNavy) { onAction("RESUME_RECORDING") }
         else SmallButton(Icons.Filled.Pause, "Pause recording", Color.DarkGray) { onAction("PAUSE_RECORDING") }

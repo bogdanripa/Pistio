@@ -67,7 +67,8 @@ final class LiveActivityController {
         }
         return .init(
             altitude: r.lastPoint?.altitude.map { Int(($0.doubleValue / 10).rounded()) * 10 },
-            distanceKm: (s.totalDistance / 100).rounded() / 10,
+            // Ski distance (runs only), the same value as the drawer's "Skied": never lifts or walks.
+            distanceKm: (s.downhillDistance / 100).rounded() / 10,
             verticalM: Int(s.verticalDescent.rounded()),
             runs: Int(s.runs),
             topSpeedKmh: Int((s.topSpeed * 3.6).rounded()),
