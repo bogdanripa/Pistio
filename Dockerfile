@@ -6,10 +6,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 WORKDIR /srv
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev
-COPY server/server.js server/overpass.js server/shake.js server/apk.js server/testflight.js server/telemetry.js server/review.js server/rideshare.js ./
+COPY server/server.js server/overpass.js server/shake.js server/apk.js server/testflight.js server/telemetry.js server/review.js server/rideshare.js server/lifecycle.js ./
 ARG GIT_SHA=unknown
 ENV GIT_SHA=$GIT_SHA PORT=80
 EXPOSE 80
+# Deploys: the new container must pass this before it takes traffic; the old one then gets SIGTERM and
+# drains (server/lifecycle.js: in-flight requests finish, the pg pool closes) within Docker's 10 s stop
+# timeout. Without the handler node as PID 1 ignored SIGTERM and was SIGKILLed mid-request.
+STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s \
   --start-interval=250ms \
   CMD curl -fsS http://localhost:80/api/health || exit 1

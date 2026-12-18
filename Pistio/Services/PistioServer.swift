@@ -19,6 +19,25 @@ final class PistioServer {
     }
     var hasSession: Bool { token != nil }
 
+    /// The server said this phone's session is no longer valid (401 on a call that sent one). The token is
+    /// already forgotten, so every poll stops on its own; the app re-establishes the session once or shows
+    /// signed-out.
+    var onSessionLost: (() -> Void)?
+
+    private func sessionLost() {
+        guard token != nil else { return }
+        token = nil
+        onSessionLost?()
+    }
+
+    /// The HTTP status behind a failed call: the server's, 0 when there was no answer at all (timeout,
+    /// offline, DNS), -1 for anything else (a reply we couldn't read).
+    static func status(of error: Error) -> Int {
+        if let e = error as? ServerError { return e.status }
+        if error is URLError { return 0 }
+        return -1
+    }
+
     func signIn(idToken: String, name: String?) async -> Bool {
         var body: [String: Any] = ["idToken": idToken]
         if let name { body["name"] = name }
@@ -207,11 +226,19 @@ final class PistioServer {
         return await rawString("POST", "/api/queues", body, bearer: token) != nil
     }
 
-    /// Live waits at [area] as raw JSON; nil when unreachable or not deployed yet.
-    func liveQueues(area: String) async -> String? {
+    /// Live waits at [area]: the HTTP status and the raw JSON (status 0 when there was no answer:
+    /// offline, timeout). Nil without a session.
+    func liveQueues(area: String) async -> (status: Int, body: String)? {
         guard let token else { return nil }
         let q = area.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? area
-        return await rawString("GET", "/api/queues?area=\(q)", nil, bearer: token)
+        var req = URLRequest(url: URL(string: "/api/queues?area=\(q)", relativeTo: Self.base)!)
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req) else { return (0, "") }
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 { sessionLost() }
+        return (status, String(data: data, encoding: .utf8) ?? "")
     }
 
     private func rawString(_ method: String, _ path: String, _ body: String?, bearer: String?) async -> String? {
@@ -252,7 +279,7 @@ final class PistioServer {
         }
         let (data, resp) = try await URLSession.shared.data(for: req)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 401 && auth { token = nil }
+        if status == 401 && auth { sessionLost() }
         if status >= 400 {
             let code = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? String
             throw ServerError(status: status, code: code ?? "http_\(status)")

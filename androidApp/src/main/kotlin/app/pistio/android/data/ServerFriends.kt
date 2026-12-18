@@ -5,6 +5,7 @@ import app.pistio.core.Time
 import app.pistio.core.TrackPoint
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.map.ResortMap
+import app.pistio.core.net.Backoff
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,7 +16,9 @@ import kotlinx.coroutines.launch
 /**
  * Live locations through the friends server: my position goes up while I record (at most every
  * 10 s), my friends' come down every 15 s while the app is open or I'm recording, and every
- * couple of minutes otherwise. Guests get the demo friends instead.
+ * couple of minutes otherwise. Guests get the demo friends instead. Nothing is asked without a
+ * session; when the server is down or restarting, polls back off (15 s doubling to 10 min, with
+ * jitter) and the failure is logged once per streak.
  */
 class ServerFriendsService(
     private val server: PistioServer,
@@ -42,13 +45,14 @@ class ServerFriendsService(
     private var lastSent = 0.0
     private var pausedSent = false
     private var lastPoll = 0.0
+    private val backoff = Backoff(baseS = 15.0, maxS = 600.0)
 
     init {
         scope.launch {
             while (true) {
                 val busy = foreground || recording()
                 if (!isGuest() && server.hasSession) {
-                    if (busy || Time.now() - lastPoll > 120) poll()
+                    if ((busy || Time.now() - lastPoll > 120) && backoff.ready(Time.now())) poll()
                     // Turned sharing off: friends see "location paused" instead of a stale dot.
                     if (!sharing() && !pausedSent) runCatching { server.pauseLocation(); pausedSent = true }
                     if (sharing()) pausedSent = false
@@ -77,6 +81,7 @@ class ServerFriendsService(
             _friends.value = demo.friends.value
             return
         }
+        if (!server.hasSession || !backoff.ready(Time.now())) return
         scope.launch { poll() }
     }
 
@@ -84,13 +89,25 @@ class ServerFriendsService(
     @Volatile var afterPoll: (suspend () -> Unit)? = null
 
     private suspend fun poll() {
-        pollLocations()
-        afterPoll?.let { runCatching { it() } }
+        // Same server: when it can't answer for locations, shares wait for the next round too.
+        if (pollLocations()) afterPoll?.let { runCatching { it() } }
     }
 
-    private suspend fun pollLocations() {
+    /** True when the server answered. */
+    private suspend fun pollLocations(): Boolean {
+        if (!server.hasSession) return false
         lastPoll = Time.now()
-        val list = runCatching { server.locations() }.onFailure { app.pistio.android.Diag.error("friends", "locations_failed", it) }.getOrNull() ?: return
+        val list = runCatching { server.locations() }.getOrElse { e ->
+            val status = PistioServer.status(e)
+            // Signed out on the server: the token is gone, so polling stops by itself (see onSessionLost).
+            if (Backoff.isSignedOut(status)) return false
+            if (backoff.failed(Time.now())) {
+                app.pistio.android.Diag.error("friends", "locations_failed", e,
+                    mapOf("status" to status, "retryInS" to backoff.waitS(Time.now()).toInt()))
+            }
+            return false
+        }
+        backoff.succeeded().takeIf { it > 0 }?.let { app.pistio.android.Diag.log("friends", "locations_recovered", mapOf("failures" to it)) }
         app.pistio.android.Diag.log("friends", "locations", mapOf("n" to list.size), "debug")
         _friends.value = list.map { l ->
             Friend(
@@ -100,5 +117,6 @@ class ServerFriendsService(
                 sharingPaused = l.paused || l.position == null,
             )
         }
+        return true
     }
 }

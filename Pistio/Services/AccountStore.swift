@@ -111,7 +111,7 @@ final class AccountStore {
         defer { busy = false }
         let mail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            let user = try await server.signInReview(email: mail, password: password)
+            let user = try await reviewWithRetry(server, email: mail, password: password)
             error = nil
             save(Account(id: user.id, email: mail, name: user.name, pictureUrl: nil, signedInAt: Date().epoch))
             Diag.log("account", "review_signin_ok")
@@ -127,6 +127,24 @@ final class AccountStore {
         } catch {
             Diag.log("account", "review_signin_failed", ["error": "network"], level: "warn")
             return sp.t(en: "Couldn't sign in. Check your connection.", ro: "Nu s-a putut face conectarea. Verifică internetul.")
+        }
+    }
+
+    /// The reviewer sign-in, tried up to three times when the server is restarting or slow to answer (5xx,
+    /// timeout, no connection), a few seconds apart with jitter. Wrong credentials, a rate limit or "not
+    /// configured" come back at once: trying again wouldn't change them.
+    private func reviewWithRetry(_ server: PistioServer, email: String, password: String) async throws -> (id: String, name: String) {
+        let backoff = Backoff(baseS: 2, maxS: 8)
+        while true {
+            do {
+                return try await server.signInReview(email: email, password: password)
+            } catch {
+                let status = PistioServer.status(of: error)
+                guard status != 429, Backoff.companion.isTransient(status: Int32(status)), backoff.failures < 2 else { throw error }
+                _ = backoff.failed(now: Date().epoch)
+                Diag.log("account", "review_signin_retry", ["status": status, "attempt": Int(backoff.failures)])
+                try? await Task.sleep(nanoseconds: UInt64(backoff.waitS(now: Date().epoch) * 1_000_000_000))
+            }
         }
     }
 

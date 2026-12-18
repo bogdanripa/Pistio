@@ -28,6 +28,7 @@ import app.pistio.core.map.MapWay
 import app.pistio.core.social.AliasScope
 import app.pistio.core.voice.VoiceCommands
 import kotlinx.coroutines.launch
+import app.pistio.core.net.Backoff
 import app.pistio.android.group.RegroupController
 import app.pistio.android.voice.HeadsetButton
 import app.pistio.android.voice.VoiceInput
@@ -101,7 +102,22 @@ class AppContainer(app: Application) {
     val importer = ImportRepository(app, logbook, scope)
     val account = AccountRepository(app)
     /** The friends server: invites, friendships and live locations. */
-    val server = PistioServer(app).also { account.server = it }
+    val server = PistioServer(app).also { account.server = it }.also { srv ->
+        // The server forgot this phone's session (expired, or revoked by an account change elsewhere).
+        // Polls have stopped already (no token). The store reviewer has no Google account behind the
+        // session, so they see the sign-in screen again; everyone else gets one quiet attempt to open a
+        // new session with the Google token at hand (the next launch tries again with a silent one).
+        var retried = false
+        srv.onSessionLost = {
+            scope.launch {
+                Diag.log("auth", "session_lost", mapOf("review" to account.isReview), "warn")
+                when {
+                    account.isReview -> account.signOut()
+                    !retried -> { retried = true; connectServer(null) }
+                }
+            }
+        }
+    }
     val friends = ServerFriendsService(
         server, scope, DemoFriendsService { account.isGuest }, isGuest = { account.isGuest },
         sharing = { settings.current.shareLiveLocation }, recording = { tracker.state.value.isRecording },
@@ -324,19 +340,27 @@ class AppContainer(app: Application) {
                 }
             }
         }
-        // Live lift waits at this ski area, every 2 minutes while the app runs.
+        // Live lift waits at this ski area, every 2 minutes while the app runs. An empty answer is not an
+        // error (nobody measured a queue lately). When the server is down or restarting, it backs off and
+        // says so once per streak (debug: that's the server's problem, not this phone's); a real error
+        // (4xx) is a warning, also once per streak.
         scope.launch {
+            val backoff = Backoff(baseS = 120.0, maxS = 900.0)
             while (true) {
                 val id = mapState.value?.first?.id
-                if (id != null && server.hasSession) {
-                    val body = server.liveQueues(id)
-                    if (body != null) {
+                if (id != null && server.hasSession && backoff.ready(Time.now())) {
+                    val (status, body) = server.liveQueues(id) ?: (401 to "")
+                    if (status in 200..299) {
+                        backoff.succeeded()
                         val waits = Telemetry.parseLiveWaits(body)
                         liveWaits.value = Triple(id, body, Time.now())
                         Diag.log("queues", "live_fetched", mapOf("lifts" to waits.size, "waits" to waits.entries.joinToString { "${it.key}:${it.value.toInt()}" }))
-                    } else Diag.log("queues", "live_unavailable", level = "warn")
+                    } else if (status != 401 && backoff.failed(Time.now())) {
+                        val transient = Backoff.isTransient(status)
+                        Diag.log("queues", "live_unavailable", mapOf("status" to status), if (transient) "debug" else "warn")
+                    }
                 }
-                kotlinx.coroutines.delay(120_000)
+                kotlinx.coroutines.delay(maxOf(120_000L, (backoff.waitS(Time.now()) * 1000).toLong()))
             }
         }
         scope.launch { tracker.state.map { it.startedAt }.distinctUntilChanged().collect { lastQueue.value = null } }

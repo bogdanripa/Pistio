@@ -66,7 +66,9 @@ final class DemoFriendsService: LiveLocationService {
 
 /// Live locations through the friends server: my position goes up while I record (at most every
 /// 10 s), my friends' come down every 15 s while the app is open or I'm recording, and every
-/// minute otherwise. Guests get the demo friends instead.
+/// minute otherwise. Guests get the demo friends instead. Nothing is asked without a session; when the
+/// server is down or restarting, polls back off (15 s doubling to 10 min, with jitter) and the failure is
+/// logged once per streak.
 @MainActor
 @Observable
 final class ServerFriendsService: LiveLocationService {
@@ -89,6 +91,7 @@ final class ServerFriendsService: LiveLocationService {
 
     @ObservationIgnored private var lastSent = Date.distantPast
     @ObservationIgnored private var lastPoll = Date.distantPast
+    @ObservationIgnored private let backoff = Backoff(baseS: 15, maxS: 600)
     @ObservationIgnored private var pausedSent = false
     @ObservationIgnored private var loop: Task<Void, Never>?
 
@@ -100,7 +103,9 @@ final class ServerFriendsService: LiveLocationService {
                 guard let self else { return }
                 let busy = self.foreground || self.recording()
                 if !self.isGuest() && self.server.hasSession {
-                    if busy || Date().timeIntervalSince(self.lastPoll) > 120 { await self.poll() }
+                    if (busy || Date().timeIntervalSince(self.lastPoll) > 120) && self.backoff.ready(now: Date().epoch) {
+                        await self.poll()
+                    }
                     // Turned sharing off: friends see "location paused" instead of a stale dot.
                     if !self.sharing() && !self.pausedSent {
                         if (try? await self.server.pauseLocation()) != nil { self.pausedSent = true }
@@ -134,6 +139,7 @@ final class ServerFriendsService: LiveLocationService {
 
     func refresh(around map: ResortMap?) {
         if isGuest() { demo.refresh(around: map); return }
+        guard server.hasSession, backoff.ready(now: Date().epoch) else { return }
         Task { await poll() }
     }
 
@@ -141,18 +147,33 @@ final class ServerFriendsService: LiveLocationService {
     @ObservationIgnored var afterPoll: (() async -> Void)?
 
     private func poll() async {
-        await pollLocations()
-        await afterPoll?()
+        // Same server: when it can't answer for locations, shares wait for the next round too.
+        if await pollLocations() { await afterPoll?() }
     }
 
-    private func pollLocations() async {
+    /// True when the server answered.
+    private func pollLocations() async -> Bool {
+        guard server.hasSession else { return false }
         lastPoll = Date()
-        guard let list = try? await server.locations() else { return }
+        let list: [PistioServer.Location]
+        do { list = try await server.locations() } catch {
+            let status = PistioServer.status(of: error)
+            // Signed out on the server: the token is gone, so polling stops by itself (see onSessionLost).
+            if Backoff.companion.isSignedOut(status: Int32(status)) { return false }
+            if backoff.failed(now: Date().epoch) {
+                Diag.error("friends", "locations_failed", error,
+                           ["status": status, "retryInS": Int(backoff.waitS(now: Date().epoch))])
+            }
+            return false
+        }
+        let ended = backoff.succeeded()
+        if ended > 0 { Diag.log("friends", "locations_recovered", ["failures": Int(ended)]) }
         serverFriends = list.map { l in
             Friend(id: l.id, name: l.name, ability: .intermediate,
                    position: l.position ?? Coordinate(latitude: 0, longitude: 0), updatedAt: l.updatedAt,
                    activity: l.activity ?? .stopped, currentWay: l.way, battery: l.battery,
                    sharingPaused: l.paused || l.position == nil)
         }
+        return true
     }
 }

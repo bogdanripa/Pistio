@@ -99,7 +99,7 @@ class AccountRepository(private val context: Context) {
     suspend fun signInReview(email: String, password: String, ro: Boolean): Result<Account> {
         val srv = server ?: return Result.failure(IllegalStateException("No server"))
         return try {
-            val (id, name) = srv.signInReview(email.trim(), password)
+            val (id, name) = reviewWithRetry(srv, email.trim(), password)
             val account = Account(id, email.trim(), name, null, Time.now())
             save(account)
             app.pistio.android.Diag.log("account", "review_signin_ok")
@@ -116,6 +116,27 @@ class AccountRepository(private val context: Context) {
         } catch (e: Exception) {
             app.pistio.android.Diag.log("account", "review_signin_failed", mapOf("error" to (e::class.simpleName ?: "io")), "warn")
             Result.failure(IllegalStateException(if (ro) "Nu s-a putut face conectarea. Verifică internetul." else "Couldn't sign in. Check your connection."))
+        }
+    }
+
+    /**
+     * The reviewer sign-in, tried up to three times when the server is restarting or slow to answer
+     * (5xx, timeout, no connection), a few seconds apart with jitter. Wrong credentials, a rate limit
+     * or "not configured" come back at once: trying again wouldn't change them.
+     */
+    private suspend fun reviewWithRetry(srv: PistioServer, email: String, password: String): Pair<String, String> {
+        val backoff = app.pistio.core.net.Backoff(baseS = 2.0, maxS = 8.0)
+        while (true) {
+            try {
+                return srv.signInReview(email, password)
+            } catch (e: Exception) {
+                val status = PistioServer.status(e)
+                val retry = status != 429 && app.pistio.core.net.Backoff.isTransient(status) && backoff.failures < 2
+                if (!retry) throw e
+                backoff.failed(Time.now())
+                app.pistio.android.Diag.log("account", "review_signin_retry", mapOf("status" to status, "attempt" to backoff.failures))
+                kotlinx.coroutines.delay((backoff.waitS(Time.now()) * 1000).toLong())
+            }
         }
     }
 

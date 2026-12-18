@@ -8,13 +8,13 @@
 // path lands here. Postgres comes in as DATABASE_URL.
 
 import { createShakeMatcher } from './shake.js';
-import http from 'node:http';
 import crypto from 'node:crypto';
 import pg from 'pg';
 import zlib from 'node:zlib';
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
 import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox } from './overpass.js';
 import { createApkResolver } from './apk.js';
+import { serve, exitOnSignals } from './lifecycle.js';
 import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
 import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
@@ -885,9 +885,12 @@ export async function migrate(pool) {
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const port = Number(process.env.PORT || 80);
-  let handle;
+  let handle, pool = null;
   if (process.env.DATABASE_URL) {
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+    pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+    // An idle client whose connection drops (Postgres restarted) emits 'error' on the pool; without a
+    // listener that kills the process. The pool replaces the client on the next query.
+    pool.on('error', (e) => console.error('pg pool:', e.message));
     await migrate(pool);
     const overpass = createOverpass({ pool });
     handle = createApp({ pool, overpass });
@@ -914,7 +917,9 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       ? send(res, 200, { ok: true, db: false })
       : send(res, 503, { error: 'no_database' }));
   }
-  http.createServer(handle).listen(port, process.env.HOST || '::', () => {
-    console.log(`pistio server on :${port} (${process.env.GIT_SHA || 'dev'})`);
-  });
+  // Graceful on SIGTERM: a deploy no longer cuts requests in flight (see lifecycle.js).
+  const app = serve(handle, { port, host: process.env.HOST || '::', pool });
+  exitOnSignals(app.shutdown);
+  await app.listening;
+  console.log(`pistio server on :${port} (${process.env.GIT_SHA || 'dev'})`);
 }
