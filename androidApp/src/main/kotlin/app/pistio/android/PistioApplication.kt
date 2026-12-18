@@ -343,7 +343,11 @@ class AppContainer(app: Application) {
                 }
             }
         }
-        navigator.attachHeadset(HeadsetButton(app) { navigator.promptAndListen() })
+        // Listening needs the app on screen (no microphone foreground service in this release); with the
+        // screen off, a headset press repeats the next instruction instead.
+        navigator.attachHeadset(HeadsetButton(app) {
+            if ((app as? PistioApplication)?.isVisible == true) navigator.promptAndListen() else navigator.handleVoice("repeat")
+        })
         // Voice usage per month: how many requests the on-device parser handled, and how many
         // would have needed the (future, paid) cloud assistant. See docs/voice-costs.md.
         val usagePrefs = app.getSharedPreferences("assistant", android.content.Context.MODE_PRIVATE)

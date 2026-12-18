@@ -257,16 +257,9 @@ class RecordingService : LifecycleService() {
             stopSelf()
             return START_NOT_STICKY
         }
-        // Microphone too, so voice requests work with the screen off (when the permission was given).
-        val mic = Build.VERSION.SDK_INT >= 30 && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        // Location only: voice requests listen while the app is on screen (no microphone service type).
         val location = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
-        try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(),
-                if (mic) location or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else location)
-        } catch (e: SecurityException) {
-            // Microphone use can't start from the background; keep GPS going without it.
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), location)
-        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), location)
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000)
             .setMinUpdateDistanceMeters(3f)
             .setWaitForAccurateLocation(false)

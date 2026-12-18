@@ -12,7 +12,6 @@
     <!-- Ski-day reminders: notice arriving at a ski area while the app is closed (opt-in, More > Reminders) -->
     <!-- Voice requests ("let's go to slope 32"), from the phone or a headset -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!-- Android 11+ package visibility: speech recognition and text-to-speech engines -->
     <queries>
@@ -66,12 +65,12 @@
             </intent-filter>
         </activity>
 
-        <!-- GPS (and voice requests) with the screen off, while recording or following a route.
+        <!-- GPS with the screen off, while recording or following a route.
              Started from the foreground, so no background-location permission is needed. -->
         <service
             android:name=".data.RecordingService"
             android:exported="false"
-            android:foregroundServiceType="location|microphone" />
+            android:foregroundServiceType="location" />
 
         <!-- Ski-day reminder notification buttons (reminders are off on Android for now: PresenceManager.ENABLED) -->
         <receiver android:name=".data.PresenceReceiver" android:exported="false" />
