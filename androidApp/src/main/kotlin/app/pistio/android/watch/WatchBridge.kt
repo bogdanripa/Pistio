@@ -71,6 +71,7 @@ class WatchBridge(
         activity = rec.activity.name,
         runs = rec.liveStats.runs,
         verticalMetres = rec.liveStats.verticalDescent,
+        skiedMetres = (rec.liveStats.downhillDistance / 100).roundToInt() * 100.0,
         topSpeed = rec.liveStats.topSpeed,
         lastAnnouncement = spoken?.announcement?.text,
         announcementId = spoken?.id ?: 0,

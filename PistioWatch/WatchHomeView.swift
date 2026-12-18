@@ -91,8 +91,8 @@ struct WatchHomeView: View {
     private func idle(_ s: WatchSnapshot) -> some View {
         if s.recording {
             Text(activity(s)).font(.headline).foregroundStyle(teal)
-            Text("\(s.runs) runs · \(Int(s.verticalMetres.rounded())) m").font(.body.monospacedDigit())
-            Text("Top \(Int((s.topSpeed * 3.6).rounded())) km/h").font(.caption2).foregroundStyle(.secondary)
+            Text("\(s.runs) runs · \(String(format: "%.1f km", (s.skiedMetres ?? 0) / 1000))").font(.body.monospacedDigit())
+            Text("↓ \(Int(s.verticalMetres.rounded())) m · Top \(Int((s.topSpeed * 3.6).rounded())) km/h").font(.caption2).foregroundStyle(.secondary)
             Button { link.send(s.paused ? .resumeRecording : .pauseRecording) } label: {
                 Label(s.paused ? "Resume" : "Pause", systemImage: s.paused ? "play.fill" : "pause.fill")
             }

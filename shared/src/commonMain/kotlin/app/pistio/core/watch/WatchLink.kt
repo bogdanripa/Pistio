@@ -29,6 +29,8 @@ data class WatchState(
     val activity: String? = null,
     val runs: Int = 0,
     val verticalMetres: Double = 0.0,
+    /** Ski distance (SkiDayStats.downhillDistance), the phone's "Skied". */
+    val skiedMetres: Double = 0.0,
     val topSpeed: Double = 0.0,
     /** Waiting for the group ("where is everyone?"). */
     val groupWaiting: Boolean = false,
