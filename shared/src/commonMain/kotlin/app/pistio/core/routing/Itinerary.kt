@@ -48,6 +48,10 @@ data class ItineraryLeg(
 
     fun rideLine(sp: app.pistio.core.i18n.Speech, zone: kotlinx.datetime.TimeZone): String? {
         if (kind != LegKind.RIDE) return null
+        if (steps.any { it.riding }) {
+            val left = kotlin.math.max(1, kotlin.math.round(duration / 60).toInt())
+            return sp.t("$left min to the top", "$left min până sus")
+        }
         val w = kotlin.math.max(1, kotlin.math.round(wait / 60).toInt())
         val ride = kotlin.math.max(1, kotlin.math.round((duration - wait) / 60).toInt())
         return when {
@@ -185,7 +189,8 @@ object Itinerary {
             val way = ways[step.wayId]
             val type = way?.liftType?.displayName ?: "lift"
             val name = if (way != null) label(way.ref, way.name, drop = type) else step.title
-            return ItineraryLeg(LegKind.RIDE, listOf("Take $type", name).filter { it.isNotBlank() }.joinToString(" "),
+            val verb = if (step.riding) "Ride" else "Take"
+            return ItineraryLeg(LegKind.RIDE, listOf("$verb $type", name, if (step.riding) "to the top" else "").filter { it.isNotBlank() }.joinToString(" "),
                 emptyList(), distance, duration, start, end, null, way?.liftType, steps)
         }
         val pistes = steps.filter { it.type == WayType.PISTE }

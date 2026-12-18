@@ -139,6 +139,8 @@ data class RouteStep(
     val waitSource: String = "",
     /** Lifts: when the skier gets there (epoch s); a "usual" wait is the one for this half hour. */
     val waitAt: Double = 0.0,
+    /** Lifts: the skier is already riding it (the route was asked for on the chair); just ride on to the top. */
+    val riding: Boolean = false,
 ) {
     val instruction: String
         get() = when (type) {
@@ -324,7 +326,11 @@ class Router(val map: ResortMap) {
     }
 
     /** Route to [node], merging consecutive edges of the same slope/lift into one step. */
-    fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions): Route? {
+    fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions): Route? =
+        route(to, tree, profile, conditions, 0.0)
+
+    /** [startAt]: seconds before this route starts (the rest of a lift ride), so waits and closing times are timed right. */
+    private fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions, startAt: Double): Route? {
         if (!tree.isReachable(to)) return null
         val edgeIds = mutableListOf<Int>()
         var n = to
@@ -340,7 +346,7 @@ class Router(val map: ResortMap) {
 
         val steps = mutableListOf<RouteStep>()
         val geometry = mutableListOf<Coordinate>()
-        var elapsed = 0.0
+        var elapsed = startAt
         var distance = 0.0
         edgeIds.forEachIndexed { k, ei ->
             val e = map.edges[ei]
@@ -365,7 +371,7 @@ class Router(val map: ResortMap) {
                     waitSource = w?.source?.key ?: "", waitAt = w?.at ?: 0.0)
             }
         }
-        return Route(steps, elapsed, distance, geometry, to)
+        return Route(steps, elapsed - startAt, distance, geometry, to)
     }
 
     /**
@@ -394,6 +400,66 @@ class Router(val map: ResortMap) {
     fun route(from: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
         route(toNode, tree(from, profile, conditions), profile, conditions)
             ?: relaxedRoute(profile) { p -> route(toNode, tree(from, p, conditions), p, conditions) }
+
+    /** Within this (m) of a lift's line while the live state says LIFT: riding that lift. */
+    val RIDING_LINE = 30.0
+
+    /**
+     * The lift the skier is riding, when the live state says LIFT ([activity]) and [at] is on a lift's line; else null.
+     * A piste under the line doesn't count: on a chair you're on the chair.
+     */
+    fun liftBeingRidden(at: Coordinate, activity: app.pistio.core.activity.ActivityKind?): app.pistio.core.map.MapWay? {
+        if (activity != app.pistio.core.activity.ActivityKind.LIFT) return null
+        return map.ways.values.asSequence()
+            .filter { it.isLift && it.geometry.size >= 2 }
+            .map { it to Geo.distanceToPath(at, it.geometry) }
+            .filter { it.second <= RIDING_LINE }
+            .minByOrNull { it.second }?.first
+    }
+
+    /** Like [route], but on a lift ([riding]) the way starts at its top: ride on, then the rest. */
+    fun route(from: Coordinate, riding: app.pistio.core.map.MapWay?, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
+        if (riding != null) routeFromLift(riding, from, toNode, profile, conditions) else route(from, toNode, profile, conditions)
+
+    /** Like [directions], but on a lift ([riding]) the way starts at its top. */
+    fun directions(from: Coordinate, riding: app.pistio.core.map.MapWay?, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
+        if (riding == null) directions(from, toNode, profile, conditions)
+        else routeFromLift(riding, from, toNode, profile, conditions)
+            ?: conditions.liftsCloseAt?.let { routeFromLift(riding, from, toNode, profile, conditions.copy(liftsCloseAt = null))?.copy(liftsClosed = true) }
+
+    /**
+     * On [lift] at [at]: the rest of the ride to its top (time from where you are along the line and the lift's ride
+     * time), then the way from the top station. Never from a piste or node under the line.
+     */
+    fun routeFromLift(lift: app.pistio.core.map.MapWay, at: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? {
+        val line = lift.geometry
+        val type = lift.liftType ?: return route(at, toNode, profile, conditions)
+        val top = map.nearestNode(line.last()) ?: return null
+        // Where along the line the skier is.
+        var seg = 1
+        var best = Double.POSITIVE_INFINITY
+        for (i in 1 until line.size) {
+            val d = Geo.distanceToSegment(at, line[i - 1], line[i])
+            if (d < best) { best = d; seg = i }
+        }
+        val total = Geo.pathLength(line)
+        val toTop = at.distanceTo(line[seg]) + Geo.pathLength(line.subList(seg, line.size))
+        val left = if (total > 0) (toTop / total).coerceIn(0.0, 1.0) else 0.0
+        val whole = rideTime(lift, type, MapEdge(top, top, lift.id, total, false), profile, conditions)
+        val ride = whole * left + LiftWaits.UNLOAD
+        val rideGeometry = listOf(at) + line.subList(seg, line.size).dropLast(1) + map.nodes[top]
+        val rideStep = RouteStep(lift.id, lift.displayName, WayType.LIFT, toTop, ride, map.nodes[top],
+            startIndex = 0, endIndex = rideGeometry.lastIndex, startNode = -1, endNode = top, riding = true)
+        fun plan(p: SkierProfile) = if (top == toNode) Route(emptyList(), 0.0, 0.0, emptyList(), toNode)
+            else route(toNode, dijkstra(listOf(Triple(top, ride, null)), p, conditions), p, conditions, ride)
+        val rest = plan(profile)
+            ?: relaxedRoute(profile) { p -> plan(p) }
+            ?: return null
+        val shift = rideGeometry.lastIndex
+        val steps = listOf(rideStep) + rest.steps.map { it.copy(startIndex = it.startIndex + shift, endIndex = it.endIndex + shift) }
+        return rest.copy(steps = steps, duration = ride + rest.duration, distance = toTop + rest.distance,
+            geometry = rideGeometry + rest.geometry.drop(1))
+    }
 
     /**
      * "Avoid black slopes" is firm, unless there is no other way at all: then the route is given anyway, naming

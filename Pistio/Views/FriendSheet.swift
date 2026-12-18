@@ -98,7 +98,7 @@ struct FriendSheet: View {
     private func routeTo(_ f: Friend) -> Route? {
         guard let map = model.map, let router = model.router, let me = model.recorder.lastPoint?.coordinate,
               map.boundingBox?.contains(c: me) == true, let node = map.nearestNode(to: f.position) else { return nil }
-        return router.directions(from: me, toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions)
+        return router.directions(from: me, riding: model.navigator.ridingLift(at: me), toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions)
     }
 
     private func headline(_ sp: Speech, _ live: Friend?, _ saved: Shared.Friend?, _ now: Date) -> String {

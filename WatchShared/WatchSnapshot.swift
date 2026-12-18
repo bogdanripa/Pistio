@@ -15,6 +15,10 @@ struct WatchSnapshot: Codable, Equatable {
     var distanceToNext: Double?
     var remainingSeconds: Double?
     var offRoute = false
+    /// Just replanned after a wrong turn: "Rerouting…" for a few seconds. Optional: older phones don't send it.
+    var rerouting: Bool?
+    /// What's left of the itinerary, current line first; passed lines are gone. Optional for older phones.
+    var upcoming: [String]?
     var recording = false
     /// The recording is paused (by hand or after standing still).
     var paused = false

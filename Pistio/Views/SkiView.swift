@@ -54,7 +54,7 @@ struct SkiView: View {
         }
         // A tapped itinerary line: show that part above the sheet; tapped again, the whole way.
         .onChange(of: model.navigator.focusedLeg) { _, leg in
-            guard let route = model.navigator.route else { return }
+            guard let route = model.navigator.shownRoute else { return }
             var points = route.geometry
             if let leg, let map = model.map {
                 let legs = Itinerary.shared.legs(route: route, ways: map.ways)
@@ -267,7 +267,7 @@ struct SkiView: View {
                     }
                 }
             }
-            if let route = model.navigator.route {
+            if let route = model.navigator.shownRoute {
                 RouteOverlay(route: route, ways: model.map?.ways ?? [:], focus: model.navigator.focusedLeg)
             }
             if let g = model.regroup.summary {
@@ -338,7 +338,7 @@ struct SkiView: View {
                     }
                     Section(model.speech.t(en: "Steps", ro: "Pași")) {
                         @Bindable var nav = model.navigator
-                        RouteStepsView(route: route, focus: $nav.focusedLeg)
+                        RouteStepsView(route: model.navigator.shownRoute ?? route, focus: $nav.focusedLeg)
                     }
                 }
             }
