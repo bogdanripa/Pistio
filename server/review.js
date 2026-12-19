@@ -12,8 +12,15 @@ export const REVIEW_AREA = 'madonna-di-campiglio';
 /** Demo friends, placed a few hundred metres apart around Madonna di Campiglio's slopes. */
 export const REVIEW_FRIENDS = [
   { id: 'review:friend-1', name: 'Elena', lat: 46.2305, lon: 10.8235, alt: 1720, activity: 'SKIING', battery: 78 },
-  { id: 'review:friend-2', name: 'Marco', lat: 46.2268, lon: 10.8312, alt: 1890, activity: 'LIFT', battery: 54 },
+  { id: 'review:friend-2', name: 'Marco', lat: 46.2268, lon: 10.8312, alt: 1890, activity: 'LIFT', battery: 54,
+    // Navigating to Elena, so a tap on Marco shows "Heading to Elena · ETA ~7 min".
+    heading: { name: 'Elena', lat: 46.2305, lon: 10.8235, kind: 'friend', etaInS: 420 } },
 ];
+
+/** A demo friend's heading as stored: the ETA counts from the moment of seeding. */
+const seededHeading = (f, t) => (f.heading
+  ? JSON.stringify({ name: f.heading.name, lat: f.heading.lat, lon: f.heading.lon, kind: f.heading.kind, etaAt: Math.round(t + f.heading.etaInS) })
+  : null);
 
 /** Where the reviewer is placed when their phone hasn't shared a recent position. */
 export const REVIEW_HOME = { lat: 46.2290, lon: 10.8270 };
@@ -51,12 +58,12 @@ export async function seedReviewFriends(q, t) {
       `INSERT INTO friendships (user_id, friend_id, since) VALUES ($1, $2, $3), ($2, $1, $3)
        ON CONFLICT (user_id, friend_id) DO NOTHING`, [REVIEW_USER.id, f.id, t]);
     await q(
-      `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area)
-       VALUES ($1, $2, $3, $4, $5, NULL, $6, false, $7, $8)
+      `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area, heading)
+       VALUES ($1, $2, $3, $4, $5, NULL, $6, false, $7, $8, $9::jsonb)
        ON CONFLICT (user_id) DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, alt = EXCLUDED.alt,
          activity = EXCLUDED.activity, way = NULL, battery = EXCLUDED.battery, paused = false,
-         updated_at = EXCLUDED.updated_at, area = EXCLUDED.area`,
-      [f.id, f.lat, f.lon, f.alt, f.activity, f.battery, t, REVIEW_AREA]);
+         updated_at = EXCLUDED.updated_at, area = EXCLUDED.area, heading = EXCLUDED.heading`,
+      [f.id, f.lat, f.lon, f.alt, f.activity, f.battery, t, REVIEW_AREA, seededHeading(f, t)]);
   }
   // Friends are only handed out to someone at the same area with a recent position. Until the
   // reviewer's phone shares its own (it then wins), place the reviewer at Campiglio too.

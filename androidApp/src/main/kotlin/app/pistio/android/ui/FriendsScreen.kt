@@ -198,10 +198,10 @@ fun FriendsScreen(vm: AppViewModel) {
                             l == null -> sp.t("Friends since ${Format.day(f.since)}", "Prieteni din ${Format.day(f.since)}")
                             l.sharingPaused -> sp.t("Location paused", "Locație pe pauză")
                             l.isStale(now) -> sp.t("Last seen ${sp.minutes(now - l.updatedAt)} ago", "Ultima dată acum ${sp.minutes(now - l.updatedAt)}")
-                            else -> listOfNotNull(l.currentWay, sp.t("updated ${sp.minutes(now - l.updatedAt)} ago", "actualizat acum ${sp.minutes(now - l.updatedAt)}"),
-                                l.battery?.let { "🔋$it%" }).joinToString(" · ")
+                            else -> listOfNotNull(l.currentWay, sp.t("updated ${sp.minutes(now - l.updatedAt)} ago", "actualizat acum ${sp.minutes(now - l.updatedAt)}")).joinToString(" · ")
                         }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (l != null && !l.sharingPaused) l.battery?.let { BatteryGlyph(it, l.charging, l.updatedAt, sp, height = 11.dp) }
                 }
                 HorizontalDivider()
             }

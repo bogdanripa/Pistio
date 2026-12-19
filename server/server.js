@@ -17,7 +17,7 @@ import { createApkResolver } from './apk.js';
 import { serve, exitOnSignals } from './lifecycle.js';
 import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
-import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
+import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, cleanHeading, fixTime, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
 import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
 import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
 import { PUSH_SCHEMA, createPush } from './push.js';
@@ -121,6 +121,8 @@ CREATE TABLE IF NOT EXISTS locations (
   updated_at double precision NOT NULL
 );
 ALTER TABLE locations ADD COLUMN IF NOT EXISTS area text;
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS heading jsonb;
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS charging boolean;
 `;
 
 // --- Helpers --------------------------------------------------------------------------------------
@@ -710,33 +712,42 @@ export function createApp({
       return { ok: true, stored, received: events.length };
     },
 
-    /** My latest position, or `paused: true` when I've turned sharing off. */
+    /**
+     * My latest position, or `paused: true` when I've turned sharing off. `at` is when the fix was taken (a phone
+     * that was offline sends its latest one late); an older fix than the one stored is ignored. `heading`
+     * ({ name, lat, lon, kind?, ref?, etaAt? }) is where I'm navigating to; null or missing clears it.
+     */
     'PUT /api/location': async (req, me) => {
       const b = await readJson(req);
       const paused = b.paused === true;
       const lat = num(b.lat), lon = num(b.lon);
+      const t = now();
       if (paused) {
         await q(
           `INSERT INTO locations (user_id, lat, lon, paused, updated_at) VALUES ($1, 0, 0, true, $2)
-           ON CONFLICT (user_id) DO UPDATE SET paused = true, updated_at = EXCLUDED.updated_at`, [me, now()]);
+           ON CONFLICT (user_id) DO UPDATE SET paused = true, heading = NULL, updated_at = EXCLUDED.updated_at`, [me, t]);
         return { ok: true };
       }
       if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new HttpError(400, 'bad_location');
       const battery = num(b.battery);
-      const t = now();
+      const at = fixTime(b.at, t, LOCATION_MAX_AGE_S);
+      const heading = cleanHeading(b.heading, t);
       // When my ski day started (sent while recording): a new one tells friends at the same area.
       const prev = (await q('SELECT day_start FROM locations WHERE user_id = $1', [me])).rows[0]?.day_start ?? null;
       const dayStart = num(b.dayStart);
-      await q(
-        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area, day_start)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10)
+      const r = await q(
+        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area, heading, charging, day_start)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10::jsonb, $11, $12)
          ON CONFLICT (user_id) DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, alt = EXCLUDED.alt,
            activity = EXCLUDED.activity, way = EXCLUDED.way, battery = EXCLUDED.battery, paused = false,
-           updated_at = EXCLUDED.updated_at, area = EXCLUDED.area, day_start = COALESCE(EXCLUDED.day_start, locations.day_start)`,
+           updated_at = EXCLUDED.updated_at, area = EXCLUDED.area, heading = EXCLUDED.heading, charging = EXCLUDED.charging,
+           day_start = COALESCE(EXCLUDED.day_start, locations.day_start)
+         WHERE locations.updated_at <= EXCLUDED.updated_at`,
         [me, lat, lon, num(b.alt), str(b.activity, 20), str(b.way, 120),
-          battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), t, str(b.area, 80), dayStart]);
+          battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), at, str(b.area, 80),
+          heading ? JSON.stringify(heading) : null, typeof b.charging === 'boolean' ? b.charging : null, dayStart]);
       await dayStarts.located(me, b, prev, t);
-      return { ok: true };
+      return { ok: true, stored: r.rowCount > 0 };
     },
 
     /**
@@ -757,7 +768,7 @@ export function createApp({
         : here ?? (stored && stored.updated_at >= t - LOCATION_MAX_AGE_S ? stored : null);
       if (!mine || (mine.lat === 0 && mine.lon === 0)) return { friends: [] };
       const r = await q(
-        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area
+        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading, l.charging
            FROM friendships f JOIN locations l ON l.user_id = f.friend_id JOIN users u ON u.id = f.friend_id
           WHERE f.user_id = $1 AND l.updated_at > $2`, [me, t - LOCATION_MAX_AGE_S]);
       return {
@@ -767,6 +778,7 @@ export function createApp({
             id: l.id, name: l.name, lat: l.lat, lon: l.lon, alt: l.alt ?? undefined, activity: l.activity || undefined,
             way: l.way || undefined, battery: l.battery ?? undefined, paused: false,
             skiing: l.updated_at >= t - SKIING_WINDOW_S, updatedAt: l.updated_at,
+            heading: l.heading || undefined, charging: l.charging ?? undefined,
           })),
       };
     },

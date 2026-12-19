@@ -315,6 +315,9 @@ private struct FriendRow: View {
                 Text(status(sp, now)).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
+            if let l = live, let b = l.battery, !l.sharingPaused {
+                BatteryGlyph(percent: b, charging: l.charging, updatedAt: l.updatedAt, size: 11)
+            }
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
     }
@@ -325,7 +328,7 @@ private struct FriendRow: View {
         let ago = sp.minutes(seconds: KotlinDouble(value: now.timeIntervalSince(l.updatedAt)))
         if l.sharingPaused { return sp.t(en: "Location paused", ro: "Locație pe pauză") }
         if l.isStale(now: now) { return sp.t(en: "Last seen \(ago) ago", ro: "Ultima dată acum \(ago)") }
-        return [l.currentWay, sp.t(en: "updated \(ago) ago", ro: "actualizat acum \(ago)"), l.battery.map { "🔋\($0)%" }]
+        return [l.currentWay, sp.t(en: "updated \(ago) ago", ro: "actualizat acum \(ago)")]
             .compactMap { $0 }.joined(separator: " · ")
     }
 }

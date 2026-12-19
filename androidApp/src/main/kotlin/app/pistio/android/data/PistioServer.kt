@@ -142,6 +142,9 @@ class PistioServer(context: Context) {
         val battery: Int?, val paused: Boolean, val updatedAt: Double,
         /** Recording a day right now (null from an older server). */
         val skiing: Boolean? = null,
+        val charging: Boolean? = null,
+        /** Where they're navigating to, with their ETA (servers from before this field send none). */
+        val heading: app.pistio.core.social.HeadingTo? = null,
     )
 
     /**
@@ -162,8 +165,10 @@ class PistioServer(context: Context) {
                 activity = o.optString("activity").takeIf { it.isNotEmpty() }?.let { runCatching { ActivityKind.valueOf(it) }.getOrNull() },
                 way = o.optString("way").takeIf { it.isNotEmpty() },
                 battery = if (o.has("battery")) o.getInt("battery") else null,
+                charging = if (o.has("charging")) o.getBoolean("charging") else null,
                 paused = o.optBoolean("paused"), updatedAt = o.getDouble("updatedAt"),
                 skiing = if (o.has("skiing")) o.getBoolean("skiing") else null,
+                heading = app.pistio.core.social.HeadingTo.decode(o.optJSONObject("heading")?.toString()),
             )
         }
     }
@@ -239,6 +244,14 @@ class PistioServer(context: Context) {
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
+    /** A JSON body to [path]: the HTTP status, 0 when there was no answer (offline, timeout), 401 without a session. */
+    suspend fun post(path: String, body: String, method: String = "POST"): Int {
+        val t = token ?: return 401
+        val status = raw(method, path, body, t)?.first ?: 0
+        if (status == 401) sessionLost()
+        return status
+    }
+
     /** Diagnostic logs: sent with the session when there is one, without before sign-in. True once stored. */
     suspend fun postLogs(body: String): Boolean = raw("POST", "/api/logs", body, token)?.first in 200..299
 
@@ -256,6 +269,7 @@ class PistioServer(context: Context) {
     }
 
     private suspend fun raw(method: String, path: String, body: String?, auth: String?): Pair<Int, String>? = withContext(Dispatchers.IO) {
+        if (Connectivity.forcedOffline) return@withContext null
         runCatching {
             val c = URL(BASE + path).openConnection() as HttpURLConnection
             try {
@@ -278,6 +292,7 @@ class PistioServer(context: Context) {
         withContext(Dispatchers.IO) {
             val t = token
             if (auth && t == null) throw Error(401, "no_session")
+            if (Connectivity.forcedOffline) throw java.io.IOException("offline (debug.pistio.offline)")
             val c = URL(BASE + path).openConnection() as HttpURLConnection
             try {
                 c.requestMethod = method

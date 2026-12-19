@@ -34,6 +34,9 @@ struct SkiDayAttributes: ActivityAttributes {
         var activityLabel: String
         /// The slope or lift I'm on ("Red 53", "Fortini").
         var place: String?
+        /// On a lift that's on the map: its kind ("gondola", "chair", "cable_car", "drag", "generic"; LiftKind.key in
+        /// Shared), for its icon (asset `lift_<kind>`). Nil off a lift; an unknown kind shows the generic lift.
+        var liftKind: String? = nil
         /// While guiding: the next instruction ("Keep left, then take the Fortini chair").
         var guidance: String?
     }

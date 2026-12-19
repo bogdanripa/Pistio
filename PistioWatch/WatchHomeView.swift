@@ -97,7 +97,12 @@ struct WatchHomeView: View {
     @ViewBuilder
     private func idle(_ s: WatchSnapshot) -> some View {
         if s.recording {
-            Text(activity(s)).font(.headline).foregroundStyle(teal)
+            HStack(spacing: 4) {
+                // On a lift: that lift's icon (a gondola, a chair…), the same outline as on the phone's map.
+                if let lift = s.lift { LiftAsset(kind: lift).frame(width: 18, height: 18) }
+                Text(activity(s))
+            }
+            .font(.headline).foregroundStyle(teal)
             Text("\(s.runs) runs · \(String(format: "%.1f km", (s.skiedMetres ?? 0) / 1000))").font(.body.monospacedDigit())
             Text("↓ \(Int(s.verticalMetres.rounded())) m · Top \(Int((s.topSpeed * 3.6).rounded())) km/h").font(.caption2).foregroundStyle(.secondary)
             Button { link.send(s.paused ? .resumeRecording : .pauseRecording) } label: {
@@ -130,5 +135,15 @@ struct WatchHomeView: View {
         case "KEEP_RIGHT": "arrow.up.right"
         default: "arrow.up"
         }
+    }
+}
+
+/// A lift's icon from the shared template assets (LiftIconAssets: `lift_gondola`, `lift_chair`, `lift_cable_car`,
+/// `lift_drag`, `lift_generic`), tinted by the foreground style. An unknown kind shows the generic lift.
+struct LiftAsset: View {
+    let kind: String
+    var body: some View {
+        let known = ["gondola", "chair", "cable_car", "drag", "generic"]
+        Image("lift_" + (known.contains(kind) ? kind : "generic")).renderingMode(.template).resizable().scaledToFit()
     }
 }

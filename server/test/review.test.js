@@ -32,7 +32,7 @@ test('seeding only touches review: ids and places friends at Campiglio, fresh', 
   await seedReviewFriends(async (text, params) => { calls.push({ text, params }); return { rows: [], rowCount: 1 }; }, 1000);
   assert.ok(calls.length > 0);
   for (const c of calls) {
-    const ids = c.params.filter((p) => typeof p === 'string' && p.includes(':'));
+    const ids = c.params.filter((p) => typeof p === 'string' && p.includes(':') && !p.startsWith('{'));
     assert.ok(ids.length > 0, c.text);
     for (const id of ids) assert.ok(id.startsWith('review:'), id);
   }
@@ -46,6 +46,10 @@ test('seeding only touches review: ids and places friends at Campiglio, fresh', 
     assert.ok(l.params.includes(REVIEW_AREA));
     assert.ok(Math.abs(l.params[1] - 46.23) < 0.02 && Math.abs(l.params[2] - 10.83) < 0.02);
   }
+  // Marco is navigating to Elena, so the reviewer sees "Heading to Elena · ETA ~7 min".
+  const marco = JSON.parse(locs[1].params.at(-1));
+  assert.deepEqual(marco, { name: 'Elena', lat: 46.2305, lon: 10.8235, kind: 'friend', etaAt: 1420 });
+  assert.equal(locs[0].params.at(-1), null);
   const friendships = calls.filter((c) => /INSERT INTO friendships/.test(c.text));
   assert.equal(friendships.length, 2);
   for (const f of friendships) assert.match(f.text, /\(\$1, \$2, \$3\), \(\$2, \$1, \$3\)/);

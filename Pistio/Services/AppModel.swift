@@ -13,6 +13,8 @@ final class AppModel {
     enum Tab: Hashable { case ski, friends, logbook, more }
 
     var selectedTab: Tab = .ski
+    /// "Show on map" from a friend's sheet: the Ski map frames this friend, then clears it.
+    var showFriendOnMap: String?
     /// The slope or lift whose details are open on the Ski tab.
     var selectedWay: MapWay?
 
@@ -55,12 +57,19 @@ final class AppModel {
     }
 
     /// Live lift waits from everyone at this ski area: area id, lift id → seconds, when fetched.
-    @ObservationIgnored private var liveWaits: (area: String, body: String, at: Date)?
+    /// Kept on the phone too, so routing keeps the usual waits and ride times with no signal on the mountain.
+    @ObservationIgnored private var liveWaits: (area: String, body: String, at: Date)? = AppModel.cachedLiveWaits() {
+        didSet { if let w = liveWaits { AppModel.cacheLiveWaits(w) } }
+    }
+    /// When this area's lift waits last came from the server, for "Updated 14 min ago" while offline.
+    var liveWaitsAt: Date? { liveWaits.flatMap { $0.area == resorts.current?.id ? $0.at : nil } }
     let resorts = ResortStore()
     let contributions = ContributionStore()
     /// The friends server: invites, friendships and live locations.
     let server = PistioServer()
     let friends: ServerFriendsService
+    /// Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live.
+    let uploads: UploadStore
     /// Guests (no Google account) get demo friends to try regrouping; signed-in users never do.
     var isGuest: Bool { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
     let importer: ImportCoordinator
@@ -111,6 +120,7 @@ final class AppModel {
     private init() {
         importer = ImportCoordinator(logbook: logbook)
         friends = ServerFriendsService(server: server)
+        uploads = UploadStore(server: server)
         social = SocialStore(server: server)
         account.server = server
         let account = self.account
@@ -148,6 +158,9 @@ final class AppModel {
         }
         recorder.onFinishDay = { [weak self] day in
             self?.presence.clearNotifications()
+            // The day is over: whatever waited for a connection goes now (or as soon as there is one).
+            self?.uploads.finishDay()
+            Task { await Diag.flush() }
             let map = self?.map
             // Measure the day's lift queues on the resort map off the main thread, then file it.
             Task.detached(priority: .utility) {
@@ -202,6 +215,7 @@ final class AppModel {
             return r.points.first?.time
         }
         friends.afterPoll = { [weak self] in await self?.rideShares.poll() }
+        friends.heading = { [weak self] in self?.headingTo }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
             return self.map?.nearestWay(to: p.coordinate, maxDistance: 40)?.displayName
@@ -502,9 +516,11 @@ final class AppModel {
                     Diag.log("queues", "measured", ["lift": q.liftId, "wait": q.wait])
                 }
                 // Everyone's live waits come from these: sent right away when "Help improve tracks" is on.
+                // Queued on the phone first: with no signal they go up when it's back (or at Finish day).
                 if !fresh.isEmpty, self.settings.contributeTraces {
                     let body = Telemetry.shared.queuesBody(area: map.id, queues: fresh)
-                    Task { let ok = await self.server.postQueues(body); Diag.log("queues", "uploaded", ["n": fresh.count, "ok": ok], level: ok ? "info" : "warn") }
+                    self.uploads.add(kind: UploadQueue.companion.KIND_QUEUES, body: body, urgent: true)
+                    Diag.log("queues", "queued", ["n": fresh.count, "online": Connectivity.shared.online])
                 }
             }
         }
@@ -568,7 +584,12 @@ final class AppModel {
         Task { @MainActor in
             let backoff = Backoff(baseS: 120, maxS: 900)
             while true {
-                if let id = map?.id, server.hasSession, backoff.ready(now: Date().epoch),
+                // Battery: every 2 min while looking or navigating, every 10 min in the pocket, never offline.
+                let busy = friends.foreground || navigator.isNavigating
+                if !busy, let last = liveWaits?.at, Date().timeIntervalSince(last) < 600 {
+                    try? await Task.sleep(nanoseconds: 120_000_000_000); continue
+                }
+                if let id = map?.id, server.hasSession, Connectivity.shared.online, backoff.ready(now: Date().epoch),
                    let reply = await server.liveQueues(area: id) {
                     let (status, body) = reply
                     if (200..<300).contains(status) {
@@ -586,6 +607,25 @@ final class AppModel {
                 try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
             }
         }
+    }
+
+    /// Where I'm navigating to, for friends who tap my icon: the destination and when I should be there.
+    var headingTo: HeadingTo? {
+        guard let nav = _navigator, nav.isNavigating, !nav.awaitingStart, let r = nav.route, let title = nav.title,
+              let map, Int(r.destinationNode) < map.nodes.count else { return nil }
+        let at = map.nodes[Int(r.destinationNode)]
+        let eta = nav.remainingSeconds > 0 ? KotlinDouble(value: Date().epoch + nav.remainingSeconds) : nil
+        return HeadingTo(name: title, lat: at.latitude, lon: at.longitude, kind: nil, ref: nil, etaAt: eta)
+    }
+
+    private static let liveWaitsKey = "liveWaits.cache"
+    private static func cacheLiveWaits(_ w: (area: String, body: String, at: Date)) {
+        UserDefaults.standard.set(["area": w.area, "body": w.body, "at": w.at.timeIntervalSince1970], forKey: liveWaitsKey)
+    }
+    private static func cachedLiveWaits() -> (area: String, body: String, at: Date)? {
+        guard let d = UserDefaults.standard.dictionary(forKey: liveWaitsKey), let area = d["area"] as? String,
+              let body = d["body"] as? String, let at = d["at"] as? Double else { return nil }
+        return (area, body, Date(timeIntervalSince1970: at))
     }
 
     /// Friends I'm on a trip with; empty when there's no trip (then everyone counts).

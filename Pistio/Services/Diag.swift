@@ -13,6 +13,9 @@ enum Diag {
     private static var deviceId = "unknown"
     /// The ski area the app is at, for every event.
     static var area: () -> String? = { nil }
+    /// The app is on screen. In the pocket, logs go up every 15 minutes instead of every minute (battery).
+    static var foreground = true
+    private static var lastFlush = Date.distantPast
 
     private static var file: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("diag-buffer.json")
@@ -48,7 +51,7 @@ enum Diag {
         Task.detached(priority: .background) {
             while true {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
-                await flush()
+                if foreground || Date().timeIntervalSince(lastFlush) > 15 * 60 { await flush() }
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
@@ -101,6 +104,7 @@ enum Diag {
     /// saved right after each one, so neither a retry nor a relaunch sends it again (the server drops repeats by id too).
     static func flush() async {
         guard let server else { return }
+        lastFlush = Date()
         while true {
             // Empty when nothing waits or another flush has a batch out: never two sends at once.
             let batch = queue.sync { buffer.claim(n: 100) }

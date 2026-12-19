@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanDestination, sameArea, sameWorld, visibleShare, isLive, shareJson, SHARE_TTL_S } from '../rideshare.js';
+import { cleanDestination, cleanHeading, fixTime, sameArea, sameWorld, visibleShare, isLive, shareJson, SHARE_TTL_S } from '../rideshare.js';
 
 const t = 1_800_000_000;
 const here = { lat: 46.2305, lon: 10.8235, area: 'madonna-di-campiglio', paused: false, updated_at: t - 30 };
@@ -65,4 +65,21 @@ test('a share is live until ended or 30 minutes pass; json shape', () => {
   assert.equal(mine.ended, true);
   assert.equal(mine.followerCount, 1);
   assert.equal(mine.followers[0].name, 'Ana');
+});
+
+test('heading: a destination plus an ETA within the next 12 h', () => {
+  assert.deepEqual(cleanHeading({ lat: 46.23, lon: 10.82, name: 'Rifugio Graffer', kind: 'poi', etaAt: t + 360.4 }, t),
+    { lat: 46.23, lon: 10.82, name: 'Rifugio Graffer', kind: 'poi', etaAt: t + 360 });
+  assert.deepEqual(cleanHeading({ lat: 46.23, lon: 10.82, name: 'Graffer', etaAt: t + 2 * 86400 }, t), { lat: 46.23, lon: 10.82, name: 'Graffer' });
+  assert.deepEqual(cleanHeading({ lat: 46.23, lon: 10.82, name: 'Graffer', etaAt: 'soon' }, t), { lat: 46.23, lon: 10.82, name: 'Graffer' });
+  assert.equal(cleanHeading(null, t), null);
+  assert.equal(cleanHeading({ name: 'Graffer' }, t), null);
+});
+
+test('fix time: when the phone took it, never in the future, never older than the limit', () => {
+  assert.equal(fixTime(t - 600, t, 12 * 3600), t - 600);
+  assert.equal(fixTime(t + 600, t, 12 * 3600), t);
+  assert.equal(fixTime(t - 86400, t, 12 * 3600), t - 12 * 3600);
+  assert.equal(fixTime(undefined, t, 12 * 3600), t);
+  assert.equal(fixTime('1', t, 12 * 3600), t);
 });

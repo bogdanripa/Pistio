@@ -1,6 +1,7 @@
 package app.pistio.android
 
 import app.pistio.core.activity.ActivityKind
+import app.pistio.core.activity.LiveStatus
 import android.app.Application
 import app.pistio.android.data.AccountRepository
 import app.pistio.android.data.ContributionRepository
@@ -67,6 +68,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import org.osmdroid.config.Configuration
+import app.pistio.android.data.Connectivity
+import app.pistio.android.data.TilePrefetch
+import app.pistio.android.data.UploadStore
+import app.pistio.core.net.UploadQueue
+import app.pistio.core.routing.RouteProgress
+import app.pistio.core.social.HeadingTo
 
 /** Holds the app-wide singletons (a tiny manual DI container). */
 class PistioApplication : Application() {
@@ -81,8 +88,15 @@ class PistioApplication : Application() {
         super.onCreate()
         // OSM tile servers require an identifying user agent.
         Configuration.getInstance().userAgentValue = "Pistio-Android/${BuildConfigShim.VERSION}"
-        Configuration.getInstance().osmdroidBasePath = cacheDir.resolve("osmdroid")
-        Configuration.getInstance().osmdroidTileCache = cacheDir.resolve("osmdroid/tiles")
+        // Map tiles live with the app's files, not in the cache Android may clear when storage runs low: a ski
+        // area's relief saved for offline must still be there on the mountain.
+        Configuration.getInstance().osmdroidBasePath = filesDir.resolve("osmdroid")
+        Configuration.getInstance().osmdroidTileCache = filesDir.resolve("osmdroid/tiles")
+        Configuration.getInstance().tileFileSystemCacheMaxBytes = 300L * 1024 * 1024
+        Configuration.getInstance().tileFileSystemCacheTrimBytes = 250L * 1024 * 1024
+        // The old cache location (before tiles moved to files/): cleared once, off the main thread.
+        cacheDir.resolve("osmdroid").takeIf { it.exists() }?.let { old -> Thread { runCatching { old.deleteRecursively() } }.start() }
+        app.pistio.android.data.Connectivity.start(this)
         container = AppContainer(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(a: android.app.Activity) { visibleActivities++ }
@@ -129,6 +143,7 @@ class AppContainer(app: Application) {
         currentWay = { navigator.currentWay()?.displayName },
         battery = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)
             ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
+        charging = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)?.isCharging },
         currentArea = { mapState.value?.first?.id },
         currentAreaName = { mapState.value?.first?.name },
         dayStart = { tracker.state.value.takeIf { it.isRecording && !it.demo }?.startedAt },
@@ -138,7 +153,12 @@ class AppContainer(app: Application) {
             if (tracker.state.value.isRecording) null
             else runCatching { autoResort.hereInArea(presence.memory.last?.let { it.coordinate to it.time }) }.getOrNull()
         },
+        heading = { headingTo() },
     )
+    /** Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live. */
+    val uploads = UploadStore(app, server, scope)
+    /** The ski area's relief map, saved for offline on Wi-Fi (once per area). */
+    val tiles = TilePrefetch(app)
     val presence = PresenceManager(app)
     val autoResort = AutoResort(resorts, scope, app.filesDir)
     val problems = ProblemRepository(app.filesDir, scope)
@@ -168,6 +188,18 @@ class AppContainer(app: Application) {
 
     /** Live lift waits from everyone at this ski area (area id, lift id → seconds, fetched at). */
     val liveWaits = MutableStateFlow<Triple<String, String, Double>?>(null)
+    /** Kept on the phone too, so routing keeps the usual waits and ride times with no signal on the mountain. */
+    private val waitsPrefs = app.getSharedPreferences("liveWaits", android.content.Context.MODE_PRIVATE)
+
+    /** Where I'm navigating to, for friends who tap my icon: the destination and when I should be there. */
+    fun headingTo(): HeadingTo? {
+        val a = navigator.active.value ?: return null
+        val map = mapState.value?.first ?: return null
+        if (a.awaitingStart || a.previewArea != null || a.state == RouteProgress.State.ARRIVED) return null
+        val at = map.nodes.getOrNull(a.route.destinationNode) ?: return null
+        return HeadingTo(a.title, at.latitude, at.longitude,
+            etaAt = a.remainingSeconds.takeIf { it > 0 }?.let { Time.now() + it })
+    }
 
     private val pacePrefs = app.getSharedPreferences("pace", android.content.Context.MODE_PRIVATE)
     private val _pace = MutableStateFlow(PaceBook.decode(pacePrefs.getString("book", null)))
@@ -276,7 +308,8 @@ class AppContainer(app: Application) {
         mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary, ::speech,
         following = rideShares.view.map { v -> v.following?.let { f ->
             if (f.ended) RideShares.endedLine(f, speech()) else RideShares.followingLine(f, speech())
-        } }.stateIn(scope, SharingStarted.Eagerly, null))
+        } }.stateIn(scope, SharingStarted.Eagerly, null),
+        liftKind = { r -> LiveStatus.liftKind(r.state, r.pause, mapState.value?.first, r.lastPoint?.coordinate) })
 
     /** Saves a nickname for [way] (or the lift/slope I'm on) and says what was understood. */
     fun teach(phrase: String, way: MapWay?, scope: AliasScope, groupId: String?): String {
@@ -360,6 +393,9 @@ class AppContainer(app: Application) {
         }
         tracker.onDayFinished = { day ->
             presence.cancelNotification()
+            // The day is over: whatever waited for a connection goes now (or as soon as there is one).
+            uploads.finishDay()
+            Diag.flushSoon()
             val map = mapState.value?.first
             scope.launch {
                 val full = withContext(Dispatchers.Default) { PistioCore.withLiftQueues(day, map) }
@@ -381,6 +417,13 @@ class AppContainer(app: Application) {
         Diag.area = { mapState.value?.first?.id }
         tracker.currentMap = { mapState.value?.first }
         tracker.resumeRestored()
+        // A ski area opened: save its relief map for offline once, on Wi-Fi (now, or when Wi-Fi comes back).
+        scope.launch {
+            combine(mapState.map { it?.first }.distinctUntilChanged { a, b -> a?.id == b?.id }, Connectivity.online) { m, _ -> m }.collect { m ->
+                val box = m?.boundingBox ?: return@collect
+                tiles.maybeSave(m.id, box)
+            }
+        }
         // Ski area loaded (or changed).
         scope.launch {
             mapState.map { it?.first }.distinctUntilChanged { a, b -> a?.id == b?.id }.collect { m ->
@@ -403,14 +446,21 @@ class AppContainer(app: Application) {
         // (4xx) is a warning, also once per streak.
         scope.launch {
             val backoff = Backoff(baseS = 120.0, maxS = 900.0)
+            waitsPrefs.getString("area", null)?.let { a ->
+                liveWaits.value = Triple(a, waitsPrefs.getString("body", "").orEmpty(), waitsPrefs.getLong("atS", 0).toDouble())
+            }
             while (true) {
                 val id = mapState.value?.first?.id
-                if (id != null && server.hasSession && backoff.ready(Time.now())) {
+                // Battery: every 2 min while looking or navigating, every 10 min in the pocket, never offline.
+                val busy = friends.foreground || navigator.active.value != null
+                val recent = liveWaits.value?.let { Time.now() - it.third < 600 } ?: false
+                if (id != null && server.hasSession && Connectivity.isOnline && (busy || !recent) && backoff.ready(Time.now())) {
                     val (status, body) = server.liveQueues(id) ?: (401 to "")
                     if (status in 200..299) {
                         backoff.succeeded()
                         val waits = Telemetry.parseLiveWaits(body)
                         liveWaits.value = Triple(id, body, Time.now())
+                        waitsPrefs.edit().putString("area", id).putString("body", body).putLong("atS", Time.now().toLong()).apply()
                         Diag.log("queues", "live_fetched", mapOf("lifts" to waits.size, "waits" to waits.entries.joinToString { "${it.key}:${it.value.toInt()}" }))
                     } else if (status != 401 && backoff.failed(Time.now())) {
                         val transient = Backoff.isTransient(status)
@@ -436,9 +486,10 @@ class AppContainer(app: Application) {
                     Diag.log("queues", "measured", mapOf("lift" to q.liftId, "wait" to q.wait))
                 }
                 // Everyone's live waits come from these: sent right away when "Help improve tracks" is on.
+                // Queued on the phone first: with no signal they go up when it's back (or at Finish day).
                 if (fresh.isNotEmpty() && settings.current.contributeTraces) {
-                    val ok = server.postQueues(Telemetry.queuesBody(map.id, fresh))
-                    Diag.log("queues", "uploaded", mapOf("n" to fresh.size, "ok" to ok), if (ok) "info" else "warn")
+                    uploads.add(UploadQueue.KIND_QUEUES, Telemetry.queuesBody(map.id, fresh), urgent = true)
+                    Diag.log("queues", "queued", mapOf("n" to fresh.size, "online" to Connectivity.isOnline))
                 }
             }
         }
