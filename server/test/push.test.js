@@ -33,6 +33,7 @@ test('config: .p8 as base64 of the whole file (APNS_KEY_P8_B64)', () => {
   assert.equal(c.apns.key, ecKey);
   assert.equal(c.apns.teamId, 'T');
   assert.equal(pushConfig({ APNS_KEY_ID: 'K' }).apns, null);
+  assert.equal(pushConfig({ FCM_SERVICE_ACCOUNT_B64: Buffer.from(JSON.stringify(account)).toString('base64') }).fcm.project_id, 'pistio-test');
 });
 
 test('APNs: sandbox vs production host, quiet while skiing, gone tokens reported', async () => {
