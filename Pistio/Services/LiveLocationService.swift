@@ -82,6 +82,9 @@ final class ServerFriendsService: LiveLocationService {
     @ObservationIgnored var currentWay: () -> String? = { nil }
     /// The ski area you're in: friends see you only when they're at the same one (the server compares).
     @ObservationIgnored var currentArea: () -> String? = { nil }
+    @ObservationIgnored var currentAreaName: () -> String? = { nil }
+    /// When today's recording started (nil when not recording a real day).
+    @ObservationIgnored var dayStart: () -> Double? = { nil }
     /// Set by the app: polling is quicker while someone is looking.
     @ObservationIgnored var foreground = true
 
@@ -124,6 +127,8 @@ final class ServerFriendsService: LiveLocationService {
         lastSent = Date()
         let way = currentWay()
         let area = currentArea()
+        let areaName = currentAreaName()
+        let dayStart = dayStart()
         let battery: Int? = {
             UIDevice.current.isBatteryMonitoringEnabled = true
             let level = UIDevice.current.batteryLevel
@@ -132,7 +137,8 @@ final class ServerFriendsService: LiveLocationService {
         Task {
             do {
                 try await server.putLocation(point.coordinate, altitude: point.altitude?.doubleValue,
-                                             activity: activity, way: way, battery: battery, area: area)
+                                             activity: activity, way: way, battery: battery, area: area,
+                                             dayStart: dayStart, areaName: areaName)
             } catch { lastSent = .distantPast }
         }
     }

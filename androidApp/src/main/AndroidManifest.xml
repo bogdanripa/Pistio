@@ -39,12 +39,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- Invite links: friends the moment they're opened. autoVerify needs
-                 https://pistio-coolify.bogdanripa.com/.well-known/assetlinks.json with this app's signing key
+                 https://pistioapp.com/.well-known/assetlinks.json (and the old pistio-coolify host) with this app's signing key
                  (upload and debug keys are listed; add the Play App Signing key once Play is set up). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="pistioapp.com" android:pathPrefix="/i/" />
+                <data android:scheme="https" android:host="www.pistioapp.com" android:pathPrefix="/i/" />
                 <data android:scheme="https" android:host="pistio-coolify.bogdanripa.com" android:pathPrefix="/i/" />
             </intent-filter>
             <intent-filter>
@@ -67,6 +69,15 @@
 
         <!-- GPS with the screen off, while recording or following a route.
              Started from the foreground, so no background-location permission is needed. -->
+        <!-- Friend requests while Pistio is closed (Firebase Cloud Messaging; off until a Firebase project is set up) -->
+        <service
+            android:name=".data.PistioMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".data.RecordingService"
             android:exported="false"

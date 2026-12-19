@@ -75,18 +75,65 @@ class PistioServer(context: Context) {
 
     suspend fun social(): SocialState = state(call("GET", "/api/social"))
 
+    /** Friends, groups and the friend requests waiting for an answer, in one call. */
+    suspend fun socialAndRequests(): Pair<SocialState, app.pistio.core.social.FriendRequests> {
+        val o = call("GET", "/api/social")
+        return state(o) to app.pistio.core.PistioJson.decodeFriendRequests(o.toString())
+    }
+
+    // Friend requests (server/friendrequests.js)
+
+    /** People I skied near lately (or share a trip group with), not friends yet; [query] filters by name. */
+    suspend fun nearbyPeople(query: String): List<app.pistio.core.social.NearbyPerson> =
+        app.pistio.core.PistioJson.decodeNearbyPeople(call("GET", "/api/friend-requests/people?q=${enc(query)}").toString())
+
+    /** A request to someone from the list ([toId]) or by exact sign-in email. Returns the reply and its raw JSON. */
+    suspend fun sendFriendRequest(toId: String?, email: String?): Pair<app.pistio.core.social.SendRequestReply, String> {
+        val raw = call("POST", "/api/friend-requests", JSONObject().apply {
+            toId?.let { put("toId", it) }
+            email?.let { put("email", it) }
+        }).toString()
+        return app.pistio.core.PistioJson.decodeSendRequest(raw) to raw
+    }
+
+    /** Accept or decline one I received; the raw reply carries friends, groups and the requests left. */
+    suspend fun answerFriendRequest(id: String, accept: Boolean): String =
+        call("POST", "/api/friend-requests/${enc(id)}/${if (accept) "accept" else "decline"}").toString()
+
+    /** "Sergiu accepted your friend request" was shown: the server won't list it again. */
+    suspend fun seenAcceptedRequest(id: String): String = call("POST", "/api/friend-requests/${enc(id)}/seen").toString()
+
+    suspend fun cancelFriendRequest(id: String): String = call("DELETE", "/api/friend-requests/${enc(id)}").toString()
+
+    /** Friends and groups from a raw reply that has them (accept), or null. */
+    fun stateOrNull(raw: String): SocialState? = runCatching { JSONObject(raw).takeIf { it.has("friends") }?.let { state(it) } }.getOrNull()
+
+    /** This phone's FCM token, so friend requests reach it while Pistio is closed. */
+    suspend fun putPushToken(token: String, lang: String) {
+        call("PUT", "/api/push-token", JSONObject().put("token", token).put("platform", "android").put("lang", lang))
+    }
+
+    suspend fun deletePushToken(token: String) { runCatching { call("DELETE", "/api/push-token", JSONObject().put("token", token)) } }
+
     suspend fun removeFriend(id: String) { call("DELETE", "/api/friends/${enc(id)}") }
 
     suspend fun leaveGroup(id: String) { call("POST", "/api/groups/${enc(id)}/leave") }
 
-    suspend fun putLocation(c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = null) {
+    suspend fun putLocation(c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = null,
+                            dayStart: Double? = null, areaName: String? = null) {
         call("PUT", "/api/location", JSONObject().put("lat", c.latitude).put("lon", c.longitude).put("activity", activity.name).apply {
             altitude?.let { put("alt", it) }
             way?.let { put("way", it) }
             battery?.let { put("battery", it) }
             area?.let { put("area", it) }
+            // When my recording started: the server tells friends at the same area once ("Filip started skiing").
+            dayStart?.let { put("dayStart", it) }
+            areaName?.let { put("areaName", it) }
         })
     }
+
+    /** Whether I hear when friends start skiing. */
+    suspend fun setNotifications(friendDays: Boolean) { call("PUT", "/api/notifications", JSONObject().put("friendDays", friendDays)) }
 
     suspend fun pauseLocation() { call("PUT", "/api/location", JSONObject().put("paused", true)) }
 
@@ -261,6 +308,6 @@ class PistioServer(context: Context) {
         }
 
         /** Same host as the website and the invite links. */
-        const val BASE = "https://pistio-coolify.bogdanripa.com"
+        const val BASE = "https://pistioapp.com"
     }
 }

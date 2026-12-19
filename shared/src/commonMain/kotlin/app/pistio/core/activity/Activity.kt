@@ -411,6 +411,11 @@ data class SkiDayStats(
     /** Ski distance plus lift rides. Not a headline: Ski Tracks and friends show ski distance only. */
     val totalDistance: Double = 0.0,
     val topSpeed: Double = 0.0,
+    /**
+     * The typical moving speed on runs (m/s), shown as "Typical speed": the median, not the mean, of the speeds
+     * skied (time-weighted), so one slow traverse or a fall doesn't pull it down. See [StatsCalculator.typicalSpeed].
+     * (Named for what it was before [StatsCalculator.VERSION] 8; saved days are recomputed.)
+     */
     val averageSpeed: Double = 0.0,
     val maxAltitude: Double? = null,
     val minAltitude: Double? = null,
@@ -424,15 +429,19 @@ data class SkiDayStats(
     val activeTime: Double get() = skiingTime + liftTime
 
     companion object {
-        /** Totals for season/lifetime views: sums, maxima, time-weighted average speed. */
+        /**
+         * Totals for season/lifetime views: sums, maxima, and the typical speed: the days' typical speeds, their
+         * median weighted by how long each day skied (a day's own steps aren't kept in its stats).
+         */
         fun combine(all: List<SkiDayStats>): SkiDayStats {
             val downhill = all.sumOf { it.downhillDistance }
             val skiing = all.sumOf { it.skiingTime }
+            val typical = app.pistio.core.Median.weighted(all.filter { it.averageSpeed > 0 }.map { it.averageSpeed to it.skiingTime })
             return SkiDayStats(
                 downhillDistance = downhill,
                 totalDistance = all.sumOf { it.totalDistance },
                 topSpeed = all.maxOfOrNull { it.topSpeed } ?: 0.0,
-                averageSpeed = if (skiing > 0) downhill / skiing else 0.0,
+                averageSpeed = typical ?: if (skiing > 0) downhill / skiing else 0.0,
                 maxAltitude = all.mapNotNull { it.maxAltitude }.maxOrNull(),
                 minAltitude = all.mapNotNull { it.minAltitude }.minOrNull(),
                 verticalDescent = all.sumOf { it.verticalDescent },
@@ -461,8 +470,11 @@ data class RunSummary(
     val topSpeed: Double,
     /** Seconds stopped inside the run. */
     val pause: Double = 0.0,
+    /** The run's typical moving speed (m/s), the median of its speeds ([StatsCalculator.typicalSpeed]); 0: not known. */
+    val typicalSpeed: Double = 0.0,
 ) {
-    val averageSpeed: Double get() = if (duration > 0) distance / duration else 0.0
+    /** What the apps show as the run's "Typical" speed: [typicalSpeed], else distance over moving time. */
+    val averageSpeed: Double get() = if (typicalSpeed > 0) typicalSpeed else if (duration > 0) distance / duration else 0.0
     val end: Double get() = start + duration + pause
 }
 
@@ -501,8 +513,9 @@ object StatsCalculator {
      *    own (Doppler) speed over speeds worked out from positions.
      * 7: a gap in the recording that climbed at a lift's pace (no good fix in the cabin, paused in the queue) is a
      *    lift ride, not a stop; a chair's gentle first and last minutes are the ride, not skiing.
+     * 8: the day's speed is the typical (median) moving speed, not the mean.
      */
-    const val VERSION = 7
+    const val VERSION = 8
 
     /** Huts and bars of [map] where a long stop ends a run. */
     fun huts(map: ResortMap?): List<Coordinate> =
@@ -541,19 +554,20 @@ object StatsCalculator {
         // over to a hut isn't skiing, and neither is what's left of a bus ride around a stop (see the segmenter).
         var runs = 0
         var runTime = 0.0
+        val steps = ArrayList<Pair<Double, Double>>()
         for (g in runGroups(points, segments, huts)) {
             val drop = g.sumOf { descent(alt, segments[it]) }
             if (drop < MIN_RUN_DESCENT) continue
             runs++
             runTime += g.sumOf { segments[it].duration }
             vertical += drop
-            downhill += g.sumOf { skiDistance(points, alt, segments[it].startIndex, segments[it].endIndex) }
+            downhill += g.sumOf { skiDistance(points, alt, segments[it].startIndex, segments[it].endIndex, steps) }
             for (k in g) top = max(top, topSpeed(points, segments[k].startIndex, segments[k].endIndex))
         }
         total += downhill
         return SkiDayStats(
             downhillDistance = downhill, totalDistance = total, topSpeed = top,
-            averageSpeed = if (runTime > 0) downhill / runTime else 0.0,
+            averageSpeed = typicalSpeed(steps, downhill, runTime),
             maxAltitude = if (hasAlt) alt.max() else null, minAltitude = if (hasAlt) alt.min() else null,
             verticalDescent = vertical, runs = runs, liftRides = lifts,
             skiingTime = skiing, liftTime = lift, breakTime = breaks,
@@ -642,16 +656,29 @@ object StatsCalculator {
         var dist = 0.0
         var down = 0.0
         var top = 0.0
+        val steps = ArrayList<Pair<Double, Double>>()
         for (k in group) {
             val s = segments[k]
             moving += s.duration
-            dist += skiDistance(points, alt, s.startIndex, s.endIndex)
+            dist += skiDistance(points, alt, s.startIndex, s.endIndex, steps)
             down += descent(alt, s)
             top = max(top, topSpeed(points, s.startIndex, s.endIndex))
         }
         return RunSummary(number, first.startIndex, last.endIndex, first.start, moving, dist, down, top,
-            pause = max(0.0, last.end - first.start - moving))
+            pause = max(0.0, last.end - first.start - moving), typicalSpeed = typicalSpeed(steps, dist, moving))
     }
+
+    /** A typical speed needs this many measured steps (about as many seconds of skiing); below, the mean stands in. */
+    const val MIN_SPEED_STEPS = 10
+
+    /**
+     * The typical moving speed (m/s) over [steps] (speed, seconds) from [skiDistance]: their time-weighted median,
+     * so a fall, a slow traverse or a GPS spike doesn't move it the way it moves a mean. With fewer than
+     * [MIN_SPEED_STEPS] steps, [distance] over [seconds].
+     */
+    fun typicalSpeed(steps: List<Pair<Double, Double>>, distance: Double, seconds: Double): Double =
+        (if (steps.size >= MIN_SPEED_STEPS) app.pistio.core.Median.weighted(steps) else null)
+            ?: if (seconds > 0) distance / seconds else 0.0
 
     private const val MIN_RUN_DESCENT = 30.0
 
@@ -682,7 +709,10 @@ object StatsCalculator {
      * - with the smoothed drop ([alt]): the length along the slope, not its map projection;
      * - teleports (faster than [MAX_PLAUSIBLE_SPEED]) are skipped, as in [distance].
      */
-    fun skiDistance(p: List<TrackPoint>, alt: DoubleArray, from: Int, to: Int): Double {
+    fun skiDistance(p: List<TrackPoint>, alt: DoubleArray, from: Int, to: Int): Double = skiDistance(p, alt, from, to, null)
+
+    /** [skiDistance], adding each counted step's speed (m/s) and duration (s) to [steps], for [typicalSpeed]. */
+    fun skiDistance(p: List<TrackPoint>, alt: DoubleArray, from: Int, to: Int, steps: MutableList<Pair<Double, Double>>?): Double {
         if (to <= from) return 0.0
         var good = 0
         for (i in from..to) if ((p[i].horizontalAccuracy ?: 0.0) <= DISTANCE_ACCURACY) good++
@@ -701,7 +731,9 @@ object StatsCalculator {
             if (still || h / dt > MAX_PLAUSIBLE_SPEED) { anchor = i; continue }
             if (h < MIN_STEP) continue
             val dz = alt[i] - alt[anchor]
-            d += kotlin.math.sqrt(h * h + dz * dz)
+            val step = kotlin.math.sqrt(h * h + dz * dz)
+            d += step
+            steps?.add(step / dt to dt)
             anchor = i
         }
         return d
