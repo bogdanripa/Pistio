@@ -95,9 +95,9 @@ final class PistioServer {
     func social() async throws -> SocialGraph { try await socialCall("GET", "/api/social") }
 
     /// Friends, groups and the friend requests waiting for an answer, in one call.
-    func socialAndRequests() async throws -> (graph: SocialGraph, requests: FriendRequests) {
+    func socialAndRequests() async throws -> (graph: SocialGraph, requests: FriendRequests, raw: String) {
         let s = try await text("GET", "/api/social", nil)
-        return (try PistioJson.shared.decodeServerSocial(s: s), PistioJson.shared.decodeFriendRequests(s: s))
+        return (try PistioJson.shared.decodeServerSocial(s: s), PistioJson.shared.decodeFriendRequests(s: s), s)
     }
 
     // MARK: Friend requests (server/friendrequests.js)
@@ -177,6 +177,8 @@ final class PistioServer {
         let updatedAt: Date
         /// Where they're navigating to, with their ETA (servers from before this field send none).
         var heading: HeadingTo? = nil
+        /// Standing on the same spot since, nil while moving (servers from before this field send none).
+        var stillSince: Date? = nil
     }
 
     /// Friends at the same ski area as me. [here]: where I am now and which ski area, for before my day
@@ -206,7 +208,8 @@ final class PistioServer {
                             updatedAt: Date(timeIntervalSince1970: updated),
                             heading: (o["heading"] as? [String: Any]).flatMap { h in
                                 (try? JSONSerialization.data(withJSONObject: h)).flatMap { HeadingTo.companion.decode(s: String(data: $0, encoding: .utf8)) }
-                            })
+                            },
+                            stillSince: (o["stillSince"] as? Double).map { Date(timeIntervalSince1970: $0) })
         }
     }
 

@@ -427,6 +427,8 @@ data class Friend(
     val skiing: Boolean? = null,
     /** Where they're navigating to and when they should get there, while it can still be true. */
     val heading: app.pistio.core.social.HeadingTo? = null,
+    /** Standing on the same spot since (epoch s, the server's `stillSince`), null while moving. */
+    val stillSince: Double? = null,
 ) {
     fun isStale(now: Double = Time.now()) = now - updatedAt > 180
     fun participant() = app.pistio.core.routing.Participant(id, name, position, ability.profile, updatedAt)
@@ -449,25 +451,45 @@ class DemoFriendsService(private val enabled: () -> Boolean = { false }) : LiveL
     override val friends: StateFlow<List<Friend>> = _friends.asStateFlow()
     override val isDemo: Boolean get() = enabled()
 
-    override fun publish(point: TrackPoint, activity: ActivityKind) {}
+    private var map: ResortMap? = null
+    private var placedAt: app.pistio.core.Coordinate? = null
+
+    /** My fixes (replays included): once I'm on the map, the demo friends stand around me (see DemoFriendSpots). */
+    override fun publish(point: TrackPoint, activity: ActivityKind) {
+        val m = map ?: return
+        if (!enabled()) return
+        val at = placedAt
+        if (at != null && at.distanceTo(point.coordinate) < app.pistio.core.social.DemoFriendSpots.REPLACE_AFTER_M) return
+        place(m, point.coordinate)
+    }
 
     override fun refresh(map: ResortMap?) {
+        this.map = map
+        place(map, placedAt)
+    }
+
+    private fun place(map: ResortMap?, me: app.pistio.core.Coordinate?) {
         val catalog = map?.catalog.orEmpty()
-        if (!enabled() || catalog.isEmpty()) { _friends.value = emptyList(); return }
+        if (!enabled() || map == null || catalog.isEmpty()) { _friends.value = emptyList(); return }
         val now = Time.now()
+        val spots = app.pistio.core.social.DemoFriendSpots.around(map, me)
+        if (spots != null) placedAt = me
         val demo = listOf("Ana" to Ability.ADVANCED, "Mihai" to Ability.INTERMEDIATE, "Ioana" to Ability.BEGINNER)
         _friends.value = demo.mapIndexed { i, (name, ability) ->
             val way = catalog[(i * 7 + 3) % catalog.size]
-            Friend("demo-$i", "$name (demo)", ability, way.geometry[way.geometry.size / 2],
-                updatedAt = now - if (i == 2) 400 else 20,
-                activity = if (way.isLift) ActivityKind.LIFT else if (i == 1) ActivityKind.STOPPED else ActivityKind.SKIING,
-                currentWay = way.displayName,
+            val spot = spots?.at(i)
+            Friend("demo-$i", "$name (demo)", ability, spot?.position ?: way.geometry[way.geometry.size / 2],
+                updatedAt = now - if (i == 2 && spot == null) 400 else 20,
+                activity = spot?.activity ?: if (way.isLift) ActivityKind.LIFT else if (i == 1) ActivityKind.STOPPED else ActivityKind.SKIING,
+                currentWay = spot?.let { it.way?.displayName } ?: if (spot == null) way.displayName else null,
                 // Demo batteries: one charging, one in the amber band, one low and old.
                 battery = listOf(64, 38, 12)[i], charging = i == 0,
                 // Ana is navigating somewhere, so tapping her shows "Heading to … · ETA ~7 min".
                 heading = if (i == 0) catalog[(i * 7 + 14) % catalog.size].let { d ->
                     app.pistio.core.social.HeadingTo(d.displayName, d.geometry.last().latitude, d.geometry.last().longitude, etaAt = now + 420)
-                } else null)
+                } else null,
+                // Mihai has stood on his slope for 4 minutes: his sheet offers "You OK?".
+                stillSince = spot?.stillForS?.let { now - it } ?: if (i == 1) now - 240 else null)
         }
     }
 }

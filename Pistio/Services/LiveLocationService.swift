@@ -23,6 +23,8 @@ struct Friend: Identifiable, Hashable {
     var skiing: Bool? = nil
     /// Where they're navigating to and when they should get there, while it can still be true.
     var heading: HeadingTo? = nil
+    /// Standing on the same spot since (the server's `stillSince`), nil while moving.
+    var stillSince: Date? = nil
 
     func isStale(now: Date = Date()) -> Bool { now.timeIntervalSince(updatedAt) > 180 }
 
@@ -52,20 +54,36 @@ final class DemoFriendsService: LiveLocationService {
     var friends: [Friend] { enabled() ? demoFriends : [] }
     var isDemo: Bool { enabled() }
 
-    func publish(_ point: TrackPoint, activity: ActivityKind) {}
+    @ObservationIgnored private var map: ResortMap?
+    @ObservationIgnored private var placedAt: Coordinate?
+
+    /// My fixes (replays included): once I'm on the map, the demo friends stand around me (see DemoFriendSpots).
+    func publish(_ point: TrackPoint, activity: ActivityKind) {
+        guard enabled(), let map else { return }
+        if let at = placedAt, at.distanceTo(other: point.coordinate) < DemoFriendSpots.shared.REPLACE_AFTER_M { return }
+        place(map, me: point.coordinate)
+    }
 
     /// Places three demo friends on slopes/lifts of the loaded resort.
     func refresh(around map: ResortMap?) {
+        self.map = map
+        place(map, me: placedAt)
+    }
+
+    private func place(_ map: ResortMap?, me: Coordinate?) {
         guard enabled(), let map, !map.catalog.isEmpty else { demoFriends = []; return }
         let catalog = map.catalog
+        let spots = DemoFriendSpots.shared.around(map: map, me: me)
+        if spots != nil { placedAt = me }
         let names: [(String, AppSettings.Ability)] = [("Ana", .advanced), ("Mihai", .intermediate), ("Ioana", .beginner)]
         demoFriends = names.enumerated().map { i, entry in
             let way = catalog[(i * 7 + 3) % catalog.count]
-            let pos = way.geometry[way.geometry.count / 2]
+            let spot = spots?.at(i: Int32(i))
+            let pos = spot?.position ?? way.geometry[way.geometry.count / 2]
             return Friend(id: "demo-\(i)", name: "\(entry.0) (demo)", ability: entry.1, position: pos,
-                          updatedAt: Date().addingTimeInterval(i == 2 ? -400 : -20),
-                          activity: way.isLift ? .lift : (i == 1 ? .stopped : .skiing),
-                          currentWay: way.displayName,
+                          updatedAt: Date().addingTimeInterval(i == 2 && spot == nil ? -400 : -20),
+                          activity: spot?.activity ?? (way.isLift ? .lift : (i == 1 ? .stopped : .skiing)),
+                          currentWay: spot != nil ? spot?.way?.displayName : way.displayName,
                           // Demo batteries: one charging, one in the amber band, one low and old.
                           battery: [64, 38, 12][i], charging: i == 0 ? true : false,
                           // Ana is navigating somewhere, so tapping her shows "Heading to … · ETA ~7 min".
@@ -73,7 +91,10 @@ final class DemoFriendsService: LiveLocationService {
                               let d = catalog[(i * 7 + 14) % catalog.count], end = d.geometry[d.geometry.count - 1]
                               return HeadingTo(name: d.displayName, lat: end.latitude, lon: end.longitude, kind: nil, ref: nil,
                                                etaAt: KotlinDouble(value: Date().epoch + 420))
-                          }() : nil)
+                          }() : nil,
+                          // Mihai has stood on his slope for 4 minutes: his sheet offers "You OK?".
+                          stillSince: spot?.stillForS.map { Date().addingTimeInterval(-$0.doubleValue) }
+                              ?? (i == 1 ? Date().addingTimeInterval(-240) : nil))
         }
     }
 }
@@ -158,7 +179,8 @@ final class ServerFriendsService: LiveLocationService {
     }
 
     func publish(_ point: TrackPoint, activity: ActivityKind) {
-        guard !isGuest(), server.hasSession, sharing() else { return }
+        if isGuest() { demo.publish(point, activity: activity); return }
+        guard server.hasSession, sharing() else { return }
         let battery: Int? = {
             UIDevice.current.isBatteryMonitoringEnabled = true
             let level = UIDevice.current.batteryLevel
@@ -233,7 +255,8 @@ final class ServerFriendsService: LiveLocationService {
                    position: l.position ?? Coordinate(latitude: 0, longitude: 0), updatedAt: l.updatedAt,
                    activity: l.activity ?? .stopped, currentWay: l.way, battery: l.battery, charging: l.charging,
                    sharingPaused: l.paused || l.position == nil, skiing: l.skiing,
-                   heading: FriendLive.shared.headingCurrent(h: l.heading, fixAt: l.updatedAt.epoch, now: now) ? l.heading : nil)
+                   heading: FriendLive.shared.headingCurrent(h: l.heading, fixAt: l.updatedAt.epoch, now: now) ? l.heading : nil,
+                   stillSince: l.stillSince)
         }
         loadedAt = Date()
         return true

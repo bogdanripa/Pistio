@@ -16,6 +16,7 @@ import app.pistio.android.data.LogbookRepository
 import app.pistio.android.data.PresenceManager
 import app.pistio.android.data.FriendNudgeManager
 import app.pistio.android.data.PushRegistrar
+import app.pistio.android.data.QuickMessageRepository
 import app.pistio.core.social.Sighting
 import app.pistio.core.social.Crew
 import app.pistio.android.data.NearbyAnnouncer
@@ -231,9 +232,15 @@ class AppContainer(app: Application) {
     }
 
     val social = SocialRepository(app.filesDir, server, scope)
+    /** One-tap messages with friends ("You OK?", "Wait for me"): sent through [uploads], received by push. */
+    val messages = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.graph.value.friends.map { it.id }.toSet() })
+        .also { m -> social.onSocialReply = { m.merge(it) } }
+    /** The friend whose sheet is on screen (their messages need no notification). */
+    @Volatile var visibleFriendSheet: String? = null
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
     val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
-        { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } })
+        { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
+        onMessage = { messages.received(it) }, visibleFriend = { visibleFriendSheet })
 
     /** "Skiing is better with friends": the card, the after-day prompt and the weekly-at-most notification. */
     val friendNudge = FriendNudgeManager(app, scope,

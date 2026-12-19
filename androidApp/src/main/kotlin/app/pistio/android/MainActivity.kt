@@ -122,6 +122,13 @@ class MainActivity : ComponentActivity() {
             vm.tab.value = Tab.FRIENDS
             return
         }
+        // A message from a friend: their sheet, with the conversation.
+        intent?.getStringExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIEND_ID)?.let { id ->
+            intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIEND_ID)
+            vm.tab.value = Tab.SKI
+            vm.openFriendSheet.value = id
+            return
+        }
         // A friend-request notification: Friends, where the prompt and the requests are.
         if (intent?.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS, false) == true) {
             intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS)

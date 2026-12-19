@@ -30,7 +30,7 @@ class AccountRepository(private val context: Context) {
     private val _account = MutableStateFlow(
         prefs.getString("account", null)?.let { runCatching { PistioJson.decodeAccount(it) }.getOrNull() }
             // Guest profiles from earlier builds: sign-in is required now.
-            ?.takeUnless { it.id.startsWith("guest-") || (it.id.startsWith("dev-") && !app.pistio.android.BuildConfig.DEBUG) },
+            ?.takeUnless { it.id.startsWith("guest-") || (it.id.startsWith("dev-") && !app.pistio.android.BuildConfig.DEBUG && !app.pistio.android.BuildConfig.TEST_HOOKS) },
     )
     val account: StateFlow<Account?> = _account.asStateFlow()
 
@@ -146,7 +146,7 @@ class AccountRepository(private val context: Context) {
     /** Use Pistio without a Google account: a local guest profile that stays on this device. */
     /** Emulator testing only: a local profile, never in release builds. */
     fun signInDeveloper() {
-        if (!app.pistio.android.BuildConfig.DEBUG) return
+        if (!app.pistio.android.BuildConfig.DEBUG && !app.pistio.android.BuildConfig.TEST_HOOKS) return
         save(Account("dev-" + java.util.UUID.randomUUID().toString().take(8), null, "Developer", null, Time.now()))
     }
 

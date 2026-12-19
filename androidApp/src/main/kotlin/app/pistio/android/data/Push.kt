@@ -40,6 +40,10 @@ class PushRegistrar(
     private val userId: () -> String,
     /** A push arrived: fetch requests now (the in-app prompt shows them). */
     private val onFriendPush: () -> Unit,
+    /** A quick message arrived: into its thread (returns it, or null when the push isn't one). */
+    private val onMessage: (Map<String, String>) -> app.pistio.core.social.QuickMessage? = { null },
+    /** The friend whose sheet is on screen: their messages show there, no notification. */
+    private val visibleFriend: () -> String? = { null },
 ) {
     val configured: Boolean get() = BuildConfig.FIREBASE_APP_ID.isNotEmpty()
     private val prefs = context.getSharedPreferences("push", Context.MODE_PRIVATE)
@@ -100,10 +104,44 @@ class PushRegistrar(
                 .build())
     }
 
+    /**
+     * "Sergiu: You OK? 🙂": the server's words (in my language). Silent mid-run (the server says quiet), except
+     * "Need help", which rings on its own channel. Tap: their sheet, with the conversation.
+     */
+    private fun message(data: Map<String, String>, sp: app.pistio.core.i18n.Speech) {
+        val m = onMessage(data) ?: return
+        val urgent = data["urgent"] == "1"
+        if (visibleFriend() == m.fromId && !urgent) return
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) return
+        val title = data["title"] ?: data["name"] ?: return
+        val body = data["body"].orEmpty()
+        val channel = if (urgent) HELP_CHANNEL else MESSAGE_CHANNEL
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel(channel, app.pistio.core.social.QuickMessages.channelName(sp, urgent),
+                if (urgent) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        val open = PendingIntent.getActivity(context, ("msg-" + m.fromId).hashCode(),
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_FRIEND_ID, m.fromId).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        nm.notify(("msg-" + m.fromId).hashCode(),
+            NotificationCompat.Builder(context, channel)
+                .setSmallIcon(R.drawable.ic_stat_ski)
+                .setContentTitle(title).setContentText(body)
+                .setContentIntent(open).setAutoCancel(true)
+                .setCategory(if (urgent) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_MESSAGE)
+                .setPriority(if (urgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+                .setSilent(!urgent && (recording() || data["quiet"] == "1"))
+                .build())
+    }
+
     fun received(data: Map<String, String>) {
         val kind = data["kind"] ?: return
         if (!kind.startsWith("friend_")) return
         Diag.log("push", "received", mapOf("kind" to kind))
+        // A message carries itself: nothing to fetch.
+        if (kind == "friend_message") { message(data, speech()); return }
         onFriendPush()
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) return
@@ -137,6 +175,10 @@ class PushRegistrar(
         const val CHANNEL = "friend-requests"
         const val DAY_CHANNEL = "friend-days"
         const val EXTRA_FRIENDS = "app.pistio.FRIENDS"
+        const val MESSAGE_CHANNEL = "friend-messages"
+        const val HELP_CHANNEL = "friend-help"
+        /** Opens this friend's sheet (a tapped message). */
+        const val EXTRA_FRIEND_ID = "app.pistio.FRIEND_ID"
     }
 }
 

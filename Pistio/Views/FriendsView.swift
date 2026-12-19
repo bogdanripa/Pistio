@@ -144,7 +144,7 @@ struct FriendsView: View {
             .onAppear { if !model.social.requests.isEmpty { model.askForNotificationsIfNeeded() } }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
-            .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id).presentationDetents([.medium]) }
+            .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id).presentationDetents([.medium, .large]) }
             .sheet(isPresented: $newGroup) { NewGroupSheet() }
             .sheet(isPresented: $picking) { GroupWayPicker { picking = false; naming = $0 } }
             .sheet(item: Binding(get: { naming.map(IdentifiedWay.init) }, set: { naming = $0?.way })) { NicknameSheet(way: $0.way) }

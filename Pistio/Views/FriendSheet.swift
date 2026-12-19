@@ -6,7 +6,8 @@ import Shared
 struct FriendID: Identifiable, Hashable { let id: String }
 
 /// Tapping a friend (on the map or in Friends): where they are, how fresh that is, their battery,
-/// how far away, and one tap to get a route to them.
+/// how far away, one tap to get a route to them, and one-tap messages ("You OK?", "Wait for me") with the
+/// conversation underneath.
 struct FriendSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -22,7 +23,11 @@ struct FriendSheet: View {
 
         let fresh = live.map { canSee && !$0.isStale(now: now) } ?? false
         let route = live.flatMap { canSee ? routeTo($0) : nil }
+        let thread = model.messages.thread(with: friendId)
+        let suggestions = quickSuggestions(live, canSee: canSee, fresh: fresh, name: name, route: route, thread: thread, now: now)
+        let question = QuickMessages.shared.pendingQuestion(thread: thread, meId: model.userId, now: now.epoch)
 
+        ScrollView {
         VStack(alignment: .leading, spacing: 16) {
             // Hero: who, and what they're doing right now.
             HStack(spacing: 14) {
@@ -40,6 +45,10 @@ struct FriendSheet: View {
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Brand.hero))
+
+            if !name.isEmpty {
+                QuickMessageBar(friendId: friendId, name: name, suggestions: suggestions, question: question)
+            }
 
             if let live, canSee, let h = live.heading {
                 FriendHeadingRow(heading: h, updatedAt: live.updatedAt)
@@ -91,10 +100,46 @@ struct FriendSheet: View {
                 Task { try? await Task.sleep(for: .milliseconds(350)); model.showFriendOnMap = friendId }
             }
 
-            Spacer(minLength: 0)
+            if !thread.isEmpty {
+                QuickThreadView(messages: thread, meId: model.userId) { m, pin in
+                    model.selectedTab = .ski
+                    dismiss()
+                    model.navigator.navigate(to: pin, name: m.place ?? name, overview: true)
+                }
+            } else if !name.isEmpty {
+                Text(QuickMessages.shared.emptyLine(name: name, sp: sp)).font(.body(13, .semibold)).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+            }
         }
         .padding(18)
+        }
         .background(Color(.systemGroupedBackground))
+        .onAppear { model.visibleFriendSheet = friendId }
+        .onDisappear { if model.visibleFriendSheet == friendId { model.visibleFriendSheet = nil } }
+    }
+
+    /// The 3–4 messages worth one tap right now (Shared `QuickMessages`): from what they and I are doing.
+    private func quickSuggestions(_ live: Friend?, canSee: Bool, fresh: Bool, name: String, route: Route?,
+                                  thread: [QuickMessage], now: Date) -> [QuickSuggestion] {
+        let rec = model.recorder, nav = model.navigator
+        let mine = rec.lastPoint?.coordinate
+        let toFriend = nav.isNavigating && nav.title == name
+        let me = QuickMeNow(
+            position: mine,
+            activity: rec.isRecording ? rec.liveState : nil,
+            stillForS: rec.isRecording ? QuickMessages.shared.stillFor(recent: Array(rec.points.suffix(150)), now: now.epoch) : nil,
+            route: nav.isNavigating && !toFriend ? nav.route : nil,
+            navigatingToFriend: toFriend,
+            etaToFriendS: toFriend ? KotlinDouble(value: nav.remainingSeconds) : route.map { KotlinDouble(value: $0.duration) },
+            heading: model.headingTo)
+        let friend = QuickFriendNow(
+            position: canSee ? live?.position : nil,
+            activity: canSee ? live?.activity : nil,
+            fresh: fresh,
+            stillForS: (canSee ? live?.stillSince : nil).map { KotlinDouble(value: now.timeIntervalSince($0)) },
+            heading: canSee ? live?.heading : nil)
+        return QuickMessages.shared.suggest(map: model.map, me: me, friend: friend, thread: thread, meId: model.userId,
+                                            now: now.epoch, sp: model.speech)
     }
 
     /// The way to them, for "≈ 6 min · 1.2 km · 1 lift" on the button.
@@ -147,6 +192,82 @@ private struct FriendStat: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 6)
+    }
+}
+
+/// "You OK? 🙂" "ETA?" "Wait for me": one tap each. Replies to their open question come first, in teal, under it.
+private struct QuickMessageBar: View {
+    @Environment(AppModel.self) private var model
+    let friendId: String
+    let name: String
+    let suggestions: [QuickSuggestion]
+    let question: QuickMessage?
+
+    var body: some View {
+        let sp = model.speech
+        VStack(alignment: .leading, spacing: 8) {
+            if let q = question {
+                Text("\(FriendsSkiing.shared.firstName(name: name)): \(QuickMessages.shared.text(m: q, sp: sp))")
+                    .font(.body(14, .bold)).foregroundStyle(q.code == QuickCode.needHelp.wire ? Color.red : Color.brandInk)
+                    .lineLimit(2)
+            } else {
+                Text(QuickMessages.shared.sectionTitle(sp: sp).uppercased()).font(.body(10, .bold)).tracking(0.8).foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(suggestions.enumerated()), id: \.offset) { _, s in
+                        Button { model.messages.send(s, to: friendId) } label: {
+                            HStack(spacing: 4) {
+                                if s.code == .here || (s.spot != nil && s.code != .needHelp) { Image(systemName: "mappin").font(.system(size: 12, weight: .bold)) }
+                                Text(s.label).font(.body(15, .bold)).lineLimit(1)
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 9)
+                            .foregroundStyle(s.isReply ? (s.code == .needHelp ? Color.white : Color.brandNight) : Color.brandInk)
+                            .background(Capsule().fill(s.isReply ? (s.code == .needHelp ? Color.red : Color.brandTeal) : Color(.secondarySystemGroupedBackground)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(sp.t(en: "Sends it to \(name)", ro: "I-l trimite lui \(name)"))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The conversation, slim: mine on the right in teal, theirs on the left; a pinned one opens the way there.
+private struct QuickThreadView: View {
+    @Environment(AppModel.self) private var model
+    let messages: [QuickMessage]
+    let meId: String
+    let go: (QuickMessage, Coordinate) -> Void
+
+    var body: some View {
+        let sp = model.speech
+        VStack(spacing: 6) {
+            ForEach(messages.suffix(8), id: \.id) { m in
+                let mine = m.fromId == meId
+                let help = m.code == QuickCode.needHelp.wire
+                HStack {
+                    if mine { Spacer(minLength: 48) }
+                    VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
+                        Button { if let pin = m.pin { go(m, pin) } } label: {
+                            HStack(spacing: 5) {
+                                if m.pin != nil { Image(systemName: "mappin.circle.fill").font(.system(size: 13, weight: .bold)) }
+                                Text(QuickMessages.shared.text(m: m, sp: sp)).font(.body(14, .semibold)).multilineTextAlignment(mine ? .trailing : .leading)
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .foregroundStyle(help ? Color.white : (mine ? Color.brandNight : Color.brandInk))
+                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(help ? Color.red : (mine ? Color.brandTeal.opacity(m.isPending ? 0.5 : 0.9) : Color(.secondarySystemGroupedBackground))))
+                        }
+                        .buttonStyle(.plain).disabled(m.pin == nil)
+                        Text([Format.time(m.at), mine ? QuickMessages.shared.stateLine(m: m, sp: sp) : nil].compactMap { $0 }.joined(separator: " · "))
+                            .font(.body(11, .medium)).foregroundStyle(m.isFailed ? Color.red : Color.secondary)
+                    }
+                    if !mine { Spacer(minLength: 48) }
+                }
+            }
+        }
     }
 }
 

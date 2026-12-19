@@ -51,6 +51,17 @@ import app.pistio.android.Tab
 import app.pistio.android.data.rememberPhoto
 import app.pistio.core.Time
 import app.pistio.core.activity.ActivityKind
+import app.pistio.core.social.QuickCode
+import app.pistio.core.social.QuickFriendNow
+import app.pistio.core.social.QuickMeNow
+import app.pistio.core.social.QuickMessage
+import app.pistio.core.social.QuickMessages
+import app.pistio.core.social.QuickSuggestion
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Place
 
 /** A person's round picture: their photo, or their initial on a colour that's always theirs. */
 @Composable
@@ -70,7 +81,8 @@ fun PersonAvatar(name: String, picture: String?, size: Int = 38, ring: Color? = 
 
 /**
  * Tapping a friend (on the map or in Friends): where they are, how fresh that is, their battery,
- * how far away, and one tap to get a route to them.
+ * how far away, one tap to get a route to them, and one-tap messages ("You OK?", "Wait for me") with the
+ * conversation underneath.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,8 +107,35 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         else router.directions(me, vm.navigator.ridingLift(me), node, vm.navigator.profile(), vm.container.conditions())
     }
 
+    @Suppress("UNUSED_VARIABLE") val msgVersion by vm.container.messages.version.collectAsStateWithLifecycle()
+    val active by vm.navigator.active.collectAsStateWithLifecycle()
+    val thread = vm.container.messages.thread(friendId)
+    val suggestions = run {
+        val toFriend = active?.let { it.title == name && it.state != app.pistio.core.routing.RouteProgress.State.ARRIVED && !it.awaitingStart } == true
+        val me = QuickMeNow(
+            position = rec.lastPoint?.coordinate,
+            activity = if (rec.isRecording) rec.state else null,
+            stillForS = if (rec.isRecording) QuickMessages.stillFor((rec.track.takeLast(150) + listOfNotNull(rec.lastPoint)).distinctBy { it.time }, now) else null,
+            route = active?.takeIf { !toFriend && !it.awaitingStart && it.previewArea == null }?.route,
+            navigatingToFriend = toFriend,
+            etaToFriendS = if (toFriend) active?.remainingSeconds else route?.duration,
+            heading = vm.container.headingTo(),
+        )
+        val friend = QuickFriendNow(
+            position = live?.takeIf { canSee }?.position, activity = live?.takeIf { canSee }?.activity, fresh = fresh,
+            stillForS = live?.takeIf { canSee }?.stillSince?.let { now - it }, heading = live?.takeIf { canSee }?.heading,
+        )
+        QuickMessages.suggest(vm.map, me, friend, thread, vm.userId, now, sp)
+    }
+    val question = QuickMessages.pendingQuestion(thread, vm.userId, now)
+    androidx.compose.runtime.DisposableEffect(friendId) {
+        vm.container.visibleFriendSheet = friendId
+        onDispose { if (vm.container.visibleFriendSheet == friendId) vm.container.visibleFriendSheet = null }
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 18.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 18.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Hero: who, and what they're doing right now.
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brand.hero).padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -116,6 +155,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                     }
                 }
             }
+            if (name.isNotEmpty()) QuickMessageBar(name, suggestions, question, sp) { vm.container.messages.send(it, friendId) }
             if (live != null && canSee) live.heading?.let { FriendHeadingRow(it, live.updatedAt, sp) }
             if (live != null && canSee) {
                 // Facts: equal columns.
@@ -161,6 +201,67 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                 vm.tab.value = Tab.SKI
                 onDismiss()
                 vm.showFriendOnMap.value = friendId
+            }
+            if (thread.isNotEmpty()) QuickThread(thread, vm.userId, sp) { m, pin ->
+                vm.tab.value = Tab.SKI
+                onDismiss()
+                vm.navigator.navigateTo(pin, m.place ?: name, overview = true)
+            } else if (name.isNotEmpty()) Text(QuickMessages.emptyLine(name, sp), Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** "You OK? 🙂" "ETA?" "Wait for me": one tap each. Replies to their open question come first, in teal, under it. */
+@Composable
+private fun QuickMessageBar(name: String, suggestions: List<QuickSuggestion>, question: QuickMessage?, sp: app.pistio.core.i18n.Speech, send: (QuickSuggestion) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (question != null) {
+            Text("${app.pistio.core.social.FriendsSkiing.firstName(name)}: ${QuickMessages.text(question, sp)}",
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2,
+                color = if (question.quickCode == QuickCode.NEED_HELP) Color(0xFFD32F2F) else MaterialTheme.colorScheme.onSurface)
+        } else {
+            Text(QuickMessages.sectionTitle(sp).uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            suggestions.forEach { s ->
+                val help = s.isReply && s.code == QuickCode.NEED_HELP
+                val bg = when { help -> Color(0xFFD32F2F); s.isReply -> Brand.Teal; else -> MaterialTheme.colorScheme.surfaceVariant }
+                val fg = when { help -> Color.White; s.isReply -> Brand.Night; else -> MaterialTheme.colorScheme.onSurface }
+                Row(Modifier.clip(RoundedCornerShape(50)).background(bg).clickable { send(s) }.padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (s.code == QuickCode.HERE || (s.spot != null && s.code != QuickCode.NEED_HELP)) {
+                        Icon(Icons.Filled.Place, null, Modifier.size(14.dp), tint = fg); Spacer(Modifier.width(4.dp))
+                    }
+                    Text(s.label, color = fg, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** The conversation, slim: mine on the right in teal, theirs on the left; a pinned one opens the way there. */
+@Composable
+private fun QuickThread(messages: List<QuickMessage>, meId: String, sp: app.pistio.core.i18n.Speech, go: (QuickMessage, app.pistio.core.Coordinate) -> Unit) {
+    val fmt = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        messages.takeLast(8).forEach { m ->
+            val mine = m.fromId == meId
+            val help = m.quickCode == QuickCode.NEED_HELP
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+                Column(Modifier.fillMaxWidth(0.8f), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+                    val bg = when { help -> Color(0xFFD32F2F); mine -> Brand.Teal.copy(alpha = if (m.isPending) 0.5f else 0.9f); else -> MaterialTheme.colorScheme.surfaceVariant }
+                    val fg = when { help -> Color.White; mine -> Brand.Night; else -> MaterialTheme.colorScheme.onSurface }
+                    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(bg)
+                        .then(m.pin?.let { p -> Modifier.clickable { go(m, p) } } ?: Modifier)
+                        .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (m.pin != null) { Icon(Icons.Filled.Place, null, Modifier.size(14.dp), tint = fg); Spacer(Modifier.width(4.dp)) }
+                        Text(QuickMessages.text(m, sp), color = fg, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text(listOfNotNull(fmt.format(java.util.Date((m.at * 1000).toLong())), if (mine) QuickMessages.stateLine(m, sp) else null).joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall, color = if (m.isFailed) Color(0xFFD32F2F) else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

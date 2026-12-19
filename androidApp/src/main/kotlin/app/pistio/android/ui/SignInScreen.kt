@@ -171,7 +171,7 @@ fun SignInScreen(vm: AppViewModel) {
                     style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.55f))
             }
             if (reviewOpen) ReviewerSignInDialog(vm, ro) { reviewOpen = false }
-            if (BuildConfig.DEBUG) TextButton(onClick = { vm.account.signInDeveloper() }, Modifier.align(Alignment.CenterHorizontally)) {
+            if (BuildConfig.DEBUG || BuildConfig.TEST_HOOKS) TextButton(onClick = { vm.account.signInDeveloper() }, Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Developer sign-in (debug builds only)", color = Color.White.copy(alpha = 0.7f))
             }
             Text("While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.",

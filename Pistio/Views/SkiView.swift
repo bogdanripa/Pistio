@@ -121,15 +121,21 @@ struct SkiView: View {
                 try? await Task.sleep(for: .seconds(57)); if shownFriend == id { shownFriend = nil }
             }
         }
+        // A tapped message notification: that friend's sheet, with the conversation.
+        .onChange(of: model.openFriendSheet, initial: true) { _, id in
+            guard let id else { return }
+            model.openFriendSheet = nil
+            friendSheet = FriendID(id: id)
+        }
         // Developer screenshots (launch with -openFriend demo-0): that friend's sheet opens once they're on the map.
-        .onChange(of: model.friends.friends.map(\.id)) { _, ids in
+        .onChange(of: model.friends.friends.map(\.id), initial: true) { _, ids in
             if let id = UserDefaults.standard.string(forKey: "openFriend"), !SkiView.openedFriend, ids.contains(id) {
                 SkiView.openedFriend = true
                 friendSheet = FriendID(id: id)
             }
         }
         .sheet(item: $friendSheet) { f in
-            FriendSheet(friendId: f.id).presentationDetents([.medium]).presentationBackground(Color(uiColor: .systemBackground))
+            FriendSheet(friendId: f.id).presentationDetents([.medium, .large]).presentationBackground(Color(uiColor: .systemBackground))
         }
         .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color(uiColor: .systemBackground)) }
         .sheet(item: Binding(get: { model.navigator.nearbyPanel }, set: { model.navigator.nearbyPanel = $0 })) { panel in

@@ -30,6 +30,23 @@ unzip -p "Day_15_-_2026-2027.skiz" Nodes.csv > ~/.pistio/fixtures/day15.csv   # 
 `--speed N` skips ahead N× but makes every move N× faster (speeds, lift detection), so prefer `--speed 1` and a
 `--lead` that ends where you want.
 
+## Release builds
+
+Fixes are verified on **release** builds too. The test hooks (developer sign-in with demo friends, replay) are compiled
+in only when asked, never in store builds:
+
+```sh
+# iOS: Release with the PISTIO_REPLAY condition
+xcodebuild -scheme Pistio -configuration Release -destination "id=$PISTIO_SIM" -derivedDataPath build/dd \
+  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) PISTIO_REPLAY' build
+# Android: release with TEST_HOOKS
+./gradlew :androidApp:assembleRelease -Ppistio.replay=true
+```
+
+`--friend demo-1` opens that demo friend's sheet for the shots (Ana demo-0, Mihai demo-1, Ioana demo-2). Once you're on
+the map the demo friends stand around you: Ana half-way up the nearest lift, Mihai stopped on a slope ~600 m below you for
+4 minutes, Ioana at the nearest hut. During a replay, quick messages follow the replayed day's time of day ("Lunch?").
+
 ## Usage
 
 ```sh

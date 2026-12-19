@@ -84,6 +84,8 @@ class UploadStore(context: Context, private val server: PistioServer, private va
     private val lock = Mutex()
     private val _pending = MutableStateFlow(0)
     val pending: StateFlow<Int> = _pending.asStateFlow()
+    /** Each upload's answer (HTTP status, 0 for none), for whoever queued it (quick messages mark theirs sent). */
+    @Volatile var onResult: (app.pistio.core.net.Upload, Int) -> Unit = { _, _ -> }
 
     init {
         queue.load(runCatching { file.readText() }.getOrNull())
@@ -114,6 +116,7 @@ class UploadStore(context: Context, private val server: PistioServer, private va
         var sent = 0
         for (u in queue.begin(Time.now())) {
             val status = server.post(path(u.kind), u.body)
+            runCatching { onResult(u, status) }
             if (status in 200..299) sent++
             if (!queue.result(u, status, Time.now())) {
                 Diag.log("sync", "upload_paused", mapOf("status" to status, "left" to queue.size,

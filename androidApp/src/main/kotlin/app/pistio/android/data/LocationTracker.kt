@@ -139,6 +139,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             }?.takeIf { it.isNotEmpty() } ?: run { replayPending = false; return@launch }
             val now = System.currentTimeMillis() / 1000.0
             val r = app.pistio.core.activity.LiveReplay(pts, cfg.from ?: pts.first().time, cfg.wallStart ?: now, cfg.speed, now)
+            app.pistio.core.social.QuickMessages.replayClockShiftS = (cfg.from ?: pts.first().time) - (cfg.wallStart ?: now)
             replay = r
             android.util.Log.i("Pistio", "replay: ${pts.size} fixes at ${cfg.speed}x")
             var autoStart = cfg.autoStart

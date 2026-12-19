@@ -136,8 +136,8 @@ struct SignInView: View {
                     }
                     .font(.caption).foregroundStyle(.white.opacity(0.55))
                     .disabled(account.busy)
-                    #if DEBUG
-                    Button("Developer sign-in (debug builds only)") { account.continueAsDeveloper() }
+                    #if DEBUG || PISTIO_REPLAY
+                    Button("Developer sign-in (test builds only)") { account.continueAsDeveloper() }
                         .font(.caption).foregroundStyle(.white.opacity(0.7))
                     #endif
                     Text("While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.")

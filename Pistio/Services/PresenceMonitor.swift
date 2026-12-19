@@ -177,17 +177,30 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let action = response.actionIdentifier
         let category = response.notification.request.content.categoryIdentifier
-        let kind = response.notification.request.content.userInfo["kind"] as? String ?? ""
+        let info = response.notification.request.content.userInfo
+        let kind = info["kind"] as? String ?? ""
         await MainActor.run {
             // A friend request (or its answer) pushed by the server: open Friends, where the prompt is.
-            if kind.hasPrefix("friend_") { self.model.openedFriendNotification(kind: kind); return }
+            if kind.hasPrefix("friend_") { self.model.openedFriendNotification(kind: kind, userInfo: info); return }
             self.respond(to: action, category: category)
         }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         // Pistio is open: a friend request shows as the in-app prompt instead of a banner.
-        let kind = notification.request.content.userInfo["kind"] as? String ?? ""
+        let info = notification.request.content.userInfo
+        let kind = info["kind"] as? String ?? ""
+        if kind == "friend_message" {
+            // Straight into the thread (no fetch). Their sheet open: it's on screen already. Mid-run: just the list
+            // (the server made it silent), except "Need help", which shows and rings.
+            return await MainActor.run { () -> UNNotificationPresentationOptions in
+                let m = self.model.messages.received(info)
+                let urgent = (info["urgent"] as? String) == "1"
+                if let m, self.model.visibleFriendSheet == m.fromId, !urgent { return [] }
+                if urgent { return [.banner, .list, .sound] }
+                return self.model.recorder.isRecording ? [.list] : [.banner, .list]
+            }
+        }
         if kind.hasPrefix("friend_") {
             await MainActor.run { Task { await self.model.connectServer() } }
             // "Filip started skiing" isn't asked about in the app: a quiet banner (the server already made it silent while I ski).
