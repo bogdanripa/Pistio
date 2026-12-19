@@ -10,9 +10,10 @@ import kotlin.math.min
 data class SpeedLine(val band: Int, val coordinates: List<Coordinate>, val entry: Int = -1)
 
 /**
- * Descents coloured by speed: yellow where you went slowly, through orange, to deep crimson where you were
- * fastest. Drawn thicker than the slopes and over a dark edge (slopes have a white one), so even the red end never
- * reads as a red piste.
+ * Descents coloured by speed: yellow where you went slowly, through orange, to a clear red where you were
+ * fastest, like Ski Tracks: one thin opaque line over a thin light edge, so laps that cross stay readable (each
+ * later lap is cut out of the ones below by its edge) and the colours stay bright, never maroon. The slopes step
+ * back while recording (faded), so the track is what stands out.
  *
  * Until the day has [FULL_SCALE_SECONDS] of skiing its scale leans on [FALLBACK] (10–60 km/h), blending into the
  * day's own percentiles as runs come in: a first run is never measured against a morning of walking and queues
@@ -26,13 +27,13 @@ object SpeedBands {
     const val COUNT = 6
 
     /**
-     * ARGB, slowest first: yellow → amber → orange → vermilion → red → deep crimson (darker than a red piste's
-     * E11B22), drawn over [CASING].
+     * ARGB, slowest first: yellow → amber → orange → vermilion → red-orange → clear red (not maroon), drawn over
+     * [CASING].
      */
-    val COLORS: List<Long> = listOf(0xFFFFE14DL, 0xFFFFB627L, 0xFFFF8A1FL, 0xFFF2541BL, 0xFFD7261EL, 0xFFA3121BL)
+    val COLORS: List<Long> = listOf(0xFFFFE14DL, 0xFFFFB627L, 0xFFFF8A1FL, 0xFFFA5A1EL, 0xFFEE3020L, 0xFFD9161CL)
 
-    /** The dark edge under the speed colours: the track stands out on white snow and on piste lines. */
-    const val CASING = 0xFF24112EL
+    /** The light edge under the speed colours: separates crossing laps without darkening the line. */
+    const val CASING = 0xFFFFFFFFL
 
     /** Below this (m/s, ~7 km/h) you're standing, shuffling in a queue or walking, not skiing: left out of the scale. */
     const val MOVING = 2.0
@@ -212,7 +213,7 @@ object SpeedBands {
         return out
     }
 
-    /** One descent's [lines] (neighbours sharing their end point) as one line: its dark edge. */
+    /** One descent's [lines] (neighbours sharing their end point) as one line: its light edge. */
     fun casing(lines: List<SpeedLine>): List<Coordinate> =
         lines.flatMapIndexed { k, l -> if (k == 0) l.coordinates else l.coordinates.drop(1) }
 
@@ -233,7 +234,7 @@ object SpeedBands {
 
 /**
  * One run or lift ride of today's track. Draw [LiveTrackLines.units] one after another, each whole (a run's thin
- * dark edge, then its colours; a lift's cable, then its dashes): a later run then covers the edges of the runs it
+ * light edge, then its colours; a lift's cable, then its dashes): a later run then covers the edges of the runs it
  * crosses or laps, so ten laps of one piste read as the latest lap, not as a band of stacked dark outlines.
  */
 class TrackUnit(
@@ -250,10 +251,10 @@ class TrackUnit(
 
 /** How both apps draw the track (pt on iOS, dp on Android). */
 object TrackStyle {
-    /** The live track's coloured line. */
-    const val WIDTH = 9.0
-    /** The dark edge each side of it: thin, so the colour (not the edge) is what you see. */
-    const val CASING_EDGE = 1.5
+    /** The live track's coloured line: thin, like Ski Tracks, so overlapping laps stay apart. */
+    const val WIDTH = 5.0
+    /** The light edge each side of it: thin, so the colour (not the edge) is what you see. */
+    const val CASING_EDGE = 0.75
     /** A lift's dark cable and its light dashes, as shares of [WIDTH]. */
     const val LIFT_CABLE = 0.6
     const val LIFT_DASH = 0.4
@@ -262,9 +263,9 @@ object TrackStyle {
     fun casingWidth(width: Double): Double = width + 2 * CASING_EDGE
 }
 
-/** Today's track as the live map draws it: descents by speed band over a dark edge, lifts dashed. */
+/** Today's track as the live map draws it: descents by speed band over a light edge, lifts dashed. */
 class LiveTrackLines(
-    /** Descents, one line each: the dark edge ([SpeedBands.CASING]) drawn under the coloured lines. */
+    /** Descents, one line each: the light edge ([SpeedBands.CASING]) drawn under the coloured lines. */
     val casings: List<List<Coordinate>>,
     /** Per band ([SpeedBands.COUNT]), the lines in that band: draw each band as one layer. */
     val bands: List<List<List<Coordinate>>>,

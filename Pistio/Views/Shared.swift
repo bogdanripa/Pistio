@@ -354,8 +354,8 @@ final class LiveTrackLayer {
     }
 }
 
-/// Where you skied: one connected line, descents coloured by speed (yellow slow → orange → red fast, [SpeedBands])
-/// over a thin dark edge, thicker than the slopes (which have a white edge) so even its red end never reads as a red piste;
+/// Where you skied: one connected line, descents coloured by speed (yellow slow → orange → clear red fast, [SpeedBands])
+/// over a thin light edge, thin like Ski Tracks so crossing laps stay apart (the slopes are faded while recording);
 /// lifts you rode as a thinner dark line with light dashes, so a ride up never looks like a descent. [LiveTrack] also
 /// draws a climb the live analysis hasn't confirmed yet (still on the gondola) as a lift.
 /// Run by run and lift by lift in time order, each whole and opaque ([TrackUnit]): a later lap covers the edges of the
@@ -388,9 +388,9 @@ struct TrackOverlay: MapContent {
 
 extension Color {
     private static let speedBands: [Color] = SpeedBands.shared.COLORS.map { Color(argb: $0.int64Value) }
-    /// Speed band [b] of [SpeedBands]: yellow (slow) → orange → deep red (fast).
+    /// Speed band [b] of [SpeedBands]: yellow (slow) → orange → red (fast).
     static func speedBand(_ b: Int) -> Color { speedBands[max(0, min(b, speedBands.count - 1))] }
-    /// The dark edge under the speed colours.
+    /// The light edge under the speed colours.
     static let trackCasing = Color(argb: SpeedBands.shared.CASING)
 }
 

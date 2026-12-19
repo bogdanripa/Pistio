@@ -36,7 +36,7 @@ val TrackLiftDash = Color(0xFFE5E7EB)
 
 /**
  * Today's track as one map item (one [PathsOverlay], a few paths per run, never one overlay per segment):
- * one connected line, descents coloured by speed, yellow (slow) → orange → red (fast), over a thin dark edge and thicker than the slopes; lifts a thinner dark line with
+ * one connected line, descents coloured by speed, yellow (slow) → orange → red (fast), over a thin light edge, thin like Ski Tracks; lifts a thinner dark line with
  * light dashes (see [app.pistio.core.activity.LiveTrack], which also treats a not-yet-confirmed climb as a lift).
  * Drawn run by run and lift by lift in time order, each whole ([app.pistio.core.activity.TrackUnit]): a later lap
  * covers the edges of the earlier ones it crosses, so laps never stack into a dark band. All opaque.
@@ -55,7 +55,7 @@ fun trackItems(speed: app.pistio.core.activity.LiveSpeedTrack, points: List<app.
 }
 
 /**
- * [units] as path styles in drawing order: each run's thin dark edge then its colours (one path per band), each lift's
+ * [units] as path styles in drawing order: each run's thin light edge then its colours (one path per band), each lift's
  * cable then its dashes. [width] is the coloured line's (dp); [liftCable], [liftDash] and [runColor] (a run without
  * speed colours) are for the Logbook's own colours.
  */

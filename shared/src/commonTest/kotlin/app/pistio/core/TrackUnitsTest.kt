@@ -102,6 +102,10 @@ class TrackUnitsTest {
         val w = TrackStyle.WIDTH
         // Each side of the colour, the edge is a fraction of it: the colour is what you see.
         assertTrue(TrackStyle.CASING_EDGE * 2 <= w / 3)
+        // Thin like Ski Tracks, over a light edge (never a dark outline).
+        assertTrue(w <= 6.0)
+        val edge = app.pistio.core.activity.SpeedBands.CASING
+        assertTrue(listOf(16, 8, 0).all { (edge shr it and 0xFF) >= 0xE0 }, "edge ${edge.toString(16)} isn't light")
         assertEquals(w + 2 * TrackStyle.CASING_EDGE, TrackStyle.casingWidth(w))
         assertTrue(TrackStyle.LIFT_DASH < TrackStyle.LIFT_CABLE && TrackStyle.LIFT_CABLE < 1.0)
     }

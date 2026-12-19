@@ -174,9 +174,9 @@ class SpeedBandsTest {
 
     @Test
     fun speedColoursAreYellowToRedAndStandApartFromPistes() {
-        // Yellow → orange → red is Bogdan's call; the red end shares a hue with red pistes and the orange with
-        // freeride, so those are told apart by the dark edge and the width (see SpeedBands). Never green, blue,
-        // black or grey, and the fastest band is darker than a red piste.
+        // Yellow → orange → red is Bogdan's call (his reference: Ski Tracks). The red end shares a hue with red
+        // pistes and the orange with freeride; the slopes are faded while recording. Never green, blue, black or
+        // grey, and the fastest band is a clear red, not maroon or near-black.
         fun rgb(c: Long) = Triple((c shr 16 and 0xFF).toInt(), (c shr 8 and 0xFF).toInt(), (c and 0xFF).toInt())
         fun luma(c: Long) = rgb(c).let { (r, g, b) -> 0.2126 * r + 0.7152 * g + 0.0722 * b }
         val others = listOf(app.pistio.core.map.PisteDifficulty.NOVICE, app.pistio.core.map.PisteDifficulty.EASY,
@@ -187,7 +187,9 @@ class SpeedBandsTest {
             assertTrue(d > 90, "${c.toString(16)} is close to piste ${q.toString(16)}: $d")
         }
         val red = app.pistio.core.map.PisteMapStyle.pisteColor(app.pistio.core.map.PisteDifficulty.INTERMEDIATE)
-        assertTrue(luma(SpeedBands.COLORS.last()) < luma(red) - 10, "top band not darker than a red piste")
+        val (tr, tg, tb) = rgb(SpeedBands.COLORS.last())
+        assertTrue(tr >= 0xD0 && tg <= 0x30 && tb <= 0x30, "top band ${SpeedBands.COLORS.last().toString(16)} isn't a clear red")
+        assertTrue(luma(SpeedBands.COLORS.last()) >= luma(red) - 10, "top band darker than a red piste: maroon")
         // Slow to fast gets darker all the way, so the scale reads at a glance.
         assertEquals(SpeedBands.COLORS.map(::luma).sortedDescending(), SpeedBands.COLORS.map(::luma))
     }

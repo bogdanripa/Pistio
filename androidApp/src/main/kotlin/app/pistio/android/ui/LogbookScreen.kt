@@ -287,7 +287,7 @@ private fun dayItems(ins: DayInsights, picked: Int?, density: Float): List<MapIt
         styles += PathStyle(ps.map { it.path }, Color(color).copy(alpha = 0.22f).toArgb(), if (dashed) w * 0.4f else w * 0.6f, if (dashed) dash else null)
     }
     val wide = if (selected != null) 1.35f else 1f
-    // Piece by piece in time order, each whole (its thin dark edge, then its speed colours; a lift's white edge, then
+    // Piece by piece in time order, each whole (its thin light edge, then its speed colours; a lift's white edge, then
     // its dashes): later runs cover the edges of earlier laps. A run without speed lines keeps its slope's colour.
     val shown = ins.units.indices.filter { selected == null || ins.units[it].entry == selected }
     val pieceOf = shown.associate { ins.units[it] to ins.pieces.getOrNull(it) }

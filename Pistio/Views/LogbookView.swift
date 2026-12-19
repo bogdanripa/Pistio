@@ -300,7 +300,7 @@ private struct DayTrackOverlay: MapContent {
         ForEach(dim) { l in
             MapPolyline(coordinates: l.coords).stroke(Color.speedBand(l.band).opacity(0.25), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         }
-        // Descents coloured by speed (yellow slow → orange → red fast) over a thin dark edge; lifts keep a white one.
+        // Descents coloured by speed (yellow slow → orange → red fast) over a thin light edge; lifts keep a white one.
         ForEach(units) { u in
             if u.lift {
                 MapPolyline(coordinates: u.line).stroke(.white, style: StrokeStyle(lineWidth: w * 0.55 + 3, lineCap: .round, lineJoin: .round))
