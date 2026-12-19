@@ -93,10 +93,20 @@ class PistioServer(context: Context) {
     data class Location(
         val id: String, val name: String, val position: Coordinate?, val activity: ActivityKind?, val way: String?,
         val battery: Int?, val paused: Boolean, val updatedAt: Double,
+        /** Recording a day right now (null from an older server). */
+        val skiing: Boolean? = null,
     )
 
-    suspend fun locations(): List<Location> {
-        val arr = call("GET", "/api/locations").getJSONArray("friends")
+    /**
+     * Friends at the same ski area as me. [here]: where I am now and which ski area, for before my day starts (my
+     * last shared position is old then); used by the server for that check only, never stored.
+     */
+    suspend fun locations(here: Pair<Coordinate, String?>? = null): List<Location> {
+        val query = here?.let { (c, area) ->
+            "?lat=" + "%.5f".format(java.util.Locale.ROOT, c.latitude) + "&lon=" + "%.5f".format(java.util.Locale.ROOT, c.longitude) +
+                (area?.let { "&area=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "")
+        } ?: ""
+        val arr = call("GET", "/api/locations$query").getJSONArray("friends")
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             Location(
@@ -106,6 +116,7 @@ class PistioServer(context: Context) {
                 way = o.optString("way").takeIf { it.isNotEmpty() },
                 battery = if (o.has("battery")) o.getInt("battery") else null,
                 paused = o.optBoolean("paused"), updatedAt = o.getDouble("updatedAt"),
+                skiing = if (o.has("skiing")) o.getBoolean("skiing") else null,
             )
         }
     }

@@ -24,6 +24,7 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
     private var manualUntil = 0.0
     private var browseUntil = 0.0
     private var here: Coordinate? = null
+    private var hereAt = 0.0
 
     /** "Welcome to …" for the Ski tab, set when an area opens because you arrived there. */
     private val _welcome = MutableStateFlow<String?>(null)
@@ -53,12 +54,24 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
 
     fun pickedByHand() { manualUntil = Time.now() + 2 * 3600 }
 
+    /**
+     * Where I am (the latest fix from the last two hours, mine or [other]'s, e.g. the presence check's) and the open
+     * ski area, only when I'm in it: not when exploring another area or away from the slopes. Null otherwise.
+     */
+    fun hereInArea(other: Pair<Coordinate, Double>? = null): Pair<Coordinate, String>? {
+        val (c, at) = listOfNotNull(here?.let { it to hereAt }, other).maxByOrNull { it.second } ?: return null
+        val open = resorts.info.value ?: return null
+        if (Time.now() - at >= 2 * 3600 || _browsing.value || _away.value || !open.box.expanded(ResortFinder.MARGIN).contains(c)) return null
+        return c to open.id
+    }
+
     fun known(): List<ResortInfo> = (resorts.downloaded.value + ResortInfo.presets).distinctBy { it.id }
     private fun listed(): List<ResortInfo> = tiles.values.flatten()
 
     fun onLocation(c: Coordinate) {
         val now = Time.now()
         here = c
+        hereAt = now
         if (busy || resorts.loading.value) return
         val open = resorts.info.value
         if (open != null && open.box.expanded(ResortFinder.MARGIN).contains(c)) { _away.value = false; _browsing.value = false; return }

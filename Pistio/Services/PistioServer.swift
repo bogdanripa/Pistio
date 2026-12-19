@@ -116,11 +116,22 @@ final class PistioServer {
         let way: String?
         let battery: Int?
         let paused: Bool
+        /// Recording a day right now (nil from an older server).
+        let skiing: Bool?
         let updatedAt: Date
     }
 
-    func locations() async throws -> [Location] {
-        let r = try await call("GET", "/api/locations")
+    /// Friends at the same ski area as me. [here]: where I am now and which ski area, for before my day
+    /// starts (my last shared position is old then); used by the server for that check only, never stored.
+    func locations(here: (Coordinate, String?)? = nil) async throws -> [Location] {
+        var path = "/api/locations"
+        if let (c, area) = here {
+            path += String(format: "?lat=%.5f&lon=%.5f", c.latitude, c.longitude)
+            if let area, let a = area.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=+?#"))) {
+                path += "&area=\(a)"
+            }
+        }
+        let r = try await call("GET", path)
         let list = r["friends"] as? [[String: Any]] ?? []
         let kinds: [ActivityKind] = [.skiing, .lift, .stopped]
         return list.compactMap { o in
@@ -133,7 +144,8 @@ final class PistioServer {
             return Location(id: id, name: name, position: pos,
                             activity: (o["activity"] as? String).flatMap { a in kinds.first { $0.name == a } },
                             way: o["way"] as? String, battery: o["battery"] as? Int,
-                            paused: o["paused"] as? Bool ?? false, updatedAt: Date(timeIntervalSince1970: updated))
+                            paused: o["paused"] as? Bool ?? false, skiing: o["skiing"] as? Bool,
+                            updatedAt: Date(timeIntervalSince1970: updated))
         }
     }
 

@@ -190,6 +190,11 @@ final class AppModel {
             return r.lastPoint
         }
         friends.currentArea = { [weak self] in self?.map?.id }
+        // Before my day starts: where I am now, so friends already skiing here show up (no extra fixes asked).
+        friends.here = { [weak self] in
+            guard let self, !self.recorder.isRecording else { return nil }
+            return self.autoResort.hereInArea(other: self.presence.lastFix).map { ($0.0, $0.1) }
+        }
         friends.afterPoll = { [weak self] in await self?.rideShares.poll() }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }

@@ -26,6 +26,7 @@ struct SkiView: View {
         @Bindable var model = model
         let _ = Perf.count("skiView.body")
         let drawerFull = model.recorder.isRecording && drawer == .full
+        let skiing = model.friendsSkiing
         ZStack(alignment: .bottom) {
             map.ignoresSafeArea(edges: .top)
             VStack(spacing: 8) {
@@ -39,13 +40,14 @@ struct SkiView: View {
                         ResortPickerPrompt { withAnimation { awayDismissed = true } }
                     }
                     // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
+                    // Friends already skiing (on the Start card) say it better: then no nudge.
                     if !awayPrompt, !model.recorder.isRecording, model.rideShares.offer == nil, model.navigator.route == nil,
-                       model.regroup.summary == nil, model.friendNudge.shows(.home) {
+                       model.regroup.summary == nil, skiing.isEmpty, model.friendNudge.shows(.home) {
                         FriendNudgeCard().transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .padding(.horizontal) }
-                if model.recorder.isRecording { RecordingPanel(stop: $drawer) } else { StartPanel() }
+                if model.recorder.isRecording { RecordingPanel(stop: $drawer) } else { StartPanel(skiing: skiing, onSkiingTap: showSkiing) }
             }
         }
         .safeAreaInset(edge: .top) { if !drawerFull { topBar.transition(.move(edge: .top).combined(with: .opacity)) } }
@@ -266,6 +268,15 @@ struct SkiView: View {
         }
     }
 
+    /// "Already skiing" tapped: the map shows them; one friend, their sheet too.
+    private func showSkiing(_ list: [Friend]) {
+        Diag.log("friends_skiing", "tap", ["n": list.count])
+        guard let box = BoundingBox.companion.enclosing(coords: list.map(\.position)) else { return }
+        let frame = list.count == 1 ? BoundingBox.companion.around(c: box.center, metres: 1_200) : box.expanded(metres: 600)
+        withAnimation { camera = .region(frame.region) }
+        if list.count == 1, let f = list.first, model.friends.friends.contains(where: { $0.id == f.id }) { friendSheet = FriendID(id: f.id) }
+    }
+
     private func picture(_ id: String) -> String? { model.social.graph.friends.first { $0.id == id }?.picture }
 
     @MapContentBuilder private var mapExtras: some MapContent {
@@ -365,6 +376,10 @@ struct SkiView: View {
 /// ("Welcome to Madonna di Campiglio"). Asks for location the first time.
 struct StartPanel: View {
     @Environment(AppModel.self) private var model
+    /// Friends already skiing here today: they take the tagline's place.
+    var skiing: [Friend] = []
+    var onSkiingTap: ([Friend]) -> Void = { _ in }
+    @State private var loggedSkiing = 0
 
     var body: some View {
         let sp = model.speech
@@ -378,8 +393,12 @@ struct StartPanel: View {
                     .font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                 Text((name ?? sp.t(en: "Let's go", ro: "Hai pe pârtie")).uppercased())
                     .font(.display(32)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
-                Text(sp.t(en: "Runs, lifts, speed, and where your crew is.", ro: "Coborâri, instalații, viteză și unde e gașca."))
-                    .font(.body(15)).foregroundStyle(.white.opacity(0.72))
+                if skiing.isEmpty {
+                    Text(sp.t(en: "Runs, lifts, speed, and where your crew is.", ro: "Coborâri, instalații, viteză și unde e gașca."))
+                        .font(.body(15)).foregroundStyle(.white.opacity(0.72))
+                } else {
+                    FriendsSkiingRow(skiing: skiing, onTap: onSkiingTap).padding(.vertical, 2)
+                }
                 if model.settings.skiDayReminders {
                     Label(sp.t(en: "We'll remind you if you forget", ro: "Îți amintim dacă uiți"), systemImage: "bell.fill")
                         .font(.body(13, .bold)).foregroundStyle(Color.brandTeal)
@@ -409,6 +428,11 @@ struct StartPanel: View {
             .accessibilityLabel(sp.t(en: "Start recording", ro: "Pornește înregistrarea"))
         }
         .nightPanel()
+        // Seen: logged once per change in how many (no names).
+        .onChange(of: skiing.count, initial: true) { _, n in
+            if n > 0, n != loggedSkiing { Diag.log("friends_skiing", "impression", ["n": n]) }
+            loggedSkiing = n
+        }
     }
 }
 
