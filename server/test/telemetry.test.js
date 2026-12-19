@@ -149,3 +149,45 @@ test('ride plausibility: against the lift length, else the crowd\'s usual ride, 
   assert.equal(liftRides(rows, now, 3).a, undefined);
   assert.equal(liftRides([...rows, { lift_id: 'a', ride_s: 345, measured_at: now - 60 }], now, 3).a, 345);
 });
+
+test('medians: odd and even counts, outliers, weights', async () => {
+  const { median, weightedMedian } = await import('../telemetry.js');
+  assert.equal(median([300, 60, 120]), 120);
+  assert.equal(median([60, 120, 180, 240]), 150, 'even count: the midpoint of the middle two');
+  assert.equal(median([60, 90, 120, 3000]), 105, 'one 50-minute "queue" (a coffee by the station) barely moves it');
+  assert.equal(median([42]), 42);
+  assert.equal(median([]), null);
+  assert.equal(weightedMedian([{ v: 60, w: 3 }, { v: 600, w: 1 }]), 60, 'a heavy value wins');
+  assert.equal(weightedMedian([{ v: 60, w: 1 }, { v: 600, w: 1 }]), 330);
+  assert.equal(weightedMedian([{ v: 60, w: 0 }, { v: 600, w: 1 }]), 600, 'zero weight counts for nothing');
+});
+
+test('live waits: an outlier does not drag the live wait up, an even count gives the midpoint', () => {
+  const rows = [
+    { lift_id: 'chair', wait_s: 120, measured_at: now - 60 },
+    { lift_id: 'chair', wait_s: 150, measured_at: now - 60 },
+    { lift_id: 'chair', wait_s: 180, measured_at: now - 60 },
+    { lift_id: 'chair', wait_s: 3000, measured_at: now - 60 },
+    { lift_id: 'tbar', wait_s: 60, measured_at: now - 30 },
+    { lift_id: 'tbar', wait_s: 120, measured_at: now - 30 },
+  ];
+  const out = liveWaits(rows, now);
+  // A mean would say 862 s; the median says what most people stood.
+  assert.equal(out.find((x) => x.liftId === 'chair').wait, 165);
+  assert.equal(out.find((x) => x.liftId === 'tbar').wait, 90);
+});
+
+test('ride times and usual waits: below the minimum samples there is no number (apps keep their defaults)', async () => {
+  const { typicalWaits } = await import('../telemetry.js');
+  const rides = liftRides([
+    { lift_id: 'a', ride_s: 400, measured_at: now - 60 },
+    { lift_id: 'a', ride_s: 410, measured_at: now - 60 },
+    { lift_id: 'a', ride_s: 3000, measured_at: now - 60 },
+    { lift_id: 'b', ride_s: 300, measured_at: now - 60 },
+  ], now, 3);
+  assert.equal(rides.a, 410, 'a stop mid-ride does not stretch the lift\'s usual ride');
+  assert.equal(rides.b, undefined);
+  const at = (wait) => ({ lift_id: 'L', wait_s: wait, measured_at: now - 86400, slot: 21, day_type: 'we' });
+  assert.equal(typicalWaits([at(300), at(300)], now).L, undefined, 'two samples are not a pattern');
+  assert.equal(typicalWaits([at(240), at(300), at(360), at(3000)], now).L['we-21'], 330);
+});
