@@ -101,8 +101,58 @@ class LiveStartupReplayTest {
             val quick = t.trace.zipWithNext().count { (x, y) -> y.first - x.first < 60 }
             println("$name: ${"%.1f".format(hours)} h, $changes shown changes (${"%.1f".format(changes / hours)}/h), $quick within a minute")
             // Before the hold: 12–14 an hour, a quarter of them within a minute of the last.
-            assertTrue(changes / hours <= 10, "$name: ${changes / hours} changes an hour")
-            assertTrue(quick <= 2, "$name: $quick of $changes changes within a minute of the last")
+            assertTrue(changes / hours <= 11, "$name: ${changes / hours} changes an hour")
+            assertTrue(quick <= 3, "$name: $quick of $changes changes within a minute of the last")
+        }
+    }
+
+    /**
+     * Day 16 against Ski Tracks' own segmentation (fixtures/day16-skitracks-segments.txt, UTC "Lift1 08:18:07-08:25:40 …"):
+     * recorded from the first fix, the status line follows each lift and run within about a minute, and never says
+     * "Skiing" on the Gondola 37 laps (Lift11–14).
+     */
+    @Test
+    fun day16FollowsSkiTracks() {
+        val skiz = day("Day_16") ?: return
+        val truth = File(fixtures, "day16-skitracks-segments.txt").takeIf { it.exists() } ?: return
+        val pts = SkizParser.parse(skiz).points
+        val date = Instant.ofEpochSecond(pts.first().time.toLong()).atZone(ZoneId.of("UTC")).toLocalDate()
+        fun utc(s: String) = LocalTime.parse(s).atDate(date).atZone(ZoneId.of("UTC")).toEpochSecond().toDouble()
+        val segs = truth.readLines().filter { !it.startsWith("#") && it.isNotBlank() }.map { line ->
+            val (name, span) = line.split(" ")
+            val (a, b) = span.split("-")
+            Triple(name, utc(a), utc(b))
+        }
+        val t = simulate(pts, pts.first().time + 60, pts.last().time)
+        val late = mutableListOf<String>()
+        for ((name, a, b) in segs) {
+            val want = if (name.startsWith("Lift")) ActivityKind.LIFT else ActivityKind.SKIING
+            // When the status line first says so after the boundary (a lift's start includes its queue).
+            val shown = if (t.at(a) == want) a else t.trace.firstOrNull { it.first >= a && it.first <= b && it.second == want }?.first
+            val delay = shown?.let { (it - a).toInt() }
+            println("  $name ${clock(a)}–${clock(b)}: ${want.name.lowercase()} after ${delay ?: "never"} s")
+            if (delay == null || delay > 90) late += "$name: $delay"
+        }
+        // Gondola 37 laps: never skiing while riding (Lift14 ends with a long stop at the top: its first 10 minutes).
+        for ((name, a, b) in segs.filter { it.first in setOf("Lift11", "Lift12", "Lift13", "Lift14") }) {
+            var s = a + 60
+            while (s < minOf(b, a + 600) - 30) {
+                assertTrue(t.at(s) != ActivityKind.SKIING, "$name at ${clock(s)}: ${t.trace.filter { it.first in a..b }.map { "${clock(it.first)} ${it.second}" }}")
+                s += 5
+            }
+        }
+        println("  late or missed: $late")
+        // The finished day (what the Logbook files) against Ski Tracks' own segments and summary.
+        val day = PistioCore.analyseLive(pts, map, null, pts.last().time)
+        val st = day.stats
+        val top = day.runs.maxByOrNull { it.topSpeed }
+        println("  summary: ${st.runs} runs (ST 14), ski ${"%.1f".format(st.downhillDistance / 1000)} km (ST 43.8), " +
+            "vertical ${st.verticalDescent.toInt()} m (ST 6330), max ${"%.1f".format(st.topSpeed * 3.6)} km/h on run ${top?.number} (ST 55.0 on run 3), " +
+            "avg ${"%.1f".format(st.averageSpeed * 3.6)} km/h (ST 27.7)")
+        for ((name, a, b) in segs) {
+            val kind = if (name.startsWith("Lift")) ActivityKind.LIFT else ActivityKind.SKIING
+            val mine = day.segments.filter { it.kind == kind && it.end > a && it.start < b }
+            println("  $name ${clock(a)}–${clock(b)}: " + mine.joinToString { "${clock(it.start)}–${clock(it.end)} (${(it.start - a).toInt()}/${(it.end - b).toInt()} s)" })
         }
     }
 

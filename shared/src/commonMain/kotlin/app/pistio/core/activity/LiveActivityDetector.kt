@@ -66,6 +66,10 @@ object LiveActivityDetector {
         val sparseHold: Double = 1.5,
         /** Without a state to go on, a fix this recent (s) that hasn't been followed by another is standing still. */
         val freshFix: Double = 120.0,
+        /** A queue shuffles: fixes within this (m) of the last one count as the same spot when there are few of them. */
+        val queueRadius: Double = 30.0,
+        /** Within this (m) of a lift's bottom station, coming to a stop is joining its queue. */
+        val bottomRadius: Double = 100.0,
     )
 
     private val default = Config()
@@ -85,7 +89,7 @@ object LiveActivityDetector {
 
     /**
      * [classify], plus whether a change from [previous] is decisive: boarding a lift on a clear climb
-     * ([Config.boardingGain]), getting off at a lift's top station, or a stop after standing still on a lift for
+     * ([Config.boardingGain]), getting off at a lift's top station, joining a lift's queue, or a stop after standing still on a lift for
      * [Config.liftStopHold] (that waited already). Everything else may be a blip and is worth holding.
      */
     fun verdict(
@@ -113,6 +117,9 @@ object LiveActivityDetector {
         val tail = recent(points, config)
         if (tail.size < config.minFixes || tail.last().time - tail.first().time < config.minSpan) {
             if (sparse != null) return decide(sparse.first, previous, points, map, config)
+            // A few fixes, all on the same spot for a while (a queue: the phone only reports when it moves): standing.
+            if (previous != null && end - stillSince(points, config, config.queueRadius) >= config.minSpan)
+                return decide(still(points, map, previous, end, config), previous, points, map, config)
             if (previous != null) return Verdict(previous)
             // A fresh start with a few fixes: shuffling or standing (a queue) is a stop already; moving waits.
             val speed = median(tail.indices.map { speedAt(tail, it) })
@@ -154,9 +161,16 @@ object LiveActivityDetector {
 
     /**
      * A change off a lift is decisive at its top station, and so is a stop after one (it already waited
-     * [Config.liftStopHold], see [still]); any other change is decisive only where [verdict] says.
+     * [Config.liftStopHold], see [still]); so is stopping after skiing next to a lift's bottom station (its queue).
+     * Any other change is decisive only where [verdict] says.
      */
     private fun decide(state: ActivityKind, previous: ActivityKind?, points: List<TrackPoint>, map: ResortMap?, config: Config): Verdict {
+        // Skiing up to a lift and stopping: its queue, at once (not "Skiing" for another minute in the queue).
+        if (previous == ActivityKind.SKIING && state == ActivityKind.STOPPED && map != null) {
+            val at = points.last().coordinate
+            val queue = map.ways.values.any { it.isLift && it.geometry.size >= 2 && it.geometry.first().distanceTo(at) <= config.bottomRadius }
+            return Verdict(state, decisive = queue)
+        }
         if (previous != ActivityKind.LIFT || state == ActivityKind.LIFT) return Verdict(state)
         if (state == ActivityKind.STOPPED || map == null) return Verdict(state, decisive = state == ActivityKind.STOPPED)
         val at = points.last().coordinate
@@ -205,10 +219,10 @@ object LiveActivityDetector {
     }
 
     /** When the skier arrived where they stand: the first of the latest fixes all within [Config.stillRadius]. */
-    internal fun stillSince(points: List<TrackPoint>, config: Config = default): Double {
+    internal fun stillSince(points: List<TrackPoint>, config: Config = default, radius: Double = config.stillRadius): Double {
         val here = points.last().coordinate
         var k = points.size - 1
-        while (k > 0 && points[k - 1].coordinate.distanceTo(here) <= config.stillRadius) k--
+        while (k > 0 && points[k - 1].coordinate.distanceTo(here) <= radius) k--
         return points[k].time
     }
 
