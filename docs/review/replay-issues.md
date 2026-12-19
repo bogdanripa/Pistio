@@ -19,7 +19,7 @@ Contact sheet: `docs/review/replay-contact-sheet.png`. Individual shots: `docs/r
 | # | Moment | Platform | What's wrong | Status |
 |---|--------|----------|--------------|--------|
 | 1 | Sign-in / onboarding | both | GPS ran on screens with no map: sign-in and onboarding showed the location arrow, and Android started fused updates before an account existed. | **Fixed here.** The map's location (iOS `mapWantsLocation`, Android `startForegroundUpdates`) now starts only once signed in. A recording still always gets GPS. This lowers GPS duty and makes no network calls. |
-| 2 | 03 gondola (10:39) | iOS | Mid-gondola the status says **"Skiing Red 73 Spinale dire…"**, while the same drawer counts the lift and shows "Last queue: Gondola 37". The live state and the Lock Screen/watch mislabel the ride. | Open. This is live activity detection (`LiveActivityDetector`), which no branch owns. It is too risky to tune without the replay test below. |
+| 2 | 03 gondola (10:39) | iOS | Mid-gondola the status says **"Skiing Red 73 Spinale dire…"**, while the same drawer counts the lift and shows "Last queue: Gondola 37". The live state and the Lock Screen/watch mislabel the ride. | Open. See the cross-check below: the shared detector gets this lift right on the raw track, so the start-up path is the suspect. No branch owns it. |
 | 3 | 02 lift queue (10:34) | iOS | Standing in the Spinale queue (shuffling forward) reads **"Skiing"**. The queue should read Stopped, or better "In the queue". | Open, same owner as #2. |
 | 4 | 05 chairlift (~09:49–09:52) | iOS | On the Nube d'Oro chair the status reads **"Stopped"**. `still()` only keeps LIFT if the previous state was LIFT, so a chair that was never recognised falls straight to Stopped. | Open, same owner as #2. |
 | 5 | 04 gondola, a fix every 75 s | iOS | With sparse fixes (cabin, phone in a pocket) the status stays **"Starting…"** for the whole ride. The detector needs 5 fixes within 30 s, and no fallback exists. A fallback could use the day's segments or the lift line when fixes are sparse. | Open, same owner as #2. |
@@ -30,6 +30,20 @@ Contact sheet: `docs/review/replay-contact-sheet.png`. Individual shots: `docs/r
 | 10 | Whole day (DB `logs`) | both | Chattiness: 30–50% of live states recorded for real users last **under a minute** (for one user, the lift median was 35 s and the skiing median 56 s). Every flip is a Lock Screen/watch update and possibly a voice line. | Open, same owner as #2. Needs hysteresis (say 45–60 s) before announcing a change. |
 | 11 | START card with friends skiing | iOS | "X is already skiing" copy. | **claude/friends-skiing**. Not reviewed here. |
 | 12 | Offline | both | Not captured (see Coverage). | **claude/offline-first**. |
+
+### Cross-check: the shared detector on the raw days
+`LiveStateReplayTest` was run on day 14 and day 15. It samples the live state every 10 s.
+
+| Day | Hours | State changes | Within a minute of the last change | Mid-lift samples read as lift | Mid-lift samples read as skiing |
+|-----|-------|---------------|------------------------------------|-------------------------------|---------------------------------|
+| Day 14 | 7.4 h | 106 (14/h) | 30 | 90% | 1% |
+| Day 15 | 6.9 h | 84 (12/h) | 21 | 85% | 0% |
+
+So on the raw tracks the core detector rarely calls a lift "skiing". The mislabels in #2–#4 all came within about
+2 minutes of START, after the morning so far had been loaded at once. They are therefore most likely in the
+app-side start-up path, for example the state carried over at START or which fixes reach the detector, rather than
+in the thresholds. A user pressing START late, or the app being relaunched mid-day, would hit the same path. Look
+there first. #10 holds on the raw tracks too: about a quarter of changes follow the previous one within a minute.
 
 The serif area names (PRADALAGO, SPINALE) are the intended piste-map look and are not an issue.
 
