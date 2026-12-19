@@ -423,6 +423,8 @@ data class Friend(
     val charging: Boolean? = null,
     /** They turned sharing off on purpose (Life360's "location paused"), as opposed to losing signal. */
     val sharingPaused: Boolean = false,
+    /** Recording a day right now, as the server says (null: an older server, or demo friends). */
+    val skiing: Boolean? = null,
     /** Where they're navigating to and when they should get there, while it can still be true. */
     val heading: app.pistio.core.social.HeadingTo? = null,
 ) {

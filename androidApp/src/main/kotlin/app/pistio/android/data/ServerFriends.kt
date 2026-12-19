@@ -49,12 +49,21 @@ class ServerFriendsService(
     private val dayStart: () -> Double? = { null },
     /** While the recording is paused, the last fix: re-shared every 5 min so friends see "paused", not "last seen". */
     private val pausedAt: () -> TrackPoint? = { null },
+    /**
+     * Where I am now and the ski area I'm in, when the app knows (null while recording, browsing another area, or
+     * away). Lets the poll find friends already skiing before my own day starts.
+     */
+    private val here: () -> Pair<Coordinate, String?>? = { null },
     /** Where I'm navigating to, with my ETA, for friends who tap my icon. */
     private val heading: () -> HeadingTo? = { null },
 ) : LiveLocationService {
     private val _friends = MutableStateFlow<List<Friend>>(emptyList())
     override val friends: StateFlow<List<Friend>> = _friends.asStateFlow()
     override val isDemo: Boolean get() = isGuest()
+
+    /** When the server last answered (epoch s): [friends] is what it said then. */
+    private val _loadedAt = MutableStateFlow<Double?>(null)
+    val loadedAt: StateFlow<Double?> = _loadedAt.asStateFlow()
 
     /** Set by the activity: polling is quicker while someone is looking. */
     @Volatile var foreground = false
@@ -133,7 +142,7 @@ class ServerFriendsService(
     private suspend fun pollLocations(): Boolean {
         if (!server.hasSession) return false
         lastPoll = Time.now()
-        val list = runCatching { server.locations() }.getOrElse { e ->
+        val list = runCatching { server.locations(if (sharing()) here() else null) }.getOrElse { e ->
             val status = PistioServer.status(e)
             // Signed out on the server: the token is gone, so polling stops by itself (see onSessionLost).
             if (Backoff.isSignedOut(status)) return false
@@ -151,10 +160,11 @@ class ServerFriendsService(
                 id = l.id, name = l.name, ability = Ability.INTERMEDIATE,
                 position = l.position ?: Coordinate(0.0, 0.0), updatedAt = l.updatedAt,
                 activity = l.activity ?: ActivityKind.STOPPED, currentWay = l.way, battery = l.battery, charging = l.charging,
-                sharingPaused = l.paused || l.position == null,
+                sharingPaused = l.paused || l.position == null, skiing = l.skiing,
                 heading = l.heading?.takeIf { FriendLive.headingCurrent(it, l.updatedAt, now) },
             )
         }
+        _loadedAt.value = Time.now()
         return true
     }
 }

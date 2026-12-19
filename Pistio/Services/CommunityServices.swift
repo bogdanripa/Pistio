@@ -29,10 +29,21 @@ final class AutoResort {
     @ObservationIgnored private var fetching: Set<String> = []
     @ObservationIgnored private var lastView: BoundingBox?
     @ObservationIgnored private var here: Coordinate?
+    @ObservationIgnored private var hereAt: Double = 0
 
     init(resorts: ResortStore) { self.resorts = resorts }
 
     func pickedByHand() { manualUntil = Date().epoch + 2 * 3600 }
+
+    /// Where I am (the latest fix from the last two hours, mine or [other]'s, e.g. the presence monitor's)
+    /// and the open ski area, only when I'm in it: not when exploring another area or away from the slopes.
+    func hereInArea(other: (Coordinate, Double)? = nil) -> (Coordinate, String)? {
+        let mine = here.map { ($0, hereAt) }
+        guard let (c, at) = [mine, other].compactMap({ $0 }).max(by: { $0.1 < $1.1 }), Date().epoch - at < 2 * 3600,
+              !browsing, !away, let open = resorts.currentInfo,
+              open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) else { return nil }
+        return (c, open.id)
+    }
 
     var known: [ResortInfo] {
         resorts.downloaded + resorts.presets.filter { p in !resorts.downloaded.contains { $0.id == p.id } }
@@ -43,6 +54,7 @@ final class AutoResort {
     func onLocation(_ c: Coordinate) {
         let now = Date().epoch
         here = c
+        hereAt = now
         guard !busy, !resorts.isLoading else { return }
         if let open = resorts.currentInfo, open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) {
             away = false

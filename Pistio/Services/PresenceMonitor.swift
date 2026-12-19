@@ -61,6 +61,9 @@ final class PresenceMonitor: NSObject {
         set { UserDefaults.standard.set(PistioJson.shared.encodePresence(m: newValue), forKey: Self.memoryKey) }
     }
 
+    /// The last cheap fix (significant change or region entry) and its time, if any.
+    var lastFix: (Coordinate, Double)? { memory.last.map { ($0.coordinate, $0.time) } }
+
     /// Turns monitoring on or off to match the setting and permission.
     func refresh() {
         guard model.settings.skiDayReminders, hasAlwaysPermission else {

@@ -1,0 +1,56 @@
+import SwiftUI
+import Shared
+
+extension AppModel {
+    /// Friends already skiing here today, before my own day has started (shared `FriendsSkiing` rules), from
+    /// the live-locations poll the app already runs. Empty while recording, for guests and the store reviewer.
+    var friendsSkiing: [Friend] {
+        #if DEBUG
+        // Screenshots: launch with -demoFriendsSkiing YES for two made-up friends on the open map.
+        if UserDefaults.standard.bool(forKey: "demoFriendsSkiing"), !recorder.isRecording, let c = map?.boundingBox?.center {
+            return [("demo-sergiu", "Sergiu", 0.004), ("demo-daniel", "Daniel", -0.006)].map { id, name, d in
+                Friend(id: id, name: name, ability: .intermediate, position: Coordinate(latitude: c.latitude + d, longitude: c.longitude + d),
+                       updatedAt: Date().addingTimeInterval(-90), activity: .skiing, skiing: true)
+            }
+        }
+        #endif
+        let live = friends.friends
+        let seen = live.map { f in
+            FriendsSkiing.Seen(id: f.id, name: f.name, skiing: f.skiing.map { KotlinBoolean(value: $0) },
+                               paused: f.sharingPaused, updatedAt: f.updatedAt.epoch)
+        }
+        let demo = isGuest || (account.account?.id.hasPrefix("review:") ?? false)
+        let loadedAt = friends.loadedAt?.epoch
+        let ids = FriendsSkiing.shared.who(friends: seen, loadedAt: loadedAt.map { KotlinDouble(value: $0) }, now: Date().epoch,
+                                           recording: recorder.isRecording, demo: demo).map(\.id)
+        return ids.compactMap { id in live.first { $0.id == id } }
+    }
+}
+
+/// On the Start card: "Sergiu and Daniel are already skiing. Let's go!" with their pictures. Tap: the map
+/// shows them (one friend: their sheet too).
+struct FriendsSkiingRow: View {
+    @Environment(AppModel.self) private var model
+    let skiing: [Friend]
+    var onTap: ([Friend]) -> Void
+
+    var body: some View {
+        let line = FriendsSkiing.shared.line(names: skiing.map(\.name), sp: model.speech)
+        Button { onTap(skiing) } label: {
+            HStack(spacing: 10) {
+                HStack(spacing: -10) {
+                    ForEach(skiing.prefix(3)) { f in
+                        Avatar(name: f.name, picture: model.social.graph.friends.first { $0.id == f.id }?.picture, size: 30,
+                               ring: Color.brandNavy, ringWidth: 2)
+                    }
+                }
+                Text(line).font(.body(14, .bold)).foregroundStyle(.white).multilineTextAlignment(.leading)
+                    .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(line)
+        .accessibilityHint(model.speech.t(en: "Shows them on the map", ro: "Îi arată pe hartă"))
+    }
+}

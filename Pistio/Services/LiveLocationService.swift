@@ -19,6 +19,8 @@ struct Friend: Identifiable, Hashable {
     var charging: Bool? = nil
     /// They paused sharing on purpose (Life360's "location paused"), as opposed to losing signal.
     var sharingPaused = false
+    /// Recording a day right now, as the server says (nil: an older server, or demo friends).
+    var skiing: Bool? = nil
     /// Where they're navigating to and when they should get there, while it can still be true.
     var heading: HeadingTo? = nil
 
@@ -98,6 +100,9 @@ final class ServerFriendsService: LiveLocationService {
     @ObservationIgnored var currentWay: () -> String? = { nil }
     /// The ski area you're in: friends see you only when they're at the same one (the server compares).
     @ObservationIgnored var currentArea: () -> String? = { nil }
+    /// Where I am now and the ski area I'm in, when the app knows (nil while recording, browsing another
+    /// area, or sharing is off). Lets the poll find friends already skiing before my own day starts.
+    @ObservationIgnored var here: () -> (Coordinate, String?)? = { nil }
     /// Where I'm navigating to, with my ETA, for friends who tap my icon.
     @ObservationIgnored var heading: () -> HeadingTo? = { nil }
     @ObservationIgnored var currentAreaName: () -> String? = { nil }
@@ -105,6 +110,8 @@ final class ServerFriendsService: LiveLocationService {
     @ObservationIgnored var dayStart: () -> Double? = { nil }
     /// Set by the app: polling is quicker while someone is looking.
     @ObservationIgnored var foreground = true { didSet { Diag.foreground = foreground } }
+    /// When the server last answered (the list above is what it said then).
+    private(set) var loadedAt: Date?
 
     private var serverFriends: [Friend] = []
     var friends: [Friend] { isGuest() ? demo.friends : serverFriends }
@@ -207,7 +214,7 @@ final class ServerFriendsService: LiveLocationService {
         guard server.hasSession else { return false }
         lastPoll = Date()
         let list: [PistioServer.Location]
-        do { list = try await server.locations() } catch {
+        do { list = try await server.locations(here: sharing() ? here() : nil) } catch {
             let status = PistioServer.status(of: error)
             // Signed out on the server: the token is gone, so polling stops by itself (see onSessionLost).
             if Backoff.companion.isSignedOut(status: Int32(status)) { return false }
@@ -225,9 +232,10 @@ final class ServerFriendsService: LiveLocationService {
             Friend(id: l.id, name: l.name, ability: .intermediate,
                    position: l.position ?? Coordinate(latitude: 0, longitude: 0), updatedAt: l.updatedAt,
                    activity: l.activity ?? .stopped, currentWay: l.way, battery: l.battery, charging: l.charging,
-                   sharingPaused: l.paused || l.position == nil,
+                   sharingPaused: l.paused || l.position == nil, skiing: l.skiing,
                    heading: FriendLive.shared.headingCurrent(h: l.heading, fixAt: l.updatedAt.epoch, now: now) ? l.heading : nil)
         }
+        loadedAt = Date()
         return true
     }
 }
