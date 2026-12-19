@@ -76,6 +76,8 @@ class MainActivity : ComponentActivity() {
         Diag.log("app", "foreground")
         startForegroundUpdates()
         vm.friends.foreground = true
+        // Requests put off with "Later" are asked about again each time Pistio comes to the front.
+        vm.social.putOff.value = emptySet()
         vm.container.friendNudge.refresh()
         // Friends server session (silently, for accounts signed in before it existed), then sync.
         val activity = this
@@ -105,6 +107,12 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(app.pistio.android.data.FriendNudgeManager.EXTRA_OPEN, false) == true) {
             intent.removeExtra(app.pistio.android.data.FriendNudgeManager.EXTRA_OPEN)
             vm.container.friendNudge.opened()
+            vm.tab.value = Tab.FRIENDS
+            return
+        }
+        // A friend-request notification: Friends, where the prompt and the requests are.
+        if (intent?.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS, false) == true) {
+            intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS)
             vm.tab.value = Tab.FRIENDS
             return
         }

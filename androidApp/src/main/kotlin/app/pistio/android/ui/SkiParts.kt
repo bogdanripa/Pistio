@@ -294,6 +294,13 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         Text("Quiet until a junction or lift is close. Ask with the mic button or your watch: " +
             "\"let's go to slope 32\", \"what's next\", \"how long\", \"stop navigation\". " +
             "With the screen off, a headset button press repeats the next step.", style = MaterialTheme.typography.bodySmall)
+        val fsp = vm.container.speech()
+        SectionTitle(fsp.t("Friends", "Prieteni"))
+        ManageFriendsRow(vm, fsp)
+        ToggleRow(app.pistio.core.social.FriendDayStart.settingTitle(fsp.lang), s.notifyFriendDays) { v ->
+            vm.settings.update { it.copy(notifyFriendDays = v) }
+            vm.container.scope.launch { vm.container.syncFriendDaysSetting() }
+        }
         SectionTitle("Privacy")
         ToggleRow("Share my live location with friends", s.shareLiveLocation) { v ->
             app.pistio.android.Diag.log("sharing", "toggled", mapOf("on" to v))
