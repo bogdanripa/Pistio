@@ -1,7 +1,7 @@
 // Push notifications to phones: APNs (iPhone) and Firebase Cloud Messaging (Android).
 //
 // Each side is off until its credentials are set in the server's environment (never in the repo):
-//   APNS_KEY_ID, APNS_PRIVATE_KEY   an APNs auth key (.p8, "Apple Push Notifications service" enabled in
+//   APNS_KEY_ID, APNS_PRIVATE_KEY (or APNS_KEY_P8_B64: base64 of the .p8)   an APNs auth key (.p8, "Apple Push Notifications service" enabled in
 //                                   the Apple Developer portal); the .p8 contents, newlines may be \n
 //   APNS_TEAM_ID                    defaults to Y6SUP9Q5H2
 //   APNS_TOPIC                      defaults to app.pistio.ios
@@ -41,8 +41,10 @@ export function fcmAccount(raw) {
 }
 
 export function pushConfig(env = process.env) {
-  const apns = env.APNS_KEY_ID && env.APNS_PRIVATE_KEY
-    ? { keyId: env.APNS_KEY_ID, key: pem(env.APNS_PRIVATE_KEY), teamId: env.APNS_TEAM_ID || 'Y6SUP9Q5H2', topic: env.APNS_TOPIC || 'app.pistio.ios' }
+  // The .p8 either as PEM text (APNS_PRIVATE_KEY, "\n" escapes allowed) or base64 of the whole file (APNS_KEY_P8_B64).
+  const apnsKey = env.APNS_PRIVATE_KEY || (env.APNS_KEY_P8_B64 ? Buffer.from(env.APNS_KEY_P8_B64, 'base64').toString('utf8') : '');
+  const apns = env.APNS_KEY_ID && apnsKey
+    ? { keyId: env.APNS_KEY_ID, key: pem(apnsKey), teamId: env.APNS_TEAM_ID || 'Y6SUP9Q5H2', topic: env.APNS_TOPIC || 'app.pistio.ios' }
     : null;
   const fcm = fcmAccount(env.FCM_SERVICE_ACCOUNT);
   return { apns, fcm };
@@ -147,7 +149,7 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
     const out = { sent: 0, gone: [], skipped: 0 };
     for (const t of tokens || []) {
       const apple = t.platform === 'ios';
-      if (apple && !cfg.apns) { out.skipped++; warnOnce('apns', 'push: APNs not configured (APNS_KEY_ID / APNS_PRIVATE_KEY); skipping'); continue; }
+      if (apple && !cfg.apns) { out.skipped++; warnOnce('apns', 'push: APNs not configured (APNS_KEY_ID / APNS_PRIVATE_KEY or APNS_KEY_P8_B64); skipping'); continue; }
       if (!apple && !cfg.fcm) { out.skipped++; warnOnce('fcm', 'push: FCM not configured (FCM_SERVICE_ACCOUNT); skipping'); continue; }
       try {
         const r = apple ? await toApple(t, msg) : await toAndroid(t, msg);

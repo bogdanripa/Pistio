@@ -28,6 +28,13 @@ test('config: .p8 with escaped newlines, service account as JSON or base64', () 
   assert.equal(fcmAccount('nonsense'), null);
 });
 
+test('config: .p8 as base64 of the whole file (APNS_KEY_P8_B64)', () => {
+  const c = pushConfig({ APNS_KEY_ID: 'K', APNS_KEY_P8_B64: Buffer.from(ecKey).toString('base64'), APNS_TEAM_ID: 'T' });
+  assert.equal(c.apns.key, ecKey);
+  assert.equal(c.apns.teamId, 'T');
+  assert.equal(pushConfig({ APNS_KEY_ID: 'K' }).apns, null);
+});
+
 test('APNs: sandbox vs production host, quiet while skiing, gone tokens reported', async () => {
   const calls = [];
   const p = createPush({
