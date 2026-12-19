@@ -11,7 +11,6 @@ struct FriendSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let friendId: String
-    @State private var confirmRemove = false
 
     var body: some View {
         let sp = model.speech
@@ -42,6 +41,10 @@ struct FriendSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Brand.hero))
 
+            if let live, canSee, let h = live.heading {
+                FriendHeadingRow(heading: h, updatedAt: live.updatedAt)
+            }
+
             if let live, canSee {
                 // Facts: equal columns, number big, unit small.
                 HStack(spacing: 0) {
@@ -50,8 +53,12 @@ struct FriendSheet: View {
                         FriendStat(value: sp.distance(m: d), label: sp.t(en: "Away", ro: "Distanță"), symbol: "location.fill")
                     }
                     if let b = live.battery {
-                        FriendStat(value: "\(b)%", label: sp.t(en: "Battery", ro: "Baterie"), symbol: b < 20 ? "battery.25" : "battery.75",
-                                   tint: b < 20 ? .brandSignal : .brandInk)
+                        VStack(spacing: 6) {
+                            BatteryGlyph(percent: b, charging: live.charging, updatedAt: live.updatedAt, size: 14)
+                            Text(sp.t(en: "Battery", ro: "Baterie").uppercased()).font(.body(10, .bold)).tracking(0.8).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 6)
                     }
                 }
                 .padding(.vertical, 14)
@@ -76,18 +83,14 @@ struct FriendSheet: View {
                 .buttonBorderShape(.capsule)
             }
 
-            if saved != nil {
-                Button(role: .destructive) { confirmRemove = true } label: {
-                    Text(sp.t(en: "Remove friend", ro: "Șterge prietenul")).font(.body(14, .semibold))
-                }
-                .frame(maxWidth: .infinity)
-                .confirmationDialog(sp.t(en: "Remove \(name)?", ro: "Ștergi pe \(name)?"), isPresented: $confirmRemove, titleVisibility: .visible) {
-                    Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { model.social.removeFriend(friendId); dismiss() }
-                } message: {
-                    Text(sp.t(en: "You'll stop seeing each other on the map. You can add each other again anytime.",
-                              ro: "Nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând."))
-                }
+            ShowOnMapButton(enabled: canSee, stale: live.map { $0.isStale(now: now) } ?? false,
+                            ago: live.map { sp.minutes(seconds: KotlinDouble(value: now.timeIntervalSince($0.updatedAt))) } ?? "") {
+                model.selectedTab = .ski
+                dismiss()
+                // After the sheet has gone, so the map is the one in front.
+                Task { try? await Task.sleep(for: .milliseconds(350)); model.showFriendOnMap = friendId }
             }
+
             Spacer(minLength: 0)
         }
         .padding(18)

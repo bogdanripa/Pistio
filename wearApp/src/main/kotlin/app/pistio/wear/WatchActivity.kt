@@ -40,7 +40,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
 import app.pistio.core.guidance.Turn
 import app.pistio.core.guidance.VoiceGuide
+import app.pistio.core.map.LiftKind
 import app.pistio.core.watch.WatchState
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -181,10 +184,14 @@ private fun Group(s: WatchState) {
 private fun Idle(s: WatchState, onAction: (String) -> Unit) {
     Text(s.resort ?: "Pistio", fontWeight = FontWeight.Bold, color = BrandTeal)
     if (s.recording) {
-        Text(
-            s.status ?: if (s.paused) "Paused" else when (s.activity) { "LIFT" -> "On the lift"; "SKIING" -> "Skiing"; else -> "Recording" },
-            style = MaterialTheme.typography.caption1,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // On a lift: that lift's icon (a gondola, a chair…), the same outline as on the phone's map.
+            s.lift?.let { Icon(liftIcon(LiftKind.fromKey(it)), contentDescription = null, tint = BrandTeal, modifier = Modifier.size(18.dp)) }
+            Text(
+                s.status ?: if (s.paused) "Paused" else when (s.activity) { "LIFT" -> "On the lift"; "SKIING" -> "Skiing"; else -> "Recording" },
+                style = MaterialTheme.typography.caption1,
+            )
+        }
         Text("${s.runs} runs · ${"%.1f".format(s.skiedMetres / 1000)} km", style = MaterialTheme.typography.body2)
         Text("↓ ${s.verticalMetres.roundToInt()} m · Top ${(s.topSpeed * 3.6).roundToInt()} km/h", style = MaterialTheme.typography.caption3, color = Color.LightGray)
         Spacer(Modifier.height(4.dp))
@@ -201,6 +208,15 @@ private fun SmallButton(icon: ImageVector, label: String, color: Color, onClick:
         Icon(icon, contentDescription = label)
     }
 }
+
+/** The shared lift outlines ([app.pistio.core.map.LiftIcons]) as vectors, built once each. */
+private val liftIcons: Map<LiftKind, ImageVector> = LiftKind.entries.associateWith { k ->
+    ImageVector.Builder(name = "lift_${k.key}", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        .addPath(addPathNodes(k.iconPath), fill = SolidColor(Color.White))
+        .build()
+}
+
+private fun liftIcon(kind: LiftKind): ImageVector = liftIcons.getValue(kind)
 
 private fun turnIcon(turn: Turn?): ImageVector = when (turn) {
     Turn.LEFT -> Icons.Filled.TurnLeft

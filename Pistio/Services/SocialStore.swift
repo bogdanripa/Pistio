@@ -23,6 +23,14 @@ final class SocialStore {
     private(set) var aliases: [Alias] = []
     /// Shown once after opening an invite.
     var welcome: InviteWelcome?
+    /// Friend requests waiting for an answer: ones I got (Accept / Decline) and ones I sent ("Waiting for Sergiu").
+    private(set) var requests = FriendRequests(incoming: [], outgoing: [], accepted: [], skiing: [])
+    /// "Filip started skiing" notes already shown in the app (kept on this phone; no call to the server).
+    private(set) var seenFriendDays: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "seenFriendDays") ?? [])
+    /// Requests the skier answered "Later" to since the app last came to the front.
+    var putOff: Set<String> = []
+    /// A line to show after sending or answering a request ("Request sent…", "You and Bogdan are now friends.").
+    var requestNote: String?
 
     @ObservationIgnored let server: PistioServer
     /// Called with friends who appeared in a sync (someone opened my invite on their phone).
@@ -35,10 +43,117 @@ final class SocialStore {
     init(server: PistioServer) { self.server = server }
     private var graphURL: URL { dir.appendingPathComponent("social.json") }
     private var aliasURL: URL { dir.appendingPathComponent("aliases.json") }
+    private var requestsURL: URL { dir.appendingPathComponent("requests.json") }
 
     func load() {
         if let g = FileStore.read(graphURL, { try PistioJson.shared.decodeSocial(s: $0) }) { graph = g }
         if let a = FileStore.read(aliasURL, { try PistioJson.shared.decodeAliases(s: $0) }) { aliases = a }
+        if let r = FileStore.read(requestsURL, { PistioJson.shared.decodeFriendRequests(s: $0) }) { requests = r }
+        #if DEBUG
+        // Simulator screenshots (launch with -fakeFriendRequests YES): one request in, one out. Never in App Store builds.
+        if UserDefaults.standard.bool(forKey: "fakeFriendRequests") {
+            requests = FriendRequests(
+                incoming: [FriendRequest(id: "fake-in", from: RequestPerson(id: "fake:bogdan", name: "Bogdan", picture: nil), to: nil, createdAt: Date().epoch - 600)],
+                outgoing: [FriendRequest(id: "fake-out", from: nil, to: RequestPerson(id: "fake:sergiu", name: "Sergiu", picture: nil), createdAt: Date().epoch - 300)],
+                accepted: [FriendRequest(id: "fake-ok", from: nil, to: RequestPerson(id: "fake:ana", name: "Ana", picture: nil), createdAt: Date().epoch - 60)],
+                skiing: [FriendSkiing(id: "fake-day1", friendId: "fake:filip", name: "Filip", areaName: "Madonna di Campiglio", at: Date().epoch - 120),
+                         FriendSkiing(id: "fake-day2", friendId: "fake:daniel", name: "Daniel", areaName: "Madonna di Campiglio", at: Date().epoch - 60)])
+            seenFriendDays = []
+            switch UserDefaults.standard.string(forKey: "fakeFriendScene") {
+            case "friends": putOff = ["fake-in"]  // the request answered "Later": the Friends tab with the accepted banner
+            case "day": requests = FriendRequests(incoming: [], outgoing: requests.outgoing, accepted: [], skiing: requests.skiing)
+            default: break
+            }
+        }
+        #endif
+    }
+
+    private var fake: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "fakeFriendRequests")
+        #else
+        return false
+        #endif
+    }
+
+    private func saveRequests(_ r: FriendRequests) {
+        requests = r
+        FileStore.writeText(PistioJson.shared.encodeFriendRequests(r: r), to: requestsURL)
+    }
+
+    /// Friends, groups and requests from a server reply that carries them all (accept / decline / cancel).
+    private func applyReply(_ s: String) {
+        if let g = try? PistioJson.shared.decodeServerSocial(s: s), s.contains("\"friends\"") {
+            save(graph.withServer(serverFriends: g.friends, serverGroups: g.groups))
+        }
+        saveRequests(PistioJson.shared.decodeFriendRequests(s: s))
+    }
+
+    // MARK: Friend requests
+
+    /// "Bogdan wants to be your friend" → Accept / Decline.
+    func answer(_ r: FriendRequest, accept: Bool, lang: Lang) {
+        let name = r.from?.name ?? ""
+        saveRequests(requests.withoutIncoming(id: r.id))
+        Diag.log("friends", accept ? "request_accepted" : "request_declined")
+        guard !fake else {
+            if accept { requestNote = FriendRequestPrompt.shared.accepted(name: name, lang: lang) }
+            return
+        }
+        let server = self.server
+        Task {
+            do {
+                applyReply(try await server.answerFriendRequest(r.id, accept: accept))
+                if accept { requestNote = FriendRequestPrompt.shared.accepted(name: name, lang: lang) }
+            } catch {
+                Diag.log("friends", "request_answer_failed", ["status": PistioServer.status(of: error)], level: "warn")
+                await sync(meName: nil)
+            }
+        }
+    }
+
+    /// "Sergiu accepted your friend request" was shown: not again, on any of my phones.
+    func friendDaysSeen(_ list: [FriendSkiing]) {
+        seenFriendDays.formUnion(list.map(\.id))
+        // Only recent ones matter (the server keeps them 12 hours); don't let the list grow forever.
+        let live = Set(requests.skiing.map(\.id))
+        if seenFriendDays.count > 50 { seenFriendDays = seenFriendDays.intersection(live) }
+        if !fake { UserDefaults.standard.set(Array(seenFriendDays), forKey: "seenFriendDays") }
+        Diag.log("friends", "friend_day_seen", ["count": list.count])
+    }
+
+    func acceptedSeen(_ r: FriendRequest) {
+        saveRequests(requests.withoutAccepted(id: r.id))
+        Diag.log("friends", "accepted_seen")
+        guard !fake else { return }
+        let server = self.server
+        Task { _ = try? await server.seenAcceptedRequest(r.id) }
+    }
+
+    /// The sender takes back a request ("Waiting for Sergiu" → Cancel).
+    func cancel(_ r: FriendRequest) {
+        saveRequests(requests.withoutOutgoing(id: r.id))
+        Diag.log("friends", "request_cancelled")
+        guard !fake else { return }
+        let server = self.server
+        Task { if let s = try? await server.cancelFriendRequest(r.id) { applyReply(s) } }
+    }
+
+    /// Sends a request to someone from "people you skied near" or by exact email; returns what to tell the sender.
+    func sendRequest(toId: String?, email: String?, typed: String, lang: Lang) async -> (ok: Bool, text: String) {
+        do {
+            let (reply, raw) = try await server.sendFriendRequest(toId: toId, email: email)
+            Diag.log("friends", "request_sent", ["via": email != nil ? "email" : "nearby", "status": reply.status])
+            if let r = reply.request, reply.status == "sent" { saveRequests(requests.withOutgoing(r: r)) }
+            if reply.status == "accepted" { applyReply(raw) }
+            return (reply.status != "no_match", FriendRequestPrompt.shared.sendResult(reply: reply, typed: typed, lang: lang))
+        } catch {
+            let status = PistioServer.status(of: error)
+            Diag.log("friends", "request_send_failed", ["status": status], level: "warn")
+            let busy = status == 429
+            return (false, busy ? (lang == .ro ? "Prea multe cereri. Încearcă din nou mai târziu." : "Too many requests. Try again later.")
+                               : (lang == .ro ? "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal." : "Couldn't reach Pistio. Try again when you have signal."))
+        }
     }
 
     var activeGroups: [SkiGroup] { graph.activeGroups(now: Date().epoch) }
@@ -88,10 +203,17 @@ final class SocialStore {
         if let meName { try? await server.setName(meName) }
         let now = Date().epoch
         for i in graph.sentInvites where i.expiresAt > now { try? await server.register(i) }
-        if let st = try? await server.social() {
+        if let reply = try? await server.socialAndRequests() {
+            let st = reply.graph, reqs = reply.requests
             let known = Set(graph.friends.map(\.id))
             save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
-            let fresh = st.friends.filter { !known.contains($0.id) }
+            if !fake {
+                let newIn = reqs.incoming.filter { r in !requests.incoming.contains { $0.id == r.id } }
+                if synced, !newIn.isEmpty { Diag.log("friends", "request_received", ["count": newIn.count]) }
+                saveRequests(reqs)
+            }
+            // Friends from an accepted request get "Sergiu accepted your friend request" in the app instead.
+            let fresh = st.friends.filter { !known.contains($0.id) && $0.viaInvite != "request" }
             // The first sync after launch only catches up (no "new friend" for everyone already there).
             if synced, !fresh.isEmpty { onNewFriends(fresh) }
             synced = true

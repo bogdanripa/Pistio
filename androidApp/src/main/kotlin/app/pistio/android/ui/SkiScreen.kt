@@ -33,6 +33,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -141,6 +143,7 @@ fun PistioRoot(vm: AppViewModel) {
     val settingsState by vm.settings.state.collectAsStateWithLifecycle()
     if (!settingsState.askedLevel) { LevelScreen(vm); return }
     val sp = vm.container.speech()
+    val requests by vm.social.requests.collectAsStateWithLifecycle()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -151,13 +154,18 @@ fun PistioRoot(vm: AppViewModel) {
                     Triple(Tab.LOGBOOK, sp.t("Logbook", "Jurnal"), Icons.Filled.Book),
                     Triple(Tab.MORE, sp.t("More", "Mai mult"), Icons.Filled.Menu),
                 ).forEach { (t, label, icon) ->
+                    val badge = if (t == Tab.FRIENDS) requests.incoming.size else 0
                     NavigationBarItem(selected = tab == t, onClick = { vm.tab.value = t },
-                        icon = { Icon(icon, null) }, label = { Text(label) })
+                        icon = {
+                            if (badge > 0) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text("$badge") } }) { Icon(icon, null) }
+                            else Icon(icon, null)
+                        }, label = { Text(label) })
                 }
             }
         },
     ) { padding ->
         InviteWelcomeDialog(vm)
+        FriendRequestDialog(vm)
         AfterDayFriendsSheet(vm)
         Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
             when (tab) {
@@ -166,6 +174,8 @@ fun PistioRoot(vm: AppViewModel) {
                 Tab.LOGBOOK -> LogbookScreen(vm)
                 Tab.MORE -> MoreScreen(vm)
             }
+            AcceptedBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
+            FriendDayBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
         }
     }
 }
@@ -233,6 +243,29 @@ fun SkiScreen(vm: AppViewModel) {
     val pictureOf: (String) -> String? = { id -> socialGraph.friends.firstOrNull { it.id == id }?.picture }
     LaunchedEffect(socialGraph.friends.map { it.picture }) { socialGraph.friends.forEach { app.pistio.android.data.Photos.load(it.picture) } }
     var friendSheet by remember { mutableStateOf<String?>(null) }
+    // "Show on map": about 1.3 km around them, or both of us when I'm within 2 km; pin highlighted for a moment,
+    // their heading route drawn for a minute.
+    var shownFriend by remember { mutableStateOf<String?>(null) }
+    var spotlight by remember { mutableStateOf<String?>(null) }
+    val showFriend by vm.showFriendOnMap.collectAsStateWithLifecycle()
+    LaunchedEffect(showFriend) {
+        val id = showFriend ?: return@LaunchedEffect
+        vm.showFriendOnMap.value = null
+        val f = friends.firstOrNull { it.id == id } ?: return@LaunchedEffect
+        val pts = mutableListOf(f.position)
+        rec.lastPoint?.coordinate?.takeIf { it.distanceTo(f.position) < 2_000.0 }?.let { pts += it }
+        f.heading?.let { pts += app.pistio.core.Coordinate(it.lat, it.lon) }
+        val near = BoundingBox.around(f.position, 650.0)
+        focus = if (pts.size == 1) near else BoundingBox.enclosing(pts)?.let { b ->
+            val dLat = (b.maxLatitude - b.minLatitude) * 0.25; val dLon = (b.maxLongitude - b.minLongitude) * 0.25
+            BoundingBox(minOf(b.minLatitude - dLat, near.minLatitude), minOf(b.minLongitude - dLon, near.minLongitude),
+                maxOf(b.maxLatitude + dLat, near.maxLatitude), maxOf(b.maxLongitude + dLon, near.maxLongitude))
+        } ?: near
+        shownFriend = id
+        spotlight = id
+        kotlinx.coroutines.delay(3_000); if (spotlight == id) spotlight = null
+        kotlinx.coroutines.delay(57_000); if (shownFriend == id) shownFriend = null
+    }
     friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val tracking = rec.isRecording && rec.segments.any { it.kind != app.pistio.core.activity.ActivityKind.STOPPED }
@@ -247,6 +280,8 @@ fun SkiScreen(vm: AppViewModel) {
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
         selectedWay?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
         route?.let { r -> addAll(routeItems(r.shown, map?.ways.orEmpty(), focusedLeg)) }
+        // The friend whose sheet is open: their way to where they're heading.
+        (friendSheet ?: shownFriend)?.let { id -> friends.firstOrNull { it.id == id }?.let { addAll(headingItems(vm, it)) } }
         nearbyPanel?.options?.forEachIndexed { i, o -> add(MapItem.Numbered(o.poi.coordinate, i + 1, o.poi.name ?: o.poi.displayName)) }
         val g = group
         if (g != null) {
@@ -258,7 +293,7 @@ fun SkiScreen(vm: AppViewModel) {
             val crew = vm.container.crewIds()
             friends.filter { crew.isEmpty() || it.id in crew }
                 .forEach { f -> add(MapItem.Friend(f.position, f.name, f.activity.color, f.isStale(), ((app.pistio.core.Time.now() - f.updatedAt) / 60).toInt(),
-                    id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId)) }
+                    id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId || f.id == spotlight)) }
         }
         rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
         if (contributions.isNotEmpty()) {
@@ -284,6 +319,7 @@ fun SkiScreen(vm: AppViewModel) {
                     focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
+            OfflineBadge(vm, sp)
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
             if (map != null) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -611,7 +647,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
         if (stop >= 1) {
             Spacer(Modifier.height(10.dp))
             if (st.runs > 0) Row {
-                LiveStat(Format.speedNumber(st.averageSpeed), "km/h", sp.t("Avg speed", "Viteză medie"), Modifier.weight(1f))
+                LiveStat(Format.speedNumber(st.averageSpeed), "km/h", sp.t("Typical speed", "Viteză tipică"), Modifier.weight(1f))
                 LiveStat(Format.distanceNumber(st.verticalDescent), Format.distanceUnit(st.verticalDescent), sp.t("Vertical", "Diferență"), Modifier.weight(1f))
                 LiveStat("${st.liftRides}", "", sp.t("Lifts", "Instalații"), Modifier.weight(1f))
             }

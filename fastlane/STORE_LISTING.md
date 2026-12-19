@@ -2,10 +2,10 @@
 
 Metadata files: `fastlane/metadata/android/en-US` (Google Play, `fastlane supply` layout) and
 `fastlane/metadata/ios/en-US` (App Store, `fastlane deliver` layout). Live URLs:
-- Marketing: https://pistio-coolify.bogdanripa.com/
-- Privacy policy: https://pistio-coolify.bogdanripa.com/privacy.html (Play: App content > Privacy policy)
-- Support: https://pistio-coolify.bogdanripa.com/support.html, email pistio@bogdanripa.com (both stores)
-- Terms: https://pistio-coolify.bogdanripa.com/terms.html
+- Marketing: https://pistioapp.com/
+- Privacy policy: https://pistioapp.com/privacy.html (Play: App content > Privacy policy)
+- Support: https://pistioapp.com/support.html, email pistio@bogdanripa.com (both stores)
+- Terms: https://pistioapp.com/terms.html
 
 ## Categories and ratings
 - App Store: primary **Sports**, secondary **Navigation**. Age rating 4+ (no objectionable content;

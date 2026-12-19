@@ -32,6 +32,8 @@ data class SettingsState(
     val language: String = "system",
     /** Remind me to start (and finish) recording when I'm at a ski area. Needs "Allow all the time" location. */
     val skiDayReminders: Boolean = true,
+    /** A notification when a friend at the same ski area starts skiing (kept on the server too). */
+    val notifyFriendDays: Boolean = true,
     /** "Avoid black slopes", "prefer red over black": per colour, used for every new itinerary. */
     val routePrefs: RoutePreferences = RoutePreferences.INTERMEDIATE,
     /** Onboarding's "How do you ski?" answered (or skipped). */
@@ -76,6 +78,7 @@ class Settings(context: Context) {
             voiceGuidance = prefs.getBoolean("voiceGuidance", true),
             language = prefs.getString("language", "system") ?: "system",
             skiDayReminders = prefs.getBoolean("skiDayReminders", true),
+            notifyFriendDays = prefs.getBoolean("notifyFriendDays", true),
         ).let { st ->
             fun choice(k: String, d: SlopeChoice) = runCatching { SlopeChoice.valueOf(prefs.getString(k, "")!!) }.getOrDefault(d)
             val base = st.ability.prefs
@@ -102,6 +105,7 @@ class Settings(context: Context) {
             .putBoolean("voiceGuidance", s.voiceGuidance)
             .putString("language", s.language)
             .putBoolean("skiDayReminders", s.skiDayReminders)
+            .putBoolean("notifyFriendDays", s.notifyFriendDays)
             .putString("prefBlue", s.routePrefs.blue.name)
             .putString("prefRed", s.routePrefs.red.name)
             .putString("prefBlack", s.routePrefs.black.name)

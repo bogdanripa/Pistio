@@ -46,6 +46,9 @@ final class ResortStore {
 
     var presets: [ResortInfo] { ResortInfo.companion.presets }
 
+    /// This area's slopes and lifts are on the phone: it opens, routes and guides with no signal.
+    func isSaved(_ id: String) -> Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent("\(id).json").path) }
+
     /// Only the list of areas on this phone: which one opens depends on where you are (AutoResort).
     func loadLastResort() async {
         downloaded = FileStore.read(indexURL) { try PistioJson.shared.decodeResorts(s: $0) } ?? []
@@ -132,6 +135,7 @@ final class ResortStore {
     }
 
     private func fromPistio(_ info: ResortInfo, query: String) async -> Data? {
+        if Connectivity.forcedOffline { return nil }
         let b = info.box
         let body: [String: Any] = ["id": info.id, "name": info.name,
                                    "bbox": [b.minLatitude, b.minLongitude, b.maxLatitude, b.maxLongitude], "query": query]
@@ -148,6 +152,7 @@ final class ResortStore {
     /// Runs an Overpass query against the public endpoints in turn, twice, backing off when a server
     /// is busy (429/504 or an HTML error page instead of JSON).
     func overpass(_ query: String, timeout: TimeInterval = 30) async throws -> Data {
+        if Connectivity.forcedOffline { throw URLError(.notConnectedToInternet) }
         var lastError: Error = URLError(.cannotConnectToHost)
         var allowed = CharacterSet.urlQueryAllowed
         allowed.remove(charactersIn: "&+=;")

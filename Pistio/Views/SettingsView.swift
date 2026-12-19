@@ -68,6 +68,15 @@ struct SettingsView: View {
                     Text("Opens by itself where you are; areas you've visited work offline.")
                 }
                 Section {
+                    NavigationLink { ManageFriendsView() } label: {
+                        LabeledContent(model.speech.t(en: "Manage friends", ro: "Gestionează prietenii"), value: "\(model.social.graph.friends.count)")
+                    }
+                    Toggle(FriendDayStart.shared.settingTitle(lang: model.speech.lang), isOn: $settings.notifyFriendDays)
+                        .onChange(of: settings.notifyFriendDays) { _, _ in Task { await model.syncFriendDaysSetting() } }
+                } header: {
+                    Text(model.speech.t(en: "Friends", ro: "Prieteni"))
+                }
+                Section {
                     Toggle("Share my live location with friends", isOn: $settings.shareLiveLocation)
                     Toggle("Help improve the map with my tracks", isOn: $settings.contributeTraces)
                 } header: {

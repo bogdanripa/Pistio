@@ -166,23 +166,34 @@ export function liveWaits(rows, now) {
   }
   const out = [];
   for (const [liftId, list] of byLift) {
-    list.sort((a, b) => a.wait - b.wait);
-    const total = list.reduce((t, x) => t + x.w, 0);
-    let acc = 0, wait = list[list.length - 1].wait;
-    for (const x of list) { acc += x.w; if (acc >= total / 2) { wait = x.wait; break; } }
+    const wait = Math.round(weightedMedian(list.map((x) => ({ v: x.wait, w: x.w }))));
     const latestAt = Math.max(...list.map((x) => x.at));
     out.push({ liftId, wait, samples: list.length, latestAt, lowConfidence: list.length < 2 });
   }
   return out.sort((a, b) => a.liftId.localeCompare(b.liftId));
 }
 
-function weightedMedian(list) {
-  list.sort((a, b) => a.v - b.v);
-  const total = list.reduce((t, x) => t + x.w, 0);
+/**
+ * The weighted median of [list] ({v, w}): the value with half the weight on either side. Where the halfway mark
+ * falls exactly between two values (an even count of equal weights) it is their midpoint, as a plain median.
+ * Medians, not means, everywhere here: one skier who stopped for a coffee by the station mustn't move a lift's wait.
+ */
+export function weightedMedian(list) {
+  const xs = list.filter((x) => x.w > 0).sort((a, b) => a.v - b.v);
+  if (!xs.length) return null;
+  const total = xs.reduce((t, x) => t + x.w, 0);
+  const eps = total * 1e-9;
   let acc = 0;
-  for (const x of list) { acc += x.w; if (acc >= total / 2) return x.v; }
-  return list[list.length - 1].v;
+  for (let i = 0; i < xs.length; i++) {
+    acc += xs[i].w;
+    if (Math.abs(acc - total / 2) <= eps && i + 1 < xs.length) return (xs[i].v + xs[i + 1].v) / 2;
+    if (acc >= total / 2) return xs[i].v;
+  }
+  return xs[xs.length - 1].v;
 }
+
+/** The plain median of [values], or null when there are none. */
+export const median = (values) => weightedMedian(values.map((v) => ({ v, w: 1 })));
 
 /** Per lift, the median ride time (s) over the season, recent rides counting more; needs [minSamples] rides. */
 export function liftRides(rows, now, minSamples = 2) {
@@ -195,7 +206,7 @@ export function liftRides(rows, now, minSamples = 2) {
     by.get(r.lift_id).push({ v: r.ride_s, w: Math.exp(-age / HISTORY_DECAY_S) });
   }
   const out = {};
-  for (const [lift, list] of by) if (list.length >= minSamples) out[lift] = weightedMedian(list);
+  for (const [lift, list] of by) if (list.length >= minSamples) out[lift] = Math.round(weightedMedian(list));
   return out;
 }
 
@@ -222,7 +233,7 @@ export function typicalWaits(rows, now) {
   for (const [key, list] of by) {
     if (list.length < 3 || !list.some((x) => x.own)) continue;
     const [lift, slot] = key.split('|');
-    (out[lift] ??= {})[slot] = weightedMedian(list);
+    (out[lift] ??= {})[slot] = Math.round(weightedMedian(list));
   }
   return out;
 }
