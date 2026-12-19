@@ -144,13 +144,22 @@ final class PistioServer {
 
     func leaveGroup(_ id: String) async throws { _ = try await call("POST", "/api/groups/\(Self.escape(id))/leave") }
 
-    func putLocation(_ c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = nil) async throws {
+    func putLocation(_ c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = nil,
+                     dayStart: Double? = nil, areaName: String? = nil) async throws {
         var body: [String: Any] = ["lat": c.latitude, "lon": c.longitude, "activity": activity.name]
+        // When my recording started: the server tells friends at the same area once ("Filip started skiing").
+        if let dayStart { body["dayStart"] = dayStart }
+        if let areaName { body["areaName"] = areaName }
         if let altitude { body["alt"] = altitude }
         if let way { body["way"] = way }
         if let battery { body["battery"] = battery }
         if let area { body["area"] = area }
         _ = try await call("PUT", "/api/location", body)
+    }
+
+    /// Whether I hear when friends start skiing. -> the value the server keeps.
+    func setNotifications(friendDays: Bool) async throws {
+        _ = try await call("PUT", "/api/notifications", ["friendDays": friendDays])
     }
 
     func pauseLocation() async throws { _ = try await call("PUT", "/api/location", ["paused": true]) }

@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
         vm.friends.foreground = true
         // Requests put off with "Later" are asked about again each time Pistio comes to the front.
         vm.social.putOff.value = emptySet()
+        vm.container.friendNudge.refresh()
         // Friends server session (silently, for accounts signed in before it existed), then sync.
         val activity = this
         lifecycleScope.launch { vm.container.connectServer(activity) }
@@ -87,6 +88,7 @@ class MainActivity : ComponentActivity() {
         Diag.log("app", "background")
         Diag.flushSoon()
         vm.friends.foreground = false
+        vm.container.friendNudge.refresh()
         // The recording service keeps its own updates; this one only feeds the visible map.
         client.removeLocationUpdates(callback)
         super.onStop()
@@ -101,6 +103,13 @@ class MainActivity : ComponentActivity() {
 
     /** .gpx / .skiz opened or shared from another app go straight to import. */
     private fun handleIntent(intent: Intent?) {
+        // From the "skiing is better with friends" notification: to Friends, where the empty list has the buttons.
+        if (intent?.getBooleanExtra(app.pistio.android.data.FriendNudgeManager.EXTRA_OPEN, false) == true) {
+            intent.removeExtra(app.pistio.android.data.FriendNudgeManager.EXTRA_OPEN)
+            vm.container.friendNudge.opened()
+            vm.tab.value = Tab.FRIENDS
+            return
+        }
         // A friend-request notification: Friends, where the prompt and the requests are.
         if (intent?.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS, false) == true) {
             intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS)

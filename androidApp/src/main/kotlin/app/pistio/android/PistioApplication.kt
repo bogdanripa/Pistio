@@ -10,6 +10,7 @@ import app.pistio.android.data.LiveLocationService
 import app.pistio.android.data.LocationTracker
 import app.pistio.android.data.LogbookRepository
 import app.pistio.android.data.PresenceManager
+import app.pistio.android.data.FriendNudgeManager
 import app.pistio.android.data.PushRegistrar
 import app.pistio.core.social.Sighting
 import app.pistio.core.social.Crew
@@ -126,6 +127,8 @@ class AppContainer(app: Application) {
         battery = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)
             ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
         currentArea = { mapState.value?.first?.id },
+        currentAreaName = { mapState.value?.first?.name },
+        dayStart = { tracker.state.value.takeIf { it.isRecording && !it.demo }?.startedAt },
         pausedAt = { tracker.state.value.takeIf { it.isRecording && it.isPaused && !it.demo }?.lastPoint },
     )
     val presence = PresenceManager(app)
@@ -192,6 +195,11 @@ class AppContainer(app: Application) {
     val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } })
 
+    /** "Skiing is better with friends": the card, the after-day prompt and the weekly-at-most notification. */
+    val friendNudge = FriendNudgeManager(app, scope,
+        friendCount = { social.graph.value.friends.size }, recording = { tracker.state.value.isRecording },
+        demo = { account.isGuest || account.isReview }, speech = { speech() })
+
     /**
      * Makes sure this phone has a friends-server session (trading a Google ID token for one), then
      * syncs friends. Without [activity] it only uses a token from a sign-in that just happened.
@@ -207,6 +215,17 @@ class AppContainer(app: Application) {
         }
         social.sync(settings.current.displayName.takeIf { it != "Me" })
         push.register()
+        syncFriendDaysSetting()
+    }
+
+    private val friendDayPrefs = app.getSharedPreferences("friend-days", android.content.Context.MODE_PRIVATE)
+
+    /** "When friends start skiing" changed since the server last heard: tell it (one call, only after a change). */
+    suspend fun syncFriendDaysSetting() {
+        val prefs = friendDayPrefs
+        val want = settings.current.notifyFriendDays
+        if (!server.hasSession || (prefs.contains("synced") && prefs.getBoolean("synced", true) == want)) return
+        runCatching { server.setNotifications(want) }.onSuccess { prefs.edit().putBoolean("synced", want).apply() }
     }
 
     /** How Pistio talks to this skier: their language and their (and their groups') nicknames. */
@@ -323,7 +342,14 @@ class AppContainer(app: Application) {
                     "segments" to day.segments.groupingBy { it.kind.name }.eachCount().toString(), "queues" to full.liftQueues.size,
                     "skiing" to day.stats.skiingTime, "lift" to day.stats.liftTime, "top" to day.stats.topSpeed))
                 if (!tracker.state.value.demo) learnPace(full)
+                friendNudge.dayFinished()
             }
+        }
+        // Not chatty while skiing: a pending friend nudge is cancelled when a day starts and worked out again
+        // after it ends; a new friend (or the account changing) stops or moves it too.
+        scope.launch {
+            combine(tracker.state.map { it.isRecording }.distinctUntilChanged(), social.graph.map { it.friends.size }.distinctUntilChanged(),
+                account.account.map { it?.id }.distinctUntilChanged()) { _, _, _ -> }.collect { friendNudge.refresh() }
         }
         Diag.init(app, server, settings.deviceId, scope)
         Diag.area = { mapState.value?.first?.id }

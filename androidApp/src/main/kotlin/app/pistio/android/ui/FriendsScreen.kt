@@ -81,13 +81,15 @@ fun FriendsScreen(vm: AppViewModel) {
     var newGroup by remember { mutableStateOf(false) }
     var nickname by remember { mutableStateOf<MapWay?>(null) }
     var pickWay by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf<String?>(null) }
     var meetUp by remember { mutableStateOf(false) }
     var friendSheet by remember { mutableStateOf<String?>(null) }
     friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
     if (meetUp) { MeetUpScreen(vm, onBack = { meetUp = false }); return }
 
     val crew = Crew.of(graph, now)
+    val nudgeState by vm.container.friendNudge.state.collectAsStateWithLifecycle()
+    val recState by vm.tracker.state.collectAsStateWithLifecycle()
+    val emptyState = vm.container.friendNudge.shows(app.pistio.core.social.FriendNudgePlace.FRIENDS, nudgeState, graph.friends.size, recState.isRecording)
     val crewIds = crew?.memberIds?.filter { it != vm.userId }.orEmpty()
     var showAll by remember { mutableStateOf(false) }
     val map = mapState?.first
@@ -140,6 +142,8 @@ fun FriendsScreen(vm: AppViewModel) {
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(Modifier.heightIn(min = 6.dp))
+            // No friends yet: the friendly empty state comes first, with the three ways to add someone.
+            if (emptyState) FriendsEmptyState(vm, sp)
             FriendRequestsSection(vm, sp)
             suggestion?.let { s ->
                 androidx.compose.material3.Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Brand.Ice)) {
@@ -179,7 +183,7 @@ fun FriendsScreen(vm: AppViewModel) {
                     Text(if (folded) sp.t("Show", "Arată") else sp.t("Hide", "Ascunde"))
                 }
             }
-            if (graph.friends.isEmpty()) Text(sp.t("No friends yet. Send an invite: they're your friend as soon as they open it.",
+            if (graph.friends.isEmpty() && !emptyState) Text(sp.t("No friends yet. Send an invite: they're your friend as soon as they open it.",
                 "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid.") +
                 (if (live.isNotEmpty()) sp.t(" Until then, the skiers on the map (${live.joinToString { it.name }}) are demo friends so you can try regrouping.",
                     " Până atunci, schiorii de pe hartă (${live.joinToString { it.name }}) sunt prieteni demo, ca să poți încerca regruparea.") else ""),
@@ -198,7 +202,6 @@ fun FriendsScreen(vm: AppViewModel) {
                                 l.battery?.let { "🔋$it%" }).joinToString(" · ")
                         }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = { removing = f.id }) { Icon(Icons.Filled.Close, sp.t("Remove", "Șterge")) }
                 }
                 HorizontalDivider()
             }
@@ -236,15 +239,6 @@ fun FriendsScreen(vm: AppViewModel) {
 
     if (newGroup) NewGroupDialog(sp, onDismiss = { newGroup = false }) { name, today ->
         vm.social.newGroup(name, vm.userId, today); newGroup = false
-    }
-    removing?.let { id ->
-        val name = graph.friends.firstOrNull { it.id == id }?.name ?: ""
-        AlertDialog(onDismissRequest = { removing = null },
-            title = { Text(sp.t("Remove $name?", "Ștergi pe $name?")) },
-            text = { Text(sp.t("You'll stop seeing each other on the map. You can invite them again anytime.",
-                "Nu vă mai vedeți pe hartă. Vă puteți invita din nou oricând.")) },
-            confirmButton = { TextButton(onClick = { vm.social.removeFriend(id); removing = null }) { Text(sp.t("Remove", "Șterge")) } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(sp.t("Cancel", "Anulează")) } })
     }
     if (pickWay) mapState?.first?.let { map ->
         WayPickerDialog(sp, map.catalog, onDismiss = { pickWay = false }) { pickWay = false; nickname = it }

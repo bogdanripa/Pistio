@@ -80,4 +80,23 @@ class FriendRequestTest {
         assertTrue(out.withoutOutgoing("r2").isEmpty)
         assertEquals(listOf("r2"), reqs.withoutIncoming("r1").incoming.map { it.id })
     }
+
+    @Test
+    fun friendsStartingTheirDay() {
+        val reply = """{"friends":[],"incoming":[],"skiing":[{"id":"7","friendId":"g:f","name":"Filip","areaName":"Madonna di Campiglio","at":2},
+            {"id":"8","friendId":"g:d","name":"Daniel","at":3}]}"""
+        val r = app.pistio.core.PistioJson.decodeFriendRequests(reply)
+        assertEquals(2, r.skiing.size)
+        val all = app.pistio.core.social.FriendDayStart.toShow(r, emptySet(), recording = false, paused = false, activity = null)
+        assertEquals("Filip and Daniel are skiing at Madonna di Campiglio", app.pistio.core.social.FriendDayStart.title(all, app.pistio.core.i18n.Lang.EN))
+        assertEquals("Filip și Daniel schiază la Madonna di Campiglio", app.pistio.core.social.FriendDayStart.title(all, app.pistio.core.i18n.Lang.RO))
+        val one = app.pistio.core.social.FriendDayStart.toShow(r, setOf("8"), recording = false, paused = false, activity = null)
+        assertEquals("Filip started skiing at Madonna di Campiglio", app.pistio.core.social.FriendDayStart.title(one, app.pistio.core.i18n.Lang.EN))
+        assertEquals("Filip a început ziua de schi la Madonna di Campiglio", app.pistio.core.social.FriendDayStart.title(one, app.pistio.core.i18n.Lang.RO))
+        // Not mid-run: it waits for a stop.
+        assertTrue(app.pistio.core.social.FriendDayStart.toShow(r, emptySet(), recording = true, paused = false,
+            activity = app.pistio.core.activity.ActivityKind.SKIING).isEmpty())
+        assertEquals(2, app.pistio.core.social.FriendDayStart.toShow(r, emptySet(), recording = true, paused = false,
+            activity = app.pistio.core.activity.ActivityKind.STOPPED).size)
+    }
 }

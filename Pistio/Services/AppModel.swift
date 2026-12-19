@@ -97,6 +97,10 @@ final class AppModel {
     @ObservationIgnored private var _regroup: RegroupController?
     var regroup: RegroupController { _regroup! }
     var regroupIfReady: RegroupController? { _regroup }
+    /// "Skiing is better with friends": the card, the after-day prompt and the weekly-at-most notification.
+    @ObservationIgnored private var _friendNudge: FriendNudgeController?
+    var friendNudge: FriendNudgeController { _friendNudge! }
+    var friendNudgeIfReady: FriendNudgeController? { _friendNudge }
 
     /// One model per app: Siri / Shortcuts intents reach it too.
     static let shared = AppModel()
@@ -130,9 +134,13 @@ final class AppModel {
         _rideShares = RideShareStore(model: self)
         _watch = WatchBridge(model: self)
         _presence = PresenceMonitor(model: self)
+        _friendNudge = FriendNudgeController(model: self)
         _liveActivity = LiveActivityController(model: self)
         _nearby = NearbyAnnouncer { [weak self] text in self?.navigator.announce(text, important: true) }
-        recorder.onStop = { [weak self] in self?.liveActivity.end() }
+        recorder.onStop = { [weak self] in
+            self?.liveActivity.end()
+            self?.friendNudge.refresh()
+        }
         recorder.onLocation = { [weak self] point in self?.handle(point) }
         recorder.onStateChange = { [weak self] in
             self?.watch.push()
@@ -149,6 +157,7 @@ final class AppModel {
                     Diag.log("recording", "day_finished", ["points": day.points.count, "runs": Int(day.stats.runs),
                         "queues": measured.liftQueues.count, "skiing": day.stats.skiingTime, "lift": day.stats.liftTime, "top": day.stats.topSpeed])
                     if self?.recorder.isDemo == false { self?.learnPace(measured) }
+                    self?.friendNudge.dayFinished()
                 }
             }
         }
@@ -165,6 +174,8 @@ final class AppModel {
                 self.lastQueue = nil
             }
             self.liveActivity.start()
+            // Not chatty while skiing: no friend nudge goes off during a recording.
+            self.friendNudge.refresh()
         }
         recorder.currentMap = { [weak self] in self?.map }
         // Resume right away, not when the first view appears: a background relaunch may show none.
@@ -172,6 +183,7 @@ final class AppModel {
         resorts.onChange = { [weak self] in self?.refreshMap() }
         contributions.onChange = { [weak self] in self?.refreshMap() }
         social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
+        social.onChange = { [weak self] in self?.friendNudgeIfReady?.refresh() }
         friends.sharing = { [weak self] in self?.settings.shareLiveLocation ?? false }
         friends.recording = { [weak self] in self?.recorder.isRecording ?? false }
         friends.pausedAt = { [weak self] in
@@ -179,6 +191,11 @@ final class AppModel {
             return r.lastPoint
         }
         friends.currentArea = { [weak self] in self?.map?.id }
+        friends.currentAreaName = { [weak self] in self?.map?.name }
+        friends.dayStart = { [weak self] in
+            guard let r = self?.recorder, r.isRecording, !r.isDemo else { return nil }
+            return r.points.first?.time
+        }
         friends.afterPoll = { [weak self] in await self?.rideShares.poll() }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
@@ -230,6 +247,22 @@ final class AppModel {
             askedForPushToken = true
             UIApplication.shared.registerForRemoteNotifications()
         }
+        await syncFriendDaysSetting()
+    }
+
+    /// "When friends start skiing" changed since the server last heard: tell it (one call, only after a change).
+    func syncFriendDaysSetting() async {
+        guard server.hasSession, !UserDefaults.standard.bool(forKey: "notifyFriendDaysSynced") else { return }
+        if (try? await server.setNotifications(friendDays: settings.notifyFriendDays)) != nil {
+            UserDefaults.standard.set(true, forKey: "notifyFriendDaysSynced")
+        }
+    }
+
+    /// Friends who started skiing that the server couldn't push to me, shown together once (not mid-run).
+    var friendDaysToShow: [FriendSkiing] {
+        guard account.account != nil, social.welcome == nil, friendRequestToAsk == nil, acceptedToShow == nil else { return [] }
+        return FriendDayStart.shared.toShow(requests: social.requests, seen: social.seenFriendDays, recording: recorder.isRecording,
+                                            paused: recorder.isPaused, activity: recorder.liveState)
     }
 
     // MARK: Friend requests
@@ -297,8 +330,9 @@ final class AppModel {
     }
 
     /// A tapped friend-request notification: straight to Friends (the prompt shows there).
-    func openedFriendNotification() {
-        selectedTab = .friends
+    func openedFriendNotification(kind: String = "") {
+        // "Filip started skiing": the map, where he is. Requests and answers: Friends.
+        selectedTab = kind == "friend_day" ? .ski : .friends
         social.putOff = []
         Task { await connectServer() }
     }
@@ -351,10 +385,15 @@ final class AppModel {
         logbook.load()
         contributions.load()
         social.load()
+        #if DEBUG
+        // Screenshots: -fakeFriendRequests YES -fakeFriendScene friends|day (see SocialStore.load).
+        if UserDefaults.standard.string(forKey: "fakeFriendScene") == "friends" { selectedTab = .friends }
+        #endif
         problems.load()
         presence.refresh()
         await account.restore()
         await connectServer()
+        friendNudge.refresh()
         openPendingInvite()
         // While the app is open, pick up friends who accepted my invites (every 20 s).
         Task { [weak self] in
@@ -622,6 +661,13 @@ final class AppSettings {
     var shareLiveLocation: Bool {
         didSet { UserDefaults.standard.set(shareLiveLocation, forKey: "shareLiveLocation") }
     }
+    /// A notification when a friend at the same ski area starts skiing (kept on the server too).
+    var notifyFriendDays: Bool {
+        didSet {
+            UserDefaults.standard.set(notifyFriendDays, forKey: "notifyFriendDays")
+            UserDefaults.standard.set(false, forKey: "notifyFriendDaysSynced")
+        }
+    }
     /// Separate opt-in for using (de-identified) traces for map discovery.
     var contributeTraces: Bool {
         didSet { UserDefaults.standard.set(contributeTraces, forKey: "contributeTraces") }
@@ -658,6 +704,7 @@ final class AppSettings {
         ability = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         displayName = d.string(forKey: "displayName") ?? "Me"
         shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
+        notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true

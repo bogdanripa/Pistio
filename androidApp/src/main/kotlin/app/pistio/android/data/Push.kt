@@ -79,6 +79,27 @@ class PushRegistrar(
     }
 
     /** A data message from the server: { kind: friend_request | friend_accepted, name, title, body, quiet }. */
+    /** "Filip started skiing at Madonna": the server's words (in my language); quiet while I ski; tap opens the map. */
+    private fun friendDay(data: Map<String, String>, sp: app.pistio.core.i18n.Speech) {
+        val title = data["title"] ?: return
+        val body = data["body"].orEmpty()
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel(DAY_CHANNEL, sp.t("Friends skiing", "Prieteni pe pârtie"), NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        val open = PendingIntent.getActivity(context, 32,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        nm.notify("friend-day".hashCode(),
+            NotificationCompat.Builder(context, DAY_CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_ski)
+                .setContentTitle(title).setContentText(body)
+                .setContentIntent(open).setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+                .setSilent(recording() || data["quiet"] == "1")
+                .build())
+    }
+
     fun received(data: Map<String, String>) {
         val kind = data["kind"] ?: return
         if (!kind.startsWith("friend_")) return
@@ -87,6 +108,7 @@ class PushRegistrar(
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) return
         val sp = speech()
+        if (kind == "friend_day") { friendDay(data, sp); return }
         val name = data["name"].orEmpty()
         val title = FriendRequestPrompt.pushTitle(kind, name, sp.lang)
         val body = if (kind == "friend_accepted") sp.t("You're friends on Pistio now: you'll see each other on the map.",
@@ -113,6 +135,7 @@ class PushRegistrar(
 
     companion object {
         const val CHANNEL = "friend-requests"
+        const val DAY_CHANNEL = "friend-days"
         const val EXTRA_FRIENDS = "app.pistio.FRIENDS"
     }
 }

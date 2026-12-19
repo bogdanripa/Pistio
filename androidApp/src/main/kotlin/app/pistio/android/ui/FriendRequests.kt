@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -130,6 +133,49 @@ fun AcceptedBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
     }
 }
 
+/** "Filip and Daniel are skiing at Madonna di Campiglio" (when no push reached me): once, not mid-run; tap for the map. */
+@Composable
+fun FriendDayBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
+    val requests by vm.social.requests.collectAsStateWithLifecycle()
+    val putOff by vm.social.putOff.collectAsStateWithLifecycle()
+    val seen by vm.social.seenFriendDays.collectAsStateWithLifecycle()
+    val rec by vm.tracker.state.collectAsStateWithLifecycle()
+    val welcome by vm.social.welcome.collectAsStateWithLifecycle()
+    val note by vm.social.requestNote.collectAsStateWithLifecycle()
+    val lang = vm.container.speech().lang
+    val busy = welcome != null || note != null ||
+        FriendRequestPrompt.next(requests, putOff, rec.isRecording, rec.isPaused, rec.state) != null ||
+        FriendRequestPrompt.nextAccepted(requests, rec.isRecording, rec.isPaused, rec.state) != null
+    val starts = if (busy) emptyList() else app.pistio.core.social.FriendDayStart.toShow(requests, seen, rec.isRecording, rec.isPaused, rec.state)
+    androidx.compose.animation.AnimatedVisibility(starts.isNotEmpty(), modifier,
+        enter = androidx.compose.animation.slideInVertically() + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.fadeOut()) {
+        if (starts.isEmpty()) return@AnimatedVisibility
+        LaunchedEffect(starts.joinToString { it.id }) {
+            if (app.pistio.android.data.FakeRequests.on()) return@LaunchedEffect
+            delay(8000); vm.social.friendDaysSeen(starts)
+        }
+        Card(onClick = { vm.tab.value = app.pistio.android.Tab.SKI; vm.social.friendDaysSeen(starts) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            colors = CardDefaults.cardColors(containerColor = Brand.Navy)) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy((-12).dp)) {
+                    starts.map { it.name }.distinct().take(2).forEach { PersonAvatar(it, null, 36, Brand.Teal, 2) }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(app.pistio.core.social.FriendDayStart.title(starts, lang), color = androidx.compose.ui.graphics.Color.White,
+                        fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text(app.pistio.core.social.FriendDayStart.message(lang), color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                IconButton(onClick = { vm.social.friendDaysSeen(starts) }) {
+                    Icon(Icons.Filled.Close, "OK", tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
+                }
+            }
+        }
+    }
+}
+
 /** Friends tab: requests I got (Accept / Decline) and the ones I sent ("Waiting for Sergiu" · Cancel). */
 @Composable
 fun FriendRequestsSection(vm: AppViewModel, sp: Speech) {
@@ -241,5 +287,70 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
                 }
             }
         }
+    }
+}
+
+/** Settings → Friends → "Manage friends": the only place to remove a friend (with a confirm) and take back requests I sent. */
+@Composable
+fun ManageFriendsRow(vm: AppViewModel, sp: Speech) {
+    val graph by vm.social.graph.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = true }, Modifier.fillMaxWidth()) {
+        Text(sp.t("Manage friends", "Gestionează prietenii") + " · ${graph.friends.size}", Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+    }
+    if (open) ManageFriendsDialog(vm, sp) { open = false }
+}
+
+@Composable
+private fun ManageFriendsDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit) {
+    val graph by vm.social.graph.collectAsStateWithLifecycle()
+    val requests by vm.social.requests.collectAsStateWithLifecycle()
+    val lang = sp.lang
+    var removing by remember { mutableStateOf<app.pistio.core.social.Friend?>(null) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(sp.t("Manage friends", "Gestionează prietenii"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text(sp.t("Done", "Gata")) }
+                }
+                if (requests.outgoing.isNotEmpty()) {
+                    SectionTitle(FriendRequestPrompt.sectionTitle(lang))
+                    requests.outgoing.forEach { r ->
+                        val name = r.to?.name.orEmpty()
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PersonAvatar(name, r.to?.picture, 36, androidx.compose.ui.graphics.Color.Gray, 2)
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text(name)
+                                Text(FriendRequestPrompt.waiting(name, lang), style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { vm.social.cancel(r) }) { Text(FriendRequestPrompt.cancel(lang)) }
+                        }
+                    }
+                }
+                SectionTitle(sp.t("Friends", "Prieteni") + " · ${graph.friends.size}")
+                if (graph.friends.isEmpty()) Text(sp.t("No friends yet.", "Încă nu ai prieteni."), style = MaterialTheme.typography.bodyMedium)
+                graph.friends.sortedBy { it.name.lowercase() }.forEach { f ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PersonAvatar(f.name, f.picture, 36, Brand.Teal, 2)
+                        Text(f.name, Modifier.weight(1f).padding(start = 12.dp))
+                        TextButton(onClick = { removing = f }) { Text(sp.t("Remove", "Șterge"), color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+                Text(sp.t("Removing someone stops you seeing each other on the map. You can add each other again anytime.",
+                    "Dacă ștergi pe cineva, nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând."),
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+    removing?.let { f ->
+        AlertDialog(onDismissRequest = { removing = null },
+            title = { Text(sp.t("Remove ${f.name}?", "Ștergi pe ${f.name}?")) },
+            text = { Text(sp.t("You'll stop seeing each other on the map. You can add each other again anytime.",
+                "Nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând.")) },
+            confirmButton = { TextButton(onClick = { vm.social.removeFriend(f.id); removing = null }) { Text(sp.t("Remove", "Șterge")) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(sp.t("Cancel", "Anulează")) } })
     }
 }

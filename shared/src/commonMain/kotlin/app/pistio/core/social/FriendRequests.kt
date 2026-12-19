@@ -31,6 +31,8 @@ data class FriendRequests(
     val outgoing: List<FriendRequest> = emptyList(),
     /** Requests I sent that were accepted and I haven't seen in the app yet ("Sergiu accepted your friend request"). */
     val accepted: List<FriendRequest> = emptyList(),
+    /** Friends who started skiing near me that I wasn't pushed about (server/daystart.js), shown on open. */
+    val skiing: List<FriendSkiing> = emptyList(),
 ) {
     val isEmpty: Boolean get() = incoming.isEmpty() && outgoing.isEmpty()
 
@@ -39,6 +41,40 @@ data class FriendRequests(
     fun withoutIncoming(id: String) = copy(incoming = incoming.filter { it.id != id })
     fun withoutOutgoing(id: String) = copy(outgoing = outgoing.filter { it.id != id })
     fun withOutgoing(r: FriendRequest) = copy(outgoing = outgoing.filter { it.id != r.id && it.to?.id != r.to?.id } + r)
+}
+
+/** "Filip started skiing at Madonna di Campiglio": one friend's start (GET /api/social `skiing`). */
+@Serializable
+data class FriendSkiing(val id: String, val friendId: String, val name: String, val areaName: String? = null, val at: Double = 0.0)
+
+/**
+ * Friends starting their ski day. The server pushes it (batched, at most 3 a day, silent while I ski); the
+ * ones it couldn't push show in the app when it opens, under the same not-mid-run rule as requests.
+ */
+object FriendDayStart {
+    /** The starts to show now, together, oldest first: none mid-run, none already seen. */
+    fun toShow(requests: FriendRequests, seen: Set<String>, recording: Boolean, paused: Boolean, activity: ActivityKind?): List<FriendSkiing> =
+        if (!FriendRequestPrompt.canInterrupt(recording, paused, activity)) emptyList()
+        else requests.skiing.filter { it.id !in seen }.sortedBy { it.at }
+
+    private fun names(list: List<String>, lang: Lang): String =
+        if (list.size == 1) list[0] else list.dropLast(1).joinToString(", ") + (if (lang == Lang.RO) " și " else " and ") + list.last()
+
+    /** Same words as the push: "Filip started skiing at X" / "Filip and Daniel are skiing at X". */
+    fun title(starts: List<FriendSkiing>, lang: Lang): String {
+        val who = names(starts.map { it.name }.distinct(), lang)
+        val area = starts.firstNotNullOfOrNull { it.areaName }
+        val ro = lang == Lang.RO
+        val at = area?.let { if (ro) " la $it" else " at $it" } ?: ""
+        return if (starts.map { it.name }.distinct().size == 1) (if (ro) "$who a început ziua de schi$at" else "$who started skiing$at")
+        else (if (ro) "$who schiază$at" else "$who are skiing$at")
+    }
+
+    fun message(lang: Lang) = if (lang == Lang.RO) "Vezi unde sunt pe hartă." else "See where they are on the map."
+
+    fun settingTitle(lang: Lang) = if (lang == Lang.RO) "Când prietenii încep ziua de schi" else "When friends start skiing"
+    fun settingDetail(lang: Lang) = if (lang == Lang.RO) "O notificare când un prieten din aceeași zonă începe ziua. Fără sunet cât schiezi."
+        else "A notification when a friend at the same ski area starts their day. Silent while you ski."
 }
 
 /** Someone from "people you skied near" (GET /api/friend-requests/people). */

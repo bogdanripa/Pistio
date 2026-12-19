@@ -96,6 +96,20 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     }
 
     /** "Sergiu accepted your friend request" was shown: not again, on any of my phones. */
+    /** "Filip started skiing" notes already shown here (kept on this phone; no call to the server). */
+    private val dayPrefs = java.io.File(dir, "friend-days-seen.txt")
+    private val _seenFriendDays = MutableStateFlow(runCatching { dayPrefs.readLines().filter { it.isNotBlank() }.toSet() }.getOrDefault(emptySet()))
+    val seenFriendDays: StateFlow<Set<String>> = _seenFriendDays.asStateFlow()
+
+    fun friendDaysSeen(list: List<app.pistio.core.social.FriendSkiing>) {
+        var seen = _seenFriendDays.value + list.map { it.id }
+        // Only recent ones matter (the server keeps them 12 hours); don't let the list grow forever.
+        if (seen.size > 50) seen = seen intersect _requests.value.skiing.map { it.id }.toSet()
+        _seenFriendDays.value = seen
+        app.pistio.android.Diag.log("friends", "friend_day_seen", mapOf("count" to list.size))
+        if (!FakeRequests.on()) runCatching { dayPrefs.writeText(seen.joinToString("\n")) }
+    }
+
     fun acceptedSeen(r: FriendRequest) {
         saveRequests(_requests.value.withoutAccepted(r.id))
         app.pistio.android.Diag.log("friends", "accepted_seen")
@@ -254,5 +268,8 @@ object FakeRequests {
         incoming = listOf(FriendRequest("fake-in", from = RequestPerson("fake:bogdan", "Bogdan"), createdAt = now - 600)),
         outgoing = listOf(FriendRequest("fake-out", to = RequestPerson("fake:sergiu", "Sergiu"), createdAt = now - 300)),
         accepted = listOf(FriendRequest("fake-ok", to = RequestPerson("fake:ana", "Ana"), createdAt = now - 60)),
+        skiing = listOf(
+            app.pistio.core.social.FriendSkiing("fake-day1", "fake:filip", "Filip", "Madonna di Campiglio", now - 120),
+            app.pistio.core.social.FriendSkiing("fake-day2", "fake:daniel", "Daniel", "Madonna di Campiglio", now - 60)),
     )
 }

@@ -24,7 +24,9 @@ final class SocialStore {
     /// Shown once after opening an invite.
     var welcome: InviteWelcome?
     /// Friend requests waiting for an answer: ones I got (Accept / Decline) and ones I sent ("Waiting for Sergiu").
-    private(set) var requests = FriendRequests(incoming: [], outgoing: [], accepted: [])
+    private(set) var requests = FriendRequests(incoming: [], outgoing: [], accepted: [], skiing: [])
+    /// "Filip started skiing" notes already shown in the app (kept on this phone; no call to the server).
+    private(set) var seenFriendDays: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "seenFriendDays") ?? [])
     /// Requests the skier answered "Later" to since the app last came to the front.
     var putOff: Set<String> = []
     /// A line to show after sending or answering a request ("Request sent…", "You and Bogdan are now friends.").
@@ -33,6 +35,8 @@ final class SocialStore {
     @ObservationIgnored let server: PistioServer
     /// Called with friends who appeared in a sync (someone opened my invite on their phone).
     @ObservationIgnored var onNewFriends: ([Shared.Friend]) -> Void = { _ in }
+    /// Called after the friends or groups change (synced, added, removed).
+    @ObservationIgnored var onChange: () -> Void = {}
     @ObservationIgnored private var synced = false
     @ObservationIgnored private let dir = FileStore.directory("social")
 
@@ -51,7 +55,15 @@ final class SocialStore {
             requests = FriendRequests(
                 incoming: [FriendRequest(id: "fake-in", from: RequestPerson(id: "fake:bogdan", name: "Bogdan", picture: nil), to: nil, createdAt: Date().epoch - 600)],
                 outgoing: [FriendRequest(id: "fake-out", from: nil, to: RequestPerson(id: "fake:sergiu", name: "Sergiu", picture: nil), createdAt: Date().epoch - 300)],
-                accepted: [FriendRequest(id: "fake-ok", from: nil, to: RequestPerson(id: "fake:ana", name: "Ana", picture: nil), createdAt: Date().epoch - 60)])
+                accepted: [FriendRequest(id: "fake-ok", from: nil, to: RequestPerson(id: "fake:ana", name: "Ana", picture: nil), createdAt: Date().epoch - 60)],
+                skiing: [FriendSkiing(id: "fake-day1", friendId: "fake:filip", name: "Filip", areaName: "Madonna di Campiglio", at: Date().epoch - 120),
+                         FriendSkiing(id: "fake-day2", friendId: "fake:daniel", name: "Daniel", areaName: "Madonna di Campiglio", at: Date().epoch - 60)])
+            seenFriendDays = []
+            switch UserDefaults.standard.string(forKey: "fakeFriendScene") {
+            case "friends": putOff = ["fake-in"]  // the request answered "Later": the Friends tab with the accepted banner
+            case "day": requests = FriendRequests(incoming: [], outgoing: requests.outgoing, accepted: [], skiing: requests.skiing)
+            default: break
+            }
         }
         #endif
     }
@@ -101,6 +113,15 @@ final class SocialStore {
     }
 
     /// "Sergiu accepted your friend request" was shown: not again, on any of my phones.
+    func friendDaysSeen(_ list: [FriendSkiing]) {
+        seenFriendDays.formUnion(list.map(\.id))
+        // Only recent ones matter (the server keeps them 12 hours); don't let the list grow forever.
+        let live = Set(requests.skiing.map(\.id))
+        if seenFriendDays.count > 50 { seenFriendDays = seenFriendDays.intersection(live) }
+        if !fake { UserDefaults.standard.set(Array(seenFriendDays), forKey: "seenFriendDays") }
+        Diag.log("friends", "friend_day_seen", ["count": list.count])
+    }
+
     func acceptedSeen(_ r: FriendRequest) {
         saveRequests(requests.withoutAccepted(id: r.id))
         Diag.log("friends", "accepted_seen")
@@ -243,7 +264,9 @@ final class SocialStore {
     }
 
     private func save(_ g: SocialGraph) {
+        let changed = g.friends.count != graph.friends.count
         graph = g
         FileStore.writeText(PistioJson.shared.encodeSocial(graph: g), to: graphURL)
+        if changed { onChange() }
     }
 }

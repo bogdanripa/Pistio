@@ -132,6 +132,10 @@ final class PresenceMonitor: NSObject {
     }
 
     fileprivate func respond(to action: String, category: String) {
+        if category == FriendNudgeController.category {
+            model.friendNudge.opened()
+            return
+        }
         switch action {
         case "notToday", "keep":
             if action == "notToday" { memory = policy.quietToday(memory: memory, localDay: Date().formatted(.iso8601.year().month().day())) }
@@ -173,7 +177,7 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
         let kind = response.notification.request.content.userInfo["kind"] as? String ?? ""
         await MainActor.run {
             // A friend request (or its answer) pushed by the server: open Friends, where the prompt is.
-            if kind.hasPrefix("friend_") { self.model.openedFriendNotification(); return }
+            if kind.hasPrefix("friend_") { self.model.openedFriendNotification(kind: kind); return }
             self.respond(to: action, category: category)
         }
     }
@@ -183,7 +187,8 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
         let kind = notification.request.content.userInfo["kind"] as? String ?? ""
         if kind.hasPrefix("friend_") {
             await MainActor.run { Task { await self.model.connectServer() } }
-            return [.list]
+            // "Filip started skiing" isn't asked about in the app: a quiet banner (the server already made it silent while I ski).
+            return kind == "friend_day" ? [.banner, .list] : [.list]
         }
         return [.banner, .sound]
     }

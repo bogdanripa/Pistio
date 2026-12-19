@@ -60,6 +60,7 @@ struct PistioApp: App {
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
                 if phase == .active { model.cameToFront() }
+                if phase != .inactive { model.friendNudgeIfReady?.refresh() }
             }
             .onOpenURL { url in
                 // Google sign-in redirect first, then invite links; anything else is a shared track file.
@@ -97,5 +98,8 @@ struct RootView: View {
         }
         .modifier(InviteWelcomeModifier())
         .modifier(FriendRequestPromptModifier())
+        .sheet(isPresented: Binding(get: { model.friendNudge.afterDay }, set: { model.friendNudge.afterDay = $0 })) {
+            AfterDayFriendsSheet().presentationDetents([.large])
+        }
     }
 }

@@ -8,7 +8,6 @@ struct FriendsView: View {
     @State private var newGroup = false
     @State private var naming: MapWay?
     @State private var picking = false
-    @State private var removing: Shared.Friend?
     @State private var friendSheet: FriendID?
 
     private var sp: Speech { model.speech }
@@ -30,6 +29,11 @@ struct FriendsView: View {
             List {
                 Section { CrewHero(crew: crew) }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+
+                // No friends yet: the friendly empty state comes first, with the three ways to add someone.
+                if model.friendNudge.shows(.friends) {
+                    Section { FriendsEmptyState() }
+                }
 
                 FriendRequestsSection()
 
@@ -73,7 +77,7 @@ struct FriendsView: View {
                 }
 
                 Section {
-                    if model.social.graph.friends.isEmpty {
+                    if model.social.graph.friends.isEmpty, !model.friendNudge.shows(.friends) {
                         let demo = model.friends.friends.map(\.name).joined(separator: ", ")
                         Text(sp.t(en: "No friends yet. Send an invite: they're your friend as soon as they open it.",
                                   ro: "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid.")
@@ -86,7 +90,6 @@ struct FriendsView: View {
                             FriendRow(friend: f, live: model.friends.friends.first { $0.id == f.id })
                                 .contentShape(Rectangle())
                                 .onTapGesture { friendSheet = FriendID(id: f.id) }
-                                .swipeActions { Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { removing = f } }
                         }
                     }
                 } header: {
@@ -145,17 +148,6 @@ struct FriendsView: View {
             .sheet(isPresented: $newGroup) { NewGroupSheet() }
             .sheet(isPresented: $picking) { GroupWayPicker { picking = false; naming = $0 } }
             .sheet(item: Binding(get: { naming.map(IdentifiedWay.init) }, set: { naming = $0?.way })) { NicknameSheet(way: $0.way) }
-            .confirmationDialog(sp.t(en: "Remove \(removing?.name ?? "")?", ro: "Ștergi pe \(removing?.name ?? "")?"),
-                                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                                titleVisibility: .visible) {
-                Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) {
-                    if let f = removing { model.social.removeFriend(f.id) }
-                    removing = nil
-                }
-            } message: {
-                Text(sp.t(en: "You'll stop seeing each other on the map. You can invite them again anytime.",
-                          ro: "Nu vă mai vedeți pe hartă. Vă puteți invita din nou oricând."))
-            }
         }
     }
 

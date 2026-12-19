@@ -119,14 +119,21 @@ class PistioServer(context: Context) {
 
     suspend fun leaveGroup(id: String) { call("POST", "/api/groups/${enc(id)}/leave") }
 
-    suspend fun putLocation(c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = null) {
+    suspend fun putLocation(c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = null,
+                            dayStart: Double? = null, areaName: String? = null) {
         call("PUT", "/api/location", JSONObject().put("lat", c.latitude).put("lon", c.longitude).put("activity", activity.name).apply {
             altitude?.let { put("alt", it) }
             way?.let { put("way", it) }
             battery?.let { put("battery", it) }
             area?.let { put("area", it) }
+            // When my recording started: the server tells friends at the same area once ("Filip started skiing").
+            dayStart?.let { put("dayStart", it) }
+            areaName?.let { put("areaName", it) }
         })
     }
+
+    /** Whether I hear when friends start skiing. */
+    suspend fun setNotifications(friendDays: Boolean) { call("PUT", "/api/notifications", JSONObject().put("friendDays", friendDays)) }
 
     suspend fun pauseLocation() { call("PUT", "/api/location", JSONObject().put("paused", true)) }
 

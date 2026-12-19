@@ -53,6 +53,8 @@ private struct AcceptedBannerHost: View {
     var body: some View {
         if let r = model.acceptedToShow, model.social.requestNote == nil {
             AcceptedBanner(request: r).padding(.horizontal, 12).padding(.top, 6)
+        } else if model.social.requestNote == nil, case let days = model.friendDaysToShow, !days.isEmpty {
+            FriendDayBanner(starts: days).padding(.horizontal, 12).padding(.top, 6)
         }
     }
 }
@@ -85,6 +87,42 @@ private struct AcceptedBanner: View {
             #endif
             try? await Task.sleep(for: .seconds(8))
             model.social.acceptedSeen(request)
+        }
+    }
+}
+
+/// "Filip and Daniel are skiing at Madonna di Campiglio" (when no push reached me); tap for the map. Gone after 8 s.
+private struct FriendDayBanner: View {
+    @Environment(AppModel.self) private var model
+    let starts: [FriendSkiing]
+
+    var body: some View {
+        let lang = model.speech.lang
+        HStack(spacing: 12) {
+            ZStack {
+                ForEach(Array(starts.prefix(2).enumerated()), id: \.offset) { i, f in
+                    Avatar(name: f.name, picture: nil, size: 34, ring: .brandTeal, ringWidth: 2).offset(x: CGFloat(i) * 12)
+                }
+            }
+            .frame(width: starts.count > 1 ? 50 : 38, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(FriendDayStart.shared.title(starts: starts, lang: lang)).font(.body(15, .bold)).foregroundStyle(.white).lineLimit(2)
+                Text(FriendDayStart.shared.message(lang: lang)).font(.body(12)).foregroundStyle(.white.opacity(0.8))
+            }
+            Spacer(minLength: 0)
+            Button { model.social.friendDaysSeen(starts) } label: { Image(systemName: "xmark").foregroundStyle(.white.opacity(0.8)) }
+                .accessibilityLabel("OK")
+        }
+        .padding(12)
+        .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
+        .shadow(radius: 8, y: 3)
+        .onTapGesture { model.selectedTab = .ski; model.social.friendDaysSeen(starts) }
+        .task(id: starts.map(\.id).joined()) {
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "fakeFriendRequests") { return }
+            #endif
+            try? await Task.sleep(for: .seconds(8))
+            model.social.friendDaysSeen(starts)
         }
     }
 }
@@ -229,6 +267,67 @@ struct FindFriendSheet: View {
             if r.ok, let toId { sentTo.insert(toId) }
             note = r.text
             sending = nil
+        }
+    }
+}
+
+/// Settings → Friends → Manage friends: the only place to remove a friend (with a confirm), and to take back requests I sent.
+struct ManageFriendsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var removing: Shared.Friend?
+
+    var body: some View {
+        let sp = model.speech
+        let lang = sp.lang
+        let friends = model.social.graph.friends.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let outgoing = model.social.requests.outgoing
+        List {
+            if !outgoing.isEmpty {
+                Section(FriendRequestPrompt.shared.sectionTitle(lang: lang)) {
+                    ForEach(outgoing, id: \.id) { r in
+                        let name = r.to?.name ?? ""
+                        HStack(spacing: 12) {
+                            Avatar(name: name, picture: r.to?.picture, size: 34, ring: .gray, ringWidth: 2)
+                            VStack(alignment: .leading) {
+                                Text(name)
+                                Text(FriendRequestPrompt.shared.waiting(name: name, lang: lang)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button(FriendRequestPrompt.shared.cancel(lang: lang)) { model.social.cancel(r) }.buttonStyle(.borderless)
+                        }
+                    }
+                }
+            }
+            Section {
+                if friends.isEmpty {
+                    Text(sp.t(en: "No friends yet.", ro: "Încă nu ai prieteni.")).foregroundStyle(.secondary)
+                }
+                ForEach(friends, id: \.id) { f in
+                    HStack(spacing: 12) {
+                        Avatar(name: f.name, picture: f.picture, size: 34)
+                        Text(f.name)
+                        Spacer()
+                        Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { removing = f }.buttonStyle(.borderless)
+                    }
+                }
+            } header: {
+                Text(sp.t(en: "Friends", ro: "Prieteni") + " · \(friends.count)")
+            } footer: {
+                Text(sp.t(en: "Removing someone stops you seeing each other on the map. You can add each other again anytime.",
+                          ro: "Dacă ștergi pe cineva, nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând."))
+            }
+        }
+        .navigationTitle(sp.t(en: "Manage friends", ro: "Gestionează prietenii"))
+        .confirmationDialog(sp.t(en: "Remove \(removing?.name ?? "")?", ro: "Ștergi pe \(removing?.name ?? "")?"),
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible) {
+            Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) {
+                if let f = removing { model.social.removeFriend(f.id) }
+                removing = nil
+            }
+        } message: {
+            Text(sp.t(en: "You'll stop seeing each other on the map. You can add each other again anytime.",
+                      ro: "Nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând."))
         }
     }
 }
