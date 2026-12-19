@@ -8,7 +8,7 @@ import Shared
 @MainActor
 final class PistioServer {
     /// Same host as the website and the invite links.
-    static let base = URL(string: "https://pistio-coolify.bogdanripa.com")!
+    static let base = URL(string: "https://pistioapp.com")!
 
     struct ServerError: Error { let status: Int; let code: String }
 

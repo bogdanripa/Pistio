@@ -261,6 +261,6 @@ class PistioServer(context: Context) {
         }
 
         /** Same host as the website and the invite links. */
-        const val BASE = "https://pistio-coolify.bogdanripa.com"
+        const val BASE = "https://pistioapp.com"
     }
 }
