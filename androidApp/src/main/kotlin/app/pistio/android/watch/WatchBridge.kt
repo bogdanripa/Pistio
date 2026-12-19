@@ -41,6 +41,8 @@ class WatchBridge(
     private val speech: () -> app.pistio.core.i18n.Speech,
     /** "Following Bogdan → Rifugio Graffer" while following a friend's shared ride. */
     following: StateFlow<String?>,
+    /** The kind of lift being ridden (LiveStatus.liftKind), for the watch's lift icon; null off a lift. */
+    private val liftKind: (RecordingState) -> app.pistio.core.map.LiftKind? = { null },
 ) {
     private val data = Wearable.getDataClient(context)
     private var lastPush = 0L
@@ -72,6 +74,7 @@ class WatchBridge(
         paused = rec.isPaused,
         activity = rec.mode.activity.name,
         status = app.pistio.core.activity.LiveStatus.label(rec.mode, speech()),
+        lift = if (rec.isRecording) liftKind(rec)?.key else null,
         runs = rec.liveStats.runs,
         verticalMetres = rec.liveStats.verticalDescent,
         skiedMetres = (rec.liveStats.downhillDistance / 100).roundToInt() * 100.0,

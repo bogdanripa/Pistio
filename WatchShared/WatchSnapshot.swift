@@ -26,6 +26,9 @@ struct WatchSnapshot: Codable, Equatable {
     var activity: String?
     /// The phone's live status word, as on its Lock Screen ("Skiing", "Stopped", "Paused"); nil from older phones.
     var status: String?
+    /// On a lift that's on the map: its kind ("gondola", "chair", "cable_car", "drag", "generic"), for its icon
+    /// (asset `lift_<kind>`); nil off a lift and from older phones.
+    var lift: String?
     var runs = 0
     var verticalMetres = 0.0
     /// Ski distance (SkiDayStats.downhillDistance), the phone's "Skied". Optional: an older phone doesn't send it.

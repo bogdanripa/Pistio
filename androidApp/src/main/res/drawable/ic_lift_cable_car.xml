@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from LiftIcons (CABLE_CAR) in shared/…/map/LiftKind.kt; regenerate with docs/brand/make_lift_icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="nonZero" android:pathData="M1 4.6 L23 0.8 L23 2.4 L1 6.2 Z M1 7.8 L23 4 L23 5.6 L1 9.4 Z M8.5 2.4 H15.5 V8 H8.5 Z M11.2 7.5 H12.8 V11.5 H11.2 Z M4 11 H20 L21.5 12.5 V20.5 L20 22 H4 L2.5 20.5 V12.5 Z M4.5 13 V16.5 H8.5 V13 Z M10 13 V16.5 H14 V13 Z M15.5 13 V16.5 H19.5 V13 Z" />
+</vector>
