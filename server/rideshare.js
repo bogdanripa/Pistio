@@ -102,3 +102,25 @@ export function shareJson(row, { owner, following = false, followers, followerCo
     ...(followers ? { followers } : {}),
   };
 }
+
+/**
+ * Where a skier is heading, sent with their live location while navigating: a destination like a share's plus
+ * `etaAt` (expected arrival, epoch s). Null when missing or unusable; an ETA outside the next 12 h is dropped.
+ */
+export function cleanHeading(h, now) {
+  const d = cleanDestination(h);
+  if (!d) return null;
+  const eta = finite(h.etaAt);
+  if (eta !== null && eta > now - 12 * 3600 && eta < now + 12 * 3600) d.etaAt = Math.round(eta);
+  return d;
+}
+
+/**
+ * When a position was taken, as the app says (`at`, epoch s): a phone that was offline sends its latest fix
+ * late, and friends should see its real age. Never in the future, never older than [maxAgeS]; now without one.
+ */
+export function fixTime(at, now, maxAgeS) {
+  const t = finite(at);
+  if (t === null) return now;
+  return Math.max(now - maxAgeS, Math.min(now, t));
+}

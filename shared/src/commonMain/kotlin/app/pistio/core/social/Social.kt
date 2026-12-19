@@ -139,7 +139,7 @@ object Invites {
      * without the app, a landing page with the store links. Must match the Android intent filter
      * and the iOS associated domain.
      */
-    const val WEB = "https://pistio-coolify.bogdanripa.com/i/"
+    const val WEB = "https://pistioapp.com/i/"
     const val SCHEME = "pistio://invite/"
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }

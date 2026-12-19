@@ -500,7 +500,7 @@ struct StatsGrid: View {
             GridRow {
                 StatTile(title: "Runs", value: "\(stats.runs)")
                 StatTile(title: "Lifts", value: "\(stats.liftRides)")
-                StatTile(title: "Avg speed", value: Format.speed(stats.averageSpeed))
+                StatTile(title: "Typical speed", value: Format.speed(stats.averageSpeed))
             }
             GridRow {
                 StatTile(title: "Skiing", value: Format.duration(stats.skiingTime))

@@ -17,7 +17,10 @@ import { createApkResolver } from './apk.js';
 import { serve, exitOnSignals } from './lifecycle.js';
 import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
-import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
+import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, cleanHeading, fixTime, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
+import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
+import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
+import { PUSH_SCHEMA, createPush } from './push.js';
 import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
@@ -113,6 +116,8 @@ CREATE TABLE IF NOT EXISTS locations (
   updated_at double precision NOT NULL
 );
 ALTER TABLE locations ADD COLUMN IF NOT EXISTS area text;
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS heading jsonb;
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS charging boolean;
 `;
 
 // --- Helpers --------------------------------------------------------------------------------------
@@ -180,6 +185,8 @@ export async function verifyGoogle(idToken) {
       id: `google:${payload.sub}`,
       name: str(payload.given_name, 80) || str(payload.name, 80) || 'Skier',
       picture: str(payload.picture, 500),
+      // Only to find people by exact email (hashed before it's stored); never kept as text.
+      email: payload.email_verified === false ? null : str(payload.email, 254),
     };
   } catch {
     throw new HttpError(401, 'bad_id_token');
@@ -196,7 +203,8 @@ export async function verifyApple(idToken) {
   try {
     const { payload } = await jwtVerify(idToken, appleKeys, { issuer: 'https://appleid.apple.com', audience: APPLE_AUDIENCES });
     if (!payload.sub) throw new Error('no sub');
-    return { id: `apple:${payload.sub}`, name: 'Skier', picture: null };
+    // Apple's email may be a private relay address; it's only hashed, for finding friends by exact email.
+    return { id: `apple:${payload.sub}`, name: 'Skier', picture: null, email: str(payload.email, 254) };
   } catch {
     throw new HttpError(401, 'bad_id_token');
   }
@@ -250,6 +258,10 @@ export function createApp({
   queueLimit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }),
   logLimit = createRateLimiter({ max: 240, windowMs: 3600 * 1000 }),
   reviewLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  friendRequestLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
+  emailLookupLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  push = createPush(),
+  dayStartTiming = {},
   env = process.env,
 }) {
   const q = (text, params) => pool.query(text, params);
@@ -291,16 +303,25 @@ export function createApp({
   async function startSession(who, sentName) {
     const name = sentName || who.name;
     await q(
-      `INSERT INTO users (id, name, picture) VALUES ($1, $2, $3)
+      `INSERT INTO users (id, name, picture, email_hash) VALUES ($1, $2, $3, $4)
        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, picture = COALESCE(EXCLUDED.picture, users.picture),
-                                      updated_at = now()`, [who.id, name, who.picture]);
+                                      email_hash = COALESCE(EXCLUDED.email_hash, users.email_hash), updated_at = now()`,
+      [who.id, name, who.picture, emailHash(who.email, env.EMAIL_HASH_SALT || '')]);
     const token = crypto.randomBytes(32).toString('base64url');
     await q('INSERT INTO sessions (token_hash, user_id) VALUES ($1, $2)', [sha256(token), who.id]);
     const me = await q(`SELECT ${PIC('users')} AS picture FROM users WHERE id = $1`, [who.id]);
     return { token, user: { id: who.id, name, picture: me.rows[0]?.picture || undefined } };
   }
 
+  const dayStarts = dayStartRoutes({ q, readJson, now, push, ...dayStartTiming });
+  const requests = friendRequestRoutes({
+    q, HttpError, readJson, str, now, PIC, social, push, salt: env.EMAIL_HASH_SALT || '',
+    limits: { send: friendRequestLimit, email: emailLookupLimit },
+  });
+
   const routes = {
+    ...requests.routes,
+    ...dayStarts.routes,
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
@@ -532,7 +553,8 @@ export function createApp({
       };
     },
 
-    'GET /api/social': async (_req, me) => social(me),
+    /** Friends, groups, and friend requests waiting for an answer ({ incoming, outgoing }). */
+    'GET /api/social': async (_req, me) => ({ ...(await social(me)), ...(await requests.pending(me)), skiing: await dayStarts.notices(me) }),
 
     /**
      * Shake to add a friend, step 1 { lat?, lon?, accuracy? }: waits up to ~10 s for others shaking
@@ -678,28 +700,42 @@ export function createApp({
       return { ok: true, stored, received: events.length };
     },
 
-    /** My latest position, or `paused: true` when I've turned sharing off. */
+    /**
+     * My latest position, or `paused: true` when I've turned sharing off. `at` is when the fix was taken (a phone
+     * that was offline sends its latest one late); an older fix than the one stored is ignored. `heading`
+     * ({ name, lat, lon, kind?, ref?, etaAt? }) is where I'm navigating to; null or missing clears it.
+     */
     'PUT /api/location': async (req, me) => {
       const b = await readJson(req);
       const paused = b.paused === true;
       const lat = num(b.lat), lon = num(b.lon);
+      const t = now();
       if (paused) {
         await q(
           `INSERT INTO locations (user_id, lat, lon, paused, updated_at) VALUES ($1, 0, 0, true, $2)
-           ON CONFLICT (user_id) DO UPDATE SET paused = true, updated_at = EXCLUDED.updated_at`, [me, now()]);
+           ON CONFLICT (user_id) DO UPDATE SET paused = true, heading = NULL, updated_at = EXCLUDED.updated_at`, [me, t]);
         return { ok: true };
       }
       if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new HttpError(400, 'bad_location');
       const battery = num(b.battery);
-      await q(
-        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8, $9)
+      const at = fixTime(b.at, t, LOCATION_MAX_AGE_S);
+      const heading = cleanHeading(b.heading, t);
+      // When my ski day started (sent while recording): a new one tells friends at the same area.
+      const prev = (await q('SELECT day_start FROM locations WHERE user_id = $1', [me])).rows[0]?.day_start ?? null;
+      const dayStart = num(b.dayStart);
+      const r = await q(
+        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area, heading, charging, day_start)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10::jsonb, $11, $12)
          ON CONFLICT (user_id) DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, alt = EXCLUDED.alt,
            activity = EXCLUDED.activity, way = EXCLUDED.way, battery = EXCLUDED.battery, paused = false,
-           updated_at = EXCLUDED.updated_at, area = EXCLUDED.area`,
+           updated_at = EXCLUDED.updated_at, area = EXCLUDED.area, heading = EXCLUDED.heading, charging = EXCLUDED.charging,
+           day_start = COALESCE(EXCLUDED.day_start, locations.day_start)
+         WHERE locations.updated_at <= EXCLUDED.updated_at`,
         [me, lat, lon, num(b.alt), str(b.activity, 20), str(b.way, 120),
-          battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), now(), str(b.area, 80)]);
-      return { ok: true };
+          battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), at, str(b.area, 80),
+          heading ? JSON.stringify(heading) : null, typeof b.charging === 'boolean' ? b.charging : null, dayStart]);
+      await dayStarts.located(me, b, prev, t);
+      return { ok: true, stored: r.rowCount > 0 };
     },
 
     /**
@@ -713,7 +749,7 @@ export function createApp({
       const mine = (await q('SELECT lat, lon, area, paused, updated_at FROM locations WHERE user_id = $1', [me])).rows[0];
       if (!mine || mine.updated_at < t - LOCATION_MAX_AGE_S || (mine.lat === 0 && mine.lon === 0)) return { friends: [] };
       const r = await q(
-        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area
+        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading, l.charging
            FROM friendships f JOIN locations l ON l.user_id = f.friend_id JOIN users u ON u.id = f.friend_id
           WHERE f.user_id = $1 AND l.updated_at > $2`, [me, t - LOCATION_MAX_AGE_S]);
       return {
@@ -722,6 +758,7 @@ export function createApp({
           : {
             id: l.id, name: l.name, lat: l.lat, lon: l.lon, alt: l.alt ?? undefined, activity: l.activity || undefined,
             way: l.way || undefined, battery: l.battery ?? undefined, paused: false, updatedAt: l.updated_at,
+            heading: l.heading || undefined, charging: l.charging ?? undefined,
           })),
       };
     },
@@ -851,7 +888,11 @@ export function createApp({
     return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs'].includes(key) };
   });
 
-  return async function handle(req, res) {
+  // Starts waiting for their batch go out once due: a cheap server-side sweep (phones don't poll).
+  if (dayStartTiming.sweepMs !== 0) {
+    setInterval(() => dayStarts.flush().catch((e) => console.error('day start sweep:', e.message)), dayStartTiming.sweepMs || 60000).unref();
+  }
+  const handle = async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
     const path = url.pathname;
     try {
@@ -874,6 +915,8 @@ export function createApp({
       return send(res, 500, { error: 'server_error' });
     }
   };
+  handle.dayStarts = dayStarts;
+  return handle;
 }
 
 // --- Start ----------------------------------------------------------------------------------------
@@ -881,6 +924,7 @@ export function createApp({
 export async function migrate(pool) {
   await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
+  await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {

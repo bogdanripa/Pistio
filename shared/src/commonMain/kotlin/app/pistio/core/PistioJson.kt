@@ -95,6 +95,23 @@ object PistioJson {
     fun decodeServerSocial(s: String): app.pistio.core.social.SocialGraph =
         json.decodeFromString(app.pistio.core.social.SocialGraph.serializer(), s)
 
+    /** The friend requests in GET /api/social and in every /api/friend-requests reply: { incoming, outgoing }. */
+    fun decodeFriendRequests(s: String): app.pistio.core.social.FriendRequests =
+        runCatching { json.decodeFromString(app.pistio.core.social.FriendRequests.serializer(), s) }
+            .getOrDefault(app.pistio.core.social.FriendRequests())
+
+    fun encodeFriendRequests(r: app.pistio.core.social.FriendRequests): String =
+        json.encodeToString(app.pistio.core.social.FriendRequests.serializer(), r)
+
+    /** GET /api/friend-requests/people. */
+    fun decodeNearbyPeople(s: String): List<app.pistio.core.social.NearbyPerson> =
+        runCatching { json.decodeFromString(app.pistio.core.social.NearbyPeople.serializer(), s).people }.getOrDefault(emptyList())
+
+    /** POST /api/friend-requests. */
+    @Throws(Exception::class)
+    fun decodeSendRequest(s: String): app.pistio.core.social.SendRequestReply =
+        json.decodeFromString(app.pistio.core.social.SendRequestReply.serializer(), s)
+
     /** GET /api/shares. */
     @Throws(Exception::class)
     fun decodeRideShares(s: String): app.pistio.core.social.RideSharesReply =

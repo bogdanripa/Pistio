@@ -460,7 +460,7 @@ private struct EntryDetail: View {
                     }
                     GridRow {
                         MiniStat(value: Format.speed(e.topSpeed), label: sp.t(en: "Top", ro: "Maximă"), color: .brandLink)
-                        MiniStat(value: Format.speed(e.averageSpeed), label: sp.t(en: "Average", ro: "Medie"))
+                        MiniStat(value: Format.speed(e.averageSpeed), label: sp.t(en: "Typical", ro: "Tipică"))
                         MiniStat(value: e.pause >= 30 ? Format.duration(e.pause) : "–", label: sp.t(en: "Stopped", ro: "Oprit"))
                     }
                 }

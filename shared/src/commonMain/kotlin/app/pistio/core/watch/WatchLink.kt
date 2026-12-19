@@ -33,6 +33,8 @@ data class WatchState(
     val activity: String? = null,
     /** The phone's live status word, as on its Lock Screen ("Skiing", "On a lift", "Stopped", "Paused"); see LiveStatus. */
     val status: String? = null,
+    /** On a lift that's on the map: its kind's [app.pistio.core.map.LiftKind.key] ("gondola", "chair", …), for its icon; else null. */
+    val lift: String? = null,
     val runs: Int = 0,
     val verticalMetres: Double = 0.0,
     /** Ski distance (SkiDayStats.downhillDistance), the phone's "Skied". */

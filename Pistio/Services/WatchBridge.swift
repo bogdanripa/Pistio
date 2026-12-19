@@ -57,6 +57,8 @@ final class WatchBridge: NSObject {
         s.paused = rec.isPaused
         s.activity = rec.currentActivity.name
         s.status = LiveStatus.shared.label(mode: rec.liveMode, sp: model.speech)
+        s.lift = rec.isRecording ? LiveStatus.shared.liftKind(activity: rec.liveState, pause: rec.pauseReason, map: model.map,
+                                                              at: rec.lastPoint?.coordinate)?.key : nil
         s.runs = Int(rec.liveStats.runs)
         s.verticalMetres = rec.liveStats.verticalDescent
         s.skiedMetres = (rec.liveStats.downhillDistance / 100).rounded() * 100

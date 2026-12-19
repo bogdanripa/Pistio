@@ -72,6 +72,9 @@ final class LiveActivityController {
             activity: mode.key,
             activityLabel: LiveStatus.shared.label(mode: mode, sp: sp),
             place: place,
+            // Changes only with the lift you're on, so it adds no updates of its own.
+            liftKind: LiveStatus.shared.liftKind(activity: r.liveState, pause: r.pauseReason, map: model.map,
+                                                 at: r.lastPoint?.coordinate)?.key,
             guidance: model.navigator.route != nil ? model.navigator.lastSpoken?.text : nil)
     }
 
