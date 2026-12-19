@@ -43,7 +43,8 @@ final class Connectivity {
     }
 }
 
-/// Uploads that wait for a connection (Shared `UploadQueue`): lift waits measured on the mountain today. Saved on the
+/// Uploads that wait for a connection (Shared `UploadQueue`): lift waits measured on the mountain today, and quick
+/// messages to friends tapped without signal. Saved on the
 /// phone after every change, so a relaunch neither loses nor repeats them. A batch goes about once an hour, at
 /// "Finish day", or right away for live data, and only when online; failures back off (1 min to 30 min).
 @MainActor
@@ -52,6 +53,8 @@ final class UploadStore {
     private let server: PistioServer
     private var file: URL { FileStore.directory("sync").appendingPathComponent("uploads.json") }
     private var draining = false
+    /// Each upload's answer (HTTP status, 0 for none), for whoever queued it (quick messages mark theirs sent).
+    var onResult: ((Upload, Int) -> Void)?
 
     init(server: PistioServer) {
         self.server = server
@@ -90,6 +93,7 @@ final class UploadStore {
             for u in batch {
                 let status = await server.post(path: Self.path(u.kind), body: u.body)
                 let go = queue.result(u: u, status: Int32(status), now: Date().epoch)
+                onResult?(u, status)
                 if (200..<300).contains(status) { sent += 1 }
                 if !go {
                     Diag.log("sync", "upload_paused", ["status": status, "left": Int(queue.size),

@@ -1,0 +1,583 @@
+package app.pistio.core.social
+
+import app.pistio.core.Coordinate
+import app.pistio.core.Geo
+import app.pistio.core.TrackPoint
+import app.pistio.core.activity.ActivityKind
+import app.pistio.core.i18n.Speech
+import app.pistio.core.map.MapWay
+import app.pistio.core.map.PointOfInterest
+import app.pistio.core.map.ResortMap
+import app.pistio.core.map.WayType
+import app.pistio.core.routing.Route
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+/**
+ * One-tap messages between friends (server/messages.js). No free text: a [code] plus, sometimes, a place, a pin or
+ * an ETA, so the other phone shows it in its own language and it fits a push.
+ */
+enum class QuickCode(val wire: String, val isPrompt: Boolean) {
+    YOU_OK("you_ok", true),
+    LUNCH("lunch", true),
+    HAD_LUNCH("had_lunch", true),
+    WHICH_LIFT("which_lift", true),
+    ETA("eta", true),
+    ON_MY_WAY("on_my_way", true),
+    APRES("apres", true),
+    MEET_AT("meet_at", true),
+    WAIT_FOR_ME("wait_for_me", true),
+    ILL_WAIT("ill_wait", true),
+    WHERE("where", true),
+    IM_OK("im_ok", false),
+    NEED_HELP("need_help", false),
+    YES("yes", false),
+    NOT_YET("not_yet", false),
+    NOT_NOW("not_now", false),
+    ETA_MIN("eta_min", false),
+    OK_WAITING("ok_waiting", false),
+    GO_AHEAD("go_ahead", false),
+    SEE_YOU("see_you", false),
+    ON_LIFT("on_lift", false),
+    HERE("here", false),
+    OK("ok", false);
+
+    /** Rings even mid-run (every other message is silent while the friend skis). */
+    val urgent: Boolean get() = this == NEED_HELP
+
+    companion object {
+        fun of(wire: String?): QuickCode? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/** How a place is said: "at the bottom of Fortini", "at the top of Fortini", "at Cabana", "on 53 Lupului". */
+object QuickPlaceKind {
+    const val HUT = "hut"
+    const val LIFT_BOTTOM = "lift_bottom"
+    const val LIFT_TOP = "lift_top"
+    const val WAY = "way"
+}
+
+/** One message. [state] lives on this phone only: "pending" (waiting for a connection), "sent", "failed". */
+@Serializable
+data class QuickMessage(
+    val id: String,
+    val fromId: String,
+    val toId: String,
+    val code: String,
+    val place: String? = null,
+    val placeKind: String? = null,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val etaMin: Int? = null,
+    val replyTo: String? = null,
+    /** When it was tapped (epoch s). */
+    val at: Double,
+    val state: String? = null,
+) {
+    val quickCode: QuickCode? get() = QuickCode.of(code)
+    val pin: Coordinate? get() = if (lat != null && lon != null) Coordinate(lat, lon).takeIf { it.isValid } else null
+    val isPending: Boolean get() = state == PENDING
+    val isFailed: Boolean get() = state == FAILED
+    fun other(meId: String): String = if (fromId == meId) toId else fromId
+
+    companion object {
+        const val PENDING = "pending"
+        const val SENT = "sent"
+        const val FAILED = "failed"
+    }
+}
+
+/** A place to name in a message, with its pin. */
+data class QuickSpot(val name: String, val kind: String, val lat: Double, val lon: Double) {
+    val coordinate: Coordinate get() = Coordinate(lat, lon)
+}
+
+/** One button: what it says, and the message it sends. */
+data class QuickSuggestion(
+    val code: QuickCode,
+    val label: String,
+    val spot: QuickSpot? = null,
+    val etaMin: Int? = null,
+    val replyTo: String? = null,
+    /** A reply to their last message (drawn first, a little stronger). */
+    val isReply: Boolean = false,
+) {
+    fun message(id: String, fromId: String, toId: String, now: Double): QuickMessage = QuickMessage(
+        id = id, fromId = fromId, toId = toId, code = code.wire,
+        place = spot?.name?.takeIf { it.isNotBlank() }, placeKind = spot?.takeIf { it.name.isNotBlank() }?.kind,
+        lat = spot?.lat, lon = spot?.lon, etaMin = etaMin, replyTo = replyTo, at = now, state = QuickMessage.PENDING,
+    )
+}
+
+/** The friend, as the live-locations poll last saw them. */
+data class QuickFriendNow(
+    val position: Coordinate?,
+    val activity: ActivityKind?,
+    /** Their position is recent and they're sharing it. */
+    val fresh: Boolean,
+    /** Seconds they've stood on the same spot (server `stillSince`), null when moving or unknown. */
+    val stillForS: Double?,
+    val heading: HeadingTo?,
+)
+
+/** Me, now. */
+data class QuickMeNow(
+    val position: Coordinate?,
+    val activity: ActivityKind?,
+    /** Seconds I've stood on the same spot ([QuickMessages.stillFor]), null when moving or unknown. */
+    val stillForS: Double?,
+    /** The route I'm following, if any. */
+    val route: Route?,
+    /** That route goes to this friend ("Take me to Sergiu"). */
+    val navigatingToFriend: Boolean,
+    /** How long to get to them (the sheet's route, or the navigation's remaining time), s. */
+    val etaToFriendS: Double?,
+    /** Where I'm navigating to (for "ETA?" → "In ~6 min"). */
+    val heading: HeadingTo?,
+)
+
+/** What [QuickMessages] worked out about the two of us (exposed for tests and for drawing the pin). */
+data class QuickFacts(
+    val friendStoppedOnSlope: Boolean,
+    val friendNearHut: QuickSpot?,
+    val friendLift: MapWay?,
+    val friendAheadOnMyRoute: Boolean,
+    /** The bottom of the next lift on my route, when the friend is at it. */
+    val friendAtMyNextLift: QuickSpot?,
+    /** They're above me on the mountain (behind, on the way down). */
+    val friendBehindMe: Boolean,
+    val meStopped: Boolean,
+    /** The closest named lift end or hut to me (where "I'll wait for you"), and to them. */
+    val mySpot: QuickSpot?,
+    val friendSpot: QuickSpot?,
+    /** A good place to meet: the lift end or hut closest to halfway between us. */
+    val meetSpot: QuickSpot?,
+    val minuteOfDay: Int,
+)
+
+/**
+ * "When tapping a friend, contextual messages, one tap away each." Which 3–4 to offer, what each one says in
+ * either language, and the replies the other phone offers. Pure logic; the apps draw the buttons and the thread.
+ *
+ * Prompts, most relevant first (each at most once, not one I sent in the last [REPEAT_S]):
+ *  - they've stood on a slope for [STILL_S] (not at a hut, not on a lift) → "You OK? 🙂"
+ *  - I'm navigating to them → "On my way · ~6 min"
+ *  - they're ahead on my route, or at the bottom of the lift I'm heading to, or (no route) stopped below me while I
+ *    ski down → "Wait for me (at the bottom of X)"
+ *  - I've stopped and they're above me (still coming down) → "I'll wait for you (at X)"
+ *  - lunch time ([LUNCH_FROM]–[LUNCH_TO]): at a hut → "Lunch at Cabana?", later on → "Had lunch?", else "Lunch?"
+ *  - on a lift → "Meet at the top of X?" when the lift is known, else "Which lift?"
+ *  - heading somewhere → "ETA?"
+ *  - late afternoon (from [APRES_FROM]) → "Après?"
+ *  - "Meet at <the lift or hut halfway>?" with its pin; "Where are you?" when their position is old or hidden.
+ *
+ * Replies: when their last message is a question less than [REPLY_WINDOW_S] old and I haven't answered, its replies
+ * come first ("You OK?" → "I'm OK 👍", "Need help", "📍 here"; "ETA?" → "In ~6 min", …), topped up with prompts.
+ */
+object QuickMessages {
+    const val MAX = 4
+    const val STILL_S = 120.0
+    const val ME_STILL_S = 45.0
+    const val REPLY_WINDOW_S = 30 * 60.0
+    const val REPEAT_S = 10 * 60.0
+    const val LUNCH_FROM = 11 * 60 + 30
+    const val LUNCH_TO = 14 * 60
+    const val HAD_LUNCH_FROM = 12 * 60 + 45
+    const val APRES_FROM = 15 * 60 + 30
+    const val APRES_TO = 20 * 60
+    private const val HUT_M = 120.0
+    private const val SPOT_M = 200.0
+    private const val MEET_M = 1500.0
+    private const val ON_ROUTE_M = 60.0
+    private const val AT_LIFT_M = 80.0
+    private const val BEHIND_M = 40.0
+    private const val SAME_SPOT_M = 25.0
+
+    /** Messages kept on the phone (the server keeps 14 days too). */
+    const val KEEP_S = 14 * 86_400.0
+
+    // The words.
+
+    private fun at(place: String?, kind: String?, sp: Speech): String {
+        if (place == null) return ""
+        return when (kind) {
+            QuickPlaceKind.LIFT_BOTTOM -> sp.t(" at the bottom of $place", " la baza $place")
+            QuickPlaceKind.LIFT_TOP -> sp.t(" at the top of $place", " sus la $place")
+            QuickPlaceKind.WAY -> sp.t(" on $place", " pe $place")
+            else -> sp.t(" at $place", " la $place")
+        }
+    }
+
+    /** What a message says (same words as server/messages.js messageText, which the push uses). */
+    fun text(code: QuickCode, place: String?, placeKind: String?, etaMin: Int?, sp: Speech): String = when (code) {
+        QuickCode.YOU_OK -> sp.t("You OK? 🙂", "Ești bine? 🙂")
+        QuickCode.LUNCH -> if (place != null) sp.t("Lunch${at(place, placeKind, sp)}?", "Mâncăm${at(place, placeKind, sp)}?") else sp.t("Lunch?", "Mâncăm?")
+        QuickCode.HAD_LUNCH -> sp.t("Had lunch?", "Ai mâncat?")
+        QuickCode.WHICH_LIFT -> sp.t("Which lift?", "Pe ce teleschi ești?")
+        QuickCode.ETA -> sp.t("ETA?", "În cât timp ajungi?")
+        QuickCode.ON_MY_WAY -> sp.t("On my way", "Vin spre tine") + (etaMin?.let { " · ~$it min" } ?: "")
+        QuickCode.APRES -> sp.t("Après?", "Après-ski?")
+        QuickCode.MEET_AT -> if (place != null) sp.t("Meet${at(place, placeKind, sp)}?", "Ne vedem${at(place, placeKind, sp)}?") else sp.t("Meet up?", "Ne vedem?")
+        QuickCode.WAIT_FOR_ME -> sp.t("Wait for me", "Așteaptă-mă") + at(place, placeKind, sp)
+        QuickCode.ILL_WAIT -> sp.t("I'll wait for you", "Te aștept") + at(place, placeKind, sp)
+        QuickCode.WHERE -> sp.t("Where are you?", "Unde ești?")
+        QuickCode.IM_OK -> sp.t("I'm OK 👍", "Sunt bine 👍")
+        QuickCode.NEED_HELP -> sp.t("Need help", "Am nevoie de ajutor")
+        QuickCode.YES -> sp.t("Yes", "Da")
+        QuickCode.NOT_YET -> sp.t("Not yet", "Încă nu")
+        QuickCode.NOT_NOW -> sp.t("Not now", "Nu acum")
+        QuickCode.ETA_MIN -> etaMin?.let { sp.t("In ~$it min", "În ~$it min") } ?: sp.t("Soon", "Imediat")
+        QuickCode.OK_WAITING -> sp.t("OK, waiting 👍", "OK, aștept 👍")
+        QuickCode.GO_AHEAD -> sp.t("Go ahead, don't wait", "Mergi, nu mă aștepta")
+        QuickCode.SEE_YOU -> sp.t("See you there 👍", "Ne vedem acolo 👍")
+        QuickCode.ON_LIFT -> if (place != null) sp.t("On $place", "Pe $place") else sp.t("On a lift", "Pe teleschi")
+        QuickCode.HERE -> if (place != null) sp.t("I'm${at(place, placeKind, sp)}", "Sunt${at(place, placeKind, sp)}") else sp.t("Here's where I am 📍", "Uite unde sunt 📍")
+        QuickCode.OK -> "OK 👍"
+    }
+
+    fun text(m: QuickMessage, sp: Speech): String =
+        m.quickCode?.let { text(it, m.place, m.placeKind, m.etaMin, sp) } ?: ""
+
+    /** Under a message of mine: "Waiting for signal" / "Not sent". Null once it's sent. */
+    fun stateLine(m: QuickMessage, sp: Speech): String? = when (m.state) {
+        QuickMessage.PENDING -> sp.t("Sends when there's signal", "Pleacă când e semnal")
+        QuickMessage.FAILED -> sp.t("Not sent", "Netrimis")
+        else -> null
+    }
+
+    /** The empty thread: "Tap to send Sergiu a quick message." */
+    fun emptyLine(name: String, sp: Speech): String {
+        val first = FriendsSkiing.firstName(name)
+        return sp.t("One tap sends $first a quick message.", "O atingere și $first primește un mesaj.")
+    }
+
+    fun sectionTitle(sp: Speech): String = sp.t("Quick message", "Mesaj rapid")
+
+    /** The notification channel name (Android). */
+    fun channelName(sp: Speech, urgent: Boolean): String =
+        if (urgent) sp.t("Friends asking for help", "Prieteni care cer ajutor") else sp.t("Messages from friends", "Mesaje de la prieteni")
+
+    // The context.
+
+    /**
+     * Test hook (tools/replay only): a replayed day's clock minus the wall clock, so "Lunch?" follows the replayed
+     * day's time of day rather than the Mac's. Always 0 otherwise.
+     */
+    var replayClockShiftS: Double = 0.0
+
+    private fun minuteOfDay(now: Double, zone: TimeZone): Int {
+        val t = Instant.fromEpochMilliseconds(((now + replayClockShiftS) * 1000).toLong()).toLocalDateTime(zone)
+        return t.hour * 60 + t.minute
+    }
+
+    /** "Fortini" for a lift, "53 Lupului" for a slope: names that read the same in any language. */
+    fun placeName(way: MapWay): String =
+        (if (way.isLift) way.name ?: way.ref else listOfNotNull(way.ref, way.name).joinToString(" ").ifEmpty { null }) ?: way.displayName
+
+    private fun huts(map: ResortMap): List<PointOfInterest> =
+        map.pointsOfInterest.filter { (it.kind == PointOfInterest.Kind.RESTAURANT || it.kind == PointOfInterest.Kind.BAR) && it.name != null }
+
+    /** Named lift ends and huts, the places people meet at. */
+    fun spots(map: ResortMap): List<QuickSpot> {
+        val lifts = map.ways.values.filter { it.isLift && it.isNamed && it.geometry.size >= 2 }.flatMap { w ->
+            val n = placeName(w)
+            listOf(
+                QuickSpot(n, QuickPlaceKind.LIFT_BOTTOM, w.geometry.first().latitude, w.geometry.first().longitude),
+                QuickSpot(n, QuickPlaceKind.LIFT_TOP, w.geometry.last().latitude, w.geometry.last().longitude),
+            )
+        }
+        return lifts + huts(map).map { QuickSpot(it.name!!, QuickPlaceKind.HUT, it.coordinate.latitude, it.coordinate.longitude) }
+    }
+
+    private fun nearest(spots: List<QuickSpot>, to: Coordinate, within: Double): QuickSpot? =
+        spots.map { it to it.coordinate.distanceTo(to) }.filter { it.second <= within }.minByOrNull { it.second }?.first
+
+    private fun height(map: ResortMap, c: Coordinate): Double? {
+        val n = map.nearestNode(c) ?: return null
+        if (map.nodes[n].distanceTo(c) > 300) return null
+        return map.elevation.relativeHeight(n)
+    }
+
+    /** Index of the route point closest to [c]. */
+    private fun indexOn(route: Route, c: Coordinate): Int =
+        route.geometry.indices.minByOrNull { route.geometry[it].distanceTo(c) } ?: 0
+
+    fun facts(map: ResortMap?, me: QuickMeNow, friend: QuickFriendNow, now: Double, zone: TimeZone): QuickFacts {
+        val fp = friend.position?.takeIf { friend.fresh && it.isValid }
+        val mp = me.position?.takeIf { it.isValid }
+        val spots = map?.let { spots(it) }.orEmpty()
+        val hut = fp?.let { p -> nearest(spots.filter { it.kind == QuickPlaceKind.HUT }, p, HUT_M) }
+        val lift = if (fp != null && map != null && friend.activity == ActivityKind.LIFT)
+            map.nearestWay(fp, 60.0)?.takeIf { it.isLift && it.isNamed } else null
+        val still = fp != null && friend.activity != ActivityKind.LIFT && (friend.stillForS ?: 0.0) >= STILL_S
+
+        var ahead = false
+        var atNextLift: QuickSpot? = null
+        val route = me.route
+        if (route != null && fp != null && mp != null && route.geometry.size >= 2 && !me.navigatingToFriend) {
+            val mine = indexOn(route, mp)
+            if (fp.distanceTo(mp) > AT_LIFT_M) {
+                for (i in max(mine, 0) until route.geometry.size - 1) {
+                    if (Geo.distanceToSegment(fp, route.geometry[i], route.geometry[i + 1]) <= ON_ROUTE_M) { ahead = true; break }
+                }
+            }
+            val next = route.steps.firstOrNull { it.type == WayType.LIFT && !it.riding && it.startIndex >= mine }
+            if (next != null) {
+                val bottom = route.geometry[next.startIndex.coerceIn(0, route.geometry.lastIndex)]
+                if (fp.distanceTo(bottom) <= AT_LIFT_M) {
+                    val name = map?.ways?.get(next.wayId)?.let { placeName(it) } ?: next.title
+                    atNextLift = QuickSpot(name, QuickPlaceKind.LIFT_BOTTOM, bottom.latitude, bottom.longitude)
+                }
+            }
+        }
+        val drop = if (map != null && fp != null && mp != null && fp.distanceTo(mp) in 30.0..4000.0) {
+            val hf = height(map, fp); val hm = height(map, mp)
+            if (hf != null && hm != null) hf - hm else null
+        } else null
+        val behind = drop != null && drop >= BEHIND_M
+        // No route: skiing down towards them while they've stopped below me is "ahead" too.
+        val belowWaiting = route == null && drop != null && drop <= -BEHIND_M && me.activity == ActivityKind.SKIING &&
+            friend.activity == ActivityKind.STOPPED
+        val meStopped = mp != null && (me.stillForS ?: 0.0) >= ME_STILL_S && me.activity != ActivityKind.LIFT
+        val mid = when {
+            fp != null && mp != null -> Coordinate((fp.latitude + mp.latitude) / 2, (fp.longitude + mp.longitude) / 2)
+            else -> fp ?: mp
+        }
+        return QuickFacts(
+            friendStoppedOnSlope = still && hut == null,
+            friendNearHut = hut,
+            friendLift = lift,
+            friendAheadOnMyRoute = ahead || atNextLift != null || belowWaiting,
+            friendAtMyNextLift = atNextLift,
+            friendBehindMe = behind,
+            meStopped = meStopped,
+            mySpot = mp?.let { nearest(spots, it, SPOT_M) },
+            friendSpot = fp?.let { nearest(spots, it, SPOT_M) },
+            meetSpot = mid?.let { nearest(spots, it, MEET_M) },
+            minuteOfDay = minuteOfDay(now, zone),
+        )
+    }
+
+    private fun minutes(s: Double?): Int? = s?.takeIf { it >= 0 }?.let { max(1, (it / 60).roundToInt()) }
+
+    /** My ETA as an answer: to where I'm navigating when I am, otherwise to them. */
+    private fun myEta(me: QuickMeNow, now: Double): Int? =
+        me.heading?.etaAt?.let { minutes(it - now) } ?: minutes(me.etaToFriendS)
+
+    /** "📍 here": my place, or the slope I'm on, with my pin. */
+    private fun here(me: QuickMeNow, facts: QuickFacts, map: ResortMap?): QuickSpot? {
+        val p = me.position?.takeIf { it.isValid } ?: return null
+        facts.mySpot?.let { return it.copy(lat = p.latitude, lon = p.longitude) }
+        val way = map?.nearestWay(p, 50.0)
+        return way?.let { QuickSpot(placeName(it), QuickPlaceKind.WAY, p.latitude, p.longitude) }
+            ?: QuickSpot("", QuickPlaceKind.WAY, p.latitude, p.longitude)
+    }
+
+    /** The question of theirs I haven't answered, if it's recent. */
+    fun pendingQuestion(thread: List<QuickMessage>, meId: String, now: Double): QuickMessage? {
+        val last = thread.maxByOrNull { it.at } ?: return null
+        if (last.fromId == meId || now - last.at > REPLY_WINDOW_S) return null
+        val c = last.quickCode ?: return null
+        return last.takeIf { c.isPrompt || c == QuickCode.NEED_HELP }
+    }
+
+    /** The buttons to show: replies to their open question first, then prompts; at most [MAX]. */
+    fun suggest(
+        map: ResortMap?, me: QuickMeNow, friend: QuickFriendNow, thread: List<QuickMessage>, meId: String,
+        now: Double, zone: TimeZone, sp: Speech,
+    ): List<QuickSuggestion> {
+        val f = facts(map, me, friend, now, zone)
+        val out = mutableListOf<QuickSuggestion>()
+        fun add(code: QuickCode, spot: QuickSpot? = null, eta: Int? = null, replyTo: String? = null) {
+            if (out.size >= MAX || out.any { it.code == code }) return
+            val place = spot?.name?.takeIf { it.isNotBlank() }
+            out += QuickSuggestion(code, text(code, place, spot?.kind, eta, sp), spot, eta, replyTo, isReply = replyTo != null)
+        }
+
+        pendingQuestion(thread, meId, now)?.let { q ->
+            val eta = myEta(me, now)
+            val here = here(me, f, map)
+            val r = q.id
+            when (q.quickCode) {
+                QuickCode.YOU_OK -> { add(QuickCode.IM_OK, replyTo = r); add(QuickCode.NEED_HELP, here, replyTo = r); here?.let { add(QuickCode.HERE, it, replyTo = r) } }
+                QuickCode.LUNCH -> { add(QuickCode.YES, replyTo = r); add(QuickCode.NOT_NOW, replyTo = r); eta?.let { add(QuickCode.ETA_MIN, eta = it, replyTo = r) } }
+                QuickCode.HAD_LUNCH -> { add(QuickCode.YES, replyTo = r); add(QuickCode.NOT_YET, replyTo = r) }
+                QuickCode.WHICH_LIFT, QuickCode.WHERE -> {
+                    val lift = me.position?.takeIf { me.activity == ActivityKind.LIFT }?.let { p -> map?.nearestWay(p, 60.0)?.takeIf { it.isLift && it.isNamed } }
+                    val p = me.position
+                    if (lift != null && p != null) add(QuickCode.ON_LIFT, QuickSpot(placeName(lift), QuickPlaceKind.WAY, p.latitude, p.longitude), replyTo = r)
+                    here?.let { add(QuickCode.HERE, it, replyTo = r) }
+                }
+                QuickCode.ETA -> { add(QuickCode.ETA_MIN, eta = eta, replyTo = r); add(QuickCode.ON_MY_WAY, eta = eta, replyTo = r); here?.let { add(QuickCode.HERE, it, replyTo = r) } }
+                QuickCode.ON_MY_WAY -> { add(QuickCode.OK_WAITING, replyTo = r); add(QuickCode.GO_AHEAD, replyTo = r) }
+                QuickCode.APRES -> { add(QuickCode.YES, replyTo = r); add(QuickCode.NOT_NOW, replyTo = r) }
+                QuickCode.MEET_AT -> { add(QuickCode.SEE_YOU, replyTo = r); eta?.let { add(QuickCode.ETA_MIN, eta = it, replyTo = r) }; add(QuickCode.NOT_NOW, replyTo = r) }
+                QuickCode.WAIT_FOR_ME -> { add(QuickCode.OK_WAITING, f.mySpot, replyTo = r); add(QuickCode.GO_AHEAD, replyTo = r) }
+                QuickCode.ILL_WAIT -> { add(QuickCode.ON_MY_WAY, eta = eta, replyTo = r); add(QuickCode.GO_AHEAD, replyTo = r) }
+                QuickCode.NEED_HELP -> { add(QuickCode.ON_MY_WAY, eta = eta, replyTo = r); add(QuickCode.OK, replyTo = r) }
+                else -> {}
+            }
+        }
+
+        val recent = thread.filter { it.fromId == meId && now - it.at < REPEAT_S }.mapNotNull { it.quickCode }.toSet()
+        fun prompt(code: QuickCode, spot: QuickSpot? = null, eta: Int? = null) { if (code !in recent) add(code, spot, eta) }
+
+        val m = f.minuteOfDay
+        if (f.friendStoppedOnSlope) prompt(QuickCode.YOU_OK)
+        if (me.navigatingToFriend) prompt(QuickCode.ON_MY_WAY, eta = minutes(me.etaToFriendS))
+        if (f.friendAheadOnMyRoute) prompt(QuickCode.WAIT_FOR_ME, f.friendAtMyNextLift ?: f.friendSpot)
+        if (f.meStopped && f.friendBehindMe) prompt(QuickCode.ILL_WAIT, f.mySpot)
+        if (m in LUNCH_FROM until LUNCH_TO) {
+            when {
+                f.friendNearHut != null -> prompt(QuickCode.LUNCH, f.friendNearHut)
+                m >= HAD_LUNCH_FROM -> prompt(QuickCode.HAD_LUNCH)
+                else -> prompt(QuickCode.LUNCH)
+            }
+        }
+        if (friend.fresh && friend.activity == ActivityKind.LIFT) {
+            val l = f.friendLift
+            if (l != null) prompt(QuickCode.MEET_AT, QuickSpot(placeName(l), QuickPlaceKind.LIFT_TOP, l.geometry.last().latitude, l.geometry.last().longitude))
+            else prompt(QuickCode.WHICH_LIFT)
+        }
+        if (friend.heading != null && !me.navigatingToFriend) prompt(QuickCode.ETA)
+        if (m in APRES_FROM until APRES_TO) prompt(QuickCode.APRES)
+        if (!friend.fresh) prompt(QuickCode.WHERE)
+        f.meetSpot?.let { prompt(QuickCode.MEET_AT, it) }
+        prompt(QuickCode.WHERE)
+        prompt(QuickCode.ON_MY_WAY, eta = minutes(me.etaToFriendS))
+        return out
+    }
+
+    /** For Swift, which can't use kotlinx TimeZone easily: the phone's time zone. */
+    fun suggest(map: ResortMap?, me: QuickMeNow, friend: QuickFriendNow, thread: List<QuickMessage>, meId: String, now: Double, sp: Speech): List<QuickSuggestion> =
+        suggest(map, me, friend, thread, meId, now, TimeZone.currentSystemDefault(), sp)
+
+    /** How long I've stood on the same spot, from my latest track points (oldest first); null when moving. */
+    fun stillFor(recent: List<TrackPoint>, now: Double): Double? {
+        val last = recent.lastOrNull() ?: return null
+        if (now - last.time > 120) return null
+        var since = last.time
+        for (i in recent.indices.reversed()) {
+            if (recent[i].coordinate.distanceTo(last.coordinate) > SAME_SPOT_M) break
+            since = recent[i].time
+        }
+        val s = now - since
+        return s.takeIf { it >= 1 }
+    }
+
+    // Sending and receiving.
+
+    fun newId(): String = "m" + (1..3).joinToString("") { Random.nextLong().toULong().toString(36) }.take(24)
+
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+
+    /** POST /api/messages body. */
+    fun body(m: QuickMessage): String = json.encodeToString(JsonObject.serializer(), buildJsonObject {
+        put("id", m.id)
+        put("toId", m.toId)
+        put("code", m.code)
+        m.place?.takeIf { it.isNotBlank() }?.let { put("place", it) }
+        m.placeKind?.let { put("placeKind", it) }
+        m.lat?.let { put("lat", it) }
+        m.lon?.let { put("lon", it) }
+        m.etaMin?.let { put("etaMin", it) }
+        m.replyTo?.let { put("replyTo", it) }
+        put("at", m.at)
+    })
+
+    /** The id inside a queued POST /api/messages body (to mark it sent or failed). */
+    fun idOf(body: String): String? = runCatching {
+        json.decodeFromString(JsonObject.serializer(), body)["id"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+    }.getOrNull()
+
+    @Serializable
+    private data class Reply(val messages: List<QuickMessage> = emptyList())
+
+    /** The `messages` of GET /api/social. */
+    fun decodeServer(s: String?): List<QuickMessage> =
+        s?.let { runCatching { json.decodeFromString(Reply.serializer(), it).messages }.getOrNull() }.orEmpty()
+
+    /** A `friend_message` push's data (all strings), or null when it isn't one. */
+    fun fromPush(data: Map<String, String>): QuickMessage? {
+        if (data["kind"] != "friend_message") return null
+        val id = data["id"] ?: return null
+        val from = data["fromId"] ?: return null
+        val to = data["toId"] ?: return null
+        val code = data["code"]?.takeIf { QuickCode.of(it) != null } ?: return null
+        return QuickMessage(id, from, to, code, data["place"], data["placeKind"], data["lat"]?.toDoubleOrNull(), data["lon"]?.toDoubleOrNull(),
+            data["etaMin"]?.toDoubleOrNull()?.toInt(), data["replyTo"], data["at"]?.toDoubleOrNull() ?: 0.0, QuickMessage.SENT)
+    }
+}
+
+/**
+ * The messages on this phone: mine waiting for a connection (sent through the app's UploadQueue, kind
+ * [KIND]) and everything the server or a push brought. Saved with [encode]; not thread-safe.
+ */
+class QuickInbox {
+    private val list = mutableListOf<QuickMessage>()
+
+    val all: List<QuickMessage> get() = list.toList()
+
+    /** The conversation with [friendId], oldest first, the last [limit]. */
+    fun thread(friendId: String, meId: String, limit: Int = 30): List<QuickMessage> =
+        list.filter { it.other(meId) == friendId }.sortedBy { it.at }.takeLast(limit)
+
+    /** A message I just tapped (pending until the server has it). */
+    fun add(m: QuickMessage) { list.removeAll { it.id == m.id }; list += m }
+
+    /** From a push: kept unless we have it already. */
+    fun received(m: QuickMessage): Boolean {
+        if (list.any { it.id == m.id }) return false
+        list += m.copy(state = QuickMessage.SENT)
+        return true
+    }
+
+    fun sent(id: String) = mark(id, QuickMessage.SENT)
+    fun failed(id: String) = mark(id, QuickMessage.FAILED)
+
+    private fun mark(id: String, state: String) {
+        val i = list.indexOfFirst { it.id == id }
+        if (i >= 0) list[i] = list[i].copy(state = state)
+    }
+
+    /**
+     * What the server said (GET /api/social): the truth for the last 3 days. Mine still waiting stay; anything
+     * else older than [QuickMessages.KEEP_S] goes, and a friend who's no longer a friend takes their thread along.
+     */
+    fun merge(server: List<QuickMessage>, friendIds: Set<String>, meId: String, now: Double) {
+        val byId = server.associateBy { it.id }
+        val kept = list.filter { it.id !in byId }
+        list.clear()
+        list += kept + server.map { it.copy(state = QuickMessage.SENT) }
+        prune(friendIds, meId, now)
+    }
+
+    fun prune(friendIds: Set<String>, meId: String, now: Double) {
+        list.removeAll { now - it.at > QuickMessages.KEEP_S || it.other(meId) !in friendIds }
+        if (list.size > MAX) { val drop = list.sortedBy { it.at }.take(list.size - MAX).map { it.id }.toSet(); list.removeAll { it.id in drop } }
+    }
+
+    fun encode(): String = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(QuickMessage.serializer()), list)
+
+    fun load(s: String?) {
+        val l = s?.takeIf { it.isNotBlank() }?.let { runCatching { json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(QuickMessage.serializer()), it) }.getOrNull() } ?: return
+        list.clear(); list += l
+    }
+
+    companion object {
+        /** UploadQueue kind: POST /api/messages. */
+        const val KIND = "messages"
+        const val MAX = 500
+        private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+    }
+}

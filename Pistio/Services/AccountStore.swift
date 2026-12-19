@@ -28,7 +28,7 @@ final class AccountStore {
             account = try? PistioJson.shared.decodeAccount(s: s)
         }
         // Guest profiles from earlier builds: sign-in is required now.
-        #if DEBUG
+        #if DEBUG || PISTIO_REPLAY
         let stale = account?.id.hasPrefix("guest-") == true
         #else
         let stale = account?.id.hasPrefix("guest-") == true || account?.id.hasPrefix("dev-") == true
@@ -148,7 +148,7 @@ final class AccountStore {
         }
     }
 
-    #if DEBUG
+    #if DEBUG || PISTIO_REPLAY
     /// Simulator testing only: a local profile (never in App Store builds).
     func continueAsDeveloper() {
         save(Account(id: "dev-\(UUID().uuidString.prefix(8))", email: nil, name: "Developer", pictureUrl: nil, signedInAt: Date().epoch))

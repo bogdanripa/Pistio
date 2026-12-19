@@ -76,9 +76,10 @@ class PistioServer(context: Context) {
     suspend fun social(): SocialState = state(call("GET", "/api/social"))
 
     /** Friends, groups and the friend requests waiting for an answer, in one call. */
-    suspend fun socialAndRequests(): Pair<SocialState, app.pistio.core.social.FriendRequests> {
+    suspend fun socialAndRequests(): Triple<SocialState, app.pistio.core.social.FriendRequests, String> {
         val o = call("GET", "/api/social")
-        return state(o) to app.pistio.core.PistioJson.decodeFriendRequests(o.toString())
+        val raw = o.toString()
+        return Triple(state(o), app.pistio.core.PistioJson.decodeFriendRequests(raw), raw)
     }
 
     // Friend requests (server/friendrequests.js)
@@ -145,6 +146,8 @@ class PistioServer(context: Context) {
         val charging: Boolean? = null,
         /** Where they're navigating to, with their ETA (servers from before this field send none). */
         val heading: app.pistio.core.social.HeadingTo? = null,
+        /** Standing on the same spot since (epoch s), null while moving (servers from before this field send none). */
+        val stillSince: Double? = null,
     )
 
     /**
@@ -169,6 +172,7 @@ class PistioServer(context: Context) {
                 paused = o.optBoolean("paused"), updatedAt = o.getDouble("updatedAt"),
                 skiing = if (o.has("skiing")) o.getBoolean("skiing") else null,
                 heading = app.pistio.core.social.HeadingTo.decode(o.optJSONObject("heading")?.toString()),
+                stillSince = if (o.has("stillSince")) o.getDouble("stillSince") else null,
             )
         }
     }

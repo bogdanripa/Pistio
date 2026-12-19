@@ -268,6 +268,13 @@ fun SkiScreen(vm: AppViewModel) {
         kotlinx.coroutines.delay(3_000); if (spotlight == id) spotlight = null
         kotlinx.coroutines.delay(57_000); if (shownFriend == id) shownFriend = null
     }
+    // A tapped message notification: that friend's sheet, with the conversation.
+    val openFriend by vm.openFriendSheet.collectAsStateWithLifecycle()
+    LaunchedEffect(openFriend) {
+        val id = openFriend ?: return@LaunchedEffect
+        vm.openFriendSheet.value = null
+        friendSheet = id
+    }
     friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
     // Friends already skiing here today (before my day starts): on the Start card instead of the tagline.
     val friendsLoadedAt by vm.container.friends.loadedAt.collectAsStateWithLifecycle()

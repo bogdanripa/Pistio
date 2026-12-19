@@ -6,7 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 WORKDIR /srv
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev
-COPY server/server.js server/overpass.js server/shake.js server/apk.js server/testflight.js server/telemetry.js server/review.js server/rideshare.js server/lifecycle.js server/friendrequests.js server/push.js server/daystart.js ./
+COPY server/server.js server/overpass.js server/shake.js server/apk.js server/testflight.js server/telemetry.js server/review.js server/rideshare.js server/lifecycle.js server/friendrequests.js server/push.js server/daystart.js server/messages.js ./
 ARG GIT_SHA=unknown
 ENV GIT_SHA=$GIT_SHA PORT=80
 EXPOSE 80

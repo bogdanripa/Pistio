@@ -40,6 +40,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val tab = MutableStateFlow(Tab.SKI)
     /** "Show on map" from a friend's sheet: the Ski map frames this friend, then clears it. */
     val showFriendOnMap = MutableStateFlow<String?>(null)
+    /** A tapped message notification: the Ski tab opens this friend's sheet (their conversation), then clears it. */
+    val openFriendSheet = MutableStateFlow<String?>(null)
 
     /** The slope, lift or hut whose details are open on the Ski tab. */
     val selectedWay = MutableStateFlow<MapWay?>(null)

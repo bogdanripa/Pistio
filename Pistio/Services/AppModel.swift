@@ -15,6 +15,10 @@ final class AppModel {
     var selectedTab: Tab = .ski
     /// "Show on map" from a friend's sheet: the Ski map frames this friend, then clears it.
     var showFriendOnMap: String?
+    /// A tapped message notification: the Ski tab opens this friend's sheet (their conversation), then clears it.
+    var openFriendSheet: String?
+    /// The friend whose sheet is on screen (their messages need no banner).
+    @ObservationIgnored var visibleFriendSheet: String?
     /// The slope or lift whose details are open on the Ski tab.
     var selectedWay: MapWay?
 
@@ -70,6 +74,8 @@ final class AppModel {
     let friends: ServerFriendsService
     /// Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live.
     let uploads: UploadStore
+    /// One-tap messages with friends ("You OK?", "Wait for me"): sent through `uploads`, received by push.
+    let messages: QuickMessageStore
     /// Guests (no Google account) get demo friends to try regrouping; signed-in users never do.
     var isGuest: Bool { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
     let importer: ImportCoordinator
@@ -121,6 +127,7 @@ final class AppModel {
         importer = ImportCoordinator(logbook: logbook)
         friends = ServerFriendsService(server: server)
         uploads = UploadStore(server: server)
+        messages = QuickMessageStore(uploads: uploads)
         social = SocialStore(server: server)
         account.server = server
         let account = self.account
@@ -198,6 +205,9 @@ final class AppModel {
         contributions.onChange = { [weak self] in self?.refreshMap() }
         social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
         social.onChange = { [weak self] in self?.friendNudgeIfReady?.refresh() }
+        social.onSocialReply = { [weak self] raw in self?.messages.merge(socialReply: raw) }
+        messages.meId = { [weak self] in self?.userId ?? "" }
+        messages.friendIds = { [weak self] in Set(self?.social.graph.friends.map(\.id) ?? []) }
         friends.sharing = { [weak self] in self?.settings.shareLiveLocation ?? false }
         friends.recording = { [weak self] in self?.recorder.isRecording ?? false }
         friends.pausedAt = { [weak self] in
@@ -353,7 +363,14 @@ final class AppModel {
     }
 
     /// A tapped friend-request notification: straight to Friends (the prompt shows there).
-    func openedFriendNotification(kind: String = "") {
+    func openedFriendNotification(kind: String = "", userInfo: [AnyHashable: Any] = [:]) {
+        // A message: into the thread, and the friend's sheet opens on the map with the conversation.
+        if kind == "friend_message", let m = messages.received(userInfo) {
+            selectedTab = .ski
+            openFriendSheet = m.fromId
+            Task { await connectServer() }
+            return
+        }
         // "Filip started skiing": the map, where he is. Requests and answers: Friends.
         selectedTab = kind == "friend_day" ? .ski : .friends
         social.putOff = []
@@ -381,6 +398,7 @@ final class AppModel {
     /// this iPhone is erased (logbook, friends, crew, outbox, contributions, settings, caches).
     func deleteAccount() async {
         navigator.stop()
+        messages.clear()
         if recorder.isRecording { recorder.stopRecording() }
         liveActivity.end()
         presence.clearNotifications()

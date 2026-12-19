@@ -41,6 +41,8 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
 
     /** Called with friends who appeared in a sync (someone opened my invite on their phone). */
     var onNewFriends: (List<app.pistio.core.social.Friend>) -> Unit = {}
+    /** Called with every GET /api/social reply (quick messages ride along with it). */
+    var onSocialReply: (String) -> Unit = {}
     private var synced = false
     private val aliasFile = File(dir, "aliases.json")
 
@@ -185,7 +187,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
             if (meName != null) server.setName(meName)
             val now = Time.now()
             for (i in _graph.value.sentInvites.filter { it.expiresAt > now }) runCatching { server.registerInvite(i) }
-            val (st, reqs) = server.socialAndRequests()
+            val (st, reqs, raw) = server.socialAndRequests()
             withContext(Dispatchers.Main) {
                 val known = _graph.value.friends.map { it.id }.toSet()
                 save(_graph.value.withServer(st.friends, st.groups))
@@ -199,6 +201,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
                 // The first sync after launch only catches up (no "new friend" for everyone already there).
                 if (synced && fresh.isNotEmpty()) onNewFriends(fresh)
                 synced = true
+                onSocialReply(raw)
             }
         }
     }

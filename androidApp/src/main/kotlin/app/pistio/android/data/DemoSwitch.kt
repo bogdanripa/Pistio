@@ -15,14 +15,18 @@ object DemoSwitch {
 
     fun midLift(): Boolean = value() == "2"
 
+    /** `adb shell setprop debug.pistio.quickthread 1` (debug builds): a short message thread with demo Mihai, for screenshots. */
+    val fakeQuickThread: Boolean get() = (app.pistio.android.BuildConfig.DEBUG || app.pistio.android.BuildConfig.TEST_HOOKS) && prop("debug.pistio.quickthread") == "1"
+
     /** `adb shell setprop debug.pistio.friendsskiing 1`: two made-up friends already skiing, for screenshots. */
     fun friendsSkiing(): Boolean = prop("debug.pistio.friendsskiing") == "1"
 
-    /** Developer replay (tools/replay), debuggable builds only: `debug.pistio.replay` names a fixture in the app's external files. */
+    /** Developer replay (tools/replay), debuggable builds (or release with -Ppistio.replay=true) only: `debug.pistio.replay` names a fixture in the app's external files. */
     class Replay(val file: String, val from: Double?, val wallStart: Double?, val speed: Double, val autoStart: Boolean)
 
     fun replay(context: android.content.Context): Replay? {
-        if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return null
+        val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (!debuggable && !app.pistio.android.BuildConfig.TEST_HOOKS) return null
         val file = prop("debug.pistio.replay").takeIf { it.isNotBlank() } ?: return null
         return Replay(file, prop("debug.pistio.replay.from").toDoubleOrNull(), prop("debug.pistio.replay.wall").toDoubleOrNull(),
             prop("debug.pistio.replay.speed").toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0, prop("debug.pistio.replay.autostart") == "1")

@@ -119,10 +119,13 @@ class IOS:
         shutil.copy(fixture, dest)
         return dest
 
-    def launch(self, path, frm, wall, speed, autostart):
-        args = ["-replayTrack", path, "-replayFrom", str(frm), "-replayWallStart", str(wall), "-replaySpeed", str(speed),
+    def launch(self, path, frm, wall, speed, autostart, friend=None):
+        args = (["-openFriend", friend] if friend else []) + ["-replayTrack", path, "-replayFrom", str(frm), "-replayWallStart", str(wall), "-replaySpeed", str(speed),
                 "-replayAutoStart", "YES" if autostart else "NO"]
         sh("xcrun", "simctl", "launch", "--terminate-running-process", self.udid, IOS_BUNDLE, *args)
+
+    def open_friend(self, friend):
+        pass  # -openFriend at launch: the sheet opens as soon as they're on the map
 
     def locate(self, lat, lon):
         # Only the map's blue dot follows this; the app's recorder reads the fixture itself (altitude, speed, accuracy).
@@ -161,10 +164,14 @@ class Android:
         self.adb("push", fixture, f"{d}/{name}")
         return name
 
-    def launch(self, name, frm, wall, speed, autostart):
+    def launch(self, name, frm, wall, speed, autostart, friend=None):
         for k, v in (("", name), (".from", frm), (".wall", wall), (".speed", speed), (".autostart", "1" if autostart else "0")):
             self.adb("shell", "setprop", f"debug.pistio.replay{k}", str(v))
         self.adb("shell", "monkey", "-p", ANDROID_PKG, "-c", "android.intent.category.LAUNCHER", "1")
+
+    def open_friend(self, friend):
+        # As a tapped message notification does: the Ski tab opens their sheet.
+        self.adb("shell", "am", "start", "-n", f"{ANDROID_PKG}/.MainActivity", "--es", "app.pistio.FRIEND_ID", friend, check=False)
 
     def locate(self, lat, lon):
         pass  # the app draws "You" from the replayed fixes
@@ -204,6 +211,7 @@ def main():
     ap.add_argument("--udid", default=os.environ.get("PISTIO_SIM"), help="iOS simulator UDID")
     ap.add_argument("--serial", default=os.environ.get("PISTIO_EMU", "emulator-5554"), help="adb serial")
     ap.add_argument("--thin", help="HH:MM:SS-HH:MM:SS/SECS: keep one fix every SECS in that window (a gondola's sparse GPS)")
+    ap.add_argument("--friend", help="open this friend's sheet (demo-0 Ana, demo-1 Mihai, demo-2 Ioana) for the shots")
     ap.add_argument("--hold", action="store_true", help="leave the app running in replay after the last shot")
     a = ap.parse_args()
 
@@ -228,10 +236,11 @@ def main():
     wall = time.time() + 3
     lat, lon = position(pts, frm)[1:]
     dev.locate(lat, lon)
-    dev.launch(path, frm, wall, a.speed, not a.no_start)
+    dev.launch(path, frm, wall, a.speed, not a.no_start, a.friend)
     print(f"replaying {os.path.basename(fixture)} from {dt.datetime.fromtimestamp(frm):%H:%M:%S} at {a.speed}x "
           f"on {a.platform}; shots: {', '.join(n for n, _ in shots)}")
     last = None
+    opened = not a.friend
     try:
         for name, t in shots:
             while True:
@@ -241,6 +250,9 @@ def main():
                 if p != last:
                     dev.locate(p[1], p[2])
                     last = p
+                if not opened and ft >= t - 20 * a.speed:
+                    dev.open_friend(a.friend)
+                    opened = True
                 if ft >= t:
                     break
                 time.sleep(min(1.0, max(0.05, (t - ft) / a.speed)))

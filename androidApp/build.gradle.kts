@@ -67,6 +67,9 @@ android {
         targetSdk = 36
         versionCode = 21
         versionName = "1.0.2"
+        // Test hooks (developer sign-in with demo friends, tools/replay) in a release build, for verifying on replays of
+        // real days: ./gradlew :androidApp:assembleRelease -Ppistio.replay=true. Never set for store builds.
+        buildConfigField("boolean", "TEST_HOOKS", (project.findProperty("pistio.replay") == "true").toString())
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         buildConfigField("String", "FIREBASE_APP_ID", "\"${firebase["appId"].orEmpty()}\"")
         buildConfigField("String", "FIREBASE_API_KEY", "\"${firebase["apiKey"].orEmpty()}\"")

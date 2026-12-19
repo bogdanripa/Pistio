@@ -62,7 +62,7 @@ final class LocationRecorder: NSObject {
     @ObservationIgnored private(set) var restoredFromCheckpoint = false
     /// On screen (scene active). Off screen and not recording, no continuous location at all.
     @ObservationIgnored private var appActive = true
-    #if DEBUG
+    #if DEBUG || PISTIO_REPLAY
     /// Developer replay (tools/replay): a recorded day stands in for the GPS; the real fixes are ignored.
     @ObservationIgnored private var replay: LiveReplay?
     @ObservationIgnored private var replayTimer: Timer?
@@ -88,12 +88,12 @@ final class LocationRecorder: NSObject {
             isRecording = true
             restoredFromCheckpoint = true
         }
-        #if DEBUG
+        #if DEBUG || PISTIO_REPLAY
         startReplayIfAsked()
         #endif
     }
 
-    #if DEBUG
+    #if DEBUG || PISTIO_REPLAY
     /// `-replayTrack <.csv|.skiz> [-replayFrom <fixture epoch>] [-replayWallStart <epoch>] [-replaySpeed 1] [-replayAutoStart YES]`:
     /// the fixture's fixes arrive once a second as if from GPS (altitude, speed and accuracy kept), and START loads its
     /// morning so far. See tools/replay/README.md.
@@ -123,6 +123,7 @@ final class LocationRecorder: NSObject {
         let wall = d.double(forKey: "replayWallStart") > 0 ? d.double(forKey: "replayWallStart") : now
         let speed = d.double(forKey: "replaySpeed") > 0 ? d.double(forKey: "replaySpeed") : 1
         replay = LiveReplay(points: points, from: from, wallStart: wall, speed: speed, now: now)
+        QuickMessages.shared.replayClockShiftS = from - wall
         print("replay: \(points.count) fixes at \(speed)x")
         var autoStart = d.bool(forKey: "replayAutoStart")
         replayTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -226,7 +227,7 @@ final class LocationRecorder: NSObject {
         fullPower()
         startClock()
         onStart?(false)
-        #if DEBUG
+        #if DEBUG || PISTIO_REPLAY
         // A replay's morning so far, as if the day had been recorded since its first fix.
         if let replay { loadDemo(replay.soFar(now: Date().epoch), demo: false) }
         #endif
@@ -377,7 +378,7 @@ final class LocationRecorder: NSObject {
     }
 
     fileprivate func ingest(_ locations: [CLLocation], replayed: Bool = false) {
-        #if DEBUG
+        #if DEBUG || PISTIO_REPLAY
         if replayPending, !replayed { return }
         #endif
         if isRecording, autoPauseMap != currentMap()?.id {

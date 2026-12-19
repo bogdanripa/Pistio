@@ -1,0 +1,220 @@
+// One-tap messages between friends: "You OK? 🙂" → "I'm OK 👍", "ETA?" → "~6 min", "Wait for me at Fortini".
+//
+// There is no free text: each message is a code from a short list (plus a place, a pin or an ETA), so the
+// other phone shows it in its own language and it fits a push. The apps pick which codes to offer from the
+// context (shared/…/social/QuickMessages.kt); the server only checks, stores and delivers:
+//  - only between friends, at most MESSAGE_RATE an hour per sender;
+//  - delivered by push (in the recipient's language), silent while they're on a run or a lift, except
+//    "Need help", which always rings; and in GET /api/social when the app opens (no polling);
+//  - sent offline, a message waits on the phone and goes when it's back online; past MAX_QUEUED_S it's
+//    no longer worth sending and is refused (410);
+//  - kept MESSAGE_RETENTION_S, then deleted. Logs say which code went, never where (no positions in logs).
+// Store-review accounts (review:…) and real people can't be friends, so they never message each other.
+
+import { isSkiing } from './friendrequests.js';
+import { distanceM } from './shake.js';
+
+export const MESSAGE_SCHEMA = `
+CREATE TABLE IF NOT EXISTS quick_messages (
+  id text PRIMARY KEY,
+  from_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code text NOT NULL,
+  place text,
+  place_kind text,
+  lat double precision,
+  lon double precision,
+  eta_min integer,
+  reply_to text,
+  at double precision NOT NULL,
+  created_at double precision NOT NULL
+);
+CREATE INDEX IF NOT EXISTS quick_messages_to ON quick_messages (to_id, created_at);
+CREATE INDEX IF NOT EXISTS quick_messages_from ON quick_messages (from_id, created_at);
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS still_since double precision;
+`;
+
+/** Messages are deleted after two weeks. */
+export const MESSAGE_RETENTION_S = 14 * 86400;
+/** What GET /api/social carries: the last three days (a ski trip's worth of "where are you?"). */
+export const MESSAGE_SYNC_S = 3 * 86400;
+/** A message queued offline for longer than this isn't news any more: refused, the phone drops it. */
+export const MAX_QUEUED_S = 3 * 3600;
+/** At most this many messages an hour per sender. */
+export const MESSAGE_RATE = 60;
+/** A stop counts as one while the phone stays within this of where it stopped. */
+export const STILL_RADIUS_M = 40;
+
+/** Every code the apps may send (shared QuickCode.wire). Prompts first, then replies. */
+export const CODES = [
+  'you_ok', 'lunch', 'had_lunch', 'which_lift', 'eta', 'on_my_way', 'apres', 'meet_at', 'wait_for_me', 'ill_wait', 'where',
+  'im_ok', 'need_help', 'yes', 'not_yet', 'not_now', 'eta_min', 'ok_waiting', 'go_ahead', 'see_you', 'on_lift', 'here', 'ok',
+];
+/** Always rings, even mid-run. */
+export const URGENT = new Set(['need_help']);
+const PLACE_KINDS = new Set(['hut', 'lift_bottom', 'lift_top', 'way']);
+const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+
+/** " at the bottom of Fortini" / " la baza Fortini" (empty without a place). */
+function at(place, kind, ro) {
+  if (!place) return '';
+  if (kind === 'lift_bottom') return ro ? ` la baza ${place}` : ` at the bottom of ${place}`;
+  if (kind === 'lift_top') return ro ? ` sus la ${place}` : ` at the top of ${place}`;
+  if (kind === 'way') return ro ? ` pe ${place}` : ` on ${place}`;
+  return ro ? ` la ${place}` : ` at ${place}`;
+}
+
+/** The words, as both apps show them (keep in step with QuickMessages.text). */
+export function messageText(m, lang) {
+  const ro = lang === 'ro';
+  const p = m.place || null;
+  const k = m.placeKind || m.place_kind || null;
+  const eta = Number.isInteger(m.etaMin ?? m.eta_min) ? (m.etaMin ?? m.eta_min) : null;
+  const t = (en, r) => (ro ? r : en);
+  switch (m.code) {
+    case 'you_ok': return t('You OK? 🙂', 'Ești bine? 🙂');
+    case 'lunch': return p ? t(`Lunch${at(p, k, false)}?`, `Mâncăm${at(p, k, true)}?`) : t('Lunch?', 'Mâncăm?');
+    case 'had_lunch': return t('Had lunch?', 'Ai mâncat?');
+    case 'which_lift': return t('Which lift?', 'Pe ce teleschi ești?');
+    case 'eta': return t('ETA?', 'În cât timp ajungi?');
+    case 'on_my_way': return t('On my way', 'Vin spre tine') + (eta !== null ? ` · ~${eta} min` : '');
+    case 'apres': return t('Après?', 'Après-ski?');
+    case 'meet_at': return p ? t(`Meet${at(p, k, false)}?`, `Ne vedem${at(p, k, true)}?`) : t('Meet up?', 'Ne vedem?');
+    case 'wait_for_me': return t('Wait for me', 'Așteaptă-mă') + at(p, k, ro);
+    case 'ill_wait': return t("I'll wait for you", 'Te aștept') + at(p, k, ro);
+    case 'where': return t('Where are you?', 'Unde ești?');
+    case 'im_ok': return t("I'm OK 👍", 'Sunt bine 👍');
+    case 'need_help': return t('Need help', 'Am nevoie de ajutor');
+    case 'yes': return t('Yes', 'Da');
+    case 'not_yet': return t('Not yet', 'Încă nu');
+    case 'not_now': return t('Not now', 'Nu acum');
+    case 'eta_min': return eta !== null ? t(`In ~${eta} min`, `În ~${eta} min`) : t('Soon', 'Imediat');
+    case 'ok_waiting': return t('OK, waiting 👍', 'OK, aștept 👍');
+    case 'go_ahead': return t("Go ahead, don't wait", 'Mergi, nu mă aștepta');
+    case 'see_you': return t('See you there 👍', 'Ne vedem acolo 👍');
+    case 'on_lift': return p ? t(`On ${p}`, `Pe ${p}`) : t('On a lift', 'Pe teleschi');
+    case 'here': return p ? t(`I'm${at(p, k, false)}`, `Sunt${at(p, k, true)}`) : t("Here's where I am 📍", 'Uite unde sunt 📍');
+    case 'ok': return 'OK 👍';
+    default: return '';
+  }
+}
+
+/**
+ * Since when a phone has stood still: the earlier still_since while it stays STOPPED within STILL_RADIUS_M of
+ * where it stopped, the fix's own time when it has just stopped, null when it's moving (or paused).
+ */
+export function stillSince(prev, cur) {
+  if (!cur || cur.activity !== 'STOPPED') return null;
+  if (prev && !prev.paused && prev.activity === 'STOPPED' && typeof prev.still_since === 'number'
+      && distanceM(prev, cur) <= STILL_RADIUS_M) return Math.min(prev.still_since, cur.at);
+  return cur.at;
+}
+
+function clean(b) {
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const s = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+  const lat = num(b.lat), lon = num(b.lon);
+  const pin = lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0);
+  const eta = num(b.etaMin);
+  return {
+    place: s(b.place, 80),
+    placeKind: PLACE_KINDS.has(b.placeKind) ? b.placeKind : null,
+    lat: pin ? lat : null,
+    lon: pin ? lon : null,
+    etaMin: eta !== null && eta >= 0 && eta <= 600 ? Math.round(eta) : null,
+    replyTo: typeof b.replyTo === 'string' && ID_RE.test(b.replyTo) ? b.replyTo : null,
+  };
+}
+
+export function messageJson(r) {
+  const o = { id: r.id, fromId: r.from_id, toId: r.to_id, code: r.code, at: r.at };
+  if (r.place) o.place = r.place;
+  if (r.place_kind) o.placeKind = r.place_kind;
+  if (r.lat !== null && r.lat !== undefined) { o.lat = r.lat; o.lon = r.lon; }
+  if (r.eta_min !== null && r.eta_min !== undefined) o.etaMin = r.eta_min;
+  if (r.reply_to) o.replyTo = r.reply_to;
+  return o;
+}
+
+/** The routes. `ctx` brings q, HttpError, readJson, now, push ({ send }), limit (a rate limiter), log. */
+export function messageRoutes(ctx) {
+  const { q, HttpError, readJson, now, push, limit, log = console } = ctx;
+
+  /** Pushes [row] to the recipient's phones, in their language; quiet while they ski, unless it's urgent. */
+  async function notify(row, fromName) {
+    if (row.to_id.startsWith('review:')) return;
+    try {
+      const tokens = (await q('SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1', [row.to_id])).rows;
+      if (!tokens.length) return;
+      const urgent = URGENT.has(row.code);
+      const loc = (await q('SELECT activity, paused, updated_at FROM locations WHERE user_id = $1', [row.to_id])).rows[0];
+      const quiet = !urgent && isSkiing(loc, now());
+      // Data values: strings only (FCM), and nothing that's empty.
+      const data = Object.fromEntries(Object.entries({ kind: 'friend_message', name: fromName, ...messageJson(row), urgent: urgent ? '1' : undefined })
+        .filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, String(v)]));
+      let gone = [];
+      for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
+        const out = await push.send(tokens.filter((x) => (x.lang || 'en') === lang),
+          { title: fromName, body: messageText(row, lang), quiet, data });
+        gone = gone.concat(out.gone);
+      }
+      if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
+    } catch (e) {
+      log.error('message push:', e.message);
+    }
+  }
+
+  /** Messages to or from me in the last MESSAGE_SYNC_S, oldest first (for GET /api/social). */
+  async function recent(me, t = now()) {
+    const r = await q(
+      `SELECT m.* FROM quick_messages m
+        WHERE (m.to_id = $1 OR m.from_id = $1) AND m.created_at > $2
+          AND EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = $1 AND f.friend_id = CASE WHEN m.to_id = $1 THEN m.from_id ELSE m.to_id END)
+        ORDER BY m.at, m.created_at LIMIT 300`, [me, t - MESSAGE_SYNC_S]);
+    return r.rows.map(messageJson);
+  }
+
+  /** Deletes what's past the retention. */
+  async function purge(t = now()) {
+    return (await q('DELETE FROM quick_messages WHERE created_at < $1', [t - MESSAGE_RETENTION_S])).rowCount;
+  }
+
+  const routes = {
+    /**
+     * Send one: { id, toId, code, place?, placeKind?, lat?, lon?, etaMin?, replyTo?, at? }. [id] is made by the phone,
+     * so a retry after a lost answer doesn't send it twice. -> { ok, message }.
+     * 400 bad_message, 403 not_friends, 410 too_old (queued too long), 429 slow_down.
+     */
+    'POST /api/messages': async (req, me) => {
+      const b = await readJson(req, 4096);
+      const id = typeof b.id === 'string' && ID_RE.test(b.id) ? b.id : null;
+      const toId = typeof b.toId === 'string' && b.toId.length <= 200 ? b.toId : null;
+      if (!id || !toId || !CODES.includes(b.code)) throw new HttpError(400, 'bad_message');
+      const t = now();
+      const sentAt = typeof b.at === 'number' && Number.isFinite(b.at) ? Math.min(b.at, t) : t;
+      if (t - sentAt > MAX_QUEUED_S) throw new HttpError(410, 'too_old');
+      const same = (await q('SELECT * FROM quick_messages WHERE id = $1', [id])).rows[0];
+      if (same) {
+        if (same.from_id !== me) throw new HttpError(409, 'id_taken');
+        return { ok: true, message: messageJson(same) };
+      }
+      if (!(await q('SELECT 1 FROM friendships WHERE user_id = $1 AND friend_id = $2', [me, toId])).rowCount) {
+        throw new HttpError(403, 'not_friends');
+      }
+      if (!limit(me)) throw new HttpError(429, 'slow_down');
+      const c = clean(b);
+      const row = (await q(
+        `INSERT INTO quick_messages (id, from_id, to_id, code, place, place_kind, lat, lon, eta_min, reply_to, at, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (id) DO NOTHING RETURNING *`,
+        [id, me, toId, b.code, c.place, c.placeKind, c.lat, c.lon, c.etaMin, c.replyTo, sentAt, t])).rows[0];
+      if (!row) return { ok: true, message: messageJson((await q('SELECT * FROM quick_messages WHERE id = $1', [id])).rows[0]) };
+      // The code and how late it went (queued offline), nothing about who or where.
+      log.log('message: sent', JSON.stringify({ code: row.code, queuedS: Math.round(t - sentAt) }));
+      const fromName = (await q('SELECT name FROM users WHERE id = $1', [me])).rows[0]?.name || 'Skier';
+      setImmediate(() => { notify(row, fromName).catch(() => {}); });
+      return { ok: true, message: messageJson(row) };
+    },
+  };
+
+  return { routes, recent, purge, notify };
+}

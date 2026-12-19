@@ -95,7 +95,8 @@ class ServerFriendsService(
     }
 
     override fun publish(point: TrackPoint, activity: ActivityKind) {
-        if (isGuest() || !server.hasSession || !sharing()) return
+        if (isGuest()) { demo.publish(point, activity); _friends.value = demo.friends.value; return }
+        if (!server.hasSession || !sharing()) return
         val c = point.coordinate
         scope.launch {
             sendLock.withLock {
@@ -162,6 +163,7 @@ class ServerFriendsService(
                 activity = l.activity ?: ActivityKind.STOPPED, currentWay = l.way, battery = l.battery, charging = l.charging,
                 sharingPaused = l.paused || l.position == null, skiing = l.skiing,
                 heading = l.heading?.takeIf { FriendLive.headingCurrent(it, l.updatedAt, now) },
+                stillSince = l.stillSince,
             )
         }
         _loadedAt.value = Time.now()

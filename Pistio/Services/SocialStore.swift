@@ -37,6 +37,8 @@ final class SocialStore {
     @ObservationIgnored var onNewFriends: ([Shared.Friend]) -> Void = { _ in }
     /// Called after the friends or groups change (synced, added, removed).
     @ObservationIgnored var onChange: () -> Void = {}
+    /// Called with every GET /api/social reply (quick messages ride along with it).
+    @ObservationIgnored var onSocialReply: (String) -> Void = { _ in }
     @ObservationIgnored private var synced = false
     @ObservationIgnored private let dir = FileStore.directory("social")
 
@@ -217,6 +219,7 @@ final class SocialStore {
             // The first sync after launch only catches up (no "new friend" for everyone already there).
             if synced, !fresh.isEmpty { onNewFriends(fresh) }
             synced = true
+            onSocialReply(reply.raw)
         }
     }
 

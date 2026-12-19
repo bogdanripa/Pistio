@@ -21,6 +21,7 @@ import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanD
 import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
 import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
 import { PUSH_SCHEMA, createPush } from './push.js';
+import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
 import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
@@ -272,6 +273,7 @@ export function createApp({
   reviewLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
   friendRequestLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
   emailLookupLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  messageLimit = createRateLimiter({ max: MESSAGE_RATE, windowMs: 3600 * 1000 }),
   push = createPush(),
   dayStartTiming = {},
   env = process.env,
@@ -331,8 +333,11 @@ export function createApp({
     limits: { send: friendRequestLimit, email: emailLookupLimit },
   });
 
+  const messages = messageRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
+
   const routes = {
     ...requests.routes,
+    ...messages.routes,
     ...dayStarts.routes,
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
@@ -566,7 +571,9 @@ export function createApp({
     },
 
     /** Friends, groups, and friend requests waiting for an answer ({ incoming, outgoing }). */
-    'GET /api/social': async (_req, me) => ({ ...(await social(me)), ...(await requests.pending(me)), skiing: await dayStarts.notices(me) }),
+    'GET /api/social': async (_req, me) => ({
+      ...(await social(me)), ...(await requests.pending(me)), skiing: await dayStarts.notices(me), messages: await messages.recent(me),
+    }),
 
     /**
      * Shake to add a friend, step 1 { lat?, lon?, accuracy? }: waits up to ~10 s for others shaking
@@ -733,19 +740,22 @@ export function createApp({
       const at = fixTime(b.at, t, LOCATION_MAX_AGE_S);
       const heading = cleanHeading(b.heading, t);
       // When my ski day started (sent while recording): a new one tells friends at the same area.
-      const prev = (await q('SELECT day_start FROM locations WHERE user_id = $1', [me])).rows[0]?.day_start ?? null;
+      const before = (await q('SELECT day_start, lat, lon, activity, paused, still_since FROM locations WHERE user_id = $1', [me])).rows[0];
+      const prev = before?.day_start ?? null;
       const dayStart = num(b.dayStart);
+      // Standing still since when (a stop on a slope for minutes: "You OK?" on friends' phones).
+      const still = stillSince(before, { lat, lon, activity: str(b.activity, 20), at });
       const r = await q(
-        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area, heading, charging, day_start)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10::jsonb, $11, $12)
+        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area, heading, charging, day_start, still_since)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10::jsonb, $11, $12, $13)
          ON CONFLICT (user_id) DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, alt = EXCLUDED.alt,
            activity = EXCLUDED.activity, way = EXCLUDED.way, battery = EXCLUDED.battery, paused = false,
            updated_at = EXCLUDED.updated_at, area = EXCLUDED.area, heading = EXCLUDED.heading, charging = EXCLUDED.charging,
-           day_start = COALESCE(EXCLUDED.day_start, locations.day_start)
+           day_start = COALESCE(EXCLUDED.day_start, locations.day_start), still_since = EXCLUDED.still_since
          WHERE locations.updated_at <= EXCLUDED.updated_at`,
         [me, lat, lon, num(b.alt), str(b.activity, 20), str(b.way, 120),
           battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), at, str(b.area, 80),
-          heading ? JSON.stringify(heading) : null, typeof b.charging === 'boolean' ? b.charging : null, dayStart]);
+          heading ? JSON.stringify(heading) : null, typeof b.charging === 'boolean' ? b.charging : null, dayStart, still]);
       await dayStarts.located(me, b, prev, t);
       return { ok: true, stored: r.rowCount > 0 };
     },
@@ -768,7 +778,7 @@ export function createApp({
         : here ?? (stored && stored.updated_at >= t - LOCATION_MAX_AGE_S ? stored : null);
       if (!mine || (mine.lat === 0 && mine.lon === 0)) return { friends: [] };
       const r = await q(
-        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading, l.charging
+        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading, l.charging, l.still_since
            FROM friendships f JOIN locations l ON l.user_id = f.friend_id JOIN users u ON u.id = f.friend_id
           WHERE f.user_id = $1 AND l.updated_at > $2`, [me, t - LOCATION_MAX_AGE_S]);
       return {
@@ -778,7 +788,7 @@ export function createApp({
             id: l.id, name: l.name, lat: l.lat, lon: l.lon, alt: l.alt ?? undefined, activity: l.activity || undefined,
             way: l.way || undefined, battery: l.battery ?? undefined, paused: false,
             skiing: l.updated_at >= t - SKIING_WINDOW_S, updatedAt: l.updated_at,
-            heading: l.heading || undefined, charging: l.charging ?? undefined,
+            heading: l.heading || undefined, charging: l.charging ?? undefined, stillSince: l.still_since ?? undefined,
           })),
       };
     },
@@ -945,6 +955,7 @@ export async function migrate(pool) {
   await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
+  await pool.query(MESSAGE_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -974,6 +985,10 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const purgeShares = () => pool.query('DELETE FROM ride_shares WHERE COALESCE(ended_at, ends_at) < $1',
       [Date.now() / 1000 - SHARE_RETENTION_S]).catch(() => {});
     purgeShares(); setInterval(purgeShares, 6 * 3600 * 1000).unref();
+    // One-tap messages between friends are kept 14 days.
+    const purgeMessages = () => pool.query('DELETE FROM quick_messages WHERE created_at < $1',
+      [Date.now() / 1000 - MESSAGE_RETENTION_S]).catch(() => {});
+    purgeMessages(); setInterval(purgeMessages, 24 * 3600 * 1000).unref();
   } else {
     // No database attached yet (the platform attaches it after the first deploy): stay up and say so.
     console.error('DATABASE_URL is not set: answering 503 until a database is attached');
