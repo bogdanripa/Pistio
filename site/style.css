@@ -192,6 +192,7 @@ footer a:hover{color:#fff}
 .dl-tile::before{content:"";position:absolute;inset:auto -30% 55% -10%;height:120%;background:linear-gradient(120deg,transparent 40%,rgba(255,255,255,.07) 41%,rgba(255,255,255,.07) 60%,transparent 61%);transform:skewY(-14deg)}
 .dl-tile .display{font-size:40px;line-height:1}
 .dl-tile small{color:#8fa3d6;font-weight:700;font-size:13px}
+a.dl-tile{text-decoration:none;color:#fff}
 .dl-tile:hover,.dl-tile:focus-visible{transform:translateY(-3px) rotate(-1deg);border-color:var(--teal);box-shadow:0 14px 34px rgba(0,216,204,.25);outline:none}
 .dl-form{display:grid;gap:14px}
 .dl-form label{display:grid;gap:6px;font-weight:800;font-size:14px;color:#cfe0ff}
