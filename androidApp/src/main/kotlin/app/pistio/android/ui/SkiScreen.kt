@@ -33,6 +33,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -143,6 +145,7 @@ fun PistioRoot(vm: AppViewModel) {
     val settingsState by vm.settings.state.collectAsStateWithLifecycle()
     if (!settingsState.askedLevel) { LevelScreen(vm); return }
     val sp = vm.container.speech()
+    val requests by vm.social.requests.collectAsStateWithLifecycle()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -153,13 +156,18 @@ fun PistioRoot(vm: AppViewModel) {
                     Triple(Tab.LOGBOOK, sp.t("Logbook", "Jurnal"), Icons.Filled.Book),
                     Triple(Tab.MORE, sp.t("More", "Mai mult"), Icons.Filled.Menu),
                 ).forEach { (t, label, icon) ->
+                    val badge = if (t == Tab.FRIENDS) requests.incoming.size else 0
                     NavigationBarItem(selected = tab == t, onClick = { vm.tab.value = t },
-                        icon = { Icon(icon, null) }, label = { Text(label) })
+                        icon = {
+                            if (badge > 0) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text("$badge") } }) { Icon(icon, null) }
+                            else Icon(icon, null)
+                        }, label = { Text(label) })
                 }
             }
         },
     ) { padding ->
         InviteWelcomeDialog(vm)
+        FriendRequestDialog(vm)
         AfterDayFriendsSheet(vm)
         Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
             when (tab) {
@@ -168,6 +176,8 @@ fun PistioRoot(vm: AppViewModel) {
                 Tab.LOGBOOK -> LogbookScreen(vm)
                 Tab.MORE -> MoreScreen(vm)
             }
+            AcceptedBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
+            FriendDayBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
         }
     }
 }

@@ -14,6 +14,7 @@ import app.pistio.android.data.LocationTracker
 import app.pistio.android.data.LogbookRepository
 import app.pistio.android.data.PresenceManager
 import app.pistio.android.data.FriendNudgeManager
+import app.pistio.android.data.PushRegistrar
 import app.pistio.core.social.Sighting
 import app.pistio.core.social.Crew
 import app.pistio.android.data.NearbyAnnouncer
@@ -129,6 +130,8 @@ class AppContainer(app: Application) {
         battery = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)
             ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
         currentArea = { mapState.value?.first?.id },
+        currentAreaName = { mapState.value?.first?.name },
+        dayStart = { tracker.state.value.takeIf { it.isRecording && !it.demo }?.startedAt },
         pausedAt = { tracker.state.value.takeIf { it.isRecording && it.isPaused && !it.demo }?.lastPoint },
         // Before my day starts: where I am now, so friends already skiing here show up (no extra fixes asked).
         here = {
@@ -196,6 +199,9 @@ class AppContainer(app: Application) {
     }
 
     val social = SocialRepository(app.filesDir, server, scope)
+    /** Friend-request pushes (FCM), when the build has a Firebase project. */
+    val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
+        { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } })
 
     /** "Skiing is better with friends": the card, the after-day prompt and the weekly-at-most notification. */
     val friendNudge = FriendNudgeManager(app, scope,
@@ -216,6 +222,18 @@ class AppContainer(app: Application) {
             if (!ok) return
         }
         social.sync(settings.current.displayName.takeIf { it != "Me" })
+        push.register()
+        syncFriendDaysSetting()
+    }
+
+    private val friendDayPrefs = app.getSharedPreferences("friend-days", android.content.Context.MODE_PRIVATE)
+
+    /** "When friends start skiing" changed since the server last heard: tell it (one call, only after a change). */
+    suspend fun syncFriendDaysSetting() {
+        val prefs = friendDayPrefs
+        val want = settings.current.notifyFriendDays
+        if (!server.hasSession || (prefs.contains("synced") && prefs.getBoolean("synced", true) == want)) return
+        runCatching { server.setNotifications(want) }.onSuccess { prefs.edit().putBoolean("synced", want).apply() }
     }
 
     /** How Pistio talks to this skier: their language and their (and their groups') nicknames. */

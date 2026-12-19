@@ -32,6 +32,9 @@ class ServerFriendsService(
     private val battery: () -> Int?,
     /** The ski area you're in: friends see you only when they're at the same one (the server compares). */
     private val currentArea: () -> String? = { null },
+    private val currentAreaName: () -> String? = { null },
+    /** When today's recording started (null when not recording a real day). */
+    private val dayStart: () -> Double? = { null },
     /** While the recording is paused, the last fix: re-shared every minute so friends see "paused", not "last seen". */
     private val pausedAt: () -> TrackPoint? = { null },
     /**
@@ -79,7 +82,7 @@ class ServerFriendsService(
         if (now - lastSent < 10) return
         lastSent = now
         scope.launch {
-            runCatching { server.putLocation(point.coordinate, point.altitude, activity, currentWay(), battery(), currentArea()) }
+            runCatching { server.putLocation(point.coordinate, point.altitude, activity, currentWay(), battery(), currentArea(), dayStart(), currentAreaName()) }
                 .onFailure { lastSent = 0.0 }
         }
     }

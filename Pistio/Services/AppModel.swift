@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import CoreLocation
 import UserNotifications
+import UIKit
 import Shared
 
 /// App-wide state. Each service is itself @Observable so views can observe what they read.
@@ -195,6 +196,11 @@ final class AppModel {
             guard let self, !self.recorder.isRecording else { return nil }
             return self.autoResort.hereInArea(other: self.presence.lastFix).map { ($0.0, $0.1) }
         }
+        friends.currentAreaName = { [weak self] in self?.map?.name }
+        friends.dayStart = { [weak self] in
+            guard let r = self?.recorder, r.isRecording, !r.isDemo else { return nil }
+            return r.points.first?.time
+        }
         friends.afterPoll = { [weak self] in await self?.rideShares.poll() }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
@@ -241,6 +247,102 @@ final class AppModel {
             }
         }
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
+        // Friend requests reach this iPhone while Pistio is closed (when the server has an APNs key).
+        if server.hasSession, !askedForPushToken {
+            askedForPushToken = true
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+        await syncFriendDaysSetting()
+    }
+
+    /// "When friends start skiing" changed since the server last heard: tell it (one call, only after a change).
+    func syncFriendDaysSetting() async {
+        guard server.hasSession, !UserDefaults.standard.bool(forKey: "notifyFriendDaysSynced") else { return }
+        if (try? await server.setNotifications(friendDays: settings.notifyFriendDays)) != nil {
+            UserDefaults.standard.set(true, forKey: "notifyFriendDaysSynced")
+        }
+    }
+
+    /// Friends who started skiing that the server couldn't push to me, shown together once (not mid-run).
+    var friendDaysToShow: [FriendSkiing] {
+        guard account.account != nil, social.welcome == nil, friendRequestToAsk == nil, acceptedToShow == nil else { return [] }
+        return FriendDayStart.shared.toShow(requests: social.requests, seen: social.seenFriendDays, recording: recorder.isRecording,
+                                            paused: recorder.isPaused, activity: recorder.liveState)
+    }
+
+    // MARK: Friend requests
+
+    /// The incoming request to ask about now ("Bogdan wants to be your friend"), or nil: none, put off
+    /// with "Later", or the skier is mid-run on a recording day (asked at the next stop instead).
+    var friendRequestToAsk: FriendRequest? {
+        guard account.account != nil, social.welcome == nil else { return nil }
+        return FriendRequestPrompt.shared.next(requests: social.requests, putOff: social.putOff, recording: recorder.isRecording,
+                                               paused: recorder.isPaused, activity: recorder.liveState)
+    }
+
+    /// "Sergiu accepted your friend request" to show now (after any request waiting for my answer; not mid-run).
+    var acceptedToShow: FriendRequest? {
+        guard account.account != nil, social.welcome == nil, friendRequestToAsk == nil else { return nil }
+        return FriendRequestPrompt.shared.nextAccepted(requests: social.requests, recording: recorder.isRecording,
+                                                       paused: recorder.isPaused, activity: recorder.liveState)
+    }
+
+    /// The app came to the front: requests put off with "Later" are asked about again, and fresh ones fetched.
+    func cameToFront() {
+        social.putOff = []
+        Task { await connectServer() }
+    }
+
+    @ObservationIgnored private var pushToken: String?
+    /// registerForRemoteNotifications once per launch (iOS hands the token back; it rarely changes).
+    @ObservationIgnored private var askedForPushToken = false
+
+    /// APNs gave this iPhone a token (UIApplicationDelegate): the server keeps it for my account.
+    func pushTokenReceived(_ data: Data) {
+        let token = data.map { String(format: "%02x", $0) }.joined()
+        pushToken = token
+        guard server.hasSession else { return }
+        #if DEBUG
+        let sandbox = true
+        #else
+        let sandbox = false
+        #endif
+        let server = self.server, lang = speech.lang == .ro ? "ro" : "en"
+        // Battery: sent once per token, account and language, not every time the app comes to the front.
+        let key = "\(userId)|\(lang)|\(token)"
+        guard UserDefaults.standard.string(forKey: "pushTokenSent") != key else { return }
+        Task {
+            do {
+                try await server.putPushToken(token, sandbox: sandbox, lang: lang)
+                UserDefaults.standard.set(key, forKey: "pushTokenSent")
+                Diag.log("push", "registered")
+            }
+            catch { Diag.log("push", "register_failed", ["status": PistioServer.status(of: error)], level: "warn") }
+        }
+    }
+
+    /// Asks once for notification permission, at a moment it makes sense (Friends tab, sending a request).
+    func askForNotificationsIfNeeded() {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "fakeFriendRequests") { return }  // screenshots: no system prompt on top
+        #endif
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            guard s.authorizationStatus == .notDetermined else { return }
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                Task { @MainActor in
+                    Diag.log("push", "permission", ["granted": granted])
+                    if granted { UIApplication.shared.registerForRemoteNotifications() }
+                }
+            }
+        }
+    }
+
+    /// A tapped friend-request notification: straight to Friends (the prompt shows there).
+    func openedFriendNotification(kind: String = "") {
+        // "Filip started skiing": the map, where he is. Requests and answers: Friends.
+        selectedTab = kind == "friend_day" ? .ski : .friends
+        social.putOff = []
+        Task { await connectServer() }
     }
 
     @ObservationIgnored private var started = false
@@ -257,7 +359,7 @@ final class AppModel {
     @ObservationIgnored private var queueCheck: Task<Void, Never>?
     @ObservationIgnored private var lastQueueCheck = Date.distantPast
 
-    static let privacyURL = URL(string: "https://pistio-coolify.bogdanripa.com/privacy.html")!
+    static let privacyURL = URL(string: "https://pistioapp.com/privacy.html")!
 
     /// "Delete account" (App Store 5.1.1(v)): the friends server forgets the account (friendships,
     /// groups, shared location), Google access is revoked, everything running stops, and all data on
@@ -291,6 +393,10 @@ final class AppModel {
         logbook.load()
         contributions.load()
         social.load()
+        #if DEBUG
+        // Screenshots: -fakeFriendRequests YES -fakeFriendScene friends|day (see SocialStore.load).
+        if UserDefaults.standard.string(forKey: "fakeFriendScene") == "friends" { selectedTab = .friends }
+        #endif
         problems.load()
         presence.refresh()
         await account.restore()
@@ -316,7 +422,7 @@ final class AppModel {
                                  groupIds: social.activeGroups.map(\.id))
     }
 
-    /// pistio-coolify.bogdanripa.com/i/… or pistio://invite/…: friends straight away. Returns false if it isn't an invite.
+    /// pistioapp.com/i/… (or the old pistio-coolify.bogdanripa.com/i/…) or pistio://invite/…: friends straight away. Returns false if it isn't an invite.
     func openInvite(_ url: URL) -> Bool {
         guard Invites.shared.parse(text: url.absoluteString) != nil else { return false }
         pendingInvite = url.absoluteString
@@ -563,6 +669,13 @@ final class AppSettings {
     var shareLiveLocation: Bool {
         didSet { UserDefaults.standard.set(shareLiveLocation, forKey: "shareLiveLocation") }
     }
+    /// A notification when a friend at the same ski area starts skiing (kept on the server too).
+    var notifyFriendDays: Bool {
+        didSet {
+            UserDefaults.standard.set(notifyFriendDays, forKey: "notifyFriendDays")
+            UserDefaults.standard.set(false, forKey: "notifyFriendDaysSynced")
+        }
+    }
     /// Separate opt-in for using (de-identified) traces for map discovery.
     var contributeTraces: Bool {
         didSet { UserDefaults.standard.set(contributeTraces, forKey: "contributeTraces") }
@@ -599,6 +712,7 @@ final class AppSettings {
         ability = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         displayName = d.string(forKey: "displayName") ?? "Me"
         shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
+        notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
