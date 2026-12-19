@@ -38,6 +38,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val pendingInvite = MutableStateFlow<String?>(null)
 
     val tab = MutableStateFlow(Tab.SKI)
+    /** "Show on map" from a friend's sheet: the Ski map frames this friend, then clears it. */
+    val showFriendOnMap = MutableStateFlow<String?>(null)
 
     /** The slope, lift or hut whose details are open on the Ski tab. */
     val selectedWay = MutableStateFlow<MapWay?>(null)
@@ -65,7 +67,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** A pistio-coolify.bogdanripa.com/i/… or pistio://invite/… link was opened. Returns false if it isn't an invite. */
+    /** A pistioapp.com/i/… (or old pistio-coolify.bogdanripa.com/i/…) or pistio://invite/… link was opened. Returns false if it isn't an invite. */
     fun openInvite(link: String): Boolean {
         if (app.pistio.core.social.Invites.parse(link) == null) return false
         pendingInvite.value = link

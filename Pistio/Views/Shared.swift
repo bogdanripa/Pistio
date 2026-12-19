@@ -276,12 +276,16 @@ final class LiveTrackLayer {
     @ObservationIgnored private var last = Date.distantPast
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var segmentCount = -1
+    @ObservationIgnored private var state: ActivityKind?
 
-    /// New fixes or a new analysis: redraw now if it's been a while (or the analysis changed), else shortly.
-    func update(points: [TrackPoint], segments: [ActivitySegment]) {
+    /// New fixes or a new analysis: redraw now if it's been a while (or the analysis or live state changed), else
+    /// shortly. [state] is the live state: on a lift, the newest stretch is drawn as the lift (see LiveTrack).
+    func update(points: [TrackPoint], segments: [ActivitySegment], state: ActivityKind?) {
         if points.count < 2 { if lines.version != 0 || !lines.casings.isEmpty { lines = TrackLines(version: lines.version + 1) }; return }
         let wait = 2.0 - Date().timeIntervalSince(last)
-        if wait <= 0 || segments.count != segmentCount {
+        let stateChanged = state != self.state
+        latestState = state
+        if wait <= 0 || segments.count != segmentCount || stateChanged {
             rebuild(points, segments)
         } else if pending == nil {
             pending = Task { [weak self] in
@@ -296,14 +300,15 @@ final class LiveTrackLayer {
 
     @ObservationIgnored private var latestPoints: [TrackPoint] = []
     @ObservationIgnored private var latestSegments: [ActivitySegment] = []
+    @ObservationIgnored private var latestState: ActivityKind?
     private func latest() -> (points: [TrackPoint], segments: [ActivitySegment]) { (latestPoints, latestSegments) }
 
     private func rebuild(_ points: [TrackPoint], _ segments: [ActivitySegment]) {
         pending?.cancel(); pending = nil
-        last = Date(); segmentCount = segments.count
+        last = Date(); segmentCount = segments.count; state = latestState
         let t = Perf.time("track.rebuild") { () -> TrackLines in
             // Thin out very long days so the map stays smooth (~3000 points drawn at most).
-            let l = speed.update(points: points, segments: segments, maxPoints: 3000)
+            let l = speed.update(points: points, segments: segments, state: state, maxPoints: 3000)
             return TrackLines(version: lines.version + 1,
                               casings: l.casings.map { $0.map(\.cl) },
                               bands: l.bands.map { $0.map { $0.map(\.cl) } },
@@ -313,13 +318,13 @@ final class LiveTrackLayer {
     }
 }
 
-/// Where you skied: one connected line, descents coloured by speed (yellow slow → magenta fast, [SpeedBands]) over a
-/// dark edge, on top
+/// Where you skied: one connected line, descents coloured by speed (yellow slow → orange → red fast, [SpeedBands])
+/// over a dark edge, thicker than the slopes (which have a white edge) so even its red end never reads as a red piste, on top
 /// of everything; lifts you rode as a thinner dark line with light dashes, so a ride up never looks like a
 /// descent. [LiveTrack] also draws a climb the live analysis hasn't confirmed yet (still on the gondola) as a lift.
 struct TrackOverlay: MapContent {
     let lines: TrackLines
-    var width: Double = 7
+    var width: Double = 9
 
     var body: some MapContent {
         let _ = Perf.count("trackOverlay.body")
@@ -343,7 +348,7 @@ struct TrackOverlay: MapContent {
 
 extension Color {
     private static let speedBands: [Color] = SpeedBands.shared.COLORS.map { Color(argb: $0.int64Value) }
-    /// Speed band [b] of [SpeedBands]: yellow (slow) → pink → magenta (fast), never a piste colour.
+    /// Speed band [b] of [SpeedBands]: yellow (slow) → orange → deep red (fast).
     static func speedBand(_ b: Int) -> Color { speedBands[max(0, min(b, speedBands.count - 1))] }
     /// The dark edge under the speed colours.
     static let trackCasing = Color(argb: SpeedBands.shared.CASING)
@@ -365,8 +370,8 @@ struct SpeedLegend: View {
 }
 
 extension Color {
-    /// Your own track: magenta, unlike any piste colour (green, blue, red, black) or lift.
-    static let track = Color(red: 0.93, green: 0.11, blue: 0.62)
+    /// Your own track's accent (run numbers): the vermilion of the speed scale, not a piste colour.
+    static let track = Color(argb: 0xFFF2541B)
     /// Lift rides on your track: light dashes on a dark cable.
     static let trackLiftCasing = Color(red: 0.17, green: 0.18, blue: 0.21)
     static let trackLiftDash = Color(red: 0.90, green: 0.91, blue: 0.92)
@@ -495,7 +500,7 @@ struct StatsGrid: View {
             GridRow {
                 StatTile(title: "Runs", value: "\(stats.runs)")
                 StatTile(title: "Lifts", value: "\(stats.liftRides)")
-                StatTile(title: "Avg speed", value: Format.speed(stats.averageSpeed))
+                StatTile(title: "Typical speed", value: Format.speed(stats.averageSpeed))
             }
             GridRow {
                 StatTile(title: "Skiing", value: Format.duration(stats.skiingTime))

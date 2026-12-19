@@ -8,7 +8,7 @@ import Shared
 @MainActor
 final class PistioServer {
     /// Same host as the website and the invite links.
-    static let base = URL(string: "https://pistio-coolify.bogdanripa.com")!
+    static let base = URL(string: "https://pistioapp.com")!
 
     struct ServerError: Error { let status: Int; let code: String }
 
@@ -94,17 +94,72 @@ final class PistioServer {
 
     func social() async throws -> SocialGraph { try await socialCall("GET", "/api/social") }
 
+    /// Friends, groups and the friend requests waiting for an answer, in one call.
+    func socialAndRequests() async throws -> (graph: SocialGraph, requests: FriendRequests) {
+        let s = try await text("GET", "/api/social", nil)
+        return (try PistioJson.shared.decodeServerSocial(s: s), PistioJson.shared.decodeFriendRequests(s: s))
+    }
+
+    // MARK: Friend requests (server/friendrequests.js)
+
+    /// People I skied near lately (or share a trip group with), not friends yet; [query] filters by name.
+    func nearbyPeople(query: String) async throws -> [NearbyPerson] {
+        let q = query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        return PistioJson.shared.decodeNearbyPeople(s: try await text("GET", "/api/friend-requests/people?q=\(q)", nil))
+    }
+
+    /// A request to someone from the list ([toId]) or by exact sign-in email.
+    func sendFriendRequest(toId: String? = nil, email: String? = nil) async throws -> (reply: SendRequestReply, raw: String) {
+        var body: [String: Any] = [:]
+        if let toId { body["toId"] = toId }
+        if let email { body["email"] = email }
+        let s = try await text("POST", "/api/friend-requests", body)
+        return (try PistioJson.shared.decodeSendRequest(s: s), s)
+    }
+
+    /// Accept or decline one I received. The raw reply carries friends, groups and the requests left.
+    func answerFriendRequest(_ id: String, accept: Bool) async throws -> String {
+        try await text("POST", "/api/friend-requests/\(Self.escape(id))/\(accept ? "accept" : "decline")", nil)
+    }
+
+    /// "Sergiu accepted your friend request" was shown: the server won't list it again.
+    func seenAcceptedRequest(_ id: String) async throws -> String {
+        try await text("POST", "/api/friend-requests/\(Self.escape(id))/seen", nil)
+    }
+
+    func cancelFriendRequest(_ id: String) async throws -> String {
+        try await text("DELETE", "/api/friend-requests/\(Self.escape(id))", nil)
+    }
+
+    /// This iPhone's APNs token, so friend requests can reach it while Pistio is closed.
+    func putPushToken(_ token: String, sandbox: Bool, lang: String) async throws {
+        _ = try await call("PUT", "/api/push-token", ["token": token, "platform": "ios", "env": sandbox ? "sandbox" : "production", "lang": lang])
+    }
+
+    func deletePushToken(_ token: String) async {
+        _ = try? await call("DELETE", "/api/push-token", ["token": token])
+    }
+
     func removeFriend(_ id: String) async throws { _ = try await call("DELETE", "/api/friends/\(Self.escape(id))") }
 
     func leaveGroup(_ id: String) async throws { _ = try await call("POST", "/api/groups/\(Self.escape(id))/leave") }
 
-    func putLocation(_ c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = nil) async throws {
+    func putLocation(_ c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = nil,
+                     dayStart: Double? = nil, areaName: String? = nil) async throws {
         var body: [String: Any] = ["lat": c.latitude, "lon": c.longitude, "activity": activity.name]
+        // When my recording started: the server tells friends at the same area once ("Filip started skiing").
+        if let dayStart { body["dayStart"] = dayStart }
+        if let areaName { body["areaName"] = areaName }
         if let altitude { body["alt"] = altitude }
         if let way { body["way"] = way }
         if let battery { body["battery"] = battery }
         if let area { body["area"] = area }
         _ = try await call("PUT", "/api/location", body)
+    }
+
+    /// Whether I hear when friends start skiing. -> the value the server keeps.
+    func setNotifications(friendDays: Bool) async throws {
+        _ = try await call("PUT", "/api/notifications", ["friendDays": friendDays])
     }
 
     func pauseLocation() async throws { _ = try await call("PUT", "/api/location", ["paused": true]) }
@@ -115,12 +170,26 @@ final class PistioServer {
         let activity: ActivityKind?
         let way: String?
         let battery: Int?
+        var charging: Bool? = nil
         let paused: Bool
+        /// Recording a day right now (nil from an older server).
+        let skiing: Bool?
         let updatedAt: Date
+        /// Where they're navigating to, with their ETA (servers from before this field send none).
+        var heading: HeadingTo? = nil
     }
 
-    func locations() async throws -> [Location] {
-        let r = try await call("GET", "/api/locations")
+    /// Friends at the same ski area as me. [here]: where I am now and which ski area, for before my day
+    /// starts (my last shared position is old then); used by the server for that check only, never stored.
+    func locations(here: (Coordinate, String?)? = nil) async throws -> [Location] {
+        var path = "/api/locations"
+        if let (c, area) = here {
+            path += String(format: "?lat=%.5f&lon=%.5f", c.latitude, c.longitude)
+            if let area, let a = area.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=+?#"))) {
+                path += "&area=\(a)"
+            }
+        }
+        let r = try await call("GET", path)
         let list = r["friends"] as? [[String: Any]] ?? []
         let kinds: [ActivityKind] = [.skiing, .lift, .stopped]
         return list.compactMap { o in
@@ -132,8 +201,12 @@ final class PistioServer {
             }()
             return Location(id: id, name: name, position: pos,
                             activity: (o["activity"] as? String).flatMap { a in kinds.first { $0.name == a } },
-                            way: o["way"] as? String, battery: o["battery"] as? Int,
-                            paused: o["paused"] as? Bool ?? false, updatedAt: Date(timeIntervalSince1970: updated))
+                            way: o["way"] as? String, battery: o["battery"] as? Int, charging: o["charging"] as? Bool,
+                            paused: o["paused"] as? Bool ?? false, skiing: o["skiing"] as? Bool,
+                            updatedAt: Date(timeIntervalSince1970: updated),
+                            heading: (o["heading"] as? [String: Any]).flatMap { h in
+                                (try? JSONSerialization.data(withJSONObject: h)).flatMap { HeadingTo.companion.decode(s: String(data: $0, encoding: .utf8)) }
+                            })
         }
     }
 
@@ -215,6 +288,25 @@ final class PistioServer {
         return try PistioJson.shared.decodeServerSocial(s: s)
     }
 
+    // MARK: Offline-tolerant sends (live channel, upload queue)
+
+    /// A JSON body to [path]: the HTTP status, 0 when there was no answer (offline, timeout), 401 without a session.
+    func post(path: String, body: String, method: String = "POST") async -> Int {
+        guard let token else { return 401 }
+        if Connectivity.forcedOffline { return 0 }
+        var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
+        req.httpMethod = method
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.httpBody = body.data(using: .utf8)
+        guard let (_, resp) = try? await URLSession.shared.data(for: req) else { return 0 }
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 { sessionLost() }
+        return status
+    }
+
     // MARK: Telemetry
 
     /// Diagnostic logs: with the session when there is one, without before sign-in. True once stored.
@@ -230,6 +322,7 @@ final class PistioServer {
     /// offline, timeout). Nil without a session.
     func liveQueues(area: String) async -> (status: Int, body: String)? {
         guard let token else { return nil }
+        if Connectivity.forcedOffline { return (0, "") }
         let q = area.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? area
         var req = URLRequest(url: URL(string: "/api/queues?area=\(q)", relativeTo: Self.base)!)
         req.timeoutInterval = 15
@@ -242,6 +335,7 @@ final class PistioServer {
     }
 
     private func rawString(_ method: String, _ path: String, _ body: String?, bearer: String?) async -> String? {
+        if Connectivity.forcedOffline { return nil }
         var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
         req.httpMethod = method
         req.timeoutInterval = 15
@@ -268,6 +362,7 @@ final class PistioServer {
 
     private func raw(_ method: String, _ path: String, _ body: [String: Any]?, auth: Bool, timeout: TimeInterval = 15) async throws -> Data {
         if auth && token == nil { throw ServerError(status: 401, code: "no_session") }
+        if Connectivity.forcedOffline { throw URLError(.notConnectedToInternet) }
         var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
         req.httpMethod = method
         req.timeoutInterval = timeout

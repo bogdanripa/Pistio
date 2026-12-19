@@ -87,6 +87,8 @@ class MainActivity : ComponentActivity() {
         Diag.log("app", "foreground")
         startForegroundUpdates()
         vm.friends.foreground = true
+        // Requests put off with "Later" are asked about again each time Pistio comes to the front.
+        vm.social.putOff.value = emptySet()
         vm.container.friendNudge.refresh()
         // Friends server session (silently, for accounts signed in before it existed), then sync.
         val activity = this
@@ -120,6 +122,12 @@ class MainActivity : ComponentActivity() {
             vm.tab.value = Tab.FRIENDS
             return
         }
+        // A friend-request notification: Friends, where the prompt and the requests are.
+        if (intent?.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS, false) == true) {
+            intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS)
+            vm.tab.value = Tab.FRIENDS
+            return
+        }
         // From the ski-day reminder: "Start" / "Finish".
         if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME, false) == true) {
             intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME)
@@ -141,7 +149,7 @@ class MainActivity : ComponentActivity() {
             if (vm.tracker.state.value.isRecording) vm.tracker.stopRecording()
             return
         }
-        // Invite links: https://pistio-coolify.bogdanripa.com/i/… or pistio://invite/…
+        // Invite links: https://pistioapp.com/i/… (or the old pistio-coolify.bogdanripa.com host) or pistio://invite/…
         val link = intent?.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme in setOf("https", "pistio") }
         if (link != null) { vm.openInvite(link.toString()); return }
         val uris: List<Uri> = when (intent?.action) {

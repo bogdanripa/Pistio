@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import CoreLocation
 import UserNotifications
+import UIKit
 import Shared
 
 /// App-wide state. Each service is itself @Observable so views can observe what they read.
@@ -12,6 +13,8 @@ final class AppModel {
     enum Tab: Hashable { case ski, friends, logbook, more }
 
     var selectedTab: Tab = .ski
+    /// "Show on map" from a friend's sheet: the Ski map frames this friend, then clears it.
+    var showFriendOnMap: String?
     /// The slope or lift whose details are open on the Ski tab.
     var selectedWay: MapWay?
 
@@ -54,12 +57,19 @@ final class AppModel {
     }
 
     /// Live lift waits from everyone at this ski area: area id, lift id → seconds, when fetched.
-    @ObservationIgnored private var liveWaits: (area: String, body: String, at: Date)?
+    /// Kept on the phone too, so routing keeps the usual waits and ride times with no signal on the mountain.
+    @ObservationIgnored private var liveWaits: (area: String, body: String, at: Date)? = AppModel.cachedLiveWaits() {
+        didSet { if let w = liveWaits { AppModel.cacheLiveWaits(w) } }
+    }
+    /// When this area's lift waits last came from the server, for "Updated 14 min ago" while offline.
+    var liveWaitsAt: Date? { liveWaits.flatMap { $0.area == resorts.current?.id ? $0.at : nil } }
     let resorts = ResortStore()
     let contributions = ContributionStore()
     /// The friends server: invites, friendships and live locations.
     let server = PistioServer()
     let friends: ServerFriendsService
+    /// Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live.
+    let uploads: UploadStore
     /// Guests (no Google account) get demo friends to try regrouping; signed-in users never do.
     var isGuest: Bool { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
     let importer: ImportCoordinator
@@ -110,6 +120,7 @@ final class AppModel {
     private init() {
         importer = ImportCoordinator(logbook: logbook)
         friends = ServerFriendsService(server: server)
+        uploads = UploadStore(server: server)
         social = SocialStore(server: server)
         account.server = server
         let account = self.account
@@ -148,6 +159,9 @@ final class AppModel {
         }
         recorder.onFinishDay = { [weak self] day in
             self?.presence.clearNotifications()
+            // The day is over: whatever waited for a connection goes now (or as soon as there is one).
+            self?.uploads.finishDay()
+            Task { await Diag.flush() }
             let map = self?.map
             // Measure the day's lift queues on the resort map off the main thread, then file it.
             Task.detached(priority: .utility) {
@@ -191,7 +205,18 @@ final class AppModel {
             return r.lastPoint
         }
         friends.currentArea = { [weak self] in self?.map?.id }
+        // Before my day starts: where I am now, so friends already skiing here show up (no extra fixes asked).
+        friends.here = { [weak self] in
+            guard let self, !self.recorder.isRecording else { return nil }
+            return self.autoResort.hereInArea(other: self.presence.lastFix).map { ($0.0, $0.1) }
+        }
+        friends.currentAreaName = { [weak self] in self?.map?.name }
+        friends.dayStart = { [weak self] in
+            guard let r = self?.recorder, r.isRecording, !r.isDemo else { return nil }
+            return r.points.first?.time
+        }
         friends.afterPoll = { [weak self] in await self?.rideShares.poll() }
+        friends.heading = { [weak self] in self?.headingTo }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
             return self.map?.nearestWay(to: p.coordinate, maxDistance: 40)?.displayName
@@ -237,6 +262,102 @@ final class AppModel {
             }
         }
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
+        // Friend requests reach this iPhone while Pistio is closed (when the server has an APNs key).
+        if server.hasSession, !askedForPushToken {
+            askedForPushToken = true
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+        await syncFriendDaysSetting()
+    }
+
+    /// "When friends start skiing" changed since the server last heard: tell it (one call, only after a change).
+    func syncFriendDaysSetting() async {
+        guard server.hasSession, !UserDefaults.standard.bool(forKey: "notifyFriendDaysSynced") else { return }
+        if (try? await server.setNotifications(friendDays: settings.notifyFriendDays)) != nil {
+            UserDefaults.standard.set(true, forKey: "notifyFriendDaysSynced")
+        }
+    }
+
+    /// Friends who started skiing that the server couldn't push to me, shown together once (not mid-run).
+    var friendDaysToShow: [FriendSkiing] {
+        guard account.account != nil, social.welcome == nil, friendRequestToAsk == nil, acceptedToShow == nil else { return [] }
+        return FriendDayStart.shared.toShow(requests: social.requests, seen: social.seenFriendDays, recording: recorder.isRecording,
+                                            paused: recorder.isPaused, activity: recorder.liveState)
+    }
+
+    // MARK: Friend requests
+
+    /// The incoming request to ask about now ("Bogdan wants to be your friend"), or nil: none, put off
+    /// with "Later", or the skier is mid-run on a recording day (asked at the next stop instead).
+    var friendRequestToAsk: FriendRequest? {
+        guard account.account != nil, social.welcome == nil else { return nil }
+        return FriendRequestPrompt.shared.next(requests: social.requests, putOff: social.putOff, recording: recorder.isRecording,
+                                               paused: recorder.isPaused, activity: recorder.liveState)
+    }
+
+    /// "Sergiu accepted your friend request" to show now (after any request waiting for my answer; not mid-run).
+    var acceptedToShow: FriendRequest? {
+        guard account.account != nil, social.welcome == nil, friendRequestToAsk == nil else { return nil }
+        return FriendRequestPrompt.shared.nextAccepted(requests: social.requests, recording: recorder.isRecording,
+                                                       paused: recorder.isPaused, activity: recorder.liveState)
+    }
+
+    /// The app came to the front: requests put off with "Later" are asked about again, and fresh ones fetched.
+    func cameToFront() {
+        social.putOff = []
+        Task { await connectServer() }
+    }
+
+    @ObservationIgnored private var pushToken: String?
+    /// registerForRemoteNotifications once per launch (iOS hands the token back; it rarely changes).
+    @ObservationIgnored private var askedForPushToken = false
+
+    /// APNs gave this iPhone a token (UIApplicationDelegate): the server keeps it for my account.
+    func pushTokenReceived(_ data: Data) {
+        let token = data.map { String(format: "%02x", $0) }.joined()
+        pushToken = token
+        guard server.hasSession else { return }
+        #if DEBUG
+        let sandbox = true
+        #else
+        let sandbox = false
+        #endif
+        let server = self.server, lang = speech.lang == .ro ? "ro" : "en"
+        // Battery: sent once per token, account and language, not every time the app comes to the front.
+        let key = "\(userId)|\(lang)|\(token)"
+        guard UserDefaults.standard.string(forKey: "pushTokenSent") != key else { return }
+        Task {
+            do {
+                try await server.putPushToken(token, sandbox: sandbox, lang: lang)
+                UserDefaults.standard.set(key, forKey: "pushTokenSent")
+                Diag.log("push", "registered")
+            }
+            catch { Diag.log("push", "register_failed", ["status": PistioServer.status(of: error)], level: "warn") }
+        }
+    }
+
+    /// Asks once for notification permission, at a moment it makes sense (Friends tab, sending a request).
+    func askForNotificationsIfNeeded() {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "fakeFriendRequests") { return }  // screenshots: no system prompt on top
+        #endif
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            guard s.authorizationStatus == .notDetermined else { return }
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                Task { @MainActor in
+                    Diag.log("push", "permission", ["granted": granted])
+                    if granted { UIApplication.shared.registerForRemoteNotifications() }
+                }
+            }
+        }
+    }
+
+    /// A tapped friend-request notification: straight to Friends (the prompt shows there).
+    func openedFriendNotification(kind: String = "") {
+        // "Filip started skiing": the map, where he is. Requests and answers: Friends.
+        selectedTab = kind == "friend_day" ? .ski : .friends
+        social.putOff = []
+        Task { await connectServer() }
     }
 
     @ObservationIgnored private var started = false
@@ -253,7 +374,7 @@ final class AppModel {
     @ObservationIgnored private var queueCheck: Task<Void, Never>?
     @ObservationIgnored private var lastQueueCheck = Date.distantPast
 
-    static let privacyURL = URL(string: "https://pistio-coolify.bogdanripa.com/privacy.html")!
+    static let privacyURL = URL(string: "https://pistioapp.com/privacy.html")!
 
     /// "Delete account" (App Store 5.1.1(v)): the friends server forgets the account (friendships,
     /// groups, shared location), Google access is revoked, everything running stops, and all data on
@@ -287,6 +408,10 @@ final class AppModel {
         logbook.load()
         contributions.load()
         social.load()
+        #if DEBUG
+        // Screenshots: -fakeFriendRequests YES -fakeFriendScene friends|day (see SocialStore.load).
+        if UserDefaults.standard.string(forKey: "fakeFriendScene") == "friends" { selectedTab = .friends }
+        #endif
         problems.load()
         presence.refresh()
         await account.restore()
@@ -312,7 +437,7 @@ final class AppModel {
                                  groupIds: social.activeGroups.map(\.id))
     }
 
-    /// pistio-coolify.bogdanripa.com/i/… or pistio://invite/…: friends straight away. Returns false if it isn't an invite.
+    /// pistioapp.com/i/… (or the old pistio-coolify.bogdanripa.com/i/…) or pistio://invite/…: friends straight away. Returns false if it isn't an invite.
     func openInvite(_ url: URL) -> Bool {
         guard Invites.shared.parse(text: url.absoluteString) != nil else { return false }
         pendingInvite = url.absoluteString
@@ -392,9 +517,11 @@ final class AppModel {
                     Diag.log("queues", "measured", ["lift": q.liftId, "wait": q.wait])
                 }
                 // Everyone's live waits come from these: sent right away when "Help improve tracks" is on.
+                // Queued on the phone first: with no signal they go up when it's back (or at Finish day).
                 if !fresh.isEmpty, self.settings.contributeTraces {
                     let body = Telemetry.shared.queuesBody(area: map.id, queues: fresh)
-                    Task { let ok = await self.server.postQueues(body); Diag.log("queues", "uploaded", ["n": fresh.count, "ok": ok], level: ok ? "info" : "warn") }
+                    self.uploads.add(kind: UploadQueue.companion.KIND_QUEUES, body: body, urgent: true)
+                    Diag.log("queues", "queued", ["n": fresh.count, "online": Connectivity.shared.online])
                 }
             }
         }
@@ -458,7 +585,12 @@ final class AppModel {
         Task { @MainActor in
             let backoff = Backoff(baseS: 120, maxS: 900)
             while true {
-                if let id = map?.id, server.hasSession, backoff.ready(now: Date().epoch),
+                // Battery: every 2 min while looking or navigating, every 10 min in the pocket, never offline.
+                let busy = friends.foreground || navigator.isNavigating
+                if !busy, let last = liveWaits?.at, Date().timeIntervalSince(last) < 600 {
+                    try? await Task.sleep(nanoseconds: 120_000_000_000); continue
+                }
+                if let id = map?.id, server.hasSession, Connectivity.shared.online, backoff.ready(now: Date().epoch),
                    let reply = await server.liveQueues(area: id) {
                     let (status, body) = reply
                     if (200..<300).contains(status) {
@@ -476,6 +608,25 @@ final class AppModel {
                 try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
             }
         }
+    }
+
+    /// Where I'm navigating to, for friends who tap my icon: the destination and when I should be there.
+    var headingTo: HeadingTo? {
+        guard let nav = _navigator, nav.isNavigating, !nav.awaitingStart, let r = nav.route, let title = nav.title,
+              let map, Int(r.destinationNode) < map.nodes.count else { return nil }
+        let at = map.nodes[Int(r.destinationNode)]
+        let eta = nav.remainingSeconds > 0 ? KotlinDouble(value: Date().epoch + nav.remainingSeconds) : nil
+        return HeadingTo(name: title, lat: at.latitude, lon: at.longitude, kind: nil, ref: nil, etaAt: eta)
+    }
+
+    private static let liveWaitsKey = "liveWaits.cache"
+    private static func cacheLiveWaits(_ w: (area: String, body: String, at: Date)) {
+        UserDefaults.standard.set(["area": w.area, "body": w.body, "at": w.at.timeIntervalSince1970], forKey: liveWaitsKey)
+    }
+    private static func cachedLiveWaits() -> (area: String, body: String, at: Date)? {
+        guard let d = UserDefaults.standard.dictionary(forKey: liveWaitsKey), let area = d["area"] as? String,
+              let body = d["body"] as? String, let at = d["at"] as? Double else { return nil }
+        return (area, body, Date(timeIntervalSince1970: at))
     }
 
     /// Friends I'm on a trip with; empty when there's no trip (then everyone counts).
@@ -559,6 +710,13 @@ final class AppSettings {
     var shareLiveLocation: Bool {
         didSet { UserDefaults.standard.set(shareLiveLocation, forKey: "shareLiveLocation") }
     }
+    /// A notification when a friend at the same ski area starts skiing (kept on the server too).
+    var notifyFriendDays: Bool {
+        didSet {
+            UserDefaults.standard.set(notifyFriendDays, forKey: "notifyFriendDays")
+            UserDefaults.standard.set(false, forKey: "notifyFriendDaysSynced")
+        }
+    }
     /// Separate opt-in for using (de-identified) traces for map discovery.
     var contributeTraces: Bool {
         didSet { UserDefaults.standard.set(contributeTraces, forKey: "contributeTraces") }
@@ -595,6 +753,7 @@ final class AppSettings {
         ability = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         displayName = d.string(forKey: "displayName") ?? "Me"
         shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
+        notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true

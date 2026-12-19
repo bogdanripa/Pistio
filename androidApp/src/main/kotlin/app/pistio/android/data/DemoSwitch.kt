@@ -1,12 +1,22 @@
 package app.pistio.android.data
 
-/** Developer demo switch: `adb shell setprop debug.pistio.demoday 1` makes Start load a made-up morning. */
+/**
+ * Developer demo switch: `adb shell setprop debug.pistio.demoday 1` makes Start load a made-up morning; `2` stops
+ * it 45 s into a lift ride (see DemoDay.midLift), for the live track on a lift.
+ */
 object DemoSwitch {
-    fun on(): Boolean = prop("debug.pistio.demoday") == "1"
-
     private fun prop(name: String): String = runCatching {
         Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, name) as String
     }.getOrDefault("")
+
+    private fun value(): String = prop("debug.pistio.demoday")
+
+    fun on(): Boolean = value() == "1" || value() == "2"
+
+    fun midLift(): Boolean = value() == "2"
+
+    /** `adb shell setprop debug.pistio.friendsskiing 1`: two made-up friends already skiing, for screenshots. */
+    fun friendsSkiing(): Boolean = prop("debug.pistio.friendsskiing") == "1"
 
     /** Developer replay (tools/replay), debuggable builds only: `debug.pistio.replay` names a fixture in the app's external files. */
     class Replay(val file: String, val from: Double?, val wallStart: Double?, val speed: Double, val autoStart: Boolean)

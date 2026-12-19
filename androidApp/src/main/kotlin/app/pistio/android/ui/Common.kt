@@ -251,7 +251,7 @@ fun StatsGrid(stats: SkiDayStats) {
     val rows = listOf(
         listOf("Downhill" to Format.distance(stats.downhillDistance), "Vertical" to Format.distance(stats.verticalDescent),
             "Top speed" to Format.speed(stats.topSpeed)),
-        listOf("Runs" to "${stats.runs}", "Lifts" to "${stats.liftRides}", "Avg speed" to Format.speed(stats.averageSpeed)),
+        listOf("Runs" to "${stats.runs}", "Lifts" to "${stats.liftRides}", "Typical speed" to Format.speed(stats.averageSpeed)),
         listOf("Skiing" to Format.duration(stats.skiingTime), "Breaks" to Format.duration(stats.breakTime),
             "Max altitude" to Format.altitude(stats.maxAltitude)),
     )

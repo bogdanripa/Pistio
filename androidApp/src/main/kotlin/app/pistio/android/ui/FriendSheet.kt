@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.NearMe
@@ -85,7 +84,6 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
     val name = live?.name ?: saved?.name ?: ""
     val now = Time.now()
     val canSee = live != null && !live.sharingPaused
-    var confirmRemove by remember { mutableStateOf(false) }
 
     val fresh = canSee && live?.isStale(now) == false
     // The way to them, for "≈ 6 min · 1.2 km · 1 lift" under the button.
@@ -118,6 +116,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                     }
                 }
             }
+            if (live != null && canSee) live.heading?.let { FriendHeadingRow(it, live.updatedAt, sp) }
             if (live != null && canSee) {
                 // Facts: equal columns.
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
@@ -131,8 +130,12 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                         FriendStat(Icons.Filled.NearMe, sp.distance(me.distanceTo(live.position)), sp.t("Away", "Distanță"), Modifier.weight(1f))
                     }
                     live.battery?.let {
-                        FriendStat(Icons.Filled.BatteryStd, "$it%", sp.t("Battery", "Baterie"), Modifier.weight(1f),
-                            if (it < 20) Brand.Signal else MaterialTheme.colorScheme.onSurface)
+                        Column(Modifier.weight(1f).padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            BatteryGlyph(it, live.charging, live.updatedAt, sp, height = 13.dp)
+                            Spacer(Modifier.height(4.dp))
+                            Text(sp.t("Battery", "Baterie").uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 Button(onClick = {
@@ -153,19 +156,14 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                     }
                 }
             }
-            if (saved != null) {
-                TextButton(onClick = { confirmRemove = true }, Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(sp.t("Remove friend", "Șterge prietenul"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                }
+            ShowOnMapButton(enabled = canSee, stale = live?.isStale(now) == true,
+                ago = live?.let { sp.minutes(now - it.updatedAt) } ?: "", sp = sp) {
+                vm.tab.value = Tab.SKI
+                onDismiss()
+                vm.showFriendOnMap.value = friendId
             }
         }
     }
-    if (confirmRemove) AlertDialog(onDismissRequest = { confirmRemove = false },
-        title = { Text(sp.t("Remove $name?", "Ștergi pe $name?")) },
-        text = { Text(sp.t("You'll stop seeing each other on the map. You can add each other again anytime.",
-            "Nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând.")) },
-        confirmButton = { TextButton(onClick = { vm.social.removeFriend(friendId); confirmRemove = false; onDismiss() }) { Text(sp.t("Remove", "Șterge")) } },
-        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(sp.t("Cancel", "Anulează")) } })
 }
 
 @Composable

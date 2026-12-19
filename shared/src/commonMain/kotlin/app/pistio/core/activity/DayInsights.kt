@@ -41,9 +41,17 @@ data class DayEntry(
     /** Lifts: queue before boarding. */
     val wait: Double = 0.0,
     val box: BoundingBox? = null,
+    /** Runs: the typical (median) moving speed, m/s ([StatsCalculator.typicalSpeed]); 0: not known. */
+    val typicalSpeed: Double = 0.0,
 ) {
     val duration: Double get() = end - start
-    val averageSpeed: Double get() = if (movingTime > 0 && kind == DayEntryKind.RUN) distance / movingTime else 0.0
+    /** Runs: the speed shown as "Typical": [typicalSpeed], else distance over moving time. */
+    val averageSpeed: Double get() = when {
+        kind != DayEntryKind.RUN -> 0.0
+        typicalSpeed > 0 -> typicalSpeed
+        movingTime > 0 -> distance / movingTime
+        else -> 0.0
+    }
     val isRun: Boolean get() = kind == DayEntryKind.RUN
     val isLift: Boolean get() = kind == DayEntryKind.LIFT
     val isBreak: Boolean get() = kind == DayEntryKind.BREAK
@@ -222,7 +230,8 @@ class DayInsights private constructor(
                 if (!counted && r.distance < MIN_SKIING_ROW) continue
                 if (counted) number++
                 entries += DayEntry(DayEntryKind.RUN, if (counted) number else 0, r.startIndex, r.endIndex, r.start, r.end, main,
-                    ordered, r.distance, r.vertical, r.duration, r.pause, r.topSpeed, 0.0, boxOf(points, r.startIndex, r.endIndex))
+                    ordered, r.distance, r.vertical, r.duration, r.pause, r.topSpeed, 0.0, boxOf(points, r.startIndex, r.endIndex),
+                    typicalSpeed = r.typicalSpeed)
             }
             // Lift rides, with the queue measured for them (or the stop at the bottom station).
             for ((k, l) in legs.withIndex()) {
@@ -258,7 +267,7 @@ class DayInsights private constructor(
             }
             // Descents by speed, on the day's own scale.
             val descents = pieces.filter { !it.dashed }
-            val scale = SpeedBands.scale(SpeedBands.speeds(points, descents.map { it.startIndex..it.endIndex }))
+            val scale = SpeedBands.scaleFor(points, descents.map { it.startIndex..it.endIndex })
             val bands = SpeedBands.bands(points, scale)
             val speedLines = descents.flatMap { SpeedBands.lines(points, bands, it.startIndex, it.endIndex, step, it.entry) }
             // The header counts what the list shows: a cabin ride in pieces is one ride there too.

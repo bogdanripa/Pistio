@@ -306,6 +306,48 @@ class RealDayCampiglioTest {
     }
 
     /**
+     * Mid-lift, the newest stretch up to the blue dot is drawn as the lift it is (dashed, joined to the rest of the
+     * ride), not as a pink run, at every redraw of every ride: fed as the phone records it, the analysis and live
+     * state every ~10 s, the track every ~2 s.
+     */
+    @Test
+    fun midLiftTheNewestStretchIsDrawnAsALift() {
+        val all = day(rng = Random(7))
+        val fixes = mutableListOf<TrackPoint>()
+        for (p in all) if (fixes.isEmpty() || fixes.last().coordinate.distanceTo(p.coordinate) >= 3.0) fixes += p
+        val rides = SkiDay.create(null, TrackSource.RECORDED, null, fixes).segments.filter { it.kind == ActivityKind.LIFT }
+        assertEquals(4, rides.size)
+        val live = app.pistio.core.activity.LiveSpeedTrack()
+        var segments = emptyList<app.pistio.core.activity.ActivitySegment>()
+        var state: ActivityKind? = null
+        var analysedAt = -1e9
+        var bad = 0; var checked = 0
+        for (n in 2..fixes.size) {
+            val sub = fixes.subList(0, n)
+            val now = sub.last().time
+            if (now - analysedAt >= 10) {
+                val a = PistioCore.analyseLive(sub, map, state, now)
+                segments = a.segments; state = a.state; analysedAt = now
+            }
+            if (n % 2 != 0) continue
+            val lines = live.update(sub, segments, state)
+            // Well into a ride (the live state has had its 30 s) and short of its top station.
+            val ride = rides.firstOrNull { now - it.start >= 45 && it.end - now >= 10 } ?: continue
+            if (state != ActivityKind.LIFT) continue
+            checked++
+            val dot = sub.last().coordinate
+            val onLift = lines.lifts.any { it.last() == dot }
+            val onRun = lines.bands.flatten().any { it.last() == dot }
+            if (!onLift || onRun) bad++
+            // One dashed line for the whole ride so far: no run piece inside it.
+            val from = ride.startIndex + 15
+            if (app.pistio.core.activity.LiveTrack.ranges(sub, segments, state).any { (lift, r) -> !lift && r.last > from }) bad++
+        }
+        assertTrue(checked > 100, "checked $checked")
+        assertEquals(0, bad, "redraws mid-lift with the newest stretch drawn as a run (of $checked)")
+    }
+
+    /**
      * The live map's track of the whole day, fed as the phone records it (fixes every few metres, the analysis
      * every few seconds): one connected line through every stop and lift, and the speed colours spread over the
      * bands, not nearly all in the fastest one.

@@ -10,10 +10,13 @@ import kotlin.math.min
 data class SpeedLine(val band: Int, val coordinates: List<Coordinate>, val entry: Int = -1)
 
 /**
- * Descents coloured by speed: pale yellow where you went slowly, through peach and pink, to deep magenta where
- * you were fastest. No band is blue, red, black, green or orange, so your track never reads as a piste.
+ * Descents coloured by speed: yellow where you went slowly, through orange, to deep crimson where you were
+ * fastest. Drawn thicker than the slopes and over a dark edge (slopes have a white one), so even the red end never
+ * reads as a red piste.
  *
- * The scale is per day: the 10th–90th percentile of that day's skiing speeds (by distance skied) spans the
+ * Until the day has [FULL_SCALE_SECONDS] of skiing its scale leans on [FALLBACK] (10–60 km/h), blending into the
+ * day's own percentiles as runs come in: a first run is never measured against a morning of walking and queues
+ * (which put all of it in the top band). The scale is per day: the 10th–90th percentile of that day's skiing speeds (by distance skied) spans the
  * [COUNT] bands, and the edges between bands sit at that span's quantiles, so every band gets a fair share of the
  * line on the map (a skier who cruises at one speed isn't drawn all in the top band). Speeds are smoothed over a few seconds so the colour
  * doesn't flicker fix to fix, and very short stretches take their neighbour's band: a run is drawn as a few
@@ -23,16 +26,22 @@ object SpeedBands {
     const val COUNT = 6
 
     /**
-     * ARGB, slowest first: yellow → peach → pink → hot pink → magenta. Kept clear of every piste colour
-     * (green, blue, red, black, orange freeride) and drawn over [CASING].
+     * ARGB, slowest first: yellow → amber → orange → vermilion → red → deep crimson (darker than a red piste's
+     * E11B22), drawn over [CASING].
      */
-    val COLORS: List<Long> = listOf(0xFFFFEF5AL, 0xFFFFCF7AL, 0xFFFFA6B8L, 0xFFFF6EB4L, 0xFFF0329CL, 0xFFB5007FL)
+    val COLORS: List<Long> = listOf(0xFFFFE14DL, 0xFFFFB627L, 0xFFFF8A1FL, 0xFFF2541BL, 0xFFD7261EL, 0xFFA3121BL)
 
     /** The dark edge under the speed colours: the track stands out on white snow and on piste lines. */
     const val CASING = 0xFF24112EL
 
     /** Below this (m/s, ~7 km/h) you're standing, shuffling in a queue or walking, not skiing: left out of the scale. */
     const val MOVING = 2.0
+    /** The scale while the day has no skiing of its own yet: 10–60 km/h. */
+    val FALLBACK = Scale(10 / 3.6, 60 / 3.6)
+    /** This much skiing (s, moving on descents) and the day's own scale takes over from [FALLBACK] entirely. */
+    const val FULL_SCALE_SECONDS = 600.0
+    /** Fixes either side averaged when drawing a descent (not for speeds or stats): GPS jitter isn't a zig-zag. */
+    const val DRAW_SMOOTHING = 2
     /** Smoothing window either side of a fix (s). */
     const val WINDOW = 8.0
     /** Shorter runs of one band (in segments) take a neighbour's band. */
@@ -71,7 +80,7 @@ object SpeedBands {
      * band edges at the quantiles in between (each at least a little apart).
      */
     fun scale(speeds: DoubleArray): Scale {
-        val moving = speeds.filter { it >= MOVING }.sorted()
+        val moving = speeds.filter { it.isFinite() && it >= MOVING }.sorted()
         if (moving.isEmpty()) return Scale(3.0, 12.0)
         // Percentiles of the distance skied, not of the fixes: a fix at 50 km/h draws three times the line of one
         // at 15 km/h, and the map should show each band over a fair share of the line.
@@ -96,6 +105,38 @@ object SpeedBands {
         return Scale(slow, fast, edges.toList())
     }
 
+    /** [FALLBACK] blended into [day] by [weight] (0 = all fallback, 1 = all the day's): band edges stay in order. */
+    fun blend(day: Scale, weight: Double): Scale {
+        val w = if (weight.isFinite()) weight.coerceIn(0.0, 1.0) else 0.0
+        fun mix(a: Double, b: Double) = a + (b - a) * w
+        val slow = mix(FALLBACK.slow, day.slow)
+        val fast = maxOf(mix(FALLBACK.fast, day.fast), slow + MIN_WIDTH)
+        val edges = FALLBACK.edges.zip(day.edges) { a, b -> mix(a, b).coerceIn(slow, fast) }
+        return Scale(slow, fast, edges)
+    }
+
+    /**
+     * The scale for the descents [ranges] of [points]: the day's own ([scale]) blended in by how much of it is
+     * skiing ([FULL_SCALE_SECONDS]); fixes marked in [skip] (inside a stop) left out.
+     */
+    fun scaleFor(points: List<TrackPoint>, ranges: List<IntRange>, cum: DoubleArray = distances(points), skip: BooleanArray? = null): Scale =
+        scaleAndWeight(points, ranges, cum, skip).first
+
+    /** [scaleFor] and how far it has blended into the day's own scale (0..1). */
+    internal fun scaleAndWeight(points: List<TrackPoint>, ranges: List<IntRange>, cum: DoubleArray, skip: BooleanArray?): Pair<Scale, Double> {
+        val speeds = ArrayList<Double>()
+        var seconds = 0.0
+        for (r in ranges) for (i in r) {
+            if (skip != null && skip[i]) continue
+            val v = speedAt(points, cum, i)
+            if (!v.isFinite()) continue
+            speeds += v
+            if (v >= MOVING && i < r.last) seconds += (points[i + 1].time - points[i].time).coerceIn(0.0, 5.0)
+        }
+        val w = (seconds / FULL_SCALE_SECONDS).coerceIn(0.0, 1.0)
+        return blend(scale(speeds.toDoubleArray()), w) to w
+    }
+
     /** Cumulative distance along [points] (m). */
     fun distances(points: List<TrackPoint>, into: DoubleArray? = null, from: Int = 0): DoubleArray {
         val out = if (into != null && into.size >= points.size) into else DoubleArray(points.size).also { into?.copyInto(it, 0, 0, min(from, into.size)) }
@@ -117,9 +158,11 @@ object SpeedBands {
      * Lines for the descent [a]..[b] given each fix's [bands]: one line per stretch of one band, neighbours
      * sharing their end point, so the descent stays one connected line. Every [step]th fix is kept (plus every
      * band boundary and [b]); fixes marked in [skip] (the inside of a stop) are left out, the line runs straight
-     * across them.
+     * across them. Drawn [smoothing] fixes either side averaged (weighted to the middle), [a] and [b] where
+     * they are, so the line still joins the lifts on either side.
      */
-    fun lines(points: List<TrackPoint>, bands: IntArray, a: Int, b: Int, step: Int = 1, entry: Int = -1, skip: BooleanArray? = null): List<SpeedLine> {
+    fun lines(points: List<TrackPoint>, bands: IntArray, a: Int, b: Int, step: Int = 1, entry: Int = -1, skip: BooleanArray? = null,
+              smoothing: Int = DRAW_SMOOTHING): List<SpeedLine> {
         if (b <= a) return emptyList()
         // Band of each segment i..i+1: the band of the fix it starts at.
         val n = b - a
@@ -143,16 +186,26 @@ object SpeedBands {
             }
             k = e + 1
         }
+        fun at(i: Int): Coordinate {
+            if (smoothing <= 0 || i == a || i == b) return points[i].coordinate
+            var lat = 0.0; var lon = 0.0; var weight = 0.0
+            for (j in maxOf(a, i - smoothing)..minOf(b, i + smoothing)) {
+                if (j != i && skip != null && skip[j]) continue
+                val w = (smoothing + 1 - abs(j - i)).toDouble()
+                lat += points[j].coordinate.latitude * w; lon += points[j].coordinate.longitude * w; weight += w
+            }
+            return Coordinate(lat / weight, lon / weight)
+        }
         val out = mutableListOf<SpeedLine>()
         var start = 0
         for (j in 1..n) {
             if (j < n && seg[j] == seg[start]) continue
             val from = a + start; val to = a + j
             val coords = ArrayList<Coordinate>((to - from) / step + 2)
-            coords += points[from].coordinate
+            coords += at(from)
             var i = from + step
-            while (i < to) { if (skip == null || !skip[i]) coords += points[i].coordinate; i += step }
-            coords += points[to].coordinate
+            while (i < to) { if (skip == null || !skip[i]) coords += at(i); i += step }
+            coords += at(to)
             out += SpeedLine(seg[start], coords, entry)
             start = j
         }
@@ -187,38 +240,52 @@ class LiveTrackLines(
 /**
  * Keeps the live map's speed colours up to date as fixes arrive, without redoing the day each time: the
  * distance and band of every fix are computed once, and only the last few seconds are revisited when new
- * fixes come in (their smoothing window has changed). The scale is fixed once there is enough skiing and
- * only re-estimated when the day has grown by a quarter; then every fix is re-banded once.
+ * fixes come in (their smoothing window has changed). The scale ([SpeedBands.scaleFor]) starts at the fallback
+ * and is re-estimated every [RESCALE_FIXES] new descent fixes while it is still blending in the day's own, then
+ * only when the descents have grown by a quarter; then every fix is re-banded once.
  *
  * The track is one connected line from the first fix to the last: every descent starts where the lift before
  * it ended and ends where the next lift starts, stops in between included (drawn straight across, not as a
  * scribble of GPS wander), and neighbouring bands share their boundary fix.
  */
 class LiveSpeedTrack {
+    private companion object {
+        /** While blending, the scale is redone every this many new descent fixes (~half a minute of skiing). */
+        const val RESCALE_FIXES = 30
+    }
     private var cum = DoubleArray(0)
     private var bands = IntArray(0)
     private var count = 0
     private var firstTime = Double.NaN
     private var scale: SpeedBands.Scale? = null
+    /** Descent fixes when the scale was last worked out. */
     private var scaledAt = 0
+    private var blending = true
 
-    /** Lines for [points] and the live analysis [segments]. Cheap to call on every fix. */
-    fun update(points: List<TrackPoint>, segments: List<ActivitySegment>, maxPoints: Int = 3000): LiveTrackLines {
-        val ranges = LiveTrack.ranges(points, segments)
+    /**
+     * Lines for [points], the live analysis [segments] and the live [state] (on a lift, the newest stretch is drawn
+     * as the lift, see [LiveTrack.ranges]). Cheap to call on every fix.
+     */
+    fun update(points: List<TrackPoint>, segments: List<ActivitySegment>, state: ActivityKind? = null, maxPoints: Int = 3000): LiveTrackLines {
+        val ranges = LiveTrack.ranges(points, segments, state)
         val descents = ranges.filter { !it.first }.map { it.second }
         val still = LiveTrack.still(points, segments)
         if (points.size < count || points.firstOrNull()?.time != firstTime) reset(points)
         // Distances for the new fixes only.
         if (points.size > cum.size) cum = cum.copyOf(max(points.size, cum.size * 2))
         if (points.size > count) SpeedBands.distances(points, cum, count)
-        // The scale: once there are ~2 minutes of fixes, then again whenever the day has grown by a quarter.
-        val rescale = scale == null && points.size >= 120 || scale != null && points.size > scaledAt * 5 / 4
+        // The scale: from the start, again every RESCALE_FIXES descent fixes while it still leans on the fallback,
+        // then whenever the descents have grown by a quarter.
+        val descentFixes = descents.sumOf { it.last - it.first }
+        val rescale = scale == null || descentFixes > scaledAt * 5 / 4 ||
+            blending && descentFixes >= scaledAt + RESCALE_FIXES
         if (rescale) {
-            val s = SpeedBands.scale(descents.flatMap { r -> r.filter { !still[it] }.map { SpeedBands.speedAt(points, cum, it) } }.toDoubleArray())
+            val (s, w) = SpeedBands.scaleAndWeight(points, descents, cum, still)
             if (s != scale) { scale = s; count = 0 }
-            scaledAt = points.size
+            scaledAt = descentFixes
+            blending = w < 1.0
         }
-        val sc = scale ?: SpeedBands.Scale(3.0, 12.0)
+        val sc = scale ?: SpeedBands.FALLBACK
         if (points.size > bands.size) bands = bands.copyOf(max(points.size, bands.size * 2))
         // Re-band the fixes whose smoothing window saw new points (the last ~WINDOW seconds) and the new ones.
         var from = count
@@ -240,7 +307,7 @@ class LiveSpeedTrack {
     }
 
     private fun reset(points: List<TrackPoint>) {
-        cum = DoubleArray(points.size); bands = IntArray(points.size); count = 0; scale = null; scaledAt = 0
+        cum = DoubleArray(points.size); bands = IntArray(points.size); count = 0; scale = null; scaledAt = 0; blending = true
         firstTime = points.firstOrNull()?.time ?: Double.NaN
     }
 }

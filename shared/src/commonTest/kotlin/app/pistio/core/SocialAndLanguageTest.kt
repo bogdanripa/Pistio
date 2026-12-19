@@ -169,6 +169,9 @@ class SocialAndLanguageTest {
         val opened = assertNotNull(Invites.parse(sent.link))
         assertEquals(sent.invite, opened)
         assertEquals(opened, Invites.parse(Invites.SCHEME + Invites.encode(opened)))
+        assertTrue(sent.link.startsWith("https://pistioapp.com/i/"))
+        // Links shared before the move to pistioapp.com keep working.
+        assertEquals(opened, Invites.parse("https://pistio-coolify.bogdanripa.com/i/" + Invites.encode(opened)))
 
         val mine = SocialGraph().accept(opened, "bogdan", now + 60)
         assertEquals(AcceptOutcome.JOINED, mine.outcome)

@@ -31,8 +31,10 @@ data class PaceStat(
  * - walking and skating on the flat bits between lifts;
  * - the dead time you usually have at each lift type (your median measured wait plus getting on).
  *
- * Each day moves the numbers like an exponential moving average, so they follow you as you get faster, and
- * the router leans on them only as far as there's data behind them (a single run barely moves anything).
+ * A day's evidence on each colour is your typical (median, time-weighted) speed over its stretches, so one run
+ * with a fall or a stop to wait for friends doesn't count as "slow". Each day then moves the numbers like an
+ * exponential moving average, so they follow you as you get faster, and the router leans on them only as far
+ * as there's data behind them (a single run barely moves anything).
  */
 @Serializable
 data class PaceBook(
@@ -80,7 +82,8 @@ data class PaceBook(
             .forEach { (k, ls) ->
                 val d = ls.first().way?.difficulty
                 val dur = ls.sumOf { it.duration }
-                val ratio = (ls.sumOf { it.distance } / dur * PersonalPace.MOVING_TO_CRUISING) / base.levelSpeedOn(d)
+                val speed = typical(ls.map { it.distance / it.duration to it.duration }, ls.sumOf { it.distance } / dur)
+                val ratio = (speed * PersonalPace.MOVING_TO_CRUISING) / base.levelSpeedOn(d)
                 newSlopes[k] = step(newSlopes[k] ?: PaceStat(), ratio, dur, ls.size)
             }
         var newWalk = walk
@@ -88,8 +91,9 @@ data class PaceBook(
         if (flat.isNotEmpty()) {
             val dur = flat.sumOf { it.duration }
             // Against what the router expects on each: walking on footpaths, skating/skiing on the rest.
-            val expected = flat.sumOf { it.distance / (if (it.way?.walkOnly == true) DEFAULT_WALK_SPEED else base.skateSpeed) }
-            newWalk = step(walk, expected / dur, dur, flat.size)
+            fun expected(l: DayLeg) = l.distance / (if (l.way?.walkOnly == true) DEFAULT_WALK_SPEED else base.skateSpeed)
+            val ratio = typical(flat.map { expected(it) / it.duration to it.duration }, flat.sumOf { expected(it) } / dur)
+            newWalk = step(walk, ratio, dur, flat.size)
         }
         val newWaits = liftWaits.toMutableMap()
         waits.groupBy({ it.first.osmValue }, { it.second + LiftWaits.LOADING }).forEach { (osm, samples) ->
@@ -160,6 +164,13 @@ data class PaceBook(
 
         private fun counts(l: DayLeg) = l.duration >= 15 && l.distance >= 60
 
+        /** A day's median needs this many stretches on a colour (or on the flat); below, the day's mean stands in. */
+        const val MIN_LEGS_FOR_MEDIAN = 3
+
+        /** The time-weighted median of (value, seconds) [legs], or [mean] while there are too few of them. */
+        private fun typical(legs: List<Pair<Double, Double>>, mean: Double): Double =
+            (if (legs.size >= MIN_LEGS_FOR_MEDIAN) app.pistio.core.Median.weighted(legs) else null) ?: mean
+
         /** One day's evidence: an exponential moving average, the day weighed by how long it lasted. */
         private fun step(s: PaceStat, ratio: Double, seconds: Double, runs: Int): PaceStat {
             val r = ratio.coerceIn(0.4, 2.5)
@@ -173,10 +184,7 @@ data class PaceBook(
             return 1 + (s.factor - 1) * w
         }
 
-        private fun median(v: List<Double>): Double {
-            val s = v.sorted()
-            return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
-        }
+        private fun median(v: List<Double>): Double = app.pistio.core.Median.of(v) ?: 0.0
 
         private fun times(f: Double): String {
             val r = (f * 100).roundToInt()

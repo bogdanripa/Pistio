@@ -81,7 +81,6 @@ fun FriendsScreen(vm: AppViewModel) {
     var newGroup by remember { mutableStateOf(false) }
     var nickname by remember { mutableStateOf<MapWay?>(null) }
     var pickWay by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf<String?>(null) }
     var meetUp by remember { mutableStateOf(false) }
     var friendSheet by remember { mutableStateOf<String?>(null) }
     friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
@@ -145,6 +144,7 @@ fun FriendsScreen(vm: AppViewModel) {
             Spacer(Modifier.heightIn(min = 6.dp))
             // No friends yet: the friendly empty state comes first, with the three ways to add someone.
             if (emptyState) FriendsEmptyState(vm, sp)
+            FriendRequestsSection(vm, sp)
             suggestion?.let { s ->
                 androidx.compose.material3.Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Brand.Ice)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -198,11 +198,10 @@ fun FriendsScreen(vm: AppViewModel) {
                             l == null -> sp.t("Friends since ${Format.day(f.since)}", "Prieteni din ${Format.day(f.since)}")
                             l.sharingPaused -> sp.t("Location paused", "Locație pe pauză")
                             l.isStale(now) -> sp.t("Last seen ${sp.minutes(now - l.updatedAt)} ago", "Ultima dată acum ${sp.minutes(now - l.updatedAt)}")
-                            else -> listOfNotNull(l.currentWay, sp.t("updated ${sp.minutes(now - l.updatedAt)} ago", "actualizat acum ${sp.minutes(now - l.updatedAt)}"),
-                                l.battery?.let { "🔋$it%" }).joinToString(" · ")
+                            else -> listOfNotNull(l.currentWay, sp.t("updated ${sp.minutes(now - l.updatedAt)} ago", "actualizat acum ${sp.minutes(now - l.updatedAt)}")).joinToString(" · ")
                         }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = { removing = f.id }) { Icon(Icons.Filled.Close, sp.t("Remove", "Șterge")) }
+                    if (l != null && !l.sharingPaused) l.battery?.let { BatteryGlyph(it, l.charging, l.updatedAt, sp, height = 11.dp) }
                 }
                 HorizontalDivider()
             }
@@ -241,15 +240,6 @@ fun FriendsScreen(vm: AppViewModel) {
     if (newGroup) NewGroupDialog(sp, onDismiss = { newGroup = false }) { name, today ->
         vm.social.newGroup(name, vm.userId, today); newGroup = false
     }
-    removing?.let { id ->
-        val name = graph.friends.firstOrNull { it.id == id }?.name ?: ""
-        AlertDialog(onDismissRequest = { removing = null },
-            title = { Text(sp.t("Remove $name?", "Ștergi pe $name?")) },
-            text = { Text(sp.t("You'll stop seeing each other on the map. You can invite them again anytime.",
-                "Nu vă mai vedeți pe hartă. Vă puteți invita din nou oricând.")) },
-            confirmButton = { TextButton(onClick = { vm.social.removeFriend(id); removing = null }) { Text(sp.t("Remove", "Șterge")) } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(sp.t("Cancel", "Anulează")) } })
-    }
     if (pickWay) mapState?.first?.let { map ->
         WayPickerDialog(sp, map.catalog, onDismiss = { pickWay = false }) { pickWay = false; nickname = it }
     }
@@ -261,6 +251,7 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
     val context = LocalContext.current
     var askNearby by remember { mutableStateOf(false) }
     var shaking by remember { mutableStateOf(false) }
+    var finding by remember { mutableStateOf(false) }
     val shareLink: () -> Unit = {
         val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, group, vm.map?.id)
         val text = Invites.message(r.invite, r.link, sp.lang)
@@ -279,11 +270,17 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
     }
     if (askNearby) AlertDialog(onDismissRequest = { askNearby = false },
         title = { Text(sp.t("Is your friend next to you?", "Prietenul tău e lângă tine?")) },
-        text = { Text(sp.t("If they are, you both shake your phones and you're friends. If not, send them a link.",
-            "Dacă da, scuturați amândoi telefoanele și sunteți prieteni. Dacă nu, trimite-i un link.")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(sp.t("If they are, you both shake your phones and you're friends. If not, find them on Pistio or send them a link.",
+                    "Dacă da, scuturați amândoi telefoanele și sunteți prieteni. Dacă nu, caută-l pe Pistio sau trimite-i un link."))
+                TextButton(onClick = { askNearby = false; finding = true }) { Text(sp.t("No, find them on Pistio", "Nu, îl caut pe Pistio")) }
+            }
+        },
         confirmButton = { TextButton(onClick = { askNearby = false; shaking = true }) { Text(sp.t("Yes, shake phones", "Da, scuturăm")) } },
         dismissButton = { TextButton(onClick = { askNearby = false; shareLink() }) { Text(sp.t("No, send a link", "Nu, trimit un link")) } })
     if (shaking) ShakeDialog(vm, sp, onDismiss = { shaking = false }, sendLink = { shareLink() })
+    if (finding) FindFriendDialog(vm, sp, onDismiss = { finding = false }, sendLink = { shareLink() })
 }
 
 @Composable

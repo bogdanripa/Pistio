@@ -28,6 +28,12 @@ struct ShakeView: View {
                 .symbolEffect(.bounce, value: phase == .searching)
             Text(title(sp)).font(.display(30)).foregroundStyle(.white).multilineTextAlignment(.center)
             Text(subtitle(sp)).font(.body(16)).foregroundStyle(.white.opacity(0.8)).multilineTextAlignment(.center)
+            if phase == .ready {
+                // Bump to add a friend (BumpToFriend): iPhone to iPhone, no shaking needed.
+                Label(sp.t(en: "Both on iPhone? Just touch the tops of your phones together.",
+                           ro: "Amândoi pe iPhone? Atingeți telefoanele cap la cap."), systemImage: "iphone.gen3.radiowaves.left.and.right")
+                    .font(.body(14, .bold)).foregroundStyle(Color.brandTeal).multilineTextAlignment(.center)
+            }
 
             switch phase {
             case .found(let people):
@@ -90,8 +96,8 @@ struct ShakeView: View {
         .sheet(isPresented: Binding(get: { qrLink != nil }, set: { if !$0 { qrLink = nil } })) {
             if let qrLink { InviteQRView(link: qrLink).presentationDetents([.large]) }
         }
-        .onAppear { shaker.start { if phase == .ready { shook() } } }
-        .onDisappear { shaker.stop() }
+        .onAppear { shaker.start { if phase == .ready { shook() } }; BumpToFriend.shared.addFriendScreen(true) }
+        .onDisappear { shaker.stop(); BumpToFriend.shared.addFriendScreen(false) }
     }
 
     private var isFriends: Bool { if case .friends = phase { true } else { false } }

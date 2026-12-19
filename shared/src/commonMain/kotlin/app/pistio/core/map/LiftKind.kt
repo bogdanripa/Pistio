@@ -20,7 +20,16 @@ enum class LiftKind {
     /** The icon's outline, see [LiftIcons]. */
     val iconPath: String get() = LiftIcons.path(this)
 
+    /**
+     * The kind's name on the wire and in asset names: "gondola", "chair", "cable_car", "drag", "generic". Sent to the
+     * Live Activity and the watches, which pick the icon `lift.<key>` (iOS asset) or `ic_lift_<key>` (Android drawable).
+     */
+    val key: String get() = name.lowercase()
+
     companion object {
+        /** The kind for a [key]; anything unknown (an older or newer sender) is the generic lift. */
+        fun fromKey(key: String?): LiftKind = entries.firstOrNull { it.key == key } ?: GENERIC
+
         fun of(type: LiftType?): LiftKind = when (type) {
             LiftType.GONDOLA, LiftType.MIXED_LIFT -> GONDOLA
             LiftType.CHAIR_LIFT -> CHAIR

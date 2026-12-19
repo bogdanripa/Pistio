@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * Sign in with Google is the only way to sign in. Uses Credential Manager, so the user picks an
  * account from the system sheet; no password ever touches Pistio.
  */
-const val PRIVACY_URL = "https://pistio-coolify.bogdanripa.com/privacy.html"
+const val PRIVACY_URL = "https://pistioapp.com/privacy.html"
 
 class AccountRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)

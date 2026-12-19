@@ -197,6 +197,9 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     private val dir = File(context.filesDir, "resorts").apply { mkdirs() }
     private val downloadedFile = File(dir, "downloaded.json")
 
+    /** This area's slopes and lifts are on the phone: it opens, routes and guides with no signal. */
+    fun isSaved(id: String): Boolean = File(dir, "$id.json").exists()
+
     private val _current = MutableStateFlow<ResortMap?>(null)
     val current: StateFlow<ResortMap?> = _current.asStateFlow()
     private val _info = MutableStateFlow<ResortInfo?>(null)
@@ -307,7 +310,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         return overpass(query, 180_000) to "overpass"
     }
 
-    private fun fromPistio(info: ResortInfo, query: String): String? = runCatching {
+    private fun fromPistio(info: ResortInfo, query: String): String? = if (Connectivity.forcedOffline) null else runCatching {
         val b = info.box
         val body = kotlinx.serialization.json.buildJsonObject {
             put("id", kotlinx.serialization.json.JsonPrimitive(info.id))
@@ -330,6 +333,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     /** Runs an Overpass query on the public endpoints in turn, twice, backing off when servers are busy
      *  (blocking; call off the main thread). */
     fun overpass(query: String, readTimeout: Int = 30_000): String {
+        if (Connectivity.forcedOffline) throw java.io.IOException("offline (debug.pistio.offline)")
         val body = "data=" + URLEncoder.encode(query, "UTF-8")
         var last: Exception = OverpassBusy()
         repeat(2) { attempt ->
@@ -415,8 +419,14 @@ data class Friend(
     val currentWay: String?,
     /** Battery % at [updatedAt], if they share it. */
     val battery: Int? = null,
+    /** Their phone was plugged in at [updatedAt], when known. */
+    val charging: Boolean? = null,
     /** They turned sharing off on purpose (Life360's "location paused"), as opposed to losing signal. */
     val sharingPaused: Boolean = false,
+    /** Recording a day right now, as the server says (null: an older server, or demo friends). */
+    val skiing: Boolean? = null,
+    /** Where they're navigating to and when they should get there, while it can still be true. */
+    val heading: app.pistio.core.social.HeadingTo? = null,
 ) {
     fun isStale(now: Double = Time.now()) = now - updatedAt > 180
     fun participant() = app.pistio.core.routing.Participant(id, name, position, ability.profile, updatedAt)
@@ -451,7 +461,13 @@ class DemoFriendsService(private val enabled: () -> Boolean = { false }) : LiveL
             Friend("demo-$i", "$name (demo)", ability, way.geometry[way.geometry.size / 2],
                 updatedAt = now - if (i == 2) 400 else 20,
                 activity = if (way.isLift) ActivityKind.LIFT else if (i == 1) ActivityKind.STOPPED else ActivityKind.SKIING,
-                currentWay = way.displayName)
+                currentWay = way.displayName,
+                // Demo batteries: one charging, one in the amber band, one low and old.
+                battery = listOf(64, 38, 12)[i], charging = i == 0,
+                // Ana is navigating somewhere, so tapping her shows "Heading to … · ETA ~7 min".
+                heading = if (i == 0) catalog[(i * 7 + 14) % catalog.size].let { d ->
+                    app.pistio.core.social.HeadingTo(d.displayName, d.geometry.last().latitude, d.geometry.last().longitude, etaAt = now + 420)
+                } else null)
         }
     }
 }

@@ -420,6 +420,24 @@ class RecordingService : LifecycleService() {
 
     private fun wayHere(s: RecordingState) = s.lastPoint?.let { p -> container.mapState.value?.first?.nearestWay(p.coordinate, 40.0) }
 
+    /**
+     * On a lift, the status-bar icon is that lift's kind (a gondola, not a generic glyph); otherwise the ski icon.
+     * Worked out from the same state as the drawer (LiveStatus.liftKind) when the notification is rebuilt anyway:
+     * no extra updates.
+     */
+    private fun smallIcon(s: RecordingState): Int {
+        if (!s.isRecording) return R.drawable.ic_stat_ski
+        val kind = app.pistio.core.activity.LiveStatus.liftKind(s.state, s.pause, container.mapState.value?.first, s.lastPoint?.coordinate)
+            ?: return R.drawable.ic_stat_ski
+        return when (kind) {
+            app.pistio.core.map.LiftKind.GONDOLA -> R.drawable.ic_lift_gondola
+            app.pistio.core.map.LiftKind.CHAIR -> R.drawable.ic_lift_chair
+            app.pistio.core.map.LiftKind.CABLE_CAR -> R.drawable.ic_lift_cable_car
+            app.pistio.core.map.LiftKind.DRAG -> R.drawable.ic_lift_drag
+            app.pistio.core.map.LiftKind.GENERIC -> R.drawable.ic_lift_generic
+        }
+    }
+
     @SuppressLint("MissingPermission")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -468,7 +486,7 @@ class RecordingService : LifecycleService() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val st = tracker.state.value
         val b = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_ski)
+            .setSmallIcon(smallIcon(st))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)

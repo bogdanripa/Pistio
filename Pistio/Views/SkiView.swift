@@ -21,11 +21,16 @@ struct SkiView: View {
     @State private var track = LiveTrackLayer()
     /// The live drawer's height; pulled all the way up it covers the search bar and the cards.
     @State private var drawer: RecordingPanel.Stop = .half
+    @MainActor private static var openedFriend = false
+    /// "Show on map": the friend framed on the map, their pin highlighted for a moment and their heading route drawn.
+    @State private var shownFriend: String?
+    @State private var spotlight: String?
 
     var body: some View {
         @Bindable var model = model
         let _ = Perf.count("skiView.body")
         let drawerFull = model.recorder.isRecording && drawer == .full
+        let skiing = model.friendsSkiing
         ZStack(alignment: .bottom) {
             map.ignoresSafeArea(edges: .top)
             VStack(spacing: 8) {
@@ -39,13 +44,14 @@ struct SkiView: View {
                         ResortPickerPrompt { withAnimation { awayDismissed = true } }
                     }
                     // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
+                    // Friends already skiing (on the Start card) say it better: then no nudge.
                     if !awayPrompt, !model.recorder.isRecording, model.rideShares.offer == nil, model.navigator.route == nil,
-                       model.regroup.summary == nil, model.friendNudge.shows(.home) {
+                       model.regroup.summary == nil, skiing.isEmpty, model.friendNudge.shows(.home) {
                         FriendNudgeCard().transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .padding(.horizontal) }
-                if model.recorder.isRecording { RecordingPanel(stop: $drawer) } else { StartPanel() }
+                if model.recorder.isRecording { RecordingPanel(stop: $drawer) } else { StartPanel(skiing: skiing, onSkiingTap: showSkiing) }
             }
         }
         .safeAreaInset(edge: .top) { if !drawerFull { topBar.transition(.move(edge: .top).combined(with: .opacity)) } }
@@ -79,6 +85,48 @@ struct SkiView: View {
             r.span.longitudeDelta = max(r.span.longitudeDelta * 1.2, 0.004)
             r.center.latitude -= r.span.latitudeDelta * 0.25
             withAnimation { camera = .region(r) }
+        }
+        // A friend heading somewhere: frame them and their destination above the sheet.
+        .onChange(of: friendSheet?.id) { _, id in
+            guard let id, let f = model.friends.friends.first(where: { $0.id == id }), let h = f.heading,
+                  let box = BoundingBox.companion.enclosing(coords: [f.position, h.coordinate]) else { return }
+            var r = box.region
+            r.span.latitudeDelta = max(r.span.latitudeDelta * 2.6, 0.006)
+            r.span.longitudeDelta = max(r.span.longitudeDelta * 1.4, 0.006)
+            r.center.latitude -= r.span.latitudeDelta * 0.25
+            withAnimation { camera = .region(r) }
+        }
+        // "Show on map" from a friend's sheet: about 1.3 km around them, or both of us when I'm within 2 km.
+        .onChange(of: model.showFriendOnMap, initial: true) { _, id in
+            guard let id else { return }
+            model.showFriendOnMap = nil
+            guard let f = model.friends.friends.first(where: { $0.id == id }) else { return }
+            var pts = [f.position]
+            if let me = model.recorder.lastPoint?.coordinate,
+               CLLocation(latitude: me.latitude, longitude: me.longitude)
+                .distance(from: CLLocation(latitude: f.position.latitude, longitude: f.position.longitude)) < 2_000 { pts.append(me) }
+            if let h = f.heading { pts.append(h.coordinate) }
+            var r = BoundingBox.companion.around(c: f.position, metres: 650).region
+            if pts.count > 1, let box = BoundingBox.companion.enclosing(coords: pts) {
+                let b = box.region
+                r.center = b.center
+                r.span.latitudeDelta = max(b.span.latitudeDelta * 1.5, r.span.latitudeDelta)
+                r.span.longitudeDelta = max(b.span.longitudeDelta * 1.5, r.span.longitudeDelta)
+            }
+            withAnimation(.easeInOut(duration: 0.8)) { camera = .region(r) }
+            shownFriend = id
+            spotlight = id
+            Task {
+                try? await Task.sleep(for: .seconds(3)); if spotlight == id { spotlight = nil }
+                try? await Task.sleep(for: .seconds(57)); if shownFriend == id { shownFriend = nil }
+            }
+        }
+        // Developer screenshots (launch with -openFriend demo-0): that friend's sheet opens once they're on the map.
+        .onChange(of: model.friends.friends.map(\.id)) { _, ids in
+            if let id = UserDefaults.standard.string(forKey: "openFriend"), !SkiView.openedFriend, ids.contains(id) {
+                SkiView.openedFriend = true
+                friendSheet = FriendID(id: id)
+            }
         }
         .sheet(item: $friendSheet) { f in
             FriendSheet(friendId: f.id).presentationDetents([.medium]).presentationBackground(Color(uiColor: .systemBackground))
@@ -119,8 +167,12 @@ struct SkiView: View {
             }
         }
         // Your track: rebuilt from new fixes at most every couple of seconds (see LiveTrackLayer).
+        // The live state too: on a lift, the newest stretch is drawn dashed, not as a run (see LiveTrack).
         .onChange(of: model.recorder.points.count, initial: true) { _, _ in
-            track.update(points: model.recorder.points, segments: model.recorder.liveSegments)
+            track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
+        }
+        .onChange(of: model.recorder.liveState) { _, _ in
+            track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
         }
         .onChange(of: model.autoResort.away) { _, away in if away { awayDismissed = false } }
         // A new day opens the drawer half way again.
@@ -182,6 +234,7 @@ struct SkiView: View {
                 }
                 .scrollClipDisabled()
             }
+            OfflineBadge()
             if model.resorts.loadingName != nil || model.resorts.failed != nil, model.map != nil || model.autoResort.browsing {
                 AreaLoadingChip()
             }
@@ -266,6 +319,15 @@ struct SkiView: View {
         }
     }
 
+    /// "Already skiing" tapped: the map shows them; one friend, their sheet too.
+    private func showSkiing(_ list: [Friend]) {
+        Diag.log("friends_skiing", "tap", ["n": list.count])
+        guard let box = BoundingBox.companion.enclosing(coords: list.map(\.position)) else { return }
+        let frame = list.count == 1 ? BoundingBox.companion.around(c: box.center, metres: 1_200) : box.expanded(metres: 600)
+        withAnimation { camera = .region(frame.region) }
+        if list.count == 1, let f = list.first, model.friends.friends.contains(where: { $0.id == f.id }) { friendSheet = FriendID(id: f.id) }
+    }
+
     private func picture(_ id: String) -> String? { model.social.graph.friends.first { $0.id == id }?.picture }
 
     @MapContentBuilder private var mapExtras: some MapContent {
@@ -277,6 +339,10 @@ struct SkiView: View {
                         withAnimation { camera = .region(BoundingBox.companion.around(c: c, metres: 3_500).region) }
                     }
                 }
+            }
+            // The friend whose sheet is open: their way to where they're heading.
+            if let id = friendSheet?.id ?? shownFriend, let f = model.friends.friends.first(where: { $0.id == id }), let h = f.heading {
+                FriendHeadingOverlay(route: model.headingRoute(for: f)?.geometry ?? [f.position, h.coordinate], destination: h.coordinate)
             }
             if let route = model.navigator.shownRoute {
                 RouteOverlay(route: route, ways: model.map?.ways ?? [:], focus: model.navigator.focusedLeg)
@@ -296,7 +362,10 @@ struct SkiView: View {
                 ForEach(model.friends.friends.filter { model.crewIds.isEmpty || model.crewIds.contains($0.id) }) { f in
                     Annotation("", coordinate: f.position.cl, anchor: .bottom) {
                         FriendBubble(name: f.name, picture: picture(f.id), status: f.activity.color, statusSymbol: f.activity.symbol,
-                                     updatedAt: f.updatedAt, stale: f.isStale(), highlight: f.id == model.rideShares.leaderId)
+                                     liftKind: LiveStatus.shared.friendLiftKind(activity: f.activity, map: model.map, at: f.position),
+                                     updatedAt: f.updatedAt, stale: f.isStale(), highlight: f.id == model.rideShares.leaderId || f.id == spotlight)
+                            .scaleEffect(f.id == spotlight ? 1.25 : 1, anchor: .bottom)
+                            .animation(.spring(response: 0.35, dampingFraction: 0.5), value: spotlight)
                             .onTapGesture { friendSheet = FriendID(id: f.id) }
                     }
                 }
@@ -365,6 +434,10 @@ struct SkiView: View {
 /// ("Welcome to Madonna di Campiglio"). Asks for location the first time.
 struct StartPanel: View {
     @Environment(AppModel.self) private var model
+    /// Friends already skiing here today: they take the tagline's place.
+    var skiing: [Friend] = []
+    var onSkiingTap: ([Friend]) -> Void = { _ in }
+    @State private var loggedSkiing = 0
 
     var body: some View {
         let sp = model.speech
@@ -378,8 +451,12 @@ struct StartPanel: View {
                     .font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                 Text((name ?? sp.t(en: "Let's go", ro: "Hai pe pârtie")).uppercased())
                     .font(.display(32)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
-                Text(sp.t(en: "Runs, lifts, speed, and where your crew is.", ro: "Coborâri, instalații, viteză și unde e gașca."))
-                    .font(.body(15)).foregroundStyle(.white.opacity(0.72))
+                if skiing.isEmpty {
+                    Text(sp.t(en: "Runs, lifts, speed, and where your crew is.", ro: "Coborâri, instalații, viteză și unde e gașca."))
+                        .font(.body(15)).foregroundStyle(.white.opacity(0.72))
+                } else {
+                    FriendsSkiingRow(skiing: skiing, onTap: onSkiingTap).padding(.vertical, 2)
+                }
                 if model.settings.skiDayReminders {
                     Label(sp.t(en: "We'll remind you if you forget", ro: "Îți amintim dacă uiți"), systemImage: "bell.fill")
                         .font(.body(13, .bold)).foregroundStyle(Color.brandTeal)
@@ -394,9 +471,14 @@ struct StartPanel: View {
             Button {
                 model.autoResort.welcome = nil
                 model.recorder.startRecording()
-                // Developer demo (launch with -demoDay YES): a made-up morning on the open map.
-                if UserDefaults.standard.bool(forKey: "demoDay"), let resort = model.map, let here = model.recorder.lastPoint?.coordinate {
-                    model.recorder.loadDemo(DemoDay.shared.track(map: resort, from: here, end: Date().epoch))
+                // Developer demo (launch with -demoDay YES): a made-up morning on the open map; adding
+                // -demoMidLift YES stops it 45 s into a lift ride (the live track on a lift).
+                let midLift = UserDefaults.standard.bool(forKey: "demoMidLift")
+                if UserDefaults.standard.bool(forKey: "demoDay") || midLift, let resort = model.map,
+                   let here = model.recorder.lastPoint?.coordinate {
+                    let demo = DemoDay.shared.track(map: resort, from: here, end: Date().epoch)
+                    model.recorder.loadDemo(midLift
+                                            ? DemoDay.shared.midLift(track: demo, end: Date().epoch, into: 45) : demo)
                 }
             } label: {
                 Text("START").font(.display(26)).tracking(1.5).foregroundStyle(.white)
@@ -409,6 +491,11 @@ struct StartPanel: View {
             .accessibilityLabel(sp.t(en: "Start recording", ro: "Pornește înregistrarea"))
         }
         .nightPanel()
+        // Seen: logged once per change in how many (no names).
+        .onChange(of: skiing.count, initial: true) { _, n in
+            if n > 0, n != loggedSkiing { Diag.log("friends_skiing", "impression", ["n": n]) }
+            loggedSkiing = n
+        }
     }
 }
 
@@ -516,7 +603,7 @@ struct RecordingPanel: View {
             if stop != .peek {
                 if stats.runs > 0 {
                     HStack(alignment: .top, spacing: 8) {
-                        LiveStat(value: Format.speedNumber(stats.averageSpeed), unit: "km/h", label: sp.t(en: "Avg speed", ro: "Viteză medie"))
+                        LiveStat(value: Format.speedNumber(stats.averageSpeed), unit: "km/h", label: sp.t(en: "Typical speed", ro: "Viteză tipică"))
                         LiveStat(value: Format.distanceNumber(stats.verticalDescent), unit: Format.distanceUnit(stats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"))
                         LiveStat(value: "\(stats.liftRides)", unit: "", label: sp.t(en: "Lifts", ro: "Instalații"))
                     }

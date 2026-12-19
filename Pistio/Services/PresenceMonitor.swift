@@ -61,6 +61,9 @@ final class PresenceMonitor: NSObject {
         set { UserDefaults.standard.set(PistioJson.shared.encodePresence(m: newValue), forKey: Self.memoryKey) }
     }
 
+    /// The last cheap fix (significant change or region entry) and its time, if any.
+    var lastFix: (Coordinate, Double)? { memory.last.map { ($0.coordinate, $0.time) } }
+
     /// Turns monitoring on or off to match the setting and permission.
     func refresh() {
         guard model.settings.skiDayReminders, hasAlwaysPermission else {
@@ -174,10 +177,22 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let action = response.actionIdentifier
         let category = response.notification.request.content.categoryIdentifier
-        await MainActor.run { self.respond(to: action, category: category) }
+        let kind = response.notification.request.content.userInfo["kind"] as? String ?? ""
+        await MainActor.run {
+            // A friend request (or its answer) pushed by the server: open Friends, where the prompt is.
+            if kind.hasPrefix("friend_") { self.model.openedFriendNotification(kind: kind); return }
+            self.respond(to: action, category: category)
+        }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+        // Pistio is open: a friend request shows as the in-app prompt instead of a banner.
+        let kind = notification.request.content.userInfo["kind"] as? String ?? ""
+        if kind.hasPrefix("friend_") {
+            await MainActor.run { Task { await self.model.connectServer() } }
+            // "Filip started skiing" isn't asked about in the app: a quiet banner (the server already made it silent while I ski).
+            return kind == "friend_day" ? [.banner, .list] : [.list]
+        }
+        return [.banner, .sound]
     }
 }
