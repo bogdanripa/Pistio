@@ -16,6 +16,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import app.pistio.android.ui.PistioRoot
@@ -63,6 +66,14 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (!vm.tracker.hasPermission) permissions.launch(wanted.toTypedArray())
+        // Signing in (or out) while on screen: the map's GPS follows (signed out there's no map, so no GPS).
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                vm.account.account.map { it != null }.distinctUntilChanged().collect { signedIn ->
+                    if (signedIn) startForegroundUpdates() else client.removeLocationUpdates(callback)
+                }
+            }
+        }
         handleIntent(intent)
     }
 
@@ -94,7 +105,8 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("MissingPermission")
     private fun startForegroundUpdates() {
-        if (!vm.tracker.hasPermission) return
+        // The sign-in screen has no map: no GPS until there's an account (battery).
+        if (!vm.tracker.hasPermission || vm.account.account.value == null) return
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000).build()
         client.requestLocationUpdates(request, callback, Looper.getMainLooper())
     }

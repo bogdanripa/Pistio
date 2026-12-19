@@ -2,10 +2,21 @@ package app.pistio.android.data
 
 /** Developer demo switch: `adb shell setprop debug.pistio.demoday 1` makes Start load a made-up morning. */
 object DemoSwitch {
-    fun on(): Boolean = runCatching {
-        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
-            .invoke(null, "debug.pistio.demoday") as String == "1"
-    }.getOrDefault(false)
+    fun on(): Boolean = prop("debug.pistio.demoday") == "1"
+
+    private fun prop(name: String): String = runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, name) as String
+    }.getOrDefault("")
+
+    /** Developer replay (tools/replay), debuggable builds only: `debug.pistio.replay` names a fixture in the app's external files. */
+    class Replay(val file: String, val from: Double?, val wallStart: Double?, val speed: Double, val autoStart: Boolean)
+
+    fun replay(context: android.content.Context): Replay? {
+        if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return null
+        val file = prop("debug.pistio.replay").takeIf { it.isNotBlank() } ?: return null
+        return Replay(file, prop("debug.pistio.replay.from").toDoubleOrNull(), prop("debug.pistio.replay.wall").toDoubleOrNull(),
+            prop("debug.pistio.replay.speed").toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0, prop("debug.pistio.replay.autostart") == "1")
+    }
 
     /** `adb shell setprop debug.pistio.splash 8` holds the splash for 8 s, for screenshots. */
     fun splashSeconds(): Double = runCatching {

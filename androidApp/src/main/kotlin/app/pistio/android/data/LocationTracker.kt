@@ -105,6 +105,10 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     /** Ticks while recording: standing still sends no fixes, yet auto-pause and the live state must move on. */
     private var clock: kotlinx.coroutines.Job? = null
 
+    /** Developer replay (tools/replay, debuggable builds): a recorded day stands in for the GPS; real fixes are ignored. */
+    private var replay: app.pistio.core.activity.LiveReplay? = null
+    private var replayPending = false
+
     init {
         // Resume a recording interrupted by the process being killed.
         if (checkpoint.exists()) {
@@ -112,6 +116,40 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
                 points += it
                 _state.value = RecordingState(isRecording = true, pointCount = it.size, lastPoint = it.last(), startedAt = it.first().time)
                 restored = true
+            }
+        }
+        startReplayIfAsked()
+    }
+
+    private fun startReplayIfAsked() {
+        val cfg = DemoSwitch.replay(context) ?: return
+        // A replay starts the day afresh: a recording left over from an earlier replay is dropped, not resumed.
+        if (restored) { points.clear(); restored = false; checkpoint.delete(); _state.value = RecordingState() }
+        val f = File(context.getExternalFilesDir(null), cfg.file)
+        replayPending = true // real fixes stay out from the start
+        scope.launch {
+            // Parsed off the main thread: a whole day is thousands of fixes, and launch shouldn't wait for them.
+            val pts = withContext(Dispatchers.Default) {
+                runCatching { app.pistio.core.activity.LiveReplay.parse(f.name, f.readBytes()) }.getOrNull()
+            }?.takeIf { it.isNotEmpty() } ?: run { replayPending = false; return@launch }
+            val now = System.currentTimeMillis() / 1000.0
+            val r = app.pistio.core.activity.LiveReplay(pts, cfg.from ?: pts.first().time, cfg.wallStart ?: now, cfg.speed, now)
+            replay = r
+            android.util.Log.i("Pistio", "replay: ${pts.size} fixes at ${cfg.speed}x")
+            var autoStart = cfg.autoStart
+            while (true) {
+                kotlinx.coroutines.delay(1_000)
+                // A tick after launch, once the app has wired the tracker up.
+                if (autoStart && !_state.value.isRecording && hasPermission) { autoStart = false; startRecording() }
+                val fixes = r.due(System.currentTimeMillis() / 1000.0).map { p ->
+                    Location("replay").apply {
+                        time = (p.time * 1000).toLong(); latitude = p.coordinate.latitude; longitude = p.coordinate.longitude
+                        accuracy = (p.horizontalAccuracy ?: 5.0).toFloat()
+                        p.altitude?.let { altitude = it; if (Build.VERSION.SDK_INT >= 26) verticalAccuracyMeters = 8f }
+                        p.speed?.let { speed = it.toFloat() }
+                    }
+                }
+                if (fixes.isNotEmpty()) ingest(fixes, replayed = true)
             }
         }
     }
@@ -180,6 +218,8 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint, startedAt = System.currentTimeMillis() / 1000.0)
         updateService()
         startClock()
+        // A replay's morning so far, as if the day had been recorded since its first fix.
+        replay?.let { loadDemo(it.soFar(System.currentTimeMillis() / 1000.0), isDemo = false) }
     }
 
     private fun startClock() {
@@ -284,12 +324,12 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     }
 
     /** Developer demo: pretend the morning so far was [demo] (see DemoDay). */
-    fun loadDemo(demo: List<TrackPoint>) {
+    fun loadDemo(demo: List<TrackPoint>, isDemo: Boolean = true) {
         if (!_state.value.isRecording || demo.size <= 10) return
         points.clear(); points += demo
         // With the map: the demo's lifts named and drawn by kind in the drawer's list.
         val a = app.pistio.core.PistioCore.analyseLive(demo, currentMap(), null, demo.last().time)
-        _state.update { it.copy(demo = true, pointCount = demo.size, startedAt = demo.first().time, liveStats = a.stats, activity = a.activity,
+        _state.update { it.copy(demo = isDemo, pointCount = demo.size, startedAt = demo.first().time, liveStats = a.stats, activity = a.activity,
             state = a.state, track = demo, segments = a.segments, runs = a.runs, timeline = a.timeline) }
     }
 
@@ -315,7 +355,8 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         }
     }
 
-    fun ingest(locations: List<Location>) {
+    fun ingest(locations: List<Location>, replayed: Boolean = false) {
+        if (replayPending && !replayed) return
         if (_state.value.isRecording) currentMap().let { map ->
             if (map?.id != autoPauseMap) { autoPauseMap = map?.id; autoPause.useMap(map) }
         }
