@@ -158,6 +158,7 @@ fun PistioRoot(vm: AppViewModel) {
         },
     ) { padding ->
         InviteWelcomeDialog(vm)
+        AfterDayFriendsSheet(vm)
         Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
             when (tab) {
                 Tab.SKI -> SkiScreen(vm)
@@ -227,6 +228,7 @@ fun SkiScreen(vm: AppViewModel) {
 
     // Friends' pictures on their map markers: load them, and redraw when one arrives.
     val socialGraph by vm.social.graph.collectAsStateWithLifecycle()
+    val nudgeState by vm.container.friendNudge.state.collectAsStateWithLifecycle()
     @Suppress("UNUSED_VARIABLE") val photosVersion by app.pistio.android.data.Photos.version.collectAsStateWithLifecycle()
     val pictureOf: (String) -> String? = { id -> socialGraph.friends.firstOrNull { it.id == id }?.picture }
     LaunchedEffect(socialGraph.friends.map { it.picture }) { socialGraph.friends.forEach { app.pistio.android.data.Photos.load(it.picture) } }
@@ -318,7 +320,13 @@ fun SkiScreen(vm: AppViewModel) {
                         }
                     })
                 }
-                if ((map == null || away) && !awayDismissed) WelcomeCard(vm, sp, onClose = if (map != null) ({ awayDismissed = true }) else null)
+                val awayPrompt = (map == null || away) && !awayDismissed
+                if (awayPrompt) WelcomeCard(vm, sp, onClose = if (map != null) ({ awayDismissed = true }) else null)
+                // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
+                if (!awayPrompt && shareView.offer == null && route == null && group == null &&
+                    vm.container.friendNudge.shows(app.pistio.core.social.FriendNudgePlace.HOME, nudgeState, socialGraph.friends.size, rec.isRecording)) {
+                    FriendNudgeCard(vm, sp, socialGraph.friends.size)
+                }
             }
             if (rec.isRecording) RecordingPanel(vm, sp, drawer, { drawer = it }, if (drawerFull) Modifier.weight(1f) else Modifier)
             else StartPanel(vm, sp, map?.name)

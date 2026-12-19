@@ -132,6 +132,10 @@ final class PresenceMonitor: NSObject {
     }
 
     fileprivate func respond(to action: String, category: String) {
+        if category == FriendNudgeController.category {
+            model.friendNudge.opened()
+            return
+        }
         switch action {
         case "notToday", "keep":
             if action == "notToday" { memory = policy.quietToday(memory: memory, localDay: Date().formatted(.iso8601.year().month().day())) }

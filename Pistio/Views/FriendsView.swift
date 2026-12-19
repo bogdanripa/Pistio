@@ -31,6 +31,11 @@ struct FriendsView: View {
                 Section { CrewHero(crew: crew) }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
 
+                // No friends yet: the friendly empty state comes first, with the three ways to add someone.
+                if model.friendNudge.shows(.friends) {
+                    Section { FriendsEmptyState() }
+                }
+
                 if let s = suggestion {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
@@ -71,7 +76,7 @@ struct FriendsView: View {
                 }
 
                 Section {
-                    if model.social.graph.friends.isEmpty {
+                    if model.social.graph.friends.isEmpty, !model.friendNudge.shows(.friends) {
                         let demo = model.friends.friends.map(\.name).joined(separator: ", ")
                         Text(sp.t(en: "No friends yet. Send an invite: they're your friend as soon as they open it.",
                                   ro: "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid.")
