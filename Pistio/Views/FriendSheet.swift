@@ -42,6 +42,10 @@ struct FriendSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Brand.hero))
 
+            if let live, canSee, let h = live.heading {
+                FriendHeadingRow(heading: h, updatedAt: live.updatedAt)
+            }
+
             if let live, canSee {
                 // Facts: equal columns, number big, unit small.
                 HStack(spacing: 0) {

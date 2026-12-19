@@ -118,6 +118,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                     }
                 }
             }
+            if (live != null && canSee) live.heading?.let { FriendHeadingRow(it, live.updatedAt, sp) }
             if (live != null && canSee) {
                 // Facts: equal columns.
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))

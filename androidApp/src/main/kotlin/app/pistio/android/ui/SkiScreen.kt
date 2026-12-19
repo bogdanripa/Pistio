@@ -245,6 +245,8 @@ fun SkiScreen(vm: AppViewModel) {
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
         selectedWay?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
         route?.let { r -> addAll(routeItems(r.shown, map?.ways.orEmpty(), focusedLeg)) }
+        // The friend whose sheet is open: their way to where they're heading.
+        friendSheet?.let { id -> friends.firstOrNull { it.id == id }?.let { addAll(headingItems(vm, it)) } }
         nearbyPanel?.options?.forEachIndexed { i, o -> add(MapItem.Numbered(o.poi.coordinate, i + 1, o.poi.name ?: o.poi.displayName)) }
         val g = group
         if (g != null) {
@@ -282,6 +284,7 @@ fun SkiScreen(vm: AppViewModel) {
                     focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
+            OfflineBadge(vm, sp)
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
             if (map != null) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {

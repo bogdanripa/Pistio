@@ -12,13 +12,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import app.pistio.core.social.FriendLive
+import app.pistio.core.social.HeadingTo
+import app.pistio.core.social.LiveChannel
+import app.pistio.core.social.LiveFix
 
 /**
- * Live locations through the friends server: my position goes up while I record (at most every
- * 10 s), my friends' come down every 15 s while the app is open or I'm recording, and every
- * couple of minutes otherwise. Guests get the demo friends instead. Nothing is asked without a
- * session; when the server is down or restarting, polls back off (15 s doubling to 10 min, with
- * jitter) and the failure is logged once per streak.
+ * Live locations through the friends server. Built for no signal on the slopes and for the battery:
+ *
+ * - My position goes through a shared [LiveChannel]: at most every 30 s while moving, every 5 min standing still,
+ *   with where I'm heading and my ETA while navigating. Offline, only the latest fix waits, and it goes (with the
+ *   time it was taken) as soon as the connection is back.
+ * - Friends' positions come down every 15 s while the app is on screen, every minute while recording in the
+ *   pocket, every 2 minutes otherwise, and not at all offline. When the server is down or restarting, polls back
+ *   off (15 s doubling to 10 min, with jitter) and the failure is logged once per streak.
+ * - Guests get the demo friends instead. Nothing is asked without a session.
  */
 class ServerFriendsService(
     private val server: PistioServer,
@@ -32,8 +42,10 @@ class ServerFriendsService(
     private val battery: () -> Int?,
     /** The ski area you're in: friends see you only when they're at the same one (the server compares). */
     private val currentArea: () -> String? = { null },
-    /** While the recording is paused, the last fix: re-shared every minute so friends see "paused", not "last seen". */
+    /** While the recording is paused, the last fix: re-shared every 5 min so friends see "paused", not "last seen". */
     private val pausedAt: () -> TrackPoint? = { null },
+    /** Where I'm navigating to, with my ETA, for friends who tap my icon. */
+    private val heading: () -> HeadingTo? = { null },
 ) : LiveLocationService {
     private val _friends = MutableStateFlow<List<Friend>>(emptyList())
     override val friends: StateFlow<List<Friend>> = _friends.asStateFlow()
@@ -41,37 +53,56 @@ class ServerFriendsService(
 
     /** Set by the activity: polling is quicker while someone is looking. */
     @Volatile var foreground = false
+        set(v) { field = v; app.pistio.android.Diag.foreground = v }
 
-    private var lastSent = 0.0
     private var pausedSent = false
     private var lastPoll = 0.0
     private val backoff = Backoff(baseS = 15.0, maxS = 600.0)
+    private val channel = LiveChannel(movingIntervalS = 30.0, idleIntervalS = 300.0, sameSpotM = 25.0, maxAgeS = 12 * 3600.0)
+    private val sendLock = Mutex()
 
     init {
+        Connectivity.onBackOnline { scope.launch { flush(); if (backoff.ready(Time.now())) poll() } }
         scope.launch {
             while (true) {
-                val busy = foreground || recording()
-                if (!isGuest() && server.hasSession) {
-                    if ((busy || Time.now() - lastPoll > 120) && backoff.ready(Time.now())) poll()
+                val every = if (foreground) 15.0 else if (recording()) 60.0 else 120.0
+                if (!isGuest() && server.hasSession && Connectivity.isOnline) {
+                    if (Time.now() - lastPoll >= every - 1 && backoff.ready(Time.now())) poll()
                     // Turned sharing off: friends see "location paused" instead of a stale dot.
-                    if (!sharing() && !pausedSent) runCatching { server.pauseLocation(); pausedSent = true }
+                    if (!sharing() && !pausedSent) { channel.clear(); runCatching { server.pauseLocation(); pausedSent = true } }
                     if (sharing()) pausedSent = false
-                    // Paused: low-power fixes come rarely (only after moving 30 m).
-                    pausedAt()?.let { p -> if (Time.now() - lastSent > 60) publish(p, ActivityKind.STOPPED) }
+                    // Paused: low-power fixes come rarely (only after moving 30 m); the channel re-sends every 5 min.
+                    pausedAt()?.let { p -> publish(p, ActivityKind.STOPPED) }
+                    flush()
                 }
-                delay(if (busy) 15_000 else 60_000)
+                delay(if (foreground) 15_000 else 60_000)
             }
         }
     }
 
     override fun publish(point: TrackPoint, activity: ActivityKind) {
         if (isGuest() || !server.hasSession || !sharing()) return
-        val now = Time.now()
-        if (now - lastSent < 10) return
-        lastSent = now
+        val c = point.coordinate
         scope.launch {
-            runCatching { server.putLocation(point.coordinate, point.altitude, activity, currentWay(), battery(), currentArea()) }
-                .onFailure { lastSent = 0.0 }
+            sendLock.withLock {
+                channel.offer(LiveFix(c.latitude, c.longitude, point.altitude, activity.name, currentWay(), battery(), currentArea(),
+                    point.time, heading()))
+            }
+            flush()
+        }
+    }
+
+    /** Sends the waiting fix, if the channel says it's time (online, not too soon, not backing off). */
+    private suspend fun flush() = sendLock.withLock {
+        if (isGuest() || !server.hasSession || !sharing()) return@withLock
+        val fix = channel.next(Time.now(), Connectivity.isOnline) ?: return@withLock
+        val status = server.post("/api/location", LiveChannel.body(fix), "PUT")
+        if (status in 200..299) {
+            val late = Time.now() - fix.at
+            channel.sent(fix, Time.now())
+            if (late > 120) app.pistio.android.Diag.log("friends", "location_flushed_late", mapOf("lateS" to late.toInt()))
+        } else if (channel.failed(fix, status, Time.now())) {
+            app.pistio.android.Diag.log("friends", "location_send_failed", mapOf("status" to status), if (status == 0) "debug" else "warn")
         }
     }
 
@@ -81,7 +112,7 @@ class ServerFriendsService(
             _friends.value = demo.friends.value
             return
         }
-        if (!server.hasSession || !backoff.ready(Time.now())) return
+        if (!server.hasSession || !Connectivity.isOnline || !backoff.ready(Time.now())) return
         scope.launch { poll() }
     }
 
@@ -109,12 +140,14 @@ class ServerFriendsService(
         }
         backoff.succeeded().takeIf { it > 0 }?.let { app.pistio.android.Diag.log("friends", "locations_recovered", mapOf("failures" to it)) }
         app.pistio.android.Diag.log("friends", "locations", mapOf("n" to list.size), "debug")
+        val now = Time.now()
         _friends.value = list.map { l ->
             Friend(
                 id = l.id, name = l.name, ability = Ability.INTERMEDIATE,
                 position = l.position ?: Coordinate(0.0, 0.0), updatedAt = l.updatedAt,
                 activity = l.activity ?: ActivityKind.STOPPED, currentWay = l.way, battery = l.battery,
                 sharingPaused = l.paused || l.position == null,
+                heading = l.heading?.takeIf { FriendLive.headingCurrent(it, l.updatedAt, now) },
             )
         }
         return true
