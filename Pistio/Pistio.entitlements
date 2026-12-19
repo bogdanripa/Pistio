@@ -10,6 +10,8 @@
 	</array>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:pistioapp.com</string>
+		<string>applinks:www.pistioapp.com</string>
 		<string>applinks:pistio-coolify.bogdanripa.com</string>
 	</array>
 </dict>

@@ -354,7 +354,7 @@ final class AppModel {
     @ObservationIgnored private var queueCheck: Task<Void, Never>?
     @ObservationIgnored private var lastQueueCheck = Date.distantPast
 
-    static let privacyURL = URL(string: "https://pistio-coolify.bogdanripa.com/privacy.html")!
+    static let privacyURL = URL(string: "https://pistioapp.com/privacy.html")!
 
     /// "Delete account" (App Store 5.1.1(v)): the friends server forgets the account (friendships,
     /// groups, shared location), Google access is revoked, everything running stops, and all data on
@@ -417,7 +417,7 @@ final class AppModel {
                                  groupIds: social.activeGroups.map(\.id))
     }
 
-    /// pistio-coolify.bogdanripa.com/i/… or pistio://invite/…: friends straight away. Returns false if it isn't an invite.
+    /// pistioapp.com/i/… (or the old pistio-coolify.bogdanripa.com/i/…) or pistio://invite/…: friends straight away. Returns false if it isn't an invite.
     func openInvite(_ url: URL) -> Bool {
         guard Invites.shared.parse(text: url.absoluteString) != nil else { return false }
         pendingInvite = url.absoluteString

@@ -68,6 +68,8 @@ targets:
       path: Pistio/Pistio.entitlements
       properties:
         com.apple.developer.associated-domains:
+          - applinks:pistioapp.com
+          - applinks:www.pistioapp.com
           - applinks:pistio-coolify.bogdanripa.com
         com.apple.developer.applesignin:
           - Default
