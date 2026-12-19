@@ -621,7 +621,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
         if (stop >= 1) {
             Spacer(Modifier.height(10.dp))
             if (st.runs > 0) Row {
-                LiveStat(Format.speedNumber(st.averageSpeed), "km/h", sp.t("Avg speed", "Viteză medie"), Modifier.weight(1f))
+                LiveStat(Format.speedNumber(st.averageSpeed), "km/h", sp.t("Typical speed", "Viteză tipică"), Modifier.weight(1f))
                 LiveStat(Format.distanceNumber(st.verticalDescent), Format.distanceUnit(st.verticalDescent), sp.t("Vertical", "Diferență"), Modifier.weight(1f))
                 LiveStat("${st.liftRides}", "", sp.t("Lifts", "Instalații"), Modifier.weight(1f))
             }

@@ -434,7 +434,7 @@ private fun EntryDetail(ins: DayInsights, e: DayEntry, sp: Speech) {
                 Spacer(Modifier.height(8.dp))
                 Row {
                     MiniStat(Format.speed(e.topSpeed), sp.t("Top", "Maximă"), Modifier.weight(1f), Brand.Blue)
-                    MiniStat(Format.speed(e.averageSpeed), sp.t("Average", "Medie"), Modifier.weight(1f))
+                    MiniStat(Format.speed(e.averageSpeed), sp.t("Typical", "Tipică"), Modifier.weight(1f))
                     MiniStat(if (e.pause >= 30) Format.duration(e.pause) else "–", sp.t("Stopped", "Oprit"), Modifier.weight(1f))
                 }
                 val profile = remember(e) { ins.profile(e) }

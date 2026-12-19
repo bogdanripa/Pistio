@@ -227,9 +227,8 @@ object QueueTimes {
         if (recent.isEmpty()) return null
         val waits = recent.map { c ->
             c.measuredSeconds ?: ((c.value.filter { it.isDigit() }.toDoubleOrNull() ?: 10.0) * 60)
-        }.sorted()
-        val mid = waits.size / 2
-        val median = if (waits.size % 2 == 1) waits[mid] else (waits[mid - 1] + waits[mid]) / 2
+        }
+        val median = app.pistio.core.Median.of(waits) ?: return null
         return QueueEstimate(liftId, median, waits.size, recent.maxOf { it.createdAt })
     }
 }
