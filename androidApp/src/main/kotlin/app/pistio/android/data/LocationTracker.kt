@@ -90,6 +90,11 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     val listeners = mutableListOf<(TrackPoint) -> Unit>()
 
     private val points = mutableListOf<TrackPoint>()
+    /**
+     * Hysteresis for the live state: a new state holds ~50 s before it's shown, except boarding a lift and getting off
+     * at its top (see LiveStateHold). Its [app.pistio.core.activity.LiveStateHold.raw] is the detector's own last state, passed back as `previous`.
+     */
+    private val stateHold = app.pistio.core.PistioCore.liveStateHold()
     private var lastStats = 0L
     private var lastCheckpoint = 0L
     private val checkpoint = File(context.filesDir, "recording/in-progress.json")
@@ -215,6 +220,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         barometer(true)
         restored = false
         autoPause.reset()
+        stateHold.reset()
         _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint, startedAt = System.currentTimeMillis() / 1000.0)
         updateService()
         startClock()
@@ -243,7 +249,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         autoPause.tick(now, st.state)?.let { apply(it); return }
         val last = points.lastOrNull() ?: return
         if (analysing || now - last.time < 20) return
-        setState(app.pistio.core.PistioCore.liveState(points.toList(), currentMap(), st.state, now))
+        setState(stateHold.offer(app.pistio.core.PistioCore.liveVerdict(points.toList(), currentMap(), stateHold.raw, now), now))
     }
 
     /**
@@ -279,7 +285,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         lastStats = System.currentTimeMillis()
         val snapshot = points.toList()
         val map = currentMap()
-        val previous = _state.value.state
+        val previous = stateHold.raw
         val now = System.currentTimeMillis() / 1000.0
         scope.launch {
             val a = runCatching { withContext(Dispatchers.Default) { app.pistio.core.PistioCore.analyseLive(snapshot, map, previous, now) } }
@@ -288,7 +294,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             if (!_state.value.isRecording) return@launch
             _state.update { it.copy(liveStats = r.stats, track = snapshot, segments = r.segments, runs = r.runs, timeline = r.timeline) }
             // Judged at the clock: a restored checkpoint with no fresh fixes stays "Starting…", a long silence is a stop.
-            setState(if (_state.value.isPaused) ActivityKind.STOPPED else r.state)
+            setState(if (_state.value.isPaused) ActivityKind.STOPPED else stateHold.offer(r.verdict, now))
         }
     }
 
@@ -329,8 +335,10 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         points.clear(); points += demo
         // With the map: the demo's lifts named and drawn by kind in the drawer's list.
         val a = app.pistio.core.PistioCore.analyseLive(demo, currentMap(), null, demo.last().time)
-        _state.update { it.copy(demo = isDemo, pointCount = demo.size, startedAt = demo.first().time, liveStats = a.stats, activity = a.activity,
-            state = a.state, track = demo, segments = a.segments, runs = a.runs, timeline = a.timeline) }
+        stateHold.reset()
+        val shown = stateHold.offer(a.verdict, demo.last().time)
+        _state.update { it.copy(demo = isDemo, pointCount = demo.size, startedAt = demo.first().time, liveStats = a.stats, activity = shown ?: ActivityKind.STOPPED,
+            state = shown, track = demo, segments = a.segments, runs = a.runs, timeline = a.timeline) }
     }
 
     fun stopRecording() {
