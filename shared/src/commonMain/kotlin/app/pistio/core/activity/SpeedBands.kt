@@ -212,6 +212,10 @@ object SpeedBands {
         return out
     }
 
+    /** One descent's [lines] (neighbours sharing their end point) as one line: its dark edge. */
+    fun casing(lines: List<SpeedLine>): List<Coordinate> =
+        lines.flatMapIndexed { k, l -> if (k == 0) l.coordinates else l.coordinates.drop(1) }
+
     /** Bands of every fix of [points] on [scale]. */
     fun bands(points: List<TrackPoint>, scale: Scale): IntArray {
         val cum = distances(points)
@@ -227,6 +231,37 @@ object SpeedBands {
     }
 }
 
+/**
+ * One run or lift ride of today's track. Draw [LiveTrackLines.units] one after another, each whole (a run's thin
+ * dark edge, then its colours; a lift's cable, then its dashes): a later run then covers the edges of the runs it
+ * crosses or laps, so ten laps of one piste read as the latest lap, not as a band of stacked dark outlines.
+ */
+class TrackUnit(
+    val lift: Boolean,
+    /** Its first fix: the same while the track grows, so a run already drawn can be kept as it is. */
+    val start: Int,
+    /** A run's edge (the whole run as one line, see [SpeedBands.casing]) or a lift's cable. */
+    val line: List<Coordinate>,
+    /** A run's speed-coloured stretches, in order; empty for a lift. */
+    val bands: List<SpeedLine> = emptyList(),
+    /** The day entry it belongs to (Logbook), -1 live. */
+    val entry: Int = -1,
+)
+
+/** How both apps draw the track (pt on iOS, dp on Android). */
+object TrackStyle {
+    /** The live track's coloured line. */
+    const val WIDTH = 9.0
+    /** The dark edge each side of it: thin, so the colour (not the edge) is what you see. */
+    const val CASING_EDGE = 1.5
+    /** A lift's dark cable and its light dashes, as shares of [WIDTH]. */
+    const val LIFT_CABLE = 0.6
+    const val LIFT_DASH = 0.4
+
+    /** The edge's whole width under a line [width] wide. */
+    fun casingWidth(width: Double): Double = width + 2 * CASING_EDGE
+}
+
 /** Today's track as the live map draws it: descents by speed band over a dark edge, lifts dashed. */
 class LiveTrackLines(
     /** Descents, one line each: the dark edge ([SpeedBands.CASING]) drawn under the coloured lines. */
@@ -235,6 +270,8 @@ class LiveTrackLines(
     val bands: List<List<List<Coordinate>>>,
     val lifts: List<List<Coordinate>>,
     val scale: SpeedBands.Scale,
+    /** The same track run by run and lift by lift, in time order: what the apps draw (see [TrackUnit]). */
+    val units: List<TrackUnit> = emptyList(),
 )
 
 /**
@@ -296,14 +333,23 @@ class LiveSpeedTrack {
         val step = max(1, points.size / maxPoints)
         val byBand = List(SpeedBands.COUNT) { mutableListOf<List<Coordinate>>() }
         val casings = mutableListOf<List<Coordinate>>()
-        for (r in descents) {
+        val lifts = mutableListOf<List<Coordinate>>()
+        val units = ArrayList<TrackUnit>(ranges.size)
+        for ((lift, r) in ranges) {
+            if (lift) {
+                val cable = LiveTrack.simplify(points.subList(r.first, r.last + 1).map { p -> p.coordinate }, 8.0)
+                lifts += cable
+                units += TrackUnit(true, r.first, cable)
+                continue
+            }
             val lines = SpeedBands.lines(points, bands, r.first, r.last, step, skip = still)
             if (lines.isEmpty()) continue
-            casings += lines.flatMapIndexed { k, l -> if (k == 0) l.coordinates else l.coordinates.drop(1) }
+            val casing = SpeedBands.casing(lines)
+            casings += casing
             for (l in lines) byBand[l.band] += l.coordinates
+            units += TrackUnit(false, r.first, casing, lines)
         }
-        val lifts = ranges.filter { it.first }.map { LiveTrack.simplify(points.subList(it.second.first, it.second.last + 1).map { p -> p.coordinate }, 8.0) }
-        return LiveTrackLines(casings, byBand, lifts, sc)
+        return LiveTrackLines(casings, byBand, lifts, sc, units)
     }
 
     private fun reset(points: List<TrackPoint>) {

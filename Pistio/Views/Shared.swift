@@ -258,14 +258,21 @@ struct ResortOverlay: MapContent {
     }
 }
 
-/// Today's track, as Swift lines ready to draw: descents by speed band over a dark edge, lifts dashed.
+/// One run or lift ride of today's track, ready to draw ([TrackUnit]): a run's edge and its speed colours, or a lift's cable.
+struct TrackUnitLines: Identifiable {
+    struct Band: Identifiable { let id: Int; let band: Int; let coords: [CLLocationCoordinate2D] }
+    /// Changes whenever the map must add it again (see LiveTrackLayer): the map then puts it back in drawing order.
+    let id: String
+    let lift: Bool
+    let line: [CLLocationCoordinate2D]
+    let bands: [Band]
+}
+
+/// Today's track, as Swift lines ready to draw: run by run and lift by lift in time order, each whole.
 /// Rebuilt from [LiveSpeedTrack] (incremental) at most every couple of seconds, not on every redraw.
 struct TrackLines: Equatable {
     var version = 0
-    var casings: [[CLLocationCoordinate2D]] = []
-    /// Per speed band, slowest first.
-    var bands: [[[CLLocationCoordinate2D]]] = []
-    var lifts: [[CLLocationCoordinate2D]] = []
+    var units: [TrackUnitLines] = []
     static func == (a: TrackLines, b: TrackLines) -> Bool { a.version == b.version }
 }
 
@@ -277,11 +284,17 @@ final class LiveTrackLayer {
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var segmentCount = -1
     @ObservationIgnored private var state: ActivityKind?
+    /// What each finished unit looked like when last drawn (by its first fix), and the newest unit's first fix.
+    @ObservationIgnored private var drawn: [Int32: Int] = [:]
+    @ObservationIgnored private var drawnNewest: Int32 = -1
+    /// Bumped when a unit already on the map changed: every unit then gets a new identity, so the map adds them all
+    /// again, in drawing order. Otherwise finished runs keep theirs and are left alone.
+    @ObservationIgnored private var epoch = 0
 
     /// New fixes or a new analysis: redraw now if it's been a while (or the analysis or live state changed), else
     /// shortly. [state] is the live state: on a lift, the newest stretch is drawn as the lift (see LiveTrack).
     func update(points: [TrackPoint], segments: [ActivitySegment], state: ActivityKind?) {
-        if points.count < 2 { if lines.version != 0 || !lines.casings.isEmpty { lines = TrackLines(version: lines.version + 1) }; return }
+        if points.count < 2 { if lines.version != 0 || !lines.units.isEmpty { lines = TrackLines(version: lines.version + 1) }; return }
         let wait = 2.0 - Date().timeIntervalSince(last)
         let stateChanged = state != self.state
         latestState = state
@@ -303,45 +316,72 @@ final class LiveTrackLayer {
     @ObservationIgnored private var latestState: ActivityKind?
     private func latest() -> (points: [TrackPoint], segments: [ActivitySegment]) { (latestPoints, latestSegments) }
 
+    /// A cheap fingerprint of a unit's drawing: its kind, ends and how many points and colours it has.
+    private static func signature(_ u: TrackUnit) -> Int {
+        var h = Hasher()
+        h.combine(u.lift); h.combine(u.line.count); h.combine(u.bands.count)
+        if let a = u.line.first, let b = u.line.last { h.combine(a.latitude); h.combine(a.longitude); h.combine(b.latitude); h.combine(b.longitude) }
+        for b in u.bands { h.combine(b.band); h.combine(b.coordinates.count) }
+        return h.finalize()
+    }
+
     private func rebuild(_ points: [TrackPoint], _ segments: [ActivitySegment]) {
         pending?.cancel(); pending = nil
         last = Date(); segmentCount = segments.count; state = latestState
         let t = Perf.time("track.rebuild") { () -> TrackLines in
             // Thin out very long days so the map stays smooth (~3000 points drawn at most).
             let l = speed.update(points: points, segments: segments, state: state, maxPoints: 3000)
-            return TrackLines(version: lines.version + 1,
-                              casings: l.casings.map { $0.map(\.cl) },
-                              bands: l.bands.map { $0.map { $0.map(\.cl) } },
-                              lifts: l.lifts.map { $0.map(\.cl) })
+            let units = l.units
+            // The map adds a new or changed line on top of the others, whatever the order here. So: finished runs keep
+            // their identity (and their place) while they don't change, the newest one is added again on top each
+            // time, and if a finished one changed (a new speed scale, the analysis split the day differently) all
+            // are added again, in order.
+            var now: [Int32: Int] = [:]
+            for u in units.dropLast() { now[u.start] = Self.signature(u) }
+            let changed = drawn.contains { start, sig in start != drawnNewest && now[start] != sig }
+            if changed { epoch += 1 }
+            drawn = now
+            drawnNewest = units.last?.start ?? -1
+            let newest = units.count - 1
+            let version = lines.version + 1
+            return TrackLines(version: version, units: units.enumerated().map { k, u in
+                TrackUnitLines(id: k == newest ? "\(epoch).\(u.start).v\(version)" : "\(epoch).\(u.start)", lift: u.lift,
+                               line: u.line.map(\.cl),
+                               bands: u.bands.enumerated().map { i, b in .init(id: i, band: Int(b.band), coords: b.coordinates.map(\.cl)) })
+            })
         }
         lines = t
     }
 }
 
 /// Where you skied: one connected line, descents coloured by speed (yellow slow → orange → red fast, [SpeedBands])
-/// over a dark edge, thicker than the slopes (which have a white edge) so even its red end never reads as a red piste, on top
-/// of everything; lifts you rode as a thinner dark line with light dashes, so a ride up never looks like a
-/// descent. [LiveTrack] also draws a climb the live analysis hasn't confirmed yet (still on the gondola) as a lift.
+/// over a thin dark edge, thicker than the slopes (which have a white edge) so even its red end never reads as a red piste;
+/// lifts you rode as a thinner dark line with light dashes, so a ride up never looks like a descent. [LiveTrack] also
+/// draws a climb the live analysis hasn't confirmed yet (still on the gondola) as a lift.
+/// Run by run and lift by lift in time order, each whole and opaque ([TrackUnit]): a later lap covers the edges of the
+/// earlier ones, so laps never stack into a dark band. Above the slopes whatever order the map adds lines in (the
+/// slopes are redrawn as the camera moves); run numbers and lift names are annotations, on top of both.
 struct TrackOverlay: MapContent {
     let lines: TrackLines
-    var width: Double = 9
+    var width: Double = TrackStyle.shared.WIDTH
 
     var body: some MapContent {
         let _ = Perf.count("trackOverlay.body")
+        let style = TrackStyle.shared
         let round = StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
-        ForEach(lines.casings.indices, id: \.self) { i in
-            MapPolyline(coordinates: lines.casings[i]).stroke(Color.trackCasing, style: StrokeStyle(lineWidth: width + 4, lineCap: .round, lineJoin: .round))
-        }
-        ForEach(lines.bands.indices, id: \.self) { b in
-            ForEach(lines.bands[b].indices, id: \.self) { i in
-                MapPolyline(coordinates: lines.bands[b][i]).stroke(Color.speedBand(b), style: round)
+        let edge = StrokeStyle(lineWidth: style.casingWidth(width: width), lineCap: .round, lineJoin: .round)
+        let cable = StrokeStyle(lineWidth: width * style.LIFT_CABLE + 2, lineCap: .round, lineJoin: .round)
+        let dash = StrokeStyle(lineWidth: width * style.LIFT_DASH, lineCap: .butt, lineJoin: .round, dash: [7, 5])
+        ForEach(lines.units) { u in
+            if u.lift {
+                MapPolyline(coordinates: u.line).stroke(Color.trackLiftCasing, style: cable).mapOverlayLevel(level: .aboveLabels)
+                MapPolyline(coordinates: u.line).stroke(Color.trackLiftDash, style: dash).mapOverlayLevel(level: .aboveLabels)
+            } else {
+                MapPolyline(coordinates: u.line).stroke(Color.trackCasing, style: edge).mapOverlayLevel(level: .aboveLabels)
+                ForEach(u.bands) { b in
+                    MapPolyline(coordinates: b.coords).stroke(Color.speedBand(b.band), style: round).mapOverlayLevel(level: .aboveLabels)
+                }
             }
-        }
-        ForEach(lines.lifts.indices, id: \.self) { i in
-            MapPolyline(coordinates: lines.lifts[i]).stroke(Color.trackLiftCasing, style: StrokeStyle(lineWidth: width * 0.6 + 2, lineCap: .round, lineJoin: .round))
-        }
-        ForEach(lines.lifts.indices, id: \.self) { i in
-            MapPolyline(coordinates: lines.lifts[i]).stroke(Color.trackLiftDash, style: StrokeStyle(lineWidth: width * 0.4, lineCap: .butt, lineJoin: .round, dash: [7, 5]))
         }
     }
 }

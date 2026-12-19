@@ -279,7 +279,7 @@ private fun dayItems(ins: DayInsights, picked: Int?, density: Float): List<MapIt
     val dash = floatArrayOf(6f * density, 6f * density)
     // A break has no track of its own: picking one marks the spot and leaves the whole day drawn.
     val selected = picked?.takeIf { ins.entries.getOrNull(it)?.isBreak == false }
-    val (on, off) = ins.pieces.partition { selected == null || it.entry == selected }
+    val off = ins.pieces.filter { selected != null && it.entry != selected }
     val styles = mutableListOf<PathStyle>()
     // Everything else steps back when one run or lift is picked.
     off.groupBy { it.color to it.dashed }.forEach { (key, ps) ->
@@ -287,22 +287,14 @@ private fun dayItems(ins: DayInsights, picked: Int?, density: Float): List<MapIt
         styles += PathStyle(ps.map { it.path }, Color(color).copy(alpha = 0.22f).toArgb(), if (dashed) w * 0.4f else w * 0.6f, if (dashed) dash else null)
     }
     val wide = if (selected != null) 1.35f else 1f
-    val (lifts, runs) = on.partition { it.dashed }
-    styles += PathStyle(runs.map { it.path }, SpeedBands.CASING.toInt(), (w + 4f * density) * wide)
-    styles += PathStyle(lifts.map { it.path }, android.graphics.Color.WHITE, (w * 0.55f + 4f * density) * wide)
-    // Runs coloured by speed (yellow → orange → red) over a dark edge; a run without speed lines keeps its slope's colour.
-    val speed = if (selected != null) ins.speedLinesOf(selected) else ins.speedLines
-    val coloured = speed.mapTo(HashSet()) { it.entry }
-    runs.filter { it.entry !in coloured }.groupBy { it.color }.forEach { (color, ps) ->
-        styles += PathStyle(ps.map { it.path }, Color(color).toArgb(), w * wide)
-    }
-    val bands = speed.groupBy { it.band }
-    for (band in SpeedBands.COLORS.indices) bands[band]?.let { ls ->
-        styles += PathStyle(ls.map { it.coordinates }, SpeedBands.COLORS[band].toInt(), w * wide)
-    }
-    lifts.groupBy { it.color }.forEach { (color, ps) ->
-        styles += PathStyle(ps.map { it.path }, Color(color).toArgb(), w * 0.55f * wide, dash, round = false)
-    }
+    // Piece by piece in time order, each whole (its thin dark edge, then its speed colours; a lift's white edge, then
+    // its dashes): later runs cover the edges of earlier laps. A run without speed lines keeps its slope's colour.
+    val shown = ins.units.indices.filter { selected == null || ins.units[it].entry == selected }
+    val pieceOf = shown.associate { ins.units[it] to ins.pieces.getOrNull(it) }
+    styles += unitStyles(shown.map { ins.units[it] }, density, width = 7f * wide,
+        liftCable = android.graphics.Color.WHITE,
+        liftDash = { u -> Color(pieceOf[u]?.color ?: 0xFF000000).toArgb() },
+        runColor = { u -> pieceOf[u]?.let { Color(it.color).toArgb() } })
     val out = mutableListOf<MapItem>(MapItem.Paths(styles))
     picked?.let { ins.entries.getOrNull(it) }?.let { e ->
         out += MapItem.Dot(ins.points[e.startIndex].coordinate, Brand.Teal, "Start", 5.0)

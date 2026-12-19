@@ -263,19 +263,35 @@ private struct DayTrackOverlay: MapContent {
         let band: Int
     }
 
+    /// One piece of the day, drawn whole: a run's edge and colours (or its slope's colour), a lift's edge and dashes.
+    private struct Unit: Identifiable {
+        let id: String
+        let lift: Bool
+        let line: [CLLocationCoordinate2D]
+        let color: Color
+        let bands: [Speed]
+    }
+
     var body: some MapContent {
         // A break has no track of its own: picking one marks the spot and leaves the whole day drawn.
         let focus = selected.flatMap { i in i < insights.entries.count && !insights.entries[i].isBreak ? i : nil }
-        let all = insights.pieces.enumerated().map { i, p in
-            (Piece(id: i, coords: p.path.map(\.cl), color: Color(argb: p.color), dashed: p.dashed), focus == nil || Int(p.entry) == focus)
+        let off = insights.pieces.enumerated().filter { focus != nil && Int($0.element.entry) != focus }.map { i, p in
+            Piece(id: i, coords: p.path.map(\.cl), color: Color(argb: p.color), dashed: p.dashed)
         }
-        // Descents are coloured by speed (yellow slow → orange → red fast) over a dark edge; lifts keep a white one.
-        let speeds = insights.speedLines.enumerated().map { i, l in
-            (Speed(id: i, coords: l.coordinates.map(\.cl), band: Int(l.band)), focus == nil || Int(l.entry) == focus)
+        let dim = insights.speedLines.enumerated().filter { focus != nil && Int($0.element.entry) != focus }.map { i, l in
+            Speed(id: i, coords: l.coordinates.map(\.cl), band: Int(l.band))
         }
-        let on = all.filter(\.1).map(\.0), off = all.filter { !$0.1 }.map(\.0)
-        let fast = speeds.filter(\.1).map(\.0), dim = speeds.filter { !$0.1 }.map(\.0)
+        // The shown pieces in time order, each drawn whole: later runs cover the edges of earlier laps.
+        let key = focus.map { "\($0)" } ?? "all"
+        let units = insights.units.enumerated().compactMap { k, u -> Unit? in
+            guard focus == nil || Int(u.entry) == focus else { return nil }
+            let color = k < insights.pieces.count ? Color(argb: insights.pieces[k].color) : Color.track
+            return Unit(id: "\(key).\(k)", lift: u.lift, line: u.line.map(\.cl), color: color,
+                        bands: u.bands.enumerated().map { i, b in Speed(id: i, coords: b.coordinates.map(\.cl), band: Int(b.band)) })
+        }
         let w: Double = focus == nil ? 6 : 7.5
+        let style = TrackStyle.shared
+        let round = StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round)
         // Everything else steps back when one run or lift is picked.
         ForEach(off.filter(\.dashed)) { p in
             MapPolyline(coordinates: p.coords).stroke(p.color.opacity(0.22),
@@ -284,14 +300,23 @@ private struct DayTrackOverlay: MapContent {
         ForEach(dim) { l in
             MapPolyline(coordinates: l.coords).stroke(Color.speedBand(l.band).opacity(0.25), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         }
-        ForEach(on) { p in
-            MapPolyline(coordinates: p.coords).stroke(p.dashed ? .white : Color.trackCasing, style: StrokeStyle(lineWidth: p.dashed ? w * 0.55 + 3 : w + 4, lineCap: .round, lineJoin: .round))
-        }
-        ForEach(fast) { l in
-            MapPolyline(coordinates: l.coords).stroke(Color.speedBand(l.band), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
-        }
-        ForEach(on.filter(\.dashed)) { p in
-            MapPolyline(coordinates: p.coords).stroke(p.color, style: StrokeStyle(lineWidth: w * 0.55, lineCap: .butt, dash: [6, 5]))
+        // Descents coloured by speed (yellow slow → orange → red fast) over a thin dark edge; lifts keep a white one.
+        ForEach(units) { u in
+            if u.lift {
+                MapPolyline(coordinates: u.line).stroke(.white, style: StrokeStyle(lineWidth: w * 0.55 + 3, lineCap: .round, lineJoin: .round))
+                    .mapOverlayLevel(level: .aboveLabels)
+                MapPolyline(coordinates: u.line).stroke(u.color, style: StrokeStyle(lineWidth: w * 0.55, lineCap: .butt, dash: [6, 5]))
+                    .mapOverlayLevel(level: .aboveLabels)
+            } else {
+                MapPolyline(coordinates: u.line).stroke(Color.trackCasing, style: StrokeStyle(lineWidth: style.casingWidth(width: w), lineCap: .round, lineJoin: .round))
+                    .mapOverlayLevel(level: .aboveLabels)
+                if u.bands.isEmpty {
+                    MapPolyline(coordinates: u.line).stroke(u.color, style: round).mapOverlayLevel(level: .aboveLabels)
+                }
+                ForEach(u.bands) { l in
+                    MapPolyline(coordinates: l.coords).stroke(Color.speedBand(l.band), style: round).mapOverlayLevel(level: .aboveLabels)
+                }
+            }
         }
         if let selected, selected < insights.entries.count {
             let e = insights.entries[selected]
