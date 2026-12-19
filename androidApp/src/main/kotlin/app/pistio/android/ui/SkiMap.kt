@@ -35,9 +35,11 @@ val TrackLiftCasing = Color(0xFF2B2F36)
 val TrackLiftDash = Color(0xFFE5E7EB)
 
 /**
- * Today's track as one map item (one [PathsOverlay], a handful of paths, never one overlay per segment):
- * one connected line, descents coloured by speed, yellow (slow) → orange → red (fast), over a dark edge and thicker than the slopes; lifts a thinner dark line with
+ * Today's track as one map item (one [PathsOverlay], a few paths per run, never one overlay per segment):
+ * one connected line, descents coloured by speed, yellow (slow) → orange → red (fast), over a thin light edge, thin like Ski Tracks; lifts a thinner dark line with
  * light dashes (see [app.pistio.core.activity.LiveTrack], which also treats a not-yet-confirmed climb as a lift).
+ * Drawn run by run and lift by lift in time order, each whole ([app.pistio.core.activity.TrackUnit]): a later lap
+ * covers the edges of the earlier ones it crosses, so laps never stack into a dark band. All opaque.
  * [speed] is the recording's one [app.pistio.core.activity.LiveSpeedTrack]: it only works out the new fixes.
  */
 fun trackItems(speed: app.pistio.core.activity.LiveSpeedTrack, points: List<app.pistio.core.TrackPoint>,
@@ -46,14 +48,39 @@ fun trackItems(speed: app.pistio.core.activity.LiveSpeedTrack, points: List<app.
     if (points.size < 2) return emptyList()
     val t0 = System.nanoTime()
     val t = speed.update(points, segments, state)
-    val w = 9f * density
-    val styles = listOf(PathStyle(t.casings, app.pistio.core.activity.SpeedBands.CASING.toInt(), w + 4f * density)) +
-        t.bands.mapIndexed { band, lines -> PathStyle(lines, app.pistio.core.activity.SpeedBands.COLORS[band].toInt(), w) } +
-        PathStyle(t.lifts, TrackLiftCasing.toArgb(), w * 0.6f + 2f * density) +
-        PathStyle(t.lifts, TrackLiftDash.toArgb(), w * 0.4f, floatArrayOf(7f * density, 5f * density), round = false)
+    val styles = unitStyles(t.units, density)
     android.util.Log.i("PistioPerf", "live track: ${points.size} fixes -> ${t.casings.size} descents, ${t.bands.sumOf { it.size }} band lines, " +
-        "${t.lifts.size} lifts in ${(System.nanoTime() - t0) / 1e6} ms")
+        "${t.lifts.size} lifts, ${styles.size} paths in ${(System.nanoTime() - t0) / 1e6} ms")
     return listOf(MapItem.Paths(styles))
+}
+
+/**
+ * [units] as path styles in drawing order: each run's thin light edge then its colours (one path per band), each lift's
+ * cable then its dashes. [width] is the coloured line's (dp); [liftCable], [liftDash] and [runColor] (a run without
+ * speed colours) are for the Logbook's own colours.
+ */
+fun unitStyles(units: List<app.pistio.core.activity.TrackUnit>, density: Float,
+               width: Float = app.pistio.core.activity.TrackStyle.WIDTH.toFloat(),
+               liftCable: Int = TrackLiftCasing.toArgb(), liftDash: (app.pistio.core.activity.TrackUnit) -> Int = { TrackLiftDash.toArgb() },
+               runColor: (app.pistio.core.activity.TrackUnit) -> Int? = { null }): List<PathStyle> {
+    val style = app.pistio.core.activity.TrackStyle
+    val w = width * density
+    val edge = style.casingWidth(width.toDouble()).toFloat() * density
+    val dash = floatArrayOf(7f * density, 5f * density)
+    val out = ArrayList<PathStyle>(units.size * 4)
+    for (u in units) {
+        if (u.lift) {
+            out += PathStyle(listOf(u.line), liftCable, w * style.LIFT_CABLE.toFloat() + 2f * density)
+            out += PathStyle(listOf(u.line), liftDash(u), w * style.LIFT_DASH.toFloat(), dash, round = false)
+            continue
+        }
+        out += PathStyle(listOf(u.line), app.pistio.core.activity.SpeedBands.CASING.toInt(), edge)
+        if (u.bands.isEmpty()) { runColor(u)?.let { out += PathStyle(listOf(u.line), it, w) }; continue }
+        for ((band, lines) in u.bands.groupBy { it.band }) {
+            out += PathStyle(lines.map { it.coordinates }, app.pistio.core.activity.SpeedBands.COLORS[band].toInt(), w)
+        }
+    }
+    return out
 }
 
 /** Something to draw on top of the resort: a route, a track, a person, a report. */
@@ -173,7 +200,12 @@ fun SkiMap(
         }
         view.overlays.clear()
         piste?.let { view.overlays += it }
-        view.overlays.addAll(overlays)
+        // Your track (the leading Paths items) over the slopes, then the run numbers and lift names over the track,
+        // then friends, pins and the rest.
+        val under = items.indexOfFirst { it !is MapItem.Paths }.let { if (it < 0) items.size else it }
+        view.overlays.addAll(overlays.subList(0, under))
+        piste?.let { view.overlays += it.labelsOverlay }
+        view.overlays.addAll(overlays.subList(under, overlays.size))
         PerfLog.rebuilds++
         android.util.Log.i("PistioPerf", "update#${PerfLog.rebuilds}: ${items.size} items, $created new overlays, piste kept " +
             "(${PerfLog.pisteOverlays} built) in ${(System.nanoTime() - t0) / 1e6} ms")

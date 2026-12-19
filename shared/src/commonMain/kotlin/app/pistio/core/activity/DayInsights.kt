@@ -99,6 +99,8 @@ class DayInsights private constructor(
     val speedLines: List<SpeedLine> = emptyList(),
     /** The day's speed scale behind [speedLines], for the "slow → fast" legend. */
     val speedScale: SpeedBands.Scale = SpeedBands.Scale(3.0, 12.0),
+    /** The track piece by piece in time order ([pieces] with their [speedLines]): draw each whole, one after another. */
+    val units: List<TrackUnit> = emptyList(),
 ) {
     /** Speed lines of one entry, for highlighting it on the map. */
     fun speedLinesOf(entry: Int): List<SpeedLine> = speedLines.filter { it.entry == entry }
@@ -269,10 +271,16 @@ class DayInsights private constructor(
             val descents = pieces.filter { !it.dashed }
             val scale = SpeedBands.scaleFor(points, descents.map { it.startIndex..it.endIndex })
             val bands = SpeedBands.bands(points, scale)
-            val speedLines = descents.flatMap { SpeedBands.lines(points, bands, it.startIndex, it.endIndex, step, it.entry) }
+            val linesOf = descents.associateWith { SpeedBands.lines(points, bands, it.startIndex, it.endIndex, step, it.entry) }
+            val speedLines = descents.flatMap { linesOf.getValue(it) }
+            // Drawn piece by piece in time order, each whole (see TrackUnit); a run without speed lines keeps its path.
+            val units = pieces.map { p ->
+                val lines = linesOf[p].orEmpty()
+                TrackUnit(p.dashed, p.startIndex, if (lines.isEmpty()) p.path else SpeedBands.casing(lines), lines, p.entry)
+            }
             // The header counts what the list shows: a cabin ride in pieces is one ride there too.
             val shown = if (onMap) stats.copy(liftRides = entries.count { it.isLift }) else stats
-            return DayInsights(points, segments, shown, entries, pieces, alt, hasAlt, speedLines, scale)
+            return DayInsights(points, segments, shown, entries, pieces, alt, hasAlt, speedLines, scale, units)
         }
 
         /**

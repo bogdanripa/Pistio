@@ -15,8 +15,17 @@ import app.pistio.core.map.ResortMap
  *   still mid-way along the lift's line (a chair held in the wind);
  * - no fixes for [Config.silentAfter] means the skier hasn't moved (the phones only report a fix every few metres):
  *   standing still, judged at [now] rather than at the last fix, so a state never sticks while nothing comes in;
+ * - shuffling forward slowly on the level (a lift queue) is a stop, not skiing;
+ * - sparse fixes (a cabin, the phone in a pocket: one fix a minute) that still move are judged fix to fix, so a
+ *   ride doesn't stay "Starting…" or turn into a stop between fixes;
  * - too little recent data (a fresh start, or the first seconds after the app was relaunched) keeps the
- *   [previous] state, or says nothing (null: "Starting…") rather than guessing "Skiing".
+ *   [previous] state; without one, a recent fix that hasn't moved is a stop, else it says nothing
+ *   (null: "Starting…") rather than guessing "Skiing";
+ * - a day restored after a relaunch whose last fix is minutes old, with nothing since: a stop, but only assumed
+ *   ([Verdict.assumed]): the day already has fixes, so never "Starting…", yet the first real state shows at once.
+ *
+ * [verdict] also says whether a change is decisive (boarding a lift on a clear climb, getting off at its top):
+ * the apps show those at once and hold the others for a while (see [LiveStateHold]).
  */
 object LiveActivityDetector {
     data class Config(
@@ -45,9 +54,34 @@ object LiveActivityDetector {
         val silentAfter: Double = 30.0,
         /** Mid-way along a lift's line: this far (m) from both of its stations. */
         val stationClearance: Double = 80.0,
+        /** Slower than this (m/s) and not going down: shuffling in a queue, not skiing. */
+        val shuffleSpeed: Double = 1.8,
+        /** Going down at least this fast (m/s) is skiing, however slowly. */
+        val skiDrop: Double = -0.25,
+        /** A climb of this much (m) is boarding a lift for sure, not GPS altitude noise in a queue. */
+        val boardingGain: Double = 15.0,
+        /** Within this (m) of a lift's top station, the end of a ride is getting off. */
+        val topRadius: Double = 120.0,
+        /** Sparse fixes: two fixes up to this far apart (s) that moved can still be compared. */
+        val sparseGap: Double = 180.0,
+        /** Sparse fixes keep their verdict through silence for this many times the gap between them. */
+        val sparseHold: Double = 1.5,
+        /** Without a state to go on, a fix this recent (s) that hasn't been followed by another is standing still. */
+        val freshFix: Double = 120.0,
+        /** A queue shuffles: fixes within this (m) of the last one count as the same spot when there are few of them. */
+        val queueRadius: Double = 30.0,
+        /** Within this (m) of a lift's bottom station, coming to a stop is joining its queue. */
+        val bottomRadius: Double = 100.0,
     )
 
     private val default = Config()
+
+    /**
+     * The live state and whether its change is decisive (see [verdict]). [assumed]: a stop guessed for a restored
+     * day with no recent fix, shown instead of "Starting…" but not remembered as the detector's `previous`, and any
+     * real state replaces it at once (see [LiveStateHold]).
+     */
+    data class Verdict(val state: ActivityKind?, val decisive: Boolean = false, val assumed: Boolean = false)
 
     /** The live state, or null while there isn't enough data to tell. [now] (epoch s) defaults to the last fix. */
     fun classify(
@@ -57,38 +91,125 @@ object LiveActivityDetector {
         previous: ActivityKind?,
         now: Double? = null,
         config: Config = default,
-    ): ActivityKind? {
-        if (points.isEmpty()) return previous
+    ): ActivityKind? = verdict(points, segments, map, previous, now, config).state
+
+    /**
+     * [classify], plus whether a change from [previous] is decisive: boarding a lift on a clear climb
+     * ([Config.boardingGain]), getting off at a lift's top station, joining a lift's queue, or a stop after standing still on a lift for
+     * [Config.liftStopHold] (that waited already). Everything else may be a blip and is worth holding.
+     */
+    fun verdict(
+        points: List<TrackPoint>,
+        segments: List<ActivitySegment>,
+        map: ResortMap?,
+        previous: ActivityKind?,
+        now: Double? = null,
+        config: Config = default,
+    ): Verdict {
+        if (points.isEmpty()) return Verdict(previous)
         val end = maxOf(now ?: points.last().time, points.last().time)
-        // Nothing heard for a while: the skier hasn't moved. Without a state to go on (a fresh relaunch), still unknown.
-        if (end - points.last().time >= config.silentAfter) return previous?.let { still(points, map, it, end, config) }
+        val last = points.last()
+        val sparse = sparse(points, map, previous, config)
+        // Nothing heard for a while: the skier hasn't moved, unless the fixes were sparse and still moving (a cabin).
+        if (end - last.time >= config.silentAfter) {
+            if (sparse != null && end - last.time <= sparse.second * config.sparseHold) return decide(sparse.first, previous, points, map, config)
+            return when {
+                previous != null -> decide(still(points, map, previous, end, config), previous, points, map, config)
+                // Without a state to go on (a fresh relaunch): a recent fix that wasn't followed says they stand still.
+                end - last.time <= config.freshFix -> Verdict(ActivityKind.STOPPED)
+                // A restored day whose last fix is minutes old, nothing since (the phone stood still, or the app was
+                // dead for a while): a day with fixes is never "Starting…". Assumed: the first real state shows at once.
+                else -> Verdict(ActivityKind.STOPPED, assumed = true)
+            }
+        }
         val tail = recent(points, config)
-        if (tail.size < config.minFixes || tail.last().time - tail.first().time < config.minSpan) return previous
+        if (tail.size < config.minFixes || tail.last().time - tail.first().time < config.minSpan) {
+            if (sparse != null) return decide(sparse.first, previous, points, map, config)
+            // A few fixes, all on the same spot for a while (a queue: the phone only reports when it moves): standing.
+            if (previous != null && end - stillSince(points, config, config.queueRadius) >= config.minSpan)
+                return decide(still(points, map, previous, end, config), previous, points, map, config)
+            if (previous != null) return Verdict(previous)
+            // A fresh start with a few fixes: shuffling or standing (a queue) is a stop already; moving waits.
+            val speed = median(tail.indices.map { speedAt(tail, it) })
+            return Verdict(if (tail.size >= 2 && speed < config.stopSpeed) ActivityKind.STOPPED else null)
+        }
         val rate = climbRate(tail)
         val speed = median(tail.indices.map { speedAt(tail, it) })
-        val last = tail.last()
         val onLiftLine = map?.nearestWay(last.coordinate, config.lineDistance)?.isLift == true
         val gain = if (rate != null) rate * (last.time - tail.first().time) else 0.0
 
-        if (speed < config.stopSpeed) return still(points, map, previous, end, config)
+        if (speed < config.stopSpeed) return decide(still(points, map, previous, end, config), previous, points, map, config)
         // Moving, but the day's segments call it a stop: a ride in a bus or car (see ActivitySegmenter). Not skiing.
         val lastSeg = segments.lastOrNull()
         if (lastSeg != null && lastSeg.kind == ActivityKind.STOPPED && lastSeg.endIndex == points.lastIndex &&
             lastSeg.start <= tail.first().time
-        ) return ActivityKind.STOPPED
+        ) return Verdict(ActivityKind.STOPPED)
         if (rate == null) {
             // Moving, but no altitudes: the map or the day's segments are all there is.
-            return when {
+            return Verdict(when {
                 onLiftLine -> ActivityKind.LIFT
                 else -> segments.lastOrNull()?.kind?.takeIf { it != ActivityKind.STOPPED } ?: previous
-            }
+            })
         }
-        return when {
-            rate >= config.liftClimbRate && gain >= config.minLiftGain -> ActivityKind.LIFT
-            onLiftLine && rate >= config.lineClimbRate -> ActivityKind.LIFT
+        // Boarding takes a lift's pace (2 m/s and up) or a clear climb: a queue shuffling at 1 m/s gains metres of
+        // GPS altitude noise, and right by the lift's line.
+        val boarding = previous == ActivityKind.LIFT || speed >= config.shuffleSpeed || gain >= config.boardingGain
+        val state = when {
+            rate >= config.liftClimbRate && gain >= config.minLiftGain && boarding -> ActivityKind.LIFT
+            onLiftLine && rate >= config.lineClimbRate && boarding -> ActivityKind.LIFT
             previous == ActivityKind.LIFT && rate > config.liftDrop && (onLiftLine || map == null) -> ActivityKind.LIFT
+            // Shuffling forward on the level (a lift queue): a stop. A lift that slows keeps the lift (see still).
+            speed < config.shuffleSpeed && rate > config.skiDrop -> still(points, map, previous, end, config)
             else -> ActivityKind.SKIING
         }
+        if (state == ActivityKind.LIFT && previous != ActivityKind.LIFT && rate >= config.liftClimbRate && gain >= config.boardingGain)
+            return Verdict(state, decisive = true)
+        return decide(state, previous, points, map, config)
+    }
+
+    /**
+     * A change off a lift is decisive at its top station, and so is a stop after one (it already waited
+     * [Config.liftStopHold], see [still]); so is stopping after skiing next to a lift's bottom station (its queue).
+     * Any other change is decisive only where [verdict] says.
+     */
+    private fun decide(state: ActivityKind, previous: ActivityKind?, points: List<TrackPoint>, map: ResortMap?, config: Config): Verdict {
+        // Skiing up to a lift and stopping: its queue, at once (not "Skiing" for another minute in the queue).
+        if (previous == ActivityKind.SKIING && state == ActivityKind.STOPPED && map != null) {
+            val at = points.last().coordinate
+            val queue = map.ways.values.any { it.isLift && it.geometry.size >= 2 && it.geometry.first().distanceTo(at) <= config.bottomRadius }
+            return Verdict(state, decisive = queue)
+        }
+        if (previous != ActivityKind.LIFT || state == ActivityKind.LIFT) return Verdict(state)
+        if (state == ActivityKind.STOPPED || map == null) return Verdict(state, decisive = state == ActivityKind.STOPPED)
+        val at = points.last().coordinate
+        val top = map.ways.values.any { it.isLift && it.geometry.size >= 2 && it.geometry.last().distanceTo(at) <= config.topRadius }
+        return Verdict(state, decisive = top)
+    }
+
+    /**
+     * Sparse fixes that still move (a cabin, the phone in a pocket): the last two fixes are more than
+     * [Config.maxGap] apart but moved faster than [Config.stopSpeed] between them (a phone that only stood still
+     * sends a fix every few metres, so after a gap the next one is close by). Judged from their climb: the state
+     * and the gap, or null when the fixes aren't sparse.
+     */
+    private fun sparse(points: List<TrackPoint>, map: ResortMap?, previous: ActivityKind?, config: Config): Pair<ActivityKind, Double>? {
+        if (points.size < 2) return null
+        val b = points.last()
+        val a = points[points.size - 2]
+        val dt = b.time - a.time
+        if (dt <= config.maxGap || dt > config.sparseGap) return null
+        if (a.coordinate.distanceTo(b.coordinate) / dt < config.stopSpeed) return null
+        val climb = if (a.altitude != null && b.altitude != null) (b.altitude - a.altitude) / dt else null
+        val onLiftLine = map?.nearestWay(b.coordinate, config.lineDistance)?.isLift == true
+        val state = when {
+            climb == null -> if (onLiftLine) ActivityKind.LIFT else previous ?: ActivityKind.SKIING
+            climb >= config.liftClimbRate && climb * dt >= config.minLiftGain -> ActivityKind.LIFT
+            onLiftLine && climb >= config.lineClimbRate -> ActivityKind.LIFT
+            previous == ActivityKind.LIFT && climb > config.liftDrop -> ActivityKind.LIFT
+            climb <= config.skiDrop -> ActivityKind.SKIING
+            else -> previous ?: if (onLiftLine) ActivityKind.LIFT else ActivityKind.SKIING
+        }
+        return state to dt
     }
 
     /**
@@ -106,10 +227,10 @@ object LiveActivityDetector {
     }
 
     /** When the skier arrived where they stand: the first of the latest fixes all within [Config.stillRadius]. */
-    internal fun stillSince(points: List<TrackPoint>, config: Config = default): Double {
+    internal fun stillSince(points: List<TrackPoint>, config: Config = default, radius: Double = config.stillRadius): Double {
         val here = points.last().coordinate
         var k = points.size - 1
-        while (k > 0 && points[k - 1].coordinate.distanceTo(here) <= config.stillRadius) k--
+        while (k > 0 && points[k - 1].coordinate.distanceTo(here) <= radius) k--
         return points[k].time
     }
 

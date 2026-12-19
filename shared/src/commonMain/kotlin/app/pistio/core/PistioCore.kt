@@ -51,6 +51,8 @@ object PistioCore {
         val state: ActivityKind? = null,
         /** Today's runs and lift rides, oldest first: the drawer's "Today" list (see DayTimeline). */
         val timeline: List<app.pistio.core.activity.TimelineItem> = emptyList(),
+        /** [state] and whether its change is decisive: what the apps offer their [liveStateHold]. */
+        val verdict: app.pistio.core.activity.LiveActivityDetector.Verdict = app.pistio.core.activity.LiveActivityDetector.Verdict(state),
     )
 
     fun analyse(points: List<TrackPoint>): LiveAnalysis = analyseLive(points, null, null, points.lastOrNull()?.time ?: 0.0)
@@ -63,7 +65,8 @@ object PistioCore {
     fun analyseLive(points: List<TrackPoint>, map: ResortMap?, previous: ActivityKind?, now: Double): LiveAnalysis {
         val segmenter = ActivitySegmenter()
         val segments = segmenter.segment(points)
-        val state = app.pistio.core.activity.LiveActivityDetector.classify(points, segments, map, previous, now)
+        val verdict = app.pistio.core.activity.LiveActivityDetector.verdict(points, segments, map, previous, now)
+        val state = verdict.state
         val runs = StatsCalculator.runs(points, segments, segmenter)
         return LiveAnalysis(
             StatsCalculator.compute(points, segments, segmenter),
@@ -72,6 +75,7 @@ object PistioCore {
             runs,
             state,
             app.pistio.core.activity.DayTimeline.build(points, segments, runs, map),
+            verdict,
         )
     }
 
@@ -81,6 +85,16 @@ object PistioCore {
      */
     fun liveState(points: List<TrackPoint>, map: ResortMap?, previous: ActivityKind?, now: Double): ActivityKind? =
         app.pistio.core.activity.LiveActivityDetector.classify(points, emptyList(), map, previous, now)
+
+    /** [liveState] with whether its change is decisive, for a [liveStateHold]. */
+    fun liveVerdict(points: List<TrackPoint>, map: ResortMap?, previous: ActivityKind?, now: Double): app.pistio.core.activity.LiveActivityDetector.Verdict =
+        app.pistio.core.activity.LiveActivityDetector.verdict(points, emptyList(), map, previous, now)
+
+    /**
+     * The live state as shown: a new state holds for about 50 s first, except boarding a lift and getting off at
+     * its top (see LiveStateHold). One per recording; the detector's `previous` is its [LiveStateHold.raw].
+     */
+    fun liveStateHold(): app.pistio.core.activity.LiveStateHold = app.pistio.core.activity.LiveStateHold()
 
     fun recordedDay(points: List<TrackPoint>): SkiDay =
         SkiDay.create(name = null, source = TrackSource.RECORDED, originalFileName = null, points = points)

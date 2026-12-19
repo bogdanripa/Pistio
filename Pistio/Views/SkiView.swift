@@ -180,18 +180,44 @@ struct SkiView: View {
         .onChange(of: model.recorder.liveState) { _, _ in
             track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
         }
+        #if DEBUG
+        // Replay reviews (tools/replay, -replayCamera <metres>): keep the skier framed, a little above the drawer.
+        .onChange(of: model.recorder.points.count, initial: true) { _, _ in
+            // -pinCamera "lat,lon,metres": the same view every time (before/after screenshots), whatever the skier does.
+            if let pin = Self.pinnedCamera { camera = .region(pin); return }
+            let metres = UserDefaults.standard.double(forKey: "replayCamera")
+            guard metres > 0, let me = model.recorder.points.last?.coordinate else { return }
+            var r = BoundingBox.companion.around(c: me, metres: metres).region
+            r.center.latitude -= r.span.latitudeDelta * 0.22
+            camera = .region(r)
+        }
+        #endif
         .onChange(of: model.autoResort.away) { _, away in if away { awayDismissed = false } }
         // A new day opens the drawer half way again.
         .onChange(of: model.recorder.isRecording) { _, _ in drawer = .half }
         .onChange(of: model.map?.id) { _, _ in
             // An area you zoomed into: the camera stays where you put it.
             if model.autoResort.browsing { return }
+            #if DEBUG
+            if let pin = Self.pinnedCamera { camera = .region(pin); return }
+            #endif
             // Open on where I am if I'm in this ski area, otherwise the whole area.
             if let me = model.recorder.lastPoint?.coordinate, model.map?.boundingBox?.contains(c: me) == true {
                 camera = .region(BoundingBox.companion.around(c: me, metres: 1500).region)
             } else if let box = model.map?.boundingBox { camera = .region(box.region) }
         }
     }
+
+    #if DEBUG
+    /// `-pinCamera "lat,lon,metres"` (debug builds): the map stays on that spot, that many metres across.
+    private static let pinnedCamera: MKCoordinateRegion? = {
+        guard let v = UserDefaults.standard.string(forKey: "pinCamera") else { return nil }
+        let n = v.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard n.count == 3 else { return nil }
+        return MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: n[0], longitude: n[1]),
+                                  latitudinalMeters: n[2], longitudinalMeters: n[2])
+    }()
+    #endif
 
     private var topBar: some View {
         VStack(alignment: .leading, spacing: 8) {

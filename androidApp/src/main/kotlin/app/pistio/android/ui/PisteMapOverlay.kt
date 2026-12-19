@@ -46,6 +46,16 @@ class PisteMapOverlay(
 ) : Overlay() {
     /** Your own track is on top: slopes and lifts step back (thinner, see-through). */
     var faded: Boolean = false
+
+    /**
+     * Run numbers, lift names, huts and WCs as an overlay of their own: [SkiMap] puts it above your track, so the
+     * track never covers a piste number. This overlay then draws only the lines.
+     */
+    val labelsOverlay: Overlay = object : Overlay() {
+        override fun draw(canvas: Canvas, mapView: MapView, shadow: Boolean) {
+            if (!shadow) drawLabels(canvas, mapView)
+        }
+    }
     /** The area's pre-built lines; nothing but labels is drawn until they arrive. */
     var layers: PisteLayers? = null
         set(value) { if (field !== value) { field = value; built = null } }
@@ -148,10 +158,10 @@ class PisteMapOverlay(
         }
     }
 
+    /** The slopes and lifts (the labels are [labelsOverlay]). */
     private fun drawAll(canvas: Canvas, mapView: MapView) {
         val zoom = mapView.zoomLevelDouble
         val p = mapView.projection
-        val d = density
         val l = layers
         if (l != null) {
             val level = PisteLayers.level(zoom)
@@ -174,7 +184,12 @@ class PisteMapOverlay(
                 if (zooming) mapView.postInvalidateDelayed(160)
             }
         }
+    }
 
+    private fun drawLabels(canvas: Canvas, mapView: MapView) {
+        val zoom = mapView.zoomLevelDouble
+        val p = mapView.projection
+        val d = density
         for (l in visible(zoom)) {
             val pt = project(p, l.at.latitude, l.at.longitude)
             val x = pt.x.toFloat()

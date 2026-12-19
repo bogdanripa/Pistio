@@ -17,6 +17,9 @@ final class LocationRecorder: NSObject {
     private(set) var liveStats = SkiDayStats.empty
     /// What the skier is doing now (see LiveActivityDetector); nil until there's enough data ("Starting…").
     private(set) var liveState: ActivityKind?
+    /// Hysteresis for [liveState]: a new state holds ~50 s before it's shown, except boarding a lift and getting off at
+    /// its top (see LiveStateHold). Its `raw` is the detector's own last state, passed back as `previous`.
+    @ObservationIgnored private var stateHold = PistioCore.shared.liveStateHold()
     /// The one live mode every surface shows (drawer, Lock Screen, watch), from [liveState] and the pause (see LiveStatus).
     var liveMode: LiveMode { LiveStatus.shared.mode(activity: liveState, pause: pauseReason) }
     /// [liveMode] as an activity: stopped while it isn't known or the recording is paused (friends' map, the watch).
@@ -215,6 +218,7 @@ final class LocationRecorder: NSObject {
         liveSegments = []
         liveRuns = []
         liveTimeline = []
+        stateHold.reset(state: nil)
         setState(nil)
         isDemo = false
         isRecording = true
@@ -242,7 +246,8 @@ final class LocationRecorder: NSObject {
         // With the map: the demo's lifts named and drawn by kind in the drawer's list.
         let analysis = PistioCore.shared.analyseLive(points: points, map: currentMap(), previous: nil, now: points.last?.time ?? 0)
         liveStats = analysis.stats
-        setState(analysis.state)
+        stateHold.reset(state: nil)
+        setState(stateHold.offer(verdict: analysis.verdict, now: points.last?.time ?? 0))
         liveSegments = analysis.segments
         liveRuns = analysis.runs
         liveTimeline = analysis.timeline
@@ -259,6 +264,7 @@ final class LocationRecorder: NSObject {
         manager.showsBackgroundLocationIndicator = false
         backgroundSession?.invalidate()
         backgroundSession = nil
+        stateHold.reset(state: nil)
         setState(nil)
         FileStore.remove(Self.checkpointURL)
         let recorded = points
@@ -348,7 +354,8 @@ final class LocationRecorder: NSObject {
         let now = Date().epoch
         if let change = autoPause.tick(now: now, activity: liveState) { apply(change); return }
         guard !analysing, let last = points.last, now - last.time >= 20 else { return }
-        setState(PistioCore.shared.liveState(points: points, map: currentMap(), previous: liveState, now: now))
+        let verdict = PistioCore.shared.liveVerdict(points: points, map: currentMap(), previous: stateHold.raw, now: now)
+        setState(stateHold.offer(verdict: verdict, now: now))
     }
 
     /// Stats, segments, runs and the live state, worked out off the main thread (a full day is thousands of fixes).
@@ -359,7 +366,7 @@ final class LocationRecorder: NSObject {
         lastStatsUpdate = Date()
         let snapshot = points
         let map = currentMap()
-        let previous = liveState
+        let previous = stateHold.raw
         let now = Date().epoch
         Task.detached(priority: .utility) { [weak self] in
             let analysis = PistioCore.shared.analyseLive(points: snapshot, map: map, previous: previous, now: now)
@@ -371,8 +378,8 @@ final class LocationRecorder: NSObject {
                 self.liveSegments = analysis.segments
                 self.liveRuns = analysis.runs
                 self.liveTimeline = analysis.timeline
-                // Judged at the clock: a restored checkpoint with no fresh fixes stays "Starting…", a long silence is a stop.
-                self.setState(self.isPaused ? .stopped : analysis.state)
+                // Judged at the clock: a long silence is a stop (assumed for a restored day: never "Starting…" with fixes).
+                self.setState(self.isPaused ? .stopped : self.stateHold.offer(verdict: analysis.verdict, now: now))
             }
         }
     }

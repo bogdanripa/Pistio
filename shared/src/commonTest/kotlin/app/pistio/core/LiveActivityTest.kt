@@ -4,6 +4,7 @@ import app.pistio.core.activity.ActivityKind
 import app.pistio.core.activity.ActivitySegmenter
 import app.pistio.core.activity.LiveActivityDetector
 import app.pistio.core.activity.LiveMode
+import app.pistio.core.activity.LiveStateHold
 import app.pistio.core.activity.LiveStatus
 import app.pistio.core.activity.PauseReason
 import app.pistio.core.i18n.Speech
@@ -144,8 +145,10 @@ class LiveActivityTest {
         val top = ride.last().time
         assertEquals(ActivityKind.LIFT, detector.classify(ride, emptyList(), null, ActivityKind.LIFT, top + 40))
         assertEquals(ActivityKind.STOPPED, detector.classify(ride, emptyList(), null, ActivityKind.LIFT, top + 90))
-        // Unknown stays unknown (a relaunch with no fresh fixes): "Starting…", never a guess.
-        assertNull(detector.classify(ski, emptyList(), null, null, end + 600))
+        // A restored day with no fresh fixes: never "Starting…" for a day with fixes, an assumed stop instead.
+        val restored = detector.verdict(ski, emptyList(), null, null, end + 600)
+        assertEquals(ActivityKind.STOPPED, restored.state)
+        assertTrue(restored.assumed)
     }
 
     @Test
@@ -200,5 +203,95 @@ class LiveAltitudeTextTest {
         kotlin.test.assertNull(app.pistio.core.activity.LiveStatus.altitude(null))
         kotlin.test.assertEquals("▲ 2,097 m", app.pistio.core.activity.LiveStatus.altitude(2097.2))
         kotlin.test.assertEquals("▲ 850 m", app.pistio.core.activity.LiveStatus.altitude(850.0))
+    }
+}
+
+class LiveStateHoldTest {
+    private val base = Coordinate(46.2, 10.8)
+    private fun v(s: ActivityKind?, decisive: Boolean = false) = LiveActivityDetector.Verdict(s, decisive)
+
+    @Test
+    fun aNewStateHoldsBeforeItIsShown() {
+        val hold = LiveStateHold()
+        // The first state after "Starting…" shows at once.
+        assertEquals(ActivityKind.SKIING, hold.offer(v(ActivityKind.SKIING), 0.0))
+        // A 30 s stop on the slope never shows; the detector still remembers it (raw, its next `previous`).
+        assertEquals(ActivityKind.SKIING, hold.offer(v(ActivityKind.STOPPED), 10.0))
+        assertEquals(ActivityKind.STOPPED, hold.raw)
+        assertEquals(ActivityKind.SKIING, hold.offer(v(ActivityKind.STOPPED), 40.0))
+        assertEquals(ActivityKind.SKIING, hold.offer(v(ActivityKind.SKIING), 45.0))
+        // A stop that lasts shows after the hold.
+        assertEquals(ActivityKind.SKIING, hold.offer(v(ActivityKind.STOPPED), 100.0))
+        assertEquals(ActivityKind.SKIING, hold.offer(v(ActivityKind.STOPPED), 140.0))
+        assertEquals(ActivityKind.STOPPED, hold.offer(v(ActivityKind.STOPPED), 150.0))
+        // Boarding a lift on a clear climb shows at once, and so does getting off at the top.
+        assertEquals(ActivityKind.LIFT, hold.offer(v(ActivityKind.LIFT, decisive = true), 160.0))
+        assertEquals(ActivityKind.STOPPED, hold.offer(v(ActivityKind.STOPPED, decisive = true), 500.0))
+        // Never back to "Starting…" once something is known.
+        assertEquals(ActivityKind.STOPPED, hold.offer(v(null), 510.0))
+        hold.reset()
+        assertNull(hold.shown)
+    }
+
+    @Test
+    fun anAssumedStopGivesWayAtOnce() {
+        val hold = LiveStateHold()
+        // A restored day, its last fix minutes old: a stop instead of "Starting…", not the detector's previous.
+        assertEquals(ActivityKind.STOPPED, hold.offer(LiveActivityDetector.Verdict(ActivityKind.STOPPED, assumed = true), 0.0))
+        assertNull(hold.raw)
+        assertEquals(ActivityKind.STOPPED, hold.offer(v(null), 10.0))
+        // The first real state shows at once, not after the hold; then the hold applies again.
+        assertEquals(ActivityKind.SKIING, hold.offer(v(ActivityKind.SKIING), 20.0))
+        assertEquals(ActivityKind.SKIING, hold.offer(v(ActivityKind.STOPPED), 30.0))
+        // An assumed stop never replaces a real state.
+        assertEquals(ActivityKind.SKIING, hold.offer(LiveActivityDetector.Verdict(ActivityKind.STOPPED, assumed = true), 40.0))
+    }
+
+    /** A queue: shuffling forward at about 1 m/s, with ±2 m of GPS altitude noise and a slow drift up, on a lift's line. */
+    @Test
+    fun aLiftQueueIsAStopNotSkiingNorALift() {
+        val map = SampleResort.map()
+        val lift = map.ways.values.first { it.name == "Fortini" }
+        val a = lift.geometry.first()
+        val b = lift.geometry.last()
+        val metres = a.distanceTo(b)
+        val points = (0..90).map { i ->
+            val f = (i * 1.0) / metres
+            TrackPoint(1000.0 + i, Coordinate(a.latitude + (b.latitude - a.latitude) * f, a.longitude + (b.longitude - a.longitude) * f),
+                1500.0 + 2 * sin(i * 1.7) + i * 0.08, 5.0, 1.0 + 0.5 * sin(i / 3.0))
+        }
+        for (previous in listOf(null, ActivityKind.SKIING, ActivityKind.STOPPED)) {
+            for (k in 30..points.size) {
+                val s = LiveActivityDetector.classify(points.subList(0, k), emptyList(), map, previous)
+                assertEquals(ActivityKind.STOPPED, s, "previous $previous, after ${k}s")
+            }
+        }
+    }
+
+    /** A cabin with one fix every 75 s (the phone in a pocket): a lift from the second fix on, not "Starting…" nor a stop. */
+    @Test
+    fun sparseFixesOnAGondolaAreALift() {
+        val fixes = (0..6).map { i -> TrackPoint(1000.0 + 75 * i, Coordinate(base.latitude + i * 375 / 111_000.0, base.longitude), 1500.0 + 150.0 * i, 10.0, null) }
+        val hold = LiveStateHold()
+        for (k in 2..fixes.size) {
+            val pts = fixes.subList(0, k)
+            for (dt in listOf(0.0, 30.0, 60.0, 100.0)) {
+                val now = pts.last().time + dt
+                val verdict = LiveActivityDetector.verdict(pts, emptyList(), null, hold.raw, now)
+                assertEquals(ActivityKind.LIFT, hold.offer(verdict, now), "after $k fixes, ${dt}s after the last")
+            }
+        }
+        // A long silence after it is still a stop.
+        assertEquals(ActivityKind.STOPPED, LiveActivityDetector.classify(fixes, emptyList(), null, ActivityKind.LIFT, fixes.last().time + 400))
+    }
+
+    /** START while standing in a queue: the morning ends in a few slow fixes, and that's a stop, not "Starting…". */
+    @Test
+    fun startingInAQueueIsAStop() {
+        val morning = (0..120).map { i -> TrackPoint(1000.0 + i, Coordinate(base.latitude - i * 10 / 111_000.0, base.longitude), 1800.0 - 3.0 * i, 5.0, 10.0) }
+        val queue = listOf(15.0, 35.0, 50.0).map { dt -> TrackPoint(1120.0 + dt, Coordinate(morning.last().coordinate.latitude - dt / 20 / 111_000.0, base.longitude), 1440.0, 5.0, 0.4) }
+        val pts = morning + queue
+        assertEquals(ActivityKind.STOPPED, PistioCore.analyseLive(pts, null, null, pts.last().time).state)
+        assertEquals(ActivityKind.STOPPED, PistioCore.liveState(pts, null, null, pts.last().time + 40))
     }
 }

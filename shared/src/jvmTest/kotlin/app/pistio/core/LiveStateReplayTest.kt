@@ -30,12 +30,23 @@ class LiveStateReplayTest {
             var short = 0
             var lastFlip = points.first().time
             var onLift = 0; var liftAsLift = 0; var liftAsSkiing = 0
+            // What the apps show: the same verdicts through the hold (a new state holds ~50 s unless decisive).
+            val hold = app.pistio.core.activity.LiveStateHold()
+            var shownFlips = 0; var shownShort = 0; var lastShownFlip = points.first().time; var shownLift = 0; var shownSkiing = 0
             var t = points.first().time + 60
             val wrong = mutableListOf<String>()
             var i = 0
             while (t <= points.last().time) {
                 while (i < points.size && points[i].time <= t) i++
-                val state = PistioCore.analyseLive(points.subList(0, i), map, previous, t).state
+                val verdict = PistioCore.analyseLive(points.subList(0, i), map, previous, t).verdict
+                val state = verdict.state
+                val shownBefore = hold.shown
+                val shown = hold.offer(verdict, t)
+                if (shownBefore != null && shown != shownBefore) {
+                    shownFlips++
+                    if (t - lastShownFlip < 60) shownShort++
+                    lastShownFlip = t
+                }
                 if (previous != null && state != previous) {
                     flips++
                     if (t - lastFlip < 60) short++
@@ -45,6 +56,8 @@ class LiveStateReplayTest {
                 if (lifts.any { (a, b) -> t > a + 60 && t < b - 60 }) {
                     onLift++
                     if (state == ActivityKind.LIFT) liftAsLift++
+                    if (shown == ActivityKind.LIFT) shownLift++
+                    if (shown == ActivityKind.SKIING) shownSkiing++
                     if (state == ActivityKind.SKIING) { liftAsSkiing++; if (wrong.size < 12) wrong += clock(t) }
                 }
                 previous = state
@@ -54,6 +67,8 @@ class LiveStateReplayTest {
             println("\n=== ${f.name}: ${"%.1f".format(hours)} h, ${flips} state changes (${"%.0f".format(flips / hours)}/h), " +
                 "$short within a minute of the last")
             println("  mid-lift samples: $onLift; said lift ${pct(liftAsLift, onLift)}, said skiing ${pct(liftAsSkiing, onLift)}")
+            println("  shown (held): ${shownFlips} changes (${"%.0f".format(shownFlips / hours)}/h), $shownShort within a minute; " +
+                "mid-lift said lift ${pct(shownLift, onLift)}, said skiing ${pct(shownSkiing, onLift)}")
             if (wrong.isNotEmpty()) println("  'skiing' on a lift at: ${wrong.joinToString()}")
         }
     }
