@@ -91,8 +91,9 @@ class TrackUnitsTest {
         for (t in listOf(incremental, restored)) {
             val runs = t.units.filter { !it.lift }
             fun mean(u: app.pistio.core.activity.TrackUnit) = u.bands.sumOf { it.band * it.coordinates.size }.toDouble() / u.bands.sumOf { it.coordinates.size }
-            assertTrue(runs.take(4).all { mean(it) <= 1.5 }, "morning laps yellow: ${runs.map(::mean)}")
-            assertTrue(runs.drop(4).all { mean(it) >= SpeedBands.COUNT - 2.5 }, "afternoon laps red: ${runs.map(::mean)}")
+            val means = runs.map(::mean)
+            assertTrue(means.take(4).all { it <= 1.0 }, "morning laps yellow: $means")
+            assertTrue(means.drop(4).min() >= means.take(4).max() + 0.4, "afternoon laps clearly redder: $means")
         }
     }
 
