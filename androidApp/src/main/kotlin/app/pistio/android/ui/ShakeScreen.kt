@@ -178,7 +178,7 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
 }
 
 @Composable
-private fun InviteQrDialog(link: String, sp: Speech, onDismiss: () -> Unit) {
+internal fun InviteQrDialog(link: String, sp: Speech, onDismiss: () -> Unit) {
     val bitmap = remember(link) { qrBitmap(link) }
     androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss,
         title = { Text(sp.t("Scan with the camera", "Scanează cu camera")) },

@@ -103,6 +103,10 @@ final class AppModel {
     @ObservationIgnored private var _regroup: RegroupController?
     var regroup: RegroupController { _regroup! }
     var regroupIfReady: RegroupController? { _regroup }
+    /// "Skiing is better with friends": the card, the after-day prompt and the weekly-at-most notification.
+    @ObservationIgnored private var _friendNudge: FriendNudgeController?
+    var friendNudge: FriendNudgeController { _friendNudge! }
+    var friendNudgeIfReady: FriendNudgeController? { _friendNudge }
 
     /// One model per app: Siri / Shortcuts intents reach it too.
     static let shared = AppModel()
@@ -137,9 +141,13 @@ final class AppModel {
         _rideShares = RideShareStore(model: self)
         _watch = WatchBridge(model: self)
         _presence = PresenceMonitor(model: self)
+        _friendNudge = FriendNudgeController(model: self)
         _liveActivity = LiveActivityController(model: self)
         _nearby = NearbyAnnouncer { [weak self] text in self?.navigator.announce(text, important: true) }
-        recorder.onStop = { [weak self] in self?.liveActivity.end() }
+        recorder.onStop = { [weak self] in
+            self?.liveActivity.end()
+            self?.friendNudge.refresh()
+        }
         recorder.onLocation = { [weak self] point in self?.handle(point) }
         recorder.onStateChange = { [weak self] in
             self?.watch.push()
@@ -159,6 +167,7 @@ final class AppModel {
                     Diag.log("recording", "day_finished", ["points": day.points.count, "runs": Int(day.stats.runs),
                         "queues": measured.liftQueues.count, "skiing": day.stats.skiingTime, "lift": day.stats.liftTime, "top": day.stats.topSpeed])
                     if self?.recorder.isDemo == false { self?.learnPace(measured) }
+                    self?.friendNudge.dayFinished()
                 }
             }
         }
@@ -175,6 +184,8 @@ final class AppModel {
                 self.lastQueue = nil
             }
             self.liveActivity.start()
+            // Not chatty while skiing: no friend nudge goes off during a recording.
+            self.friendNudge.refresh()
         }
         recorder.currentMap = { [weak self] in self?.map }
         // Resume right away, not when the first view appears: a background relaunch may show none.
@@ -182,6 +193,7 @@ final class AppModel {
         resorts.onChange = { [weak self] in self?.refreshMap() }
         contributions.onChange = { [weak self] in self?.refreshMap() }
         social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
+        social.onChange = { [weak self] in self?.friendNudgeIfReady?.refresh() }
         friends.sharing = { [weak self] in self?.settings.shareLiveLocation ?? false }
         friends.recording = { [weak self] in self?.recorder.isRecording ?? false }
         friends.pausedAt = { [weak self] in
@@ -290,6 +302,7 @@ final class AppModel {
         presence.refresh()
         await account.restore()
         await connectServer()
+        friendNudge.refresh()
         openPendingInvite()
         // While the app is open, pick up friends who accepted my invites (every 20 s).
         Task { [weak self] in
