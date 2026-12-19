@@ -289,8 +289,9 @@ private struct DayTrackOverlay: MapContent {
             return Unit(id: "\(key).\(k)", lift: u.lift, line: u.line.map(\.cl), color: color,
                         bands: u.bands.enumerated().map { i, b in Speed(id: i, coords: b.coordinates.map(\.cl), band: Int(b.band)) })
         }
-        let w: Double = focus == nil ? 6 : 7.5
+        // The live track's line (TrackStyle.WIDTH, thin like Ski Tracks), a touch wider for one picked run.
         let style = TrackStyle.shared
+        let w: Double = focus == nil ? style.WIDTH : style.WIDTH * style.PICKED
         let round = StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round)
         // Everything else steps back when one run or lift is picked.
         ForEach(off.filter(\.dashed)) { p in

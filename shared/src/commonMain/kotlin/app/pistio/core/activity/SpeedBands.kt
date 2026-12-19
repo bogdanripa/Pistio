@@ -258,6 +258,8 @@ object TrackStyle {
     /** A lift's dark cable and its light dashes, as shares of [WIDTH]. */
     const val LIFT_CABLE = 0.6
     const val LIFT_DASH = 0.4
+    /** The Logbook's line for one picked run or lift, as a share of [WIDTH]: a touch wider, the rest steps back. */
+    const val PICKED = 1.35
 
     /** The edge's whole width under a line [width] wide. */
     fun casingWidth(width: Double): Double = width + 2 * CASING_EDGE

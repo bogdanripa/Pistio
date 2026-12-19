@@ -108,5 +108,7 @@ class TrackUnitsTest {
         assertTrue(listOf(16, 8, 0).all { (edge shr it and 0xFF) >= 0xE0 }, "edge ${edge.toString(16)} isn't light")
         assertEquals(w + 2 * TrackStyle.CASING_EDGE, TrackStyle.casingWidth(w))
         assertTrue(TrackStyle.LIFT_DASH < TrackStyle.LIFT_CABLE && TrackStyle.LIFT_CABLE < 1.0)
+        // The Logbook's picked run stays thin too: a touch wider than the day's line, never the old 7.5.
+        assertTrue(TrackStyle.PICKED > 1.0 && w * TrackStyle.PICKED <= 7.0)
     }
 }
