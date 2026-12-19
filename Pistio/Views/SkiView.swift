@@ -174,6 +174,16 @@ struct SkiView: View {
         .onChange(of: model.recorder.liveState) { _, _ in
             track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
         }
+        #if DEBUG
+        // Replay reviews (tools/replay, -replayCamera <metres>): keep the skier framed, a little above the drawer.
+        .onChange(of: model.recorder.points.count, initial: true) { _, _ in
+            let metres = UserDefaults.standard.double(forKey: "replayCamera")
+            guard metres > 0, let me = model.recorder.points.last?.coordinate else { return }
+            var r = BoundingBox.companion.around(c: me, metres: metres).region
+            r.center.latitude -= r.span.latitudeDelta * 0.22
+            camera = .region(r)
+        }
+        #endif
         .onChange(of: model.autoResort.away) { _, away in if away { awayDismissed = false } }
         // A new day opens the drawer half way again.
         .onChange(of: model.recorder.isRecording) { _, _ in drawer = .half }

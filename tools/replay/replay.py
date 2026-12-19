@@ -119,9 +119,9 @@ class IOS:
         shutil.copy(fixture, dest)
         return dest
 
-    def launch(self, path, frm, wall, speed, autostart):
+    def launch(self, path, frm, wall, speed, autostart, camera=0):
         args = ["-replayTrack", path, "-replayFrom", str(frm), "-replayWallStart", str(wall), "-replaySpeed", str(speed),
-                "-replayAutoStart", "YES" if autostart else "NO"]
+                "-replayAutoStart", "YES" if autostart else "NO", "-replayCamera", str(camera)]
         sh("xcrun", "simctl", "launch", "--terminate-running-process", self.udid, IOS_BUNDLE, *args)
 
     def locate(self, lat, lon):
@@ -161,8 +161,9 @@ class Android:
         self.adb("push", fixture, f"{d}/{name}")
         return name
 
-    def launch(self, name, frm, wall, speed, autostart):
-        for k, v in (("", name), (".from", frm), (".wall", wall), (".speed", speed), (".autostart", "1" if autostart else "0")):
+    def launch(self, name, frm, wall, speed, autostart, camera=0):
+        for k, v in (("", name), (".from", frm), (".wall", wall), (".speed", speed), (".autostart", "1" if autostart else "0"),
+                     (".camera", int(camera))):
             self.adb("shell", "setprop", f"debug.pistio.replay{k}", str(v))
         self.adb("shell", "monkey", "-p", ANDROID_PKG, "-c", "android.intent.category.LAUNCHER", "1")
 
@@ -185,7 +186,7 @@ class Android:
         open(out, "wb").write(png)
 
     def cleanup(self):
-        for k in ("", ".from", ".wall", ".speed", ".autostart"):
+        for k in ("", ".from", ".wall", ".speed", ".autostart", ".camera"):
             self.adb("shell", "setprop", f"debug.pistio.replay{k}", "''", check=False)
         self.adb("shell", "am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", "exit", check=False)
 
@@ -204,6 +205,7 @@ def main():
     ap.add_argument("--udid", default=os.environ.get("PISTIO_SIM"), help="iOS simulator UDID")
     ap.add_argument("--serial", default=os.environ.get("PISTIO_EMU", "emulator-5554"), help="adb serial")
     ap.add_argument("--thin", help="HH:MM:SS-HH:MM:SS/SECS: keep one fix every SECS in that window (a gondola's sparse GPS)")
+    ap.add_argument("--camera", type=float, default=0, help="keep the skier framed, this many metres across (0: leave the map be)")
     ap.add_argument("--hold", action="store_true", help="leave the app running in replay after the last shot")
     a = ap.parse_args()
 
@@ -228,7 +230,7 @@ def main():
     wall = time.time() + 3
     lat, lon = position(pts, frm)[1:]
     dev.locate(lat, lon)
-    dev.launch(path, frm, wall, a.speed, not a.no_start)
+    dev.launch(path, frm, wall, a.speed, not a.no_start, a.camera)
     print(f"replaying {os.path.basename(fixture)} from {dt.datetime.fromtimestamp(frm):%H:%M:%S} at {a.speed}x "
           f"on {a.platform}; shots: {', '.join(n for n, _ in shots)}")
     last = None
