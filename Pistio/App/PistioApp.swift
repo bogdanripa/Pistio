@@ -62,6 +62,8 @@ struct PistioApp: App {
                 if phase == .active { model.recorder.appBecameActive(); model.cameToFront() }
                 if phase == .background { model.recorder.appLeftForeground() }
                 if phase != .inactive { model.friendNudgeIfReady?.refresh() }
+                // Bump to add a friend: only while the app is on screen.
+                if phase != .inactive { BumpToFriend.shared.scene(active: phase == .active) }
             }
             .onOpenURL { url in
                 // Google sign-in redirect first, then invite links; anything else is a shared track file.
