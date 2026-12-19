@@ -59,7 +59,8 @@ struct PistioApp: App {
             }
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
-                if phase == .active { model.cameToFront() }
+                if phase == .active { model.recorder.appBecameActive(); model.cameToFront() }
+                if phase == .background { model.recorder.appLeftForeground() }
                 if phase != .inactive { model.friendNudgeIfReady?.refresh() }
             }
             .onOpenURL { url in

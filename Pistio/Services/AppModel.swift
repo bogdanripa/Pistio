@@ -318,6 +318,9 @@ final class AppModel {
 
     /// Asks once for notification permission, at a moment it makes sense (Friends tab, sending a request).
     func askForNotificationsIfNeeded() {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "fakeFriendRequests") { return }  // screenshots: no system prompt on top
+        #endif
         UNUserNotificationCenter.current().getNotificationSettings { s in
             guard s.authorizationStatus == .notDetermined else { return }
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
