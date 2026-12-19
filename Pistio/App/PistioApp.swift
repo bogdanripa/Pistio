@@ -52,6 +52,8 @@ struct PistioApp: App {
                 if let a = model.account.account, model.settings.displayName == "Me" {
                     model.settings.displayName = a.firstName
                 }
+                // Signed in: the map's GPS starts (there was none on the sign-in screen).
+                if model.account.account != nil, scenePhase == .active { model.recorder.appBecameActive() }
                 Task {
                     await model.connectServer()
                     model.openPendingInvite()

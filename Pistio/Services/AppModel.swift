@@ -138,6 +138,7 @@ final class AppModel {
             }
         }
         friends.isGuest = { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
+        recorder.mapWantsLocation = { account.account != nil }
         _autoResort = AutoResort(resorts: resorts)
         _navigator = Navigator(model: self)
         _regroup = RegroupController(model: self)

@@ -62,6 +62,12 @@ final class LocationRecorder: NSObject {
     @ObservationIgnored private(set) var restoredFromCheckpoint = false
     /// On screen (scene active). Off screen and not recording, no continuous location at all.
     @ObservationIgnored private var appActive = true
+    #if DEBUG
+    /// Developer replay (tools/replay): a recorded day stands in for the GPS; the real fixes are ignored.
+    @ObservationIgnored private var replay: LiveReplay?
+    @ObservationIgnored private var replayTimer: Timer?
+    @ObservationIgnored private var replayPending = false
+    #endif
 
     private static var checkpointURL: URL {
         FileStore.directory("recording").appendingPathComponent("in-progress.json")
@@ -82,7 +88,59 @@ final class LocationRecorder: NSObject {
             isRecording = true
             restoredFromCheckpoint = true
         }
+        #if DEBUG
+        startReplayIfAsked()
+        #endif
     }
+
+    #if DEBUG
+    /// `-replayTrack <.csv|.skiz> [-replayFrom <fixture epoch>] [-replayWallStart <epoch>] [-replaySpeed 1] [-replayAutoStart YES]`:
+    /// the fixture's fixes arrive once a second as if from GPS (altitude, speed and accuracy kept), and START loads its
+    /// morning so far. See tools/replay/README.md.
+    private func startReplayIfAsked() {
+        let d = UserDefaults.standard
+        guard let path = d.string(forKey: "replayTrack") else { return }
+        // A replay starts the day afresh: a recording left over from an earlier replay is dropped, not resumed.
+        if restoredFromCheckpoint {
+            points = []; lastPoint = nil; isRecording = false; restoredFromCheckpoint = false
+            FileStore.remove(Self.checkpointURL)
+        }
+        // Parsed off the main thread: a whole day is thousands of fixes, and launch shouldn't wait for them.
+        Task.detached(priority: .userInitiated) { [weak self] in
+            guard let data = FileManager.default.contents(atPath: path) else { return }
+            let points = LiveReplay.companion.parse(name: path, data: IosInterop.shared.bytes(data: data))
+            await self?.beginReplay(points)
+        }
+        // Real fixes stay out from the start.
+        replayPending = true
+    }
+
+    private func beginReplay(_ points: [TrackPoint]) {
+        guard let first = points.first else { replayPending = false; return }
+        let d = UserDefaults.standard
+        let now = Date().epoch
+        let from = d.double(forKey: "replayFrom") > 0 ? d.double(forKey: "replayFrom") : first.time
+        let wall = d.double(forKey: "replayWallStart") > 0 ? d.double(forKey: "replayWallStart") : now
+        let speed = d.double(forKey: "replaySpeed") > 0 ? d.double(forKey: "replaySpeed") : 1
+        replay = LiveReplay(points: points, from: from, wallStart: wall, speed: speed, now: now)
+        print("replay: \(points.count) fixes at \(speed)x")
+        var autoStart = d.bool(forKey: "replayAutoStart")
+        replayTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let replay = self.replay else { return }
+                // A tick after the replay is ready, once the app has wired the recorder up.
+                if autoStart, !self.isRecording { autoStart = false; self.startRecording() }
+                let fixes = replay.due(now: Date().epoch).map { p in
+                    CLLocation(coordinate: CLLocationCoordinate2D(latitude: p.coordinate.latitude, longitude: p.coordinate.longitude),
+                               altitude: p.altitude?.doubleValue ?? 0, horizontalAccuracy: p.horizontalAccuracy?.doubleValue ?? 5,
+                               verticalAccuracy: p.altitude == nil ? -1 : 8, course: -1, speed: p.speed?.doubleValue ?? -1,
+                               timestamp: Date(timeIntervalSince1970: p.time))
+                }
+                if !fixes.isEmpty { self.ingest(fixes, replayed: true) }
+            }
+        }
+    }
+    #endif
 
     /// Picks up the recording restored from the checkpoint: GPS straight away (the app may have been relaunched
     /// in the background, where no view appears to start it), then the day's stats and state from the saved track.
@@ -101,9 +159,13 @@ final class LocationRecorder: NSObject {
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
     }
 
+    /// Whether the map wants GPS while nothing records: not on the sign-in screen, which has no map (battery).
+    @ObservationIgnored var mapWantsLocation: () -> Bool = { true }
+
     /// Location for the map, without recording.
     func startMonitoring() {
         if isRecording { beginBackgroundUpdates(); if !isPaused { startAltimeter() } }
+        else if !mapWantsLocation() { return }
         manager.startUpdatingLocation()
     }
 
@@ -164,12 +226,17 @@ final class LocationRecorder: NSObject {
         fullPower()
         startClock()
         onStart?(false)
+        #if DEBUG
+        // A replay's morning so far, as if the day had been recorded since its first fix.
+        if let replay { loadDemo(replay.soFar(now: Date().epoch), demo: false) }
+        #endif
     }
 
-    /// Developer demo: pretend the morning so far was [demo] (see DemoDay).
-    func loadDemo(_ demo: [TrackPoint]) {
+    /// Developer demo: pretend the morning so far was [demo] (see DemoDay). A replay's morning ([demo] false) is
+    /// recorded like a real one: auto-pause works and the day is filed at the end.
+    func loadDemo(_ demo: [TrackPoint], demo isDemo: Bool = true) {
         guard isRecording, demo.count > 10 else { return }
-        isDemo = true
+        self.isDemo = isDemo
         points = demo
         // With the map: the demo's lifts named and drawn by kind in the drawer's list.
         let analysis = PistioCore.shared.analyseLive(points: points, map: currentMap(), previous: nil, now: points.last?.time ?? 0)
@@ -309,7 +376,10 @@ final class LocationRecorder: NSObject {
         }
     }
 
-    fileprivate func ingest(_ locations: [CLLocation]) {
+    fileprivate func ingest(_ locations: [CLLocation], replayed: Bool = false) {
+        #if DEBUG
+        if replayPending, !replayed { return }
+        #endif
         if isRecording, autoPauseMap != currentMap()?.id {
             autoPauseMap = currentMap()?.id
             autoPause.useMap(map: currentMap())
@@ -356,7 +426,7 @@ final class LocationRecorder: NSObject {
 
     fileprivate func updateAuthorization(_ status: CLAuthorizationStatus) {
         authorization = status
-        if (status == .authorizedWhenInUse || status == .authorizedAlways) && (appActive || isRecording) {
+        if (status == .authorizedWhenInUse || status == .authorizedAlways) && ((appActive && mapWantsLocation()) || isRecording) {
             manager.startUpdatingLocation()
         }
     }
