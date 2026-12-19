@@ -238,8 +238,9 @@ fun SkiScreen(vm: AppViewModel) {
     val tracking = rec.isRecording && rec.segments.any { it.kind != app.pistio.core.activity.ActivityKind.STOPPED }
     // One speed-colour analysis per recording; the track is redrawn only when the tracker publishes a new one (~10 s).
     val speedTrack = remember(rec.startedAt) { app.pistio.core.activity.LiveSpeedTrack() }
-    val trackLayer = remember(speedTrack, rec.track, rec.segments, tracking) {
-        if (tracking) trackItems(speedTrack, rec.track, rec.segments, density) else emptyList()
+    // The live state too: on a lift, the newest stretch is drawn dashed, not as a run (see LiveTrack).
+    val trackLayer = remember(speedTrack, rec.track, rec.segments, rec.state, tracking) {
+        if (tracking) trackItems(speedTrack, rec.track, rec.segments, rec.state, density) else emptyList()
     }
     val items = buildList {
         // Where you skied today: on top of the slopes, under friends and pins.
@@ -258,7 +259,8 @@ fun SkiScreen(vm: AppViewModel) {
             val crew = vm.container.crewIds()
             friends.filter { crew.isEmpty() || it.id in crew }
                 .forEach { f -> add(MapItem.Friend(f.position, f.name, f.activity.color, f.isStale(), ((app.pistio.core.Time.now() - f.updatedAt) / 60).toInt(),
-                    id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId)) }
+                    id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId,
+                    liftKind = app.pistio.core.activity.LiveStatus.friendLiftKind(f.activity, mapState?.first, f.position))) }
         }
         rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
         if (contributions.isNotEmpty()) {
@@ -469,7 +471,8 @@ private fun StartPanel(vm: AppViewModel, sp: Speech, resortName: String?) {
         val here = vm.tracker.state.value.lastPoint?.coordinate
         val resort = vm.mapState.value?.first
         if (here != null && resort != null && app.pistio.android.data.DemoSwitch.on()) {
-            vm.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(resort, here, app.pistio.core.Time.now()))
+            val demo = app.pistio.core.activity.DemoDay.track(resort, here, app.pistio.core.Time.now())
+            vm.tracker.loadDemo(if (app.pistio.android.data.DemoSwitch.midLift()) app.pistio.core.activity.DemoDay.midLift(demo, app.pistio.core.Time.now()) else demo)
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->

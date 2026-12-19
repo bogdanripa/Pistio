@@ -119,8 +119,12 @@ struct SkiView: View {
             }
         }
         // Your track: rebuilt from new fixes at most every couple of seconds (see LiveTrackLayer).
+        // The live state too: on a lift, the newest stretch is drawn dashed, not as a run (see LiveTrack).
         .onChange(of: model.recorder.points.count, initial: true) { _, _ in
-            track.update(points: model.recorder.points, segments: model.recorder.liveSegments)
+            track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
+        }
+        .onChange(of: model.recorder.liveState) { _, _ in
+            track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
         }
         .onChange(of: model.autoResort.away) { _, away in if away { awayDismissed = false } }
         // A new day opens the drawer half way again.
@@ -296,6 +300,7 @@ struct SkiView: View {
                 ForEach(model.friends.friends.filter { model.crewIds.isEmpty || model.crewIds.contains($0.id) }) { f in
                     Annotation("", coordinate: f.position.cl, anchor: .bottom) {
                         FriendBubble(name: f.name, picture: picture(f.id), status: f.activity.color, statusSymbol: f.activity.symbol,
+                                     liftKind: LiveStatus.shared.friendLiftKind(activity: f.activity, map: model.map, at: f.position),
                                      updatedAt: f.updatedAt, stale: f.isStale(), highlight: f.id == model.rideShares.leaderId)
                             .onTapGesture { friendSheet = FriendID(id: f.id) }
                     }
@@ -394,9 +399,14 @@ struct StartPanel: View {
             Button {
                 model.autoResort.welcome = nil
                 model.recorder.startRecording()
-                // Developer demo (launch with -demoDay YES): a made-up morning on the open map.
-                if UserDefaults.standard.bool(forKey: "demoDay"), let resort = model.map, let here = model.recorder.lastPoint?.coordinate {
-                    model.recorder.loadDemo(DemoDay.shared.track(map: resort, from: here, end: Date().epoch))
+                // Developer demo (launch with -demoDay YES): a made-up morning on the open map; adding
+                // -demoMidLift YES stops it 45 s into a lift ride (the live track on a lift).
+                let midLift = UserDefaults.standard.bool(forKey: "demoMidLift")
+                if UserDefaults.standard.bool(forKey: "demoDay") || midLift, let resort = model.map,
+                   let here = model.recorder.lastPoint?.coordinate {
+                    let demo = DemoDay.shared.track(map: resort, from: here, end: Date().epoch)
+                    model.recorder.loadDemo(midLift
+                                            ? DemoDay.shared.midLift(track: demo, end: Date().epoch, into: 45) : demo)
                 }
             } label: {
                 Text("START").font(.display(26)).tracking(1.5).foregroundStyle(.white)

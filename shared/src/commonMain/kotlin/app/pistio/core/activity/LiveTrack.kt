@@ -13,6 +13,10 @@ data class LivePiece(val lift: Boolean, val coordinates: List<Coordinate>)
  * Lift segments from the live analysis are lifts. The newest stretch is often not confirmed yet (a lift
  * only becomes one after [ActivitySegmenter.Config.minLiftDuration] and [ActivitySegmenter.Config.minLiftClimb]),
  * and points may run past the last segment: there, a sustained climb is drawn as a lift too.
+ * The live state ([LiveActivityDetector]) decides the newest stretch: while it says the skier is on a lift, the
+ * fixes since they boarded (the lowest point since the last lift, or the end of that lift when it's the same ride)
+ * are a lift too, joined to the dashed line, even before the climb is long enough to stand on its own; they
+ * only become a run once the state says skiing.
  * Everything that isn't a lift ride is the track line, stops included ([still] marks the inside of a stop, which
  * is drawn straight across), so the track is one connected line: neighbouring pieces share their end point.
  * Lift rides are near-straight, so they are simplified: a dash pattern then runs along the cable instead of
@@ -25,8 +29,8 @@ object LiveTrack {
     private const val MIN_CLIMB_DURATION = 60.0
     private const val MIN_CLIMB = 30.0
 
-    fun pieces(points: List<TrackPoint>, segments: List<ActivitySegment>, maxPoints: Int = 3000): List<LivePiece> {
-        val out = ranges(points, segments)
+    fun pieces(points: List<TrackPoint>, segments: List<ActivitySegment>, state: ActivityKind? = null, maxPoints: Int = 3000): List<LivePiece> {
+        val out = ranges(points, segments, state)
         val step = maxOf(1, points.size / maxPoints)
         return out.map { (lift, r) ->
             val idx = (r step step).toMutableList().also { if (it.last() != r.last) it += r.last }
@@ -37,9 +41,10 @@ object LiveTrack {
 
     /**
      * The stretches of [points] in order: lift rides (true) and the rest (false), as fix index ranges. They cover
-     * the whole track and each starts at the fix the one before it ended on.
+     * the whole track and each starts at the fix the one before it ended on. [state] is the live state: on a lift,
+     * the newest stretch is a lift from where the skier boarded.
      */
-    fun ranges(points: List<TrackPoint>, segments: List<ActivitySegment>): List<Pair<Boolean, IntRange>> {
+    fun ranges(points: List<TrackPoint>, segments: List<ActivitySegment>, state: ActivityKind? = null): List<Pair<Boolean, IntRange>> {
         if (points.size < 2) return emptyList()
         val last = points.lastIndex
         var alt: DoubleArray? = null
@@ -59,6 +64,42 @@ object LiveTrack {
             from = b
         }
         out += rest(from, last)
+        if (state == ActivityKind.LIFT) {
+            val smoothed = alt ?: ActivitySegmenter().smoothedAltitudes(points)
+            return liftTail(smoothed, out)
+        }
+        return out
+    }
+
+    /** A dip of more than this (m) below where the last lift ended is a new descent, not a cabin's dip. */
+    private const val SAME_RIDE_DIP = 15.0
+    /** A ride just boarded has climbed at least this (m) from the bottom station. */
+    private const val NEW_RIDE_CLIMB = 3.0
+
+    /**
+     * On a lift now: the newest stretch ([out]'s last piece, when it isn't already a lift) is a lift from where
+     * the skier boarded. Right after a lift and no lower than [SAME_RIDE_DIP] below its end, it's the same ride
+     * (a level or dipping stretch, or fixes the analysis hasn't caught up with): one lift. Otherwise the ride
+     * starts at the last fix near the stretch's lowest point (the bottom station, after any queue).
+     */
+    private fun liftTail(alt: DoubleArray, out: MutableList<Pair<Boolean, IntRange>>): List<Pair<Boolean, IntRange>> {
+        val (lift, r) = out.lastOrNull() ?: return out
+        if (lift || r.last <= r.first) return out
+        val before = out.getOrNull(out.size - 2)
+        var low = r.first
+        for (i in r) if (alt[i] < alt[low]) low = i
+        if (before != null && before.first && alt[low] >= alt[r.first] - SAME_RIDE_DIP) {
+            out.removeAt(out.lastIndex); out.removeAt(out.lastIndex)
+            out += true to (before.second.first..r.last)
+            return out
+        }
+        var board = r.first
+        for (i in r) if (alt[i] <= alt[low] + 1.0) board = i
+        // Not climbing from there yet (the state lags a descent by a few seconds): no ride to draw.
+        if (board >= r.last || alt[r.last] - alt[board] < NEW_RIDE_CLIMB) return out
+        out.removeAt(out.lastIndex)
+        if (board > r.first) out += false to (r.first..board)
+        out += true to (board..r.last)
         return out
     }
 

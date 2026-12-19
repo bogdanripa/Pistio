@@ -269,13 +269,13 @@ private struct DayTrackOverlay: MapContent {
         let all = insights.pieces.enumerated().map { i, p in
             (Piece(id: i, coords: p.path.map(\.cl), color: Color(argb: p.color), dashed: p.dashed), focus == nil || Int(p.entry) == focus)
         }
-        // Descents are coloured by speed (yellow slow → magenta fast) over a dark edge; lifts keep a white one.
+        // Descents are coloured by speed (yellow slow → orange → red fast) over a dark edge; lifts keep a white one.
         let speeds = insights.speedLines.enumerated().map { i, l in
             (Speed(id: i, coords: l.coordinates.map(\.cl), band: Int(l.band)), focus == nil || Int(l.entry) == focus)
         }
         let on = all.filter(\.1).map(\.0), off = all.filter { !$0.1 }.map(\.0)
         let fast = speeds.filter(\.1).map(\.0), dim = speeds.filter { !$0.1 }.map(\.0)
-        let w: Double = focus == nil ? 5 : 6.5
+        let w: Double = focus == nil ? 6 : 7.5
         // Everything else steps back when one run or lift is picked.
         ForEach(off.filter(\.dashed)) { p in
             MapPolyline(coordinates: p.coords).stroke(p.color.opacity(0.22),

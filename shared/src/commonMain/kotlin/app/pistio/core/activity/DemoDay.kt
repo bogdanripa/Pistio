@@ -71,6 +71,21 @@ object DemoDay {
     }
 
     /**
+     * [track] stopped [into] seconds into its last lift ride that follows a run (lifts are ridden at 5 m/s), and
+     * retimed to end at [end]: the live map mid-lift, for screenshots. The whole [track] when it has no such ride.
+     */
+    fun midLift(track: List<TrackPoint>, end: Double, into: Double = 45.0): List<TrackPoint> {
+        fun lift(p: TrackPoint) = p.speed == 5.0
+        val start = (1 until track.size).lastOrNull { i ->
+            lift(track[i]) && !lift(track[i - 1]) && track.subList(maxOf(0, i - 120), i).any { (it.speed ?: 0.0) > 5.0 } &&
+                track.drop(i).takeWhile(::lift).let { it.isNotEmpty() && it.last().time - track[i].time > into + 10 }
+        } ?: return track
+        val cut = track.filterIndexed { i, p -> i < start || p.time <= track[start].time + into }
+        val shift = end - cut.last().time
+        return cut.map { it.copy(time = it.time + shift) }
+    }
+
+    /**
      * A made-up day for the Logbook, for simulator screenshots of the day view (debug builds only; a demo morning
      * is never saved as a real day): 4 minutes in the queue at the bottom of [lift] with the phone standing still,
      * the ride up with a good fix only every [cabinFix] seconds (as a phone in a gondola records it), then the demo

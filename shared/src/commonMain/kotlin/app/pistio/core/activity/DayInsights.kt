@@ -258,7 +258,7 @@ class DayInsights private constructor(
             }
             // Descents by speed, on the day's own scale.
             val descents = pieces.filter { !it.dashed }
-            val scale = SpeedBands.scale(SpeedBands.speeds(points, descents.map { it.startIndex..it.endIndex }))
+            val scale = SpeedBands.scaleFor(points, descents.map { it.startIndex..it.endIndex })
             val bands = SpeedBands.bands(points, scale)
             val speedLines = descents.flatMap { SpeedBands.lines(points, bands, it.startIndex, it.endIndex, step, it.entry) }
             // The header counts what the list shows: a cabin ride in pieces is one ride there too.
