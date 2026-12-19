@@ -540,7 +540,7 @@ struct RecordingPanel: View {
             if stop != .peek {
                 if stats.runs > 0 {
                     HStack(alignment: .top, spacing: 8) {
-                        LiveStat(value: Format.speedNumber(stats.averageSpeed), unit: "km/h", label: sp.t(en: "Avg speed", ro: "Viteză medie"))
+                        LiveStat(value: Format.speedNumber(stats.averageSpeed), unit: "km/h", label: sp.t(en: "Typical speed", ro: "Viteză tipică"))
                         LiveStat(value: Format.distanceNumber(stats.verticalDescent), unit: Format.distanceUnit(stats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"))
                         LiveStat(value: "\(stats.liftRides)", unit: "", label: sp.t(en: "Lifts", ro: "Instalații"))
                     }
