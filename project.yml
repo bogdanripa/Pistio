@@ -109,6 +109,12 @@ targets:
           ski-day reminders) notices when you reach a ski area so it can remind you to start recording.
         NSMotionUsageDescription: >-
           Pistio uses the barometer for an accurate altitude while you ski.
+        # Bump to add a friend (BumpToFriend.swift): asked the first time Add Friend opens, never at launch.
+        NSNearbyInteractionUsageDescription: >-
+          Hold the top of your iPhone to a friend's and Pistio adds you as friends.
+        NSLocalNetworkUsageDescription: >-
+          Pistio finds a friend's iPhone right next to yours, so you can add each other by touching phones.
+        NSBonjourServices: [_pistio-bump._tcp, _pistio-bump._udp]
         NSSupportsLiveActivities: true
         LSSupportsOpeningDocumentsInPlace: false
         UISupportsDocumentBrowser: false
