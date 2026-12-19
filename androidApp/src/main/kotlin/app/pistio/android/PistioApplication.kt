@@ -1,6 +1,7 @@
 package app.pistio.android
 
 import app.pistio.core.activity.ActivityKind
+import app.pistio.core.activity.LiveStatus
 import android.app.Application
 import app.pistio.android.data.AccountRepository
 import app.pistio.android.data.ContributionRepository
@@ -232,7 +233,8 @@ class AppContainer(app: Application) {
         mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary, ::speech,
         following = rideShares.view.map { v -> v.following?.let { f ->
             if (f.ended) RideShares.endedLine(f, speech()) else RideShares.followingLine(f, speech())
-        } }.stateIn(scope, SharingStarted.Eagerly, null))
+        } }.stateIn(scope, SharingStarted.Eagerly, null),
+        liftKind = { r -> LiveStatus.liftKind(r.state, r.pause, mapState.value?.first, r.lastPoint?.coordinate) })
 
     /** Saves a nickname for [way] (or the lift/slope I'm on) and says what was understood. */
     fun teach(phrase: String, way: MapWay?, scope: AliasScope, groupId: String?): String {

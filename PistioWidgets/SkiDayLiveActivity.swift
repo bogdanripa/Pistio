@@ -23,7 +23,8 @@ struct SkiDayLiveActivity: Widget {
             let a = context.attributes, s = context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(s.activityLabel, systemImage: symbol(s.activity)).font(.caption.weight(.semibold)).foregroundStyle(brandTeal)
+                    Label { Text(s.activityLabel) } icon: { ActivityIcon(state: s, size: 16) }
+                        .font(.caption.weight(.semibold)).foregroundStyle(brandTeal)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(timerInterval: a.startedAt...Date.distantFuture, countsDown: false)
@@ -48,11 +49,11 @@ struct SkiDayLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                Image(systemName: symbol(s.activity)).foregroundStyle(brandTeal)
+                ActivityIcon(state: s, size: 18).foregroundStyle(brandTeal)
             } compactTrailing: {
                 Text(String(format: "%.1f km", s.distanceKm)).font(.caption2.monospacedDigit())
             } minimal: {
-                Image(systemName: symbol(s.activity)).foregroundStyle(brandTeal)
+                ActivityIcon(state: s, size: 18).foregroundStyle(brandTeal)
             }
         }
     }
@@ -61,9 +62,30 @@ struct SkiDayLiveActivity: Widget {
 private func symbol(_ activity: String) -> String {
     switch activity {
     case "skiing": return "figure.skiing.downhill"
-    case "lift": return "cablecar.fill"
     case "paused": return "pause.circle.fill"
     default: return "snowflake"
+    }
+}
+
+/// What I'm doing, as an icon. On a lift it's that lift's own icon (a gondola, a chair, a cable car, a drag), from the
+/// template assets in LiftIconAssets: the same outlines as the map (shared LiftIcons). A lift we can't place, or a
+/// kind this build doesn't know, shows the generic lift. Otherwise an SF Symbol.
+private struct ActivityIcon: View {
+    let state: SkiDayAttributes.ContentState
+    /// The lift glyph's box, in points (SF Symbols size with the font).
+    var size: CGFloat
+
+    private static let liftKinds: Set<String> = ["gondola", "chair", "cable_car", "drag", "generic"]
+
+    var body: some View {
+        if state.activity == "lift" {
+            let kind = state.liftKind.flatMap { Self.liftKinds.contains($0) ? $0 : nil } ?? "generic"
+            Image("lift_" + kind).renderingMode(.template).resizable().scaledToFit()
+                .frame(width: size, height: size)
+                .accessibilityLabel(state.activityLabel)
+        } else {
+            Image(systemName: symbol(state.activity))
+        }
     }
 }
 
@@ -74,7 +96,7 @@ private struct LockScreenView: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
-                Image(systemName: symbol(state.activity)).font(.title2).foregroundStyle(brandTeal).frame(width: 30)
+                ActivityIcon(state: state, size: 26).font(.title2).foregroundStyle(brandTeal).frame(width: 30)
                 Rectangle().fill(.white.opacity(0.3)).frame(width: 1, height: 26)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(attributes.dayTitle).font(.headline)

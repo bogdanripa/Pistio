@@ -136,6 +136,8 @@ targets:
     sources:
       - path: PistioWidgets
       - path: LiveActivity
+      # The lift icons (template SVGs, generated from shared LiftIcons) for the Live Activity.
+      - path: LiftIconAssets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pistio.ios.widgets
@@ -156,6 +158,7 @@ targets:
     sources:
       - path: PistioWatch
       - path: WatchShared
+      - path: LiftIconAssets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pistio.ios.watchkitapp

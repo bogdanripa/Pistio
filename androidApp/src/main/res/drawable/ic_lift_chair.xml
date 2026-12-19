@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from LiftIcons (CHAIR) in shared/…/map/LiftKind.kt; regenerate with docs/brand/make_lift_icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="nonZero" android:pathData="M1 6.2 L23 2.2 L23 3.9 L1 7.9 Z M15.2 4 H16.8 V9.5 H15.2 Z M14.2 9 H17.8 V19.6 H14.2 Z M4.6 16.4 H17.8 V19.6 H4.6 Z M6.4 11.8 H14.2 V13.8 H6.4 Z M6.4 11.8 H8.3 V16.4 H6.4 Z M6 19.6 H8 L6.1 23 H4.1 Z" />
+</vector>
