@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import CoreLocation
 import UserNotifications
+import UIKit
 import Shared
 
 /// App-wide state. Each service is itself @Observable so views can observe what they read.
@@ -224,6 +225,82 @@ final class AppModel {
             }
         }
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
+        // Friend requests reach this iPhone while Pistio is closed (when the server has an APNs key).
+        if server.hasSession, !askedForPushToken {
+            askedForPushToken = true
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+    }
+
+    // MARK: Friend requests
+
+    /// The incoming request to ask about now ("Bogdan wants to be your friend"), or nil: none, put off
+    /// with "Later", or the skier is mid-run on a recording day (asked at the next stop instead).
+    var friendRequestToAsk: FriendRequest? {
+        guard account.account != nil, social.welcome == nil else { return nil }
+        return FriendRequestPrompt.shared.next(requests: social.requests, putOff: social.putOff, recording: recorder.isRecording,
+                                               paused: recorder.isPaused, activity: recorder.liveState)
+    }
+
+    /// "Sergiu accepted your friend request" to show now (after any request waiting for my answer; not mid-run).
+    var acceptedToShow: FriendRequest? {
+        guard account.account != nil, social.welcome == nil, friendRequestToAsk == nil else { return nil }
+        return FriendRequestPrompt.shared.nextAccepted(requests: social.requests, recording: recorder.isRecording,
+                                                       paused: recorder.isPaused, activity: recorder.liveState)
+    }
+
+    /// The app came to the front: requests put off with "Later" are asked about again, and fresh ones fetched.
+    func cameToFront() {
+        social.putOff = []
+        Task { await connectServer() }
+    }
+
+    @ObservationIgnored private var pushToken: String?
+    /// registerForRemoteNotifications once per launch (iOS hands the token back; it rarely changes).
+    @ObservationIgnored private var askedForPushToken = false
+
+    /// APNs gave this iPhone a token (UIApplicationDelegate): the server keeps it for my account.
+    func pushTokenReceived(_ data: Data) {
+        let token = data.map { String(format: "%02x", $0) }.joined()
+        pushToken = token
+        guard server.hasSession else { return }
+        #if DEBUG
+        let sandbox = true
+        #else
+        let sandbox = false
+        #endif
+        let server = self.server, lang = speech.lang == .ro ? "ro" : "en"
+        // Battery: sent once per token, account and language, not every time the app comes to the front.
+        let key = "\(userId)|\(lang)|\(token)"
+        guard UserDefaults.standard.string(forKey: "pushTokenSent") != key else { return }
+        Task {
+            do {
+                try await server.putPushToken(token, sandbox: sandbox, lang: lang)
+                UserDefaults.standard.set(key, forKey: "pushTokenSent")
+                Diag.log("push", "registered")
+            }
+            catch { Diag.log("push", "register_failed", ["status": PistioServer.status(of: error)], level: "warn") }
+        }
+    }
+
+    /// Asks once for notification permission, at a moment it makes sense (Friends tab, sending a request).
+    func askForNotificationsIfNeeded() {
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            guard s.authorizationStatus == .notDetermined else { return }
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                Task { @MainActor in
+                    Diag.log("push", "permission", ["granted": granted])
+                    if granted { UIApplication.shared.registerForRemoteNotifications() }
+                }
+            }
+        }
+    }
+
+    /// A tapped friend-request notification: straight to Friends (the prompt shows there).
+    func openedFriendNotification() {
+        selectedTab = .friends
+        social.putOff = []
+        Task { await connectServer() }
     }
 
     @ObservationIgnored private var started = false

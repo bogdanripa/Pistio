@@ -140,6 +140,7 @@ fun FriendsScreen(vm: AppViewModel) {
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(Modifier.heightIn(min = 6.dp))
+            FriendRequestsSection(vm, sp)
             suggestion?.let { s ->
                 androidx.compose.material3.Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Brand.Ice)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -256,6 +257,7 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
     val context = LocalContext.current
     var askNearby by remember { mutableStateOf(false) }
     var shaking by remember { mutableStateOf(false) }
+    var finding by remember { mutableStateOf(false) }
     val shareLink: () -> Unit = {
         val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, group, vm.map?.id)
         val text = Invites.message(r.invite, r.link, sp.lang)
@@ -274,11 +276,17 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
     }
     if (askNearby) AlertDialog(onDismissRequest = { askNearby = false },
         title = { Text(sp.t("Is your friend next to you?", "Prietenul tău e lângă tine?")) },
-        text = { Text(sp.t("If they are, you both shake your phones and you're friends. If not, send them a link.",
-            "Dacă da, scuturați amândoi telefoanele și sunteți prieteni. Dacă nu, trimite-i un link.")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(sp.t("If they are, you both shake your phones and you're friends. If not, find them on Pistio or send them a link.",
+                    "Dacă da, scuturați amândoi telefoanele și sunteți prieteni. Dacă nu, caută-l pe Pistio sau trimite-i un link."))
+                TextButton(onClick = { askNearby = false; finding = true }) { Text(sp.t("No, find them on Pistio", "Nu, îl caut pe Pistio")) }
+            }
+        },
         confirmButton = { TextButton(onClick = { askNearby = false; shaking = true }) { Text(sp.t("Yes, shake phones", "Da, scuturăm")) } },
         dismissButton = { TextButton(onClick = { askNearby = false; shareLink() }) { Text(sp.t("No, send a link", "Nu, trimit un link")) } })
     if (shaking) ShakeDialog(vm, sp, onDismiss = { shaking = false }, sendLink = { shareLink() })
+    if (finding) FindFriendDialog(vm, sp, onDismiss = { finding = false }, sendLink = { shareLink() })
 }
 
 @Composable

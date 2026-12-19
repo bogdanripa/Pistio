@@ -76,6 +76,8 @@ class MainActivity : ComponentActivity() {
         Diag.log("app", "foreground")
         startForegroundUpdates()
         vm.friends.foreground = true
+        // Requests put off with "Later" are asked about again each time Pistio comes to the front.
+        vm.social.putOff.value = emptySet()
         // Friends server session (silently, for accounts signed in before it existed), then sync.
         val activity = this
         lifecycleScope.launch { vm.container.connectServer(activity) }
@@ -99,6 +101,12 @@ class MainActivity : ComponentActivity() {
 
     /** .gpx / .skiz opened or shared from another app go straight to import. */
     private fun handleIntent(intent: Intent?) {
+        // A friend-request notification: Friends, where the prompt and the requests are.
+        if (intent?.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS, false) == true) {
+            intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS)
+            vm.tab.value = Tab.FRIENDS
+            return
+        }
         // From the ski-day reminder: "Start" / "Finish".
         if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME, false) == true) {
             intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME)

@@ -1,7 +1,21 @@
 import SwiftUI
+import Shared
+
+/// Only for the APNs device token (SwiftUI has no hook for it).
+final class PushDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { @MainActor in AppModel.shared.pushTokenReceived(deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        // No push entitlement in the build (or the simulator without one): requests still show in-app.
+        Task { @MainActor in Diag.log("push", "no_token", ["error": String(describing: error).prefix(200).description], level: "warn") }
+    }
+}
 
 @main
 struct PistioApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
     @State private var model = AppModel.shared
     @Environment(\.scenePhase) private var scenePhase
     /// The in-app splash ("powered by La Monitori") on a cold start only.
@@ -45,7 +59,7 @@ struct PistioApp: App {
             }
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
-                if phase == .active { Task { await model.connectServer() } }
+                if phase == .active { model.cameToFront() }
             }
             .onOpenURL { url in
                 // Google sign-in redirect first, then invite links; anything else is a shared track file.
@@ -72,6 +86,7 @@ struct RootView: View {
                 .tag(AppModel.Tab.ski)
             FriendsView()
                 .tabItem { Label(sp.t(en: "Friends", ro: "Prieteni"), systemImage: "person.2") }
+                .badge(model.social.requests.incoming.count)
                 .tag(AppModel.Tab.friends)
             LogbookView()
                 .tabItem { Label(sp.t(en: "Logbook", ro: "Jurnal"), systemImage: "book.closed") }
@@ -81,5 +96,6 @@ struct RootView: View {
                 .tag(AppModel.Tab.more)
         }
         .modifier(InviteWelcomeModifier())
+        .modifier(FriendRequestPromptModifier())
     }
 }

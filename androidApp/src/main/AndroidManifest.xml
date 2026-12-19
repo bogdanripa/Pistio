@@ -67,6 +67,15 @@
 
         <!-- GPS with the screen off, while recording or following a route.
              Started from the foreground, so no background-location permission is needed. -->
+        <!-- Friend requests while Pistio is closed (Firebase Cloud Messaging; off until a Firebase project is set up) -->
+        <service
+            android:name=".data.PistioMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".data.RecordingService"
             android:exported="false"

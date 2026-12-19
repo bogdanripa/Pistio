@@ -10,6 +10,7 @@ import app.pistio.android.data.LiveLocationService
 import app.pistio.android.data.LocationTracker
 import app.pistio.android.data.LogbookRepository
 import app.pistio.android.data.PresenceManager
+import app.pistio.android.data.PushRegistrar
 import app.pistio.core.social.Sighting
 import app.pistio.core.social.Crew
 import app.pistio.android.data.NearbyAnnouncer
@@ -187,6 +188,9 @@ class AppContainer(app: Application) {
     }
 
     val social = SocialRepository(app.filesDir, server, scope)
+    /** Friend-request pushes (FCM), when the build has a Firebase project. */
+    val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
+        { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } })
 
     /**
      * Makes sure this phone has a friends-server session (trading a Google ID token for one), then
@@ -202,6 +206,7 @@ class AppContainer(app: Application) {
             if (!ok) return
         }
         social.sync(settings.current.displayName.takeIf { it != "Me" })
+        push.register()
     }
 
     /** How Pistio talks to this skier: their language and their (and their groups') nicknames. */

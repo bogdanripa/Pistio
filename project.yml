@@ -71,6 +71,9 @@ targets:
           - applinks:pistio-coolify.bogdanripa.com
         com.apple.developer.applesignin:
           - Default
+        # Push notifications (friend requests). Xcode's automatic signing turns the capability on for
+        # app.pistio.ios; App Store builds are re-signed with "production".
+        aps-environment: development
     info:
       path: Pistio/Info.plist
       properties:

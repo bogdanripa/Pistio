@@ -94,6 +94,52 @@ final class PistioServer {
 
     func social() async throws -> SocialGraph { try await socialCall("GET", "/api/social") }
 
+    /// Friends, groups and the friend requests waiting for an answer, in one call.
+    func socialAndRequests() async throws -> (graph: SocialGraph, requests: FriendRequests) {
+        let s = try await text("GET", "/api/social", nil)
+        return (try PistioJson.shared.decodeServerSocial(s: s), PistioJson.shared.decodeFriendRequests(s: s))
+    }
+
+    // MARK: Friend requests (server/friendrequests.js)
+
+    /// People I skied near lately (or share a trip group with), not friends yet; [query] filters by name.
+    func nearbyPeople(query: String) async throws -> [NearbyPerson] {
+        let q = query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        return PistioJson.shared.decodeNearbyPeople(s: try await text("GET", "/api/friend-requests/people?q=\(q)", nil))
+    }
+
+    /// A request to someone from the list ([toId]) or by exact sign-in email.
+    func sendFriendRequest(toId: String? = nil, email: String? = nil) async throws -> (reply: SendRequestReply, raw: String) {
+        var body: [String: Any] = [:]
+        if let toId { body["toId"] = toId }
+        if let email { body["email"] = email }
+        let s = try await text("POST", "/api/friend-requests", body)
+        return (try PistioJson.shared.decodeSendRequest(s: s), s)
+    }
+
+    /// Accept or decline one I received. The raw reply carries friends, groups and the requests left.
+    func answerFriendRequest(_ id: String, accept: Bool) async throws -> String {
+        try await text("POST", "/api/friend-requests/\(Self.escape(id))/\(accept ? "accept" : "decline")", nil)
+    }
+
+    /// "Sergiu accepted your friend request" was shown: the server won't list it again.
+    func seenAcceptedRequest(_ id: String) async throws -> String {
+        try await text("POST", "/api/friend-requests/\(Self.escape(id))/seen", nil)
+    }
+
+    func cancelFriendRequest(_ id: String) async throws -> String {
+        try await text("DELETE", "/api/friend-requests/\(Self.escape(id))", nil)
+    }
+
+    /// This iPhone's APNs token, so friend requests can reach it while Pistio is closed.
+    func putPushToken(_ token: String, sandbox: Bool, lang: String) async throws {
+        _ = try await call("PUT", "/api/push-token", ["token": token, "platform": "ios", "env": sandbox ? "sandbox" : "production", "lang": lang])
+    }
+
+    func deletePushToken(_ token: String) async {
+        _ = try? await call("DELETE", "/api/push-token", ["token": token])
+    }
+
     func removeFriend(_ id: String) async throws { _ = try await call("DELETE", "/api/friends/\(Self.escape(id))") }
 
     func leaveGroup(_ id: String) async throws { _ = try await call("POST", "/api/groups/\(Self.escape(id))/leave") }

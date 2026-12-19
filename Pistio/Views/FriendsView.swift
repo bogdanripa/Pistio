@@ -31,6 +31,8 @@ struct FriendsView: View {
                 Section { CrewHero(crew: crew) }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
 
+                FriendRequestsSection()
+
                 if let s = suggestion {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
@@ -136,6 +138,7 @@ struct FriendsView: View {
                 }
             }
             .refreshable { await model.refreshFriends() }
+            .onAppear { if !model.social.requests.isEmpty { model.askForNotificationsIfNeeded() } }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
             .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id).presentationDetents([.medium]) }
@@ -224,6 +227,7 @@ struct InviteButton: View {
     @State private var message: String?
     @State private var askNearby = false
     @State private var shaking = false
+    @State private var finding = false
 
     var body: some View {
         let sp = model.speech
@@ -241,8 +245,12 @@ struct InviteButton: View {
         .confirmationDialog(sp.t(en: "Is your friend next to you?", ro: "Prietenul tău e lângă tine?"),
                             isPresented: $askNearby, titleVisibility: .visible) {
             Button(sp.t(en: "Yes, shake phones together", ro: "Da, scuturăm telefoanele")) { shaking = true }
+            Button(sp.t(en: "No, find them on Pistio", ro: "Nu, îl caut pe Pistio")) { finding = true }
             Button(sp.t(en: "No, send a link", ro: "Nu, trimit un link")) { shareLink() }
             Button(sp.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+        }
+        .sheet(isPresented: $finding) {
+            FindFriendSheet { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
         }
         .fullScreenCover(isPresented: $shaking) {
             ShakeView { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }

@@ -18,6 +18,8 @@ import { serve, exitOnSignals } from './lifecycle.js';
 import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
 import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
+import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
+import { PUSH_SCHEMA, createPush } from './push.js';
 import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
@@ -180,6 +182,8 @@ export async function verifyGoogle(idToken) {
       id: `google:${payload.sub}`,
       name: str(payload.given_name, 80) || str(payload.name, 80) || 'Skier',
       picture: str(payload.picture, 500),
+      // Only to find people by exact email (hashed before it's stored); never kept as text.
+      email: payload.email_verified === false ? null : str(payload.email, 254),
     };
   } catch {
     throw new HttpError(401, 'bad_id_token');
@@ -196,7 +200,8 @@ export async function verifyApple(idToken) {
   try {
     const { payload } = await jwtVerify(idToken, appleKeys, { issuer: 'https://appleid.apple.com', audience: APPLE_AUDIENCES });
     if (!payload.sub) throw new Error('no sub');
-    return { id: `apple:${payload.sub}`, name: 'Skier', picture: null };
+    // Apple's email may be a private relay address; it's only hashed, for finding friends by exact email.
+    return { id: `apple:${payload.sub}`, name: 'Skier', picture: null, email: str(payload.email, 254) };
   } catch {
     throw new HttpError(401, 'bad_id_token');
   }
@@ -250,6 +255,9 @@ export function createApp({
   queueLimit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }),
   logLimit = createRateLimiter({ max: 240, windowMs: 3600 * 1000 }),
   reviewLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  friendRequestLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
+  emailLookupLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  push = createPush(),
   env = process.env,
 }) {
   const q = (text, params) => pool.query(text, params);
@@ -291,16 +299,23 @@ export function createApp({
   async function startSession(who, sentName) {
     const name = sentName || who.name;
     await q(
-      `INSERT INTO users (id, name, picture) VALUES ($1, $2, $3)
+      `INSERT INTO users (id, name, picture, email_hash) VALUES ($1, $2, $3, $4)
        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, picture = COALESCE(EXCLUDED.picture, users.picture),
-                                      updated_at = now()`, [who.id, name, who.picture]);
+                                      email_hash = COALESCE(EXCLUDED.email_hash, users.email_hash), updated_at = now()`,
+      [who.id, name, who.picture, emailHash(who.email, env.EMAIL_HASH_SALT || '')]);
     const token = crypto.randomBytes(32).toString('base64url');
     await q('INSERT INTO sessions (token_hash, user_id) VALUES ($1, $2)', [sha256(token), who.id]);
     const me = await q(`SELECT ${PIC('users')} AS picture FROM users WHERE id = $1`, [who.id]);
     return { token, user: { id: who.id, name, picture: me.rows[0]?.picture || undefined } };
   }
 
+  const requests = friendRequestRoutes({
+    q, HttpError, readJson, str, now, PIC, social, push, salt: env.EMAIL_HASH_SALT || '',
+    limits: { send: friendRequestLimit, email: emailLookupLimit },
+  });
+
   const routes = {
+    ...requests.routes,
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
@@ -532,7 +547,8 @@ export function createApp({
       };
     },
 
-    'GET /api/social': async (_req, me) => social(me),
+    /** Friends, groups, and friend requests waiting for an answer ({ incoming, outgoing }). */
+    'GET /api/social': async (_req, me) => ({ ...(await social(me)), ...(await requests.pending(me)) }),
 
     /**
      * Shake to add a friend, step 1 { lat?, lon?, accuracy? }: waits up to ~10 s for others shaking
@@ -881,6 +897,7 @@ export function createApp({
 export async function migrate(pool) {
   await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
+  await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
