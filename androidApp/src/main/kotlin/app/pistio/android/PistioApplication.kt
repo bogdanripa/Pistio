@@ -138,6 +138,7 @@ class AppContainer(app: Application) {
         currentWay = { navigator.currentWay()?.displayName },
         battery = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)
             ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
+        charging = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)?.isCharging },
         currentArea = { mapState.value?.first?.id },
         pausedAt = { tracker.state.value.takeIf { it.isRecording && it.isPaused && !it.demo }?.lastPoint },
         heading = { headingTo() },

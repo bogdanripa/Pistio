@@ -419,6 +419,8 @@ data class Friend(
     val currentWay: String?,
     /** Battery % at [updatedAt], if they share it. */
     val battery: Int? = null,
+    /** Their phone was plugged in at [updatedAt], when known. */
+    val charging: Boolean? = null,
     /** They turned sharing off on purpose (Life360's "location paused"), as opposed to losing signal. */
     val sharingPaused: Boolean = false,
     /** Where they're navigating to and when they should get there, while it can still be true. */
@@ -458,6 +460,8 @@ class DemoFriendsService(private val enabled: () -> Boolean = { false }) : LiveL
                 updatedAt = now - if (i == 2) 400 else 20,
                 activity = if (way.isLift) ActivityKind.LIFT else if (i == 1) ActivityKind.STOPPED else ActivityKind.SKIING,
                 currentWay = way.displayName,
+                // Demo batteries: one charging, one in the amber band, one low and old.
+                battery = listOf(64, 38, 12)[i], charging = i == 0,
                 // Ana is navigating somewhere, so tapping her shows "Heading to … · ETA ~7 min".
                 heading = if (i == 0) catalog[(i * 7 + 14) % catalog.size].let { d ->
                     app.pistio.core.social.HeadingTo(d.displayName, d.geometry.last().latitude, d.geometry.last().longitude, etaAt = now + 420)

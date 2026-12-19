@@ -370,10 +370,12 @@ test('locations: heading to and late fixes from a phone that was offline', async
 
   // Navigating: friends see where to and when.
   const heading = { name: 'Rifugio Graffer', lat: 46.2369, lon: 10.8344, kind: 'poi', ref: 'n42', etaAt: t + 420 };
-  const put = await call('PUT', '/api/location', b, { lat: 46.22, lon: 10.82, area: 'madonna-di-campiglio', activity: 'SKIING', heading });
+  const put = await call('PUT', '/api/location', b, { lat: 46.22, lon: 10.82, area: 'madonna-di-campiglio', activity: 'SKIING', heading, battery: 41, charging: true });
   assert.equal(put.body.stored, true);
   let f = await friend();
   assert.deepEqual(f.heading, { ...heading, etaAt: Math.round(t + 420) });
+  assert.equal(f.battery, 41);
+  assert.equal(f.charging, true, 'charging travels with the battery reading');
 
   // Offline for a while: the fix that arrives late keeps its real time, so it shows as "5 min ago".
   await call('PUT', '/api/location', b, { lat: 46.225, lon: 10.825, area: 'madonna-di-campiglio', at: t + 30, heading });

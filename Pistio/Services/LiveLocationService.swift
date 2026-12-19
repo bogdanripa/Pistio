@@ -15,6 +15,8 @@ struct Friend: Identifiable, Hashable {
     var currentWay: String?
     /// Battery % at `updatedAt`, if they share it.
     var battery: Int? = nil
+    /// Their phone was plugged in at `updatedAt`, when known.
+    var charging: Bool? = nil
     /// They paused sharing on purpose (Life360's "location paused"), as opposed to losing signal.
     var sharingPaused = false
     /// Where they're navigating to and when they should get there, while it can still be true.
@@ -62,6 +64,8 @@ final class DemoFriendsService: LiveLocationService {
                           updatedAt: Date().addingTimeInterval(i == 2 ? -400 : -20),
                           activity: way.isLift ? .lift : (i == 1 ? .stopped : .skiing),
                           currentWay: way.displayName,
+                          // Demo batteries: one charging, one in the amber band, one low and old.
+                          battery: [64, 38, 12][i], charging: i == 0 ? true : false,
                           // Ana is navigating somewhere, so tapping her shows "Heading to … · ETA ~7 min".
                           heading: i == 0 ? {
                               let d = catalog[(i * 7 + 14) % catalog.count], end = d.geometry[d.geometry.count - 1]
@@ -150,10 +154,17 @@ final class ServerFriendsService: LiveLocationService {
             let level = UIDevice.current.batteryLevel
             return level >= 0 ? Int((level * 100).rounded()) : nil
         }()
+        let charging: Bool? = {
+            switch UIDevice.current.batteryState {
+            case .charging, .full: return true
+            case .unplugged: return false
+            default: return nil
+            }
+        }()
         let c = point.coordinate
         channel.offer(fix: LiveFix(lat: c.latitude, lon: c.longitude, alt: point.altitude, activity: activity.name,
                                    way: currentWay(), battery: battery.map { KotlinInt(value: Int32($0)) }, area: currentArea(),
-                                   at: point.time, heading: heading()))
+                                   at: point.time, heading: heading(), charging: charging.map { KotlinBoolean(value: $0) }))
         flush()
     }
 
@@ -209,7 +220,7 @@ final class ServerFriendsService: LiveLocationService {
         serverFriends = list.map { l in
             Friend(id: l.id, name: l.name, ability: .intermediate,
                    position: l.position ?? Coordinate(latitude: 0, longitude: 0), updatedAt: l.updatedAt,
-                   activity: l.activity ?? .stopped, currentWay: l.way, battery: l.battery,
+                   activity: l.activity ?? .stopped, currentWay: l.way, battery: l.battery, charging: l.charging,
                    sharingPaused: l.paused || l.position == nil,
                    heading: FriendLive.shared.headingCurrent(h: l.heading, fixAt: l.updatedAt.epoch, now: now) ? l.heading : nil)
         }

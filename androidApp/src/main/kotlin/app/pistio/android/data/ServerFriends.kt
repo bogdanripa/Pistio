@@ -40,6 +40,8 @@ class ServerFriendsService(
     private val recording: () -> Boolean,
     private val currentWay: () -> String?,
     private val battery: () -> Int?,
+    /** Plugged in right now, when the phone can tell. */
+    private val charging: () -> Boolean? = { null },
     /** The ski area you're in: friends see you only when they're at the same one (the server compares). */
     private val currentArea: () -> String? = { null },
     /** While the recording is paused, the last fix: re-shared every 5 min so friends see "paused", not "last seen". */
@@ -86,7 +88,7 @@ class ServerFriendsService(
         scope.launch {
             sendLock.withLock {
                 channel.offer(LiveFix(c.latitude, c.longitude, point.altitude, activity.name, currentWay(), battery(), currentArea(),
-                    point.time, heading()))
+                    point.time, heading(), charging()))
             }
             flush()
         }
@@ -145,7 +147,7 @@ class ServerFriendsService(
             Friend(
                 id = l.id, name = l.name, ability = Ability.INTERMEDIATE,
                 position = l.position ?: Coordinate(0.0, 0.0), updatedAt = l.updatedAt,
-                activity = l.activity ?: ActivityKind.STOPPED, currentWay = l.way, battery = l.battery,
+                activity = l.activity ?: ActivityKind.STOPPED, currentWay = l.way, battery = l.battery, charging = l.charging,
                 sharingPaused = l.paused || l.position == null,
                 heading = l.heading?.takeIf { FriendLive.headingCurrent(it, l.updatedAt, now) },
             )

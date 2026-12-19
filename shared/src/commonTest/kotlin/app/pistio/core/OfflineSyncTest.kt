@@ -225,3 +225,29 @@ class LiveChannelTest {
         assertEquals("Offline · map on phone · 2 to sync", OfflineState.of(online = false, areaSaved = true).label(en, 2))
     }
 }
+
+class BatteryGaugeTest {
+    private val sp = Speech.of(Lang.EN)
+
+    @Test fun colourByLevel() {
+        val now = 10_000.0
+        assertEquals(app.pistio.core.social.BatteryGauge.Tone.GOOD, app.pistio.core.social.BatteryGauge.tone(51, now, now))
+        assertEquals(app.pistio.core.social.BatteryGauge.Tone.LOW, app.pistio.core.social.BatteryGauge.tone(50, now, now))
+        assertEquals(app.pistio.core.social.BatteryGauge.Tone.LOW, app.pistio.core.social.BatteryGauge.tone(20, now, now))
+        assertEquals(app.pistio.core.social.BatteryGauge.Tone.CRITICAL, app.pistio.core.social.BatteryGauge.tone(19, now, now))
+    }
+
+    @Test fun oldReadingIsGreyWithItsAge() {
+        val now = 10_000.0
+        assertEquals(app.pistio.core.social.BatteryGauge.Tone.STALE, app.pistio.core.social.BatteryGauge.tone(90, now - 1500, now))
+        assertEquals("64% · 25 min ago", app.pistio.core.social.BatteryGauge.label(64, now - 1500, now, sp))
+        assertEquals("64%", app.pistio.core.social.BatteryGauge.label(64, now - 60, now, sp))
+        assertEquals(1.0, app.pistio.core.social.BatteryGauge.level(140))
+    }
+
+    @Test fun chargingGoesUpWithTheFix() {
+        val body = LiveChannel.body(LiveFix(46.2, 10.8, activity = "LIFT", battery = 33, at = 1.0, charging = true))
+        assertTrue(body.contains("\"charging\":true"), body)
+        assertTrue(!LiveChannel.body(LiveFix(46.2, 10.8, activity = "LIFT", at = 1.0)).contains("charging"))
+    }
+}

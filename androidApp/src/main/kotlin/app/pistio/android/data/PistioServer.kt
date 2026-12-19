@@ -93,6 +93,7 @@ class PistioServer(context: Context) {
     data class Location(
         val id: String, val name: String, val position: Coordinate?, val activity: ActivityKind?, val way: String?,
         val battery: Int?, val paused: Boolean, val updatedAt: Double,
+        val charging: Boolean? = null,
         /** Where they're navigating to, with their ETA (servers from before this field send none). */
         val heading: app.pistio.core.social.HeadingTo? = null,
     )
@@ -107,6 +108,7 @@ class PistioServer(context: Context) {
                 activity = o.optString("activity").takeIf { it.isNotEmpty() }?.let { runCatching { ActivityKind.valueOf(it) }.getOrNull() },
                 way = o.optString("way").takeIf { it.isNotEmpty() },
                 battery = if (o.has("battery")) o.getInt("battery") else null,
+                charging = if (o.has("charging")) o.getBoolean("charging") else null,
                 paused = o.optBoolean("paused"), updatedAt = o.getDouble("updatedAt"),
                 heading = app.pistio.core.social.HeadingTo.decode(o.optJSONObject("heading")?.toString()),
             )

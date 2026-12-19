@@ -12,6 +12,8 @@ final class AppModel {
     enum Tab: Hashable { case ski, friends, logbook, more }
 
     var selectedTab: Tab = .ski
+    /// "Show on map" from a friend's sheet: the Ski map frames this friend, then clears it.
+    var showFriendOnMap: String?
     /// The slope or lift whose details are open on the Ski tab.
     var selectedWay: MapWay?
 

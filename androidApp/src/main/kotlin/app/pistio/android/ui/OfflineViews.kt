@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +29,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,6 +48,7 @@ import app.pistio.android.data.Friend
 import app.pistio.core.Time
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.i18n.Speech
+import app.pistio.core.social.BatteryGauge
 import app.pistio.core.social.FriendLive
 import app.pistio.core.social.HeadingTo
 import app.pistio.core.social.OfflineState
@@ -100,4 +111,70 @@ fun headingItems(vm: AppViewModel, f: Friend): List<MapItem> {
         MapItem.Line(line, Brand.Blue.copy(alpha = 0.75f), 10f, dash = floatArrayOf(18f, 14f)),
         MapItem.Pin(h.coordinate, FriendLive.headingTitle(h, vm.container.speech())),
     )
+}
+
+/**
+ * A friend's battery as it really is: the cell fills to their %, green / amber / red by level,
+ * a bolt when the phone is plugged in, and grey with its age when the reading is old.
+ */
+@Composable
+fun BatteryGlyph(percent: Int, charging: Boolean?, updatedAt: Double, sp: Speech, height: Dp = 14.dp, showLabel: Boolean = true) {
+    var now by remember { mutableStateOf(Time.now()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); now = Time.now() } }
+    val tone = BatteryGauge.tone(percent, updatedAt, now)
+    val color = batteryColor(tone)
+    val level = BatteryGauge.level(percent).toFloat()
+    val bolt = charging == true
+    Row(verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = "Battery $percent%" + if (bolt) ", charging" else ""
+        }) {
+        Canvas(Modifier.size(width = height * 2.05f, height = height)) {
+            val h = size.height
+            val bodyW = size.width - h * 0.16f
+            val stroke = maxOf(1.2f, h * 0.1f)
+            drawRoundRect(color, topLeft = Offset(stroke / 2, stroke / 2), size = Size(bodyW - stroke, h - stroke),
+                cornerRadius = CornerRadius(h * 0.28f), style = Stroke(stroke))
+            val pad = h * 0.18f
+            val fillW = maxOf(h * 0.12f, (bodyW - 2 * pad) * level)
+            drawRoundRect(color, topLeft = Offset(pad, pad), size = Size(fillW, h - 2 * pad), cornerRadius = CornerRadius(h * 0.14f))
+            drawRoundRect(color, topLeft = Offset(bodyW + h * 0.02f, h * 0.29f), size = Size(h * 0.14f, h * 0.42f), cornerRadius = CornerRadius(h * 0.06f))
+            if (bolt) {
+                val cx = bodyW / 2; val t = h * 0.12f; val b = h * 0.88f
+                val p = Path().apply {
+                    moveTo(cx + h * 0.08f, t); lineTo(cx - h * 0.22f, h * 0.55f); lineTo(cx - h * 0.01f, h * 0.55f)
+                    lineTo(cx - h * 0.08f, b); lineTo(cx + h * 0.22f, h * 0.45f); lineTo(cx + h * 0.01f, h * 0.45f); close()
+                }
+                drawPath(p, Color.Black.copy(alpha = 0.35f), style = Stroke(h * 0.08f))
+                drawPath(p, Color.White)
+            }
+        }
+        if (showLabel) {
+            Spacer(Modifier.width(5.dp))
+            Text(BatteryGauge.label(percent, updatedAt, now, sp), fontWeight = FontWeight.Bold, maxLines = 1,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (tone == BatteryGauge.Tone.STALE) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+fun batteryColor(tone: BatteryGauge.Tone): Color = when (tone) {
+    BatteryGauge.Tone.GOOD -> Color(0xFF29B35C)
+    BatteryGauge.Tone.LOW -> Color(0xFFF59E12)
+    BatteryGauge.Tone.CRITICAL -> Color(0xFFE02E29)
+    BatteryGauge.Tone.STALE -> Color.Gray
+}
+
+/** "Show on map" on a friend's sheet: off when there's no position to show; says how old an old one is. */
+@Composable
+fun ShowOnMapButton(enabled: Boolean, stale: Boolean, ago: String, sp: Speech, onClick: () -> Unit) {
+    androidx.compose.material3.OutlinedButton(onClick = onClick, enabled = enabled,
+        modifier = Modifier.fillMaxWidth().testTag("showOnMap"),
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Brand.Blue)) {
+        Icon(Icons.Filled.Map, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(sp.t("Show on map", "Arată pe hartă"), fontWeight = FontWeight.Bold)
+        if (enabled && stale) Text("  · " + sp.t("last seen $ago ago", "văzut acum $ago"),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
 }

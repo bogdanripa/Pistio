@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS locations (
 );
 ALTER TABLE locations ADD COLUMN IF NOT EXISTS area text;
 ALTER TABLE locations ADD COLUMN IF NOT EXISTS heading jsonb;
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS charging boolean;
 `;
 
 // --- Helpers --------------------------------------------------------------------------------------
@@ -700,15 +701,15 @@ export function createApp({
       const at = fixTime(b.at, t, LOCATION_MAX_AGE_S);
       const heading = cleanHeading(b.heading, t);
       const r = await q(
-        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area, heading)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10::jsonb)
+        `INSERT INTO locations (user_id, lat, lon, alt, activity, way, battery, paused, updated_at, area, heading, charging)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10::jsonb, $11)
          ON CONFLICT (user_id) DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, alt = EXCLUDED.alt,
            activity = EXCLUDED.activity, way = EXCLUDED.way, battery = EXCLUDED.battery, paused = false,
-           updated_at = EXCLUDED.updated_at, area = EXCLUDED.area, heading = EXCLUDED.heading
+           updated_at = EXCLUDED.updated_at, area = EXCLUDED.area, heading = EXCLUDED.heading, charging = EXCLUDED.charging
          WHERE locations.updated_at <= EXCLUDED.updated_at`,
         [me, lat, lon, num(b.alt), str(b.activity, 20), str(b.way, 120),
           battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), at, str(b.area, 80),
-          heading ? JSON.stringify(heading) : null]);
+          heading ? JSON.stringify(heading) : null, typeof b.charging === 'boolean' ? b.charging : null]);
       return { ok: true, stored: r.rowCount > 0 };
     },
 
@@ -723,7 +724,7 @@ export function createApp({
       const mine = (await q('SELECT lat, lon, area, paused, updated_at FROM locations WHERE user_id = $1', [me])).rows[0];
       if (!mine || mine.updated_at < t - LOCATION_MAX_AGE_S || (mine.lat === 0 && mine.lon === 0)) return { friends: [] };
       const r = await q(
-        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading
+        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading, l.charging
            FROM friendships f JOIN locations l ON l.user_id = f.friend_id JOIN users u ON u.id = f.friend_id
           WHERE f.user_id = $1 AND l.updated_at > $2`, [me, t - LOCATION_MAX_AGE_S]);
       return {
@@ -732,7 +733,7 @@ export function createApp({
           : {
             id: l.id, name: l.name, lat: l.lat, lon: l.lon, alt: l.alt ?? undefined, activity: l.activity || undefined,
             way: l.way || undefined, battery: l.battery ?? undefined, paused: false, updatedAt: l.updated_at,
-            heading: l.heading || undefined,
+            heading: l.heading || undefined, charging: l.charging ?? undefined,
           })),
       };
     },

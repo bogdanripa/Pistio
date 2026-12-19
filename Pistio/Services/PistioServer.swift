@@ -115,6 +115,7 @@ final class PistioServer {
         let activity: ActivityKind?
         let way: String?
         let battery: Int?
+        var charging: Bool? = nil
         let paused: Bool
         let updatedAt: Date
         /// Where they're navigating to, with their ETA (servers from before this field send none).
@@ -134,7 +135,7 @@ final class PistioServer {
             }()
             return Location(id: id, name: name, position: pos,
                             activity: (o["activity"] as? String).flatMap { a in kinds.first { $0.name == a } },
-                            way: o["way"] as? String, battery: o["battery"] as? Int,
+                            way: o["way"] as? String, battery: o["battery"] as? Int, charging: o["charging"] as? Bool,
                             paused: o["paused"] as? Bool ?? false, updatedAt: Date(timeIntervalSince1970: updated),
                             heading: (o["heading"] as? [String: Any]).flatMap { h in
                                 (try? JSONSerialization.data(withJSONObject: h)).flatMap { HeadingTo.companion.decode(s: String(data: $0, encoding: .utf8)) }

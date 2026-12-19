@@ -52,6 +52,8 @@ data class LiveFix(
     val area: String? = null,
     val at: Double,
     val heading: HeadingTo? = null,
+    /** The phone is plugged in (a power bank on the lift), when known. */
+    val charging: Boolean? = null,
 ) {
     val coordinate: Coordinate get() = Coordinate(lat, lon)
 }
@@ -144,10 +146,37 @@ class LiveChannel(
             put("activity", fix.activity)
             fix.way?.let { put("way", it) }
             fix.battery?.let { put("battery", it) }
+            fix.charging?.let { put("charging", it) }
             fix.area?.let { put("area", it) }
             put("at", fix.at)
             put("heading", fix.heading?.let { h -> json.encodeToJsonElement(HeadingTo.serializer(), h) } ?: kotlinx.serialization.json.JsonNull)
         })
+    }
+}
+
+/** How a friend's battery reading is drawn: fill to the real %, colour by level, grey when it's old news. */
+object BatteryGauge {
+    enum class Tone { GOOD, LOW, CRITICAL, STALE }
+
+    /** A reading older than this is greyed out and shows its age. */
+    const val STALE_AFTER_S = 600.0
+
+    fun level(percent: Int): Double = percent.coerceIn(0, 100) / 100.0
+
+    fun isStale(updatedAt: Double, now: Double): Boolean = now - updatedAt > STALE_AFTER_S
+
+    /** Green above 50, amber 20–50, red below 20; grey when stale. */
+    fun tone(percent: Int, updatedAt: Double, now: Double): Tone = when {
+        isStale(updatedAt, now) -> Tone.STALE
+        percent > 50 -> Tone.GOOD
+        percent >= 20 -> Tone.LOW
+        else -> Tone.CRITICAL
+    }
+
+    /** "64%", or "64% · 25 min ago" when stale. */
+    fun label(percent: Int, updatedAt: Double, now: Double, sp: Speech): String {
+        val p = "${percent.coerceIn(0, 100)}%"
+        return if (isStale(updatedAt, now)) "$p · ${FriendLive.ago(now - updatedAt, sp)}" else p
     }
 }
 

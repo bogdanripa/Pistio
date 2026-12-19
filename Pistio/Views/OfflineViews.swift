@@ -83,3 +83,87 @@ extension AppModel {
                                  toNode: node.int32Value, profile: routingProfile, conditions: conditions)
     }
 }
+
+/// A friend's battery as it really is: the cell fills to their %, green / amber / red by level,
+/// a bolt when the phone is plugged in, and grey with its age when the reading is old.
+struct BatteryGlyph: View {
+    @Environment(AppModel.self) private var model
+    let percent: Int
+    var charging: Bool? = nil
+    let updatedAt: Date
+    var size: CGFloat = 15
+    var showsLabel = true
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { ctx in
+            let now = ctx.date.epoch, at = updatedAt.epoch
+            let tone = BatteryGauge.shared.tone(percent: Int32(percent), updatedAt: at, now: now)
+            let color = Self.color(tone)
+            let w = size * 1.9, h = size
+            HStack(spacing: 5) {
+                HStack(spacing: 1) {
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: h * 0.28, style: .continuous)
+                            .stroke(color.opacity(0.9), lineWidth: max(1.2, h * 0.1))
+                        RoundedRectangle(cornerRadius: h * 0.16, style: .continuous)
+                            .fill(color)
+                            .frame(width: max(h * 0.12, (w - h * 0.36) * BatteryGauge.shared.level(percent: Int32(percent))))
+                            .padding(h * 0.18)
+                        if charging == true {
+                            Image(systemName: "bolt.fill")
+                                .font(.system(size: h * 0.72, weight: .black))
+                                .foregroundStyle(.white)
+                                .shadow(color: .black.opacity(0.45), radius: 0.5)
+                                .frame(width: w, height: h)
+                        }
+                    }
+                    .frame(width: w, height: h)
+                    RoundedRectangle(cornerRadius: 1).fill(color.opacity(0.9)).frame(width: h * 0.14, height: h * 0.42)
+                }
+                if showsLabel {
+                    Text(BatteryGauge.shared.label(percent: Int32(percent), updatedAt: at, now: now, sp: model.speech))
+                        .font(.body(size * 1.05, .bold)).monospacedDigit()
+                        .foregroundStyle(tone == .stale ? Color.secondary : Color.primary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Battery \(percent)%" + (charging == true ? ", charging" : ""))
+        }
+    }
+
+    static func color(_ tone: BatteryGauge.Tone) -> Color {
+        switch tone {
+        case .good: return Color(red: 0.16, green: 0.70, blue: 0.36)
+        case .low: return Color(red: 0.96, green: 0.62, blue: 0.07)
+        case .critical: return Color(red: 0.88, green: 0.18, blue: 0.16)
+        default: return Color.gray
+        }
+    }
+}
+
+/// "Show on map" on a friend's sheet: off when there's no position to show; says how old an old one is.
+struct ShowOnMapButton: View {
+    @Environment(AppModel.self) private var model
+    let enabled: Bool
+    let stale: Bool
+    let ago: String
+    let action: () -> Void
+
+    var body: some View {
+        let sp = model.speech
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "map.fill")
+                Text(sp.t(en: "Show on map", ro: "Arată pe hartă")).font(.body(15, .bold))
+                if enabled && stale {
+                    Text("· " + sp.t(en: "last seen \(ago) ago", ro: "văzut acum \(ago)")).font(.body(13, .semibold)).opacity(0.7)
+                }
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 4)
+        }
+        .buttonStyle(.bordered).tint(.brandBlue).buttonBorderShape(.capsule)
+        .disabled(!enabled)
+        .accessibilityIdentifier("showOnMap")
+    }
+}
