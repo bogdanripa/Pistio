@@ -15,6 +15,10 @@ import app.pistio.core.social.InviteResult
 import app.pistio.core.social.Invites
 import app.pistio.core.social.SkiGroup
 import app.pistio.core.social.SocialGraph
+import app.pistio.core.social.FriendRequest
+import app.pistio.core.social.FriendRequestPrompt
+import app.pistio.core.social.FriendRequests
+import app.pistio.core.social.RequestPerson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -48,6 +52,95 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
 
     /** Set when an invite link was opened; the UI shows it once and clears it. */
     val welcome = MutableStateFlow<InviteWelcome?>(null)
+
+    private val requestsFile = File(dir, "requests.json")
+    private val _requests = MutableStateFlow(
+        if (FakeRequests.on()) FakeRequests.requests(Time.now())
+        else read(requestsFile) { PistioJson.decodeFriendRequests(it) } ?: FriendRequests())
+    /** Friend requests waiting for an answer: ones I got (Accept / Decline) and ones I sent ("Waiting for Sergiu"). */
+    val requests: StateFlow<FriendRequests> = _requests.asStateFlow()
+    /** Requests answered "Later" since the app last came to the front. */
+    val putOff = MutableStateFlow<Set<String>>(emptySet())
+    /** A line to show after answering a request ("You and Bogdan are now friends."). */
+    val requestNote = MutableStateFlow<String?>(null)
+
+    private fun saveRequests(r: FriendRequests) {
+        _requests.value = r
+        runCatching { requestsFile.writeText(PistioJson.encodeFriendRequests(r)) }
+    }
+
+    /** Friends, groups and requests from a reply to accept / decline / cancel. */
+    private fun applyReply(raw: String) {
+        server.stateOrNull(raw)?.let { save(_graph.value.withServer(it.friends, it.groups)) }
+        saveRequests(PistioJson.decodeFriendRequests(raw))
+    }
+
+    /** "Bogdan wants to be your friend" → Accept / Decline. */
+    fun answer(r: FriendRequest, accept: Boolean, lang: Lang) {
+        val name = r.from?.name.orEmpty()
+        saveRequests(_requests.value.withoutIncoming(r.id))
+        app.pistio.android.Diag.log("friends", if (accept) "request_accepted" else "request_declined")
+        if (FakeRequests.on()) { if (accept) requestNote.value = FriendRequestPrompt.accepted(name, lang); return }
+        scope.launch {
+            try {
+                val raw = server.answerFriendRequest(r.id, accept)
+                withContext(Dispatchers.Main) {
+                    applyReply(raw)
+                    if (accept) requestNote.value = FriendRequestPrompt.accepted(name, lang)
+                }
+            } catch (e: Exception) {
+                app.pistio.android.Diag.log("friends", "request_answer_failed", mapOf("status" to PistioServer.status(e)), "warn")
+                sync(null)
+            }
+        }
+    }
+
+    /** "Sergiu accepted your friend request" was shown: not again, on any of my phones. */
+    /** "Filip started skiing" notes already shown here (kept on this phone; no call to the server). */
+    private val dayPrefs = java.io.File(dir, "friend-days-seen.txt")
+    private val _seenFriendDays = MutableStateFlow(runCatching { dayPrefs.readLines().filter { it.isNotBlank() }.toSet() }.getOrDefault(emptySet()))
+    val seenFriendDays: StateFlow<Set<String>> = _seenFriendDays.asStateFlow()
+
+    fun friendDaysSeen(list: List<app.pistio.core.social.FriendSkiing>) {
+        var seen = _seenFriendDays.value + list.map { it.id }
+        // Only recent ones matter (the server keeps them 12 hours); don't let the list grow forever.
+        if (seen.size > 50) seen = seen intersect _requests.value.skiing.map { it.id }.toSet()
+        _seenFriendDays.value = seen
+        app.pistio.android.Diag.log("friends", "friend_day_seen", mapOf("count" to list.size))
+        if (!FakeRequests.on()) runCatching { dayPrefs.writeText(seen.joinToString("\n")) }
+    }
+
+    fun acceptedSeen(r: FriendRequest) {
+        saveRequests(_requests.value.withoutAccepted(r.id))
+        app.pistio.android.Diag.log("friends", "accepted_seen")
+        if (FakeRequests.on()) return
+        scope.launch { runCatching { server.seenAcceptedRequest(r.id) } }
+    }
+
+    /** The sender takes a request back ("Waiting for Sergiu" → Cancel). */
+    fun cancel(r: FriendRequest) {
+        saveRequests(_requests.value.withoutOutgoing(r.id))
+        app.pistio.android.Diag.log("friends", "request_cancelled")
+        if (FakeRequests.on()) return
+        scope.launch { runCatching { server.cancelFriendRequest(r.id) }.getOrNull()?.let { raw -> withContext(Dispatchers.Main) { applyReply(raw) } } }
+    }
+
+    /** Sends a request to someone from "people you skied near" or by exact email; returns (ok, what to tell the sender). */
+    suspend fun sendRequest(toId: String?, email: String?, typed: String, lang: Lang): Pair<Boolean, String> = try {
+        val (reply, raw) = server.sendFriendRequest(toId, email)
+        app.pistio.android.Diag.log("friends", "request_sent", mapOf("via" to (if (email != null) "email" else "nearby"), "status" to reply.status))
+        withContext(Dispatchers.Main) {
+            reply.request?.takeIf { reply.status == "sent" }?.let { saveRequests(_requests.value.withOutgoing(it)) }
+            if (reply.status == "accepted") applyReply(raw)
+        }
+        (reply.status != "no_match") to FriendRequestPrompt.sendResult(reply, typed, lang)
+    } catch (e: Exception) {
+        val status = PistioServer.status(e)
+        app.pistio.android.Diag.log("friends", "request_send_failed", mapOf("status" to status), "warn")
+        val ro = lang == Lang.RO
+        false to if (status == 429) (if (ro) "Prea multe cereri. Încearcă din nou mai târziu." else "Too many requests. Try again later.")
+            else (if (ro) "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal." else "Couldn't reach Pistio. Try again when you have signal.")
+    }
 
     fun activeGroupIds(): List<String> = _graph.value.activeGroups(Time.now()).map { it.id }
 
@@ -92,11 +185,17 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
             if (meName != null) server.setName(meName)
             val now = Time.now()
             for (i in _graph.value.sentInvites.filter { it.expiresAt > now }) runCatching { server.registerInvite(i) }
-            val st = server.social()
+            val (st, reqs) = server.socialAndRequests()
             withContext(Dispatchers.Main) {
                 val known = _graph.value.friends.map { it.id }.toSet()
                 save(_graph.value.withServer(st.friends, st.groups))
-                val fresh = st.friends.filter { it.id !in known }
+                if (!FakeRequests.on()) {
+                    val newIn = reqs.incoming.filter { r -> _requests.value.incoming.none { it.id == r.id } }
+                    if (synced && newIn.isNotEmpty()) app.pistio.android.Diag.log("friends", "request_received", mapOf("count" to newIn.size))
+                    saveRequests(reqs)
+                }
+                // Friends from an accepted request get "Sergiu accepted your friend request" in the app instead.
+                val fresh = st.friends.filter { it.id !in known && it.viaInvite != "request" }
                 // The first sync after launch only catches up (no "new friend" for everyone already there).
                 if (synced && fresh.isNotEmpty()) onNewFriends(fresh)
                 synced = true
@@ -153,4 +252,24 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
 
     private fun <T> read(f: File, decode: (String) -> T): T? =
         if (f.exists()) runCatching { decode(f.readText()) }.getOrNull() else null
+}
+
+/**
+ * Debug builds only, for screenshots: `adb shell setprop debug.pistio.fakerequests 1` shows one request
+ * in ("Bogdan") and one out ("Sergiu") without the server. Never in release builds.
+ */
+object FakeRequests {
+    fun on(): Boolean = app.pistio.android.BuildConfig.DEBUG && runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+            .invoke(null, "debug.pistio.fakerequests") as String == "1"
+    }.getOrDefault(false)
+
+    fun requests(now: Double) = FriendRequests(
+        incoming = listOf(FriendRequest("fake-in", from = RequestPerson("fake:bogdan", "Bogdan"), createdAt = now - 600)),
+        outgoing = listOf(FriendRequest("fake-out", to = RequestPerson("fake:sergiu", "Sergiu"), createdAt = now - 300)),
+        accepted = listOf(FriendRequest("fake-ok", to = RequestPerson("fake:ana", "Ana"), createdAt = now - 60)),
+        skiing = listOf(
+            app.pistio.core.social.FriendSkiing("fake-day1", "fake:filip", "Filip", "Madonna di Campiglio", now - 120),
+            app.pistio.core.social.FriendSkiing("fake-day2", "fake:daniel", "Daniel", "Madonna di Campiglio", now - 60)),
+    )
 }

@@ -26,6 +26,28 @@ val releaseKeystore: Properties? = run {
     file(path).takeIf { it.exists() }?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 }
 
+/**
+ * Firebase Cloud Messaging (friend-request pushes): read from androidApp/google-services.json when it's
+ * there (kept out of git). Without it the app builds the same and push stays off.
+ */
+val firebase: Map<String, String> = run {
+    val f = file("google-services.json")
+    if (!f.exists()) return@run emptyMap()
+    @Suppress("UNCHECKED_CAST")
+    val j = groovy.json.JsonSlurper().parse(f) as Map<String, Any?>
+    val info = j["project_info"] as Map<String, Any?>
+    @Suppress("UNCHECKED_CAST")
+    val client = (j["client"] as List<Map<String, Any?>>).firstOrNull {
+        ((it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"] == "app.pistio.android"
+    } ?: return@run emptyMap()
+    mapOf(
+        "appId" to (client["client_info"] as Map<*, *>)["mobilesdk_app_id"].toString(),
+        "apiKey" to ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"].toString(),
+        "projectId" to info["project_id"].toString(),
+        "senderId" to info["project_number"].toString(),
+    )
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -44,6 +66,10 @@ android {
         versionCode = 19
         versionName = "1.0.2"
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"${firebase["appId"].orEmpty()}\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${firebase["apiKey"].orEmpty()}\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${firebase["projectId"].orEmpty()}\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"${firebase["senderId"].orEmpty()}\"")
     }
 
     signingConfigs {
@@ -115,6 +141,8 @@ dependencies {
     // Wear OS companion link.
     implementation(libs.play.services.wearable)
     implementation(libs.kotlinx.coroutines.play.services)
+    // Friend-request pushes (Firebase Cloud Messaging). Off until google-services.json is present.
+    implementation(libs.firebase.messaging)
 
     // Screenshot tests: ./gradlew :androidApp:recordRoborazziDebug → androidApp/build/outputs/roborazzi
     testImplementation(libs.junit)

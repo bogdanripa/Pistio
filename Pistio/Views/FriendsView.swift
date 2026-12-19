@@ -8,7 +8,6 @@ struct FriendsView: View {
     @State private var newGroup = false
     @State private var naming: MapWay?
     @State private var picking = false
-    @State private var removing: Shared.Friend?
     @State private var friendSheet: FriendID?
 
     private var sp: Speech { model.speech }
@@ -35,6 +34,8 @@ struct FriendsView: View {
                 if model.friendNudge.shows(.friends) {
                     Section { FriendsEmptyState() }
                 }
+
+                FriendRequestsSection()
 
                 if let s = suggestion {
                     Section {
@@ -89,7 +90,6 @@ struct FriendsView: View {
                             FriendRow(friend: f, live: model.friends.friends.first { $0.id == f.id })
                                 .contentShape(Rectangle())
                                 .onTapGesture { friendSheet = FriendID(id: f.id) }
-                                .swipeActions { Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { removing = f } }
                         }
                     }
                 } header: {
@@ -141,23 +141,13 @@ struct FriendsView: View {
                 }
             }
             .refreshable { await model.refreshFriends() }
+            .onAppear { if !model.social.requests.isEmpty { model.askForNotificationsIfNeeded() } }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
             .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id).presentationDetents([.medium]) }
             .sheet(isPresented: $newGroup) { NewGroupSheet() }
             .sheet(isPresented: $picking) { GroupWayPicker { picking = false; naming = $0 } }
             .sheet(item: Binding(get: { naming.map(IdentifiedWay.init) }, set: { naming = $0?.way })) { NicknameSheet(way: $0.way) }
-            .confirmationDialog(sp.t(en: "Remove \(removing?.name ?? "")?", ro: "Ștergi pe \(removing?.name ?? "")?"),
-                                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                                titleVisibility: .visible) {
-                Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) {
-                    if let f = removing { model.social.removeFriend(f.id) }
-                    removing = nil
-                }
-            } message: {
-                Text(sp.t(en: "You'll stop seeing each other on the map. You can invite them again anytime.",
-                          ro: "Nu vă mai vedeți pe hartă. Vă puteți invita din nou oricând."))
-            }
         }
     }
 
@@ -229,6 +219,7 @@ struct InviteButton: View {
     @State private var message: String?
     @State private var askNearby = false
     @State private var shaking = false
+    @State private var finding = false
 
     var body: some View {
         let sp = model.speech
@@ -246,8 +237,12 @@ struct InviteButton: View {
         .confirmationDialog(sp.t(en: "Is your friend next to you?", ro: "Prietenul tău e lângă tine?"),
                             isPresented: $askNearby, titleVisibility: .visible) {
             Button(sp.t(en: "Yes, shake phones together", ro: "Da, scuturăm telefoanele")) { shaking = true }
+            Button(sp.t(en: "No, find them on Pistio", ro: "Nu, îl caut pe Pistio")) { finding = true }
             Button(sp.t(en: "No, send a link", ro: "Nu, trimit un link")) { shareLink() }
             Button(sp.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+        }
+        .sheet(isPresented: $finding) {
+            FindFriendSheet { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
         }
         .fullScreenCover(isPresented: $shaking) {
             ShakeView { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
