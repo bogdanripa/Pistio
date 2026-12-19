@@ -31,7 +31,9 @@ val releaseKeystore: Properties? = run {
  * there (kept out of git). Without it the app builds the same and push stays off.
  */
 val firebase: Map<String, String> = run {
-    val f = file("google-services.json")
+    // androidApp/google-services.json, else ~/.pistio/google-services.json (the release machine keeps it there).
+    val f = file("google-services.json").takeIf { it.exists() }
+        ?: File(System.getProperty("user.home"), ".pistio/google-services.json")
     if (!f.exists()) return@run emptyMap()
     @Suppress("UNCHECKED_CAST")
     val j = groovy.json.JsonSlurper().parse(f) as Map<String, Any?>

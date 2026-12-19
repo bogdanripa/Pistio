@@ -3,6 +3,7 @@
 // Each side is off until its credentials are set in the server's environment (never in the repo):
 //   APNS_KEY_ID, APNS_PRIVATE_KEY (or APNS_KEY_P8_B64: base64 of the .p8)   an APNs auth key (.p8, "Apple Push Notifications service" enabled in
 //                                   the Apple Developer portal); the .p8 contents, newlines may be \n
+//   FCM_SERVICE_ACCOUNT or FCM_SERVICE_ACCOUNT_B64   the Firebase service account (JSON or base64 JSON)
 //   APNS_TEAM_ID                    defaults to Y6SUP9Q5H2
 //   APNS_TOPIC                      defaults to app.pistio.ios
 //   FCM_SERVICE_ACCOUNT             a Firebase service account JSON (the whole file as one string, or base64)
@@ -46,7 +47,7 @@ export function pushConfig(env = process.env) {
   const apns = env.APNS_KEY_ID && apnsKey
     ? { keyId: env.APNS_KEY_ID, key: pem(apnsKey), teamId: env.APNS_TEAM_ID || 'Y6SUP9Q5H2', topic: env.APNS_TOPIC || 'app.pistio.ios' }
     : null;
-  const fcm = fcmAccount(env.FCM_SERVICE_ACCOUNT);
+  const fcm = fcmAccount(env.FCM_SERVICE_ACCOUNT || env.FCM_SERVICE_ACCOUNT_B64);
   return { apns, fcm };
 }
 
