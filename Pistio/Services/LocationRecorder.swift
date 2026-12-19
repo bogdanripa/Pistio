@@ -60,6 +60,8 @@ final class LocationRecorder: NSObject {
     @ObservationIgnored private var backgroundSession: CLBackgroundActivitySession?
     /// Restored from the checkpoint at launch; `resume()` picks it up.
     @ObservationIgnored private(set) var restoredFromCheckpoint = false
+    /// On screen (scene active). Off screen and not recording, no continuous location at all.
+    @ObservationIgnored private var appActive = true
 
     private static var checkpointURL: URL {
         FileStore.directory("recording").appendingPathComponent("in-progress.json")
@@ -103,6 +105,28 @@ final class LocationRecorder: NSObject {
     func startMonitoring() {
         if isRecording { beginBackgroundUpdates(); if !isPaused { startAltimeter() } }
         manager.startUpdatingLocation()
+    }
+
+    /// The app is on screen: the map gets live fixes again.
+    func appBecameActive() {
+        appActive = true
+        if manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways {
+            startMonitoring()
+        }
+    }
+
+    /// The app left the screen. With no ski day recording, GPS goes fully off: the map's fixes only matter on screen,
+    /// and left running they kept GPS on (the blue location pill) for as long as iOS let the app live in the background.
+    /// Ski-day reminders use significant-change / regions in PresenceMonitor, which don't need this.
+    func appLeftForeground() {
+        appActive = false
+        guard !isRecording else { return }
+        manager.stopUpdatingLocation()
+        manager.allowsBackgroundLocationUpdates = false
+        manager.showsBackgroundLocationIndicator = false
+        backgroundSession?.invalidate()
+        backgroundSession = nil
+        Diag.log("location", "idle_off")
     }
 
     private func startAltimeter() {
@@ -332,7 +356,9 @@ final class LocationRecorder: NSObject {
 
     fileprivate func updateAuthorization(_ status: CLAuthorizationStatus) {
         authorization = status
-        if status == .authorizedWhenInUse || status == .authorizedAlways { manager.startUpdatingLocation() }
+        if (status == .authorizedWhenInUse || status == .authorizedAlways) && (appActive || isRecording) {
+            manager.startUpdatingLocation()
+        }
     }
 }
 
