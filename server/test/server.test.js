@@ -216,6 +216,39 @@ test('photos: Google picture by default, my upload wins, friends see it, delete 
   assert.equal((await fetch(base + up.body.picture)).status, 404);
 });
 
+test('locations: before my day starts, where I am now finds friends already skiing', async () => {
+  const me = await signIn('early-me', 'Dora');
+  const sergiu = await signIn('early-s', 'Sergiu');
+  const daniel = await signIn('early-d', 'Daniel');
+  const elsewhere = await signIn('early-e', 'Emil');
+  for (const [inv, who] of [['inv-early-s', sergiu], ['inv-early-d', daniel], ['inv-early-e', elsewhere]]) {
+    await call('POST', '/api/invites', me, { id: inv, expiresAt: later });
+    await call('POST', '/api/invites/' + inv + '/accept', who);
+  }
+  await call('PUT', '/api/location', sergiu, { lat: 46.23, lon: 10.83, area: 'madonna-di-campiglio', activity: 'SKIING' });
+  await call('PUT', '/api/location', daniel, { lat: 46.22, lon: 10.82, area: 'madonna-di-campiglio', activity: 'LIFT' });
+  await call('PUT', '/api/location', elsewhere, { lat: 45.93, lon: 6.87, area: 'chamonix' });
+  // Daniel finished an hour ago: still on the map for a while, but not skiing.
+  await pool.query(`UPDATE locations SET updated_at = updated_at - 3600 WHERE user_id = 'google:early-d'`);
+
+  // Nothing shared today and no place given: nobody, as before.
+  assert.deepEqual((await call('GET', '/api/locations', me)).body.friends, []);
+  // At Campiglio now (not stored, not shown to anyone).
+  const at = '/api/locations?lat=46.24&lon=10.84&area=madonna-di-campiglio';
+  const seen = (await call('GET', at, me)).body.friends;
+  assert.deepEqual(seen.map((f) => [f.name, f.skiing]).sort(), [['Daniel', false], ['Sergiu', true]]);
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM locations WHERE user_id = 'google:early-me'`)).rows[0].n, 0);
+  // The other way round: my friends don't see me.
+  assert.deepEqual((await call('GET', '/api/locations', sergiu)).body.friends, []);
+  // A place at another ski area, or nonsense, finds nobody from here.
+  assert.deepEqual((await call('GET', '/api/locations?lat=45.92&lon=6.86&area=chamonix', me)).body.friends.map((f) => f.name), ['Emil']);
+  assert.deepEqual((await call('GET', '/api/locations?lat=abc&lon=10.84', me)).body.friends, []);
+  assert.deepEqual((await call('GET', '/api/locations?lat=0&lon=0', me)).body.friends, []);
+  // Sharing paused: no friends, whatever place the app sends.
+  await call('PUT', '/api/location', me, { paused: true });
+  assert.deepEqual((await call('GET', at, me)).body.friends, []);
+});
+
 test('locations: only friends at the same ski area see each other', async () => {
   const a = await signIn('area-a', 'Andrei');
   const b = await signIn('area-b', 'Bianca');

@@ -27,6 +27,11 @@ const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
 
 /** Friends' locations older than this are not handed out at all. */
 const LOCATION_MAX_AGE_S = 12 * 3600;
+/**
+ * A friend counts as skiing (recording a day) while their phone has shared a position this recently. Recording
+ * phones send one every 10 s while moving and every minute while paused; this leaves room for a lift with no signal.
+ */
+const SKIING_WINDOW_S = 30 * 60;
 /** Friends see each other only at the same ski area: same area id when both apps send one, else this close. */
 const SAME_AREA_M = 25000;
 const MAX_BODY = 64 * 1024;
@@ -131,6 +136,13 @@ const now = () => Date.now() / 1000;
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const str = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+/** Where the app says it is now, from ?lat=&lon=&area= (all optional but lat/lon); null if missing or nonsense. */
+export function placeFrom(params) {
+  const lat = Number(params.get('lat')), lon = Number(params.get('lon'));
+  if (!params.has('lat') || !params.has('lon') || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) return null;
+  return { lat, lon, area: str(params.get('area'), 80) };
+}
 
 /** Raw JSON text (an Overpass answer can be several MB), gzipped when the client accepts it. */
 function sendRaw(req, res, text, headers = {}) {
@@ -706,22 +718,30 @@ export function createApp({
      * Where my friends are: only friends, only recent, and only those at the same ski area as me
      * right now (same area id when both apps send one, otherwise within 25 km). Someone at home
      * never sees friends on the slopes, and the other way round. "Location paused" follows the
-     * same rule, by the last place they shared.
+     * same rule, by the last place they shared. `skiing: true` marks friends recording a day now.
+     *
+     * Before my own day starts my last shared position is old (it's only sent while recording), so
+     * the app may say where it is now: ?lat=&lon=&area=. It's used for the same-area check only, never
+     * stored or shown to anyone, and not when I've paused sharing: no sharing, no friends.
      */
-    'GET /api/locations': async (_req, me) => {
+    'GET /api/locations': async (req, me) => {
       const t = now();
-      const mine = (await q('SELECT lat, lon, area, paused, updated_at FROM locations WHERE user_id = $1', [me])).rows[0];
-      if (!mine || mine.updated_at < t - LOCATION_MAX_AGE_S || (mine.lat === 0 && mine.lon === 0)) return { friends: [] };
+      const stored = (await q('SELECT lat, lon, area, paused, updated_at FROM locations WHERE user_id = $1', [me])).rows[0];
+      const here = placeFrom(new URL(req.url, 'http://x').searchParams);
+      const mine = stored?.paused ? null
+        : here ?? (stored && stored.updated_at >= t - LOCATION_MAX_AGE_S ? stored : null);
+      if (!mine || (mine.lat === 0 && mine.lon === 0)) return { friends: [] };
       const r = await q(
         `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area
            FROM friendships f JOIN locations l ON l.user_id = f.friend_id JOIN users u ON u.id = f.friend_id
           WHERE f.user_id = $1 AND l.updated_at > $2`, [me, t - LOCATION_MAX_AGE_S]);
       return {
         friends: r.rows.filter((l) => sameArea(mine, l, SAME_AREA_M)).map((l) => (l.paused
-          ? { id: l.id, name: l.name, paused: true, updatedAt: l.updated_at }
+          ? { id: l.id, name: l.name, paused: true, skiing: false, updatedAt: l.updated_at }
           : {
             id: l.id, name: l.name, lat: l.lat, lon: l.lon, alt: l.alt ?? undefined, activity: l.activity || undefined,
-            way: l.way || undefined, battery: l.battery ?? undefined, paused: false, updatedAt: l.updated_at,
+            way: l.way || undefined, battery: l.battery ?? undefined, paused: false,
+            skiing: l.updated_at >= t - SKIING_WINDOW_S, updatedAt: l.updated_at,
           })),
       };
     },

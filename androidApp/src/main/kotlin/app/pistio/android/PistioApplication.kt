@@ -5,6 +5,9 @@ import android.app.Application
 import app.pistio.android.data.AccountRepository
 import app.pistio.android.data.ContributionRepository
 import app.pistio.android.data.DemoFriendsService
+import app.pistio.android.data.DemoSwitch
+import app.pistio.android.data.Friend
+import app.pistio.android.data.Ability
 import app.pistio.android.data.ImportRepository
 import app.pistio.android.data.LiveLocationService
 import app.pistio.android.data.LocationTracker
@@ -127,6 +130,11 @@ class AppContainer(app: Application) {
             ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
         currentArea = { mapState.value?.first?.id },
         pausedAt = { tracker.state.value.takeIf { it.isRecording && it.isPaused && !it.demo }?.lastPoint },
+        // Before my day starts: where I am now, so friends already skiing here show up (no extra fixes asked).
+        here = {
+            if (tracker.state.value.isRecording) null
+            else runCatching { autoResort.hereInArea(presence.memory.last?.let { it.coordinate to it.time }) }.getOrNull()
+        },
     )
     val presence = PresenceManager(app)
     val autoResort = AutoResort(resorts, scope, app.filesDir)
@@ -218,6 +226,24 @@ class AppContainer(app: Application) {
 
     /** Friends I'm on a trip with; empty when there's no trip (then everyone counts). */
     fun crewIds(): Set<String> = Crew.memberIds(social.graph.value, Time.now())
+
+    /**
+     * Friends already skiing here today, before my own day has started (shared FriendsSkiing rules), from the
+     * live-locations poll the app already runs. Empty while recording, for guests and the store reviewer.
+     */
+    fun friendsSkiing(live: List<Friend>, loadedAt: Double?, recording: Boolean): List<Friend> {
+        // Screenshots: `adb shell setprop debug.pistio.friendsskiing 1` for two made-up friends on the open map.
+        val c = mapState.value?.first?.boundingBox?.center
+        if (DemoSwitch.friendsSkiing() && !recording && c != null) {
+            return listOf(Triple("demo-sergiu", "Sergiu", 0.004), Triple("demo-daniel", "Daniel", -0.006)).map { (id, name, d) ->
+                Friend(id, name, Ability.INTERMEDIATE, app.pistio.core.Coordinate(c.latitude + d, c.longitude + d), Time.now() - 90,
+                    app.pistio.core.activity.ActivityKind.SKIING, null, skiing = true)
+            }
+        }
+        val seen = live.map { app.pistio.core.social.FriendsSkiing.Seen(it.id, it.name, it.skiing, it.sharingPaused, it.updatedAt) }
+        val ids = app.pistio.core.social.FriendsSkiing.who(seen, loadedAt, Time.now(), recording, account.isGuest || account.isReview)
+        return ids.mapNotNull { s -> live.firstOrNull { it.id == s.id } }
+    }
     private val voiceInput = VoiceInput(app)
     val navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
         .also { n ->
