@@ -39,7 +39,7 @@
         <a class="btn btn-glow" href="#download" data-download>Download Pistio</a>
         <a class="btn btn-ghost" href="#features">See what it does ↓</a>
       </div>
-      <p class="store-note">Beta is open: TestFlight on iPhone, direct download on Android. Stores coming this season.</p>
+      <p class="store-note">Out now on the App Store. Android beta open, Google Play coming this season.</p>
     </div>
 
     <div class="phone" aria-hidden="true">
@@ -170,8 +170,8 @@
   <div class="stars"></div>
   <div class="wrap" style="position:relative">
     <h2 class="display reveal">See you <span class="glow-text">up top.</span></h2>
-    <p class="reveal">Pistio is launching this winter on iPhone, Android, Apple Watch and Wear OS. Sign in with Google and you're ready to ride.</p>
-    <div class="cta"><a class="btn btn-glow" href="#download" data-download>Get the beta</a><a class="btn btn-ghost" href="support.html">Questions? Visit support</a></div>
+    <p class="reveal">Pistio is on the App Store for iPhone and Apple Watch, with Android and Wear OS in beta. Sign in with Google and you're ready to ride.</p>
+    <div class="cta"><a class="btn btn-glow" href="#download" data-download>Get Pistio</a><a class="btn btn-ghost" href="support.html">Questions? Visit support</a></div>
   </div>
 </section>
 </main>
@@ -179,36 +179,12 @@
 <dialog class="dl" id="download" aria-labelledby="dl-title">
   <button class="dl-x" type="button" data-close aria-label="Close">×</button>
   <div class="dl-step" data-step="pick">
-    <div class="kicker">Join the beta</div>
+    <div class="kicker">Get Pistio</div>
     <h2 class="display" id="dl-title">What do you <span class="glow-text">ride with?</span></h2>
     <div class="dl-pick">
-      <button type="button" class="dl-tile" data-go="ios"><span class="display">iPhone</span><small>iOS · via TestFlight</small></button>
+      <a class="dl-tile" href="https://apps.apple.com/app/pistio/id6848737771" data-appstore><span class="display">iPhone</span><small>Download on the App Store</small></a>
       <button type="button" class="dl-tile" data-go="android"><span class="display">Android</span><small data-android-sub>Direct APK download</small></button>
     </div>
-  </div>
-
-  <div class="dl-step" data-step="ios" hidden>
-    <button class="dl-back" type="button" data-go="pick">← Back</button>
-    <h2 class="display">iPhone <span class="glow-text">beta</span></h2>
-    <p>Pistio's iPhone beta runs through Apple's TestFlight. Leave the email of your Apple account and we'll send you an invite.</p>
-    <form class="dl-form" data-platform="ios" data-done="ios-done" novalidate>
-      <label><span>Apple account email</span><input type="email" name="email" autocomplete="email" inputmode="email" required placeholder="you@icloud.com"></label>
-      <label><span>Your name <small>(optional)</small></span><input type="text" name="name" autocomplete="given-name" maxlength="80"></label>
-      <label class="hp" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-      <p class="dl-fine">We only use this to invite you to TestFlight. <a href="privacy.html#testflight">Privacy</a></p>
-      <p class="dl-err" role="alert" hidden></p>
-      <button class="btn btn-glow" type="submit">Send me the invite</button>
-    </form>
-  </div>
-
-  <div class="dl-step" data-step="ios-done" hidden>
-    <h2 class="display">You're <span class="glow-text">on the list.</span></h2>
-    <ol class="dl-steps">
-      <li><span>Install <b>TestFlight</b> from the App Store.</span></li>
-      <li><span>Watch your inbox for the invite from TestFlight. We add testers by hand, so give it a day.</span></li>
-      <li><span>Tap the invite, install Pistio, drop in.</span></li>
-    </ol>
-    <button class="btn btn-ghost" type="button" data-close>Done</button>
   </div>
 
   <div class="dl-step" data-step="android" hidden>
@@ -263,8 +239,8 @@
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 
-// Download dialog: pick a platform, then a TestFlight request (iPhone), a Google Play test request
-// (Android), or the latest APK.
+// Download dialog: iPhone goes straight to the App Store; Android gets a Google Play test request or
+// the latest APK.
 (()=>{
   const dlg=document.getElementById('download');
   if(!dlg||!dlg.showModal)return;
@@ -282,7 +258,9 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
   const close=()=>dlg.close();
   dlg.addEventListener('close',()=>{if(location.hash==='#download')history.replaceState(null,'',location.pathname+location.search)});
   document.querySelectorAll('[data-download]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();
-    const ua=navigator.userAgent;open(/iPhone|iPad|iPod/.test(ua)?'ios':/Android/.test(ua)?'android':'pick')}));
+    const ua=navigator.userAgent;
+    if(/iPhone|iPad|iPod/.test(ua)){location.href=dlg.querySelector('[data-appstore]').href;return}
+    open(/Android/.test(ua)?'android':'pick')}));
   dlg.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-close]');
     if(t){t.dataset.close!==undefined?close():show(t.dataset.go);return}
     if(e.target===dlg)close()});
