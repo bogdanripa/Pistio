@@ -1,7 +1,21 @@
 import SwiftUI
+import Shared
+
+/// Only for the APNs device token (SwiftUI has no hook for it).
+final class PushDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { @MainActor in AppModel.shared.pushTokenReceived(deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        // No push entitlement in the build (or the simulator without one): requests still show in-app.
+        Task { @MainActor in Diag.log("push", "no_token", ["error": String(describing: error).prefix(200).description], level: "warn") }
+    }
+}
 
 @main
 struct PistioApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
     @State private var model = AppModel.shared
     @Environment(\.scenePhase) private var scenePhase
     /// The in-app splash ("powered by La Monitori") on a cold start only.
@@ -45,7 +59,7 @@ struct PistioApp: App {
             }
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
-                if phase == .active { model.recorder.appBecameActive(); Task { await model.connectServer() } }
+                if phase == .active { model.recorder.appBecameActive(); model.cameToFront() }
                 if phase == .background { model.recorder.appLeftForeground() }
                 if phase != .inactive { model.friendNudgeIfReady?.refresh() }
             }
@@ -55,7 +69,7 @@ struct PistioApp: App {
                 model.importer.enqueue(urls: [url])
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                // Universal link https://pistio-coolify.bogdanripa.com/i/… (needs apple-app-site-association on the domain).
+                // Universal link https://pistioapp.com/i/… (or the old pistio-coolify.bogdanripa.com host) (needs apple-app-site-association on the domain).
                 if let url = activity.webpageURL { _ = model.openInvite(url) }
             }
         }
@@ -74,6 +88,7 @@ struct RootView: View {
                 .tag(AppModel.Tab.ski)
             FriendsView()
                 .tabItem { Label(sp.t(en: "Friends", ro: "Prieteni"), systemImage: "person.2") }
+                .badge(model.social.requests.incoming.count)
                 .tag(AppModel.Tab.friends)
             LogbookView()
                 .tabItem { Label(sp.t(en: "Logbook", ro: "Jurnal"), systemImage: "book.closed") }
@@ -83,6 +98,7 @@ struct RootView: View {
                 .tag(AppModel.Tab.more)
         }
         .modifier(InviteWelcomeModifier())
+        .modifier(FriendRequestPromptModifier())
         .sheet(isPresented: Binding(get: { model.friendNudge.afterDay }, set: { model.friendNudge.afterDay = $0 })) {
             AfterDayFriendsSheet().presentationDetents([.large])
         }

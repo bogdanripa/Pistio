@@ -44,6 +44,9 @@ class ServerFriendsService(
     private val charging: () -> Boolean? = { null },
     /** The ski area you're in: friends see you only when they're at the same one (the server compares). */
     private val currentArea: () -> String? = { null },
+    private val currentAreaName: () -> String? = { null },
+    /** When today's recording started (null when not recording a real day). */
+    private val dayStart: () -> Double? = { null },
     /** While the recording is paused, the last fix: re-shared every 5 min so friends see "paused", not "last seen". */
     private val pausedAt: () -> TrackPoint? = { null },
     /** Where I'm navigating to, with my ETA, for friends who tap my icon. */
@@ -88,7 +91,7 @@ class ServerFriendsService(
         scope.launch {
             sendLock.withLock {
                 channel.offer(LiveFix(c.latitude, c.longitude, point.altitude, activity.name, currentWay(), battery(), currentArea(),
-                    point.time, heading(), charging()))
+                    point.time, heading(), charging(), dayStart(), currentAreaName()))
             }
             flush()
         }

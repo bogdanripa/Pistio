@@ -11,7 +11,6 @@ struct FriendSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let friendId: String
-    @State private var confirmRemove = false
 
     var body: some View {
         let sp = model.speech
@@ -92,18 +91,6 @@ struct FriendSheet: View {
                 Task { try? await Task.sleep(for: .milliseconds(350)); model.showFriendOnMap = friendId }
             }
 
-            if saved != nil {
-                Button(role: .destructive) { confirmRemove = true } label: {
-                    Text(sp.t(en: "Remove friend", ro: "Șterge prietenul")).font(.body(14, .semibold))
-                }
-                .frame(maxWidth: .infinity)
-                .confirmationDialog(sp.t(en: "Remove \(name)?", ro: "Ștergi pe \(name)?"), isPresented: $confirmRemove, titleVisibility: .visible) {
-                    Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { model.social.removeFriend(friendId); dismiss() }
-                } message: {
-                    Text(sp.t(en: "You'll stop seeing each other on the map. You can add each other again anytime.",
-                              ro: "Nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând."))
-                }
-            }
             Spacer(minLength: 0)
         }
         .padding(18)

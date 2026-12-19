@@ -84,7 +84,6 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
     val name = live?.name ?: saved?.name ?: ""
     val now = Time.now()
     val canSee = live != null && !live.sharingPaused
-    var confirmRemove by remember { mutableStateOf(false) }
 
     val fresh = canSee && live?.isStale(now) == false
     // The way to them, for "≈ 6 min · 1.2 km · 1 lift" under the button.
@@ -163,19 +162,8 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                 onDismiss()
                 vm.showFriendOnMap.value = friendId
             }
-            if (saved != null) {
-                TextButton(onClick = { confirmRemove = true }, Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(sp.t("Remove friend", "Șterge prietenul"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                }
-            }
         }
     }
-    if (confirmRemove) AlertDialog(onDismissRequest = { confirmRemove = false },
-        title = { Text(sp.t("Remove $name?", "Ștergi pe $name?")) },
-        text = { Text(sp.t("You'll stop seeing each other on the map. You can add each other again anytime.",
-            "Nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând.")) },
-        confirmButton = { TextButton(onClick = { vm.social.removeFriend(friendId); confirmRemove = false; onDismiss() }) { Text(sp.t("Remove", "Șterge")) } },
-        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(sp.t("Cancel", "Anulează")) } })
 }
 
 @Composable

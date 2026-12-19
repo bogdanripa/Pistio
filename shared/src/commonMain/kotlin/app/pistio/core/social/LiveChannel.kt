@@ -54,6 +54,10 @@ data class LiveFix(
     val heading: HeadingTo? = null,
     /** The phone is plugged in (a power bank on the lift), when known. */
     val charging: Boolean? = null,
+    /** When today's recording started (epoch s): the server tells friends at the same area once. */
+    val dayStart: Double? = null,
+    /** The ski area's name, for that notice. */
+    val areaName: String? = null,
 ) {
     val coordinate: Coordinate get() = Coordinate(lat, lon)
 }
@@ -147,6 +151,8 @@ class LiveChannel(
             fix.way?.let { put("way", it) }
             fix.battery?.let { put("battery", it) }
             fix.charging?.let { put("charging", it) }
+            fix.dayStart?.let { put("dayStart", it) }
+            fix.areaName?.let { put("areaName", it) }
             fix.area?.let { put("area", it) }
             put("at", fix.at)
             put("heading", fix.heading?.let { h -> json.encodeToJsonElement(HeadingTo.serializer(), h) } ?: kotlinx.serialization.json.JsonNull)

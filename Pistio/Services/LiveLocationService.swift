@@ -100,6 +100,9 @@ final class ServerFriendsService: LiveLocationService {
     @ObservationIgnored var currentArea: () -> String? = { nil }
     /// Where I'm navigating to, with my ETA, for friends who tap my icon.
     @ObservationIgnored var heading: () -> HeadingTo? = { nil }
+    @ObservationIgnored var currentAreaName: () -> String? = { nil }
+    /// When today's recording started (nil when not recording a real day).
+    @ObservationIgnored var dayStart: () -> Double? = { nil }
     /// Set by the app: polling is quicker while someone is looking.
     @ObservationIgnored var foreground = true { didSet { Diag.foreground = foreground } }
 
@@ -164,7 +167,8 @@ final class ServerFriendsService: LiveLocationService {
         let c = point.coordinate
         channel.offer(fix: LiveFix(lat: c.latitude, lon: c.longitude, alt: point.altitude, activity: activity.name,
                                    way: currentWay(), battery: battery.map { KotlinInt(value: Int32($0)) }, area: currentArea(),
-                                   at: point.time, heading: heading(), charging: charging.map { KotlinBoolean(value: $0) }))
+                                   at: point.time, heading: heading(), charging: charging.map { KotlinBoolean(value: $0) },
+                                   dayStart: dayStart().map { KotlinDouble(value: $0) }, areaName: currentAreaName()))
         flush()
     }
 
