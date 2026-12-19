@@ -88,6 +88,9 @@ fun FriendsScreen(vm: AppViewModel) {
     if (meetUp) { MeetUpScreen(vm, onBack = { meetUp = false }); return }
 
     val crew = Crew.of(graph, now)
+    val nudgeState by vm.container.friendNudge.state.collectAsStateWithLifecycle()
+    val recState by vm.tracker.state.collectAsStateWithLifecycle()
+    val emptyState = vm.container.friendNudge.shows(app.pistio.core.social.FriendNudgePlace.FRIENDS, nudgeState, graph.friends.size, recState.isRecording)
     val crewIds = crew?.memberIds?.filter { it != vm.userId }.orEmpty()
     var showAll by remember { mutableStateOf(false) }
     val map = mapState?.first
@@ -140,6 +143,8 @@ fun FriendsScreen(vm: AppViewModel) {
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(Modifier.heightIn(min = 6.dp))
+            // No friends yet: the friendly empty state comes first, with the three ways to add someone.
+            if (emptyState) FriendsEmptyState(vm, sp)
             suggestion?.let { s ->
                 androidx.compose.material3.Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Brand.Ice)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -178,7 +183,7 @@ fun FriendsScreen(vm: AppViewModel) {
                     Text(if (folded) sp.t("Show", "Arată") else sp.t("Hide", "Ascunde"))
                 }
             }
-            if (graph.friends.isEmpty()) Text(sp.t("No friends yet. Send an invite: they're your friend as soon as they open it.",
+            if (graph.friends.isEmpty() && !emptyState) Text(sp.t("No friends yet. Send an invite: they're your friend as soon as they open it.",
                 "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid.") +
                 (if (live.isNotEmpty()) sp.t(" Until then, the skiers on the map (${live.joinToString { it.name }}) are demo friends so you can try regrouping.",
                     " Până atunci, schiorii de pe hartă (${live.joinToString { it.name }}) sunt prieteni demo, ca să poți încerca regruparea.") else ""),

@@ -34,8 +34,14 @@ struct SkiView: View {
                     if let offer = model.rideShares.offer { RideShareOfferCard(share: offer) }
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
                     if let g = model.regroup.summary { GroupCard(summary: g) }
-                    if (model.map == nil || model.autoResort.away) && !awayDismissed {
+                    let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed
+                    if awayPrompt {
                         ResortPickerPrompt { withAnimation { awayDismissed = true } }
+                    }
+                    // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
+                    if !awayPrompt, !model.recorder.isRecording, model.rideShares.offer == nil, model.navigator.route == nil,
+                       model.regroup.summary == nil, model.friendNudge.shows(.home) {
+                        FriendNudgeCard().transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .padding(.horizontal) }

@@ -27,6 +27,8 @@ final class SocialStore {
     @ObservationIgnored let server: PistioServer
     /// Called with friends who appeared in a sync (someone opened my invite on their phone).
     @ObservationIgnored var onNewFriends: ([Shared.Friend]) -> Void = { _ in }
+    /// Called after the friends or groups change (synced, added, removed).
+    @ObservationIgnored var onChange: () -> Void = {}
     @ObservationIgnored private var synced = false
     @ObservationIgnored private let dir = FileStore.directory("social")
 
@@ -140,7 +142,9 @@ final class SocialStore {
     }
 
     private func save(_ g: SocialGraph) {
+        let changed = g.friends.count != graph.friends.count
         graph = g
         FileStore.writeText(PistioJson.shared.encodeSocial(graph: g), to: graphURL)
+        if changed { onChange() }
     }
 }
