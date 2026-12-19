@@ -243,6 +243,29 @@ fun SkiScreen(vm: AppViewModel) {
     val pictureOf: (String) -> String? = { id -> socialGraph.friends.firstOrNull { it.id == id }?.picture }
     LaunchedEffect(socialGraph.friends.map { it.picture }) { socialGraph.friends.forEach { app.pistio.android.data.Photos.load(it.picture) } }
     var friendSheet by remember { mutableStateOf<String?>(null) }
+    // "Show on map": about 1.3 km around them, or both of us when I'm within 2 km; pin highlighted for a moment,
+    // their heading route drawn for a minute.
+    var shownFriend by remember { mutableStateOf<String?>(null) }
+    var spotlight by remember { mutableStateOf<String?>(null) }
+    val showFriend by vm.showFriendOnMap.collectAsStateWithLifecycle()
+    LaunchedEffect(showFriend) {
+        val id = showFriend ?: return@LaunchedEffect
+        vm.showFriendOnMap.value = null
+        val f = friends.firstOrNull { it.id == id } ?: return@LaunchedEffect
+        val pts = mutableListOf(f.position)
+        rec.lastPoint?.coordinate?.takeIf { it.distanceTo(f.position) < 2_000.0 }?.let { pts += it }
+        f.heading?.let { pts += app.pistio.core.Coordinate(it.lat, it.lon) }
+        val near = BoundingBox.around(f.position, 650.0)
+        focus = if (pts.size == 1) near else BoundingBox.enclosing(pts)?.let { b ->
+            val dLat = (b.maxLatitude - b.minLatitude) * 0.25; val dLon = (b.maxLongitude - b.minLongitude) * 0.25
+            BoundingBox(minOf(b.minLatitude - dLat, near.minLatitude), minOf(b.minLongitude - dLon, near.minLongitude),
+                maxOf(b.maxLatitude + dLat, near.maxLatitude), maxOf(b.maxLongitude + dLon, near.maxLongitude))
+        } ?: near
+        shownFriend = id
+        spotlight = id
+        kotlinx.coroutines.delay(3_000); if (spotlight == id) spotlight = null
+        kotlinx.coroutines.delay(57_000); if (shownFriend == id) shownFriend = null
+    }
     friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val tracking = rec.isRecording && rec.segments.any { it.kind != app.pistio.core.activity.ActivityKind.STOPPED }
@@ -257,6 +280,8 @@ fun SkiScreen(vm: AppViewModel) {
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
         selectedWay?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
         route?.let { r -> addAll(routeItems(r.shown, map?.ways.orEmpty(), focusedLeg)) }
+        // The friend whose sheet is open: their way to where they're heading.
+        (friendSheet ?: shownFriend)?.let { id -> friends.firstOrNull { it.id == id }?.let { addAll(headingItems(vm, it)) } }
         nearbyPanel?.options?.forEachIndexed { i, o -> add(MapItem.Numbered(o.poi.coordinate, i + 1, o.poi.name ?: o.poi.displayName)) }
         val g = group
         if (g != null) {
@@ -268,7 +293,7 @@ fun SkiScreen(vm: AppViewModel) {
             val crew = vm.container.crewIds()
             friends.filter { crew.isEmpty() || it.id in crew }
                 .forEach { f -> add(MapItem.Friend(f.position, f.name, f.activity.color, f.isStale(), ((app.pistio.core.Time.now() - f.updatedAt) / 60).toInt(),
-                    id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId)) }
+                    id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId || f.id == spotlight)) }
         }
         rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
         if (contributions.isNotEmpty()) {
@@ -294,6 +319,7 @@ fun SkiScreen(vm: AppViewModel) {
                     focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
+            OfflineBadge(vm, sp)
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
             if (map != null) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {

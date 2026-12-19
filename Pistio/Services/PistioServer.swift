@@ -170,8 +170,11 @@ final class PistioServer {
         let activity: ActivityKind?
         let way: String?
         let battery: Int?
+        var charging: Bool? = nil
         let paused: Bool
         let updatedAt: Date
+        /// Where they're navigating to, with their ETA (servers from before this field send none).
+        var heading: HeadingTo? = nil
     }
 
     func locations() async throws -> [Location] {
@@ -187,8 +190,11 @@ final class PistioServer {
             }()
             return Location(id: id, name: name, position: pos,
                             activity: (o["activity"] as? String).flatMap { a in kinds.first { $0.name == a } },
-                            way: o["way"] as? String, battery: o["battery"] as? Int,
-                            paused: o["paused"] as? Bool ?? false, updatedAt: Date(timeIntervalSince1970: updated))
+                            way: o["way"] as? String, battery: o["battery"] as? Int, charging: o["charging"] as? Bool,
+                            paused: o["paused"] as? Bool ?? false, updatedAt: Date(timeIntervalSince1970: updated),
+                            heading: (o["heading"] as? [String: Any]).flatMap { h in
+                                (try? JSONSerialization.data(withJSONObject: h)).flatMap { HeadingTo.companion.decode(s: String(data: $0, encoding: .utf8)) }
+                            })
         }
     }
 
@@ -270,6 +276,25 @@ final class PistioServer {
         return try PistioJson.shared.decodeServerSocial(s: s)
     }
 
+    // MARK: Offline-tolerant sends (live channel, upload queue)
+
+    /// A JSON body to [path]: the HTTP status, 0 when there was no answer (offline, timeout), 401 without a session.
+    func post(path: String, body: String, method: String = "POST") async -> Int {
+        guard let token else { return 401 }
+        if Connectivity.forcedOffline { return 0 }
+        var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
+        req.httpMethod = method
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.httpBody = body.data(using: .utf8)
+        guard let (_, resp) = try? await URLSession.shared.data(for: req) else { return 0 }
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 { sessionLost() }
+        return status
+    }
+
     // MARK: Telemetry
 
     /// Diagnostic logs: with the session when there is one, without before sign-in. True once stored.
@@ -285,6 +310,7 @@ final class PistioServer {
     /// offline, timeout). Nil without a session.
     func liveQueues(area: String) async -> (status: Int, body: String)? {
         guard let token else { return nil }
+        if Connectivity.forcedOffline { return (0, "") }
         let q = area.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? area
         var req = URLRequest(url: URL(string: "/api/queues?area=\(q)", relativeTo: Self.base)!)
         req.timeoutInterval = 15
@@ -297,6 +323,7 @@ final class PistioServer {
     }
 
     private func rawString(_ method: String, _ path: String, _ body: String?, bearer: String?) async -> String? {
+        if Connectivity.forcedOffline { return nil }
         var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
         req.httpMethod = method
         req.timeoutInterval = 15
@@ -323,6 +350,7 @@ final class PistioServer {
 
     private func raw(_ method: String, _ path: String, _ body: [String: Any]?, auth: Bool, timeout: TimeInterval = 15) async throws -> Data {
         if auth && token == nil { throw ServerError(status: 401, code: "no_session") }
+        if Connectivity.forcedOffline { throw URLError(.notConnectedToInternet) }
         var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
         req.httpMethod = method
         req.timeoutInterval = timeout

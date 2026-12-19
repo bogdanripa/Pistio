@@ -38,6 +38,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val pendingInvite = MutableStateFlow<String?>(null)
 
     val tab = MutableStateFlow(Tab.SKI)
+    /** "Show on map" from a friend's sheet: the Ski map frames this friend, then clears it. */
+    val showFriendOnMap = MutableStateFlow<String?>(null)
 
     /** The slope, lift or hut whose details are open on the Ski tab. */
     val selectedWay = MutableStateFlow<MapWay?>(null)

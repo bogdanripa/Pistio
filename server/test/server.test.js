@@ -347,6 +347,9 @@ test('store reviewer sign-in: a session with two demo friends at Campiglio, refr
   // The reviewer is placed at Campiglio until the phone shares, so the friends show on the map.
   const locs = await call('GET', '/api/locations', token);
   assert.deepEqual(locs.body.friends.map((f) => f.name).sort(), ['Elena', 'Marco']);
+  const marco = locs.body.friends.find((f) => f.name === 'Marco');
+  assert.equal(marco.heading.name, 'Elena');
+  assert.ok(marco.heading.etaAt > Date.now() / 1000);
   await pool.query(`UPDATE locations SET updated_at = 1 WHERE user_id LIKE 'review:friend-%'`);
   const again = await call('POST', '/api/auth/review', null, { email: 'review@pistio.app', password: 'test-only' });
   assert.equal(again.status, 200);
@@ -354,6 +357,51 @@ test('store reviewer sign-in: a session with two demo friends at Campiglio, refr
     [Date.now() / 1000 - 60]);
   assert.equal(fresh.rows[0].n, 2);
   assert.equal((await pool.query(`SELECT count(*)::int AS n FROM friendships WHERE user_id = 'review:play'`)).rows[0].n, 2);
+});
+
+test('locations: heading to and late fixes from a phone that was offline', async () => {
+  const a = await signIn('head-a', 'Alina');
+  const b = await signIn('head-b', 'Bogdan');
+  await call('POST', '/api/invites', a, { id: 'inv-head', expiresAt: later });
+  await call('POST', '/api/invites/inv-head/accept', b);
+  const t = Date.now() / 1000;
+  const friend = async () => (await call('GET', '/api/locations', a)).body.friends[0];
+  await call('PUT', '/api/location', a, { lat: 46.23, lon: 10.83, area: 'madonna-di-campiglio' });
+
+  // Navigating: friends see where to and when.
+  const heading = { name: 'Rifugio Graffer', lat: 46.2369, lon: 10.8344, kind: 'poi', ref: 'n42', etaAt: t + 420 };
+  const put = await call('PUT', '/api/location', b, { lat: 46.22, lon: 10.82, area: 'madonna-di-campiglio', activity: 'SKIING', heading, battery: 41, charging: true });
+  assert.equal(put.body.stored, true);
+  let f = await friend();
+  assert.deepEqual(f.heading, { ...heading, etaAt: Math.round(t + 420) });
+  assert.equal(f.battery, 41);
+  assert.equal(f.charging, true, 'charging travels with the battery reading');
+
+  // Offline for a while: the fix that arrives late keeps its real time, so it shows as "5 min ago".
+  await call('PUT', '/api/location', b, { lat: 46.225, lon: 10.825, area: 'madonna-di-campiglio', at: t + 30, heading });
+  const late = await call('PUT', '/api/location', b, { lat: 46.2, lon: 10.8, area: 'madonna-di-campiglio', at: t - 300 });
+  assert.equal(late.body.stored, false, 'an older fix never replaces a newer one');
+  f = await friend();
+  assert.equal(f.lat, 46.225);
+  assert.ok(Math.abs(f.updatedAt - Math.min(t + 30, Date.now() / 1000)) < 2);
+
+  // Arrived or stopped navigating: the heading goes. A future time is clamped to now.
+  await call('PUT', '/api/location', b, { lat: 46.2369, lon: 10.8344, area: 'madonna-di-campiglio', at: t + 3600 });
+  f = await friend();
+  assert.equal(f.heading, undefined);
+  assert.ok(f.updatedAt <= Date.now() / 1000 + 1);
+
+  // Paused: no position and no destination.
+  await call('PUT', '/api/location', b, { lat: 46.23, lon: 10.83, area: 'madonna-di-campiglio', heading });
+  await call('PUT', '/api/location', b, { paused: true });
+  f = await friend();
+  assert.equal(f.paused, true);
+  assert.equal(f.heading, undefined);
+
+  // Privacy as before: a friend at another ski area sees neither.
+  await call('PUT', '/api/location', b, { lat: 46.23, lon: 10.83, area: 'madonna-di-campiglio', heading });
+  await call('PUT', '/api/location', a, { lat: 44.43, lon: 26.10, area: 'bucharest' });
+  assert.deepEqual((await call('GET', '/api/locations', a)).body.friends, []);
 });
 
 test('shared rides: friends at the same area see, follow and get told it ended', async () => {

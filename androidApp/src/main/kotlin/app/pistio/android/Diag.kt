@@ -55,7 +55,8 @@ object Diag {
         }
         log("app", "start", mapOf("device" to "${Build.MANUFACTURER} ${Build.MODEL}", "android" to Build.VERSION.RELEASE))
         scope.launch(Dispatchers.IO) {
-            while (true) { delay(60_000); flush() }
+            // In the pocket, logs go up every 15 minutes instead of every minute (battery).
+            while (true) { delay(60_000); if (foreground || Time.now() - lastFlush > 15 * 60) flush() }
         }
     }
 
@@ -76,8 +77,13 @@ object Diag {
      * A batch leaves the buffer only after a 2xx, and the buffer is saved right after each one, so neither a
      * retry nor a restart sends it again (the server drops repeats by id too).
      */
+    /** The app is on screen. */
+    @Volatile var foreground = true
+    @Volatile private var lastFlush = 0.0
+
     suspend fun flush() = lock.withLock {
         val s = server ?: return@withLock
+        lastFlush = Time.now()
         while (true) {
             val batch = synchronized(buffer) { buffer.claim(100) }
             if (batch.isEmpty()) break

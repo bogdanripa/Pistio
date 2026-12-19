@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.NearMe
@@ -117,6 +116,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                     }
                 }
             }
+            if (live != null && canSee) live.heading?.let { FriendHeadingRow(it, live.updatedAt, sp) }
             if (live != null && canSee) {
                 // Facts: equal columns.
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
@@ -130,8 +130,12 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                         FriendStat(Icons.Filled.NearMe, sp.distance(me.distanceTo(live.position)), sp.t("Away", "Distanță"), Modifier.weight(1f))
                     }
                     live.battery?.let {
-                        FriendStat(Icons.Filled.BatteryStd, "$it%", sp.t("Battery", "Baterie"), Modifier.weight(1f),
-                            if (it < 20) Brand.Signal else MaterialTheme.colorScheme.onSurface)
+                        Column(Modifier.weight(1f).padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            BatteryGlyph(it, live.charging, live.updatedAt, sp, height = 13.dp)
+                            Spacer(Modifier.height(4.dp))
+                            Text(sp.t("Battery", "Baterie").uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 Button(onClick = {
@@ -151,6 +155,12 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                         }
                     }
                 }
+            }
+            ShowOnMapButton(enabled = canSee, stale = live?.isStale(now) == true,
+                ago = live?.let { sp.minutes(now - it.updatedAt) } ?: "", sp = sp) {
+                vm.tab.value = Tab.SKI
+                onDismiss()
+                vm.showFriendOnMap.value = friendId
             }
         }
     }

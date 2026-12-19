@@ -21,6 +21,10 @@ struct SkiView: View {
     @State private var track = LiveTrackLayer()
     /// The live drawer's height; pulled all the way up it covers the search bar and the cards.
     @State private var drawer: RecordingPanel.Stop = .half
+    @MainActor private static var openedFriend = false
+    /// "Show on map": the friend framed on the map, their pin highlighted for a moment and their heading route drawn.
+    @State private var shownFriend: String?
+    @State private var spotlight: String?
 
     var body: some View {
         @Bindable var model = model
@@ -79,6 +83,48 @@ struct SkiView: View {
             r.span.longitudeDelta = max(r.span.longitudeDelta * 1.2, 0.004)
             r.center.latitude -= r.span.latitudeDelta * 0.25
             withAnimation { camera = .region(r) }
+        }
+        // A friend heading somewhere: frame them and their destination above the sheet.
+        .onChange(of: friendSheet?.id) { _, id in
+            guard let id, let f = model.friends.friends.first(where: { $0.id == id }), let h = f.heading,
+                  let box = BoundingBox.companion.enclosing(coords: [f.position, h.coordinate]) else { return }
+            var r = box.region
+            r.span.latitudeDelta = max(r.span.latitudeDelta * 2.6, 0.006)
+            r.span.longitudeDelta = max(r.span.longitudeDelta * 1.4, 0.006)
+            r.center.latitude -= r.span.latitudeDelta * 0.25
+            withAnimation { camera = .region(r) }
+        }
+        // "Show on map" from a friend's sheet: about 1.3 km around them, or both of us when I'm within 2 km.
+        .onChange(of: model.showFriendOnMap, initial: true) { _, id in
+            guard let id else { return }
+            model.showFriendOnMap = nil
+            guard let f = model.friends.friends.first(where: { $0.id == id }) else { return }
+            var pts = [f.position]
+            if let me = model.recorder.lastPoint?.coordinate,
+               CLLocation(latitude: me.latitude, longitude: me.longitude)
+                .distance(from: CLLocation(latitude: f.position.latitude, longitude: f.position.longitude)) < 2_000 { pts.append(me) }
+            if let h = f.heading { pts.append(h.coordinate) }
+            var r = BoundingBox.companion.around(c: f.position, metres: 650).region
+            if pts.count > 1, let box = BoundingBox.companion.enclosing(coords: pts) {
+                let b = box.region
+                r.center = b.center
+                r.span.latitudeDelta = max(b.span.latitudeDelta * 1.5, r.span.latitudeDelta)
+                r.span.longitudeDelta = max(b.span.longitudeDelta * 1.5, r.span.longitudeDelta)
+            }
+            withAnimation(.easeInOut(duration: 0.8)) { camera = .region(r) }
+            shownFriend = id
+            spotlight = id
+            Task {
+                try? await Task.sleep(for: .seconds(3)); if spotlight == id { spotlight = nil }
+                try? await Task.sleep(for: .seconds(57)); if shownFriend == id { shownFriend = nil }
+            }
+        }
+        // Developer screenshots (launch with -openFriend demo-0): that friend's sheet opens once they're on the map.
+        .onChange(of: model.friends.friends.map(\.id)) { _, ids in
+            if let id = UserDefaults.standard.string(forKey: "openFriend"), !SkiView.openedFriend, ids.contains(id) {
+                SkiView.openedFriend = true
+                friendSheet = FriendID(id: id)
+            }
         }
         .sheet(item: $friendSheet) { f in
             FriendSheet(friendId: f.id).presentationDetents([.medium]).presentationBackground(Color(uiColor: .systemBackground))
@@ -182,6 +228,7 @@ struct SkiView: View {
                 }
                 .scrollClipDisabled()
             }
+            OfflineBadge()
             if model.resorts.loadingName != nil || model.resorts.failed != nil, model.map != nil || model.autoResort.browsing {
                 AreaLoadingChip()
             }
@@ -278,6 +325,10 @@ struct SkiView: View {
                     }
                 }
             }
+            // The friend whose sheet is open: their way to where they're heading.
+            if let id = friendSheet?.id ?? shownFriend, let f = model.friends.friends.first(where: { $0.id == id }), let h = f.heading {
+                FriendHeadingOverlay(route: model.headingRoute(for: f)?.geometry ?? [f.position, h.coordinate], destination: h.coordinate)
+            }
             if let route = model.navigator.shownRoute {
                 RouteOverlay(route: route, ways: model.map?.ways ?? [:], focus: model.navigator.focusedLeg)
             }
@@ -296,7 +347,9 @@ struct SkiView: View {
                 ForEach(model.friends.friends.filter { model.crewIds.isEmpty || model.crewIds.contains($0.id) }) { f in
                     Annotation("", coordinate: f.position.cl, anchor: .bottom) {
                         FriendBubble(name: f.name, picture: picture(f.id), status: f.activity.color, statusSymbol: f.activity.symbol,
-                                     updatedAt: f.updatedAt, stale: f.isStale(), highlight: f.id == model.rideShares.leaderId)
+                                     updatedAt: f.updatedAt, stale: f.isStale(), highlight: f.id == model.rideShares.leaderId || f.id == spotlight)
+                            .scaleEffect(f.id == spotlight ? 1.25 : 1, anchor: .bottom)
+                            .animation(.spring(response: 0.35, dampingFraction: 0.5), value: spotlight)
                             .onTapGesture { friendSheet = FriendID(id: f.id) }
                     }
                 }
