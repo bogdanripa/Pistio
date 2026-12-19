@@ -1,11 +1,18 @@
 package app.pistio.android.data
 
-/** Developer demo switch: `adb shell setprop debug.pistio.demoday 1` makes Start load a made-up morning. */
+/**
+ * Developer demo switch: `adb shell setprop debug.pistio.demoday 1` makes Start load a made-up morning; `2` stops
+ * it 45 s into a lift ride (see DemoDay.midLift), for the live track on a lift.
+ */
 object DemoSwitch {
-    fun on(): Boolean = runCatching {
+    private fun value(): String = runCatching {
         Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
-            .invoke(null, "debug.pistio.demoday") as String == "1"
-    }.getOrDefault(false)
+            .invoke(null, "debug.pistio.demoday") as String
+    }.getOrDefault("")
+
+    fun on(): Boolean = value() == "1" || value() == "2"
+
+    fun midLift(): Boolean = value() == "2"
 
     /** `adb shell setprop debug.pistio.splash 8` holds the splash for 8 s, for screenshots. */
     fun splashSeconds(): Double = runCatching {

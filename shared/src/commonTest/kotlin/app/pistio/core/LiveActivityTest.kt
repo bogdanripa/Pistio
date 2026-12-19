@@ -55,6 +55,17 @@ class LiveActivityTest {
     }
 
     @Test
+    fun aFriendOnALiftShowsThatLiftsKind() {
+        val map = SampleResort.map()
+        val lift = map.ways.values.first { it.name == "Fortini" }
+        val (a, b) = lift.geometry[0] to lift.geometry[1]
+        val mid = Coordinate((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2)
+        assertEquals(app.pistio.core.map.LiftKind.of(lift.liftType), LiveStatus.friendLiftKind(ActivityKind.LIFT, map, mid))
+        assertEquals(app.pistio.core.map.LiftKind.GENERIC, LiveStatus.friendLiftKind(ActivityKind.LIFT, null, mid))
+        assertNull(LiveStatus.friendLiftKind(ActivityKind.SKIING, map, mid))
+    }
+
+    @Test
     fun aClimbAlongALiftLineIsALiftEvenWhenGentle() {
         val map = SampleResort.map()
         val lift = map.ways.values.first { it.name == "Fortini" }

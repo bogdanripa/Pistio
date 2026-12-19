@@ -126,10 +126,9 @@ class SpeedBandsTest {
         // The stop is drawn straight across: none of its wander is in the line.
         val drawn = lines.bands.flatten().flatten().toSet()
         assertTrue((202..319).none { p[it].coordinate in drawn })
-        // Every other fix is (nothing thinned at this size); the lift is simplified to its line.
-        val skiing = (0..471) + (650..p.lastIndex)
-        val missing = skiing.filter { it !in 202..319 && p[it].coordinate !in drawn }
-        assertTrue(missing.isEmpty(), "not drawn: $missing")
+        // Every other fix is (nothing thinned at this size, each a little smoothed); the lift is simplified to its line.
+        val skiing = ((0..471) + (650..p.lastIndex)).filter { it !in 202..319 }
+        assertEquals(skiing.size, drawn.size, "fixes drawn")
         assertEquals(1 + 1, lines.casings.size)
     }
 
@@ -151,7 +150,8 @@ class SpeedBandsTest {
     fun linesKeepEveryFixAndShareEveryBoundary() {
         val p = track(900) { t -> 3.0 + 12.0 * (0.5 + 0.5 * kotlin.math.sin(t / 40.0)) }
         val scale = SpeedBands.scale(SpeedBands.speeds(p, listOf(0..p.lastIndex)))
-        val lines = SpeedBands.lines(p, SpeedBands.bands(p, scale), 0, p.lastIndex)
+        // Unsmoothed here: every fix, exactly where it was recorded.
+        val lines = SpeedBands.lines(p, SpeedBands.bands(p, scale), 0, p.lastIndex, smoothing = 0)
         assertTrue(lines.map { it.band }.toSet().size >= 5, "bands: ${lines.map { it.band }}")
         lines.zipWithNext().forEach { (a, b) -> assertEquals(a.coordinates.last(), b.coordinates.first()) }
         assertEquals(p.map { it.coordinate }, lines.flatMapIndexed { k, l -> if (k == 0) l.coordinates else l.coordinates.drop(1) })
@@ -173,14 +173,23 @@ class SpeedBandsTest {
     }
 
     @Test
-    fun speedColoursAreNoPisteColour() {
-        val pistes = app.pistio.core.map.PisteDifficulty.entries.map { app.pistio.core.map.PisteMapStyle.pisteColor(it) }
+    fun speedColoursAreYellowToRedAndStandApartFromPistes() {
+        // Yellow → orange → red is Bogdan's call; the red end shares a hue with red pistes and the orange with
+        // freeride, so those are told apart by the dark edge and the width (see SpeedBands). Never green, blue,
+        // black or grey, and the fastest band is darker than a red piste.
         fun rgb(c: Long) = Triple((c shr 16 and 0xFF).toInt(), (c shr 8 and 0xFF).toInt(), (c and 0xFF).toInt())
-        for (c in SpeedBands.COLORS) for (q in pistes) {
+        fun luma(c: Long) = rgb(c).let { (r, g, b) -> 0.2126 * r + 0.7152 * g + 0.0722 * b }
+        val others = listOf(app.pistio.core.map.PisteDifficulty.NOVICE, app.pistio.core.map.PisteDifficulty.EASY,
+            app.pistio.core.map.PisteDifficulty.ADVANCED, null).map { app.pistio.core.map.PisteMapStyle.pisteColor(it) }
+        for (c in SpeedBands.COLORS) for (q in others) {
             val (r1, g1, b1) = rgb(c); val (r2, g2, b2) = rgb(q)
             val d = kotlin.math.sqrt(((r1 - r2) * (r1 - r2) + (g1 - g2) * (g1 - g2) + (b1 - b2) * (b1 - b2)).toDouble())
             assertTrue(d > 90, "${c.toString(16)} is close to piste ${q.toString(16)}: $d")
         }
+        val red = app.pistio.core.map.PisteMapStyle.pisteColor(app.pistio.core.map.PisteDifficulty.INTERMEDIATE)
+        assertTrue(luma(SpeedBands.COLORS.last()) < luma(red) - 10, "top band not darker than a red piste")
+        // Slow to fast gets darker all the way, so the scale reads at a glance.
+        assertEquals(SpeedBands.COLORS.map(::luma).sortedDescending(), SpeedBands.COLORS.map(::luma))
     }
 
     @Test
@@ -206,5 +215,57 @@ class SpeedBandsTest {
         assertEquals(LayerKind.PISTE, layers.pistes.first().kind)
         assertEquals(PisteDifficulty.EASY, layers.pistes.first().difficulty)
         assertEquals(listOf(0, 1, 2), (layers.pistes + layers.lifts).map { it.index })
+    }
+
+    /**
+     * Bogdan's first run of the day drawn all in the darkest colour: the scale came from a morning of walking and
+     * queues (the first 2 minutes of fixes), so the run sat above its 90th percentile. Now the first run is
+     * measured on the 10–60 km/h fallback and spreads over the bands.
+     */
+    @Test
+    fun theFirstRunOfTheDayIsNotAllTheDarkestColour() {
+        // A 15-minute gondola, 4 minutes of skating and walking at ~2.5 m/s, then a 3-minute run at 8 to 18 m/s:
+        // the old scale was redone only when the whole track grew by a quarter, never during this run.
+        val p = track(1320) { t -> when { t <= 900 -> 5.0; t <= 1140 -> 2.3 + (t % 5) * 0.1; else -> 8.0 + 10.0 * ((t - 1140) % 60) / 60.0 } }
+        val segs = listOf(ActivitySegment(ActivityKind.LIFT, 0, 900, 0.0, 900.0), ActivitySegment(ActivityKind.SKIING, 900, 1320, 900.0, 1320.0))
+        val live = LiveSpeedTrack()
+        var lines = live.update(p.subList(0, 2), segs)
+        for (n in 3..p.size) if (n % 3 == 0 || n == p.size) lines = live.update(p.subList(0, n), segs)
+        val runFrom = p[1141].coordinate.latitude // heading north: the run is everything past here
+        val length = DoubleArray(SpeedBands.COUNT)
+        lines.bands.forEachIndexed { b, ls -> ls.forEach { c -> for (i in 1 until c.size) if (c[i - 1].latitude >= runFrom) length[b] += c[i - 1].distanceTo(c[i]) } }
+        val share = length.map { it / length.sum() }
+        assertTrue(share.last() < 0.5, "top band: $share")
+        assertTrue(share.count { it > 0.05 } >= 3, "bands used: $share")
+        assertTrue(lines.scale.slow.isFinite() && lines.scale.fast > lines.scale.slow)
+    }
+
+    @Test
+    fun theScaleBlendsFromTheFallbackIntoTheDay() {
+        val day = SpeedBands.Scale(5.0, 20.0)
+        assertEquals(SpeedBands.FALLBACK, SpeedBands.blend(day, 0.0))
+        assertEquals(day.slow, SpeedBands.blend(day, 1.0).slow, 1e-9)
+        assertEquals(day.fast, SpeedBands.blend(day, 1.0).fast, 1e-9)
+        val half = SpeedBands.blend(day, 0.5)
+        assertTrue(half.slow > SpeedBands.FALLBACK.slow && half.slow < day.slow)
+        assertEquals(half.edges.sorted(), half.edges)
+        // Nonsense in, a usable scale out.
+        val nan = SpeedBands.blend(SpeedBands.scale(doubleArrayOf(Double.NaN, Double.POSITIVE_INFINITY)), Double.NaN)
+        assertEquals(SpeedBands.FALLBACK, nan)
+        val flat = SpeedBands.scale(doubleArrayOf(Double.NaN, 9.0, 9.0, 9.0))
+        assertTrue(flat.fast - flat.slow >= SpeedBands.MIN_WIDTH - 1e-9)
+    }
+
+    @Test
+    fun jitterIsSmoothedForDrawingOnly() {
+        // Straight down at 10 m/s with ±4 m of sideways GPS jitter: the drawn line wanders far less.
+        val p = (0..120).map { t -> TrackPoint(t.toDouble(), Coordinate(46.2 + t * 10.0 / 110_540.0, 10.8 + (if (t % 2 == 0) 4.0 else -4.0) / 77_000.0), altitude = 2000.0 - t) }
+        val lines = SpeedBands.lines(p, IntArray(p.size), 0, p.lastIndex)
+        val drawn = lines.flatMap { it.coordinates }
+        val wander = drawn.drop(3).dropLast(3).maxOf { kotlin.math.abs(it.longitude - 10.8) * 77_000.0 }
+        assertTrue(wander < 1.5, "wander $wander m")
+        // The ends stay on the fixes (joined to the lifts); the speeds are the fixes' own.
+        assertEquals(p.first().coordinate, drawn.first())
+        assertEquals(p.last().coordinate, drawn.last())
     }
 }

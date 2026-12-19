@@ -1,4 +1,5 @@
 import SwiftUI
+import Shared
 
 /// A friend on the map: a bright round avatar with their initials, a thick white ring and a
 /// shadow, a small tail pointing at where they are, and a name pill that reads on any map.
@@ -8,6 +9,8 @@ struct FriendBubble: View {
     var picture: String? = nil
     var status: Color? = nil
     var statusSymbol: String? = nil
+    /** On a lift: the kind of lift (a gondola, a chair…), drawn instead of [statusSymbol]. */
+    var liftKind: LiftKind? = nil
     var updatedAt: Date? = nil
     var stale = false
     var concern = false
@@ -33,9 +36,11 @@ struct FriendBubble: View {
                     Triangle().fill(.white).frame(width: 12, height: 8)
                 }
                 .background(alignment: .top) { if highlight { Circle().stroke(Color.brandTeal, lineWidth: 3).frame(width: 50, height: 50).offset(y: -6) } }
-                if let statusSymbol, let status {
-                    Image(systemName: statusSymbol)
-                        .font(.system(size: 9, weight: .bold))
+                if let status, liftKind != nil || statusSymbol != nil {
+                    Group {
+                        if let liftKind { LiftIcon(kind: liftKind, size: 12) }
+                        else if let statusSymbol { Image(systemName: statusSymbol).font(.system(size: 9, weight: .bold)) }
+                    }
                         .foregroundStyle(.white)
                         .frame(width: 18, height: 18)
                         .background(Circle().fill(status))

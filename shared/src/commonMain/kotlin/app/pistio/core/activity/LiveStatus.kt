@@ -83,6 +83,16 @@ object LiveStatus {
         return map.nearestWay(at, 50.0)?.liftKind
     }
 
+    /**
+     * A friend's lift, for their badge on the map: on a lift ([activity] from their own live state), the kind of
+     * the lift they're next to on [map] (gondola, chair, cable car, drag), else a generic lift; null when they
+     * aren't on one.
+     */
+    fun friendLiftKind(activity: ActivityKind, map: ResortMap?, at: Coordinate): LiftKind? {
+        if (activity != ActivityKind.LIFT) return null
+        return map?.nearestWay(at, 50.0)?.takeIf { it.isLift }?.liftKind ?: LiftKind.GENERIC
+    }
+
     fun what(activity: ActivityKind?, map: ResortMap?, at: Coordinate?, sp: Speech): String {
         val near = if (map != null && at != null) map.nearestWay(at, 50.0) else null
         return when (activity) {

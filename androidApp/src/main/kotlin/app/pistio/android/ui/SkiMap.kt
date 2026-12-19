@@ -27,8 +27,8 @@ import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Overlay
 
-/** Your own track: magenta, unlike any piste colour (green, blue, red, black) or lift; same as the iPhone. */
-val TrackColor = Color(0xFFED1C9E)
+/** Your own track's accent (run numbers): the vermilion of the speed scale, not a piste colour; same as the iPhone. */
+val TrackColor = Color(0xFFF2541B)
 
 /** Lift rides on your live track: light dashes on a dark cable, so they never read as a descent. */
 val TrackLiftCasing = Color(0xFF2B2F36)
@@ -36,16 +36,17 @@ val TrackLiftDash = Color(0xFFE5E7EB)
 
 /**
  * Today's track as one map item (one [PathsOverlay], a handful of paths, never one overlay per segment):
- * one connected line, descents coloured by speed, yellow (slow) → magenta (fast), over a dark edge; lifts a thinner dark line with
+ * one connected line, descents coloured by speed, yellow (slow) → orange → red (fast), over a dark edge and thicker than the slopes; lifts a thinner dark line with
  * light dashes (see [app.pistio.core.activity.LiveTrack], which also treats a not-yet-confirmed climb as a lift).
  * [speed] is the recording's one [app.pistio.core.activity.LiveSpeedTrack]: it only works out the new fixes.
  */
 fun trackItems(speed: app.pistio.core.activity.LiveSpeedTrack, points: List<app.pistio.core.TrackPoint>,
-               segments: List<app.pistio.core.activity.ActivitySegment>, density: Float): List<MapItem> {
+               segments: List<app.pistio.core.activity.ActivitySegment>, state: app.pistio.core.activity.ActivityKind?,
+               density: Float): List<MapItem> {
     if (points.size < 2) return emptyList()
     val t0 = System.nanoTime()
-    val t = speed.update(points, segments)
-    val w = 7f * density
+    val t = speed.update(points, segments, state)
+    val w = 9f * density
     val styles = listOf(PathStyle(t.casings, app.pistio.core.activity.SpeedBands.CASING.toInt(), w + 4f * density)) +
         t.bands.mapIndexed { band, lines -> PathStyle(lines, app.pistio.core.activity.SpeedBands.COLORS[band].toInt(), w) } +
         PathStyle(t.lifts, TrackLiftCasing.toArgb(), w * 0.6f + 2f * density) +
@@ -71,7 +72,9 @@ sealed interface MapItem {
                       val minutesAgo: Int = 0, val concern: Boolean = false, val id: String = "",
                       val photo: android.graphics.Bitmap? = null,
                       /** The friend whose shared ride I follow: a teal ring instead of white. */
-                      val highlight: Boolean = false) : MapItem
+                      val highlight: Boolean = false,
+                      /** On a lift: its kind, drawn in the status badge. */
+                      val liftKind: app.pistio.core.map.LiftKind? = null) : MapItem
 }
 
 /** Counters for the "PistioPerf" log (adb logcat -s PistioPerf). */
@@ -325,8 +328,18 @@ private fun friendBubble(density: Float, f: MapItem.Friend): android.graphics.Bi
     // Status dot
     f.status?.let { s ->
         val sx = cx + r * 0.75f; val sy = cy - r * 0.75f
-        c.drawCircle(sx, sy, 7f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
-        c.drawCircle(sx, sy, 5f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = s.toArgb(); this.alpha = alpha })
+        val k = f.liftKind
+        val outer = if (k != null) 9f else 7f
+        c.drawCircle(sx, sy, outer * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
+        c.drawCircle(sx, sy, (outer - 2f) * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = s.toArgb(); this.alpha = alpha })
+        // On a lift: the lift's own icon (gondola, chair…), white on the badge.
+        if (k != null) {
+            val size = 10f * density
+            val save = c.save()
+            c.translate(sx - size / 2, sy - size / 2); c.scale(size / 24f, size / 24f)
+            c.drawPath(k.canvasPath(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
+            c.restoreToCount(save)
+        }
     }
     // Name pill
     val top = 54f * density; val bottom = h - 2f * density
