@@ -293,7 +293,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             val r = a.getOrNull() ?: return@launch
             if (!_state.value.isRecording) return@launch
             _state.update { it.copy(liveStats = r.stats, track = snapshot, segments = r.segments, runs = r.runs, timeline = r.timeline) }
-            // Judged at the clock: a restored checkpoint with no fresh fixes stays "Starting…", a long silence is a stop.
+            // Judged at the clock: a long silence is a stop (assumed for a restored day: never "Starting…" with fixes).
             setState(if (_state.value.isPaused) ActivityKind.STOPPED else stateHold.offer(r.verdict, now))
         }
     }

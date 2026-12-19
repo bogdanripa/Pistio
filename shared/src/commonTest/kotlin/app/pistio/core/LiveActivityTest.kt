@@ -145,8 +145,10 @@ class LiveActivityTest {
         val top = ride.last().time
         assertEquals(ActivityKind.LIFT, detector.classify(ride, emptyList(), null, ActivityKind.LIFT, top + 40))
         assertEquals(ActivityKind.STOPPED, detector.classify(ride, emptyList(), null, ActivityKind.LIFT, top + 90))
-        // Unknown stays unknown (a relaunch with no fresh fixes): "Starting…", never a guess.
-        assertNull(detector.classify(ski, emptyList(), null, null, end + 600))
+        // A restored day with no fresh fixes: never "Starting…" for a day with fixes, an assumed stop instead.
+        val restored = detector.verdict(ski, emptyList(), null, null, end + 600)
+        assertEquals(ActivityKind.STOPPED, restored.state)
+        assertTrue(restored.assumed)
     }
 
     @Test
@@ -229,6 +231,20 @@ class LiveStateHoldTest {
         assertEquals(ActivityKind.STOPPED, hold.offer(v(null), 510.0))
         hold.reset()
         assertNull(hold.shown)
+    }
+
+    @Test
+    fun anAssumedStopGivesWayAtOnce() {
+        val hold = LiveStateHold()
+        // A restored day, its last fix minutes old: a stop instead of "Starting…", not the detector's previous.
+        assertEquals(ActivityKind.STOPPED, hold.offer(LiveActivityDetector.Verdict(ActivityKind.STOPPED, assumed = true), 0.0))
+        assertNull(hold.raw)
+        assertEquals(ActivityKind.STOPPED, hold.offer(v(null), 10.0))
+        // The first real state shows at once, not after the hold; then the hold applies again.
+        assertEquals(ActivityKind.SKIING, hold.offer(v(ActivityKind.SKIING), 20.0))
+        assertEquals(ActivityKind.SKIING, hold.offer(v(ActivityKind.STOPPED), 30.0))
+        // An assumed stop never replaces a real state.
+        assertEquals(ActivityKind.SKIING, hold.offer(LiveActivityDetector.Verdict(ActivityKind.STOPPED, assumed = true), 40.0))
     }
 
     /** A queue: shuffling forward at about 1 m/s, with ±2 m of GPS altitude noise and a slow drift up, on a lift's line. */

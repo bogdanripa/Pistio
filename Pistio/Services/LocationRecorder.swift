@@ -377,7 +377,7 @@ final class LocationRecorder: NSObject {
                 self.liveSegments = analysis.segments
                 self.liveRuns = analysis.runs
                 self.liveTimeline = analysis.timeline
-                // Judged at the clock: a restored checkpoint with no fresh fixes stays "Starting…", a long silence is a stop.
+                // Judged at the clock: a long silence is a stop (assumed for a restored day: never "Starting…" with fixes).
                 self.setState(self.isPaused ? .stopped : self.stateHold.offer(verdict: analysis.verdict, now: now))
             }
         }

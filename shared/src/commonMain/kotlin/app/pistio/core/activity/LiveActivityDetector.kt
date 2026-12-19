@@ -20,7 +20,9 @@ import app.pistio.core.map.ResortMap
  *   ride doesn't stay "Starting…" or turn into a stop between fixes;
  * - too little recent data (a fresh start, or the first seconds after the app was relaunched) keeps the
  *   [previous] state; without one, a recent fix that hasn't moved is a stop, else it says nothing
- *   (null: "Starting…") rather than guessing "Skiing".
+ *   (null: "Starting…") rather than guessing "Skiing";
+ * - a day restored after a relaunch whose last fix is minutes old, with nothing since: a stop, but only assumed
+ *   ([Verdict.assumed]): the day already has fixes, so never "Starting…", yet the first real state shows at once.
  *
  * [verdict] also says whether a change is decisive (boarding a lift on a clear climb, getting off at its top):
  * the apps show those at once and hold the others for a while (see [LiveStateHold]).
@@ -74,8 +76,12 @@ object LiveActivityDetector {
 
     private val default = Config()
 
-    /** The live state and whether its change is decisive (see [verdict]). */
-    data class Verdict(val state: ActivityKind?, val decisive: Boolean = false)
+    /**
+     * The live state and whether its change is decisive (see [verdict]). [assumed]: a stop guessed for a restored
+     * day with no recent fix, shown instead of "Starting…" but not remembered as the detector's `previous`, and any
+     * real state replaces it at once (see [LiveStateHold]).
+     */
+    data class Verdict(val state: ActivityKind?, val decisive: Boolean = false, val assumed: Boolean = false)
 
     /** The live state, or null while there isn't enough data to tell. [now] (epoch s) defaults to the last fix. */
     fun classify(
@@ -109,9 +115,11 @@ object LiveActivityDetector {
             if (sparse != null && end - last.time <= sparse.second * config.sparseHold) return decide(sparse.first, previous, points, map, config)
             return when {
                 previous != null -> decide(still(points, map, previous, end, config), previous, points, map, config)
-                // Without a state to go on (a fresh relaunch), still unknown, unless a recent fix says they stand still.
+                // Without a state to go on (a fresh relaunch): a recent fix that wasn't followed says they stand still.
                 end - last.time <= config.freshFix -> Verdict(ActivityKind.STOPPED)
-                else -> Verdict(null)
+                // A restored day whose last fix is minutes old, nothing since (the phone stood still, or the app was
+                // dead for a while): a day with fixes is never "Starting…". Assumed: the first real state shows at once.
+                else -> Verdict(ActivityKind.STOPPED, assumed = true)
             }
         }
         val tail = recent(points, config)
