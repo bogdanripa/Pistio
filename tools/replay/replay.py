@@ -168,7 +168,8 @@ class Android:
         for k, v in (("", name), (".from", frm), (".wall", wall), (".speed", speed), (".autostart", "1" if autostart else "0"),
                      (".camera", int(camera))):
             self.adb("shell", "setprop", f"debug.pistio.replay{k}", str(v))
-        self.adb("shell", "monkey", "-p", ANDROID_PKG, "-c", "android.intent.category.LAUNCHER", "1")
+        # The launcher activity directly: monkey exits 251 ("SYS_KEYS has no physical keys") on headless emulators.
+        self.adb("shell", "am", "start", "-n", f"{ANDROID_PKG}/.MainActivity")
 
     def open_friend(self, friend):
         # As a tapped message notification does: the Ski tab opens their sheet.
