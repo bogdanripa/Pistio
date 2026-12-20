@@ -40,6 +40,8 @@ export const BATCH_S = 10 * 60;
 export const DAILY_CAP = 3;
 /** How long a note shows in the app. */
 export const NOTICE_S = 12 * 3600;
+/** A friend counts as still skiing while their phone sent a fix this recently. */
+export const ACTIVE_S = 15 * 60;
 const SAME_AREA_M = 25000;
 const SAME_DAY_S = 4 * 3600;
 
@@ -142,9 +144,17 @@ export function dayStartRoutes(ctx) {
 
   /** Starts I wasn't pushed about (no push set up, or past the cap), for the app to show on open. */
   async function notices(me, t = now()) {
+    // "Filip is already skiing" only while he really is: his phone is still sending this day's fixes
+    // (fresh, same day_start) from the same ski area. Finished, gone quiet or on the bus home: no line.
     const r = await q(
-      `SELECT n.id, n.friend_id, u.name, n.area_name, n.created_at FROM day_start_notices n JOIN users u ON u.id = n.friend_id
-        WHERE n.recipient_id = $1 AND n.created_at > $2 AND NOT n.pushed ORDER BY n.created_at`, [me, t - NOTICE_S]);
+      `SELECT n.id, n.friend_id, u.name, n.area_name, n.created_at FROM day_start_notices n
+         JOIN users u ON u.id = n.friend_id
+         JOIN locations l ON l.user_id = n.friend_id
+        WHERE n.recipient_id = $1 AND n.created_at > $2 AND NOT n.pushed
+          AND l.updated_at > $3 AND NOT l.paused
+          AND l.day_start IS NOT NULL AND abs(l.day_start - n.day_start) < $4
+          AND (n.area IS NULL OR l.area = n.area)
+        ORDER BY n.created_at`, [me, t - NOTICE_S, t - ACTIVE_S, SAME_DAY_S]);
     return r.rows.map((n) => ({ id: String(n.id), friendId: n.friend_id, name: n.name, areaName: n.area_name || undefined, at: n.created_at }));
   }
 

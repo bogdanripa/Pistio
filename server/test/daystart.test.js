@@ -148,6 +148,16 @@ test('without push set up: the start shows in the app; old days and stale starts
   const s = (await call('GET', '/api/social', sergiu)).body.skiing;
   assert.equal(s.length, 1);
   assert.equal(s[0].friendId, 'google:ds-filip2');
+
+  // On the bus home, 70 km from the resort: his phone no longer reports the ski area. No "already skiing".
+  await call('PUT', '/api/location', filip, { lat: 45.95, lon: 10.25, activity: 'MOVING' });
+  assert.deepEqual((await call('GET', '/api/social', sergiu)).body.skiing, []);
+  // Back at the resort, same day: shows again.
+  await at(filip, 'madonna');
+  assert.equal((await call('GET', '/api/social', sergiu)).body.skiing.length, 1);
+  // Day finished (his phone went quiet over 15 minutes ago): gone.
+  await pool.query(`UPDATE locations SET updated_at = updated_at - 16 * 60 WHERE user_id = 'google:ds-filip2'`);
+  assert.deepEqual((await call('GET', '/api/social', sergiu)).body.skiing, []);
 });
 
 test('review accounts never hear about real people, and never get pushes', async () => {
