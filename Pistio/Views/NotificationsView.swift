@@ -6,7 +6,9 @@ import Shared
 struct NotificationsView: View {
     @Environment(AppModel.self) private var model
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("NotificationsView") }
+
+    @ViewBuilder private var trackedBody: some View {
         @Bindable var settings = model.settings
         let sp = model.speech
         let store = model.notificationSettings

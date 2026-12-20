@@ -32,7 +32,9 @@ struct PoiSheet: View {
         return (t("WC: stairs or not? Nobody has said yet", "WC: cu scări sau nu? Încă nu știm"), .secondary)
     }
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("PoiSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(poi.name ?? poi.displayName.capitalized).font(.title2.bold())
             Text(kind).foregroundStyle(.secondary)

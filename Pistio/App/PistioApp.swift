@@ -3,6 +3,13 @@ import Shared
 
 /// Only for the APNs device token (SwiftUI has no hook for it).
 final class PushDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // Must be registered before launch finishes.
+        PresenceMonitor.registerRefresh()
+        CrashReports.shared.start()
+        return true
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Task { @MainActor in AppModel.shared.pushTokenReceived(deviceToken) }
     }
@@ -39,6 +46,9 @@ struct PistioApp: App {
                     SignInView()
                 } else if !model.settings.askedLevel {
                     LevelView()
+                } else if !model.settings.nameConfirmed, !model.recorder.isRecording {
+                    // Signed up before build 29: confirm the name friends see, once (never mid-day).
+                    NameConfirmView()
                 } else {
                     RootView()
                 }
@@ -70,8 +80,8 @@ struct PistioApp: App {
             }
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
-                if phase == .active { model.recorder.appBecameActive(); model.cameToFront() }
-                if phase == .background { model.recorder.appLeftForeground() }
+                if phase == .active { Analytics.foreground(); model.recorder.appBecameActive(); model.cameToFront() }
+                if phase == .background { Analytics.background(); model.recorder.appLeftForeground() }
                 if phase != .inactive { model.friendNudgeIfReady?.refresh() }
                 // Bump to add a friend: only while the app is on screen.
                 if phase != .inactive { BumpToFriend.shared.scene(active: phase == .active) }

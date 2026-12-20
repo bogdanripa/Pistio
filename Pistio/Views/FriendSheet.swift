@@ -13,7 +13,9 @@ struct FriendSheet: View {
     @Environment(\.dismiss) private var dismiss
     let friendId: String
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("FriendSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let now = Date()
         let saved = model.social.graph.friends.first { $0.id == friendId }
@@ -241,7 +243,9 @@ private struct QuickThreadView: View {
     let meId: String
     let go: (QuickMessage, Coordinate) -> Void
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("QuickThreadView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         VStack(spacing: 6) {
             ForEach(messages.suffix(8), id: \.id) { m in

@@ -2,15 +2,20 @@ import Foundation
 import CoreLocation
 import UserNotifications
 import UIKit
+import CoreMotion
+import BackgroundTasks
 import Shared
 
 /// Knows roughly where the skier is without draining the battery, so it can say
 /// "Skiing at Campiglio? Start recording" on the mornings they forget to open the app.
 ///
-/// iOS does the heavy lifting and relaunches the app in the background when needed:
-/// - significant-location changes (cell/Wi-Fi, ~500 m steps): the cheap "where am I, roughly" signal,
-///   at home and on the drive;
-/// - region monitoring on the nearest ski areas (an "at" circle and a wider "near" one; iOS allows 20);
+/// iOS does the heavy lifting and relaunches the app in the background when needed, with no GPS and no
+/// location indicator while away from ski areas:
+/// - region monitoring on the nearest ski areas (an "at" circle and a wider "near" one) plus one big "moved away"
+///   circle around the last fix whose exit re-picks them (iOS allows 20 circles in all);
+/// - a background refresh about every 6 hours (BGAppRefreshTask): one coarse fix, then the same decision;
+/// - at a ski area before the day starts: low-power location (~100 m) and the barometer, and a short precise burst
+///   only when a climb or a descent shows the day may have begun;
 /// - while recording, `LocationRecorder` already has continuous GPS; we only watch for the end of the
 ///   day to offer "Finish and save".
 /// The decisions (when to nudge, once a day, "Not today") are the shared `PresencePolicy`.
@@ -32,6 +37,8 @@ final class PresenceMonitor: NSObject {
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.showsBackgroundLocationIndicator = false
+        manager.allowsBackgroundLocationUpdates = false
         center.delegate = self
         let sp = model.speech
         center.setNotificationCategories([
@@ -114,13 +121,68 @@ final class PresenceMonitor: NSObject {
 
     /// Turns monitoring on or off to match the setting and permission.
     func refresh() {
+        // Significant-change monitoring keeps the status-bar location arrow on all the time: never used (build 29).
+        manager.stopMonitoringSignificantLocationChanges()
         guard model.settings.skiDayReminders, hasAlwaysPermission else {
-            manager.stopMonitoringSignificantLocationChanges()
             manager.monitoredRegions.forEach { manager.stopMonitoring(for: $0) }
+            Diag.log("presence", "off", ["reminders": model.settings.skiDayReminders, "always": hasAlwaysPermission])
             return
         }
-        manager.startMonitoringSignificantLocationChanges()
         armRegions(near: memory.last?.coordinate)
+        Self.scheduleRefresh()
+    }
+
+    // MARK: Background refresh (about every 6 h)
+
+    static let refreshTask = "app.pistio.presence.refresh"
+
+    /// Registered once at launch (before it finishes), as BGTaskScheduler requires.
+    static func registerRefresh() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: refreshTask, using: nil) { task in
+            guard let task = task as? BGAppRefreshTask else { return }
+            Task { @MainActor in AppModel.shared.presence.runRefresh(task) }
+        }
+    }
+
+    static func scheduleRefresh() {
+        let r = BGAppRefreshTaskRequest(identifier: refreshTask)
+        r.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 3600)
+        do { try BGTaskScheduler.shared.submit(r) } catch { Diag.log("presence", "refresh_schedule_failed", ["error": "\(error)"], level: "warn") }
+    }
+
+    private var refreshTaskRunning: BGAppRefreshTask?
+
+    /// One coarse fix (cell/Wi-Fi), then the usual decision and new circles. No GPS, no indicator.
+    private func runRefresh(_ task: BGAppRefreshTask) {
+        Self.scheduleRefresh()
+        guard model.settings.skiDayReminders, hasAlwaysPermission, !model.recorder.isRecording else {
+            Diag.log("presence", "refresh", ["result": "skipped", "recording": model.recorder.isRecording])
+            task.setTaskCompleted(success: true); return
+        }
+        refreshTaskRunning = task
+        task.expirationHandler = { [weak self] in
+            Task { @MainActor in
+                Diag.log("presence", "refresh", ["result": "expired"])
+                self?.refreshTaskRunning?.setTaskCompleted(success: false); self?.refreshTaskRunning = nil
+            }
+        }
+        Diag.log("presence", "refresh", ["result": "asking"])
+        oneFix(coarse: true)
+    }
+
+    /// A single fix for a decision (region entry, the "moved away" exit, a refresh): coarse when only the
+    /// rough place matters.
+    private func oneFix(coarse: Bool) {
+        guard watchingMode == nil else { return }
+        manager.desiredAccuracy = coarse ? kCLLocationAccuracyKilometer : kCLLocationAccuracyHundredMeters
+        manager.requestLocation()
+    }
+
+    private func finishRefresh(_ result: String) {
+        guard let t = refreshTaskRunning else { return }
+        refreshTaskRunning = nil
+        Diag.log("presence", "refresh", ["result": result])
+        t.setTaskCompleted(success: true)
     }
 
     /// From More > Reminders: ask for notifications, then "Always" location (iOS shows its own prompt).
@@ -139,14 +201,28 @@ final class PresenceMonitor: NSObject {
         let regions = PresencePolicy(resorts: areas.filter { seen.insert($0.id).inserted }).regions().sorted { a, b in
             guard let here else { return false }
             return here.distanceTo(other: a.center) < here.distanceTo(other: b.center)
-        }.prefix(20)
+        }.prefix(here == nil ? 20 : 19)
         for r in regions {
             let region = CLCircularRegion(center: r.center.cl, radius: min(r.radius, manager.maximumRegionMonitoringDistance), identifier: r.id)
             region.notifyOnEntry = true
             region.notifyOnExit = false
             manager.startMonitoring(for: region)
         }
+        // Leaving this big circle means a long move: one coarse fix, then the nearest ski areas again.
+        if let here {
+            let away = CLCircularRegion(center: here.cl, radius: min(Self.movedAwayRadius, manager.maximumRegionMonitoringDistance), identifier: Self.movedAwayId)
+            away.notifyOnEntry = false
+            away.notifyOnExit = true
+            manager.startMonitoring(for: away)
+            armedAround = here
+        }
+        let nearestKm = here.flatMap { h in regions.first.map { Int(h.distanceTo(other: $0.center) / 1000) } }
+        Diag.log("presence", "armed", ["regions": regions.count, "movedAway": here != nil, "nearestKm": nearestKm ?? -1])
     }
+
+    private static let movedAwayId = "pistio.movedAway"
+    private static let movedAwayRadius: CLLocationDistance = 30_000
+    private var armedAround: Coordinate?
 
     private func handle(_ location: CLLocation) {
         let cal = Calendar.current
@@ -163,6 +239,7 @@ final class PresenceMonitor: NSObject {
         let hour = cal.component(.hour, from: location.timestamp)
         // Started by itself today and now well away from the ski area: stop and save, and say so.
         if model.recorder.isRecording, autoStartedDay == day, decision.place == .far {
+            Diag.log("presence", "auto_stop", ["reason": "left_area"])
             model.recorder.stopRecording()
             autoStartedDay = nil
             notifyAuto(title: model.speech.t(en: "Saved your ski day", ro: "Ziua de schi a fost salvată"),
@@ -180,54 +257,133 @@ final class PresenceMonitor: NSObject {
                 announceFriendsHere(at: r, from: sample.coordinate)
             }
         }
-        // Re-pick the 20 nearest ski areas after a long move.
-        if let before, before.distanceTo(other: sample.coordinate) > 50_000 { armRegions(near: sample.coordinate) }
+        // Re-pick the nearest ski areas after a long move (or the first fix).
+        let moved = armedAround.map { $0.distanceTo(other: sample.coordinate) } ?? before.map { $0.distanceTo(other: sample.coordinate) } ?? .infinity
+        if moved > 20_000 { armRegions(near: sample.coordinate) }
+        Diag.log("presence", "decided", ["place": "\(decision.place)", "area": decision.resort?.id ?? "", "nudge": decision.nudge.map { "\($0.kind)" } ?? ""])
+        finishRefresh("place=\(decision.place)")
     }
 
-    /// At the ski area in the morning, not recording, automatic start on: watch GPS (for two hours at most) for the
-    /// first lift ride or run. Otherwise stop watching.
+    /// How the morning watch at a ski area runs: low power until something looks like skiing, then a short precise burst.
+    enum WatchMode: String { case low, confirm }
+    private var watchingMode: WatchMode?
+    private var confirmSince: Date?
+    private let altimeter = CMAltimeter()
+    /// Barometer readings (time, relative metres) while watching in low power.
+    private var baro: [(Date, Double)] = []
+    /// Low-power fixes with altitude, for phones without a barometer.
+    private var lowFixes: [CLLocation] = []
+    private static let confirmFor: TimeInterval = 10 * 60
+
+    /// At the ski area in the morning, not recording, automatic start on: watch (two hours at most) for the first lift
+    /// ride or run, at low power (~100 m, the barometer). Otherwise stop watching.
     private func watchForSkiing(_ d: PresenceDecision, hour: Int, day: String) {
         let wanted = model.settings.autoStartDay && model.settings.skiDayReminders && !model.recorder.isRecording
             && d.place == .atResort && (7..<15).contains(hour) && autoStartedDay != day && memory.quietDay != day
         if wanted, watchingSince == nil {
             watchingSince = Date()
-            detector.reset()
-            manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-            manager.distanceFilter = 25
-            manager.activityType = .fitness
-            manager.pausesLocationUpdatesAutomatically = true
-            manager.allowsBackgroundLocationUpdates = true
-            manager.startUpdatingLocation()
+            Diag.log("presence", "watch_start", ["area": d.resort?.id ?? "", "hour": hour])
+            setWatch(.low)
         } else if !wanted, watchingSince != nil {
-            stopWatching()
+            stopWatching(reason: model.recorder.isRecording ? "recording" : "not_wanted")
         }
     }
 
-    private func stopWatching() {
+    private func setWatch(_ mode: WatchMode) {
+        watchingMode = mode
+        manager.activityType = .fitness
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = false
+        switch mode {
+        case .low:
+            confirmSince = nil
+            manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            manager.distanceFilter = 100
+            manager.pausesLocationUpdatesAutomatically = true
+            lowFixes = []; baro = []
+            if CMAltimeter.isRelativeAltitudeAvailable() {
+                altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
+                    guard let self, let data else { return }
+                    Task { @MainActor in self.baroReading(data.relativeAltitude.doubleValue) }
+                }
+            }
+        case .confirm:
+            confirmSince = Date()
+            altimeter.stopRelativeAltitudeUpdates()
+            detector.reset()
+            manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+            manager.distanceFilter = 10
+            manager.pausesLocationUpdatesAutomatically = false
+        }
+        manager.startUpdatingLocation()
+        Diag.log("presence", "watch_mode", ["mode": mode.rawValue, "baro": CMAltimeter.isRelativeAltitudeAvailable()])
+    }
+
+    private func stopWatching(reason: String) {
+        if watchingSince != nil { Diag.log("presence", "watch_stop", ["reason": reason]) }
         watchingSince = nil
+        watchingMode = nil
+        confirmSince = nil
+        altimeter.stopRelativeAltitudeUpdates()
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         manager.distanceFilter = kCLDistanceFilterNone
     }
 
-    /// One GPS fix while watching: a lift ride or a run starts the day; every few minutes the usual check runs too.
+    /// Something that may be a lift (a steady climb) or a run (a fast descent): look closer with precise GPS.
+    private func looksLikeSkiing(_ why: String) {
+        guard watchingMode == .low else { return }
+        Diag.log("presence", "watch_suspect", ["why": why])
+        setWatch(.confirm)
+    }
+
+    private func baroReading(_ metres: Double) {
+        guard watchingMode == .low else { return }
+        let now = Date()
+        baro.append((now, metres))
+        baro.removeAll { now.timeIntervalSince($0.0) > 15 * 60 }
+        guard let low = baro.min(by: { $0.1 < $1.1 }), let high = baro.max(by: { $0.1 < $1.1 }) else { return }
+        // 60 m up within 15 minutes (a lift), or 60 m down (a run).
+        if metres - low.1 >= 60, low.0 < now { looksLikeSkiing("baro_climb") }
+        else if high.1 - metres >= 60, high.0 < now { looksLikeSkiing("baro_descent") }
+    }
+
+    /// One fix while watching.
     private func watched(_ location: CLLocation) {
         guard let since = watchingSince else { return }
-        if model.recorder.isRecording || Date().timeIntervalSince(since) > Self.watchFor { stopWatching(); return }
+        if model.recorder.isRecording { stopWatching(reason: "recording"); return }
+        if Date().timeIntervalSince(since) > Self.watchFor { stopWatching(reason: "timeout_2h"); return }
+        if watchingMode == .low {
+            // No barometer: low-power fixes with altitude, or speed, can still show a lift or a run.
+            if location.verticalAccuracy >= 0 {
+                lowFixes.append(location)
+                lowFixes.removeAll { location.timestamp.timeIntervalSince($0.timestamp) > 15 * 60 }
+                if let first = lowFixes.first, abs(location.altitude - first.altitude) >= 80 { looksLikeSkiing("gps_altitude") }
+            }
+            if location.speed >= 4 { looksLikeSkiing("speed") }
+            return
+        }
+        if let c = confirmSince, Date().timeIntervalSince(c) > Self.confirmFor {
+            Diag.log("presence", "confirm_none", ["after_s": Int(Self.confirmFor)])
+            setWatch(.low); return
+        }
         guard location.verticalAccuracy >= 0, location.verticalAccuracy < 30, location.horizontalAccuracy < 50 else { return }
         let sample = PresenceSample(time: location.timestamp.timeIntervalSince1970,
                                     coordinate: Coordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
                                     altitude: KotlinDouble(value: location.altitude), speed: nil)
-        guard detector.add(s: sample) != SkiStartDetector.Sign.none else { return }
-        stopWatching()
+        let sign = detector.add(s: sample)
+        guard sign != SkiStartDetector.Sign.none else { return }
+        stopWatching(reason: "auto_start")
         let day = location.timestamp.formatted(.iso8601.year().month().day())
         autoStartedDay = day
         model.selectedTab = .ski
         model.recorder.startRecording()
         clearNotifications()
         let sp = model.speech
-        let name = policy(near: sample.coordinate).zoneOf(c: sample.coordinate).second?.name
+        let area = policy(near: sample.coordinate).zoneOf(c: sample.coordinate).second
+        Diag.log("presence", "auto_start", ["sign": "\(sign)", "area": area?.id ?? ""])
+        let name = area?.name
         notifyAuto(title: name.map { sp.t(en: "Started your ski day at \($0)", ro: "Ziua de schi a început la \($0)") }
                        ?? sp.t(en: "Started your ski day", ro: "Ziua de schi a început"),
                    body: sp.t(en: "You're on the slopes, so Pistio is recording your runs. Not skiing? Tap Undo.",
@@ -301,6 +457,7 @@ final class PresenceMonitor: NSObject {
 
     fileprivate func respond(to action: String, category: String, friendId: String? = nil) {
         if category == Self.autoCategory {
+            Diag.log("presence", "auto_action", ["action": action])
             if action == "undo" {
                 // Not skiing after all: drop the recording, and no more automatic start (or reminders) today.
                 model.recorder.discardRecording()
@@ -340,7 +497,7 @@ extension PresenceMonitor: CLLocationManagerDelegate {
         Task { @MainActor in
             if self.watchingSince != nil {
                 for l in locations { self.watched(l) }
-                // GPS fixes come every few seconds while watching: the usual check every 5 minutes is plenty.
+                // Fixes keep coming while watching: the usual check every 5 minutes is plenty.
                 if let t = self.lastHandled, Date().timeIntervalSince(t) < 300 { return }
             }
             self.handle(last)
@@ -349,14 +506,31 @@ extension PresenceMonitor: CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
         // Entering a ski area (or its approach): get one fresh fix and decide.
-        Task { @MainActor in self.manager.requestLocation() }
+        Task { @MainActor in
+            Diag.log("presence", "region_enter", ["id": region.identifier])
+            self.oneFix(coarse: false)
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
+        // Left the big "moved away" circle: where roughly am I now? Then the nearest ski areas again.
+        guard region.identifier == PresenceMonitor.movedAwayId else { return }
+        Task { @MainActor in
+            Diag.log("presence", "region_exit", ["id": "movedAway"])
+            self.oneFix(coarse: true)
+        }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in self.refresh() }
     }
 
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in
+            Diag.log("presence", "fix_failed", ["error": (error as NSError).code], level: "warn")
+            self.finishRefresh("no_fix")
+        }
+    }
 }
 
 extension PresenceMonitor: UNUserNotificationCenterDelegate {
@@ -366,6 +540,7 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         let kind = info["kind"] as? String ?? ""
         await MainActor.run {
+            Diag.log("ui", "notification_open", ["kind": kind, "category": category, "action": action])
             // A friend request (or its answer) pushed by the server: open Friends, where the prompt is.
             if kind.hasPrefix("friend_") { self.model.openedFriendNotification(kind: kind, userInfo: info); return }
             // "George joined the Madonna group…": Friends, with the groups fresh.

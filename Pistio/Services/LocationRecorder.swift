@@ -209,6 +209,16 @@ final class LocationRecorder: NSObject {
         Diag.log("location", "ski_area_gps")
     }
 
+    /// Explore's location button: one precise fix now (the app is on screen, so GPS is fine), then back to how it was.
+    func locateOnce() {
+        guard appActive, authorization == .authorizedWhenInUse || authorization == .authorizedAlways else {
+            Diag.log("location", "locate_once", ["result": "no_permission"]); return
+        }
+        Diag.log("location", "locate_once", ["away": awayMode])
+        if awayMode { manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters; manager.requestLocation() }
+        else if let l = manager.location { ingest([l]) }
+    }
+
     /// Arrived at or left a ski area while on screen: GPS follows.
     func placeChanged() {
         guard appActive, !isRecording, authorization == .authorizedWhenInUse || authorization == .authorizedAlways else { return }
@@ -246,7 +256,7 @@ final class LocationRecorder: NSObject {
         manager.showsBackgroundLocationIndicator = false
         backgroundSession?.invalidate()
         backgroundSession = nil
-        Diag.log("location", "idle_off")
+        Diag.log("location", "idle_off", ["away": awayMode])
     }
 
     private func startAltimeter() {
@@ -265,6 +275,7 @@ final class LocationRecorder: NSObject {
     }
 
     func startRecording() {
+        Diag.log("ui", "day_start", ["auth": "\(manager.authorizationStatus.rawValue)"])
         // "Always" lets iOS relaunch us; when-in-use plus the background indicator also works.
         if manager.authorizationStatus == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
         points = []
@@ -309,6 +320,7 @@ final class LocationRecorder: NSObject {
     }
 
     func stopRecording() {
+        Diag.log("ui", "day_stop", ["points": points.count])
         isRecording = false
         stopClock()
         autoPause.reset()
@@ -336,6 +348,7 @@ final class LocationRecorder: NSObject {
 
     /// "Undo" on an automatic start: ends the recording without saving a day.
     func discardRecording() {
+        Diag.log("ui", "day_discard", ["points": points.count])
         guard isRecording else { return }
         points = []
         stopRecording()
@@ -343,11 +356,13 @@ final class LocationRecorder: NSObject {
 
     /// Pauses the recording by hand: it waits for [resumeRecording], whatever the skier does.
     func pause() {
+        Diag.log("ui", "day_pause", ["points": points.count])
         guard isRecording, !isDemo else { return }
         if let change = autoPause.pause(now: Date().epoch) { apply(change) } else { pauseReason = autoPause.reason; onStateChange?() }
     }
 
     func resumeRecording() {
+        Diag.log("ui", "day_resume", ["points": points.count])
         if let change = autoPause.resume(now: Date().epoch) { apply(change) }
     }
 

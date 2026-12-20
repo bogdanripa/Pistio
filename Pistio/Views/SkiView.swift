@@ -29,11 +29,16 @@ struct SkiView: View {
     @State private var spotlight: String?
     @State private var showConditions = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("SkiView") }
+
+    @ViewBuilder private var trackedBody: some View {
         @Bindable var model = model
         let _ = Perf.count("skiView.body")
         let drawerFull = model.recorder.isRecording && drawer == .full
         let skiing = model.friendsSkiing
+        // START only when I'm really in the open area (a fresh fix inside it), however it was opened.
+        let here = model.atShownArea
+        let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed && !model.autoResort.browsing && !here
         ZStack(alignment: .bottom) {
             map.ignoresSafeArea(edges: .top)
             VStack(spacing: 8) {
@@ -42,7 +47,6 @@ struct SkiView: View {
                     if let offer = model.rideShares.offer { RideShareOfferCard(share: offer) }
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
                     if let g = model.regroup.summary { GroupCard(summary: g) }
-                    let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed && !model.autoResort.browsing
                     if awayPrompt {
                         ResortPickerPrompt { withAnimation { awayDismissed = true } }
                     }
@@ -54,10 +58,11 @@ struct SkiView: View {
                     }
                 }
                 .padding(.horizontal) }
-                // Away from a resort or only exploring one: no START (the away card, or "Back to where I am").
+                // Away from a resort or only looking at one: no START (the away card, or the Exploring bar with
+                // "Back to where I am"). START needs me in the area.
                 if model.recorder.isRecording { RecordingPanel(stop: $drawer) }
-                else if model.autoResort.browsing { ExploringBar() }
-                else if !((model.map == nil || model.autoResort.away) && !awayDismissed) { StartPanel(skiing: skiing, onSkiingTap: showSkiing) }
+                else if here { StartPanel(skiing: skiing, onSkiingTap: showSkiing) }
+                else if model.map != nil, model.autoResort.browsing || model.autoResort.away || model.hasFreshFix, !awayPrompt { ExploringBar() }
             }
         }
         .safeAreaInset(edge: .top) { if !drawerFull { topBar.transition(.move(edge: .top).combined(with: .opacity)) } }
@@ -207,7 +212,8 @@ struct SkiView: View {
             camera = .region(r)
         }
         #endif
-        .onChange(of: model.autoResort.away) { _, away in if away { awayDismissed = false } }
+        .onChange(of: model.autoResort.away) { _, away in if away, !model.autoResort.browsing { awayDismissed = false } }
+        .modifier(ExploreHooks(camera: $camera, here: here))
         // No area open yet: once, the map shows where I am (from whatever fix the app has, GPS or not).
         .onChange(of: model.recorder.lastPoint?.time, initial: true) { _, _ in
             guard !centredOnMe, model.map == nil, let me = model.recorder.lastPoint?.coordinate else { return }
@@ -306,8 +312,8 @@ struct SkiView: View {
           MapReader { proxy in
             Map(position: $camera) {
                 let _ = Perf.count("map.content")
-                // The live blue dot asks for GPS: only at a ski area (or during a day). Away, where I last was.
-                if model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away) {
+                // The live blue dot asks for GPS: only at a ski area (or during a day). Away or exploring, where I last was.
+                if model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away && !model.autoResort.browsing) {
                     UserAnnotation()
                 } else if let p = model.recorder.lastPoint {
                     Annotation("", coordinate: p.coordinate.cl, anchor: .center) {
@@ -369,7 +375,7 @@ struct SkiView: View {
             // centre) below them instead of under the clock.
             .safeAreaPadding(.top, 170)
             .mapControls {
-                if model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away) { MapUserLocationButton() }
+                if model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away && !model.autoResort.browsing) { MapUserLocationButton() }
                 MapCompass()
                 MapPitchToggle()
                 MapScaleView()
@@ -885,13 +891,26 @@ struct ExploringBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(sp.t(en: "EXPLORING", ro: "EXPLOREZI")).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                 Text((model.map?.name ?? "").uppercased()).font(.display(24)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+                if let km = model.kmFromShownArea, km >= 1 {
+                    Text(sp.t(en: "You're \(km) km away", ro: "Ești la \(km) km")).font(.body(13, .semibold)).foregroundStyle(.white.opacity(0.8))
+                }
             }
             Spacer(minLength: 0)
+            // Where am I compared with this area: one fix (the app is open, so GPS is fine), then both on the map.
             Button {
+                Diag.log("ui", "tap", ["control": "explore_locate", "area": model.resorts.currentInfo?.id ?? ""])
+                model.locateMe()
+            } label: { Image(systemName: "location.fill").font(.title2) }
+                .foregroundStyle(.white).accessibilityLabel(sp.t(en: "My location", ro: "Locația mea"))
+            Button {
+                Diag.log("ui", "tap", ["control": "explore_info", "area": model.resorts.currentInfo?.id ?? ""])
                 if let info = model.resorts.currentInfo { model.resortPage = info }
             } label: { Image(systemName: "info.circle").font(.title2) }
                 .foregroundStyle(.white).accessibilityLabel(sp.t(en: "Conditions", ro: "Condiții"))
-            Button(sp.t(en: "Back", ro: "Înapoi")) { model.autoResort.endExplore() }
+            Button(sp.t(en: "Back", ro: "Înapoi")) {
+                Diag.log("ui", "tap", ["control": "explore_back"])
+                model.autoResort.endExplore()
+            }
                 .font(.body(15, .bold)).buttonStyle(.borderedProminent).tint(Color.brandTeal).foregroundStyle(Color.brandNavy)
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
@@ -941,6 +960,36 @@ struct AreaLoadingChip: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(.regularMaterial, in: Capsule())
+        }
+    }
+}
+
+/// Explore's hooks on the Ski map: GPS follows exploring or not, START shown/hidden is logged, and the location
+/// button's fix frames me and the area together.
+private struct ExploreHooks: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var camera: MapCameraPosition
+    let here: Bool
+
+    func body(content: Content) -> some View {
+        content
+        // Exploring or not decides whether the map gets GPS (no GPS for an area I'm only looking at).
+                .onChange(of: model.autoResort.browsing) { _, b in
+            model.recorder.placeChanged()
+            Diag.log("ui", b ? "explore_enter" : "explore_exit", ["area": model.resorts.currentInfo?.id ?? ""])
+        }
+            .onChange(of: here) { _, h in Diag.log("ui", h ? "start_shown" : "start_hidden", ["area": model.resorts.currentInfo?.id ?? "", "reason": h ? "in_area" : (model.autoResort.browsing ? "exploring" : "not_in_area")]) }
+        // Explore's location button: once my fix is in, show me and the area together.
+            .onChange(of: model.recorder.lastPoint?.time) { _, _ in
+            guard let asked = model.fitMeAndArea, Date().timeIntervalSince(asked) < 60, let me = model.recorder.lastPoint?.coordinate,
+                  let box = model.resorts.currentInfo?.box else { return }
+            model.fitMeAndArea = nil
+            let pts = [me, Coordinate(latitude: box.minLatitude, longitude: box.minLongitude), Coordinate(latitude: box.maxLatitude, longitude: box.maxLongitude)]
+            if let all = BoundingBox.companion.enclosing(coords: pts) {
+                var r = all.region
+                r.span.latitudeDelta *= 1.4; r.span.longitudeDelta *= 1.4
+                withAnimation { camera = .region(r) }
+            }
         }
     }
 }

@@ -34,7 +34,9 @@ struct NearbySheet: View {
     @Environment(AppModel.self) private var model
     let panel: Navigator.NearbyPanel
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("NearbySheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         VStack(alignment: .leading, spacing: 12) {
             HStack {

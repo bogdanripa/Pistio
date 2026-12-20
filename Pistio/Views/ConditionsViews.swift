@@ -15,7 +15,7 @@ struct ConditionsLine: View {
         let sp = model.speech
         let q = model.conditionsQuery(info)
         let c = model.weather.cached(q)
-        Button(action: onTap) {
+        Button(action: { Analytics.tap("conditions_line"); onTap() }) {
             HStack(spacing: 6) {
                 Image(systemName: WeatherIcon.name(c?.top?.code.map { Int(truncating: $0) }))
                     .symbolRenderingMode(.multicolor)
@@ -54,7 +54,9 @@ struct ConditionsPanel: View {
     @Environment(\.dismiss) private var dismiss
     let info: ResortInfo
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("ConditionsPanel") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let q = model.conditionsQuery(info)
         NavigationStack {
@@ -154,7 +156,7 @@ struct ReportsBlock: View {
                 Text(ConditionsWords.shared.reportsDetail(r: c.reports, now: Date().epoch, s: sp)).font(.body(12)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Button(sp.t(en: "How is it?", ro: "Cum e?")) { asking = true }
+            Button(sp.t(en: "How is it?", ro: "Cum e?")) { Analytics.tap("how_is_it"); asking = true }
                 .font(.body(14, .bold)).buttonStyle(.borderedProminent).tint(Color.brandBlue)
         }
         .padding(14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
@@ -170,7 +172,9 @@ struct HowIsItSheet: View {
     @State private var message: String?
     @State private var sending = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("HowIsItSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         NavigationStack {
             VStack(alignment: .leading, spacing: 14) {
@@ -281,7 +285,7 @@ struct WebcamCarousel: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(c.webcams, id: \.id) { w in
-                        Button { if let u = w.openUrl.flatMap(URL.init(string:)) { open = IdentifiedURL(url: u) } } label: { card(w) }
+                        Button { Analytics.tap("webcam_open", ["id": w.id]); if let u = w.openUrl.flatMap(URL.init(string:)) { open = IdentifiedURL(url: u) } } label: { card(w) }
                             .buttonStyle(.plain)
                             .contextMenu {
                                 Button(sp.t(en: "Report a problem", ro: "Raportează o problemă"), systemImage: "exclamationmark.bubble") { reporting = w }
@@ -351,7 +355,9 @@ struct SuggestWebcamSheet: View {
     @State private var message: String?
     @State private var sending = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("SuggestWebcamSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         NavigationStack {
             Form {
@@ -402,7 +408,9 @@ struct ResortPageView: View {
     let info: ResortInfo
     @State private var suggesting = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("ResortPageView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let q = model.conditionsQuery(info)
         let c = model.weather.cached(q)
@@ -415,7 +423,7 @@ struct ResortPageView: View {
                            : km.map { sp.t(en: "Exploring · \($0) km away", ro: "Explorezi · la \($0) km") } ?? sp.t(en: "Exploring", ro: "Explorezi"),
                            title: info.name) { EmptyView() } content: {
                     if !atIt {
-                        Button { model.visit(info) } label: {
+                        Button { Analytics.tap("open_slope_map", ["area": info.id]); model.visit(info) } label: {
                             Label(sp.t(en: "Open slope map", ro: "Deschide harta pârtiilor"), systemImage: "map")
                                 .font(.body(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10)
                                 .background(Color.brandTeal, in: Capsule()).foregroundStyle(Color.brandNavy)
@@ -457,7 +465,8 @@ struct ResortPageView: View {
                 stat(counts.slopesOpen.map { "\($0)/\(counts.slopes)" } ?? "\(counts.slopes)", sp.t(en: counts.slopesOpen != nil ? "slopes open" : "slopes", ro: counts.slopesOpen != nil ? "pârtii deschise" : "pârtii"))
                 stat(counts.liftsOpen.map { "\($0)/\(counts.lifts)" } ?? "\(counts.lifts)", sp.t(en: counts.liftsOpen != nil ? "lifts running" : "lifts", ro: counts.liftsOpen != nil ? "instalații merg" : "instalații"))
             }
-            if let c { stat("\(c.skiersToday)", sp.t(en: "Pistio skiers today", ro: "schiori Pistio azi")) }
+            // A count only, and only when someone is there ("0 skiers" helps nobody).
+            if let c, c.skiersToday > 0 { stat("\(c.skiersToday)", sp.t(en: c.skiersToday == 1 ? "Pistio skier today" : "Pistio skiers today", ro: "schiori Pistio azi")) }
         }
     }
 
@@ -484,7 +493,9 @@ struct ExploreView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("ExploreView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let visited = Explore.shared.visitedCounts(resortIds: model.logbook.days.map(\.resortId))
         let sections = Explore.shared.sections(catalog: SkiAreas.catalog, here: model.lastKnownPlace, visited: visited,
@@ -495,6 +506,7 @@ struct ExploreView: View {
                     Section(s.title) {
                         ForEach(s.rows, id: \.area.id) { r in
                             NavigationLink { ResortPageView(info: r.area) } label: { row(r) }
+                                .simultaneousGesture(TapGesture().onEnded { Analytics.tap("explore_pick", ["area": r.area.id, "searching": !query.isEmpty]) })
                         }
                     }
                 }

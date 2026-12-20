@@ -558,7 +558,9 @@ struct RouteStepsView: View {
     let route: Route
     var focus: Binding<Int?>? = nil
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("RouteStepsView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let legs = Itinerary.shared.legs(route: route, ways: model.map?.ways ?? [:])
         ForEach(Array(legs.enumerated()), id: \.offset) { i, leg in
             let selected = focus?.wrappedValue == i

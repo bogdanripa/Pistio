@@ -16,7 +16,9 @@ struct GroupDetailView: View {
 
     private var group: SkiGroup? { model.social.graph.groups.first { $0.id == groupId } }
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("GroupDetailView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         if let g = group {
             let owner = g.isOwner(meId: model.userId)
@@ -159,7 +161,9 @@ struct FriendPickerSheet: View {
     @State private var picked: Set<String> = []
     @State private var query = ""
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("FriendPickerSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let friends = model.social.graph.friends.filter { !exclude.contains($0.id) }
             .filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
@@ -204,7 +208,9 @@ struct NewGroupSheet: View {
     @State private var picked: Set<String> = []
     var onCreated: (String) -> Void = { _ in }
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("NewGroupSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let friends = model.social.graph.friends.sorted { $0.name < $1.name }
         NavigationStack {

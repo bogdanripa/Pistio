@@ -29,8 +29,11 @@ struct RoutePrefsRows: View {
 /// First run, after sign-in: "How do you ski?" so Pistio never sends a beginner down a black.
 struct LevelView: View {
     @Environment(AppModel.self) private var model
+    @State private var name = ""
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("LevelView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let settings = model.settings
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -54,15 +57,16 @@ struct LevelView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                NameField(name: $name).padding(.top, 6)
                 Text("Slopes on my routes").font(.headline).foregroundStyle(Color.brandInk).padding(.top, 6)
                 RoutePrefsRows()
-                Button { settings.askedLevel = true } label: {
+                Button { model.confirmName(name); settings.askedLevel = true } label: {
                     Text("Done").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Color.brandBlue)
                 .padding(.top, 8)
-                Button("Skip") { settings.askedLevel = true }
+                Button("Skip") { model.confirmName(name); settings.askedLevel = true }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
             }
@@ -77,5 +81,57 @@ struct LevelView: View {
         case .intermediate: return "Blues and reds. Blacks only when they save a lot of time."
         case .advanced: return "Any colour. The quickest way."
         }
+    }
+}
+
+/// "Your name": what friends see, prefilled from sign-in ("Bogdan R."), cleaned on the way out.
+struct NameField: View {
+    @Environment(AppModel.self) private var model
+    @Binding var name: String
+
+    var body: some View {
+        let sp = model.speech
+        VStack(alignment: .leading, spacing: 6) {
+            Text(sp.t(en: "Your name", ro: "Numele tău")).font(.headline).foregroundStyle(Color.brandInk)
+            TextField(sp.t(en: "First name", ro: "Prenume"), text: $name)
+                .textContentType(.name).textInputAutocapitalization(.words).autocorrectionDisabled()
+                .padding(14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+            Text(problemText(sp) ?? sp.t(en: "Friends see this name.", ro: "Prietenii văd acest nume."))
+                .font(.footnote).foregroundStyle(problemText(sp) == nil ? Color(uiColor: .secondaryLabel) : Color.brandSignal)
+        }
+        .onAppear { if name.isEmpty { name = model.suggestedName } }
+    }
+
+    private func problemText(_ sp: Speech) -> String? {
+        guard !name.isEmpty else { return nil }
+        switch DisplayName.shared.problem(raw: name) {
+        case .tooShort: return sp.t(en: "At least 2 letters.", ro: "Cel puțin 2 litere.")
+        case .notAName: return sp.t(en: "Just your name, please (no email or link).", ro: "Doar numele, te rog (fără email sau link).")
+        default: return nil
+        }
+    }
+}
+
+/// Once, for people who signed up before the name step existed.
+struct NameConfirmView: View {
+    @Environment(AppModel.self) private var model
+    @State private var name = ""
+
+    var body: some View { trackedBody.tracked("NameConfirmView") }
+
+    @ViewBuilder private var trackedBody: some View {
+        let sp = model.speech
+        VStack(alignment: .leading, spacing: 18) {
+            Text(sp.t(en: "Is this your name?", ro: "Acesta e numele tău?")).font(.title.bold()).foregroundStyle(Color.brandInk)
+            NameField(name: $name)
+            Button { model.confirmName(name) } label: {
+                Text(sp.t(en: "Done", ro: "Gata")).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .buttonStyle(.borderedProminent).tint(Color.brandBlue)
+            .disabled(DisplayName.shared.problem(raw: name) != nil)
+            Spacer()
+        }
+        .padding(24)
+        .onAppear { if name.isEmpty { name = model.settings.displayName == "Me" ? model.suggestedName : model.settings.displayName } }
     }
 }

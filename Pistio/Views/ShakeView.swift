@@ -20,7 +20,9 @@ struct ShakeView: View {
     @State private var shaker = ShakeDetector()
     @State private var qrLink: String?
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("ShakeView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         VStack(spacing: 22) {
             Spacer(minLength: 8)
@@ -193,7 +195,9 @@ struct InviteQRView: View {
     @Environment(\.dismiss) private var dismiss
     let link: String
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("InviteQRView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         VStack(spacing: 20) {
             Text(sp.t(en: "Scan with the camera", ro: "Scanează cu camera")).font(.display(28)).foregroundStyle(Color.brandInk)

@@ -12,7 +12,9 @@ struct WaySheet: View {
     @State private var problem = false
     @State private var thanks: String?
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("WaySheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let d = WayDetails.companion.of(way: way, map: map, speech: sp)
         NavigationStack {

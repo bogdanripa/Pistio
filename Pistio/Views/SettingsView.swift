@@ -6,7 +6,9 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("SettingsView") }
+
+    @ViewBuilder private var trackedBody: some View {
         @Bindable var settings = model.settings
         NavigationStack {
             Form {
