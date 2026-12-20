@@ -23,6 +23,8 @@ import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
 import { GROUP_SCHEMA, ACTIVE, groupRoutes } from './groups.js';
 import { PUSH_SCHEMA, createPush } from './push.js';
 import { VERSION_SCHEMA, versionRoutes } from './versions.js';
+import { REENGAGE_SCHEMA, reengageRoutes } from './reengage.js';
+import { ACTIVE_S } from './daystart.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
 import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
@@ -279,6 +281,7 @@ export function createApp({
   push = createPush(),
   dayStartTiming = {},
   versionTiming = {},
+  reengageTiming = {},
   env = process.env,
 }) {
   const q = (text, params) => pool.query(text, params);
@@ -343,6 +346,7 @@ export function createApp({
   const versions = versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey: env.RELEASE_KEY, ...(versionTiming.quiet ? { quiet: versionTiming.quiet } : {}) });
 
   const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
+  const reengage = reengageRoutes({ q, HttpError, readJson, str, now, push, ...reengageTiming });
 
   const routes = {
     ...requests.routes,
@@ -350,6 +354,7 @@ export function createApp({
     ...messages.routes,
     ...dayStarts.routes,
     ...versions.routes,
+    ...reengage.routes,
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
@@ -766,7 +771,27 @@ export function createApp({
           battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), at, str(b.area, 80),
           heading ? JSON.stringify(heading) : null, typeof b.charging === 'boolean' ? b.charging : null, dayStart, still]);
       await dayStarts.located(me, b, prev, t);
+      if (r.rowCount > 0 && dayStart !== null) await reengage.visited(me, b, at);
       return { ok: true, stored: r.rowCount > 0 };
+    },
+
+    /**
+     * Just arrived at a ski area ({ area, lat, lon }): which friends are skiing here right now, so the phone can
+     * say "Bogdan is also skiing here" next to its own "Welcome to Sinaia". Only friends really skiing (a fix in the
+     * last 15 minutes, not paused, a day started) at the same area. My place is used for the check only, never stored.
+     */
+    'POST /api/arrival': async (req, me) => {
+      const b = await readJson(req);
+      const lat = num(b.lat), lon = num(b.lon);
+      if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new HttpError(400, 'bad_location');
+      const mine = { lat, lon, area: str(b.area, 80) };
+      const t = now();
+      const r = await q(
+        `SELECT u.id, u.name, l.lat, l.lon, l.area, l.day_start FROM friendships f
+           JOIN locations l ON l.user_id = f.friend_id JOIN users u ON u.id = f.friend_id
+          WHERE f.user_id = $1 AND l.updated_at > $2 AND NOT l.paused AND l.day_start IS NOT NULL
+          ORDER BY l.day_start`, [me, t - ACTIVE_S]);
+      return { skiing: r.rows.filter((l) => sameArea(mine, l, SAME_AREA_M)).map((l) => ({ id: l.id, name: l.name, since: l.day_start })) };
     },
 
     /**
@@ -941,6 +966,17 @@ export function createApp({
   if (dayStartTiming.sweepMs !== 0) {
     setInterval(() => groups.flush().catch((e) => console.error('group sweep:', e.message)), dayStartTiming.sweepMs || 60000).unref();
   }
+  // Season openings every 30 minutes, fresh snow once each morning (Open-Meteo: one call per recently skied area).
+  if (reengageTiming.sweepMs !== 0) {
+    setInterval(() => reengage.seasons().catch((e) => console.error('season sweep:', e.message)), reengageTiming.sweepMs || 30 * 60000).unref();
+    let snowDay = '';
+    setInterval(() => {
+      const d = new Date(now() * 1000);
+      if (d.getUTCHours() < 7 || d.toISOString().slice(0, 10) === snowDay) return;
+      snowDay = d.toISOString().slice(0, 10);
+      reengage.snow().catch((e) => console.error('snow sweep:', e.message));
+    }, reengageTiming.sweepMs || 30 * 60000).unref();
+  }
   // Update pushes: a sweep every 10 minutes (phones never poll; they ask once when opened).
   if (versionTiming.sweepMs !== 0) {
     setInterval(() => versions.flush().catch((e) => console.error('update sweep:', e.message)), versionTiming.sweepMs || 600000).unref();
@@ -971,6 +1007,7 @@ export function createApp({
   handle.dayStarts = dayStarts;
   handle.versions = versions;
   handle.groups = groups;
+  handle.reengage = reengage;
   return handle;
 }
 
@@ -981,6 +1018,7 @@ export async function migrate(pool) {
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
+  await pool.query(REENGAGE_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {

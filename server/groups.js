@@ -13,6 +13,7 @@
 
 import crypto from 'node:crypto';
 import { isSkiing } from './friendrequests.js';
+import { allows } from './notifyprefs.js';
 
 export const GROUP_SCHEMA = `
 ALTER TABLE ski_groups ADD COLUMN IF NOT EXISTS link_id text;
@@ -152,7 +153,7 @@ export function groupRoutes(ctx) {
       if (!pending.length) continue;
       await q('UPDATE group_notices SET sent_at = $2 WHERE id = ANY($1)', [pending.map((p) => p.id), t]);
       try {
-        const tokens = (await q('SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1', [to])).rows;
+        const tokens = (await q(`SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1 AND ${allows('groups')}`, [to])).rows;
         let gone = [];
         for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
           const out = await push.send(tokens.filter((x) => (x.lang || 'en') === lang), {

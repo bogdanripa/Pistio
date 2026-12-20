@@ -121,13 +121,13 @@ test('a friend starting at my area: pushed once, batched, quiet while I ski, cap
   assert.equal(inApp[0].areaName, 'Madonna di Campiglio');
 
   // Turned off: no more notes at all.
-  assert.deepEqual((await call('PUT', '/api/notifications', me, { friendDays: false })).body, { friendDays: false });
+  assert.equal((await call('PUT', '/api/notifications', me, { friendDays: false })).body.friendDays, false);
   await pool.query(`UPDATE locations SET day_start = NULL WHERE user_id = 'google:ds-daniel'`);
   await at(daniel, 'madonna', { dayStart: nowS() + 1, areaName: 'Madonna di Campiglio' });
   await settle();
   const n = (await pool.query(`SELECT count(*) FROM day_start_notices WHERE recipient_id = 'google:ds-me' AND friend_id = 'google:ds-daniel'`)).rows[0].count;
   assert.equal(Number(n), 1);
-  assert.deepEqual((await call('PUT', '/api/notifications', me, {})).body, { friendDays: false });
+  assert.equal((await call('PUT', '/api/notifications', me, {})).body.friendDays, false);
 });
 
 test('without push set up: the start shows in the app; old days and stale starts are ignored', async () => {

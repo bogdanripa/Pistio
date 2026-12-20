@@ -14,6 +14,7 @@
 import { isSkiing } from './friendrequests.js';
 import { LINKED } from './groups.js';
 import { distanceM } from './shake.js';
+import { allows } from './notifyprefs.js';
 
 export const MESSAGE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS quick_messages (
@@ -145,9 +146,11 @@ export function messageRoutes(ctx) {
   async function notify(row, fromName) {
     if (row.to_id.startsWith('review:')) return;
     try {
-      const tokens = (await q('SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1', [row.to_id])).rows;
-      if (!tokens.length) return;
       const urgent = URGENT.has(row.code);
+      // "Need help" always rings; the rest follow the person's Quick messages switch.
+      const tokens = (await q(`SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1${urgent ? '' : ` AND ${allows('messages')}`}`,
+        [row.to_id])).rows;
+      if (!tokens.length) return;
       const loc = (await q('SELECT activity, paused, updated_at FROM locations WHERE user_id = $1', [row.to_id])).rows[0];
       const quiet = !urgent && isSkiing(loc, now());
       // Data values: strings only (FCM), and nothing that's empty.

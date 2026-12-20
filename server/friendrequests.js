@@ -16,6 +16,7 @@
 
 import crypto from 'node:crypto';
 import { sameWorld } from './rideshare.js';
+import { allows } from './notifyprefs.js';
 
 export const FRIEND_REQUEST_SCHEMA = `
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_hash text;
@@ -145,7 +146,7 @@ export function friendRequestRoutes(ctx) {
   async function notify(userId, kind, name, data) {
     if (userId.startsWith('review:')) return;
     try {
-      const tokens = (await q('SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1', [userId])).rows;
+      const tokens = (await q(`SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1 AND ${allows('requests')}`, [userId])).rows;
       if (!tokens.length) return;
       const loc = (await q('SELECT activity, paused, updated_at FROM locations WHERE user_id = $1', [userId])).rows[0];
       const quiet = isSkiing(loc, now());
