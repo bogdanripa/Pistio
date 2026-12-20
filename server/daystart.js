@@ -158,15 +158,8 @@ export function dayStartRoutes(ctx) {
     return r.rows.map((n) => ({ id: String(n.id), friendId: n.friend_id, name: n.name, areaName: n.area_name || undefined, at: n.created_at }));
   }
 
-  const routes = {
-    /** { friendDays: bool }: whether I hear when friends start skiing (default on). */
-    'PUT /api/notifications': async (req, me) => {
-      const b = await readJson(req);
-      if (typeof b.friendDays === 'boolean') await q('UPDATE users SET notify_friend_days = $2 WHERE id = $1', [me, b.friendDays]);
-      const r = await q('SELECT notify_friend_days FROM users WHERE id = $1', [me]);
-      return { friendDays: r.rows[0]?.notify_friend_days ?? true };
-    },
-  };
+  // Notification settings (PUT /api/notifications, friendDays included) live in reengage.js.
+  const routes = {};
 
   return { located, flush, notices, routes };
 }

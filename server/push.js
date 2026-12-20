@@ -68,7 +68,7 @@ function apnsHttp2(host, path, headers, body) {
 }
 
 /**
- * send(tokens, { title, body, data }) where tokens are rows { token, platform, env }. Resolves
+ * send(tokens, { title, body, data, quiet?, silent? }) where tokens are rows { token, platform, env }. Resolves
  * { sent, gone: [token…], skipped } and never throws. [apnsRequest] and [fetchImpl] are for tests.
  */
 export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest = apnsHttp2, log = console } = {}) {
@@ -109,14 +109,19 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
 
   async function toApple(t, msg) {
     const host = t.env === 'sandbox' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
-    const payload = JSON.stringify({
-      // Quiet (no sound, straight to the list) while they're on a run or a lift: not chatty while skiing.
-      aps: { alert: { title: msg.title, body: msg.body }, 'thread-id': msg.data?.kind || 'pistio',
-        ...(msg.quiet ? { 'interruption-level': 'passive' } : { sound: 'default' }) },
-      ...(msg.data || {}),
-    });
+    // Silent: no alert, the app wakes in the background and decides itself whether to show title/body
+    // (fresh snow: only when the phone is near enough). Otherwise a normal alert.
+    const payload = JSON.stringify(msg.silent
+      ? { aps: { 'content-available': 1 }, ...(msg.data || {}), title: msg.title, body: msg.body, silent: '1' }
+      : {
+        // Quiet (no sound, straight to the list) while they're on a run or a lift: not chatty while skiing.
+        aps: { alert: { title: msg.title, body: msg.body }, 'thread-id': msg.data?.kind || 'pistio',
+          ...(msg.quiet ? { 'interruption-level': 'passive' } : { sound: 'default' }) },
+        ...(msg.data || {}),
+      });
     const r = await apnsRequest(host, `/3/device/${t.token}`, {
-      authorization: `bearer ${await apnsAuth()}`, 'apns-topic': cfg.apns.topic, 'apns-push-type': 'alert', 'apns-priority': '10',
+      authorization: `bearer ${await apnsAuth()}`, 'apns-topic': cfg.apns.topic,
+      'apns-push-type': msg.silent ? 'background' : 'alert', 'apns-priority': msg.silent ? '5' : '10',
       'content-type': 'application/json',
     }, payload);
     if (r.status === 200) return 'sent';
@@ -128,7 +133,8 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
 
   async function toAndroid(t, msg) {
     // Data only: the app builds the notification itself, in its own words, and keeps it quiet while recording.
-    const data = Object.fromEntries(Object.entries({ ...(msg.data || {}), title: msg.title, body: msg.body, quiet: msg.quiet ? '1' : '0' })
+    const data = Object.fromEntries(Object.entries({ ...(msg.data || {}), title: msg.title, body: msg.body, quiet: msg.quiet ? '1' : '0',
+      ...(msg.silent ? { silent: '1' } : {}) })
       .map(([k, v]) => [k, String(v)]));
     const r = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${cfg.fcm.project_id}/messages:send`, {
       method: 'POST',
@@ -136,7 +142,8 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
       body: JSON.stringify({ message: {
         token: t.token,
         data,
-        android: { priority: 'high' },
+        // A silent check (fresh snow) needn't wake the phone right away.
+        android: { priority: msg.silent ? 'normal' : 'high' },
       } }),
     });
     if (r.ok) return 'sent';

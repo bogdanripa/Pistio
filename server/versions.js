@@ -9,6 +9,8 @@
 // shared a position in the last RECORDING_WINDOW_S): it waits for a sweep after the day ends. Nor at night
 // (20:00–07:00 UTC, the Alps' evening and night): the morning sweep catches up. Sweeps run every 10 minutes.
 
+import { allows } from './notifyprefs.js';
+
 export const VERSION_SCHEMA = `
 CREATE TABLE IF NOT EXISTS app_builds (
   channel text PRIMARY KEY,
@@ -55,7 +57,7 @@ export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseK
       `SELECT p.token, p.platform, p.env, p.lang, p.user_id, b.version, b.build, b.channel
          FROM push_tokens p JOIN app_builds b ON b.channel = p.channel
         WHERE p.app_build IS NOT NULL AND p.app_build < b.build AND COALESCE(p.notified_build, 0) < b.build
-          AND p.user_id NOT LIKE 'review:%'
+          AND p.user_id NOT LIKE 'review:%' AND ${allows('updates', 'p.user_id')}
           AND NOT EXISTS (SELECT 1 FROM locations l WHERE l.user_id = p.user_id AND l.updated_at > $1)`,
       [t - RECORDING_WINDOW_S]);
     let sent = 0;
