@@ -155,6 +155,30 @@ object PisteMapStyle {
         return out
     }
 
+    /** How much further out a past day's own runs and lifts are named (see [dayLabels]). */
+    const val DAY_ZOOM_BOOST = 2.0
+
+    /**
+     * A past day's map (the Logbook): [labels] of its resort, with the runs and lifts skied that day ([ways]) named
+     * [DAY_ZOOM_BOOST] zoom levels further out, so the whole day fits on screen with its slope numbers and lift
+     * names. Runs match by their label (number or name) and colour, since a run's disc sits on one of its parts.
+     * Everything else shows from its usual zoom; [visible] still keeps labels apart.
+     */
+    fun dayLabels(labels: List<MapLabel>, ways: List<MapWay>): List<MapLabel> {
+        val lifts = ways.filter { it.isLift }.map { it.id }.toSet()
+        val runs = ways.filter { it.type == WayType.PISTE }.mapNotNull { w ->
+            (w.ref?.takeIf { it.isNotBlank() } ?: w.name?.takeIf { it.isNotBlank() })?.let { it.lowercase() to w.signedDifficulty }
+        }.toSet()
+        return labels.map { l ->
+            val skied = when (l.symbol) {
+                MapSymbol.LIFT -> l.wayId in lifts
+                MapSymbol.PISTE_NUMBER, MapSymbol.PISTE_NAME -> (l.text.lowercase() to l.difficulty) in runs
+                else -> false
+            }
+            if (skied) l.copy(minZoom = l.minZoom - DAY_ZOOM_BOOST) else l
+        }
+    }
+
     /**
      * What fits on screen at [zoom]: labels are placed greedily by importance and dropped where they
      * would overlap one already placed, the way a cartographer would. Works in Web Mercator pixels, so

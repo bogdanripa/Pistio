@@ -21,6 +21,7 @@ import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanD
 import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
 import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
 import { PUSH_SCHEMA, createPush } from './push.js';
+import { VERSION_SCHEMA, versionRoutes } from './versions.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
 import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
@@ -276,6 +277,7 @@ export function createApp({
   messageLimit = createRateLimiter({ max: MESSAGE_RATE, windowMs: 3600 * 1000 }),
   push = createPush(),
   dayStartTiming = {},
+  versionTiming = {},
   env = process.env,
 }) {
   const q = (text, params) => pool.query(text, params);
@@ -334,11 +336,13 @@ export function createApp({
   });
 
   const messages = messageRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
+  const versions = versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey: env.RELEASE_KEY, ...(versionTiming.quiet ? { quiet: versionTiming.quiet } : {}) });
 
   const routes = {
     ...requests.routes,
     ...messages.routes,
     ...dayStarts.routes,
+    ...versions.routes,
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
@@ -915,12 +919,16 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs'].includes(key) };
+    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds'].includes(key) };
   });
 
   // Starts waiting for their batch go out once due: a cheap server-side sweep (phones don't poll).
   if (dayStartTiming.sweepMs !== 0) {
     setInterval(() => dayStarts.flush().catch((e) => console.error('day start sweep:', e.message)), dayStartTiming.sweepMs || 60000).unref();
+  }
+  // Update pushes: a sweep every 10 minutes (phones never poll; they ask once when opened).
+  if (versionTiming.sweepMs !== 0) {
+    setInterval(() => versions.flush().catch((e) => console.error('update sweep:', e.message)), versionTiming.sweepMs || 600000).unref();
   }
   const handle = async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
@@ -946,6 +954,7 @@ export function createApp({
     }
   };
   handle.dayStarts = dayStarts;
+  handle.versions = versions;
   return handle;
 }
 
@@ -955,7 +964,7 @@ export async function migrate(pool) {
   await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
-  await pool.query(MESSAGE_SCHEMA);
+  await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {

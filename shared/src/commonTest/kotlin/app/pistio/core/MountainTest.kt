@@ -173,6 +173,23 @@ class MountainTest {
     }
 
     @Test
+    fun pastDayNamesItsOwnRunsAndLiftsFromFurtherOut() {
+        val labels = PisteMapStyle.labels(map)
+        val red = map.ways.values.first { it.type == WayType.PISTE && it.ref == "53" }
+        val lift = map.ways.values.first { it.isLift && it.ref == "32" }
+        val day = PisteMapStyle.dayLabels(labels, listOf(red, lift))
+        // Zoomed out to the whole day: the live map has no run numbers or lift names yet, the day's map has its own.
+        assertTrue(PisteMapStyle.visible(labels, 12.0).none { it.symbol == MapSymbol.PISTE_NUMBER || it.symbol == MapSymbol.LIFT })
+        assertTrue(PisteMapStyle.visible(labels, 13.25).none { it.symbol == MapSymbol.PISTE_NUMBER })
+        assertNotNull(PisteMapStyle.visible(day, 13.25).singleOrNull { it.symbol == MapSymbol.PISTE_NUMBER && it.text == "53" })
+        assertTrue(day.single { it.symbol == MapSymbol.PISTE_NUMBER && it.text == "53" }.minZoom <= 11.5)
+        assertTrue(day.single { it.symbol == MapSymbol.LIFT && it.text == "32 Fortini" }.minZoom <= 11.0)
+        // Runs and lifts not skied that day keep their usual zoom.
+        val other = labels.filter { it.symbol == MapSymbol.PISTE_NUMBER && it.text != "53" }
+        assertTrue(other.all { o -> day.single { it.id == o.id }.minZoom == o.minZoom })
+    }
+
+    @Test
     fun pisteMapLabels() {
         val labels = PisteMapStyle.labels(map)
         assertNotNull(labels.singleOrNull { it.symbol == MapSymbol.AREA && it.text == "PRADALAGO" })

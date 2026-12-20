@@ -60,7 +60,16 @@ class PisteMapOverlay(
     var layers: PisteLayers? = null
         set(value) { if (field !== value) { field = value; built = null } }
 
-    private val labels = PisteMapStyle.labels(map)
+    private val allLabels: List<MapLabel> = PisteMapStyle.labels(map)
+    private var labels: List<MapLabel> = allLabels
+    /** A past day's runs and lifts (the Logbook): named from further out, see [PisteMapStyle.dayLabels]. */
+    var dayWays: List<MapWay>? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            labels = if (value == null) allLabels else PisteMapStyle.dayLabels(allLabels, value)
+            cachedZoom = Double.NaN
+        }
     private var cachedZoom = Double.NaN
     private var cachedVisible = emptyList<MapLabel>()
     private val pois = map.pointsOfInterest.associateBy { it.id }

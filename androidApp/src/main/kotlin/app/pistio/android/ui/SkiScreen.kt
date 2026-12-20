@@ -6,6 +6,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
 
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.offset
@@ -15,6 +16,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.heightIn
 
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.offset
@@ -178,6 +180,7 @@ fun PistioRoot(vm: AppViewModel) {
             }
             AcceptedBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
             FriendDayBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
+            UpdateBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
         }
     }
 }
@@ -1135,5 +1138,33 @@ internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
             Button(onClick = { vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                 modifier = Modifier.height(32.dp)) { Text(sp.t("Try again", "Reîncearcă")) }
         }
+    }
+}
+
+/** "Pistio 1.0.2 (26) is out · Update": opens Google Play or the website's APK, whichever this came from. */
+@Composable
+fun UpdateBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
+    val available by vm.container.update.available.collectAsStateWithLifecycle()
+    val a = available ?: return
+    val sp = vm.container.speech()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Row(
+        modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth()
+            .background(Brand.Navy, RoundedCornerShape(16.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.CloudDownload, null, tint = Brand.Teal)
+        Spacer(Modifier.width(10.dp))
+        Text(sp.t("Pistio ${a.version} (${a.build}) is out", "A apărut Pistio ${a.version} (${a.build})"),
+            color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Button(onClick = {
+            app.pistio.android.Diag.log("update", "open", mapOf("build" to a.build))
+            val url = if (app.pistio.android.data.AppUpdate.channel(context) == "play") "https://play.google.com/store/apps/details?id=app.pistio.android" else a.url
+            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+        }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
+            Text(sp.t("Update", "Actualizează"))
+        }
+        IconButton(onClick = { vm.container.update.dismiss() }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.t("Not now", "Nu acum"), tint = Color.White.copy(alpha = 0.7f)) }
     }
 }

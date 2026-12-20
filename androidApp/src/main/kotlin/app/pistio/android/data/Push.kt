@@ -73,10 +73,10 @@ class PushRegistrar(
     fun tokenChanged(token: String) {
         if (!server.hasSession || isReview()) return
         // Battery: sent once per token, account and language, not on every sync.
-        val key = "${userId()}|${speech().lang.tag}|$token"
+        val key = "${userId()}|${speech().lang.tag}|$token|${AppUpdate.BUILD}"
         if (prefs.getString("sent", null) == key) return
         scope.launch {
-            runCatching { server.putPushToken(token, speech().lang.tag) }
+            runCatching { server.putPushToken(token, speech().lang.tag, AppUpdate.BUILD, AppUpdate.channel(context)) }
                 .onSuccess { prefs.edit().putString("sent", key).apply(); Diag.log("push", "registered") }
                 .onFailure { Diag.log("push", "register_failed", mapOf("status" to PistioServer.status(it)), "warn") }
         }
@@ -136,8 +136,33 @@ class PushRegistrar(
                 .build())
     }
 
+    /** "New Pistio version": tap opens where it's installed from (Google Play or the website's APK). */
+    private fun update(data: Map<String, String>) {
+        val title = data["title"] ?: return
+        val url = if (AppUpdate.channel(context) == "play") "https://play.google.com/store/apps/details?id=app.pistio.android"
+            else data["url"] ?: return
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel(UPDATE_CHANNEL, speech().t("App updates", "Actualizări"), NotificationManager.IMPORTANCE_LOW))
+        }
+        val open = PendingIntent.getActivity(context, 33, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        nm.notify("app-update".hashCode(),
+            NotificationCompat.Builder(context, UPDATE_CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_ski)
+                .setContentTitle(title).setContentText(data["body"].orEmpty())
+                .setContentIntent(open).setAutoCancel(true)
+                .setSilent(true)
+                .build())
+    }
+
     fun received(data: Map<String, String>) {
         val kind = data["kind"] ?: return
+        if (kind == "update") {
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+            update(data); return
+        }
         if (!kind.startsWith("friend_")) return
         Diag.log("push", "received", mapOf("kind" to kind))
         // A message carries itself: nothing to fetch.
@@ -174,6 +199,7 @@ class PushRegistrar(
     companion object {
         const val CHANNEL = "friend-requests"
         const val DAY_CHANNEL = "friend-days"
+        const val UPDATE_CHANNEL = "app-updates"
         const val EXTRA_FRIENDS = "app.pistio.FRIENDS"
         const val MESSAGE_CHANNEL = "friend-messages"
         const val HELP_CHANNEL = "friend-help"

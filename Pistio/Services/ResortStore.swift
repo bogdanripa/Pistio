@@ -121,6 +121,42 @@ final class ResortStore {
         onChange?()
     }
 
+    /// The ski area a past day was skied in, for the Logbook: the open one if the day is in it, else one already
+    /// in memory or on this phone, else downloaded once (≈ 7 × 7 km around the day's first fix). The open map stays as it is.
+    func map(containing c: Coordinate) async -> ResortMap? {
+        let near = { (m: ResortMap) in m.boundingBox?.expanded(metres: 2000).contains(c: c) == true }
+        if let m = current, near(m) { return m }
+        if let m = recent.values.first(where: near) { return m }
+        let info = (downloaded + presets).first { $0.box.contains(c: c) } ?? ResortInfo.companion.around(c: c)
+        if let m = recent[info.id] { return m }
+        let file = dir.appendingPathComponent("\(info.id).json")
+        do {
+            if !FileManager.default.fileExists(atPath: file.path) {
+                let (data, _) = try await download(info)
+                try data.write(to: file, options: .atomic)
+                if !downloaded.contains(info) {
+                    downloaded.append(info)
+                    FileStore.writeText(PistioJson.shared.encodeResorts(list: downloaded), to: indexURL)
+                }
+            }
+            let text = try String(contentsOf: file, encoding: .utf8)
+            let (id, name) = (info.id, info.name)
+            let map = try await Task.detached(priority: .userInitiated) {
+                try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text)
+            }.value
+            guard !map.ways.isEmpty else { return nil }
+            recent[info.id] = map
+            recentOrder.removeAll { $0 == info.id }
+            recentOrder.append(info.id)
+            if recentOrder.count > 4 { recent[recentOrder.removeFirst()] = nil }
+            Diag.log("area", "load_for_day", ["id": info.id])
+            return map
+        } catch {
+            Diag.error("area", "load_for_day_failed", error, ["id": info.id])
+            return nil
+        }
+    }
+
     /// Downloads whatever ski area surrounds a position (≈ 7 × 7 km).
     func loadArea(around c: Coordinate) async {
         await select(ResortInfo.companion.around(c: c))

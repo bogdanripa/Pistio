@@ -131,9 +131,26 @@ final class PistioServer {
         try await text("DELETE", "/api/friend-requests/\(Self.escape(id))", nil)
     }
 
-    /// This iPhone's APNs token, so friend requests can reach it while Pistio is closed.
+    /// This iPhone's APNs token, so friend requests can reach it while Pistio is closed. With this build and its
+    /// channel (App Store or TestFlight), so a newer build is announced once.
     func putPushToken(_ token: String, sandbox: Bool, lang: String) async throws {
-        _ = try await call("PUT", "/api/push-token", ["token": token, "platform": "ios", "env": sandbox ? "sandbox" : "production", "lang": lang])
+        var body: [String: Any] = ["token": token, "platform": "ios", "env": sandbox ? "sandbox" : "production", "lang": lang,
+                                   "build": AppUpdate.build]
+        if let c = AppUpdate.channel { body["channel"] = c }
+        _ = try await call("PUT", "/api/push-token", body)
+    }
+
+    /// The newest build on [channel] (appstore, testflight), or nil. No sign-in needed.
+    static func latestBuild(channel: String) async -> (version: String, build: Int, url: URL)? {
+        if Connectivity.forcedOffline { return nil }
+        guard let url = URL(string: "/api/app/latest?channel=\(channel)", relativeTo: base) else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: 10)
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let build = j["build"] as? Int, let version = j["version"] as? String,
+              let link = (j["url"] as? String).flatMap(URL.init(string:)) else { return nil }
+        return (version, build, link)
     }
 
     func deletePushToken(_ token: String) async {

@@ -316,7 +316,11 @@ final class AppModel {
     func cameToFront() {
         social.putOff = []
         Task { await connectServer() }
+        Task { await update.check() }
     }
+
+    /// A newer build on this install's channel (asked on open only).
+    let update = AppUpdate()
 
     @ObservationIgnored private var pushToken: String?
     /// registerForRemoteNotifications once per launch (iOS hands the token back; it rarely changes).
@@ -334,7 +338,7 @@ final class AppModel {
         #endif
         let server = self.server, lang = speech.lang == .ro ? "ro" : "en"
         // Battery: sent once per token, account and language, not every time the app comes to the front.
-        let key = "\(userId)|\(lang)|\(token)"
+        let key = "\(userId)|\(lang)|\(token)|\(AppUpdate.build)"
         guard UserDefaults.standard.string(forKey: "pushTokenSent") != key else { return }
         Task {
             do {
@@ -424,6 +428,13 @@ final class AppModel {
         recorder.requestAuthorization()
         recorder.startMonitoring()
         logbook.load()
+        #if DEBUG || PISTIO_REPLAY
+        // `-importTrack <.skiz|.gpx>`: imports a day into the Logbook (screenshots of past days, tools/replay).
+        if let path = UserDefaults.standard.string(forKey: "importTrack") { importer.enqueue(urls: [URL(fileURLWithPath: path)]) }
+        // `-devSignIn YES -openLatestDay YES`: signed in as the developer, straight to the newest Logbook day.
+        if UserDefaults.standard.bool(forKey: "devSignIn"), account.account == nil { account.continueAsDeveloper(); settings.askedLevel = true }
+        if UserDefaults.standard.bool(forKey: "openLatestDay") { selectedTab = .logbook }
+        #endif
         contributions.load()
         social.load()
         #if DEBUG

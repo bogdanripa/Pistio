@@ -101,6 +101,8 @@ struct RootView: View {
                 .tabItem { Label(sp.t(en: "More", ro: "Mai mult"), systemImage: "ellipsis.circle") }
                 .tag(AppModel.Tab.more)
         }
+        // A newer build: a banner at the top, over any tab.
+        .overlay(alignment: .top) { UpdateBanner().animation(.spring, value: model.update.available) }
         .modifier(InviteWelcomeModifier())
         .modifier(FriendRequestPromptModifier())
         .sheet(isPresented: Binding(get: { model.friendNudge.afterDay }, set: { model.friendNudge.afterDay = $0 })) {

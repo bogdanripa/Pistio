@@ -6,6 +6,8 @@ struct LogbookView: View {
     @Environment(AppModel.self) private var model
     @State private var showImport = false
     @State private var export: ExportItem?
+    /// `-openLatestDay YES` (test builds): the newest day opens by itself, for screenshots.
+    @State private var debugDay: DaySummary?
 
     var body: some View {
         NavigationStack {
@@ -87,6 +89,12 @@ struct LogbookView: View {
                     .padding()
                     .presentationDetents([.height(120)])
             }
+            .navigationDestination(item: $debugDay) { DayDetailView(summary: $0) }
+            #if DEBUG || PISTIO_REPLAY
+            .task(id: model.logbook.days.count) {
+                if UserDefaults.standard.bool(forKey: "openLatestDay"), debugDay == nil, let d = model.logbook.days.first { debugDay = d }
+            }
+            #endif
         }
     }
 }
@@ -130,6 +138,10 @@ struct DayDetailView: View {
     let summary: DaySummary
     @State private var day: SkiDay?
     @State private var insights: DayInsights?
+    /// The ski area the day was skied in (not necessarily the one open now), for its slopes, numbers and lift names.
+    @State private var resort: ResortMap?
+    /// That area's run numbers and lift names, the day's own named from further out (PisteMapStyle.dayLabels).
+    @State private var labels: LabelSet?
     @State private var selected: Int?
     @State private var fullscreen = false
 
@@ -139,7 +151,7 @@ struct DayDetailView: View {
             if let day, let ins = insights {
                 Section {
                     ZStack(alignment: .topLeading) {
-                        DayMapView(insights: ins, selected: selected, interactive: false)
+                        DayMapView(insights: ins, resort: resort, labels: labels, selected: selected, interactive: false)
                         // The small map only opens the big one.
                         Color.clear.contentShape(Rectangle()).onTapGesture { fullscreen = true }
                         if let selected { SelectionChip(insights: ins, index: selected).padding(10) }
@@ -202,16 +214,34 @@ struct DayDetailView: View {
         .navigationTitle(Format.day(summary.start))
         .sensoryFeedback(.selection, trigger: selected)
         .fullScreenCover(isPresented: $fullscreen) {
-            if let ins = insights { FullScreenDayView(insights: ins, title: Format.day(summary.start), selected: $selected) }
+            if let ins = insights { FullScreenDayView(insights: ins, resort: resort, labels: labels, title: Format.day(summary.start), selected: $selected) }
         }
         .task {
             let id = summary.id
             guard let d = model.logbook.day(id) else { return }
             day = d
-            // Segments, stats and runs are recomputed from the stored track with the current rules.
-            let map = model.map
-            insights = await Task.detached(priority: .userInitiated) { DayInsights.companion.of(day: d, map: map) }.value
+            // The day's own ski area: the open one if the day is in it, else one on this phone (or downloaded once).
+            let c = d.points.first?.coordinate
+            let open = model.map.flatMap { m in c.flatMap { m.boundingBox?.expanded(metres: 2000).contains(c: $0) == true ? m : nil } }
+            await show(d, on: open)
+            if open == nil, let c, let other = await model.resorts.map(containing: c) { await show(d, on: other) }
         }
+    }
+
+    /// Draws the day on [map]: its slopes, numbers and lift names, and the runs recomputed against it.
+    private func show(_ d: SkiDay, on map: ResortMap?) async {
+        let known = map === model.map ? model.mapLabels : nil
+        // Segments, stats and runs are recomputed from the stored track with the current rules.
+        let (ins, all, set) = await Task.detached(priority: .userInitiated) { () -> (DayInsights, [MapLabel], LabelSet?) in
+            let ins = DayInsights.companion.of(day: d, map: map)
+            guard let map else { return (ins, [], nil) }
+            let all = known ?? PisteMapStyle.shared.labels(map: map)
+            return (ins, all, LabelSet(PisteMapStyle.shared.dayLabels(labels: all, ways: ins.pieces.compactMap(\.way))))
+        }.value
+        if let map, MapLayerCache.shared.layers(for: map) == nil { MapLayerCache.shared.prepare(map, labels: all) }
+        resort = map
+        labels = set
+        insights = ins
     }
 }
 
@@ -220,20 +250,32 @@ struct DayDetailView: View {
 private struct DayMapView: View {
     @Environment(AppModel.self) private var model
     let insights: DayInsights
+    let resort: ResortMap?
+    let labels: LabelSet?
     let selected: Int?
     var interactive = true
     @State private var position: MapCameraPosition = .automatic
+    /// Like the live map: run numbers and lift names decluttered for the zoom, near what's in view.
+    @State private var zoom: Double = 14
+    @State private var viewBox: ViewBox?
 
     var body: some View {
+        GeometryReader { geo in
         Map(position: $position, interactionModes: interactive ? .all : []) {
-            if let resort = model.map, let first = insights.points.first,
-               resort.boundingBox?.expanded(metres: 2000).contains(c: first.coordinate) == true,
-               let layers = MapLayerCache.shared.layers(for: resort) {
+            if let resort, let layers = MapLayerCache.shared.layers(for: resort) {
                 ResortOverlay(layers: layers, zoom: 13, faded: true)
+                // Annotations: drawn above the track's lines, like on the live map.
+                PisteLabels(labels: (labels ?? layers.labelSet).labels(zoom: zoom, view: viewBox))
             }
             DayTrackOverlay(insights: insights, selected: selected)
         }
         .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
+        .onMapCameraChange(frequency: .onEnd) { ctx in
+            let z = (MapZoom.of(ctx.region, width: geo.size.width) * 4).rounded() / 4
+            if z != zoom { zoom = z }
+            if !(viewBox?.covers(ctx.region) ?? false) { viewBox = ViewBox(ctx.region, grow: 1) }
+        }
+        }
         .onAppear { fit(animated: false) }
         .onChange(of: selected) { fit(animated: true) }
     }
@@ -361,6 +403,8 @@ private struct FullScreenDayView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let insights: DayInsights
+    let resort: ResortMap?
+    let labels: LabelSet?
     let title: String
     @Binding var selected: Int?
     @State private var detent: PresentationDetent = .height(190)
@@ -368,7 +412,7 @@ private struct FullScreenDayView: View {
     var body: some View {
         let sp = model.speech
         ZStack(alignment: .topLeading) {
-            DayMapView(insights: insights, selected: selected).ignoresSafeArea()
+            DayMapView(insights: insights, resort: resort, labels: labels, selected: selected).ignoresSafeArea()
             HStack(alignment: .top, spacing: 8) {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)
