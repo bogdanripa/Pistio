@@ -476,6 +476,11 @@ final class PistioServer {
         if status == 401 && auth { sessionLost() }
         if status >= 400 {
             let code = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? String
+            // Every failed call, by path shape (ids dropped) and code; not the logs upload itself.
+            if !path.hasPrefix("/api/logs") {
+                let shape = path.split(separator: "?").first.map(String.init)?.split(separator: "/").map { $0.count > 20 || $0.allSatisfy(\.isNumber) ? ":id" : String($0) }.joined(separator: "/") ?? ""
+                Task { @MainActor in Diag.log("server", "call_failed", ["method": method, "path": shape, "status": status, "code": code ?? ""], level: status >= 500 ? "error" : "warn") }
+            }
             throw ServerError(status: status, code: code ?? "http_\(status)")
         }
         return data

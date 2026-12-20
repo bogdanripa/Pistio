@@ -8,7 +8,9 @@ struct MoreView: View {
     @State private var showSettings = false
     @State private var showProblem = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("MoreView") }
+
+    @ViewBuilder private var trackedBody: some View {
         @Bindable var settings = model.settings
         let sp = model.speech
         NavigationStack {

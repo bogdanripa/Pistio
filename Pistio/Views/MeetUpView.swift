@@ -17,7 +17,9 @@ struct MeetUpView: View {
     static let recommend = "__recommend__"
     static let meID = "me"
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("MeetUpView") }
+
+    @ViewBuilder private var trackedBody: some View {
         NavigationStack {
             List {
                 if model.map == nil {

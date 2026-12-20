@@ -159,7 +159,7 @@ final class AppModel {
         _autoResort = AutoResort(resorts: resorts)
         recorder.mapAtSkiArea = { [weak self] in
             guard let self else { return true }
-            return self.resorts.currentInfo != nil && !self.autoResort.away
+            return self.resorts.currentInfo != nil && !self.autoResort.away && !self.autoResort.browsing
         }
         _navigator = Navigator(model: self)
         _regroup = RegroupController(model: self)
@@ -360,6 +360,45 @@ final class AppModel {
         frameArea = info.box
     }
 
+    /// A fix from the last 15 minutes (the map's).
+    var hasFreshFix: Bool { recorder.lastPoint.map { Date().epoch - $0.time < 15 * 60 } ?? false }
+
+    /// I'm physically in the open ski area: a fresh fix inside it. Not how the area was opened (Explore, search,
+    /// Logbook, a friend): only this shows START.
+    var atShownArea: Bool {
+        guard let info = resorts.currentInfo, let p = recorder.lastPoint, Date().epoch - p.time < 15 * 60 else { return false }
+        return info.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: p.coordinate)
+    }
+
+    /// How far the open area is from where I was last seen (km, rounded); nil when unknown.
+    var kmFromShownArea: Int? {
+        guard let info = resorts.currentInfo, let me = lastKnownPlace else { return nil }
+        if info.box.contains(c: me) { return 0 }
+        return Int((me.distanceTo(other: info.box.center) / 1000).rounded())
+    }
+
+    /// The name step's suggestion: "Bogdan R." from the sign-in name (nothing for an email or a handle).
+    var suggestedName: String { DisplayName.shared.suggest(signInName: account.account?.name) }
+
+    /// Onboarding's "Your name": cleaned, kept, sent to the server (PUT /api/me) so friends see it. A name that
+    /// isn't one (empty, an email) keeps the current one.
+    func confirmName(_ raw: String) {
+        let clean = DisplayName.shared.clean(raw: raw)
+        let ok = DisplayName.shared.problem(raw: clean) == nil
+        let before = settings.displayName
+        if ok { settings.displayName = clean }
+        settings.nameConfirmed = true
+        Diag.log("onboarding", "name_confirmed", ["edited": ok && clean != suggestedName, "valid": ok])
+        if ok, clean != before { Task { try? await server.setName(clean) } }
+    }
+
+    /// Explore's location button: one fix, then the map frames me and the area.
+    var fitMeAndArea: Date?
+    func locateMe() {
+        fitMeAndArea = Date()
+        recorder.locateOnce()
+    }
+
     /// Where I was last seen: the map's GPS, else the presence checks' last fix.
     var lastKnownPlace: Coordinate? { recorder.lastPoint?.coordinate ?? presence.lastKnown }
     /// When [lastKnownPlace] was taken (epoch s).
@@ -483,6 +522,13 @@ final class AppModel {
         if let path = UserDefaults.standard.string(forKey: "importTrack") { importer.enqueue(urls: [URL(fileURLWithPath: path)]) }
         // `-devSignIn YES -openLatestDay YES`: signed in as the developer, straight to the newest Logbook day.
         if UserDefaults.standard.bool(forKey: "devSignIn"), account.account == nil { account.continueAsDeveloper(); settings.askedLevel = true }
+        #if DEBUG
+        // `-exploreArea Sinaia` (debug builds): Explore's "Open slope map" on that area, for screenshots.
+        if let name = UserDefaults.standard.string(forKey: "exploreArea"),
+           let area = SkiAreas.catalog.areas.first(where: { $0.name == name || $0.id == name }) {
+            Task { try? await Task.sleep(for: .seconds(3)); self.autoResort.explore(area); self.frameArea = area.box }
+        }
+        #endif
         if UserDefaults.standard.bool(forKey: "openLatestDay") { selectedTab = .logbook }
         #endif
         contributions.load()
@@ -801,6 +847,10 @@ final class AppSettings {
         case .advanced: routePrefs = RoutePreferences.companion.ADVANCED
         }
     }
+    /// The name was confirmed (onboarding, or once for people who signed up before build 29).
+    var nameConfirmed: Bool {
+        didSet { UserDefaults.standard.set(nameConfirmed, forKey: "nameConfirmed") }
+    }
     var displayName: String {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }
     }
@@ -853,6 +903,7 @@ final class AppSettings {
         let d = UserDefaults.standard
         ability = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         displayName = d.string(forKey: "displayName") ?? "Me"
+        nameConfirmed = d.bool(forKey: "nameConfirmed")
         shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
         notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true

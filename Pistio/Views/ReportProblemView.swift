@@ -18,7 +18,9 @@ struct ReportProblemSheet: View {
         return way != nil ? c.forWay : poi != nil ? c.forPoi : c.general
     }
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("ReportProblemSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {

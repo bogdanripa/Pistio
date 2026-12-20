@@ -1,5 +1,14 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import app.pistio.android.Diag
+import app.pistio.core.account.DisplayName
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,9 +74,12 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
 /** First run, after sign-in: "How do you ski?" so Pistio never sends a beginner down a black. */
 @Composable
 internal fun LevelScreen(vm: AppViewModel) {
+    TrackScreen("onboarding_level")
     val s by vm.settings.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val name = rememberNameField(vm)
+        NameField(vm, name)
         Text("How do you ski?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
         Text("Pistio picks routes you'll enjoy. You can change this any time in Settings.", color = Color(0xFF5B6475))
         Ability.entries.forEach { a ->
@@ -80,8 +92,73 @@ internal fun LevelScreen(vm: AppViewModel) {
         }
         Text("Slopes on my routes", style = MaterialTheme.typography.titleMedium, color = Brand.Navy, modifier = Modifier.padding(top = 6.dp))
         RoutePrefsRows(vm)
-        Button({ vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth().height(50.dp),
+        Button({ if (name.save(vm)) vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth().height(50.dp),
+            enabled = name.problem == null,
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text("Done") }
-        TextButton({ vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth()) { Text("Skip", color = Color(0xFF5B6475)) }
+        TextButton({ name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth()) { Text("Skip", color = Color(0xFF5B6475)) }
+    }
+}
+
+
+/** The name being confirmed: suggested from sign-in ("Bogdan R."), cleaned with the shared [DisplayName] rules. */
+internal class NameFieldState(val suggestion: String, initial: String) {
+    var text by mutableStateOf(initial)
+    val problem: DisplayName.Problem? get() = DisplayName.problem(text)
+
+    /** Saves it as the display name (Settings, then PUT /api/me). False when it isn't a usable name. */
+    fun save(vm: AppViewModel): Boolean {
+        if (problem != null) return false
+        val clean = DisplayName.clean(text)
+        vm.settings.update { it.copy(displayName = clean, nameConfirmed = true) }
+        Diag.log("onboarding", "name_confirmed", mapOf("edited" to (clean != suggestion), "suggested" to suggestion.isNotEmpty()))
+        val c = vm.container
+        c.scope.launch {
+            if (c.server.hasSession) runCatching { c.server.setName(clean) }
+                .onFailure { Diag.log("onboarding", "name_save_failed", mapOf("error" to it.javaClass.simpleName), "error") }
+        }
+        return true
+    }
+}
+
+@Composable
+internal fun rememberNameField(vm: AppViewModel): NameFieldState {
+    val account by vm.account.account.collectAsStateWithLifecycle()
+    return remember {
+        val suggestion = DisplayName.suggest(account?.name)
+        val current = vm.settings.current.displayName.takeIf { it != "Me" && DisplayName.problem(it) == null }
+        NameFieldState(suggestion, current ?: suggestion)
+    }
+}
+
+/** "Your name" · "Friends see this name". */
+@Composable
+internal fun NameField(vm: AppViewModel, state: NameFieldState) {
+    val sp = vm.container.speech()
+    Text(sp.t("Your name", "Numele tău"), style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
+    OutlinedTextField(state.text, { state.text = it.take(DisplayName.MAX + 10) }, Modifier.fillMaxWidth(), singleLine = true,
+        isError = state.text.isNotBlank() && state.problem != null,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        supportingText = {
+            Text(when (state.problem) {
+                null -> sp.t("Friends see this name", "Prietenii văd acest nume")
+                DisplayName.Problem.TOO_SHORT -> sp.t("At least 2 letters", "Cel puțin 2 litere")
+                DisplayName.Problem.NOT_A_NAME -> sp.t("Just your name, no email or link", "Doar numele, fără e-mail sau link")
+            })
+        })
+}
+
+/** Existing users, once (never while a day is recording): confirm the name friends see. */
+@Composable
+internal fun ConfirmNameScreen(vm: AppViewModel) {
+    TrackScreen("confirm_name", "existing_user")
+    val sp = vm.container.speech()
+    val name = rememberNameField(vm)
+    Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(sp.t("Is this your name?", "Acesta e numele tău?"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
+        Text(sp.t("It's how friends find you on the map and in groups.", "Așa te găsesc prietenii pe hartă și în grupuri."), color = Color(0xFF5B6475))
+        NameField(vm, name)
+        Button({ name.save(vm) }, Modifier.fillMaxWidth().height(50.dp), enabled = name.problem == null,
+            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.t("Continue", "Continuă")) }
     }
 }

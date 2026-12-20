@@ -25,7 +25,9 @@ struct FriendsView: View {
         return Crew.shared.suggestion(graph: model.social.graph, mode: model.social.mode, hereIds: here, resortName: map.name, now: Date().epoch, speech: sp)
     }
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("FriendsView") }
+
+    @ViewBuilder private var trackedBody: some View {
         NavigationStack {
             List {
                 Section { CrewHero(crew: crew) }
@@ -372,7 +374,9 @@ struct NicknameSheet: View {
     @State private var groupId: String?
     @State private var chosen = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("NicknameSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let groups = model.social.activeGroups
         NavigationStack {

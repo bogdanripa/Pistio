@@ -184,7 +184,9 @@ struct FindFriendSheet: View {
     @State private var note: String?
     @State private var sentTo: Set<String> = []
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("FindFriendSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let email = FriendRequestPrompt.shared.looksLikeEmail(s: query)
         NavigationStack {
@@ -276,7 +278,9 @@ struct ManageFriendsView: View {
     @Environment(AppModel.self) private var model
     @State private var removing: Shared.Friend?
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("ManageFriendsView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let lang = sp.lang
         let friends = model.social.graph.friends.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }

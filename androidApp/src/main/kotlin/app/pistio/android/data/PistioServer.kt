@@ -373,16 +373,34 @@ class PistioServer(context: Context) {
                     c.setRequestProperty("Content-Type", "application/json")
                     c.outputStream.use { it.write(body.toString().toByteArray()) }
                 }
-                val code = c.responseCode
+                val code = try { c.responseCode } catch (e: java.io.IOException) {
+                    report(method, path, 0, e.javaClass.simpleName); throw e
+                }
                 val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
                 if (code == 401 && auth) sessionLost()
-                if (code >= 400) throw Error(code, json.optString("error", "http_$code"))
+                if (code >= 400) {
+                    val err = json.optString("error", "http_$code")
+                    report(method, path, code, err)
+                    throw Error(code, err)
+                }
                 json
             } finally {
                 c.disconnect()
             }
         }
+
+    /** A failed call, as a Diag error with a short code (the path without its query; once per path and status in 10 minutes). */
+    private val reported = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private fun report(method: String, path: String, status: Int, code: String) {
+        val p = path.substringBefore('?')
+        val key = "$method $p $status"
+        val now = System.currentTimeMillis()
+        if ((reported[key] ?: 0L) > now - 10 * 60_000) return
+        reported[key] = now
+        app.pistio.android.Diag.log("server", "call_failed", mapOf("method" to method, "path" to p, "status" to status, "code" to code.take(40)),
+            if (status == 0) "warn" else "error")
+    }
 
     private fun sessionLost() {
         if (token == null) return

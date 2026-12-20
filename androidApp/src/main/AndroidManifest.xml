@@ -9,7 +9,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Ski-day reminders: notice arriving at a ski area while the app is closed (opt-in, More > Reminders) -->
+    <!-- Automatic ski day: notice arriving at a ski area and the first lift ride while the app is closed
+         (geofences, a 6-hourly network fix, low-power fixes at the ski area). Asked for after an in-app disclosure. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Geofences don't survive a reboot: armed again on boot -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Voice requests ("let's go to slope 32"), from the phone or a headset -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
@@ -67,8 +71,7 @@
             </intent-filter>
         </activity>
 
-        <!-- GPS with the screen off, while recording or following a route.
-             Started from the foreground, so no background-location permission is needed. -->
+        <!-- GPS with the screen off, while recording or following a route (also started by the automatic ski day). -->
         <!-- Friend requests while Pistio is closed (Firebase Cloud Messaging; off until a Firebase project is set up) -->
         <service
             android:name=".data.PistioMessagingService"
@@ -83,8 +86,14 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
-        <!-- Ski-day reminder notification buttons (reminders are off on Android for now: PresenceManager.ENABLED) -->
+        <!-- Geofences, low-power fixes while watching for the first lift, and the ski-day notification buttons -->
         <receiver android:name=".data.PresenceReceiver" android:exported="false" />
+        <receiver android:name=".data.PresenceBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Voice requests and actions from the Wear OS watch -->
         <service

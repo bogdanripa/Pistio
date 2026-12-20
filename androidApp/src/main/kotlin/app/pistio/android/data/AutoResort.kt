@@ -74,8 +74,13 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
         hereAt = now
         if (busy || resorts.loading.value) return
         val open = resorts.info.value
-        if (open != null && open.box.expanded(ResortFinder.MARGIN).contains(c)) { _away.value = false; _browsing.value = false; return }
-        // Looking around another area: leave the map alone for a while.
+        if (open != null && open.box.expanded(ResortFinder.MARGIN).contains(c)) {
+            if (_browsing.value) app.pistio.android.Diag.log("explore", "exit", mapOf("reason" to "arrived", "area" to open.id))
+            _away.value = false; _browsing.value = false; return
+        }
+        // Exploring another area: only "Back to where I am" leaves it (a fix, e.g. the map's location button, doesn't).
+        if (_browsing.value) return
+        // Picked by hand: leave the map alone for a while.
         if (now < manualUntil || now < browseUntil) return
         // Well away from it (driving home): the map stays, the card says you're not at a ski area.
         if (open != null && !open.box.expanded(15_000.0).contains(c)) { _away.value = true; _welcome.value = null }
@@ -135,7 +140,9 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
     }
 
     /** Explore or a resort page's "Open slope map": a read-only visit to [info] (no START). */
-    fun explore(info: ResortInfo) {
+    fun explore(info: ResortInfo, from: String = "page") {
+        app.pistio.android.Diag.log("explore", "enter", mapOf("area" to info.id, "from" to from,
+            "km" to here?.let { kmTo(info, it) }))
         browseUntil = Time.now() + 15 * 60
         _browsing.value = true
         _welcome.value = null
@@ -144,9 +151,17 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
 
     /** "Back to where I am": stop exploring; the area you're in opens again (or the away card). */
     fun endExplore() {
+        app.pistio.android.Diag.log("explore", "exit", mapOf("reason" to "back", "area" to resorts.info.value?.id))
         browseUntil = 0.0
         _browsing.value = false
         here?.let { lastLookup = null; onLocation(it) }
+    }
+
+    /** Whole km from [c] to [info]'s box (0 inside): for logs and "You're N km away", never a position. */
+    fun kmTo(info: ResortInfo, c: Coordinate): Int {
+        val b = info.box
+        val p = Coordinate(c.latitude.coerceIn(b.minLatitude, b.maxLatitude), c.longitude.coerceIn(b.minLongitude, b.maxLongitude))
+        return kotlin.math.round(c.distanceTo(p) / 1000).toInt()
     }
 
     /** Where I was last seen (any age), for Explore's distances. */
@@ -157,6 +172,7 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
         // Back over the area you're in: that's not exploring.
         val mine = here?.let { info.box.expanded(ResortFinder.MARGIN).contains(it) } ?: false
         if (resorts.info.value?.id == info.id || resorts.loading.value) { if (mine) _browsing.value = false; return }
+        if (!mine && !_browsing.value) app.pistio.android.Diag.log("explore", "enter", mapOf("area" to info.id, "from" to "map_pan"))
         _browsing.value = !mine
         resorts.select(info)
     }

@@ -54,6 +54,7 @@ object Diag {
             previous?.uncaughtException(t, e)
         }
         log("app", "start", mapOf("device" to "${Build.MANUFACTURER} ${Build.MODEL}", "android" to Build.VERSION.RELEASE))
+        runCatching { exitReasons(app) }
         scope.launch(Dispatchers.IO) {
             // In the pocket, logs go up every 15 minutes instead of every minute (battery).
             while (true) { delay(60_000); if (foreground || Time.now() - lastFlush > 15 * 60) flush() }
@@ -63,7 +64,7 @@ object Diag {
     fun log(category: String, event: String, data: Map<String, Any?> = emptyMap(), level: String = "info") {
         val e = runCatching { Telemetry.event(Time.now(), level, category, event, area(), data) }.getOrNull() ?: return
         synchronized(buffer) { buffer.add(e) }
-        if (level == "error") android.util.Log.w("Pistio", "$category/$event $data") else android.util.Log.d("Pistio", "$category/$event")
+        if (level == "error") android.util.Log.w("Pistio", "$category/$event $data") else android.util.Log.d("Pistio", if (BuildConfig.DEBUG) "$category/$event $data" else "$category/$event")
     }
 
     fun error(category: String, event: String, t: Throwable, data: Map<String, Any?> = emptyMap()) =
@@ -94,5 +95,65 @@ object Diag {
         }
     }
 
+    /**
+     * Crashes and ANRs Android recorded since the last launch (ApplicationExitInfo, Android 11+): each reported once,
+     * an ANR with the start of its main-thread trace. Our own handler catches Kotlin crashes; this also sees ANRs,
+     * native crashes and the system killing us.
+     */
+    private fun exitReasons(app: Application) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val am = app.getSystemService(android.app.ActivityManager::class.java) ?: return
+        val prefs = app.getSharedPreferences("diag", android.content.Context.MODE_PRIVATE)
+        val since = prefs.getLong("exitSeen", 0)
+        val infos = am.getHistoricalProcessExitReasons(app.packageName, 0, 10).filter { it.timestamp > since }
+        if (infos.isEmpty()) return
+        prefs.edit().putLong("exitSeen", infos.maxOf { it.timestamp }).apply()
+        // The first launch with this code: remember where we are, don't dump history.
+        if (since == 0L) return
+        for (i in infos) {
+            val kind = when (i.reason) {
+                android.app.ApplicationExitInfo.REASON_CRASH -> "crash"
+                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "crash_native"
+                android.app.ApplicationExitInfo.REASON_ANR -> "anr"
+                android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "low_memory"
+                android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "excessive_resources"
+                android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "init_failure"
+                else -> continue
+            }
+            val trace = if (kind == "anr") runCatching { i.traceInputStream?.bufferedReader()?.use { r -> r.readText().take(2500) } }.getOrNull() else null
+            log("crash", "exit", mapOf("kind" to kind, "description" to i.description?.take(200), "importance" to i.importance,
+                "agoS" to ((System.currentTimeMillis() - i.timestamp) / 1000), "pss" to i.pss, "trace" to trace), if (kind == "low_memory") "warn" else "error")
+        }
+    }
+
     private fun save() { runCatching { synchronized(buffer) { file?.writeText(buffer.encode()) } } }
+}
+
+
+/** Product analytics through [Diag]: screens, their time on screen, and one summary per session. No positions. */
+object Usage {
+    @Volatile private var sessionStart = 0.0
+    @Volatile private var screens = 0
+    private val open = java.util.concurrent.ConcurrentHashMap<String, Double>()
+
+    fun sessionStarted() { sessionStart = Time.now(); screens = 0 }
+
+    fun sessionEnded() {
+        if (sessionStart <= 0) return
+        Diag.log("app", "session", mapOf("duration_s" to (Time.now() - sessionStart).toInt(), "screens" to screens))
+        sessionStart = 0.0
+    }
+
+    fun opened(name: String, from: String?) {
+        screens++
+        open[name] = Time.now()
+        Diag.log("ui", "screen", mapOf("name" to name, "from" to from))
+    }
+
+    fun closed(name: String) {
+        val at = open.remove(name) ?: return
+        Diag.log("ui", "screen_close", mapOf("name" to name, "duration_s" to (Time.now() - at).toInt()))
+    }
+
+    fun tap(control: String, data: Map<String, Any?> = emptyMap()) = Diag.log("ui", "tap", mapOf("control" to control) + data)
 }

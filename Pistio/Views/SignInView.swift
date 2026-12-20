@@ -84,7 +84,9 @@ struct SignInView: View {
     @Environment(AppModel.self) private var model
     @State private var reviewOpen = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("SignInView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let account = model.account
         ZStack {
             NightSky()

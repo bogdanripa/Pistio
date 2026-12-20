@@ -31,6 +31,7 @@ import app.pistio.core.routing.Need
 /** Nearest toilets / food: numbered like the pins on the map, each with "Take me there". */
 @Composable
 internal fun NearbySheet(vm: AppViewModel, panel: Navigator.NearbyPanel) {
+    TrackScreen("nearby_" + panel.need.name.lowercase())
     val s = vm.container.speech()
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {

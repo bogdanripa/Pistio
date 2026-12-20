@@ -342,6 +342,39 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             state = shown, track = demo, segments = a.segments, runs = a.runs, timeline = a.timeline) }
     }
 
+    /**
+     * Automatic start with the app closed: Android 12+ may refuse to start a location service from the background.
+     * The service is asked for first; only if that worked does the day start. False: nothing changed.
+     */
+    fun startRecordingFromBackground(): Boolean {
+        if (!hasPermission || _state.value.isRecording) return false
+        if (!serviceRunning) {
+            val started = runCatching { RecordingService.start(context) }
+            if (started.isFailure) {
+                app.pistio.android.Diag.log("recording", "background_start_refused", mapOf("error" to started.exceptionOrNull()?.javaClass?.simpleName), "warn")
+                return false
+            }
+            serviceRunning = true
+        }
+        app.pistio.android.Diag.log("recording", "auto_start")
+        startRecording()
+        return true
+    }
+
+    /** "Undo" on an automatic start: the recording is dropped, never saved. */
+    fun discardRecording() {
+        app.pistio.android.Diag.log("recording", "discard", mapOf("points" to points.size))
+        barometer(false)
+        autoPause.reset()
+        clock?.cancel()
+        clock = null
+        points.clear()
+        checkpoint.delete()
+        _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null,
+            track = emptyList(), segments = emptyList(), runs = emptyList(), timeline = emptyList(), demo = false, state = null, activity = ActivityKind.STOPPED, pause = null) }
+        updateService()
+    }
+
     fun stopRecording() {
         app.pistio.android.Diag.log("recording", "stop", mapOf("points" to points.size))
         barometer(false)
@@ -479,7 +512,13 @@ class RecordingService : LifecycleService() {
         }
         // Location only: voice requests listen while the app is on screen (no microphone service type).
         val location = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), location)
+        // Started from the background (automatic start) where Android doesn't allow it: stop quietly rather than crash.
+        val fg = runCatching { ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), location) }
+        if (fg.isFailure) {
+            app.pistio.android.Diag.error("recording", "foreground_refused", fg.exceptionOrNull()!!)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         // Paused: network-grade fixes every 30-60 s and only after moving 30 m (GPS mostly off), enough to notice
         // the skier moving off. Same foreground service and permission (no background location).
         val request = if (tracker.lowPower) {

@@ -162,7 +162,9 @@ struct AfterDayFriendsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var answered = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("AfterDayFriendsSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let copy = model.friendNudge.copy(.afterDay)
         VStack(spacing: 16) {

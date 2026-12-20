@@ -111,6 +111,7 @@ fun SplashScreen() {
 /** Sign in with Google, on the website's night sky with its poster headline. */
 @Composable
 fun SignInScreen(vm: AppViewModel) {
+    TrackScreen("sign_in")
     LightStatusIcons()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

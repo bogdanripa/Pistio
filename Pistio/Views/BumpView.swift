@@ -7,7 +7,9 @@ struct BumpView: View {
     @Environment(AppModel.self) private var model
     let bump: BumpToFriend
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("BumpView") }
+
+    @ViewBuilder private var trackedBody: some View {
         ZStack {
             if let card = bump.card {
                 Color.black.opacity(0.45).ignoresSafeArea()

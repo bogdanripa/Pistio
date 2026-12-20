@@ -9,7 +9,9 @@ struct LogbookView: View {
     /// `-openLatestDay YES` (test builds): the newest day opens by itself, for screenshots.
     @State private var debugDay: DaySummary?
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("LogbookView") }
+
+    @ViewBuilder private var trackedBody: some View {
         NavigationStack {
             List {
                 if model.logbook.days.isEmpty {
@@ -145,7 +147,9 @@ struct DayDetailView: View {
     @State private var selected: Int?
     @State private var fullscreen = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("DayDetailView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         List {
             if let day, let ins = insights {
@@ -409,7 +413,9 @@ private struct FullScreenDayView: View {
     @Binding var selected: Int?
     @State private var detent: PresentationDetent = .height(190)
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("FullScreenDayView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         ZStack(alignment: .topLeading) {
             DayMapView(insights: insights, resort: resort, labels: labels, selected: selected).ignoresSafeArea()
@@ -714,7 +720,9 @@ struct ImportView: View {
     @State private var pickFiles = false
     @State private var pickFolder = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("ImportView") }
+
+    @ViewBuilder private var trackedBody: some View {
         @Bindable var settings = model.settings
         let importer = model.importer
         NavigationStack {

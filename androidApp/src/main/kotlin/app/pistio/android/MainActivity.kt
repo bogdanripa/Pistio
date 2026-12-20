@@ -38,7 +38,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        Diag.log("permission", "launch_result", mapOf("fine" to r[Manifest.permission.ACCESS_FINE_LOCATION],
+            "coarse" to r[Manifest.permission.ACCESS_COARSE_LOCATION], "notifications" to r[Manifest.permission.POST_NOTIFICATIONS]))
+        vm.container.presence.refresh("permission")
         startForegroundUpdates()
     }
 
@@ -67,7 +70,7 @@ class MainActivity : ComponentActivity() {
             add(Manifest.permission.ACCESS_COARSE_LOCATION)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if (!vm.tracker.hasPermission) permissions.launch(wanted.toTypedArray())
+        if (!vm.tracker.hasPermission) { Diag.log("permission", "launch_prompt", mapOf("asked" to wanted.size)); permissions.launch(wanted.toTypedArray()) }
         // Signing in (or out) while on screen: the map's GPS follows (signed out there's no map, so no GPS).
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
@@ -95,6 +98,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Diag.log("app", "foreground")
+        Usage.sessionStarted()
         startForegroundUpdates()
         vm.friends.foreground = true
         // Requests put off with "Later" are asked about again each time Pistio comes to the front.
@@ -114,6 +118,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         Diag.log("app", "background")
+        Usage.sessionEnded()
         Diag.flushSoon()
         vm.friends.foreground = false
         vm.container.friendNudge.refresh()
@@ -154,9 +159,10 @@ class MainActivity : ComponentActivity() {
         client.requestLocationUpdates(LocationRequest.Builder(Priority.PRIORITY_PASSIVE, 60_000)
             .setMinUpdateIntervalMillis(30_000).build(), callback, Looper.getMainLooper())
         client.getCurrentLocation(com.google.android.gms.location.CurrentLocationRequest.Builder()
-            .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY).setMaxUpdateAgeMillis(10 * 60_000)
+            .setPriority(app.pistio.android.data.DemoSwitch.coarse()).setMaxUpdateAgeMillis(if (app.pistio.android.data.DemoSwitch.emulatorGps()) 0 else 10 * 60_000)
             .setDurationMillis(30_000).build(), null)
             .addOnSuccessListener { loc -> if (loc != null && locationMode == 1) vm.tracker.ingestCoarse(loc) }
+            .addOnFailureListener { e -> Diag.log("location", "coarse_fix_failed", mapOf("error" to e.javaClass.simpleName), "error") }
     }
 
     /** .gpx / .skiz opened or shared from another app go straight to import. */
@@ -184,6 +190,7 @@ class MainActivity : ComponentActivity() {
         // From the ski-day reminder: "Start" / "Finish".
         if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME, false) == true) {
             intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME)
+            Diag.log("ui", "notification_opened", mapOf("type" to if (intent.hasExtra(app.pistio.android.data.PresenceManager.EXTRA_SHOW_FRIEND)) "friends_here" else "welcome"))
             vm.container.presence.cancelNotification()
             vm.tab.value = Tab.SKI
             // "Bogdan is also skiing here": the map on him once his position is in.
@@ -202,7 +209,15 @@ class MainActivity : ComponentActivity() {
                 intent.getStringExtra(app.pistio.android.data.FreshSnow.EXTRA_AREA))
             return
         }
+        // "Started your ski day at Sinaia" / "Saved your ski day": the Ski tab.
+        if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_AUTO, false) == true) {
+            intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_AUTO)
+            Diag.log("ui", "notification_opened", mapOf("type" to "auto"))
+            vm.tab.value = Tab.SKI
+            return
+        }
         if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_START, false) == true) {
+            Diag.log("ui", "notification_opened", mapOf("type" to "start"))
             intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_START)
             vm.container.presence.cancelNotification()
             vm.tab.value = Tab.SKI
@@ -211,6 +226,7 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_FINISH, false) == true) {
             intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_FINISH)
+            Diag.log("ui", "notification_opened", mapOf("type" to "finish"))
             vm.container.presence.cancelNotification()
             vm.tab.value = Tab.SKI
             if (vm.tracker.state.value.isRecording) vm.tracker.stopRecording()

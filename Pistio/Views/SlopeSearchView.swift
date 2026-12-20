@@ -13,7 +13,9 @@ struct SlopeSearchView: View {
         var id: String { rawValue }
     }
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("SlopeSearchView") }
+
+    @ViewBuilder private var trackedBody: some View {
         NavigationStack {
             List {
                 if let map = model.map {
@@ -83,7 +85,9 @@ struct SlopeDetailView: View {
     var onShow: (MapWay) -> Void
     @State private var naming = false
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("SlopeDetailView") }
+
+    @ViewBuilder private var trackedBody: some View {
         List {
             Section {
                 SlopeRow(way: way)

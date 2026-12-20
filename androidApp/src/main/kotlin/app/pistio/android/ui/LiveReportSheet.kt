@@ -92,6 +92,7 @@ val QueueLevel.color: Color get() = Color(LiveReportStyle.queueColor(this))
  */
 @Composable
 fun LiveReportSheet(vm: AppViewModel, sp: Speech, onDone: () -> Unit) {
+    TrackScreen("live_report")
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val map = vm.map
     val here = rec.lastPoint?.coordinate

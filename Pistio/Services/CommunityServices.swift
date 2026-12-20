@@ -137,7 +137,8 @@ final class AutoResort {
 
     /// Explore's "Open slope map": look around [info] for a while (15 minutes, or until "Back").
     func explore(_ info: ResortInfo) {
-        browseUntil = Date().epoch + 15 * 60
+        // Until "Back": a fix where I really am (the location button) doesn't end it.
+        browseUntil = .infinity
         browsing = true
         welcome = nil
         guard resorts.currentInfo?.id != info.id else { return }

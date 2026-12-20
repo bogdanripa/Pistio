@@ -9,7 +9,9 @@ struct ContributeView: View {
     @State private var correcting: MapWay?
     @State private var thanks = 0
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("ContributeView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         NavigationStack {
             ScrollView {

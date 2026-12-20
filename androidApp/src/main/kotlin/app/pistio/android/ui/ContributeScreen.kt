@@ -67,6 +67,7 @@ import app.pistio.core.map.PisteDifficulty
  */
 @Composable
 fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
+    TrackScreen("contribute")
     onBack?.let { androidx.activity.compose.BackHandler(onBack = it) }
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()

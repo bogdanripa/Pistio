@@ -87,6 +87,7 @@ fun PersonAvatar(name: String, picture: String?, size: Int = 38, ring: Color? = 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
+    TrackScreen("friend_sheet")
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     val liveAll by vm.friends.friends.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
@@ -155,7 +156,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                     }
                 }
             }
-            if (name.isNotEmpty()) QuickMessageBar(name, suggestions, question, sp) { vm.container.messages.send(it, friendId) }
+            if (name.isNotEmpty()) QuickMessageBar(name, suggestions, question, sp) { app.pistio.android.Usage.tap("friend_quick_message"); vm.container.messages.send(it, friendId) }
             if (live != null && canSee) live.heading?.let { FriendHeadingRow(it, live.updatedAt, sp) }
             if (live != null && canSee) {
                 // Facts: equal columns.
@@ -179,6 +180,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                     }
                 }
                 Button(onClick = {
+                    app.pistio.android.Usage.tap("friend_take_me")
                     vm.tab.value = Tab.SKI
                     onDismiss()
                     vm.navigator.navigateTo(live.position, name, overview = true)

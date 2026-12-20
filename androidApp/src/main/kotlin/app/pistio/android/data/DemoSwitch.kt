@@ -15,6 +15,16 @@ object DemoSwitch {
 
     fun midLift(): Boolean = value() == "2"
 
+    /**
+     * Debug builds on the emulator: `adb shell setprop debug.pistio.emugps 1` asks GPS where the app asks for network
+     * fixes (the emulator has no Wi-Fi or cell location; `adb emu geo fix` feeds GPS only). Never in release.
+     */
+    fun emulatorGps(): Boolean = app.pistio.android.BuildConfig.DEBUG && prop("debug.pistio.emugps") == "1"
+
+    /** The priority to use for a "network-grade" fix: balanced, or GPS on the emulator (see [emulatorGps]). */
+    fun coarse(): Int = if (emulatorGps()) com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY
+        else com.google.android.gms.location.Priority.PRIORITY_BALANCED_POWER_ACCURACY
+
     /** `adb shell setprop debug.pistio.quickthread 1` (debug builds): a short message thread with demo Mihai, for screenshots. */
     val fakeQuickThread: Boolean get() = (app.pistio.android.BuildConfig.DEBUG || app.pistio.android.BuildConfig.TEST_HOOKS) && prop("debug.pistio.quickthread") == "1"
 

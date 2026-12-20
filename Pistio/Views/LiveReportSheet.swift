@@ -219,7 +219,9 @@ struct LiveReportSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("LiveReportSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let here = model.recorder.lastPoint?.coordinate
         let pinned = model.map.flatMap { m in here.flatMap { PistioCore.shared.liveReportPin(map: m, at: $0) } }

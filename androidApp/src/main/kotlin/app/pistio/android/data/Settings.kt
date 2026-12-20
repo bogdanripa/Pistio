@@ -32,12 +32,16 @@ data class SettingsState(
     val language: String = "system",
     /** Remind me to start (and finish) recording when I'm at a ski area. Needs "Allow all the time" location. */
     val skiDayReminders: Boolean = true,
+    /** Start the ski day by itself on the first lift (with Undo), pause and stop by itself. Needs "Allow all the time". */
+    val autoStartDay: Boolean = true,
     /** A notification when a friend at the same ski area starts skiing (kept on the server too). */
     val notifyFriendDays: Boolean = true,
     /** "Avoid black slopes", "prefer red over black": per colour, used for every new itinerary. */
     val routePrefs: RoutePreferences = RoutePreferences.INTERMEDIATE,
     /** Onboarding's "How do you ski?" answered (or skipped). */
     val askedLevel: Boolean = false,
+    /** The name friends see was confirmed (onboarding, or once on the first open after build 29). */
+    val nameConfirmed: Boolean = false,
 ) {
     /** The skier routes are planned for: the level's speed, the skier's own colours. */
     val profile: SkierProfile get() = routePrefs.applyTo(ability.profile)
@@ -78,6 +82,7 @@ class Settings(context: Context) {
             voiceGuidance = prefs.getBoolean("voiceGuidance", true),
             language = prefs.getString("language", "system") ?: "system",
             skiDayReminders = prefs.getBoolean("skiDayReminders", true),
+            autoStartDay = prefs.getBoolean("autoStartDay", true),
             notifyFriendDays = prefs.getBoolean("notifyFriendDays", true),
         ).let { st ->
             fun choice(k: String, d: SlopeChoice) = runCatching { SlopeChoice.valueOf(prefs.getString(k, "")!!) }.getOrDefault(d)
@@ -85,6 +90,7 @@ class Settings(context: Context) {
             st.copy(
                 routePrefs = RoutePreferences(choice("prefBlue", base.blue), choice("prefRed", base.red), choice("prefBlack", base.black)),
                 askedLevel = prefs.getBoolean("askedLevel", prefs.contains("ability")),
+                nameConfirmed = prefs.getBoolean("nameConfirmed", false),
             )
         },
     )
@@ -105,11 +111,13 @@ class Settings(context: Context) {
             .putBoolean("voiceGuidance", s.voiceGuidance)
             .putString("language", s.language)
             .putBoolean("skiDayReminders", s.skiDayReminders)
+            .putBoolean("autoStartDay", s.autoStartDay)
             .putBoolean("notifyFriendDays", s.notifyFriendDays)
             .putString("prefBlue", s.routePrefs.blue.name)
             .putString("prefRed", s.routePrefs.red.name)
             .putString("prefBlack", s.routePrefs.black.name)
             .putBoolean("askedLevel", s.askedLevel)
+            .putBoolean("nameConfirmed", s.nameConfirmed)
             .apply()
     }
 }

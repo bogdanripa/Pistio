@@ -22,6 +22,7 @@ import app.pistio.core.map.ToiletLevel
 /** A hut, bar or WC: what it is, whether the toilets need stairs, and a one-tap report to fix that. */
 @Composable
 fun PoiSheet(poi: PointOfInterest, ro: Boolean, onGo: () -> Unit, onReport: (ToiletLevel?) -> Unit, onProblem: () -> Unit = {}) {
+    TrackScreen("poi_sheet")
     fun t(en: String, r: String) = if (ro) r else en
     Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(poi.name ?: poi.displayName.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)

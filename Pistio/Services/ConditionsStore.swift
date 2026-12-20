@@ -74,6 +74,7 @@ final class NotificationSettings {
 
     func set(_ type: NotifyType, _ on: Bool) async {
         let before = prefs
+        Diag.log("ui", "setting", ["name": "notify_" + type.key, "on": on])
         keep(prefs.with(t: type, on: on))
         do { keep(try await server.setNotificationPref(type.key, on)); failed = false }
         catch { keep(before); failed = true }
