@@ -19,7 +19,7 @@ struct ConditionsLine: View {
             HStack(spacing: 6) {
                 Image(systemName: WeatherIcon.name(c?.top?.code.map { Int(truncating: $0) }))
                     .symbolRenderingMode(.multicolor)
-                Text(c.flatMap { ConditionsText.shared.line(c: $0, s: sp) } ?? sp.t(en: "Conditions, forecast and webcams", ro: "Condiții, prognoză și camere"))
+                Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.t(en: "Conditions, forecast and webcams", ro: "Condiții, prognoză și camere"))
                     .lineLimit(1)
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
             }
@@ -36,7 +36,7 @@ struct ConditionsLine: View {
 
 enum WeatherIcon {
     static func name(_ code: Int?) -> String {
-        switch ConditionsText.shared.symbol(code: code.map { KotlinInt(value: Int32($0)) }) {
+        switch ConditionsWords.shared.symbol(code: code.map { KotlinInt(value: Int32($0)) }) {
         case "sun": return "sun.max.fill"
         case "partly": return "cloud.sun.fill"
         case "fog": return "cloud.fog.fill"
@@ -112,12 +112,12 @@ struct ConditionsPlaceholder: View {
 /// TOP · 1,980 m −6° Sunny · wind 25 km/h | BASE · 1,400 m −1° Fog.
 struct WeatherTiles: View {
     @Environment(AppModel.self) private var model
-    let c: Conditions
+    let c: ResortConditions
 
     var body: some View {
         HStack(spacing: 10) {
-            if let t = c.top { tile(ConditionsText.shared.topTitle(w: t, s: model.speech), t, dark: true) }
-            if let b = c.base { tile(ConditionsText.shared.baseTitle(w: b, s: model.speech), b, dark: false) }
+            if let t = c.top { tile(ConditionsWords.shared.topTitle(w: t, s: model.speech), t, dark: true) }
+            if let b = c.base { tile(ConditionsWords.shared.baseTitle(w: b, s: model.speech), b, dark: false) }
         }
     }
 
@@ -125,10 +125,10 @@ struct WeatherTiles: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.body(11, .bold)).tracking(1).foregroundStyle(dark ? Color.brandTeal : Color.brandBlue)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(ConditionsText.shared.temp(c: w.tempC)).font(.display(34))
+                Text(ConditionsWords.shared.temp(c: w.tempC)).font(.display(34))
                 Image(systemName: WeatherIcon.name(w.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).font(.title3)
             }
-            Text(ConditionsText.shared.tileDetail(w: w, s: model.speech)).font(.body(13)).lineLimit(2)
+            Text(ConditionsWords.shared.tileDetail(w: w, s: model.speech)).font(.body(13)).lineLimit(2)
                 .foregroundStyle(dark ? .white.opacity(0.8) : .secondary)
         }
         .foregroundStyle(dark ? .white : Color.brandInk)
@@ -141,7 +141,7 @@ struct WeatherTiles: View {
 /// "Skiers say: sunny, icy." · "3 reports, last 12 min ago" · How is it?
 struct ReportsBlock: View {
     @Environment(AppModel.self) private var model
-    let c: Conditions
+    let c: ResortConditions
     let info: ResortInfo
     @State private var asking = false
 
@@ -149,9 +149,9 @@ struct ReportsBlock: View {
         let sp = model.speech
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(ConditionsText.shared.reportsLine(r: c.reports, s: sp) ?? sp.t(en: "What's it like up there?", ro: "Cum e sus?"))
+                Text(ConditionsWords.shared.reportsLine(r: c.reports, now: Date().epoch, s: sp) ?? sp.t(en: "What's it like up there?", ro: "Cum e sus?"))
                     .font(.body(15, .semibold)).foregroundStyle(Color.brandInk)
-                Text(ConditionsText.shared.reportsDetail(r: c.reports, now: Date().epoch, s: sp)).font(.body(12)).foregroundStyle(.secondary)
+                Text(ConditionsWords.shared.reportsDetail(r: c.reports, now: Date().epoch, s: sp)).font(.body(12)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             Button(sp.t(en: "How is it?", ro: "Cum e?")) { asking = true }
@@ -177,9 +177,9 @@ struct HowIsItSheet: View {
                 Text(sp.t(en: "Tell other skiers what it's like right now.", ro: "Spune-le celorlalți schiori cum e acum."))
                     .font(.body(14)).foregroundStyle(.secondary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
-                    ForEach(ReportKind.entries, id: \.key) { k in
+                    ForEach(ReportKind.entries, id: \.wire) { k in
                         Button { send(k) } label: {
-                            Text(k.label(s: sp)).font(.body(14, .semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                            Text(k.label(lang: sp.lang).capitalized).font(.body(14, .semibold)).frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.bordered).disabled(sending)
                     }
@@ -217,7 +217,7 @@ struct HowIsItSheet: View {
 /// The forecast at the top: a strip of [days] (the panel) …
 struct ForecastStrip: View {
     @Environment(AppModel.self) private var model
-    let c: Conditions
+    let c: ResortConditions
     let days: Int
 
     var body: some View {
@@ -227,11 +227,11 @@ struct ForecastStrip: View {
             HStack(spacing: 6) {
                 ForEach(Array(list.enumerated()), id: \.offset) { i, d in
                     VStack(spacing: 4) {
-                        Text(ConditionsText.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(12, .bold)).foregroundStyle(.secondary)
+                        Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(12, .bold)).foregroundStyle(.secondary)
                         Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor)
-                        Text(ConditionsText.shared.temp(c: d.hiC)).font(.body(14, .bold))
-                        Text(ConditionsText.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary)
-                        Text(ConditionsText.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue)
+                        Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(14, .bold))
+                        Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary)
+                        Text(ConditionsWords.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 8)
                     .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
@@ -244,19 +244,19 @@ struct ForecastStrip: View {
 /// … and a list of 7 (the resort page).
 struct ForecastList: View {
     @Environment(AppModel.self) private var model
-    let c: Conditions
+    let c: ResortConditions
 
     var body: some View {
         let sp = model.speech
         VStack(spacing: 0) {
             ForEach(Array(c.forecast.prefix(7).enumerated()), id: \.offset) { i, d in
                 HStack(spacing: 10) {
-                    Text(ConditionsText.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(14, .bold)).frame(width: 48, alignment: .leading)
+                    Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(14, .bold)).frame(width: 48, alignment: .leading)
                     Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).frame(width: 28)
-                    Text(ConditionsText.shared.weather(code: d.code, s: sp)).font(.body(14)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(ConditionsWords.shared.weather(code: d.code, s: sp)).font(.body(14)).foregroundStyle(.secondary).lineLimit(1)
                     Spacer()
-                    Text(ConditionsText.shared.daySnow(d: d)).font(.body(13, .bold)).foregroundStyle(Color.brandBlue).frame(width: 48, alignment: .trailing)
-                    Text("\(ConditionsText.shared.temp(c: d.hiC)) / \(ConditionsText.shared.temp(c: d.loC))").font(.body(14, .semibold)).frame(width: 80, alignment: .trailing)
+                    Text(ConditionsWords.shared.daySnow(d: d)).font(.body(13, .bold)).foregroundStyle(Color.brandBlue).frame(width: 48, alignment: .trailing)
+                    Text("\(ConditionsWords.shared.temp(c: d.hiC)) / \(ConditionsWords.shared.temp(c: d.loC))").font(.body(14, .semibold)).frame(width: 80, alignment: .trailing)
                 }
                 .padding(.vertical, 9)
                 if i < min(c.forecast.count, 7) - 1 { Divider() }
@@ -269,7 +269,7 @@ struct ForecastList: View {
 /// Webcams near the area: a picture when the feed has one, the page in the in-app browser. Long-press: report it.
 struct WebcamCarousel: View {
     @Environment(AppModel.self) private var model
-    let c: Conditions
+    let c: ResortConditions
     let info: ResortInfo
     @State private var open: IdentifiedURL?
     @State private var reporting: Webcam?
@@ -385,7 +385,7 @@ struct SuggestWebcamSheet: View {
         Task {
             defer { sending = false }
             do {
-                try await model.server.suggestWebcam(name: name.trimmingCharacters(in: .whitespaces), at: q.center, alt: nil, url: l, isImage: isImage)
+                try await model.server.suggestWebcam(name: name.trimmingCharacters(in: .whitespaces), at: q.area.center, alt: nil, url: l, isImage: isImage)
                 await model.weather.load(q, force: true)
                 dismiss()
             } catch {
@@ -428,8 +428,8 @@ struct ResortPageView: View {
                 if let c {
                     section(sp.t(en: "WEATHER NOW", ro: "VREMEA ACUM")) { WeatherTiles(c: c) }
                     ReportsBlock(c: c, info: info)
-                    if !c.forecast.isEmpty { section(ConditionsText.shared.forecastTitle(c: c, days: Int32(min(7, c.forecast.count)), s: sp)) { ForecastList(c: c) } }
-                    section(sp.t(en: "WEBCAMS", ro: "CAMERE WEB") + (c.webcams.isEmpty ? "" : " · " + ConditionsText.shared.camCount(n: Int32(c.webcams.count), s: sp))) {
+                    if !c.forecast.isEmpty { section(ConditionsWords.shared.forecastTitle(c: c, days: Int32(min(7, c.forecast.count)), s: sp)) { ForecastList(c: c) } }
+                    section(sp.t(en: "WEBCAMS", ro: "CAMERE WEB") + (c.webcams.isEmpty ? "" : " · " + ConditionsWords.shared.camCount(n: Int32(c.webcams.count), s: sp))) {
                         WebcamCarousel(c: c, info: info)
                     }
                 } else {
@@ -449,7 +449,7 @@ struct ResortPageView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    @ViewBuilder private func stats(_ c: Conditions?) -> some View {
+    @ViewBuilder private func stats(_ c: ResortConditions?) -> some View {
         let sp = model.speech
         let counts = model.resorts.loadedMap(info.id).map { AreaCounts.companion.of(map: $0) }
         HStack(spacing: 10) {
@@ -509,7 +509,7 @@ struct ExploreView: View {
     }
 
     private func row(_ r: Explore.Row) -> some View {
-        let c = model.weather.cached(ConditionsQuery.companion.of(info: r.area))
+        let c = model.weather.cached(ConditionsAsk.companion.of(info: r.area))
         return HStack(spacing: 12) {
             Text(String(r.area.name.prefix(1)).uppercased()).font(.display(18)).foregroundStyle(.white)
                 .frame(width: 40, height: 40).background(Brand.glow, in: RoundedRectangle(cornerRadius: 10))
@@ -518,7 +518,7 @@ struct ExploreView: View {
                 Text(r.subtitle(s: model.speech)).font(.body(13)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if let t = c?.top?.tempC { Text(ConditionsText.shared.temp(c: t)).font(.body(15, .bold)).foregroundStyle(Color.brandInk) }
+            if let t = c?.top?.tempC { Text(ConditionsWords.shared.temp(c: t)).font(.body(15, .bold)).foregroundStyle(Color.brandInk) }
         }
     }
 }

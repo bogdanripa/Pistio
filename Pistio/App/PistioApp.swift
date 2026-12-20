@@ -11,7 +11,8 @@ final class PushDelegate: NSObject, UIApplicationDelegate {
     /// last seen within radiusKm of the area (the server never knows where we are).
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
         guard (userInfo["kind"] as? String) == "snow" else { return .noData }
-        await FreshSnow.received(userInfo, last: await MainActor.run { AppModel.shared.lastKnownPlace })
+        let (last, lastAt) = await MainActor.run { (AppModel.shared.lastKnownPlace, AppModel.shared.lastKnownPlaceAt) }
+        await FreshSnow.received(userInfo, last: last, lastAt: lastAt)
         return .newData
     }
 

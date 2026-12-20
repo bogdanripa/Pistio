@@ -346,9 +346,9 @@ final class AppModel {
     }
 
     /// Where to ask about [info]: with its map's top and base lift stations when that map is open.
-    func conditionsQuery(_ info: ResortInfo) -> ConditionsQuery {
-        if let m = resorts.current, m.id == info.id { return ConditionsQuery.companion.of(info: info, map: m) }
-        return ConditionsQuery.companion.of(info: info)
+    func conditionsQuery(_ info: ResortInfo) -> ConditionsAsk {
+        if let m = resorts.current, m.id == info.id { return ConditionsAsk.companion.of(info: info, map: m) }
+        return ConditionsAsk.companion.of(info: info)
     }
 
     /// "Open slope map" on a resort page: a read-only visit (no START), the camera on the area.
@@ -362,6 +362,8 @@ final class AppModel {
 
     /// Where I was last seen: the map's GPS, else the presence checks' last fix.
     var lastKnownPlace: Coordinate? { recorder.lastPoint?.coordinate ?? presence.lastKnown }
+    /// When [lastKnownPlace] was taken (epoch s).
+    var lastKnownPlaceAt: Double? { recorder.lastPoint?.time ?? presence.lastFix?.1 }
 
     /// Set to frame an area on the Ski map once (Explore's "Open slope map").
     var frameArea: BoundingBox?

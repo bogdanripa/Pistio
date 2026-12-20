@@ -9,32 +9,34 @@ import Shared
 @MainActor
 @Observable
 final class ConditionsStore {
-    /// Area key (ConditionsQuery.key) → the last answer.
-    private(set) var byKey: [String: Conditions] = [:]
+    /// Area key (ConditionsAsk.key) → the last answer, with when it came.
+    private var cache: [String: CachedConditions] = [:]
+    private(set) var byKey: [String: ResortConditions] = [:]
     private(set) var loading: Set<String> = []
     @ObservationIgnored private let server: PistioServer
-    private static let cacheKey = "conditionsCache"
+    private static let cacheKey = "conditionsCache2"
 
     init(server: PistioServer) {
         self.server = server
         if let saved = UserDefaults.standard.dictionary(forKey: Self.cacheKey) as? [String: String] {
-            byKey = saved.compactMapValues { PistioJson.shared.decodeConditions(s: $0) }
+            cache = saved.compactMapValues { PistioJson.shared.decodeCachedConditions(s: $0) }
+            byKey = cache.mapValues(\.c)
         }
     }
 
-    func cached(_ q: ConditionsQuery) -> Conditions? { byKey[q.key] }
+    func cached(_ q: ConditionsAsk) -> ResortConditions? { byKey[q.key] }
 
     /// Asks the server unless what's on the phone is fresh (or [force]). Offline: the copy on the phone stays.
-    func load(_ q: ConditionsQuery, force: Bool = false) async {
+    func load(_ q: ConditionsAsk, force: Bool = false) async {
         let key = q.key
-        if !force, let c = byKey[key], c.isFresh(now: Date().epoch) { return }
+        if !force, let c = cache[key], c.isFresh(now: Date().epoch) { return }
         guard server.hasSession, !loading.contains(key) else { return }
         loading.insert(key)
         defer { loading.remove(key) }
         do {
             let c = try await server.conditions(q)
-            byKey[key] = c.doCopy(top: c.top, base: c.base, forecast: c.forecast, reports: c.reports, webcams: c.webcams,
-                                  skiersToday: c.skiersToday, fetchedAt: Date().epoch)
+            cache[key] = CachedConditions(c: c, fetchedAt: Date().epoch)
+            byKey[key] = c
             save()
         } catch {
             Diag.log("conditions", "load_failed", ["status": PistioServer.status(of: error)], level: "warn")
@@ -43,8 +45,8 @@ final class ConditionsStore {
 
     private func save() {
         // Only the 12 most recent areas.
-        let keep = byKey.sorted { $0.value.fetchedAt > $1.value.fetchedAt }.prefix(12)
-        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: keep.map { ($0.key, PistioJson.shared.encodeConditions(c: $0.value)) }),
+        let keep = cache.sorted { $0.value.fetchedAt > $1.value.fetchedAt }.prefix(12)
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: keep.map { ($0.key, PistioJson.shared.encodeCachedConditions(c: $0.value)) }),
                                   forKey: Self.cacheKey)
     }
 }
@@ -54,7 +56,7 @@ final class ConditionsStore {
 @MainActor
 @Observable
 final class NotificationSettings {
-    private(set) var prefs: NotificationPrefs
+    private(set) var prefs: NotifyPrefs
     private(set) var failed = false
     @ObservationIgnored private let server: PistioServer
     private static let key = "notificationPrefs"
@@ -62,7 +64,7 @@ final class NotificationSettings {
     init(server: PistioServer) {
         self.server = server
         prefs = UserDefaults.standard.string(forKey: Self.key).flatMap { PistioJson.shared.decodeNotificationPrefs(s: $0) }
-            ?? NotificationPrefs(requests: true, friendDays: true, messages: true, groups: true, arrival: true, season: true, snow: true, updates: true)
+            ?? NotifyPrefs(requests: true, friendDays: true, messages: true, groups: true, arrival: true, season: true, snow: true, updates: true)
     }
 
     func refresh() async {
@@ -70,14 +72,14 @@ final class NotificationSettings {
         keep(p)
     }
 
-    func set(_ key: String, _ on: Bool) async {
+    func set(_ type: NotifyType, _ on: Bool) async {
         let before = prefs
-        keep(prefs.with(key: key, on: on))
-        do { keep(try await server.setNotificationPref(key, on)); failed = false }
+        keep(prefs.with(t: type, on: on))
+        do { keep(try await server.setNotificationPref(type.key, on)); failed = false }
         catch { keep(before); failed = true }
     }
 
-    private func keep(_ p: NotificationPrefs) {
+    private func keep(_ p: NotifyPrefs) {
         prefs = p
         UserDefaults.standard.set(PistioJson.shared.encodeNotificationPrefs(p: p), forKey: Self.key)
     }
@@ -102,11 +104,11 @@ struct FreshSnow: Codable {
     func save() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
 
     /// A silent kind=snow push: shown only when the last place this phone knows is within radiusKm.
-    @MainActor static func received(_ info: [AnyHashable: Any], last: Coordinate?) async {
+    @MainActor static func received(_ info: [AnyHashable: Any], last: Coordinate?, lastAt: Double?) async {
         let data = info.reduce(into: [String: String]()) { d, kv in
             if let k = kv.key as? String { d[k] = kv.value as? String ?? (kv.value as? NSNumber)?.stringValue }
         }
-        guard SnowPush.shared.shouldShow(last: last, data: data),
+        guard SnowNotice.shared.shouldShow(data: data, lastKnown: last, lastKnownAt: lastAt.map { KotlinDouble(value: $0) }, now: Date().epoch, enabled: true),
               let cm = data["cm"].flatMap(Int.init), let lat = data["lat"].flatMap(Double.init), let lon = data["lon"].flatMap(Double.init) else {
             Diag.log("push", "snow_skipped", ["located": last != nil])
             return

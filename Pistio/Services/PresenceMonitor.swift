@@ -261,7 +261,7 @@ final class PresenceMonitor: NSObject {
                 return first
             }
             let skiing = list ?? []
-            guard let n = PresenceKt.friendsSkiingNudge(names: skiing.map(\.firstName), resort: resort, s: sp) else { return }
+            guard let n = PresenceKt.friendsSkiingNudge(names: skiing.map { FriendsSkiing.shared.firstName(name: $0.name) }, resort: resort, s: sp) else { return }
             let content = UNMutableNotificationContent()
             content.title = n.title
             content.body = n.text

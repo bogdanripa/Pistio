@@ -218,15 +218,15 @@ final class PistioServer {
     // MARK: Conditions, webcams, notification settings, arrival (server/conditions.js, reengage.js)
 
     /// GET /api/conditions for one ski area (ConditionsQuery's query string). Asked only when a panel or page opens.
-    func conditions(_ q: ConditionsQuery) async throws -> Conditions {
-        guard let c = PistioJson.shared.decodeConditions(s: try await text("GET", "/api/conditions?\(q.queryString)", nil)) else {
+    func conditions(_ q: ConditionsAsk) async throws -> ResortConditions {
+        guard let c = PistioJson.shared.decodeConditions(s: try await text("GET", q.path, nil)) else {
             throw ServerError(status: 0, code: "bad_reply")
         }
         return c
     }
 
     /// "How is it?": 403 not_on_the_slopes unless I'm recording at a ski area.
-    func reportCondition(_ kind: ReportKind) async throws { _ = try await call("POST", "/api/conditions/reports", ["kind": kind.key]) }
+    func reportCondition(_ kind: ReportKind) async throws { _ = try await call("POST", "/api/conditions/reports", ["kind": kind.wire]) }
 
     func suggestWebcam(name: String, at c: Coordinate, alt: Double?, url: String, isImage: Bool) async throws {
         var body: [String: Any] = ["name": name, "lat": c.latitude, "lon": c.longitude, isImage ? "imageUrl" : "pageUrl": url]
@@ -238,14 +238,14 @@ final class PistioServer {
         _ = try await call("POST", "/api/webcams/\(Self.escape(id))/report", ["reason": problem.key])
     }
 
-    func notificationPrefs() async throws -> NotificationPrefs {
+    func notificationPrefs() async throws -> NotifyPrefs {
         guard let p = PistioJson.shared.decodeNotificationPrefs(s: try await text("GET", "/api/notifications", nil)) else {
             throw ServerError(status: 0, code: "bad_reply")
         }
         return p
     }
 
-    func setNotificationPref(_ key: String, _ on: Bool) async throws -> NotificationPrefs {
+    func setNotificationPref(_ key: String, _ on: Bool) async throws -> NotifyPrefs {
         guard let p = PistioJson.shared.decodeNotificationPrefs(s: try await text("PUT", "/api/notifications", [key: on])) else {
             throw ServerError(status: 0, code: "bad_reply")
         }

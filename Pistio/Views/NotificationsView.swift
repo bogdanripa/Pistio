@@ -21,17 +21,17 @@ struct NotificationsView: View {
                 }
             } header: { Text(sp.t(en: "Ski day", ro: "Ziua de schi")) }
             Section {
-                ForEach(NotificationPrefs.companion.kinds(s: sp), id: \.key) { k in
-                    Toggle(isOn: Binding(get: { store.prefs.get(key: k.key) }, set: { on in
-                        if k.key == "friendDays" {
+                ForEach(NotifyType.entries, id: \.key) { k in
+                    Toggle(isOn: Binding(get: { store.prefs.isOn(t: k) }, set: { on in
+                        if k == .friendDays {
                             model.settings.notifyFriendDays = on
                             UserDefaults.standard.set(true, forKey: "notifyFriendDaysSynced")
                         }
-                        Task { await store.set(k.key, on) }
+                        Task { await store.set(k, on) }
                     })) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(k.title)
-                            Text(k.detail).font(.footnote).foregroundStyle(.secondary)
+                            Text(k.title(lang: sp.lang))
+                            Text(k.detail(lang: sp.lang)).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     .disabled(!model.server.hasSession)
@@ -40,7 +40,7 @@ struct NotificationsView: View {
                 Text(sp.t(en: "Tell me about", ro: "Anunță-mă despre"))
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(sp.t(en: "Need help alerts always come through.", ro: "Alertele „Am nevoie de ajutor” vin mereu."))
+                    Text(NotifyType.companion.needHelpNote(lang: sp.lang))
                     if store.failed { Text(sp.t(en: "Couldn't save that. Try again when you're online.", ro: "Nu s-a putut salva. Încearcă din nou când ai internet.")).foregroundStyle(.red) }
                 }
             }
