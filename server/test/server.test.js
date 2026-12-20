@@ -93,13 +93,15 @@ test('an opened invite makes friends on both sides and shares location', async (
   assert.equal((await call('GET', '/api/social', bogdan)).body.friends.length, 0);
 });
 
-test('group invites put everyone in the group and befriend the whole crew', async () => {
+test('group invites put everyone in the group; only the inviter becomes a friend (members see each other as members)', async () => {
   const a = await signIn('10', 'A'), b = await signIn('11', 'B'), c = await signIn('12', 'C');
   await call('POST', '/api/invites', a, { id: 'g-inv', groupId: 'grp', groupName: 'Poiana', expiresAt: later });
   await call('POST', '/api/invites/g-inv/accept', b);
   const r = await call('POST', '/api/invites/g-inv/accept', c);
   assert.deepEqual(r.body.group.memberIds.sort(), ['google:10', 'google:11', 'google:12']);
-  assert.deepEqual((await call('GET', '/api/social', b)).body.friends.map((f) => f.name).sort(), ['A', 'C']);
+  const bs = (await call('GET', '/api/social', b)).body;
+  assert.deepEqual(bs.friends.map((f) => f.name).sort(), ['A']);
+  assert.deepEqual(bs.groups[0].members.map((m) => m.name).sort(), ['A', 'B', 'C']);
   // Someone else can't hijack the group or the invite id.
   const d = await signIn('13', 'D');
   assert.equal((await call('POST', '/api/invites', d, { id: 'g-inv', expiresAt: later })).status, 409);

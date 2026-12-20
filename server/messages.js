@@ -12,6 +12,7 @@
 // Store-review accounts (review:…) and real people can't be friends, so they never message each other.
 
 import { isSkiing } from './friendrequests.js';
+import { LINKED } from './groups.js';
 import { distanceM } from './shake.js';
 
 export const MESSAGE_SCHEMA = `
@@ -169,8 +170,8 @@ export function messageRoutes(ctx) {
     const r = await q(
       `SELECT m.* FROM quick_messages m
         WHERE (m.to_id = $1 OR m.from_id = $1) AND m.created_at > $2
-          AND EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = $1 AND f.friend_id = CASE WHEN m.to_id = $1 THEN m.from_id ELSE m.to_id END)
-        ORDER BY m.at, m.created_at LIMIT 300`, [me, t - MESSAGE_SYNC_S]);
+          AND ${LINKED('$1::text', 'CASE WHEN m.to_id = $1 THEN m.from_id ELSE m.to_id END', '$3')}
+        ORDER BY m.at, m.created_at LIMIT 300`, [me, t - MESSAGE_SYNC_S, t]);
     return r.rows.map(messageJson);
   }
 
@@ -198,7 +199,8 @@ export function messageRoutes(ctx) {
         if (same.from_id !== me) throw new HttpError(409, 'id_taken');
         return { ok: true, message: messageJson(same) };
       }
-      if (!(await q('SELECT 1 FROM friendships WHERE user_id = $1 AND friend_id = $2', [me, toId])).rowCount) {
+      // Friends, or in a group together (members who aren't friends can still say "Need help" or "Wait for me").
+      if (!(await q(`SELECT ${LINKED('$1::text', '$2::text', '$3')} AS ok`, [me, toId, t])).rows[0].ok) {
         throw new HttpError(403, 'not_friends');
       }
       if (!limit(me)) throw new HttpError(429, 'slow_down');

@@ -20,6 +20,7 @@ import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } 
 import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, cleanHeading, fixTime, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
 import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
 import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
+import { GROUP_SCHEMA, ACTIVE, groupRoutes } from './groups.js';
 import { PUSH_SCHEMA, createPush } from './push.js';
 import { VERSION_SCHEMA, versionRoutes } from './versions.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
@@ -298,10 +299,11 @@ export function createApp({
          FROM friendships f JOIN users u ON u.id = f.friend_id
         WHERE f.user_id = $1 ORDER BY f.since`, [me]);
     const groups = await q(
-      `SELECT g.id, g.name, g.owner_id, g.expires_at, g.created_at,
-              array_agg(m2.user_id ORDER BY m2.user_id) AS member_ids
+      `SELECT g.id, g.name, g.owner_id, g.expires_at, g.created_at, g.link_id IS NOT NULL AS has_link,
+              array_agg(m2.user_id ORDER BY m2.joined_at NULLS FIRST, m2.user_id) AS member_ids,
+              json_agg(json_build_object('id', u.id, 'name', u.name, 'picture', ${PIC('u')}) ORDER BY m2.joined_at NULLS FIRST, m2.user_id) AS members
          FROM group_members m JOIN ski_groups g ON g.id = m.group_id
-         JOIN group_members m2 ON m2.group_id = g.id
+         JOIN group_members m2 ON m2.group_id = g.id JOIN users u ON u.id = m2.user_id
         WHERE m.user_id = $1
         GROUP BY g.id`, [me]);
     return {
@@ -310,7 +312,9 @@ export function createApp({
       })),
       groups: groups.rows.map((g) => ({
         id: g.id, name: g.name, ownerId: g.owner_id, memberIds: g.member_ids,
-        createdAt: g.created_at, expiresAt: g.expires_at ?? undefined,
+        createdAt: g.created_at, expiresAt: g.expires_at ?? undefined, hasLink: g.has_link,
+        // Names for members who aren't my friends (the group view shows everyone).
+        members: g.members.map((m) => ({ id: m.id, name: m.name, picture: m.picture || undefined })),
       })),
     };
   }
@@ -338,8 +342,11 @@ export function createApp({
   const messages = messageRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
   const versions = versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey: env.RELEASE_KEY, ...(versionTiming.quiet ? { quiet: versionTiming.quiet } : {}) });
 
+  const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
+
   const routes = {
     ...requests.routes,
+    ...groups.routes,
     ...messages.routes,
     ...dayStarts.routes,
     ...versions.routes,
@@ -542,34 +549,39 @@ export function createApp({
       return { ok: true };
     },
 
-    /** I opened someone's invite: friends on both sides, and in their group if it had one. */
+    /**
+     * I opened an invite. A person's invite makes us friends (and puts me in their group if it had one); a
+     * group's link only puts me in the group: members see each other without being friends.
+     */
     'POST /api/invites/:id/accept': async (_req, me, params) => {
       const r = await q(
-        `SELECT i.id, i.from_id, i.group_id, i.expires_at, u.name, ${PIC('u')} AS picture
+        `SELECT i.id, i.from_id, i.group_id, i.group_link, i.expires_at, u.name, ${PIC('u')} AS picture
            FROM invites i JOIN users u ON u.id = i.from_id WHERE i.id = $1`, [params.id]);
       const inv = r.rows[0];
       if (!inv) throw new HttpError(404, 'unknown_invite');
-      if (inv.from_id === me) throw new HttpError(409, 'own_invite');
-      if (now() > inv.expires_at) throw new HttpError(410, 'expired');
       const t = now();
-      const made = await q(
+      if (t > inv.expires_at) throw new HttpError(410, 'expired');
+      let group = null;
+      if (inv.group_id) {
+        group = (await q(`SELECT id FROM ski_groups g WHERE id = $1 AND ${ACTIVE('g', '$2')}`, [inv.group_id, t])).rows[0];
+        if (!group && inv.group_link) throw new HttpError(410, 'expired');
+      }
+      if (inv.from_id === me && !(inv.group_link && group)) throw new HttpError(409, 'own_invite');
+      const made = inv.group_link ? { rowCount: 0 } : await q(
         `INSERT INTO friendships (user_id, friend_id, since, via_invite)
          VALUES ($1, $2, $3, $4), ($2, $1, $3, $4) ON CONFLICT DO NOTHING`, [me, inv.from_id, t, inv.id]);
-      if (inv.group_id) {
-        await q('INSERT INTO group_members (group_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [inv.group_id, me]);
-        // Everyone in a trip group should see each other: befriend the other members too.
-        await q(
-          `INSERT INTO friendships (user_id, friend_id, since, via_invite)
-           SELECT $1::text, m.user_id, $3::float8, $4::text FROM group_members m WHERE m.group_id = $2 AND m.user_id <> $1
-           UNION ALL
-           SELECT m.user_id, $1::text, $3::float8, $4::text FROM group_members m WHERE m.group_id = $2 AND m.user_id <> $1
-           ON CONFLICT DO NOTHING`, [me, inv.group_id, t, inv.id]);
+      let joined = false;
+      if (group) {
+        joined = (await q('INSERT INTO group_members (group_id, user_id, joined_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+          [group.id, me, t])).rowCount > 0;
+        if (joined) await groups.joined(group.id, me, inv.group_link, inv.from_id);
       }
       const state = await social(me);
       return {
-        joined: made.rowCount > 0,
-        friend: { id: inv.from_id, name: inv.name, picture: inv.picture || undefined },
-        group: inv.group_id ? state.groups.find((g) => g.id === inv.group_id) : undefined,
+        joined: made.rowCount > 0 || joined,
+        groupLink: inv.group_link || undefined,
+        friend: inv.group_link ? undefined : { id: inv.from_id, name: inv.name, picture: inv.picture || undefined },
+        group: group ? state.groups.find((g) => g.id === group.id) : undefined,
         ...state,
       };
     },
@@ -647,13 +659,6 @@ export function createApp({
     'DELETE /api/friends/:id': async (_req, me, params) => {
       await q('DELETE FROM friendships WHERE (user_id = $1 AND friend_id = $2) OR (user_id = $2 AND friend_id = $1)',
         [me, params.id]);
-      return { ok: true };
-    },
-
-    'POST /api/groups/:id/leave': async (_req, me, params) => {
-      await q('DELETE FROM group_members WHERE group_id = $1 AND user_id = $2', [params.id, me]);
-      await q('DELETE FROM ski_groups g WHERE g.id = $1 AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id)',
-        [params.id]);
       return { ok: true };
     },
 
@@ -765,7 +770,7 @@ export function createApp({
     },
 
     /**
-     * Where my friends are: only friends, only recent, and only those at the same ski area as me
+     * Where my friends (and people in a group with me) are: only them, only recent, and only those at the same ski area as me
      * right now (same area id when both apps send one, otherwise within 25 km). Someone at home
      * never sees friends on the slopes, and the other way round. "Location paused" follows the
      * same rule, by the last place they shared. `skiing: true` marks friends recording a day now.
@@ -782,14 +787,20 @@ export function createApp({
         : here ?? (stored && stored.updated_at >= t - LOCATION_MAX_AGE_S ? stored : null);
       if (!mine || (mine.lat === 0 && mine.lon === 0)) return { friends: [] };
       const r = await q(
-        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading, l.charging, l.still_since
-           FROM friendships f JOIN locations l ON l.user_id = f.friend_id JOIN users u ON u.id = f.friend_id
-          WHERE f.user_id = $1 AND l.updated_at > $2`, [me, t - LOCATION_MAX_AGE_S]);
+        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading, l.charging, l.still_since,
+                EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = $1 AND f.friend_id = p.id) AS friend
+           FROM (SELECT friend_id AS id FROM friendships WHERE user_id = $1
+                 UNION
+                 SELECT m2.user_id FROM group_members m JOIN group_members m2 ON m2.group_id = m.group_id
+                   JOIN ski_groups g ON g.id = m.group_id
+                  WHERE m.user_id = $1 AND m2.user_id <> $1 AND ${ACTIVE('g', '$3')}) p
+           JOIN locations l ON l.user_id = p.id JOIN users u ON u.id = p.id
+          WHERE l.updated_at > $2`, [me, t - LOCATION_MAX_AGE_S, t]);
       return {
         friends: r.rows.filter((l) => sameArea(mine, l, SAME_AREA_M)).map((l) => (l.paused
-          ? { id: l.id, name: l.name, paused: true, skiing: false, updatedAt: l.updated_at }
+          ? { id: l.id, name: l.name, paused: true, skiing: false, updatedAt: l.updated_at, friend: l.friend }
           : {
-            id: l.id, name: l.name, lat: l.lat, lon: l.lon, alt: l.alt ?? undefined, activity: l.activity || undefined,
+            id: l.id, name: l.name, friend: l.friend, lat: l.lat, lon: l.lon, alt: l.alt ?? undefined, activity: l.activity || undefined,
             way: l.way || undefined, battery: l.battery ?? undefined, paused: false,
             skiing: l.updated_at >= t - SKIING_WINDOW_S, updatedAt: l.updated_at,
             heading: l.heading || undefined, charging: l.charging ?? undefined, stillSince: l.still_since ?? undefined,
@@ -926,6 +937,10 @@ export function createApp({
   if (dayStartTiming.sweepMs !== 0) {
     setInterval(() => dayStarts.flush().catch((e) => console.error('day start sweep:', e.message)), dayStartTiming.sweepMs || 60000).unref();
   }
+  // Group notices: batched, held while on a run; same cadence as day starts.
+  if (dayStartTiming.sweepMs !== 0) {
+    setInterval(() => groups.flush().catch((e) => console.error('group sweep:', e.message)), dayStartTiming.sweepMs || 60000).unref();
+  }
   // Update pushes: a sweep every 10 minutes (phones never poll; they ask once when opened).
   if (versionTiming.sweepMs !== 0) {
     setInterval(() => versions.flush().catch((e) => console.error('update sweep:', e.message)), versionTiming.sweepMs || 600000).unref();
@@ -955,6 +970,7 @@ export function createApp({
   };
   handle.dayStarts = dayStarts;
   handle.versions = versions;
+  handle.groups = groups;
   return handle;
 }
 
@@ -964,7 +980,7 @@ export async function migrate(pool) {
   await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
-  await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA);
+  await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
