@@ -24,6 +24,8 @@ import { GROUP_SCHEMA, ACTIVE, groupRoutes } from './groups.js';
 import { PUSH_SCHEMA, createPush } from './push.js';
 import { VERSION_SCHEMA, versionRoutes } from './versions.js';
 import { REENGAGE_SCHEMA, reengageRoutes } from './reengage.js';
+import { CONDITIONS_SCHEMA, conditionsRoutes } from './conditions.js';
+import { WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
 import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
@@ -282,6 +284,7 @@ export function createApp({
   dayStartTiming = {},
   versionTiming = {},
   reengageTiming = {},
+  conditionsOptions = {},
   env = process.env,
 }) {
   const q = (text, params) => pool.query(text, params);
@@ -347,6 +350,15 @@ export function createApp({
 
   const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
   const reengage = reengageRoutes({ q, HttpError, readJson, str, now, push, ...reengageTiming });
+  // Webcam moderation: a note on Telegram (shared bot on the Pi) when someone suggests or reports one.
+  const notifyAdmin = async (text) => {
+    if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text }), signal: AbortSignal.timeout(10000),
+    });
+  };
+  const conditions = conditionsRoutes({ q, HttpError, readJson, str, now, notifyAdmin, adminKey: env.RELEASE_KEY, ...conditionsOptions });
 
   const routes = {
     ...requests.routes,
@@ -355,6 +367,7 @@ export function createApp({
     ...dayStarts.routes,
     ...versions.routes,
     ...reengage.routes,
+    ...conditions.routes,
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
@@ -955,7 +968,7 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds'].includes(key) };
+    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id'].includes(key) };
   });
 
   // Starts waiting for their batch go out once due: a cheap server-side sweep (phones don't poll).
@@ -1008,6 +1021,7 @@ export function createApp({
   handle.versions = versions;
   handle.groups = groups;
   handle.reengage = reengage;
+  handle.conditions = conditions;
   return handle;
 }
 
@@ -1018,7 +1032,7 @@ export async function migrate(pool) {
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
-  await pool.query(REENGAGE_SCHEMA);
+  await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -1052,6 +1066,10 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const purgeMessages = () => pool.query('DELETE FROM quick_messages WHERE created_at < $1',
       [Date.now() / 1000 - MESSAGE_RETENTION_S]).catch(() => {});
     purgeMessages(); setInterval(purgeMessages, 24 * 3600 * 1000).unref();
+    // Skier weather reports 7 days; the seeded webcams once (never over a moderator's choice).
+    handle.conditions.seed(WEBCAM_SEEDS).catch((e) => console.error('webcam seed:', e.message));
+    const purgeReports = () => handle.conditions.purge().catch(() => {});
+    purgeReports(); setInterval(purgeReports, 24 * 3600 * 1000).unref();
   } else {
     // No database attached yet (the platform attaches it after the first deploy): stay up and say so.
     console.error('DATABASE_URL is not set: answering 503 until a database is attached');
