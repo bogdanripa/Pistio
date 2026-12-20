@@ -29,6 +29,7 @@ struct ConditionsLine: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(sp.t(en: "Opens the conditions", ro: "Deschide condițiile"))
+        .accessibilityIdentifier("conditionsLine")
         // Once per area opened (cached 20 minutes); never polled.
         .task(id: info.id) { await model.weather.load(q) }
     }
@@ -429,6 +430,7 @@ struct ResortPageView: View {
                                 .background(Color.brandTeal, in: Capsule()).foregroundStyle(Color.brandNavy)
                         }
                         .padding(.top, 12)
+                        .accessibilityIdentifier("openSlopeMap")
                     }
                 }
                 .padding(.horizontal, -16)
@@ -505,8 +507,13 @@ struct ExploreView: View {
                 ForEach(sections, id: \.title) { s in
                     Section(s.title) {
                         ForEach(s.rows, id: \.area.id) { r in
-                            NavigationLink { ResortPageView(info: r.area) } label: { row(r) }
-                                .simultaneousGesture(TapGesture().onEnded { Analytics.tap("explore_pick", ["area": r.area.id, "searching": !query.isEmpty]) })
+                            // A plain tap opens it (a gesture added here for logging stole the tap in a List): the
+                            // pick is logged when the page appears.
+                            NavigationLink {
+                                ResortPageView(info: r.area)
+                                    .onAppear { Analytics.tap("explore_pick", ["area": r.area.id, "searching": !query.isEmpty]) }
+                            } label: { row(r) }
+                                .accessibilityIdentifier("exploreRow_\(r.area.id)")
                         }
                     }
                 }

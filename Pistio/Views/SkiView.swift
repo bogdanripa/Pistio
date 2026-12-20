@@ -62,9 +62,12 @@ struct SkiView: View {
                 // "Back to where I am"). START needs me in the area.
                 if model.recorder.isRecording { RecordingPanel(stop: $drawer) }
                 else if here { StartPanel(skiing: skiing, onSkiingTap: showSkiing) }
-                else if model.map != nil, model.autoResort.browsing || model.autoResort.away || model.hasFreshFix, !awayPrompt { ExploringBar() }
+                else if model.map != nil, model.autoResort.browsing || model.autoResort.away || model.hasFreshFix, !awayPrompt {
+                    ExploringBar { awayDismissed = false; model.locateMe() }
+                }
             }
         }
+        .overlay(alignment: .topTrailing) { if !drawerFull { locationButton } }
         .safeAreaInset(edge: .top) { if !drawerFull { topBar.transition(.move(edge: .top).combined(with: .opacity)) } }
         .sheet(isPresented: $showSearch) {
             SlopeSearchView { way in
@@ -213,6 +216,8 @@ struct SkiView: View {
         }
         #endif
         .onChange(of: model.autoResort.away) { _, away in if away, !model.autoResort.browsing { awayDismissed = false } }
+        // Back from exploring: the away card may show again (it was dismissed to go exploring).
+        .onChange(of: model.autoResort.browsing) { _, b in if !b { awayDismissed = false } }
         .modifier(ExploreHooks(camera: $camera, here: here))
         // No area open yet: once, the map shows where I am (from whatever fix the app has, GPS or not).
         .onChange(of: model.recorder.lastPoint?.time, initial: true) { _, _ in
@@ -307,6 +312,23 @@ struct SkiView: View {
         .padding(.horizontal)
     }
 
+    /// "Where am I?", always on the map while the app is open (GPS on screen is fine). At my ski area or during
+    /// a day: follow me. Away or exploring: one fix, then me (and the area I'm looking at) in view.
+    private var locationButton: some View {
+        Button {
+            let live = model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away && !model.autoResort.browsing)
+            Diag.log("ui", "tap", ["control": "map_locate", "mode": live ? "follow" : (model.autoResort.browsing ? "explore" : "away")])
+            if live { withAnimation { camera = .userLocation(followsHeading: false, fallback: camera) } }
+            else { model.locateMe() }
+        } label: {
+            Image(systemName: "location.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.brandBlue)
+                .frame(width: 44, height: 44).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        }
+        .accessibilityLabel(model.speech.t(en: "My location", ro: "Locația mea"))
+        .accessibilityIdentifier("mapLocate")
+        .padding(.trailing, 10).padding(.top, 6)
+    }
+
     private var map: some View {
         GeometryReader { geo in
           MapReader { proxy in
@@ -375,7 +397,6 @@ struct SkiView: View {
             // centre) below them instead of under the clock.
             .safeAreaPadding(.top, 170)
             .mapControls {
-                if model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away && !model.autoResort.browsing) { MapUserLocationButton() }
                 MapCompass()
                 MapPitchToggle()
                 MapScaleView()
@@ -561,6 +582,7 @@ struct StartPanel: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(sp.t(en: "Start recording", ro: "Pornește înregistrarea"))
+            .accessibilityIdentifier("startButton")
         }
         .nightPanel()
         // Seen: logged once per change in how many (no names).
@@ -857,6 +879,7 @@ struct ResortPickerPrompt: View {
                     .background(Brand.glow, in: RoundedRectangle(cornerRadius: 16))
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("exploreResorts")
                 if let snow = FreshSnow.latest { FreshSnowRow(snow: snow) }
                 if model.recorder.lastPoint == nil {
                     Text(model.speech.t(en: "Waiting for your location…", ro: "Se așteaptă locația…"))
@@ -876,14 +899,18 @@ struct ResortPickerPrompt: View {
                 }
                 .padding(10)
                 .accessibilityLabel(model.speech.t(en: "Close", ro: "Închide"))
+                .accessibilityIdentifier("awayClose")
             }
         }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("awayCard")
     }
 }
 
 /// Exploring another ski area (a read-only visit): its name and the way back. No START.
 struct ExploringBar: View {
     @Environment(AppModel.self) private var model
+    /// SkiView's part of "Back": the away card may show again, the camera comes back to me.
+    var onBack: () -> Void = {}
 
     var body: some View {
         let sp = model.speech
@@ -902,20 +929,24 @@ struct ExploringBar: View {
                 model.locateMe()
             } label: { Image(systemName: "location.fill").font(.title2) }
                 .foregroundStyle(.white).accessibilityLabel(sp.t(en: "My location", ro: "Locația mea"))
+                .accessibilityIdentifier("exploreLocate")
             Button {
                 Diag.log("ui", "tap", ["control": "explore_info", "area": model.resorts.currentInfo?.id ?? ""])
                 if let info = model.resorts.currentInfo { model.resortPage = info }
             } label: { Image(systemName: "info.circle").font(.title2) }
                 .foregroundStyle(.white).accessibilityLabel(sp.t(en: "Conditions", ro: "Condiții"))
             Button(sp.t(en: "Back", ro: "Înapoi")) {
-                Diag.log("ui", "tap", ["control": "explore_back"])
+                Diag.log("ui", "tap", ["control": "explore_back", "browsing": model.autoResort.browsing])
                 model.autoResort.endExplore()
+                onBack()
             }
+                .accessibilityIdentifier("exploreBack")
                 .font(.body(15, .bold)).buttonStyle(.borderedProminent).tint(Color.brandTeal).foregroundStyle(Color.brandNavy)
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
         .background(Brand.hero, in: RoundedRectangle(cornerRadius: 24))
         .padding(.horizontal).padding(.bottom, 8)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("exploringBar")
     }
 }
 
@@ -979,17 +1010,30 @@ private struct ExploreHooks: ViewModifier {
             Diag.log("ui", b ? "explore_enter" : "explore_exit", ["area": model.resorts.currentInfo?.id ?? ""])
         }
             .onChange(of: here) { _, h in Diag.log("ui", h ? "start_shown" : "start_hidden", ["area": model.resorts.currentInfo?.id ?? "", "reason": h ? "in_area" : (model.autoResort.browsing ? "exploring" : "not_in_area")]) }
-        // Explore's location button: once my fix is in, show me and the area together.
+        // The location buttons and Back: once my fix is in, show me (and, exploring, the area) in view. A recent fix
+        // frames right away; a fresh one frames again when it comes.
             .onChange(of: model.recorder.lastPoint?.time) { _, _ in
-            guard let asked = model.fitMeAndArea, Date().timeIntervalSince(asked) < 60, let me = model.recorder.lastPoint?.coordinate,
-                  let box = model.resorts.currentInfo?.box else { return }
-            model.fitMeAndArea = nil
+                guard let asked = model.fitMeAndArea, Date().timeIntervalSince(asked) < 60 else { return }
+                model.fitMeAndArea = nil
+                fit()
+            }
+            .onChange(of: model.fitMeAndArea) { _, asked in
+                guard asked != nil, let p = model.recorder.lastPoint, Date().epoch - p.time < 10 * 60 else { return }
+                fit()
+            }
+    }
+
+    private func fit() {
+        guard let me = model.recorder.lastPoint?.coordinate else { return }
+        if model.autoResort.browsing, let box = model.resorts.currentInfo?.box {
             let pts = [me, Coordinate(latitude: box.minLatitude, longitude: box.minLongitude), Coordinate(latitude: box.maxLatitude, longitude: box.maxLongitude)]
             if let all = BoundingBox.companion.enclosing(coords: pts) {
                 var r = all.region
                 r.span.latitudeDelta *= 1.4; r.span.longitudeDelta *= 1.4
                 withAnimation { camera = .region(r) }
             }
+        } else {
+            withAnimation { camera = .region(BoundingBox.companion.around(c: me, metres: 2_500).region) }
         }
     }
 }
