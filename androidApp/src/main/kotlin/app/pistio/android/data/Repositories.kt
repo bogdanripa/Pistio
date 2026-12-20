@@ -461,6 +461,8 @@ data class Friend(
     val heading: app.pistio.core.social.HeadingTo? = null,
     /** Standing on the same spot since (epoch s, the server's `stillSince`), null while moving. */
     val stillSince: Double? = null,
+    /** A friend, or someone only in a group with me (shown in group mode only). */
+    val isFriend: Boolean = true,
 ) {
     fun isStale(now: Double = Time.now()) = now - updatedAt > 180
     fun participant() = app.pistio.core.routing.Participant(id, name, position, ability.profile, updatedAt)

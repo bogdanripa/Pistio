@@ -118,12 +118,12 @@ class Screenshots {
         val social = app.container.social
         listOf("demo-0" to "Ana", "demo-1" to "Mihai", "demo-2" to "Ioana", "f-3" to "Radu", "f-4" to "Elena", "f-5" to "Vlad",
             "f-6" to "Sorin", "f-7" to "Maria").forEach { (id, name) -> social.addFriendForDemo(id, name) }
-        social.startTrip("Campiglio crew", vm.userId, listOf("demo-0", "demo-1", "demo-2"))
+        social.createGroup("Campiglio crew", listOf("demo-0", "demo-1", "demo-2"), vm.userId, "Me", activate = true)
         app.container.autoResort.dismissWelcome()
         // George (well, Ana) skis up after a long while apart.
         app.container.nearby.check(Coordinate(46.2295, 10.8262),
             listOf(Sighting("demo-0", "Ana", Coordinate(46.2302, 10.8270), Time.now(), "Spinale gondola")),
-            true, app.container.speech())
+            true, true, app.container.speech())
         shot("02b-friend-nearby", 3000)
         app.container.nearby.dismiss()
 

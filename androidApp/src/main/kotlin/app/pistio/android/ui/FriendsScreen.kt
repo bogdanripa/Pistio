@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -83,10 +84,23 @@ fun FriendsScreen(vm: AppViewModel) {
     var pickWay by remember { mutableStateOf(false) }
     var meetUp by remember { mutableStateOf(false) }
     var friendSheet by remember { mutableStateOf<String?>(null) }
+    var openGroup by remember { mutableStateOf<String?>(null) }
+    val mode by vm.social.mode.collectAsStateWithLifecycle()
     friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
     if (meetUp) { MeetUpScreen(vm, onBack = { meetUp = false }); return }
+    // Screenshots, debug builds only: `adb shell setprop debug.pistio.demogroup 1`.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (app.pistio.android.BuildConfig.DEBUG && runCatching {
+                Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+                    .invoke(null, "debug.pistio.demogroup") as String == "1"
+            }.getOrDefault(false)) {
+            // Again after the launch sync (which replaces groups with the server's).
+            repeat(3) { vm.social.debugGroup(vm.userId, vm.settings.current.displayName); openGroup = "demo-group"; kotlinx.coroutines.delay(3000) }
+        }
+    }
+    openGroup?.let { id -> GroupScreen(vm, id, onBack = { openGroup = null }); return }
 
-    val crew = Crew.of(graph, now)
+    val crew = Crew.of(graph, mode, now)
     val nudgeState by vm.container.friendNudge.state.collectAsStateWithLifecycle()
     val recState by vm.tracker.state.collectAsStateWithLifecycle()
     val emptyState = vm.container.friendNudge.shows(app.pistio.core.social.FriendNudgePlace.FRIENDS, nudgeState, graph.friends.size, recState.isRecording)
@@ -95,7 +109,7 @@ fun FriendsScreen(vm: AppViewModel) {
     val map = mapState?.first
     // Friends at this ski area right now who aren't in the crew yet: "Ana and George are at Campiglio too".
     val here = live.filter { f -> !f.sharingPaused && !f.isStale(now) && map?.boundingBox?.contains(f.position) == true }.map { it.id }
-    val suggestion = map?.let { Crew.suggestion(graph, here, it.name, now, sp) }
+    val suggestion = map?.let { Crew.suggestion(graph, mode, here, it.name, now, sp) }
 
     val refreshScope = androidx.compose.runtime.rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
@@ -112,7 +126,7 @@ fun FriendsScreen(vm: AppViewModel) {
             Spacer(Modifier.heightIn(min = 14.dp))
             if (crew != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    crewIds.mapNotNull { id -> graph.friends.firstOrNull { it.id == id } }.take(6).forEach { f ->
+                    crewIds.mapNotNull { id -> vm.social.person(id) }.take(6).forEach { f ->
                         val l = live.firstOrNull { it.id == f.id }
                         val on = l != null && !l.sharingPaused && !l.isStale(now)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -129,8 +143,8 @@ fun FriendsScreen(vm: AppViewModel) {
                     }
                 }
                 Spacer(Modifier.heightIn(min = 12.dp))
-                Text(sp.t("The map, regroup and \"nearby\" alerts follow your crew, not all ${graph.friends.size} friends.",
-                    "Harta, regruparea și alertele „prin apropiere” urmăresc gașca, nu toți cei ${graph.friends.size} prieteni."),
+                Text(sp.t("The map, regroup and \"nearby\" alerts follow this group, not all your friends. Switch on the Ski screen.",
+                    "Harta, regruparea și alertele „prin apropiere” urmăresc grupul, nu toți prietenii. Schimbi din ecranul Schi."),
                     color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall)
             } else {
                 Text(sp.t("Send a link on WhatsApp, Messenger or SMS. You're friends the moment they open it: no requests to accept.",
@@ -138,7 +152,7 @@ fun FriendsScreen(vm: AppViewModel) {
                     color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.heightIn(min = 12.dp))
-            InviteButton(vm, sp, crew, Modifier, primary = true)
+            InviteButton(vm, sp, null, Modifier, primary = true)
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(Modifier.heightIn(min = 6.dp))
@@ -150,7 +164,10 @@ fun FriendsScreen(vm: AppViewModel) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(s.title, style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
                         Text(s.text, style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { vm.social.startTrip(s.groupName, vm.userId, s.friendIds) }) {
+                        Button(onClick = {
+                            if (crew != null) vm.social.addMembers(crew, s.friendIds, sp.lang)
+                            else vm.social.createGroup(s.groupName, s.friendIds, vm.userId, vm.settings.current.displayName, activate = true)
+                        }) {
                             Text(if (crew == null) sp.t("Start a crew", "Faceți gașcă") else sp.t("Add to the crew", "Adaugă în gașcă"))
                         }
                     }
@@ -169,11 +186,11 @@ fun FriendsScreen(vm: AppViewModel) {
                 }
             }
 
-            SectionTitle(sp.t("Trip groups", "Grupuri de tură"))
-            if (groups.isEmpty()) Text(sp.t("A group for today's crew: invite everyone at once, share your names for lifts, regroup together.",
-                "Un grup pentru gașca de azi: îi inviți pe toți odată, aveți aceleași nume pentru instalații și vă regrupați ușor."),
+            SectionTitle(sp.t("Groups", "Grupuri"))
+            if (groups.isEmpty()) Text(sp.t("Your crew for the trip, or every year: pick friends, share the group's link, and on the slopes see only them.",
+                "Gașca de tură sau de fiecare an: alegi prieteni, trimiți linkul grupului și pe pârtie îi vezi doar pe ei."),
                 style = MaterialTheme.typography.bodySmall)
-            groups.forEach { g -> GroupRow(vm, sp, g) }
+            groups.sortedBy { it.name }.forEach { g -> GroupRow(vm, sp, g, crew?.id == g.id) { openGroup = g.id } }
             OutlinedButton(onClick = { newGroup = true }) { Text(sp.t("New group", "Grup nou")) }
 
             val folded = crew != null && !showAll
@@ -237,9 +254,7 @@ fun FriendsScreen(vm: AppViewModel) {
     }
     }
 
-    if (newGroup) NewGroupDialog(sp, onDismiss = { newGroup = false }) { name, today ->
-        vm.social.newGroup(name, vm.userId, today); newGroup = false
-    }
+    if (newGroup) NewGroupDialog(vm, sp, onDismiss = { newGroup = false }) { id -> newGroup = false; openGroup = id }
     if (pickWay) mapState?.first?.let { map ->
         WayPickerDialog(sp, map.catalog, onDismiss = { pickWay = false }) { pickWay = false; nickname = it }
     }
@@ -284,34 +299,20 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
 }
 
 @Composable
-private fun GroupRow(vm: AppViewModel, sp: Speech, g: SkiGroup) {
-    val graph by vm.social.graph.collectAsStateWithLifecycle()
-    val names = g.memberIds.mapNotNull { id -> if (id == vm.userId) sp.t("you", "tu") else graph.friends.firstOrNull { it.id == id }?.name }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun GroupRow(vm: AppViewModel, sp: Speech, g: SkiGroup, onMap: Boolean, onOpen: () -> Unit) {
+    val names = g.memberIds.mapNotNull { id -> if (id == vm.userId) sp.t("you", "tu") else vm.social.person(id)?.name }
+    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(g.name, fontWeight = FontWeight.Medium)
-            Text(listOfNotNull(sp.names(names), g.expiresAt?.let { val w = if (it - Time.now() > 20 * 3600) Format.day(it) else Format.time(it); sp.t("until $w", "până la $w") }).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        InviteButton(vm, sp, g)
-        IconButton(onClick = { vm.social.leaveGroup(g.id) }) { Icon(Icons.Filled.Close, sp.t("Leave", "Ieși")) }
-    }
-}
-
-@Composable
-private fun NewGroupDialog(sp: Speech, onDismiss: () -> Unit, onCreate: (String, Boolean) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var today by remember { mutableStateOf(true) }
-    AlertDialog(onDismissRequest = onDismiss,
-        title = { Text(sp.t("New group", "Grup nou")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(sp.t("Name, e.g. Poiana Saturday", "Nume, de ex. Poiana sâmbătă")) })
-                ToggleRow(sp.t("Just for today (ends at midnight)", "Doar azi (se termină la miezul nopții)"), today) { today = it }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(g.name, fontWeight = FontWeight.Medium)
+                if (onMap) Text("  " + sp.t("On the map", "Pe hartă"), style = MaterialTheme.typography.labelSmall, color = Brand.Blue, fontWeight = FontWeight.Bold)
             }
-        },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onCreate(name.trim(), today) }) { Text(sp.t("Create", "Creează")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(sp.t("Cancel", "Anulează")) } })
+            Text(listOfNotNull(sp.names(names.take(6)) + if (names.size > 6) " +${names.size - 6}" else "",
+                g.expiresAt?.let { val w = if (it - Time.now() > 20 * 3600) Format.day(it) else Format.time(it); sp.t("until $w", "până la $w") }).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -371,12 +372,13 @@ fun InviteWelcomeDialog(vm: AppViewModel) {
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     val joined = welcome.connected && (welcome.result.outcome == AcceptOutcome.JOINED || welcome.result.outcome == AcceptOutcome.ALREADY_FRIENDS)
     AlertDialog(onDismissRequest = { vm.social.welcome.value = null },
-        title = { Text(if (joined) sp.t("You're skiing with ${welcome.invite.fromName}", "Schiezi cu ${welcome.invite.fromName}") else sp.t("Invite", "Invitație")) },
+        title = { Text(if (joined) (if (welcome.invite.link) welcome.invite.groupName.orEmpty() else sp.t("You're skiing with ${welcome.invite.fromName}", "Schiezi cu ${welcome.invite.fromName}")) else sp.t("Invite", "Invitație")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(welcome.text)
-                if (joined && !settings.shareLiveLocation) Text(sp.t("Share your location so ${welcome.invite.fromName} can find you on the mountain?",
-                    "Îți partajezi locația ca ${welcome.invite.fromName} să te găsească pe munte?"))
+                val who = if (welcome.invite.link) sp.t("the group", "grupul") else welcome.invite.fromName
+                if (joined && !settings.shareLiveLocation) Text(sp.t("Share your location so $who can find you on the mountain?",
+                    "Îți partajezi locația ca $who să te găsească pe munte?"))
             }
         },
         confirmButton = {

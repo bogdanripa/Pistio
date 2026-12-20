@@ -329,7 +329,7 @@ final class BumpToFriend: NSObject {
                 do {
                     try await model.server.register(Invite(id: id, fromId: model.userId, fromName: model.settings.displayName,
                                                            groupId: nil, groupName: nil, groupExpiresAt: nil, resortId: nil,
-                                                           createdAt: t, expiresAt: Bump.shared.inviteExpiry(now: t)))
+                                                           createdAt: t, expiresAt: Bump.shared.inviteExpiry(now: t), link: false))
                     invite = id
                 } catch {
                     setPhase(.failed)

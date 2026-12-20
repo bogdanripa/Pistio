@@ -1,7 +1,5 @@
 package app.pistio.android.data
 
-import app.pistio.core.social.startTrip
-
 import app.pistio.core.PistioCore
 import app.pistio.core.PistioJson
 import app.pistio.core.Time
@@ -14,6 +12,9 @@ import app.pistio.core.social.Invite
 import app.pistio.core.social.InviteResult
 import app.pistio.core.social.Invites
 import app.pistio.core.social.SkiGroup
+import app.pistio.core.social.GroupMember
+import app.pistio.core.social.SkiMode
+import app.pistio.core.social.SkiModeState
 import app.pistio.core.social.SocialGraph
 import app.pistio.core.social.FriendRequest
 import app.pistio.core.social.FriendRequestPrompt
@@ -187,6 +188,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
             if (meName != null) server.setName(meName)
             val now = Time.now()
             for (i in _graph.value.sentInvites.filter { it.expiresAt > now }) runCatching { server.registerInvite(i) }
+            for (g in _graph.value.groups.filter { it.pending }) pushGroup(g.id)
             val (st, reqs, raw) = server.socialAndRequests()
             withContext(Dispatchers.Main) {
                 val known = _graph.value.friends.map { it.id }.toSet()
@@ -209,20 +211,119 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     /** Friends and groups straight from a server reply (e.g. after shaking phones together). */
     fun apply(st: PistioServer.SocialState) = save(_graph.value.withServer(st.friends, st.groups))
 
-    fun newGroup(name: String, meId: String, endOfToday: Boolean) {
-        val now = Time.now()
-        val until = if (endOfToday) java.time.LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond().toDouble() else null
-        save(_graph.value.newGroup(name, meId, now, until))
+    // Groups
+
+    private val modeFile = File(dir, "skimode.txt")
+    private val _mode = MutableStateFlow(readMode())
+    /** Friends mode or one group (see SkiMode), kept on this phone across days. */
+    val mode: StateFlow<SkiModeState> = _mode.asStateFlow()
+    /** What a group action last said ("Couldn't reach Pistio…"). */
+    val groupNote = MutableStateFlow<String?>(null)
+
+    private fun readMode(): SkiModeState = runCatching {
+        val (id, at) = modeFile.readText().split('\n')
+        SkiModeState(id.ifBlank { null }, at.toDouble())
+    }.getOrDefault(SkiModeState())
+
+    private fun saveMode(m: SkiModeState) {
+        _mode.value = m
+        runCatching { modeFile.writeText("${m.groupId.orEmpty()}\n${m.lastActiveAt}") }
     }
+
+    /** The group I'm skiing with (group mode), or null for friends mode. */
+    fun skiGroup(): SkiGroup? = SkiMode.group(_graph.value, _mode.value, Time.now())
+
+    /** "Friends nearby" (null) or a group. */
+    fun choose(groupId: String?) {
+        app.pistio.android.Diag.log("friends", "mode", mapOf("group" to (groupId != null)))
+        saveMode(SkiMode.choose(groupId, Time.now()))
+    }
+
+    /** Recording: group mode stays on (three days without skiing turn it off). */
+    fun skied() {
+        val now = Time.now()
+        val current = SkiMode.current(_graph.value, _mode.value, now)
+        if (current.groupId != null && now - current.lastActiveAt <= 600) return
+        if (current != _mode.value || current.groupId != null) saveMode(SkiMode.skied(current, now))
+    }
+
+    /** Everyone I can message: friends, and people in a group with me. */
+    fun linkedIds(): Set<String> =
+        _graph.value.friends.map { it.id }.toSet() + _graph.value.activeGroups(Time.now()).flatMap { it.memberIds }
+
+    /** A friend or someone in one of my groups, with their name and photo. */
+    fun person(id: String): GroupMember? {
+        _graph.value.friends.firstOrNull { it.id == id }?.let { return GroupMember(it.id, it.name, it.picture) }
+        return _graph.value.groups.firstNotNullOfOrNull { g -> g.members.firstOrNull { it.id == id } }
+    }
+
+    /** A lasting group with some of my friends. Made on the phone first, so it works offline. */
+    fun createGroup(name: String, friendIds: List<String>, meId: String, meName: String, activate: Boolean = false): String {
+        val id = java.util.UUID.randomUUID().toString()
+        save(_graph.value.createGroup(id, name, meId, meName, friendIds, Time.now()))
+        if (activate) choose(id)
+        app.pistio.android.Diag.log("friends", "group_created", mapOf("members" to friendIds.size))
+        scope.launch { pushGroup(id) }
+        return id
+    }
+
+    private suspend fun pushGroup(id: String) {
+        val g = _graph.value.groups.firstOrNull { it.id == id }?.takeIf { it.pending } ?: return
+        if (!server.hasSession) return
+        runCatching { server.createGroup(g.id, g.name, g.memberIds) }.onSuccess { st ->
+            withContext(Dispatchers.Main) { save(_graph.value.withServer(st.friends, st.groups)) }
+        }
+    }
+
+    private fun groupCall(lang: Lang, block: suspend () -> PistioServer.SocialState) {
+        scope.launch {
+            runCatching { block() }.onSuccess { st -> withContext(Dispatchers.Main) { save(_graph.value.withServer(st.friends, st.groups)) } }
+                .onFailure { groupNote.value = offline(lang) }
+        }
+    }
+
+    fun addMembers(group: SkiGroup, friendIds: List<String>, lang: Lang) {
+        if (friendIds.isNotEmpty()) groupCall(lang) { server.addGroupMembers(group.id, friendIds) }
+    }
+
+    fun removeMember(group: SkiGroup, userId: String, lang: Lang) = groupCall(lang) { server.removeGroupMember(group.id, userId) }
+
+    fun rename(group: SkiGroup, name: String, lang: Lang) = groupCall(lang) { server.renameGroup(group.id, name) }
+
+    /** The text to share (a WhatsApp group, say): the group's link with a line about it. Null offline. */
+    suspend fun groupLinkMessage(group: SkiGroup, reset: Boolean = false, lang: Lang): String? {
+        if (group.pending) pushGroup(group.id)
+        return runCatching { server.groupLink(group.id, reset) }.map { inv ->
+            app.pistio.android.Diag.log("friends", if (reset) "group_link_reset" else "group_link_shared")
+            Invites.message(inv, Invites.link(inv), lang)
+        }.getOrElse { groupNote.value = offline(lang); null }
+    }
+
+    fun turnOffLink(group: SkiGroup, lang: Lang) {
+        scope.launch {
+            groupNote.value = runCatching { server.turnOffGroupLink(group.id) }
+                .fold({ if (lang == Lang.RO) "Linkul grupului e oprit." else "The group link is off." }, { offline(lang) })
+        }
+    }
+
+    /** Screenshots, debug builds only (`setprop debug.pistio.demogroup 1`): a group with a member who isn't a friend. Never sent. */
+    fun debugGroup(meId: String, meName: String) {
+        if (!app.pistio.android.BuildConfig.DEBUG) return
+        val t = Time.now()
+        val members = listOf(GroupMember(meId, meName), GroupMember("demo-ana", "Ana"), GroupMember("demo-mihai", "Mihai"), GroupMember("demo-george", "George"))
+        _graph.value = SocialGraph(
+            friends = listOf(app.pistio.core.social.Friend("demo-ana", "Ana", t - 40 * 86400), app.pistio.core.social.Friend("demo-mihai", "Mihai", t - 300 * 86400)),
+            groups = listOf(SkiGroup("demo-group", "Madonna crew", meId, members.map { it.id }, t - 3 * 86400, null, members, hasLink = true)))
+        _mode.value = SkiModeState("demo-group", t)
+    }
+
+    private fun offline(lang: Lang) =
+        if (lang == Lang.RO) "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal." else "Couldn't reach Pistio. Try again when you have signal."
 
     fun removeFriend(id: String) {
         save(_graph.value.removeFriend(id))
         scope.launch { runCatching { server.removeFriend(id) } }
     }
-
-    /** A trip crew with these friends (from "Ana and George are here too"). */
-    fun startTrip(name: String, meId: String, friendIds: List<String>) =
-        save(_graph.value.startTrip(name, meId, friendIds, Time.now()))
 
     /** Testing and demos only: make someone a friend directly. */
     fun addFriendForDemo(id: String, name: String) {
@@ -230,6 +331,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     }
 
     fun leaveGroup(id: String) {
+        if (_mode.value.groupId == id) choose(null)
         save(_graph.value.leaveGroup(id))
         scope.launch { runCatching { server.leaveGroup(id) } }
     }

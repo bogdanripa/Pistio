@@ -239,6 +239,7 @@ struct SkiView: View {
             if model.map != nil {
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
+                    SkiModeChip()
                     // Waze-style live report: warm and loud against the cold map, easy to hit with gloves on.
                     Button { reporting = true } label: {
                         Label(model.speech.t(en: "Report", ro: "Raportează"), systemImage: "megaphone.fill").fontWeight(.heavy)
@@ -360,7 +361,7 @@ struct SkiView: View {
         if list.count == 1, let f = list.first, model.friends.friends.contains(where: { $0.id == f.id }) { friendSheet = FriendID(id: f.id) }
     }
 
-    private func picture(_ id: String) -> String? { model.social.graph.friends.first { $0.id == id }?.picture }
+    private func picture(_ id: String) -> String? { model.social.person(id)?.picture }
 
     @MapContentBuilder private var mapExtras: some MapContent {
             // Zoomed out: the ski areas around, by name. Tap one to fly there; its slopes load as you arrive.
@@ -390,8 +391,8 @@ struct SkiView: View {
                     }
                 }
             } else {
-                // On a trip, the map shows the crew, not all 100 Pistio friends.
-                ForEach(model.friends.friends.filter { model.crewIds.isEmpty || model.crewIds.contains($0.id) }) { f in
+                // Group mode or friends nearby: the service already shows only who the mode says.
+                ForEach(model.friends.friends) { f in
                     Annotation("", coordinate: f.position.cl, anchor: .bottom) {
                         FriendBubble(name: f.name, picture: picture(f.id), status: f.activity.color, statusSymbol: f.activity.symbol,
                                      liftKind: LiveStatus.shared.friendLiftKind(activity: f.activity, map: model.map, at: f.position),

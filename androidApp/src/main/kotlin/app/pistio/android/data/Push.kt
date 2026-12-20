@@ -156,12 +156,41 @@ class PushRegistrar(
                 .build())
     }
 
+    /** "George joined the Madonna group using the group link": the server's words, quiet while skiing. */
+    private fun group(data: Map<String, String>) {
+        val sp = speech()
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel(GROUP_CHANNEL, sp.t("Groups", "Grupuri"), NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        val open = PendingIntent.getActivity(context, 33,
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_FRIENDS, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val body = data["body"].orEmpty()
+        nm.notify(("group-" + data["groupId"].orEmpty()).hashCode(),
+            NotificationCompat.Builder(context, GROUP_CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_ski)
+                .setContentTitle(data["title"].orEmpty()).setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setContentIntent(open).setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+                .setSilent(recording() || data["quiet"] == "1")
+                .build())
+    }
+
     fun received(data: Map<String, String>) {
         val kind = data["kind"] ?: return
         if (kind == "update") {
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return
             update(data); return
+        }
+        if (kind == "group") {
+            Diag.log("push", "received", mapOf("kind" to kind))
+            onFriendPush()
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+            group(data); return
         }
         if (!kind.startsWith("friend_")) return
         Diag.log("push", "received", mapOf("kind" to kind))
@@ -200,6 +229,7 @@ class PushRegistrar(
         const val CHANNEL = "friend-requests"
         const val DAY_CHANNEL = "friend-days"
         const val UPDATE_CHANNEL = "app-updates"
+        const val GROUP_CHANNEL = "friend-groups"
         const val EXTRA_FRIENDS = "app.pistio.FRIENDS"
         const val MESSAGE_CHANNEL = "friend-messages"
         const val HELP_CHANNEL = "friend-help"
