@@ -122,6 +122,30 @@ class PistioServer(context: Context) {
 
     suspend fun leaveGroup(id: String) { call("POST", "/api/groups/${enc(id)}/leave") }
 
+    // Groups (server/groups.js)
+
+    /** A lasting group with some of my friends (the id is made on the phone, so a retry is harmless). */
+    suspend fun createGroup(id: String, name: String, memberIds: List<String>): SocialState =
+        state(call("POST", "/api/groups", JSONObject().put("id", id).put("name", name).put("memberIds", JSONArray(memberIds))))
+
+    suspend fun addGroupMembers(groupId: String, memberIds: List<String>): SocialState =
+        state(call("POST", "/api/groups/${enc(groupId)}/members", JSONObject().put("memberIds", JSONArray(memberIds))))
+
+    suspend fun removeGroupMember(groupId: String, userId: String): SocialState =
+        state(call("DELETE", "/api/groups/${enc(groupId)}/members/${enc(userId)}"))
+
+    suspend fun renameGroup(groupId: String, name: String): SocialState =
+        state(call("PUT", "/api/groups/${enc(groupId)}", JSONObject().put("name", name)))
+
+    /** The group's link, made once and kept for the group's life; [reset] (creator only) replaces it. */
+    suspend fun groupLink(groupId: String, reset: Boolean = false): Invite {
+        val o = call("POST", "/api/groups/${enc(groupId)}/link", JSONObject().apply { if (reset) put("reset", true) }).getJSONObject("invite")
+        return Invite(o.getString("id"), o.getString("fromId"), o.optString("fromName"), groupId, o.optString("groupName").takeIf { it.isNotEmpty() },
+            null, null, o.optDouble("createdAt", app.pistio.core.Time.now()), o.getDouble("expiresAt"), link = true)
+    }
+
+    suspend fun turnOffGroupLink(groupId: String) { call("DELETE", "/api/groups/${enc(groupId)}/link") }
+
     suspend fun putLocation(c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = null,
                             dayStart: Double? = null, areaName: String? = null) {
         call("PUT", "/api/location", JSONObject().put("lat", c.latitude).put("lon", c.longitude).put("activity", activity.name).apply {
@@ -150,6 +174,8 @@ class PistioServer(context: Context) {
         val heading: app.pistio.core.social.HeadingTo? = null,
         /** Standing on the same spot since (epoch s), null while moving (servers from before this field send none). */
         val stillSince: Double? = null,
+        /** A friend, or only in a group with me (shown in group mode only). Older servers: friends only. */
+        val isFriend: Boolean = true,
     )
 
     /**
@@ -175,6 +201,7 @@ class PistioServer(context: Context) {
                 skiing = if (o.has("skiing")) o.getBoolean("skiing") else null,
                 heading = app.pistio.core.social.HeadingTo.decode(o.optJSONObject("heading")?.toString()),
                 stillSince = if (o.has("stillSince")) o.getDouble("stillSince") else null,
+                isFriend = o.optBoolean("friend", true),
             )
         }
     }
@@ -239,9 +266,12 @@ class PistioServer(context: Context) {
         }
         val groups = o.getJSONArray("groups").objects().map {
             val members = it.getJSONArray("memberIds")
+            val people = it.optJSONArray("members")?.objects().orEmpty().map { m ->
+                app.pistio.core.social.GroupMember(m.getString("id"), m.optString("name"), m.optString("picture").takeIf { s -> s.isNotEmpty() })
+            }
             SkiGroup(it.getString("id"), it.getString("name"), it.getString("ownerId"),
                 (0 until members.length()).map { i -> members.getString(i) }, it.getDouble("createdAt"),
-                if (it.has("expiresAt")) it.getDouble("expiresAt") else null)
+                if (it.has("expiresAt")) it.getDouble("expiresAt") else null, people, it.optBoolean("hasLink"))
         }
         return SocialState(friends, groups)
     }

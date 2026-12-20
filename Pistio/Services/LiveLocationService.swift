@@ -25,6 +25,8 @@ struct Friend: Identifiable, Hashable {
     var heading: HeadingTo? = nil
     /// Standing on the same spot since (the server's `stillSince`), nil while moving.
     var stillSince: Date? = nil
+    /// A friend, or someone only in a group with me (shown in group mode only).
+    var isFriend = true
 
     func isStale(now: Date = Date()) -> Bool { now.timeIntervalSince(updatedAt) > 180 }
 
@@ -135,7 +137,14 @@ final class ServerFriendsService: LiveLocationService {
     private(set) var loadedAt: Date?
 
     private var serverFriends: [Friend] = []
-    var friends: [Friend] { isGuest() ? demo.friends : serverFriends }
+    /// Friends mode or group mode (see SkiMode): who to show of what the server sent.
+    @ObservationIgnored var shows: (Friend) -> Bool = { $0.isFriend }
+    /// Bumped when the mode changes, so views re-read `friends`.
+    var modeTick = 0
+    var friends: [Friend] {
+        _ = modeTick
+        return isGuest() ? demo.friends : serverFriends.filter(shows)
+    }
     var isDemo: Bool { isGuest() }
     /// When friends' positions last came from the server (nil: not yet this launch).
     private(set) var fetchedAt: Date?
@@ -256,7 +265,7 @@ final class ServerFriendsService: LiveLocationService {
                    activity: l.activity ?? .stopped, currentWay: l.way, battery: l.battery, charging: l.charging,
                    sharingPaused: l.paused || l.position == nil, skiing: l.skiing,
                    heading: FriendLive.shared.headingCurrent(h: l.heading, fixAt: l.updatedAt.epoch, now: now) ? l.heading : nil,
-                   stillSince: l.stillSince)
+                   stillSince: l.stillSince, isFriend: l.isFriend)
         }
         loadedAt = Date()
         return true

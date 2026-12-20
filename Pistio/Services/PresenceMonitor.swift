@@ -183,6 +183,12 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
         await MainActor.run {
             // A friend request (or its answer) pushed by the server: open Friends, where the prompt is.
             if kind.hasPrefix("friend_") { self.model.openedFriendNotification(kind: kind, userInfo: info); return }
+            // "George joined the Madonna group…": Friends, with the groups fresh.
+            if kind == "group" {
+                self.model.selectedTab = .friends
+                Task { await self.model.refreshFriends() }
+                return
+            }
             // "New Pistio version": straight to where it's installed from (the App Store for App Store installs).
             if kind == "update" {
                 let link = AppUpdate.channel == "appstore" ? "https://apps.apple.com/app/pistio/id6848737771" : (info["url"] as? String ?? "")
@@ -207,6 +213,10 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
                 if urgent { return [.banner, .list, .sound] }
                 return self.model.recorder.isRecording ? [.list] : [.banner, .list]
             }
+        }
+        if kind == "group" {
+            await MainActor.run { Task { await self.model.refreshFriends() } }
+            return [.banner, .list]
         }
         if kind.hasPrefix("friend_") {
             await MainActor.run { Task { await self.model.connectServer() } }

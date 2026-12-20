@@ -15,13 +15,14 @@ struct FriendsView: View {
     @State private var meetUp = false
     @State private var showAll = false
 
-    private var crew: SkiGroup? { Crew.shared.of(graph: model.social.graph, now: Date().epoch) }
+    private var crew: SkiGroup? { model.social.skiGroup }
+    @State private var openGroup: GroupRef?
 
     /// Friends at this ski area right now who aren't in the crew yet: "Ana and George are at Campiglio too".
     private var suggestion: TripSuggestion? {
         guard let map = model.map else { return nil }
         let here = model.friends.friends.filter { !$0.sharingPaused && !$0.isStale() && (map.boundingBox?.contains(c: $0.position) ?? false) }.map(\.id)
-        return Crew.shared.suggestion(graph: model.social.graph, hereIds: here, resortName: map.name, now: Date().epoch, speech: sp)
+        return Crew.shared.suggestion(graph: model.social.graph, mode: model.social.mode, hereIds: here, resortName: map.name, now: Date().epoch, speech: sp)
     }
 
     var body: some View {
@@ -43,7 +44,9 @@ struct FriendsView: View {
                             Text(s.title).font(.body(17, .bold)).foregroundStyle(Color.brandInk)
                             Text(s.text).font(.body(13)).foregroundStyle(.secondary)
                             Button(crew == nil ? sp.t(en: "Start a crew", ro: "Faceți gașcă") : sp.t(en: "Add to the crew", ro: "Adaugă în gașcă")) {
-                                model.social.startTrip(name: s.groupName, meId: model.userId, friendIds: s.friendIds)
+                                if let crew { model.social.addMembers(crew, friendIds: s.friendIds, lang: sp.lang) }
+                                else { model.social.createGroup(name: s.groupName, friendIds: s.friendIds, meId: model.userId,
+                                                                meName: model.settings.displayName, activate: true) }
                             }
                             .buttonStyle(.borderedProminent)
                         }
@@ -67,13 +70,15 @@ struct FriendsView: View {
                 }
 
                 Section {
-                    ForEach(model.social.activeGroups, id: \.id) { g in GroupRow(group: g) }
+                    ForEach(model.social.activeGroups.sorted { $0.name < $1.name }, id: \.id) { g in
+                        Button { openGroup = GroupRef(id: g.id) } label: { GroupRow(group: g) }.buttonStyle(.plain)
+                    }
                     Button(sp.t(en: "New group", ro: "Grup nou")) { newGroup = true }
                 } header: {
-                    Text(sp.t(en: "Trip groups", ro: "Grupuri de tură"))
+                    Text(sp.t(en: "Groups", ro: "Grupuri"))
                 } footer: {
-                    Text(sp.t(en: "A group for today's crew: invite everyone at once, share your names for lifts, regroup together.",
-                              ro: "Un grup pentru gașca de azi: îi inviți pe toți odată, aveți aceleași nume pentru instalații și vă regrupați ușor."))
+                    Text(sp.t(en: "Your crew for the trip, or every year: pick friends, share the group's link, and on the slopes see only them.",
+                              ro: "Gașca de tură sau de fiecare an: alegi prieteni, trimiți linkul grupului și pe pârtie îi vezi doar pe ei."))
                 }
 
                 Section {
@@ -145,7 +150,11 @@ struct FriendsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
             .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id).presentationDetents([.medium, .large]) }
-            .sheet(isPresented: $newGroup) { NewGroupSheet() }
+            .sheet(isPresented: $newGroup) { NewGroupSheet { id in openGroup = GroupRef(id: id) } }
+            .navigationDestination(item: $openGroup) { GroupDetailView(groupId: $0.id) }
+            #if DEBUG || PISTIO_REPLAY
+            .task { if UserDefaults.standard.bool(forKey: "demoGroup"), UserDefaults.standard.bool(forKey: "openGroup") { openGroup = GroupRef(id: "demo-group") } }
+            #endif
             .sheet(isPresented: $picking) { GroupWayPicker { picking = false; naming = $0 } }
             .sheet(item: Binding(get: { naming.map(IdentifiedWay.init) }, set: { naming = $0?.way })) { NicknameSheet(way: $0.way) }
         }
@@ -179,7 +188,7 @@ struct CrewHero: View {
     var body: some View {
         let sp = model.speech
         let now = Date()
-        let members = (crew?.memberIds ?? []).compactMap { id in model.social.graph.friends.first { $0.id == id } }
+        let members = (crew?.memberIds ?? []).filter { $0 != model.userId }.compactMap { id in model.social.person(id) }
         HeroHeader(eyebrow: crew?.name ?? sp.t(en: "Friends", ro: "Prieteni"),
                    title: crew != nil ? sp.t(en: "Your crew", ro: "Gașca ta") : sp.t(en: "Ski together", ro: "Schiați împreună")) {
             VStack(alignment: .leading, spacing: 12) {
@@ -196,15 +205,15 @@ struct CrewHero: View {
                             }
                         }
                     }
-                    Text(sp.t(en: "The map, regroup and “nearby” alerts follow your crew, not all \(model.social.graph.friends.count) friends.",
-                              ro: "Harta, regruparea și alertele „prin apropiere” urmăresc gașca, nu toți cei \(model.social.graph.friends.count) prieteni."))
+                    Text(sp.t(en: "The map, regroup and “nearby” alerts follow this group, not all your friends. Switch on the Ski screen.",
+                              ro: "Harta, regruparea și alertele „prin apropiere” urmăresc grupul, nu toți prietenii. Schimbi din ecranul Schi."))
                         .font(.body(13)).foregroundStyle(.white.opacity(0.75))
                 } else {
                     Text(sp.t(en: "Send a link on WhatsApp, Messenger or SMS. You're friends the moment they open it: no requests to accept.",
                               ro: "Trimite un link pe WhatsApp, Messenger sau SMS. Sunteți prieteni din clipa în care îl deschid, fără cereri de acceptat."))
                         .font(.body(15)).foregroundStyle(.white.opacity(0.85))
                 }
-                InviteButton(group: crew, prominent: true)
+                InviteButton(group: nil, prominent: true)
             }
             .padding(.top, 14)
         }
@@ -274,30 +283,33 @@ private struct GroupRow: View {
     var body: some View {
         let sp = model.speech
         let names = group.memberIds.compactMap { id in
-            id == model.userId ? sp.t(en: "you", ro: "tu") : model.social.graph.friends.first { $0.id == id }?.name
+            id == model.userId ? sp.t(en: "you", ro: "tu") : model.social.person(id)?.name
         }
+        let skiing = model.social.skiGroup?.id == group.id
         HStack {
-            VStack(alignment: .leading) {
-                Text(group.name).fontWeight(.medium)
-                Text([sp.names(list: names),
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(group.name).fontWeight(.medium).foregroundStyle(Color.brandInk)
+                    if skiing {
+                        Text(sp.t(en: "On the map", ro: "Pe hartă")).font(.caption2.weight(.bold))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.brandTeal.opacity(0.25), in: Capsule()).foregroundStyle(Color.brandNavy)
+                    }
+                }
+                Text([sp.names(list: Array(names.prefix(6))) + (names.count > 6 ? " +\(names.count - 6)" : ""),
                       group.expiresAt.map { sp.t(en: "until ", ro: "până la ") + Format.time(Date(timeIntervalSince1970: $0.doubleValue)) }]
                     .compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
-            InviteButton(group: group)
-            // Visible, not only a swipe: nobody finds swipe actions.
-            Menu {
-                Button(sp.t(en: "Leave \(group.name)", ro: "Ieși din \(group.name)"), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                    model.social.leaveGroup(group.id)
-                }
-            } label: {
-                Image(systemName: "ellipsis.circle").font(.title3).foregroundStyle(.secondary).padding(.leading, 4)
-            }
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
+        .contentShape(Rectangle())
         .swipeActions { Button(sp.t(en: "Leave", ro: "Ieși"), role: .destructive) { model.social.leaveGroup(group.id) } }
     }
 }
+
+struct GroupRef: Identifiable, Hashable { let id: String }
 
 private struct FriendRow: View {
     @Environment(AppModel.self) private var model
@@ -330,35 +342,6 @@ private struct FriendRow: View {
         if l.isStale(now: now) { return sp.t(en: "Last seen \(ago) ago", ro: "Ultima dată acum \(ago)") }
         return [l.currentWay, sp.t(en: "updated \(ago) ago", ro: "actualizat acum \(ago)")]
             .compactMap { $0 }.joined(separator: " · ")
-    }
-}
-
-private struct NewGroupSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var today = true
-
-    var body: some View {
-        let sp = model.speech
-        NavigationStack {
-            Form {
-                TextField(sp.t(en: "Name, e.g. Poiana Saturday", ro: "Nume, de ex. Poiana sâmbătă"), text: $name)
-                Toggle(sp.t(en: "Just for today (ends at midnight)", ro: "Doar azi (se termină la miezul nopții)"), isOn: $today)
-            }
-            .navigationTitle(sp.t(en: "New group", ro: "Grup nou"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(sp.t(en: "Cancel", ro: "Anulează")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(sp.t(en: "Create", ro: "Creează")) {
-                        model.social.newGroup(name: name.trimmingCharacters(in: .whitespaces), meId: model.userId, endOfToday: today)
-                        dismiss()
-                    }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-        }
-        .presentationDetents([.medium])
     }
 }
 
@@ -438,7 +421,7 @@ struct InviteWelcomeModifier: ViewModifier {
         let sp = model.speech
         let w = model.social.welcome
         let ask = (w?.joined ?? false) && !model.settings.shareLiveLocation
-        content.alert(w.map { $0.joined ? sp.t(en: "You're skiing with \($0.invite.fromName)", ro: "Schiezi cu \($0.invite.fromName)")
+        content.alert(w.map { $0.joined ? ($0.invite.link ? ($0.invite.groupName ?? "") : sp.t(en: "You're skiing with \($0.invite.fromName)", ro: "Schiezi cu \($0.invite.fromName)"))
                                         : sp.t(en: "Invite", ro: "Invitație") } ?? "",
                       isPresented: Binding(get: { model.social.welcome != nil }, set: { if !$0 { model.social.welcome = nil } })) {
             if ask {
@@ -449,8 +432,9 @@ struct InviteWelcomeModifier: ViewModifier {
             }
         } message: {
             if let w {
-                Text(w.text + (ask ? "\n\n" + sp.t(en: "Share your location so \(w.invite.fromName) can find you on the mountain?",
-                                                   ro: "Îți partajezi locația ca \(w.invite.fromName) să te găsească pe munte?") : ""))
+                let who = w.invite.link ? sp.t(en: "the group", ro: "grupul") : w.invite.fromName
+                Text(w.text + (ask ? "\n\n" + sp.t(en: "Share your location so \(who) can find you on the mountain?",
+                                                   ro: "Îți partajezi locația ca \(who) să te găsească pe munte?") : ""))
             }
         }
     }

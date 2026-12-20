@@ -83,20 +83,20 @@ class NearbyFriends(private val config: Config = Config()) {
 }
 
 /**
- * The few people I'm actually skiing with, out of everyone I'm friends with: the most recent active
- * trip group. With no trip, the crew is empty and the apps show all friends.
+ * The few people I'm actually skiing with, out of everyone I'm friends with: the group I picked on the
+ * Ski screen (see [SkiMode]). Without one, the crew is empty and the apps show all friends.
  */
 object Crew {
-    fun of(graph: SocialGraph, now: Double): SkiGroup? = graph.activeGroups(now).maxByOrNull { it.createdAt }
+    fun of(graph: SocialGraph, mode: SkiModeState, now: Double): SkiGroup? = SkiMode.group(graph, mode, now)
 
-    fun memberIds(graph: SocialGraph, now: Double): Set<String> = of(graph, now)?.memberIds?.toSet().orEmpty()
+    fun memberIds(graph: SocialGraph, mode: SkiModeState, now: Double): Set<String> = of(graph, mode, now)?.memberIds?.toSet().orEmpty()
 
     /**
      * Friends at the same ski area as me who aren't in a trip with me yet: "Ana and George are at
      * Campiglio too. Ski together?" Null when there is nobody to suggest or a trip already covers them.
      */
-    fun suggestion(graph: SocialGraph, hereIds: List<String>, resortName: String, now: Double, speech: Speech): TripSuggestion? {
-        val inTrip = memberIds(graph, now)
+    fun suggestion(graph: SocialGraph, mode: SkiModeState, hereIds: List<String>, resortName: String, now: Double, speech: Speech): TripSuggestion? {
+        val inTrip = memberIds(graph, mode, now)
         val names = graph.friends.associate { it.id to it.name }
         val candidates = hereIds.filter { it in names && it !in inTrip }.distinct()
         if (candidates.isEmpty()) return null
@@ -117,10 +117,3 @@ object Crew {
 }
 
 data class TripSuggestion(val friendIds: List<String>, val title: String, val text: String, val groupName: String)
-
-/** A new trip group with these friends, ending after [days] days. */
-fun SocialGraph.startTrip(name: String, meId: String, friendIds: List<String>, now: Double, days: Int = 7): SocialGraph {
-    val g = newGroup(name, meId, now, now + days * 24 * 3600.0)
-    val created = g.groups.last()
-    return g.copy(groups = g.groups.dropLast(1) + created.copy(memberIds = (created.memberIds + friendIds).distinct()))
-}

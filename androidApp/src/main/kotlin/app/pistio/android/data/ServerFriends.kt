@@ -59,6 +59,13 @@ class ServerFriendsService(
 ) : LiveLocationService {
     private val _friends = MutableStateFlow<List<Friend>>(emptyList())
     override val friends: StateFlow<List<Friend>> = _friends.asStateFlow()
+    /** Everyone the server sent (friends and group-mates at my ski area); [friends] is who the mode shows. */
+    private var everyone: List<Friend> = emptyList()
+    /** Friends mode or group mode (see SkiMode). */
+    @Volatile var shows: (Friend) -> Boolean = { it.isFriend }
+
+    /** The mode changed: show who it says, from the last answer (no call). */
+    fun refilter() { if (!isGuest()) _friends.value = everyone.filter(shows) }
     override val isDemo: Boolean get() = isGuest()
 
     /** When the server last answered (epoch s): [friends] is what it said then. */
@@ -156,16 +163,17 @@ class ServerFriendsService(
         backoff.succeeded().takeIf { it > 0 }?.let { app.pistio.android.Diag.log("friends", "locations_recovered", mapOf("failures" to it)) }
         app.pistio.android.Diag.log("friends", "locations", mapOf("n" to list.size), "debug")
         val now = Time.now()
-        _friends.value = list.map { l ->
+        everyone = list.map { l ->
             Friend(
                 id = l.id, name = l.name, ability = Ability.INTERMEDIATE,
                 position = l.position ?: Coordinate(0.0, 0.0), updatedAt = l.updatedAt,
                 activity = l.activity ?: ActivityKind.STOPPED, currentWay = l.way, battery = l.battery, charging = l.charging,
                 sharingPaused = l.paused || l.position == null, skiing = l.skiing,
                 heading = l.heading?.takeIf { FriendLive.headingCurrent(it, l.updatedAt, now) },
-                stillSince = l.stillSince,
+                stillSince = l.stillSince, isFriend = l.isFriend,
             )
         }
+        _friends.value = everyone.filter(shows)
         _loadedAt.value = Time.now()
         return true
     }

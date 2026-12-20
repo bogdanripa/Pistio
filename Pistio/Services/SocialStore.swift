@@ -205,6 +205,7 @@ final class SocialStore {
         if let meName { try? await server.setName(meName) }
         let now = Date().epoch
         for i in graph.sentInvites where i.expiresAt > now { try? await server.register(i) }
+        for g in graph.groups where g.pending { await pushGroup(g.id) }
         if let reply = try? await server.socialAndRequests() {
             let st = reply.graph, reqs = reply.requests
             let known = Set(graph.friends.map(\.id))
@@ -228,15 +229,139 @@ final class SocialStore {
         save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
     }
 
-    func newGroup(name: String, meId: String, endOfToday: Bool) {
-        let midnight = Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400)
-        save(graph.doNewGroup(name: name, meId: meId, now: Date().epoch,
-                            expiresAt: endOfToday ? KotlinDouble(value: midnight.epoch) : nil))
+    // MARK: Groups
+
+    /// Friends mode or one group (see SkiMode), kept on this phone across days.
+    private(set) var mode: SkiModeState = SocialStore.loadMode()
+    /// Called when the mode changes (the map re-filters who it shows).
+    @ObservationIgnored var onModeChange: () -> Void = {}
+    /// What a group action last said ("Couldn't reach Pistio…").
+    var groupNote: String?
+
+    /// The group I'm skiing with (group mode), or nil for friends mode.
+    var skiGroup: SkiGroup? { SkiMode.shared.group(graph: graph, state: mode, now: Date().epoch) }
+
+    private static func loadMode() -> SkiModeState {
+        let d = UserDefaults.standard
+        return SkiModeState(groupId: d.string(forKey: "skiModeGroup"), lastActiveAt: d.double(forKey: "skiModeAt"))
+    }
+    private func saveMode(_ m: SkiModeState) {
+        let changed = m.groupId != mode.groupId
+        mode = m
+        UserDefaults.standard.set(m.groupId, forKey: "skiModeGroup")
+        UserDefaults.standard.set(m.lastActiveAt, forKey: "skiModeAt")
+        if changed { onModeChange() }
     }
 
-    /// A trip with these friends (the crew), for a week.
-    func startTrip(name: String, meId: String, friendIds: [String]) {
-        save(graph.startTrip(name: name, meId: meId, friendIds: friendIds, now: Date().epoch, days: 7))
+    /// "Friends nearby" (nil) or a group.
+    func choose(groupId: String?) {
+        Diag.log("friends", "mode", ["group": groupId != nil])
+        saveMode(SkiMode.shared.choose(groupId: groupId, now: Date().epoch))
+    }
+
+    /// Recording: group mode stays on (three days without skiing turn it off).
+    func skied() {
+        let now = Date().epoch
+        let current = SkiMode.shared.current(graph: graph, state: mode, now: now)
+        guard current.groupId == nil || now - current.lastActiveAt > 600 else { return }
+        saveMode(SkiMode.shared.skied(state: current, now: now))
+    }
+
+    /// A friend or someone in one of my groups, with their name and photo.
+    func person(_ id: String) -> GroupMember? {
+        if let f = graph.friends.first(where: { $0.id == id }) { return GroupMember(id: f.id, name: f.name, picture: f.picture) }
+        for g in graph.groups { if let m = g.members.first(where: { $0.id == id }) { return m } }
+        return nil
+    }
+
+    /// Everyone I can message: friends, and people in a group with me.
+    var linkedIds: Set<String> {
+        Set(graph.friends.map(\.id)).union(activeGroups.flatMap { $0.memberIds })
+    }
+
+    /// A lasting group with some of my friends. Made on the phone first, so it works offline.
+    @discardableResult
+    func createGroup(name: String, friendIds: [String], meId: String, meName: String, activate: Bool = false) -> String {
+        let id = UUID().uuidString.lowercased()
+        save(graph.createGroup(id: id, name: name, meId: meId, meName: meName, friendIds: friendIds, now: Date().epoch))
+        if activate { choose(groupId: id) }
+        Diag.log("friends", "group_created", ["members": friendIds.count])
+        Task { await pushGroup(id) }
+        return id
+    }
+
+    private func pushGroup(_ id: String) async {
+        guard server.hasSession, let g = graph.groups.first(where: { $0.id == id }), g.pending else { return }
+        if let st = try? await server.createGroup(id: g.id, name: g.name, memberIds: g.memberIds) {
+            save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
+        }
+    }
+
+    func addMembers(_ group: SkiGroup, friendIds: [String], lang: Lang) {
+        guard !friendIds.isEmpty else { return }
+        Task {
+            do {
+                let st = try await server.addGroupMembers(group.id, memberIds: friendIds)
+                save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
+            } catch { groupNote = Self.offline(lang) }
+        }
+    }
+
+    func removeMember(_ group: SkiGroup, userId: String, lang: Lang) {
+        Task {
+            do {
+                let st = try await server.removeGroupMember(group.id, userId: userId)
+                save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
+            } catch { groupNote = Self.offline(lang) }
+        }
+    }
+
+    func rename(_ group: SkiGroup, to name: String, lang: Lang) {
+        Task {
+            do {
+                let st = try await server.renameGroup(group.id, name: name)
+                save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
+            } catch { groupNote = Self.offline(lang) }
+        }
+    }
+
+    /// The text to share (a WhatsApp group, say): the group's link with a line about it. Nil offline.
+    func groupLinkMessage(_ group: SkiGroup, reset: Bool = false, lang: Lang) async -> String? {
+        if group.pending { await pushGroup(group.id) }
+        do {
+            let inv = try await server.groupLink(group.id, reset: reset)
+            Diag.log("friends", reset ? "group_link_reset" : "group_link_shared")
+            return Invites.shared.message(invite: inv, link: Invites.shared.link(invite: inv), lang: lang)
+        } catch {
+            groupNote = Self.offline(lang)
+            return nil
+        }
+    }
+
+    func turnOffLink(_ group: SkiGroup, lang: Lang) {
+        Task {
+            do { try await server.turnOffGroupLink(group.id); groupNote = lang == .ro ? "Linkul grupului e oprit." : "The group link is off." }
+            catch { groupNote = Self.offline(lang) }
+        }
+    }
+
+    #if DEBUG || PISTIO_REPLAY
+    /// Screenshots only (`-demoGroup YES`): never in App Store builds, never sent anywhere.
+    func debugGroup(meId: String, meName: String) {
+        let t = Date().epoch
+        let friends = [Shared.Friend(id: "demo-ana", name: "Ana", since: t - 86_400 * 40, viaInvite: nil, picture: nil),
+                       Shared.Friend(id: "demo-mihai", name: "Mihai", since: t - 86_400 * 300, viaInvite: nil, picture: nil)]
+        let members = [GroupMember(id: meId, name: meName, picture: nil), GroupMember(id: "demo-ana", name: "Ana", picture: nil),
+                       GroupMember(id: "demo-mihai", name: "Mihai", picture: nil), GroupMember(id: "demo-george", name: "George", picture: nil)]
+        let g = SkiGroup(id: "demo-group", name: "Madonna crew", ownerId: meId, memberIds: members.map(\.id), createdAt: t - 86_400 * 3,
+                         expiresAt: nil, members: members, hasLink: true, pending: false)
+        graph = SocialGraph(friends: friends, groups: [g], sentInvites: [])
+        mode = SkiModeState(groupId: g.id, lastActiveAt: t)
+    }
+    #endif
+
+    private static func offline(_ lang: Lang) -> String {
+        lang == .ro ? "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal." : "Couldn't reach Pistio. Try again when you have signal."
     }
 
     func removeFriend(_ id: String) {
@@ -246,6 +371,7 @@ final class SocialStore {
     }
 
     func leaveGroup(_ id: String) {
+        if mode.groupId == id { choose(groupId: nil) }
         save(graph.leaveGroup(id: id))
         let server = self.server
         Task { try? await server.leaveGroup(id) }

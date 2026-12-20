@@ -207,7 +207,12 @@ final class AppModel {
         social.onChange = { [weak self] in self?.friendNudgeIfReady?.refresh() }
         social.onSocialReply = { [weak self] raw in self?.messages.merge(socialReply: raw) }
         messages.meId = { [weak self] in self?.userId ?? "" }
-        messages.friendIds = { [weak self] in Set(self?.social.graph.friends.map(\.id) ?? []) }
+        messages.friendIds = { [weak self] in self?.social.linkedIds ?? [] }
+        // Friends mode or group mode: what the map shows of who the server sent.
+        friends.shows = { [weak self] f in
+            SkiMode.shared.shows(id: f.id, isFriend: f.isFriend, group: self?.social.skiGroup)
+        }
+        social.onModeChange = { [weak self] in self?.friends.modeTick += 1 }
         friends.sharing = { [weak self] in self?.settings.shareLiveLocation ?? false }
         friends.recording = { [weak self] in self?.recorder.isRecording ?? false }
         friends.pausedAt = { [weak self] in
@@ -437,6 +442,10 @@ final class AppModel {
         #endif
         contributions.load()
         social.load()
+        #if DEBUG || PISTIO_REPLAY
+        // `-demoGroup YES`: a group with two friends and one member who isn't a friend, for screenshots.
+        if UserDefaults.standard.bool(forKey: "demoGroup") { social.debugGroup(meId: userId, meName: settings.displayName); selectedTab = .friends }
+        #endif
         #if DEBUG
         // Screenshots: -fakeFriendRequests YES -fakeFriendScene friends|day (see SocialStore.load).
         if UserDefaults.standard.string(forKey: "fakeFriendScene") == "friends" { selectedTab = .friends }
@@ -658,9 +667,9 @@ final class AppModel {
         return (area, body, Date(timeIntervalSince1970: at))
     }
 
-    /// Friends I'm on a trip with; empty when there's no trip (then everyone counts).
+    /// The group I'm skiing with (group mode); empty in friends mode (then every friend counts).
     var crewIds: Set<String> {
-        Crew.shared.memberIds(graph: social.graph, now: Date().epoch)
+        Set(social.skiGroup?.memberIds ?? [])
     }
 
     /// Picks a ski area by hand (pauses the automatic choice for a while).
@@ -673,6 +682,7 @@ final class AppModel {
         autoResort.onLocation(point.coordinate)
         checkNearby(point.coordinate)
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }
+        if recorder.isRecording { social.skied() }
         navigator.update(point)
         checkQueues()
         watch.push()
@@ -682,7 +692,7 @@ final class AppModel {
     /// Only real friends in the crew (or everyone without a crew), only while I'm out skiing.
     private func checkNearby(_ me: Coordinate) {
         let crew = crewIds
-        let known = Set(social.graph.friends.map(\.id))
+        let known = social.linkedIds
         let sightings = friends.friends
             .filter { !$0.sharingPaused && known.contains($0.id) && (crew.isEmpty || crew.contains($0.id)) }
             .map { Sighting(id: $0.id, name: $0.name, position: $0.position, updatedAt: $0.updatedAt.epoch, place: $0.currentWay) }

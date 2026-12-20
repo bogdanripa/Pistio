@@ -161,6 +161,40 @@ final class PistioServer {
 
     func leaveGroup(_ id: String) async throws { _ = try await call("POST", "/api/groups/\(Self.escape(id))/leave") }
 
+    // MARK: Groups (server/groups.js)
+
+    /// A lasting group with some of my friends (the id is made on the phone, so a retry is harmless).
+    func createGroup(id: String, name: String, memberIds: [String]) async throws -> SocialGraph {
+        try await socialCall("POST", "/api/groups", ["id": id, "name": name, "memberIds": memberIds])
+    }
+
+    /// Any member adds their friends; they're told.
+    func addGroupMembers(_ groupId: String, memberIds: [String]) async throws -> SocialGraph {
+        try await socialCall("POST", "/api/groups/\(Self.escape(groupId))/members", ["memberIds": memberIds])
+    }
+
+    /// The creator removes someone (they're told).
+    func removeGroupMember(_ groupId: String, userId: String) async throws -> SocialGraph {
+        try await socialCall("DELETE", "/api/groups/\(Self.escape(groupId))/members/\(Self.escape(userId))")
+    }
+
+    func renameGroup(_ groupId: String, name: String) async throws -> SocialGraph {
+        try await socialCall("PUT", "/api/groups/\(Self.escape(groupId))", ["name": name])
+    }
+
+    /// The group's link, made once and kept for the group's life; [reset] (creator only) replaces it.
+    func groupLink(_ groupId: String, reset: Bool = false) async throws -> Invite {
+        let r = try await call("POST", "/api/groups/\(Self.escape(groupId))/link", reset ? ["reset": true] : [:])
+        guard let o = r["invite"] as? [String: Any], let id = o["id"] as? String, let from = o["fromId"] as? String,
+              let exp = o["expiresAt"] as? Double else { throw ServerError(status: 500, code: "bad_reply") }
+        return Invite(id: id, fromId: from, fromName: o["fromName"] as? String ?? "", groupId: groupId,
+                      groupName: o["groupName"] as? String, groupExpiresAt: nil, resortId: nil,
+                      createdAt: o["createdAt"] as? Double ?? Date().epoch, expiresAt: exp, link: true)
+    }
+
+    /// The creator turns the link off: whoever has it can't join any more.
+    func turnOffGroupLink(_ groupId: String) async throws { _ = try await call("DELETE", "/api/groups/\(Self.escape(groupId))/link") }
+
     func putLocation(_ c: Coordinate, altitude: Double?, activity: ActivityKind, way: String?, battery: Int?, area: String? = nil,
                      dayStart: Double? = nil, areaName: String? = nil) async throws {
         var body: [String: Any] = ["lat": c.latitude, "lon": c.longitude, "activity": activity.name]
@@ -196,6 +230,8 @@ final class PistioServer {
         var heading: HeadingTo? = nil
         /// Standing on the same spot since, nil while moving (servers from before this field send none).
         var stillSince: Date? = nil
+        /// A friend, or only in a group with me (shown in group mode only). Older servers: friends only.
+        var isFriend = true
     }
 
     /// Friends at the same ski area as me. [here]: where I am now and which ski area, for before my day
@@ -226,7 +262,8 @@ final class PistioServer {
                             heading: (o["heading"] as? [String: Any]).flatMap { h in
                                 (try? JSONSerialization.data(withJSONObject: h)).flatMap { HeadingTo.companion.decode(s: String(data: $0, encoding: .utf8)) }
                             },
-                            stillSince: (o["stillSince"] as? Double).map { Date(timeIntervalSince1970: $0) })
+                            stillSince: (o["stillSince"] as? Double).map { Date(timeIntervalSince1970: $0) },
+                            isFriend: o["friend"] as? Bool ?? true)
         }
     }
 
@@ -369,8 +406,8 @@ final class PistioServer {
 
     // MARK: HTTP
 
-    private func socialCall(_ method: String, _ path: String) async throws -> SocialGraph {
-        let data = try await raw(method, path, nil, auth: true)
+    private func socialCall(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> SocialGraph {
+        let data = try await raw(method, path, body, auth: true)
         guard let s = String(data: data, encoding: .utf8) else { throw ServerError(status: 0, code: "bad_reply") }
         return try PistioJson.shared.decodeServerSocial(s: s)
     }

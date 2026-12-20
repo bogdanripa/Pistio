@@ -245,7 +245,7 @@ fun SkiScreen(vm: AppViewModel) {
     val socialGraph by vm.social.graph.collectAsStateWithLifecycle()
     val nudgeState by vm.container.friendNudge.state.collectAsStateWithLifecycle()
     @Suppress("UNUSED_VARIABLE") val photosVersion by app.pistio.android.data.Photos.version.collectAsStateWithLifecycle()
-    val pictureOf: (String) -> String? = { id -> socialGraph.friends.firstOrNull { it.id == id }?.picture }
+    val pictureOf: (String) -> String? = { id -> socialGraph.friends.firstOrNull { it.id == id }?.picture ?: vm.social.person(id)?.picture }
     LaunchedEffect(socialGraph.friends.map { it.picture }) { socialGraph.friends.forEach { app.pistio.android.data.Photos.load(it.picture) } }
     var friendSheet by remember { mutableStateOf<String?>(null) }
     // "Show on map": about 1.3 km around them, or both of us when I'm within 2 km; pin highlighted for a moment,
@@ -313,9 +313,8 @@ fun SkiScreen(vm: AppViewModel) {
             g.members.forEach { m -> add(MapItem.Friend(m.position, m.name, null, stale = false, concern = m.concern, id = m.id,
                 photo = app.pistio.android.data.Photos.cached(pictureOf(m.id)))) }
         } else {
-            // On a trip, the map shows the crew, not all 100 Pistio friends.
-            val crew = vm.container.crewIds()
-            friends.filter { crew.isEmpty() || it.id in crew }
+            // Group mode or friends nearby: the service already shows only who the mode says.
+            friends
                 .forEach { f -> add(MapItem.Friend(f.position, f.name, f.activity.color, f.isStale(), ((app.pistio.core.Time.now() - f.updatedAt) / 60).toInt(),
                     id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId || f.id == spotlight,
                     liftKind = app.pistio.core.activity.LiveStatus.friendLiftKind(f.activity, mapState?.first, f.position))) }
@@ -348,6 +347,7 @@ fun SkiScreen(vm: AppViewModel) {
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
             if (map != null) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SkiModeChip(vm)
                 ReportChip(sp.t("Report", "Raportează")) { reporting = true }
                 MapChip(sp.t("Toilets", "Toalete"), Icons.Filled.Wc) { vm.findNearby(Need.TOILETS) }
                 MapChip(sp.t("Food", "Mâncare"), Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }

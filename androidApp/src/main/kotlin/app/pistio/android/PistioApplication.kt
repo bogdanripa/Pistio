@@ -20,6 +20,7 @@ import app.pistio.android.data.PushRegistrar
 import app.pistio.android.data.QuickMessageRepository
 import app.pistio.core.social.Sighting
 import app.pistio.core.social.Crew
+import app.pistio.core.social.SkiMode
 import app.pistio.android.data.NearbyAnnouncer
 import app.pistio.android.data.ProblemRepository
 import app.pistio.android.data.AutoResort
@@ -234,7 +235,7 @@ class AppContainer(app: Application) {
 
     val social = SocialRepository(app.filesDir, server, scope)
     /** One-tap messages with friends ("You OK?", "Wait for me"): sent through [uploads], received by push. */
-    val messages = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.graph.value.friends.map { it.id }.toSet() })
+    val messages = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.linkedIds() })
         .also { m -> social.onSocialReply = { m.merge(it) } }
     /** The friend whose sheet is on screen (their messages need no notification). */
     @Volatile var visibleFriendSheet: String? = null
@@ -284,8 +285,8 @@ class AppContainer(app: Application) {
     val voiceOutput = VoiceOutput(app)
     val nearby = NearbyAnnouncer(app) { voiceOutput.speak(it) }
 
-    /** Friends I'm on a trip with; empty when there's no trip (then everyone counts). */
-    fun crewIds(): Set<String> = Crew.memberIds(social.graph.value, Time.now())
+    /** The group I'm skiing with (group mode); empty in friends mode (then every friend counts). */
+    fun crewIds(): Set<String> = social.skiGroup()?.memberIds?.toSet().orEmpty()
 
     /**
      * Friends already skiing here today, before my own day has started (shared FriendsSkiing rules), from the
@@ -367,6 +368,9 @@ class AppContainer(app: Application) {
     init {
         social.onNewFriends = ::announceNewFriends
         friends.afterPoll = { rideShares.poll() }
+        // Friends mode or group mode: what the map shows of who the server sent.
+        friends.shows = { f -> SkiMode.shows(f.id, f.isFriend, social.skiGroup()) }
+        scope.launch { combine(social.mode, social.graph) { m, g -> m to g }.collect { friends.refilter() } }
         // The debug fake share (debug builds only) shows up as soon as a map is open.
         if (DebugShare.on(app)) scope.launch { mapState.collect { rideShares.refreshLocal() } }
         // While the app is open, pick up friends who just accepted an invite.
@@ -381,7 +385,7 @@ class AppContainer(app: Application) {
         scope.launch { settings.state.collect { voiceOutput.languageTag = it.languageTag() } }
         navigator.onTeach = { cmd ->
             // A group nickname goes to the group I'm skiing with (the most recent active one).
-            val group = social.graph.value.activeGroups(Time.now()).maxByOrNull { it.createdAt }
+            val group = social.skiGroup() ?: social.graph.value.activeGroups(Time.now()).maxByOrNull { it.createdAt }
             val scope = if (cmd.aliasScope == AliasScope.GROUP && group == null) AliasScope.PERSONAL else cmd.aliasScope
             teach(cmd.aliasPhrase.orEmpty(), cmd.way, scope, group?.id)
         }
@@ -395,7 +399,7 @@ class AppContainer(app: Application) {
                 val me = s.lastPoint?.coordinate
                 val box = mapState.value?.first?.boundingBox
                 val active = s.isRecording || (me != null && box != null && box.contains(me))
-                val known = social.graph.value.friends.map { it.id }.toSet()
+                val known = social.linkedIds()
                 val sightings = f.filter { it.id in known && !it.sharingPaused }
                     .map { Sighting(it.id, it.name, it.position, it.updatedAt, it.currentWay) }
                 nearby.check(me, sightings, active, s.activity == ActivityKind.SKIING, speech())

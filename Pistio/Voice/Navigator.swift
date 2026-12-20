@@ -468,7 +468,7 @@ final class Navigator {
             reply = whereAmI(sp)
         case "TEACH_ALIAS":
             // A group nickname goes to the group I'm skiing with (the most recent active one).
-            let group = model.social.activeGroups.max { $0.createdAt < $1.createdAt }
+            let group = model.social.skiGroup ?? model.social.activeGroups.max { $0.createdAt < $1.createdAt }
             let scope: AliasScope = (cmd.aliasScope == .group && group != nil) ? .group : .personal
             reply = model.teach(phrase: cmd.aliasPhrase ?? "", way: cmd.way, scope: scope, groupId: group?.id)
         case "GROUP_STATUS":
