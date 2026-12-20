@@ -1,0 +1,121 @@
+package app.pistio.core.notify
+
+import app.pistio.core.Coordinate
+import app.pistio.core.i18n.Lang
+import kotlinx.serialization.Serializable
+
+/*
+ * Notification settings (More › Notifications) and the words for the notices added in build 27. The server
+ * honours the switches for every push (GET/PUT /api/notifications); "Need help" always rings.
+ */
+
+/** One switch per type, by the server's key. All on by default. */
+enum class NotifyType(val key: String) {
+    REQUESTS("requests"), FRIEND_DAYS("friendDays"), MESSAGES("messages"), GROUPS("groups"),
+    ARRIVAL("arrival"), SEASON("season"), SNOW("snow"), UPDATES("updates");
+
+    fun title(lang: Lang): String {
+        val ro = lang == Lang.RO
+        return when (this) {
+            REQUESTS -> if (ro) "Cereri de prietenie" else "Friend requests"
+            FRIEND_DAYS -> if (ro) "Prieteni pe pârtie" else "Friends skiing"
+            MESSAGES -> if (ro) "Mesaje rapide" else "Quick messages"
+            GROUPS -> if (ro) "Grupuri" else "Groups"
+            ARRIVAL -> if (ro) "Sosirea într-o zonă de schi" else "Arriving at a ski area"
+            SEASON -> if (ro) "Deschiderea sezonului" else "Season opening"
+            SNOW -> if (ro) "Zăpadă proaspătă" else "Fresh snow"
+            UPDATES -> if (ro) "Versiune nouă" else "New app version"
+        }
+    }
+
+    fun detail(lang: Lang): String {
+        val ro = lang == Lang.RO
+        return when (this) {
+            REQUESTS -> if (ro) "Cineva vrea să fiți prieteni" else "Someone wants to be friends"
+            FRIEND_DAYS -> if (ro) "Un prieten începe ziua de schi unde ești și tu" else "A friend starts skiing where you are"
+            MESSAGES -> if (ro) "„Așteaptă-mă”, „Ești OK?” și celelalte" else "“Wait for me”, “You OK?” and the rest"
+            GROUPS -> if (ro) "Cineva intră în grup sau te invită" else "Someone joins or invites you"
+            ARRIVAL -> if (ro) "Bun venit, și cine schiază deja acolo" else "Welcome, and who is already skiing there"
+            SEASON -> if (ro) "Stațiunile unde ai schiat, o dată pe sezon" else "Resorts you've skied, once a season"
+            SNOW -> if (ro) "Stațiuni din ultimele 30 de zile, la cel mult 250 km" else "Resorts from the last 30 days, within 250 km"
+            UPDATES -> if (ro) "O notificare pentru fiecare versiune nouă" else "One notice per new build"
+        }
+    }
+
+    companion object {
+        fun needHelpNote(lang: Lang) = if (lang == Lang.RO) "Alertele „Am nevoie de ajutor” de la prieteni vin mereu."
+            else "“Need help” alerts from friends always come through."
+    }
+}
+
+/** GET/PUT /api/notifications. Send only the switch that changed: { "snow": false }. */
+@Serializable
+data class NotifyPrefs(
+    val requests: Boolean = true,
+    val friendDays: Boolean = true,
+    val messages: Boolean = true,
+    val groups: Boolean = true,
+    val arrival: Boolean = true,
+    val season: Boolean = true,
+    val snow: Boolean = true,
+    val updates: Boolean = true,
+) {
+    fun isOn(t: NotifyType): Boolean = when (t) {
+        NotifyType.REQUESTS -> requests; NotifyType.FRIEND_DAYS -> friendDays; NotifyType.MESSAGES -> messages
+        NotifyType.GROUPS -> groups; NotifyType.ARRIVAL -> arrival; NotifyType.SEASON -> season
+        NotifyType.SNOW -> snow; NotifyType.UPDATES -> updates
+    }
+
+    fun with(t: NotifyType, on: Boolean): NotifyPrefs = when (t) {
+        NotifyType.REQUESTS -> copy(requests = on); NotifyType.FRIEND_DAYS -> copy(friendDays = on)
+        NotifyType.MESSAGES -> copy(messages = on); NotifyType.GROUPS -> copy(groups = on)
+        NotifyType.ARRIVAL -> copy(arrival = on); NotifyType.SEASON -> copy(season = on)
+        NotifyType.SNOW -> copy(snow = on); NotifyType.UPDATES -> copy(updates = on)
+    }
+}
+
+/** POST /api/arrival answer: friends really skiing at this ski area now. */
+@Serializable
+data class ArrivalFriend(val id: String, val name: String, val since: Double? = null)
+
+@Serializable
+data class ArrivalAnswer(val skiing: List<ArrivalFriend> = emptyList())
+
+/** The second arrival notice, after "Welcome to Sinaia": who is already skiing here. */
+object AlsoSkiing {
+    /** "Bogdan is also skiing here" / "Bogdan and Filip are also skiing here" / "Bogdan, Filip and 2 more are…"; null if nobody. */
+    fun title(names: List<String>, lang: Lang): String? {
+        val ro = lang == Lang.RO
+        val n = names.distinct()
+        if (n.isEmpty()) return null
+        val and = if (ro) " și " else " and "
+        val who = when (n.size) {
+            1 -> n[0]
+            2 -> n[0] + and + n[1]
+            else -> n[0] + ", " + n[1] + and + (if (ro) "încă ${n.size - 2}" else "${n.size - 2} more")
+        }
+        return if (n.size == 1) (if (ro) "$who schiază și el aici" else "$who is also skiing here")
+        else (if (ro) "$who schiază și ei aici" else "$who are also skiing here")
+    }
+
+    fun body(count: Int, lang: Lang): String = if (lang == Lang.RO) (if (count == 1) "Atinge ca să-l vezi pe hartă." else "Atinge ca să-i vezi pe hartă.")
+        else "Tap to see where on the map."
+}
+
+/**
+ * The fresh-snow push arrives silent (kind=snow, silent=1) with cm, lat, lon, radiusKm, areaName, title, body.
+ * The phone shows it only when its last known position is within radiusKm: the server never asks where it is.
+ */
+object SnowNotice {
+    /** A last known position older than this doesn't count (the phone may be anywhere by now). */
+    const val MAX_FIX_AGE_S = 3 * 86_400.0
+
+    fun shouldShow(data: Map<String, String>, lastKnown: Coordinate?, lastKnownAt: Double?, now: Double, enabled: Boolean = true): Boolean {
+        if (!enabled || data["kind"] != "snow") return false
+        val lat = data["lat"]?.toDoubleOrNull() ?: return false
+        val lon = data["lon"]?.toDoubleOrNull() ?: return false
+        val radiusKm = data["radiusKm"]?.toDoubleOrNull() ?: return false
+        if (lastKnown == null || lastKnownAt == null || now - lastKnownAt > MAX_FIX_AGE_S) return false
+        return lastKnown.distanceTo(Coordinate(lat, lon)) <= radiusKm * 1000
+    }
+}
