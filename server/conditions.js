@@ -5,7 +5,7 @@
 //   one weather call every 20 minutes, whatever the number of phones.
 // - Skier reports, Waze style ("sunny", "fog", "icy"...): only from someone who is at the ski area right now
 //   (their last position, sent while recording, is fresh and close). Shown for 3 hours.
-// - Webcams near the area: official or public feeds, suggested by users (moderated: they show once approved) and
+// - Webcams near the area: official or public feeds, suggested by users (moderated by email/WhatsApp: they show once approved) and
 //   reported when broken, in the wrong place or private; 3 people saying "broken" within a week hide one.
 // - Pistio skiers today: a count, never names (friends at home see nothing about friends on the slopes).
 // Keyed by position, not area id, so any ski area works (catalog, presets, or "area near you").

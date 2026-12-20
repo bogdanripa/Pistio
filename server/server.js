@@ -10,6 +10,7 @@
 import { createShakeMatcher } from './shake.js';
 import crypto from 'node:crypto';
 import pg from 'pg';
+import nodemailer from 'nodemailer';
 import zlib from 'node:zlib';
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
 import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox } from './overpass.js';
@@ -350,13 +351,24 @@ export function createApp({
 
   const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
   const reengage = reengageRoutes({ q, HttpError, readJson, str, now, push, ...reengageTiming });
-  // Webcam moderation: a note on Telegram (shared bot on the Pi) when someone suggests or reports one.
+  // Webcam moderation: an email to Bogdan (SMTP_URL; ADMIN_NOTIFY_TO, else TESTFLIGHT_NOTIFY_TO), and WhatsApp
+  // when WHATSAPP_NOTIFY_URL is set (a webhook that takes { text }). No Telegram (Bogdan's choice).
+  const adminMailer = env.SMTP_URL ? nodemailer.createTransport(env.SMTP_URL) : null;
+  const adminTo = env.ADMIN_NOTIFY_TO || env.TESTFLIGHT_NOTIFY_TO;
   const notifyAdmin = async (text) => {
-    if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
-    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text }), signal: AbortSignal.timeout(10000),
-    });
+    const jobs = [];
+    if (adminMailer && adminTo) {
+      const from = env.SMTP_FROM || `Pistio <${decodeURIComponent(new URL(env.SMTP_URL).username)}>`;
+      jobs.push(adminMailer.sendMail({ from, to: adminTo, subject: `Pistio: ${text.split('\n')[0]}`, text }));
+    }
+    if (env.WHATSAPP_NOTIFY_URL) {
+      jobs.push(fetch(env.WHATSAPP_NOTIFY_URL, {
+        method: 'POST', headers: { 'content-type': 'application/json', ...(env.WHATSAPP_NOTIFY_TOKEN ? { authorization: `Bearer ${env.WHATSAPP_NOTIFY_TOKEN}` } : {}) },
+        body: JSON.stringify({ text }), signal: AbortSignal.timeout(10000),
+      }));
+    }
+    const out = await Promise.allSettled(jobs);
+    for (const r of out) if (r.status === 'rejected') console.error('admin notice:', r.reason?.message);
   };
   const conditions = conditionsRoutes({ q, HttpError, readJson, str, now, notifyAdmin, adminKey: env.RELEASE_KEY, ...conditionsOptions });
 
