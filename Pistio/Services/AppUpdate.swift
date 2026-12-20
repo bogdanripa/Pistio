@@ -1,0 +1,73 @@
+import SwiftUI
+
+/// "A new version is available": this build and where it came from, and the newest build on that channel
+/// (GET /api/app/latest). Asked when the app comes to the front, at most every few hours, never on a timer.
+/// App Store installs only ever link to the App Store; TestFlight installs to TestFlight.
+@MainActor @Observable
+final class AppUpdate {
+    struct Available: Equatable { let version: String; let build: Int; let url: URL }
+
+    static let build = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    /// appstore or testflight; nil for a developer build (no banner, no push).
+    static let channel: String? = {
+        #if DEBUG
+        return nil
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" ? "testflight" : "appstore"
+        #endif
+    }()
+
+    private(set) var available: Available?
+    @ObservationIgnored private var lastCheck = Date.distantPast
+
+    /// The banner was closed: not again for this build.
+    func dismiss() {
+        if let a = available { UserDefaults.standard.set(a.build, forKey: "updateDismissedBuild") }
+        available = nil
+    }
+
+    func check() async {
+        guard let channel = Self.channel, Date().timeIntervalSince(lastCheck) > 4 * 3600 else { return }
+        lastCheck = Date()
+        guard let latest = await PistioServer.latestBuild(channel: channel) else { return }
+        let dismissed = UserDefaults.standard.integer(forKey: "updateDismissedBuild")
+        guard latest.build > Self.build, latest.build > dismissed else { available = nil; return }
+        // App Store builds go to the App Store page, whatever the server says.
+        let url = channel == "appstore" ? URL(string: "https://apps.apple.com/app/pistio/id6848737771")! : latest.url
+        available = Available(version: latest.version, build: latest.build, url: url)
+        Diag.log("update", "available", ["build": latest.build, "channel": channel])
+    }
+}
+
+/// A slim banner over the app: "Pistio 1.0.2 (26) is out · Update".
+struct UpdateBanner: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if let a = model.update.available {
+            let sp = model.speech
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.down.circle.fill").font(.system(size: 20)).foregroundStyle(Color.brandTeal)
+                Text(sp.t(en: "Pistio \(a.version) (\(a.build)) is out", ro: "A apărut Pistio \(a.version) (\(a.build))"))
+                    .font(.body(14, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
+                Button(sp.t(en: "Update", ro: "Actualizează")) {
+                    Diag.log("update", "open", ["build": a.build])
+                    openURL(a.url)
+                }
+                .font(.body(14, .bold)).buttonStyle(.borderedProminent).tint(Color.brandTeal)
+                Button { model.update.dismiss() } label: {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                }
+                .accessibilityLabel(sp.t(en: "Not now", ro: "Nu acum"))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
+            .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
+            .padding(.horizontal, 12)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}

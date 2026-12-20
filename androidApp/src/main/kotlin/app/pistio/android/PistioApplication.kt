@@ -4,6 +4,7 @@ import app.pistio.core.activity.ActivityKind
 import app.pistio.core.activity.LiveStatus
 import android.app.Application
 import app.pistio.android.data.AccountRepository
+import app.pistio.android.data.AppUpdate
 import app.pistio.android.data.ContributionRepository
 import app.pistio.android.data.DemoFriendsService
 import app.pistio.android.data.DemoSwitch
@@ -237,6 +238,8 @@ class AppContainer(app: Application) {
         .also { m -> social.onSocialReply = { m.merge(it) } }
     /** The friend whose sheet is on screen (their messages need no notification). */
     @Volatile var visibleFriendSheet: String? = null
+    /** A newer build on this install's channel (asked when the app comes to the front). */
+    val update = AppUpdate(app)
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
     val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },

@@ -110,8 +110,10 @@ class PistioServer(context: Context) {
     fun stateOrNull(raw: String): SocialState? = runCatching { JSONObject(raw).takeIf { it.has("friends") }?.let { state(it) } }.getOrNull()
 
     /** This phone's FCM token, so friend requests reach it while Pistio is closed. */
-    suspend fun putPushToken(token: String, lang: String) {
-        call("PUT", "/api/push-token", JSONObject().put("token", token).put("platform", "android").put("lang", lang))
+    suspend fun putPushToken(token: String, lang: String, build: Int, channel: String?) {
+        // With this build and where it came from (Play or the website), so a newer build is announced once.
+        call("PUT", "/api/push-token", JSONObject().put("token", token).put("platform", "android").put("lang", lang)
+            .put("build", build).apply { if (channel != null) put("channel", channel) })
     }
 
     suspend fun deletePushToken(token: String) { runCatching { call("DELETE", "/api/push-token", JSONObject().put("token", token)) } }

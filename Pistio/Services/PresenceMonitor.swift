@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 import UserNotifications
+import UIKit
 import Shared
 
 /// Knows roughly where the skier is without draining the battery, so it can say
@@ -182,6 +183,12 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
         await MainActor.run {
             // A friend request (or its answer) pushed by the server: open Friends, where the prompt is.
             if kind.hasPrefix("friend_") { self.model.openedFriendNotification(kind: kind, userInfo: info); return }
+            // "New Pistio version": straight to where it's installed from (the App Store for App Store installs).
+            if kind == "update" {
+                let link = AppUpdate.channel == "appstore" ? "https://apps.apple.com/app/pistio/id6848737771" : (info["url"] as? String ?? "")
+                if let url = URL(string: link) { UIApplication.shared.open(url) }
+                return
+            }
             self.respond(to: action, category: category)
         }
     }

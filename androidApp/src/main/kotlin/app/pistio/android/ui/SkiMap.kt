@@ -128,6 +128,8 @@ fun SkiMap(
     onCameraSettled: (BoundingBox) -> Unit = {},
     /** Your track is drawn: fade the slopes and lifts under it. */
     fadedPistes: Boolean = false,
+    /** A past day's runs and lifts: their numbers and names show from further out (the Logbook). */
+    dayWays: List<app.pistio.core.map.MapWay>? = null,
 ) {
     val context = LocalContext.current
     val tap = rememberUpdatedState(onPoiTap)
@@ -184,12 +186,13 @@ fun SkiMap(
     // Overlays of the last items, reused for items that haven't changed (a GPS fix only moves your dot).
     val made = remember { HashMap<MapItem, ArrayDeque<Overlay>>() }
     AndroidView(factory = { mapView }, modifier = modifier.clipToBounds()) { view ->
-        val state = Triple(Pair(piste, fadedPistes), items, focus)
+        val state = Triple(Triple(piste, fadedPistes, dayWays), items, focus)
         if (view.tag == state) return@AndroidView
         val previousFocus = (view.tag as? Triple<*, *, *>)?.third
         view.tag = state
         val t0 = System.nanoTime()
         piste?.faded = fadedPistes
+        piste?.dayWays = dayWays
         val old = HashMap(made)
         made.clear()
         var created = 0

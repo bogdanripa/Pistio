@@ -126,6 +126,13 @@ fun LogbookScreen(vm: AppViewModel) {
         }
     }
 
+    // Screenshots, debug builds only: `adb shell setprop debug.pistio.openlatestday 1` opens the newest day by itself.
+    LaunchedEffect(days.size) {
+        if (openDay == null && days.isNotEmpty() && app.pistio.android.BuildConfig.DEBUG && runCatching {
+                Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+                    .invoke(null, "debug.pistio.openlatestday") as String == "1"
+            }.getOrDefault(false)) openDay = days.first()
+    }
     openDay?.let { summary ->
         BackHandler { openDay = null }
         DayDetail(vm, summary, onBack = { openDay = null })
@@ -210,13 +217,24 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
     val sp = remember { vm.container.speech() }
     var day by remember { mutableStateOf<SkiDay?>(null) }
     var insights by remember { mutableStateOf<DayInsights?>(null) }
+    /** The ski area the day was skied in (not necessarily the one open now), for its slopes, numbers and lift names. */
+    var resort by remember { mutableStateOf<app.pistio.core.map.ResortMap?>(null) }
     var selected by remember { mutableStateOf<Int?>(null) }
     var fullscreen by remember { mutableStateOf(false) }
     LaunchedEffect(summary.id) {
         val d = vm.logbook.day(summary.id)
         day = d
+        if (d == null) return@LaunchedEffect
+        // The day's own ski area: the open one if the day is in it, else one on this phone (or downloaded once).
+        val c = d.points.firstOrNull()?.coordinate
+        val open = vm.map?.takeIf { m -> c != null && m.boundingBox?.expanded(2000.0)?.contains(c) == true }
         // Segments, stats and runs are recomputed from the stored track with the current rules.
-        if (d != null) insights = withContext(Dispatchers.Default) { DayInsights.of(d, vm.map) }
+        insights = withContext(Dispatchers.Default) { DayInsights.of(d, open) }
+        resort = open
+        if (open == null && c != null) vm.resorts.mapContaining(c)?.let { other ->
+            insights = withContext(Dispatchers.Default) { DayInsights.of(d, other) }
+            resort = other
+        }
     }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -233,7 +251,7 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             // The day's map: tap anywhere on it (or the expand button) for the full-screen map.
             Box(Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(22.dp))) {
-                DayMap(vm, ins, selected, Modifier.fillMaxSize())
+                DayMap(resort, ins, selected, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().clickable { fullscreen = true })
                 selected?.let { i -> SelectionChip(ins, i, sp, Modifier.align(Alignment.TopStart).padding(10.dp)) }
                 FilledTonalIconButton(onClick = { fullscreen = true }, Modifier.align(Alignment.BottomEnd).padding(10.dp),
@@ -260,18 +278,20 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
         }
     }
     val full = insights
-    if (fullscreen && full != null) FullScreenDay(vm, full, summary, sp, selected, { selected = it }) { fullscreen = false }
+    if (fullscreen && full != null) FullScreenDay(resort, full, summary, sp, selected, { selected = it }) { fullscreen = false }
 }
 
 /** The track on the resort: runs coloured by speed (yellow → red) with a white edge, lifts dark and dashed; one entry can be picked out. */
 @Composable
-private fun DayMap(vm: AppViewModel, ins: DayInsights, selected: Int?, modifier: Modifier) {
+private fun DayMap(resort: app.pistio.core.map.ResortMap?, ins: DayInsights, selected: Int?, modifier: Modifier) {
     val density = LocalDensity.current.density
     val items = remember(ins, selected) { dayItems(ins, selected, density) }
     val focus = remember(ins, selected) {
         selected?.let { ins.entries.getOrNull(it)?.box } ?: BoundingBox.enclosing(ins.points.map { it.coordinate })
     }
-    SkiMap(vm.map, items, focus, modifier, fadedPistes = true)
+    // The day's runs and lifts: numbers and names from further out, over the track like on the live map.
+    val ways = remember(ins) { ins.pieces.mapNotNull { it.way } }
+    SkiMap(resort, items, focus, modifier, fadedPistes = true, dayWays = ways)
 }
 
 private fun dayItems(ins: DayInsights, picked: Int?, density: Float): List<MapItem> {
@@ -335,7 +355,7 @@ private fun SelectionChip(ins: DayInsights, i: Int, sp: Speech, modifier: Modifi
 
 /** Full-screen map with the day's timeline in a drawer: a peek, and dragged up most of the screen. */
 @Composable
-private fun FullScreenDay(vm: AppViewModel, ins: DayInsights, summary: DaySummary, sp: Speech, selected: Int?,
+private fun FullScreenDay(resort: app.pistio.core.map.ResortMap?, ins: DayInsights, summary: DaySummary, sp: Speech, selected: Int?,
                           onSelect: (Int?) -> Unit, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val sheet = rememberBottomSheetScaffoldState()
@@ -364,7 +384,7 @@ private fun FullScreenDay(vm: AppViewModel, ins: DayInsights, summary: DaySummar
             },
         ) { _ ->
             Box(Modifier.fillMaxSize()) {
-                DayMap(vm, ins, selected, Modifier.fillMaxSize())
+                DayMap(resort, ins, selected, Modifier.fillMaxSize())
                 Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     FilledTonalIconButton(onClick = onClose,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.White, contentColor = Brand.Navy)) {

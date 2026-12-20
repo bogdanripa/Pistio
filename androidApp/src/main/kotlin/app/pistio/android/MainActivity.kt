@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         // Friends server session (silently, for accounts signed in before it existed), then sync.
         val activity = this
         lifecycleScope.launch { vm.container.connectServer(activity) }
+        lifecycleScope.launch { vm.container.update.check() }
     }
 
     override fun onStop() {

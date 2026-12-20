@@ -308,9 +308,14 @@ export function friendRequestRoutes(ctx) {
         if (!token || !platform || !/^[A-Za-z0-9:_\-.]+$/.test(token)) throw new HttpError(400, 'bad_token');
         const env = platform === 'ios' ? (b.env === 'sandbox' ? 'sandbox' : 'production') : null;
         const lang = b.lang === 'ro' ? 'ro' : 'en';
-        await q(`INSERT INTO push_tokens (token, user_id, platform, env, lang, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
+        // Which build and store this phone runs (see versions.js): an update push goes to older ones only.
+        const build = Number.isInteger(b.build) && b.build > 0 ? b.build : null;
+        const channel = ['appstore', 'testflight', 'play', 'apk'].includes(b.channel) ? b.channel : null;
+        await q(`INSERT INTO push_tokens (token, user_id, platform, env, lang, updated_at, app_build, channel) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                  ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, env = EXCLUDED.env,
-                   lang = EXCLUDED.lang, updated_at = EXCLUDED.updated_at`, [token, me, platform, env, lang, now()]);
+                   lang = EXCLUDED.lang, updated_at = EXCLUDED.updated_at,
+                   app_build = COALESCE(EXCLUDED.app_build, push_tokens.app_build), channel = COALESCE(EXCLUDED.channel, push_tokens.channel)`,
+          [token, me, platform, env, lang, now(), build, channel]);
         // A handful of phones per person at most.
         await q(`DELETE FROM push_tokens WHERE user_id = $1 AND token NOT IN
                    (SELECT token FROM push_tokens WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 5)`, [me]);

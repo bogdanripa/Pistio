@@ -59,10 +59,7 @@ final class MapLayers: @unchecked Sendable {
     let pistes: [Line]
     let lifts: [Line]
     let pointCount: Int
-    private let rawLabels: [MapLabel]
-    private var labelIds: [String: Int] = [:]
-    /// Decluttered labels by zoom (quarter steps): placing them is quadratic, so done once per zoom.
-    private var visibleByZoom: [Int: [Label]] = [:]
+    let labelSet: LabelSet
 
     init(map: ResortMap, labels: [MapLabel]) {
         let built = PisteLayers.companion.build(map: map)
@@ -74,8 +71,7 @@ final class MapLayers: @unchecked Sendable {
         pistes = built.pistes.map(convert)
         lifts = built.lifts.map(convert)
         pointCount = Int(built.pointCount(level: Int32(PisteLayers.companion.LEVEL_MAX_ZOOM.size - 1)))
-        rawLabels = labels
-        for (i, l) in labels.enumerated() { labelIds[l.id] = i }
+        labelSet = LabelSet(labels)
     }
 
     /// Lines to draw at [zoom]: simplified for it, and (zoomed in) only those near [view].
@@ -86,6 +82,24 @@ final class MapLayers: @unchecked Sendable {
             if let cull, !cull.intersects(l) { return nil }
             return (l.id, l.levels[min(level, l.levels.count - 1)])
         }
+    }
+
+    /// Labels that fit at [zoom], near [view]. Main thread only.
+    func labels(zoom: Double, view: ViewBox?) -> [Label] { labelSet.labels(zoom: zoom, view: view) }
+}
+
+/// Piste-map labels ([MapLabel]) as Swift values, decluttered once per zoom. The live map uses its area's; a past
+/// day's map ([PisteMapStyle.dayLabels]) has its own, with the runs and lifts of that day named from further out.
+final class LabelSet: @unchecked Sendable {
+    typealias Label = MapLayers.Label
+    private let rawLabels: [MapLabel]
+    private var labelIds: [String: Int] = [:]
+    /// Decluttered labels by zoom (quarter steps): placing them is quadratic, so done once per zoom.
+    private var visibleByZoom: [Int: [Label]] = [:]
+
+    init(_ labels: [MapLabel]) {
+        rawLabels = labels
+        for (i, l) in labels.enumerated() { labelIds[l.id] = i }
     }
 
     /// Labels that fit at [zoom], near [view]. Main thread only.

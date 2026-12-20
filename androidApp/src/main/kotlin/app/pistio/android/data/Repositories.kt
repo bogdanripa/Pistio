@@ -302,6 +302,38 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * The ski area a past day was skied in, for the Logbook: the open one if the day is in it, else one already in
+     * memory or on this phone, else downloaded once (≈ 7 × 7 km around the day's first fix). The open map stays as it is.
+     */
+    suspend fun mapContaining(c: app.pistio.core.Coordinate): ResortMap? {
+        val near = { m: ResortMap -> m.boundingBox?.expanded(2000.0)?.contains(c) == true }
+        _current.value?.takeIf(near)?.let { return it }
+        synchronized(recent) { recent.values.firstOrNull(near) }?.let { return it }
+        val info = (_downloaded.value + ResortInfo.presets).firstOrNull { it.box.contains(c) } ?: ResortInfo.around(c)
+        synchronized(recent) { recent[info.id] }?.let { return it }
+        return try {
+            val map = withContext(Dispatchers.IO) {
+                val file = File(dir, "${info.id}.json")
+                if (!file.exists()) {
+                    file.writeText(download(info).first)
+                    if (_downloaded.value.none { it.id == info.id }) {
+                        _downloaded.value = _downloaded.value + info
+                        downloadedFile.writeText(PistioJson.encodeResorts(_downloaded.value))
+                    }
+                }
+                OsmImporter.build(info.id, info.name, file.readText())
+            }
+            if (map.ways.isEmpty()) return null
+            synchronized(recent) { recent[info.id] = map }
+            app.pistio.android.Diag.log("area", "load_for_day", mapOf("id" to info.id))
+            map
+        } catch (e: Exception) {
+            app.pistio.android.Diag.error("area", "load_for_day_failed", e, mapOf("id" to info.id))
+            null
+        }
+    }
+
     /** Pistio's server keeps a copy of each ski area's map; the public OpenStreetMap servers are the fallback. */
     private fun download(info: ResortInfo): Pair<String, String> {
         val query = OsmImporter.overpassQuery(info.box)
