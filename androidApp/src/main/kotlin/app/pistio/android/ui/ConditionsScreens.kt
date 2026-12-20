@@ -415,7 +415,7 @@ private fun SuggestWebcamDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, 
                 val isImage = listOf(".jpg", ".jpeg", ".png", ".webp").any { link.lowercase().substringBefore('?').endsWith(it) }
                 scope.launch {
                     try {
-                        vm.container.server.suggestWebcam(name.trim(), q.center, link, isImage)
+                        vm.container.server.suggestWebcam(name.trim(), q.area.center, link, isImage)
                         vm.container.weather.load(q, force = true)
                         onDone()
                     } catch (e: Exception) {
