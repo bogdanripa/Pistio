@@ -7,6 +7,14 @@ final class PushDelegate: NSObject, UIApplicationDelegate {
         Task { @MainActor in AppModel.shared.pushTokenReceived(deviceToken) }
     }
 
+    /// A silent push (content-available). kind=snow: "35 cm of fresh snow at Sinaia", shown only when this phone was
+    /// last seen within radiusKm of the area (the server never knows where we are).
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        guard (userInfo["kind"] as? String) == "snow" else { return .noData }
+        await FreshSnow.received(userInfo, last: await MainActor.run { AppModel.shared.lastKnownPlace })
+        return .newData
+    }
+
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         // No push entitlement in the build (or the simulator without one): requests still show in-app.
         Task { @MainActor in Diag.log("push", "no_token", ["error": String(describing: error).prefix(200).description], level: "warn") }
@@ -80,6 +88,8 @@ struct PistioApp: App {
     }
 }
 
+struct ResortPageItem: Identifiable { let info: ResortInfo; var id: String { info.id } }
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
 
@@ -104,6 +114,14 @@ struct RootView: View {
         // A newer build: a banner at the top, over any tab.
         .overlay(alignment: .top) { UpdateBanner().animation(.spring, value: model.update.available) }
         .modifier(InviteWelcomeModifier())
+        // Explore (from the away card) and a resort page (from a panel, a snow or season notification).
+        .sheet(isPresented: $model.showExplore) { ExploreView() }
+        .sheet(item: Binding(get: { model.showExplore ? nil : model.resortPage.map(ResortPageItem.init) },
+                             set: { model.resortPage = $0?.info })) { item in
+            NavigationStack {
+                ResortPageView(info: item.info).toolbar { Button(sp.t(en: "Done", ro: "Gata")) { model.resortPage = nil } }
+            }
+        }
         .modifier(FriendRequestPromptModifier())
         .sheet(isPresented: Binding(get: { model.friendNudge.afterDay }, set: { model.friendNudge.afterDay = $0 })) {
             AfterDayFriendsSheet().presentationDetents([.large])

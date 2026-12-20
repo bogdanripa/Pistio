@@ -1,0 +1,551 @@
+import SwiftUI
+import SafariServices
+import Shared
+
+// Conditions at a ski area (the Ski tab's line and panel, the resort page) and Explore (any ski area, offline).
+// Data: ConditionsStore, asked only when a panel or page opens (or the app comes to the front at a ski area).
+
+/// "−6° at 2,000 m · 12 cm new · 4 cams ›" under the resort name on the Ski tab. Tap: the Conditions panel.
+struct ConditionsLine: View {
+    @Environment(AppModel.self) private var model
+    let info: ResortInfo
+    var onTap: () -> Void
+
+    var body: some View {
+        let sp = model.speech
+        let q = model.conditionsQuery(info)
+        let c = model.weather.cached(q)
+        Button(action: onTap) {
+            HStack(spacing: 6) {
+                Image(systemName: WeatherIcon.name(c?.top?.code.map { Int(truncating: $0) }))
+                    .symbolRenderingMode(.multicolor)
+                Text(c.flatMap { ConditionsText.shared.line(c: $0, s: sp) } ?? sp.t(en: "Conditions, forecast and webcams", ro: "Condiții, prognoză și camere"))
+                    .lineLimit(1)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            }
+            .font(.body(14, .semibold)).foregroundStyle(Color.brandInk)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(.regularMaterial, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(sp.t(en: "Opens the conditions", ro: "Deschide condițiile"))
+        // Once per area opened (cached 20 minutes); never polled.
+        .task(id: info.id) { await model.weather.load(q) }
+    }
+}
+
+enum WeatherIcon {
+    static func name(_ code: Int?) -> String {
+        switch ConditionsText.shared.symbol(code: code.map { KotlinInt(value: Int32($0)) }) {
+        case "sun": return "sun.max.fill"
+        case "partly": return "cloud.sun.fill"
+        case "fog": return "cloud.fog.fill"
+        case "rain": return "cloud.rain.fill"
+        case "snow": return "cloud.snow.fill"
+        case "storm": return "cloud.bolt.fill"
+        default: return "cloud.fill"
+        }
+    }
+}
+
+/// The Conditions line tapped: tiles, what skiers say, 5 days, webcams, and the way to the full resort page.
+struct ConditionsPanel: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let info: ResortInfo
+
+    var body: some View {
+        let sp = model.speech
+        let q = model.conditionsQuery(info)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let c = model.weather.cached(q) {
+                        WeatherTiles(c: c)
+                        ReportsBlock(c: c, info: info)
+                        ForecastStrip(c: c, days: 5)
+                        WebcamCarousel(c: c, info: info)
+                    } else {
+                        ConditionsPlaceholder(loading: model.weather.loading.contains(q.key))
+                    }
+                    Button {
+                        dismiss()
+                        Task { try? await Task.sleep(for: .milliseconds(350)); model.resortPage = info }
+                    } label: {
+                        HStack {
+                            Text(sp.t(en: "All conditions, forecast and webcams", ro: "Toate condițiile, prognoza și camerele")).font(.body(15, .bold))
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }
+                        .padding(14).background(Color.brandBlue.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .foregroundStyle(Color.brandBlue)
+                }
+                .padding()
+            }
+            .navigationTitle(info.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button(sp.t(en: "Done", ro: "Gata")) { dismiss() } }
+            .refreshable { await model.weather.load(q, force: true) }
+        }
+        .task { await model.weather.load(q) }
+    }
+}
+
+struct ConditionsPlaceholder: View {
+    @Environment(AppModel.self) private var model
+    let loading: Bool
+    var body: some View {
+        let sp = model.speech
+        HStack(spacing: 10) {
+            if loading { ProgressView() } else { Image(systemName: "wifi.slash").foregroundStyle(.secondary) }
+            Text(loading ? sp.t(en: "Getting the conditions…", ro: "Se încarcă condițiile…")
+                 : model.server.hasSession ? sp.t(en: "No conditions yet. They load when you're online.", ro: "Încă nu sunt condiții. Se încarcă atunci când ai internet.")
+                 : sp.t(en: "Sign in to see conditions.", ro: "Conectează-te ca să vezi condițiile."))
+                .font(.body(14)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// TOP · 1,980 m −6° Sunny · wind 25 km/h | BASE · 1,400 m −1° Fog.
+struct WeatherTiles: View {
+    @Environment(AppModel.self) private var model
+    let c: Conditions
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let t = c.top { tile(ConditionsText.shared.topTitle(w: t, s: model.speech), t, dark: true) }
+            if let b = c.base { tile(ConditionsText.shared.baseTitle(w: b, s: model.speech), b, dark: false) }
+        }
+    }
+
+    private func tile(_ title: String, _ w: WeatherNow, dark: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.body(11, .bold)).tracking(1).foregroundStyle(dark ? Color.brandTeal : Color.brandBlue)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(ConditionsText.shared.temp(c: w.tempC)).font(.display(34))
+                Image(systemName: WeatherIcon.name(w.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).font(.title3)
+            }
+            Text(ConditionsText.shared.tileDetail(w: w, s: model.speech)).font(.body(13)).lineLimit(2)
+                .foregroundStyle(dark ? .white.opacity(0.8) : .secondary)
+        }
+        .foregroundStyle(dark ? .white : Color.brandInk)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(dark ? AnyShapeStyle(Brand.hero) : AnyShapeStyle(Color(uiColor: .secondarySystemBackground)), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// "Skiers say: sunny, icy." · "3 reports, last 12 min ago" · How is it?
+struct ReportsBlock: View {
+    @Environment(AppModel.self) private var model
+    let c: Conditions
+    let info: ResortInfo
+    @State private var asking = false
+
+    var body: some View {
+        let sp = model.speech
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ConditionsText.shared.reportsLine(r: c.reports, s: sp) ?? sp.t(en: "What's it like up there?", ro: "Cum e sus?"))
+                    .font(.body(15, .semibold)).foregroundStyle(Color.brandInk)
+                Text(ConditionsText.shared.reportsDetail(r: c.reports, now: Date().epoch, s: sp)).font(.body(12)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button(sp.t(en: "How is it?", ro: "Cum e?")) { asking = true }
+                .font(.body(14, .bold)).buttonStyle(.borderedProminent).tint(Color.brandBlue)
+        }
+        .padding(14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .sheet(isPresented: $asking) { HowIsItSheet(info: info).presentationDetents([.medium]) }
+    }
+}
+
+/// "How is it?": one tap. The server takes it only from someone recording at a ski area.
+struct HowIsItSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let info: ResortInfo
+    @State private var message: String?
+    @State private var sending = false
+
+    var body: some View {
+        let sp = model.speech
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(sp.t(en: "Tell other skiers what it's like right now.", ro: "Spune-le celorlalți schiori cum e acum."))
+                    .font(.body(14)).foregroundStyle(.secondary)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+                    ForEach(ReportKind.entries, id: \.key) { k in
+                        Button { send(k) } label: {
+                            Text(k.label(s: sp)).font(.body(14, .semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered).disabled(sending)
+                    }
+                }
+                if let message { Text(message).font(.body(14, .semibold)).foregroundStyle(Color.brandInk) }
+                Spacer()
+            }
+            .padding()
+            .navigationTitle(sp.t(en: "How is it?", ro: "Cum e?"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button(sp.t(en: "Close", ro: "Închide")) { dismiss() } }
+        }
+    }
+
+    private func send(_ k: ReportKind) {
+        let sp = model.speech
+        sending = true
+        Task {
+            defer { sending = false }
+            do {
+                try await model.server.reportCondition(k)
+                message = sp.t(en: "Thanks! Others see it now.", ro: "Mulțumim! Ceilalți văd acum.")
+                await model.weather.load(model.conditionsQuery(info), force: true)
+                try? await Task.sleep(for: .seconds(1.2))
+                dismiss()
+            } catch {
+                message = PistioServer.status(of: error) == 403
+                    ? sp.t(en: "Reports come from skiers on the slopes: start your ski day first.", ro: "Rapoartele vin de la schiorii de pe pârtie: pornește întâi ziua de schi.")
+                    : sp.t(en: "Couldn't send it. Try again when you have signal.", ro: "Nu s-a putut trimite. Încearcă din nou când ai semnal.")
+            }
+        }
+    }
+}
+
+/// The forecast at the top: a strip of [days] (the panel) …
+struct ForecastStrip: View {
+    @Environment(AppModel.self) private var model
+    let c: Conditions
+    let days: Int
+
+    var body: some View {
+        let sp = model.speech
+        let list = Array(c.forecast.prefix(days))
+        if !list.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(Array(list.enumerated()), id: \.offset) { i, d in
+                    VStack(spacing: 4) {
+                        Text(ConditionsText.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(12, .bold)).foregroundStyle(.secondary)
+                        Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor)
+                        Text(ConditionsText.shared.temp(c: d.hiC)).font(.body(14, .bold))
+                        Text(ConditionsText.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary)
+                        Text(ConditionsText.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
+    }
+}
+
+/// … and a list of 7 (the resort page).
+struct ForecastList: View {
+    @Environment(AppModel.self) private var model
+    let c: Conditions
+
+    var body: some View {
+        let sp = model.speech
+        VStack(spacing: 0) {
+            ForEach(Array(c.forecast.prefix(7).enumerated()), id: \.offset) { i, d in
+                HStack(spacing: 10) {
+                    Text(ConditionsText.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(14, .bold)).frame(width: 48, alignment: .leading)
+                    Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).frame(width: 28)
+                    Text(ConditionsText.shared.weather(code: d.code, s: sp)).font(.body(14)).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer()
+                    Text(ConditionsText.shared.daySnow(d: d)).font(.body(13, .bold)).foregroundStyle(Color.brandBlue).frame(width: 48, alignment: .trailing)
+                    Text("\(ConditionsText.shared.temp(c: d.hiC)) / \(ConditionsText.shared.temp(c: d.loC))").font(.body(14, .semibold)).frame(width: 80, alignment: .trailing)
+                }
+                .padding(.vertical, 9)
+                if i < min(c.forecast.count, 7) - 1 { Divider() }
+            }
+        }
+        .padding(.horizontal, 14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// Webcams near the area: a picture when the feed has one, the page in the in-app browser. Long-press: report it.
+struct WebcamCarousel: View {
+    @Environment(AppModel.self) private var model
+    let c: Conditions
+    let info: ResortInfo
+    @State private var open: IdentifiedURL?
+    @State private var reporting: Webcam?
+    @State private var reported = false
+
+    var body: some View {
+        let sp = model.speech
+        if !c.webcams.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(c.webcams, id: \.id) { w in
+                        Button { if let u = w.openUrl.flatMap(URL.init(string:)) { open = IdentifiedURL(url: u) } } label: { card(w) }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button(sp.t(en: "Report a problem", ro: "Raportează o problemă"), systemImage: "exclamationmark.bubble") { reporting = w }
+                            }
+                    }
+                }
+            }
+            .sheet(item: $open) { SafariView(url: $0.url).ignoresSafeArea() }
+            .confirmationDialog(sp.t(en: "What's wrong with this webcam?", ro: "Ce nu e în regulă cu această cameră?"),
+                                isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
+                ForEach(WebcamProblem.entries, id: \.key) { p in
+                    Button(p.label(s: sp)) {
+                        guard let w = reporting else { return }
+                        Task { try? await model.server.reportWebcam(w.id, p); reported = true }
+                    }
+                }
+            }
+            .alert(sp.t(en: "Thanks, we'll look at it.", ro: "Mulțumim, ne uităm."), isPresented: $reported) { Button("OK") {} }
+        }
+    }
+
+    private func card(_ w: Webcam) -> some View {
+        let sp = model.speech
+        return ZStack(alignment: .bottomLeading) {
+            Group {
+                if let s = w.imageUrl, let u = URL(string: s) {
+                    AsyncImage(url: u) { img in img.resizable().scaledToFill() } placeholder: { Brand.hero }
+                } else {
+                    ZStack { Brand.hero; Image(systemName: "web.camera").font(.largeTitle).foregroundStyle(.white.opacity(0.6)) }
+                }
+            }
+            .frame(width: 220, height: 132).clipped()
+            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 2) {
+                if w.pending == true {
+                    Text(sp.t(en: "WAITING FOR REVIEW", ro: "ÎN AȘTEPTARE")).font(.body(10, .heavy)).tracking(1).foregroundStyle(Color.brandTeal)
+                } else {
+                    Text("LIVE").font(.body(10, .heavy)).tracking(1).padding(.horizontal, 5).padding(.vertical, 1)
+                        .background(Color.brandSignal, in: Capsule()).foregroundStyle(.white)
+                }
+                Text(w.name).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(1)
+            }
+            .padding(10)
+        }
+        .frame(width: 220, height: 132)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct IdentifiedURL: Identifiable { let url: URL; var id: String { url.absoluteString } }
+
+/// Webcam pages and the like, inside the app.
+struct SafariView: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
+    func updateUIViewController(_ vc: SFSafariViewController, context: Context) {}
+}
+
+/// "Suggest a webcam": a name and a link (page or picture). Shows to me at once, to others once approved.
+struct SuggestWebcamSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let info: ResortInfo
+    @State private var name = ""
+    @State private var link = ""
+    @State private var message: String?
+    @State private var sending = false
+
+    var body: some View {
+        let sp = model.speech
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(sp.t(en: "Name, e.g. Cota 2000", ro: "Nume, de ex. Cota 2000"), text: $name)
+                    TextField("https://…", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                } footer: {
+                    Text(sp.t(en: "A webcam page or picture near \(info.name). Others see it once we've checked it.",
+                              ro: "O pagină sau o imagine de cameră lângă \(info.name). Ceilalți o văd după ce o verificăm."))
+                }
+                if let message { Text(message) }
+            }
+            .navigationTitle(sp.t(en: "Suggest a webcam", ro: "Sugerează o cameră"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(sp.t(en: "Cancel", ro: "Renunță")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(sp.t(en: "Send", ro: "Trimite")) { send() }
+                        .disabled(sending || name.trimmingCharacters(in: .whitespaces).isEmpty || !link.lowercased().hasPrefix("https://"))
+                }
+            }
+        }
+    }
+
+    private func send() {
+        let sp = model.speech
+        sending = true
+        let l = link.trimmingCharacters(in: .whitespaces)
+        let isImage = [".jpg", ".jpeg", ".png", ".webp"].contains { l.lowercased().split(separator: "?").first?.hasSuffix($0) ?? false }
+        let q = model.conditionsQuery(info)
+        Task {
+            defer { sending = false }
+            do {
+                try await model.server.suggestWebcam(name: name.trimmingCharacters(in: .whitespaces), at: q.center, alt: nil, url: l, isImage: isImage)
+                await model.weather.load(q, force: true)
+                dismiss()
+            } catch {
+                message = sp.t(en: "Couldn't send it. Check the link and try again.", ro: "Nu s-a putut trimite. Verifică linkul și încearcă din nou.")
+            }
+        }
+    }
+}
+
+/// A ski area's page: open its slope map (a read-only visit), counts, weather now, what skiers say, 7 days, webcams.
+struct ResortPageView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let info: ResortInfo
+    @State private var suggesting = false
+
+    var body: some View {
+        let sp = model.speech
+        let q = model.conditionsQuery(info)
+        let c = model.weather.cached(q)
+        let here = model.lastKnownPlace
+        let km = here.map { Int((SkiAreas.catalog.distance(r: info, c: $0) / 1000).rounded()) }
+        let atIt = model.resorts.currentInfo?.id == info.id && !model.autoResort.away && !model.autoResort.browsing
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HeroHeader(eyebrow: atIt ? sp.t(en: "You're here", ro: "Ești aici")
+                           : km.map { sp.t(en: "Exploring · \($0) km away", ro: "Explorezi · la \($0) km") } ?? sp.t(en: "Exploring", ro: "Explorezi"),
+                           title: info.name) { EmptyView() } content: {
+                    if !atIt {
+                        Button { model.visit(info) } label: {
+                            Label(sp.t(en: "Open slope map", ro: "Deschide harta pârtiilor"), systemImage: "map")
+                                .font(.body(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10)
+                                .background(Color.brandTeal, in: Capsule()).foregroundStyle(Color.brandNavy)
+                        }
+                        .padding(.top, 12)
+                    }
+                }
+                .padding(.horizontal, -16)
+                stats(c)
+                if let c {
+                    section(sp.t(en: "WEATHER NOW", ro: "VREMEA ACUM")) { WeatherTiles(c: c) }
+                    ReportsBlock(c: c, info: info)
+                    if !c.forecast.isEmpty { section(ConditionsText.shared.forecastTitle(c: c, days: Int32(min(7, c.forecast.count)), s: sp)) { ForecastList(c: c) } }
+                    section(sp.t(en: "WEBCAMS", ro: "CAMERE WEB") + (c.webcams.isEmpty ? "" : " · " + ConditionsText.shared.camCount(n: Int32(c.webcams.count), s: sp))) {
+                        WebcamCarousel(c: c, info: info)
+                    }
+                } else {
+                    ConditionsPlaceholder(loading: model.weather.loading.contains(q.key))
+                }
+                Button { suggesting = true } label: {
+                    Label(sp.t(en: "Suggest a webcam", ro: "Sugerează o cameră"), systemImage: "plus.circle").font(.body(15, .bold))
+                }
+                .disabled(!model.server.hasSession)
+            }
+            .padding(.horizontal, 16).padding(.bottom, 24)
+        }
+        .background(Color(uiColor: .systemBackground))
+        .refreshable { await model.weather.load(q, force: true) }
+        .task { await model.weather.load(q) }
+        .sheet(isPresented: $suggesting) { SuggestWebcamSheet(info: info) }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func stats(_ c: Conditions?) -> some View {
+        let sp = model.speech
+        let counts = model.resorts.loadedMap(info.id).map { AreaCounts.companion.of(map: $0) }
+        HStack(spacing: 10) {
+            if let counts {
+                stat(counts.slopesOpen.map { "\($0)/\(counts.slopes)" } ?? "\(counts.slopes)", sp.t(en: counts.slopesOpen != nil ? "slopes open" : "slopes", ro: counts.slopesOpen != nil ? "pârtii deschise" : "pârtii"))
+                stat(counts.liftsOpen.map { "\($0)/\(counts.lifts)" } ?? "\(counts.lifts)", sp.t(en: counts.liftsOpen != nil ? "lifts running" : "lifts", ro: counts.liftsOpen != nil ? "instalații merg" : "instalații"))
+            }
+            if let c { stat("\(c.skiersToday)", sp.t(en: "Pistio skiers today", ro: "schiori Pistio azi")) }
+        }
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.display(28)).foregroundStyle(Color.brandInk)
+            Text(label).font(.body(12)).foregroundStyle(.secondary).lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.body(12, .heavy)).tracking(1.2).foregroundStyle(.secondary)
+            content()
+        }
+    }
+}
+
+/// Explore: any ski area in the world (the bundled catalog, offline). Your ski areas, Nearby, Popular, and search.
+struct ExploreView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        let sp = model.speech
+        let visited = Explore.shared.visitedCounts(resortIds: model.logbook.days.map(\.resortId))
+        let sections = Explore.shared.sections(catalog: SkiAreas.catalog, here: model.lastKnownPlace, visited: visited,
+                                               known: model.autoResort.known, query: query, s: sp)
+        NavigationStack {
+            List {
+                ForEach(sections, id: \.title) { s in
+                    Section(s.title) {
+                        ForEach(s.rows, id: \.area.id) { r in
+                            NavigationLink { ResortPageView(info: r.area) } label: { row(r) }
+                        }
+                    }
+                }
+                if sections.allSatisfy({ $0.rows.isEmpty }) {
+                    Text(sp.t(en: "No ski area by that name.", ro: "Nicio zonă de schi cu acest nume.")).foregroundStyle(.secondary)
+                }
+            }
+            .searchable(text: $query, prompt: sp.t(en: "Search any ski area", ro: "Caută orice zonă de schi"))
+            .navigationTitle(sp.t(en: "Explore", ro: "Explorează"))
+            .toolbar { Button(sp.t(en: "Done", ro: "Gata")) { dismiss() } }
+        }
+    }
+
+    private func row(_ r: Explore.Row) -> some View {
+        let c = model.weather.cached(ConditionsQuery.companion.of(info: r.area))
+        return HStack(spacing: 12) {
+            Text(String(r.area.name.prefix(1)).uppercased()).font(.display(18)).foregroundStyle(.white)
+                .frame(width: 40, height: 40).background(Brand.glow, in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.area.name).font(.body(16, .bold)).foregroundStyle(Color.brandInk).lineLimit(1)
+                Text(r.subtitle(s: model.speech)).font(.body(13)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if let t = c?.top?.tempC { Text(ConditionsText.shared.temp(c: t)).font(.body(15, .bold)).foregroundStyle(Color.brandInk) }
+        }
+    }
+}
+
+/// "FRESH SNOW NEAR YOU · Sinaia · 12 cm overnight" on the away card, from the last fresh-snow push (two days).
+struct FreshSnowRow: View {
+    @Environment(AppModel.self) private var model
+    let snow: FreshSnow
+
+    var body: some View {
+        let sp = model.speech
+        Button {
+            let c = Coordinate(latitude: snow.lat, longitude: snow.lon)
+            if let a = SkiAreas.catalog.near(c: c, radius: 15_000).first { model.resortPage = a }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "snowflake").font(.title2).foregroundStyle(Color.brandBlue)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sp.t(en: "FRESH SNOW NEAR YOU", ro: "ZĂPADĂ PROASPĂTĂ APROAPE")).font(.body(11, .heavy)).tracking(1).foregroundStyle(Color.brandBlue)
+                    Text(sp.t(en: "\(snow.areaName) · \(snow.cm) cm overnight", ro: "\(snow.areaName) · \(snow.cm) cm peste noapte"))
+                        .font(.body(15, .bold)).foregroundStyle(Color.brandInk)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }
+            .padding(12).background(Color.brandBlue.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+    }
+}

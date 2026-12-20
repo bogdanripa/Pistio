@@ -30,9 +30,14 @@ struct MoreView: View {
                     Text(sp.t(en: "At home Pistio only notices big moves, which costs almost no battery. Near a ski area it checks more often, "
                                 + "and while you ski it records continuously. Your location stays on this phone.",
                               ro: "Acasă, Pistio observă doar deplasările mari, aproape fără consum de baterie. Lângă o zonă de schi verifică mai des, "
-                                + "iar cât schiezi înregistrează continuu. Locația rămâne pe telefon."))
+                                + "iar cât schiezi înregistrează continuu. Locația rămâne pe telefon.")
+                         + " " + sp.t(en: "Automatic start (More > Notifications): at a ski area in the morning, Pistio starts recording on your first lift or run, tells you, and stops when you leave the ski area.",
+                                     ro: "Pornire automată (Mai mult > Notificări): dimineața, într-o zonă de schi, Pistio pornește înregistrarea la primul teleschi sau prima coborâre, îți spune, și se oprește când pleci din zona de schi."))
                 }
                 Section {
+                    NavigationLink { NotificationsView() } label: {
+                        Label(sp.t(en: "Notifications", ro: "Notificări"), systemImage: "bell.badge")
+                    }
                     Button { showContribute = true } label: {
                         Label(sp.t(en: "Improve the map", ro: "Îmbunătățește harta"), systemImage: "map")
                     }

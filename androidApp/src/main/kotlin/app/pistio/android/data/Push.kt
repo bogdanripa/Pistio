@@ -42,6 +42,8 @@ class PushRegistrar(
     private val onFriendPush: () -> Unit,
     /** A quick message arrived: into its thread (returns it, or null when the push isn't one). */
     private val onMessage: (Map<String, String>) -> app.pistio.core.social.QuickMessage? = { null },
+    /** Where this phone was last seen (fresh-snow pushes show only within their radius). */
+    private val lastPlace: () -> app.pistio.core.Coordinate? = { null },
     /** The friend whose sheet is on screen: their messages show there, no notification. */
     private val visibleFriend: () -> String? = { null },
 ) {
@@ -184,6 +186,16 @@ class PushRegistrar(
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return
             update(data); return
+        }
+        // Fresh snow (silent; shown only when we're near) and season openings (a normal notice): the resort's page.
+        if (kind == "snow" || kind == "season") {
+            Diag.log("push", "received", mapOf("kind" to kind))
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+            if (kind == "snow") FreshSnow.received(context, data, lastPlace())
+            else FreshSnow.show(context, data["title"].orEmpty(), data["body"].orEmpty(), data["lat"]?.toDoubleOrNull(),
+                data["lon"]?.toDoubleOrNull(), 32, data["areaName"] ?: data["area"])
+            return
         }
         if (kind == "group") {
             Diag.log("push", "received", mapOf("kind" to kind))

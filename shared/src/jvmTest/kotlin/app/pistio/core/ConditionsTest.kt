@@ -1,0 +1,138 @@
+package app.pistio.core
+
+import app.pistio.core.conditions.AreaCounts
+import app.pistio.core.conditions.ConditionsQuery
+import app.pistio.core.conditions.ConditionsText
+import app.pistio.core.conditions.Explore
+import app.pistio.core.conditions.SnowPush
+import app.pistio.core.i18n.Lang
+import app.pistio.core.i18n.Speech
+import app.pistio.core.map.OsmImporter
+import app.pistio.core.map.ResortInfo
+import app.pistio.core.map.SkiAreaCatalog
+import app.pistio.core.social.FriendsSkiing
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Conditions, Explore, fresh-snow pushes, notification settings and "already skiing" only at my own ski area: on
+ * the real Campiglio map (resources/campiglio-osm.json, © OpenStreetMap contributors, ODbL), the real catalog, and
+ * a server reply in the exact shape server/conditions.js sends.
+ */
+class ConditionsTest {
+    private val en = Speech(Lang.EN, null)
+    private val ro = Speech(Lang.RO, null)
+    private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "shared/catalog/skiareas.tsv").isFile }
+    private val catalog = SkiAreaCatalog.parse(File(root, "shared/catalog/skiareas.tsv").readText())
+    private val campiglio = OsmImporter.build("madonna-di-campiglio", "Campiglio",
+        ConditionsTest::class.java.getResource("/campiglio-osm.json")!!.readText())
+
+    private val reply = """
+        {"top":{"alt":1980,"tempC":-6.2,"code":0,"windKmh":24.8,"snowCm":12.4},"base":{"alt":1400,"tempC":-0.6,"code":45,"windKmh":6,"snowCm":3},
+         "forecast":[{"day":"2026-12-20","code":0,"hiC":-4,"loC":-9,"snowCm":0,"windKmh":20},{"day":"2026-12-21","code":3,"hiC":-3,"loC":-8,"snowCm":0},
+           {"day":"2026-12-22","code":73,"hiC":-6,"loC":-11,"snowCm":18.2},{"day":"2026-12-23","code":85,"hiC":-8,"loC":-13,"snowCm":7},
+           {"day":"2026-12-24","code":1,"hiC":-5,"loC":-12,"snowCm":0},{"day":"2026-12-25","code":0,"hiC":-3,"loC":-10,"snowCm":null},
+           {"day":"2026-12-26","code":2,"hiC":-2,"loC":-7,"snowCm":0}],
+         "reports":{"count":3,"lastAt":1797765480,"kinds":[{"kind":"sunny","n":2},{"kind":"icy","n":1}]},
+         "webcams":[{"id":"1","name":"Cota 2000","lat":45.3493,"lon":25.5133,"alt":1980,"imageUrl":"https://a.example/c.jpg","pageUrl":"https://a.example/c","source":"seed"},
+           {"id":"2","name":"Valea Dorului","lat":45.36,"lon":25.51,"pageUrl":"https://a.example/v","source":"user","pending":true},
+           {"id":"3","name":"Cota 1400","lat":45.35,"lon":25.53,"imageUrl":"https://a.example/1400.jpg"},
+           {"id":"4","name":"Carp","lat":45.35,"lon":25.52,"pageUrl":"https://a.example/carp","extra":"ignored"}],
+         "skiersToday":23,"newServerField":true}
+    """.trimIndent()
+
+    @Test fun serverReplyReadsAndSaysTheLine() {
+        val c = assertNotNull(PistioJson.decodeConditions(reply))
+        assertEquals("−6° at 2,000 m · 12 cm new · 4 cams", ConditionsText.line(c, en))
+        assertEquals("−6° la 2,000 m · 12 cm noi · 4 camere", ConditionsText.line(c, ro))
+        assertEquals("TOP · 1,980 m", ConditionsText.topTitle(c.top!!, en))
+        assertEquals("Sunny · wind 25 km/h", ConditionsText.tileDetail(c.top!!, en))
+        assertEquals("Fog", ConditionsText.tileDetail(c.base!!, en))
+        assertEquals("−1°", ConditionsText.temp(c.base!!.tempC))
+        assertEquals("Skiers say: sunny, icy.", ConditionsText.reportsLine(c.reports, en))
+        assertEquals("3 reports, last 12 min ago", ConditionsText.reportsDetail(c.reports, 1797765480.0 + 12 * 60, en))
+        assertEquals("NEXT 7 DAYS AT 2,000 m", ConditionsText.forecastTitle(c, 7, en))
+        assertEquals(listOf("Today", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"), c.forecast.mapIndexed { i, d -> ConditionsText.dayLabel(d.day, i, en) })
+        assertEquals("18 cm", ConditionsText.daySnow(c.forecast[2]))
+        assertEquals("–", ConditionsText.daySnow(c.forecast[5]))
+        assertEquals("23 Pistio skiers today", ConditionsText.skiersToday(c.skiersToday, en))
+        assertEquals("https://a.example/1400.jpg", c.webcams[2].openUrl)
+        // Cached on the phone and read back the same.
+        val cached = c.copy(fetchedAt = 1000.0)
+        assertEquals(cached, PistioJson.decodeConditions(PistioJson.encodeConditions(cached)))
+        assertTrue(cached.isFresh(1000.0 + 600)); assertFalse(cached.isFresh(1000.0 + 1500))
+        assertNull(PistioJson.decodeConditions("<html>502</html>"))
+    }
+
+    @Test fun quietDayHasAShortLine() {
+        val c = PistioJson.decodeConditions("""{"top":{"alt":2440,"tempC":2.4,"code":3,"snowCm":0},"forecast":[],"reports":{"count":0},"webcams":[],"skiersToday":0}""")!!
+        assertEquals("2° at 2,400 m", ConditionsText.line(c, en))
+        assertEquals("No reports from the mountain in the last 3 hours", ConditionsText.reportsDetail(c.reports, 0.0, en))
+        assertNull(ConditionsText.line(PistioJson.decodeConditions("{}")!!, en))
+    }
+
+    /** Campiglio's real map: the top is a high lift station (Grostè, 5 Laghi…), the base a valley one. */
+    @Test fun referencePointsFromTheRealMap() {
+        val q = ConditionsQuery.of(ResortInfo.presets.first(), campiglio)
+        val top = assertNotNull(q.top); val base = assertNotNull(q.base)
+        assertTrue(top.alt!! in 2_000.0..2_700.0, "top ${top.alt}")
+        assertTrue(base.alt!! in 700.0..1_700.0, "base ${base.alt}")
+        assertTrue(q.radius in 1_000.0..20_000.0)
+        assertTrue(q.queryString.matches(Regex("""lat=[\d.]+&lon=[\d.]+&r=\d+&top=[\d.]+,[\d.]+,\d+&base=[\d.]+,[\d.]+,\d+""")), q.queryString)
+        val counts = AreaCounts.of(campiglio)
+        assertTrue(counts.slopes in 40..200 && counts.lifts in 30..120, counts.toString())
+        // No map yet (an area from the catalog): middle and radius only.
+        val bare = ConditionsQuery.of(catalog.areas.first { it.name == "Sinaia" })
+        assertNull(bare.top); assertTrue(bare.queryString.startsWith("lat=45.3"))
+    }
+
+    @Test fun freshSnowOnlyWhenNear() {
+        val sinaia = mapOf("lat" to "45.355", "lon" to "25.52", "radiusKm" to "250", "cm" to "35")
+        assertTrue(SnowPush.shouldShow(Coordinate(44.4268, 26.1025), sinaia))      // Bucharest, ~120 km
+        assertFalse(SnowPush.shouldShow(Coordinate(46.2, 10.83), sinaia))           // Campiglio
+        assertFalse(SnowPush.shouldShow(null, sinaia))                              // never located: say nothing
+        assertFalse(SnowPush.shouldShow(Coordinate(44.4, 26.1), mapOf("cm" to "35")))
+    }
+
+    @Test fun exploreFromBucharest() {
+        val bucharest = Coordinate(44.4268, 26.1025)
+        val visited = Explore.visitedCounts(listOf("madonna-di-campiglio", "madonna-di-campiglio", null, "area-4535-2551"))
+        val sections = Explore.sections(catalog, bucharest, visited, ResortInfo.presets, "", en)
+        assertEquals(listOf("YOUR SKI AREAS", "NEARBY", "POPULAR"), sections.map { it.title })
+        val mine = sections[0].rows
+        assertEquals("Madonna di Campiglio", mine[0].area.name); assertEquals(2, mine[0].skiedDays)
+        assertEquals("Sinaia", mine[1].area.name)   // the day tagged "area near you" there
+        assertTrue(mine[1].subtitle(en).startsWith("Romania · "), mine[1].subtitle(en))
+        assertTrue(sections[1].rows.all { it.km!! <= 150 })
+        assertTrue(sections[2].rows.size >= 8)
+        val hits = Explore.sections(catalog, bucharest, emptyMap(), ResortInfo.presets, "brasov", en).single().rows
+        assertEquals("Poiana Brașov", hits.first().area.name)
+        assertTrue(Explore.sections(catalog, null, emptyMap(), emptyList(), "", en).single().title == "POPULAR")
+    }
+
+    @Test fun notificationSettingsReadWithDefaults() {
+        val p = PistioJson.decodeNotificationPrefs("""{"requests":true,"friendDays":false,"snow":false,"future":true}""")!!
+        assertFalse(p.friendDays); assertFalse(p.snow); assertTrue(p.season); assertTrue(p.arrival)
+        assertTrue(p.with("snow", true).snow)
+        assertEquals(8, app.pistio.core.conditions.NotificationPrefs.kinds(en).size)
+        assertTrue(PistioJson.encodeNotificationPrefs(p).contains("\"season\":true"))
+        val a = PistioJson.decodeArrival("""{"skiing":[{"id":"u1","name":"Bogdan Ripa","since":1797760000}]}""")
+        assertEquals("Bogdan", a.single().firstName)
+        assertTrue(PistioJson.decodeArrival("oops").isEmpty())
+    }
+
+    @Test fun alreadySkiingOnlyAtMyArea() {
+        val now = 1797765480.0
+        val sergiu = FriendsSkiing.Seen("s", "Sergiu", true, false, now - 60)
+        val where = mapOf("s" to Coordinate(46.23, 10.83))
+        val campiglioBox = ResortInfo.presets.first().box
+        assertEquals(1, FriendsSkiing.atMyArea(listOf(sergiu), where, campiglioBox).size)
+        assertTrue(FriendsSkiing.atMyArea(listOf(sergiu), where, null).isEmpty())                       // I'm at home
+        assertTrue(FriendsSkiing.atMyArea(listOf(sergiu), where, ResortInfo.presets[1].box).isEmpty())  // I'm at Poiana
+    }
+}

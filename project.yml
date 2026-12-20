@@ -20,8 +20,8 @@ settings:
     # Bogdan Ripa's paid team; signing is automatic (Xcode or an App Store Connect API key).
     DEVELOPMENT_TEAM: Y6SUP9Q5H2
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "1.0.3"
-    CURRENT_PROJECT_VERSION: "26"
+    MARKETING_VERSION: "1.0.4"
+    CURRENT_PROJECT_VERSION: "27"
 
 targets:
   Pistio:
@@ -31,6 +31,9 @@ targets:
       - path: Pistio
       - path: WatchShared
       - path: LiveActivity
+      # The world's ski areas, for recognising a first visit offline (tools/skiareas).
+      - path: shared/catalog/skiareas.tsv
+        buildPhase: resources
     configFiles:
       Debug: Config/Pistio.xcconfig
       Release: Config/Pistio.xcconfig
@@ -94,7 +97,7 @@ targets:
         UIAppFonts: [Anton-Regular.ttf, Manrope-Medium.ttf, Manrope-SemiBold.ttf, Manrope-Bold.ttf, Manrope-ExtraBold.ttf]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         # audio: spoken guidance with the screen off.
-        UIBackgroundModes: [location, audio]
+        UIBackgroundModes: [location, audio, remote-notification]
         NSMicrophoneUsageDescription: >-
           Talk to Pistio hands-free: say where you want to go, like "take me to slope 32".
         NSSpeechRecognitionUsageDescription: >-

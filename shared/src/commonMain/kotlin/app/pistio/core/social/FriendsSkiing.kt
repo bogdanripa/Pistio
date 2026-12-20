@@ -48,6 +48,18 @@ object FriendsSkiing {
             .sortedByDescending { it.updatedAt }
     }
 
+    /**
+     * Only while I'm at the same ski area: [myArea] is the box of the area I'm in now (null when I'm away from the
+     * slopes or only exploring another area), and each friend counts only when their last position ([where]) is in
+     * it, with [MARGIN_M] to spare. At home I never read "Sergiu is already skiing".
+     */
+    fun atMyArea(friends: List<Seen>, where: Map<String, app.pistio.core.Coordinate>, myArea: app.pistio.core.BoundingBox?): List<Seen> {
+        val box = myArea?.expanded(MARGIN_M) ?: return emptyList()
+        return friends.filter { f -> where[f.id]?.let { box.contains(it) } == true }
+    }
+
+    const val MARGIN_M = 2_000.0
+
     /** For Swift, which can't use default arguments: the phone's time zone. */
     fun who(friends: List<Seen>, loadedAt: Double?, now: Double, recording: Boolean, demo: Boolean): List<Seen> =
         who(friends, loadedAt, now, recording, demo, TimeZone.currentSystemDefault())

@@ -55,8 +55,11 @@ data class PresenceMemory(
     val welcomedDay: String? = null,
 )
 
-/** START: "Start recording?" (may also be the welcome). WELCOME: arrived outside skiing hours. FINISH: end of day. */
-enum class NudgeKind { START, WELCOME, FINISH }
+/**
+ * START: "Start recording?" (may also be the welcome). WELCOME: arrived outside skiing hours. FINISH: end of day.
+ * FRIENDS: right after a welcome, "Bogdan is also skiing here" (a second notification; opens the map on them).
+ */
+enum class NudgeKind { START, WELCOME, FINISH, FRIENDS }
 
 data class Nudge(val kind: NudgeKind, val resortId: String?, val title: String, val text: String)
 
@@ -66,7 +69,10 @@ data class PresenceDecision(
     val mode: LocationMode,
     val nudge: Nudge?,
     val memory: PresenceMemory,
-)
+) {
+    /** [zone] for Swift, where `zone` clashes with NSObject's. */
+    val place: PresenceZone get() = zone
+}
 
 /**
  * Decides, from one location fix, how often to look again and whether to remind the skier to
@@ -227,4 +233,22 @@ class PresencePolicy(
     }
 
     data class Region(val id: String, val resortId: String, val center: Coordinate, val radius: Double, val zone: PresenceZone)
+}
+
+/**
+ * The second arrival notification: "Bogdan is also skiing here" / "Bogdan and Maria are also skiing here" /
+ * "Bogdan and 2 friends are also skiing here". Null when nobody is (or we couldn't ask: offline).
+ */
+fun friendsSkiingNudge(names: List<String>, resort: app.pistio.core.map.ResortInfo?, s: Speech): Nudge? {
+    if (names.isEmpty()) return null
+    val first = names.first()
+    val title = when (names.size) {
+        1 -> s.t("$first is also skiing here", "Și $first schiază aici")
+        2 -> s.t("$first and ${names[1]} are also skiing here", "Și $first și ${names[1]} schiază aici")
+        else -> s.t("$first and ${names.size - 1} friends are also skiing here", "Și $first și încă ${names.size - 1} prieteni schiază aici")
+    }
+    val where = resort?.name
+    val text = if (where != null) s.t("Tap to see where they are at $where.", "Atinge ca să vezi unde sunt la $where.")
+        else s.t("Tap to see where they are.", "Atinge ca să vezi unde sunt.")
+    return Nudge(NudgeKind.FRIENDS, resort?.id, title, text)
 }

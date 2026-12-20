@@ -151,6 +151,7 @@ final class LocationRecorder: NSObject {
     func resume() {
         guard isRecording, restoredFromCheckpoint else { return }
         restoredFromCheckpoint = false
+        leaveAwayMode()
         beginBackgroundUpdates()
         manager.startUpdatingLocation()
         startAltimeter()
@@ -166,11 +167,64 @@ final class LocationRecorder: NSObject {
     /// Whether the map wants GPS while nothing records: not on the sign-in screen, which has no map (battery).
     @ObservationIgnored var mapWantsLocation: () -> Bool = { true }
 
-    /// Location for the map, without recording.
+    /// Whether I'm at a ski area (one is open and I'm in it, not exploring from afar): only then does the map get GPS.
+    @ObservationIgnored var mapAtSkiArea: () -> Bool = { true }
+    /// Away from the slopes with nothing recording: no GPS, one rough fix now and then.
+    @ObservationIgnored private(set) var awayMode = false
+
+    /// Location for the map, without recording. At a ski area (or during a day): GPS for the blue dot. Away from
+    /// the slopes: no continuous updates at all (no location arrow); the last known fix or one rough Wi-Fi/cell fix
+    /// for the "not at a ski area" card, Explore and friends. Arriving (regions, significant changes, or that fix
+    /// opening an area) switches GPS on; leaving switches it off.
     func startMonitoring() {
-        if isRecording { beginBackgroundUpdates(); if !isPaused { startAltimeter() } }
-        else if !mapWantsLocation() { return }
-        manager.startUpdatingLocation()
+        if isRecording {
+            leaveAwayMode()
+            beginBackgroundUpdates(); if !isPaused { startAltimeter() }
+            manager.startUpdatingLocation()
+            return
+        }
+        guard mapWantsLocation() else { return }
+        if mapAtSkiArea() {
+            leaveAwayMode()
+            manager.startUpdatingLocation()
+            return
+        }
+        if !awayMode { Diag.log("location", "away_no_gps") }
+        awayMode = true
+        manager.stopUpdatingLocation()
+        manager.allowsBackgroundLocationUpdates = false
+        manager.showsBackgroundLocationIndicator = false
+        backgroundSession?.invalidate()
+        backgroundSession = nil
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.distanceFilter = kCLDistanceFilterNone
+        if let l = manager.location, Date().timeIntervalSince(l.timestamp) < 10 * 60 { ingestCoarse(l) }
+        else { manager.requestLocation() }
+    }
+
+    private func leaveAwayMode() {
+        guard awayMode else { return }
+        awayMode = false
+        fullPower()
+        Diag.log("location", "ski_area_gps")
+    }
+
+    /// Arrived at or left a ski area while on screen: GPS follows.
+    func placeChanged() {
+        guard appActive, !isRecording, authorization == .authorizedWhenInUse || authorization == .authorizedAlways else { return }
+        startMonitoring()
+    }
+
+    /// A rough fix away from the slopes: where I am, too rough for a track (never while recording).
+    private func ingestCoarse(_ loc: CLLocation) {
+        guard !isRecording, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 3_000 else { return }
+        if loc.horizontalAccuracy <= 50 { ingest([loc]); return }
+        if let last = lastPoint, last.time >= loc.timestamp.epoch { return }
+        let point = TrackPoint(time: loc.timestamp.epoch,
+                               coordinate: Coordinate(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude),
+                               altitude: nil, horizontalAccuracy: KotlinDouble(value: loc.horizontalAccuracy), speed: nil)
+        lastPoint = point
+        onLocation?(point)
     }
 
     /// The app is on screen: the map gets live fixes again.
@@ -223,6 +277,7 @@ final class LocationRecorder: NSObject {
         isDemo = false
         isRecording = true
         restoredFromCheckpoint = false
+        leaveAwayMode()
         beginBackgroundUpdates()
         manager.startUpdatingLocation()
         startAltimeter()
@@ -272,9 +327,18 @@ final class LocationRecorder: NSObject {
         isDemo = false
         points = []
         onStop?()
+        // The day is over: on screen the map's location follows where I am (no GPS away from the slopes); off screen, none.
+        if appActive { startMonitoring() } else { manager.stopUpdatingLocation() }
         // A made-up demo morning is never saved to the Logbook (it would pass for a real day).
         guard recorded.count >= 20, !wasDemo else { return }
         onFinishDay?(PistioCore.shared.recordedDay(points: recorded))
+    }
+
+    /// "Undo" on an automatic start: ends the recording without saving a day.
+    func discardRecording() {
+        guard isRecording else { return }
+        points = []
+        stopRecording()
     }
 
     /// Pauses the recording by hand: it waits for [resumeRecording], whatever the skier does.
@@ -435,14 +499,16 @@ final class LocationRecorder: NSObject {
     fileprivate func updateAuthorization(_ status: CLAuthorizationStatus) {
         authorization = status
         if (status == .authorizedWhenInUse || status == .authorizedAlways) && ((appActive && mapWantsLocation()) || isRecording) {
-            manager.startUpdatingLocation()
+            startMonitoring()
         }
     }
 }
 
 extension LocationRecorder: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        Task { @MainActor in self.ingest(locations) }
+        Task { @MainActor in
+            if self.awayMode, !self.isRecording { locations.forEach { self.ingestCoarse($0) } } else { self.ingest(locations) }
+        }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {

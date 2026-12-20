@@ -135,6 +135,22 @@ final class AutoResort {
         names = AreaBrowser.shared.names(view: view, known: known, listed: listed, openId: resorts.currentInfo?.id)
     }
 
+    /// Explore's "Open slope map": look around [info] for a while (15 minutes, or until "Back").
+    func explore(_ info: ResortInfo) {
+        browseUntil = Date().epoch + 15 * 60
+        browsing = true
+        welcome = nil
+        guard resorts.currentInfo?.id != info.id else { return }
+        Task { await resorts.select(info) }
+    }
+
+    /// "Back to where I am": stop exploring; the area you're in opens again (or the away card).
+    func endExplore() {
+        browseUntil = 0
+        browsing = false
+        if let here { lastLookup = nil; onLocation(here) }
+    }
+
     private func browse(_ info: ResortInfo) {
         browseUntil = Date().epoch + 15 * 60
         // Back over the area you're in: that's not exploring.

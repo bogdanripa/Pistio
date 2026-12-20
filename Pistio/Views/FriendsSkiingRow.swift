@@ -21,8 +21,12 @@ extension AppModel {
         }
         let demo = isGuest || (account.account?.id.hasPrefix("review:") ?? false)
         let loadedAt = friends.loadedAt?.epoch
-        let ids = FriendsSkiing.shared.who(friends: seen, loadedAt: loadedAt.map { KotlinDouble(value: $0) }, now: Date().epoch,
-                                           recording: recorder.isRecording, demo: demo).map(\.id)
+        let who = FriendsSkiing.shared.who(friends: seen, loadedAt: loadedAt.map { KotlinDouble(value: $0) }, now: Date().epoch,
+                                           recording: recorder.isRecording, demo: demo)
+        // Only while I'm at that ski area myself (not at home, not exploring another one).
+        let myArea = autoResort.hereInArea(other: recorder.lastPoint.map { ($0.coordinate, $0.time) }) != nil ? resorts.currentInfo?.box : nil
+        let ids = FriendsSkiing.shared.atMyArea(friends: who, where: Dictionary(uniqueKeysWithValues: live.map { ($0.id, $0.position) }),
+                                                myArea: myArea).map(\.id)
         return ids.compactMap { id in live.first { $0.id == id } }
     }
 }
