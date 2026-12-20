@@ -36,6 +36,10 @@ final class PresenceMonitor: NSObject {
         let sp = model.speech
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.welcomeCategory, actions: [], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.friendsCategory, actions: [], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.autoCategory, actions: [
+                UNNotificationAction(identifier: "undo", title: sp.t(en: "Undo", ro: "Anulează"), options: [.destructive]),
+            ], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.startCategory, actions: [
                 UNNotificationAction(identifier: "start", title: sp.t(en: "Start", ro: "Pornește"), options: [.foreground]),
                 UNNotificationAction(identifier: "notToday", title: sp.t(en: "Not today", ro: "Nu azi")),
@@ -47,12 +51,55 @@ final class PresenceMonitor: NSObject {
         ])
     }
 
+    #if DEBUG
+    /// Screenshots, debug builds only: `-presenceArrive 45.357,25.51` feeds one arrival fix a few seconds after launch.
+    func debugArrival() {
+        guard let v = UserDefaults.standard.string(forKey: "presenceArrive") else { return }
+        let p = v.split(separator: ",").compactMap { Double($0) }
+        guard p.count == 2 else { return }
+        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            self.handle(CLLocation(coordinate: CLLocationCoordinate2D(latitude: p[0], longitude: p[1]), altitude: 1400,
+                                   horizontalAccuracy: 50, verticalAccuracy: 20, timestamp: Date()))
+        }
+    }
+    #endif
+
+    /// The last place the presence checks saw (any time): for fresh-snow pushes and Explore distances.
+    var lastKnown: Coordinate? { memory.last?.coordinate }
+
     var hasAlwaysPermission: Bool { manager.authorizationStatus == .authorizedAlways }
 
-    private var policy: PresencePolicy {
-        let resorts = model.resorts.presets + model.resorts.downloaded.filter { d in !model.resorts.presets.contains { $0.id == d.id } }
-        return PresencePolicy(resorts: resorts)
+    /// "Bogdan is also skiing here": a second notification right after the welcome.
+    static let friendsCategory = "pistio.friendsHere"
+    /// "Started your ski day at Sinaia" (Undo) and "Saved your ski day".
+    static let autoCategory = "pistio.auto"
+    private static let autoDayKey = "autoStartedDay"
+
+    /// After arriving in skiing hours (automatic start on): GPS for a while, until a lift ride or a run shows the day has begun.
+    private var watchingSince: Date?
+    private let detector = SkiStartDetector()
+    private var lastHandled: Date?
+    /// GPS watching stops after this long without a lift or a run (then it only asked).
+    private static let watchFor: TimeInterval = 2 * 3600
+    private var autoStartedDay: String? {
+        get { UserDefaults.standard.string(forKey: Self.autoDayKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.autoDayKey) }
     }
+
+    /// Presets and downloaded areas.
+    private var known: [ResortInfo] {
+        model.resorts.presets + model.resorts.downloaded.filter { d in !model.resorts.presets.contains { $0.id == d.id } }
+    }
+
+    /// Known areas plus every ski area in the world within 60 km of [here] (the bundled catalog): arriving
+    /// somewhere never opened in Pistio still gets "Welcome to …".
+    private func policy(near here: Coordinate?) -> PresencePolicy {
+        guard let here else { return PresencePolicy(resorts: known) }
+        return PresencePolicy(resorts: SkiAreas.catalog.around(c: here, known: known, radius: 60_000))
+    }
+    private var policy: PresencePolicy { policy(near: memory.last?.coordinate) }
 
     private var memory: PresenceMemory {
         get {
@@ -86,7 +133,10 @@ final class PresenceMonitor: NSObject {
 
     private func armRegions(near here: Coordinate?) {
         manager.monitoredRegions.forEach { manager.stopMonitoring(for: $0) }
-        let regions = policy.regions().sorted { a, b in
+        // The nearest ski areas in the world (catalog) and the known ones; iOS watches 20 circles, two per area.
+        let areas = here.map { SkiAreas.catalog.around(c: $0, known: known, radius: 0) + SkiAreas.catalog.nearest(c: $0, n: 10) } ?? known
+        var seen = Set<String>()
+        let regions = PresencePolicy(resorts: areas.filter { seen.insert($0.id).inserted }).regions().sorted { a, b in
             guard let here else { return false }
             return here.distanceTo(other: a.center) < here.distanceTo(other: b.center)
         }.prefix(20)
@@ -105,17 +155,121 @@ final class PresenceMonitor: NSObject {
                                     altitude: location.verticalAccuracy >= 0 ? KotlinDouble(value: location.altitude) : nil,
                                     speed: location.speed >= 0 ? KotlinDouble(value: location.speed) : nil)
         let before = memory.last?.coordinate
-        let decision = policy.decide(sample: sample, memory: memory, isRecording: model.recorder.isRecording,
+        let decision = policy(near: sample.coordinate).decide(sample: sample, memory: memory, isRecording: model.recorder.isRecording,
                                      localHour: Int32(cal.component(.hour, from: location.timestamp)), localDay: day,
                                      speech: model.speech, remindersOn: model.settings.skiDayReminders)
         memory = decision.memory
+        lastHandled = Date()
+        let hour = cal.component(.hour, from: location.timestamp)
+        // Started by itself today and now well away from the ski area: stop and save, and say so.
+        if model.recorder.isRecording, autoStartedDay == day, decision.place == .far {
+            model.recorder.stopRecording()
+            autoStartedDay = nil
+            notifyAuto(title: model.speech.t(en: "Saved your ski day", ro: "Ziua de schi a fost salvată"),
+                       body: model.speech.t(en: "You left the ski area, so Pistio stopped recording. It's in your Logbook.",
+                                            ro: "Ai plecat din zona de schi, așa că Pistio a oprit înregistrarea. E în Jurnal."), undo: false)
+            return
+        }
+        watchForSkiing(decision, hour: hour, day: day)
         if let n = decision.nudge {
-            notify(n)
+            // "Welcome to Sinaia" is an arrival notice: More > Notifications can turn it off (start reminders stay).
+            if n.kind != .welcome || model.notificationSettings.prefs.arrival { notify(n) }
             // Arriving: get the piste map ready before the app is even opened.
-            if n.kind != .finish, let r = decision.resort { model.autoResort.open(r) }
+            if n.kind != .finish, let r = decision.resort {
+                model.autoResort.open(r)
+                announceFriendsHere(at: r, from: sample.coordinate)
+            }
         }
         // Re-pick the 20 nearest ski areas after a long move.
         if let before, before.distanceTo(other: sample.coordinate) > 50_000 { armRegions(near: sample.coordinate) }
+    }
+
+    /// At the ski area in the morning, not recording, automatic start on: watch GPS (for two hours at most) for the
+    /// first lift ride or run. Otherwise stop watching.
+    private func watchForSkiing(_ d: PresenceDecision, hour: Int, day: String) {
+        let wanted = model.settings.autoStartDay && model.settings.skiDayReminders && !model.recorder.isRecording
+            && d.place == .atResort && (7..<15).contains(hour) && autoStartedDay != day && memory.quietDay != day
+        if wanted, watchingSince == nil {
+            watchingSince = Date()
+            detector.reset()
+            manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+            manager.distanceFilter = 25
+            manager.activityType = .fitness
+            manager.pausesLocationUpdatesAutomatically = true
+            manager.allowsBackgroundLocationUpdates = true
+            manager.startUpdatingLocation()
+        } else if !wanted, watchingSince != nil {
+            stopWatching()
+        }
+    }
+
+    private func stopWatching() {
+        watchingSince = nil
+        manager.stopUpdatingLocation()
+        manager.allowsBackgroundLocationUpdates = false
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.distanceFilter = kCLDistanceFilterNone
+    }
+
+    /// One GPS fix while watching: a lift ride or a run starts the day; every few minutes the usual check runs too.
+    private func watched(_ location: CLLocation) {
+        guard let since = watchingSince else { return }
+        if model.recorder.isRecording || Date().timeIntervalSince(since) > Self.watchFor { stopWatching(); return }
+        guard location.verticalAccuracy >= 0, location.verticalAccuracy < 30, location.horizontalAccuracy < 50 else { return }
+        let sample = PresenceSample(time: location.timestamp.timeIntervalSince1970,
+                                    coordinate: Coordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
+                                    altitude: KotlinDouble(value: location.altitude), speed: nil)
+        guard detector.add(s: sample) != SkiStartDetector.Sign.none else { return }
+        stopWatching()
+        let day = location.timestamp.formatted(.iso8601.year().month().day())
+        autoStartedDay = day
+        model.selectedTab = .ski
+        model.recorder.startRecording()
+        clearNotifications()
+        let sp = model.speech
+        let name = policy(near: sample.coordinate).zoneOf(c: sample.coordinate).second?.name
+        notifyAuto(title: name.map { sp.t(en: "Started your ski day at \($0)", ro: "Ziua de schi a început la \($0)") }
+                       ?? sp.t(en: "Started your ski day", ro: "Ziua de schi a început"),
+                   body: sp.t(en: "You're on the slopes, so Pistio is recording your runs. Not skiing? Tap Undo.",
+                              ro: "Ești pe pârtie, așa că Pistio îți înregistrează coborârile. Nu schiezi? Atinge Anulează."), undo: true)
+    }
+
+    private func notifyAuto(title: String, body: String, undo: Bool) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        if undo { content.categoryIdentifier = Self.autoCategory }
+        center.add(UNNotificationRequest(identifier: "pistio.presence.auto", content: content, trigger: nil))
+    }
+
+    /// Right after "Welcome to Sinaia": one call asking which friends (and group-mates) are skiing at this ski area
+    /// now, and if any, a second notification "Bogdan is also skiing here". The server applies the usual rules (same
+    /// area, sharing on); nothing is stored. Offline, signed out, sharing off or slower than 5 s: nothing more.
+    private func announceFriendsHere(at resort: ResortInfo, from here: Coordinate) {
+        guard model.server.hasSession, model.settings.shareLiveLocation, model.notificationSettings.prefs.arrival else { return }
+        let server = model.server, sp = model.speech
+        let task = UIApplication.shared.beginBackgroundTask(withName: "friendsHere")
+        Task { @MainActor in
+            defer { UIApplication.shared.endBackgroundTask(task) }
+            // POST /api/arrival: friends really skiing at this ski area now. 5 s at most; offline: nothing.
+            let list: [ArrivalFriend]? = await withTaskGroup(of: [ArrivalFriend]?.self) { g in
+                g.addTask { try? await server.arrival(area: resort.id, at: here) }
+                g.addTask { try? await Task.sleep(for: .seconds(5)); return nil }
+                let first = await g.next() ?? nil
+                g.cancelAll()
+                return first
+            }
+            let skiing = list ?? []
+            guard let n = PresenceKt.friendsSkiingNudge(names: skiing.map { FriendsSkiing.shared.firstName(name: $0.name) }, resort: resort, s: sp) else { return }
+            let content = UNMutableNotificationContent()
+            content.title = n.title
+            content.body = n.text
+            content.sound = .default
+            content.categoryIdentifier = Self.friendsCategory
+            content.userInfo = ["friendId": skiing[0].id]
+            try? await center.add(UNNotificationRequest(identifier: "pistio.presence.friends", content: content, trigger: nil))
+        }
     }
 
     private func notify(_ n: Nudge) {
@@ -135,7 +289,31 @@ final class PresenceMonitor: NSObject {
         center.removeDeliveredNotifications(withIdentifiers: ["pistio.presence"])
     }
 
-    fileprivate func respond(to action: String, category: String) {
+    /// "Bogdan is also skiing here" tapped: the Ski map, centred on him once his position is in.
+    private func showFriendSoon(_ id: String?) async {
+        await model.refreshFriends()
+        guard let id else { return }
+        for _ in 0..<20 {
+            if model.friends.friends.contains(where: { $0.id == id }) { model.showFriendOnMap = id; return }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
+    fileprivate func respond(to action: String, category: String, friendId: String? = nil) {
+        if category == Self.autoCategory {
+            if action == "undo" {
+                // Not skiing after all: drop the recording, and no more automatic start (or reminders) today.
+                model.recorder.discardRecording()
+                memory = policy.quietToday(memory: memory, localDay: Date().formatted(.iso8601.year().month().day()))
+            } else { model.selectedTab = .ski }
+            center.removeDeliveredNotifications(withIdentifiers: ["pistio.presence.auto"])
+            return
+        }
+        if category == Self.friendsCategory {
+            model.selectedTab = .ski
+            Task { await self.showFriendSoon(friendId) }
+            return
+        }
         if category == FriendNudgeController.category {
             model.friendNudge.opened()
             return
@@ -159,7 +337,14 @@ final class PresenceMonitor: NSObject {
 extension PresenceMonitor: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let last = locations.last else { return }
-        Task { @MainActor in self.handle(last) }
+        Task { @MainActor in
+            if self.watchingSince != nil {
+                for l in locations { self.watched(l) }
+                // GPS fixes come every few seconds while watching: the usual check every 5 minutes is plenty.
+                if let t = self.lastHandled, Date().timeIntervalSince(t) < 300 { return }
+            }
+            self.handle(last)
+        }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
@@ -189,13 +374,23 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
                 Task { await self.model.refreshFriends() }
                 return
             }
+            // Fresh snow or a season opening: that resort's page (conditions, forecast, webcams).
+            if kind == "snow" || kind == "season" {
+                let c = (info["lat"] as? Double).flatMap { lat in (info["lon"] as? Double).map { Coordinate(latitude: lat, longitude: $0) } }
+                let name = (info["areaName"] as? String) ?? (info["area"] as? String) ?? ""
+                let area = c.flatMap { SkiAreas.catalog.near(c: $0, radius: 15_000).first }
+                    ?? SkiAreas.catalog.areas.first { $0.name == name || $0.id == name }
+                    ?? self.model.autoResort.known.first { $0.id == (info["area"] as? String) }
+                if let area { self.model.resortPage = area }
+                return
+            }
             // "New Pistio version": straight to where it's installed from (the App Store for App Store installs).
             if kind == "update" {
                 let link = AppUpdate.channel == "appstore" ? "https://apps.apple.com/app/pistio/id6848737771" : (info["url"] as? String ?? "")
                 if let url = URL(string: link) { UIApplication.shared.open(url) }
                 return
             }
-            self.respond(to: action, category: category)
+            self.respond(to: action, category: category, friendId: info["friendId"] as? String)
         }
     }
 

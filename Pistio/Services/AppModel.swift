@@ -71,6 +71,14 @@ final class AppModel {
     let contributions = ContributionStore()
     /// The friends server: invites, friendships and live locations.
     let server = PistioServer()
+    /// Weather, reports and webcams per ski area (asked when a panel or page opens, never polled).
+    let weather: ConditionsStore
+    /// More > Notifications.
+    let notificationSettings: NotificationSettings
+    /// A resort page to show (Explore, the Conditions panel, a snow or season notification).
+    var resortPage: ResortInfo?
+    /// Explore (search any ski area), from the away card.
+    var showExplore = false
     let friends: ServerFriendsService
     /// Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live.
     let uploads: UploadStore
@@ -125,6 +133,8 @@ final class AppModel {
 
     private init() {
         importer = ImportCoordinator(logbook: logbook)
+        weather = ConditionsStore(server: server)
+        notificationSettings = NotificationSettings(server: server)
         friends = ServerFriendsService(server: server)
         uploads = UploadStore(server: server)
         messages = QuickMessageStore(uploads: uploads)
@@ -147,11 +157,18 @@ final class AppModel {
         friends.isGuest = { account.account.map { $0.id.hasPrefix("guest-") || $0.id.hasPrefix("dev-") } ?? false }
         recorder.mapWantsLocation = { account.account != nil }
         _autoResort = AutoResort(resorts: resorts)
+        recorder.mapAtSkiArea = { [weak self] in
+            guard let self else { return true }
+            return self.resorts.currentInfo != nil && !self.autoResort.away
+        }
         _navigator = Navigator(model: self)
         _regroup = RegroupController(model: self)
         _rideShares = RideShareStore(model: self)
         _watch = WatchBridge(model: self)
         _presence = PresenceMonitor(model: self)
+        #if DEBUG
+        _presence?.debugArrival()
+        #endif
         _friendNudge = FriendNudgeController(model: self)
         _liveActivity = LiveActivityController(model: self)
         _nearby = NearbyAnnouncer { [weak self] text in self?.navigator.announce(text, important: true) }
@@ -322,7 +339,34 @@ final class AppModel {
         social.putOff = []
         Task { await connectServer() }
         Task { await update.check() }
+        // At a ski area: its conditions, once (fresh for 20 minutes; never polled).
+        if let info = resorts.currentInfo, !autoResort.away, !autoResort.browsing {
+            Task { await weather.load(conditionsQuery(info)) }
+        }
     }
+
+    /// Where to ask about [info]: with its map's top and base lift stations when that map is open.
+    func conditionsQuery(_ info: ResortInfo) -> ConditionsAsk {
+        if let m = resorts.current, m.id == info.id { return ConditionsAsk.companion.of(info: info, map: m) }
+        return ConditionsAsk.companion.of(info: info)
+    }
+
+    /// "Open slope map" on a resort page: a read-only visit (no START), the camera on the area.
+    func visit(_ info: ResortInfo) {
+        resortPage = nil
+        showExplore = false
+        selectedTab = .ski
+        autoResort.explore(info)
+        frameArea = info.box
+    }
+
+    /// Where I was last seen: the map's GPS, else the presence checks' last fix.
+    var lastKnownPlace: Coordinate? { recorder.lastPoint?.coordinate ?? presence.lastKnown }
+    /// When [lastKnownPlace] was taken (epoch s).
+    var lastKnownPlaceAt: Double? { recorder.lastPoint?.time ?? presence.lastFix?.1 }
+
+    /// Set to frame an area on the Ski map once (Explore's "Open slope map").
+    var frameArea: BoundingBox?
 
     /// A newer build on this install's channel (asked on open only).
     let update = AppUpdate()
@@ -432,6 +476,7 @@ final class AppModel {
         pollLiveWaits()
         recorder.requestAuthorization()
         recorder.startMonitoring()
+        observePlace()
         logbook.load()
         #if DEBUG || PISTIO_REPLAY
         // `-importTrack <.skiz|.gpx>`: imports a day into the Logbook (screenshots of past days, tools/replay).
@@ -672,6 +717,19 @@ final class AppModel {
         Set(social.skiGroup?.memberIds ?? [])
     }
 
+    /// Arriving at or leaving a ski area (an area opens, or the away card comes up): the map's GPS follows.
+    private func observePlace() {
+        withObservationTracking {
+            _ = resorts.currentInfo?.id
+            _ = autoResort.away
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.recorder.placeChanged()
+                self?.observePlace()
+            }
+        }
+    }
+
     /// Picks a ski area by hand (pauses the automatic choice for a while).
     func selectResort(_ info: ResortInfo) async {
         autoResort.pickedByHand()
@@ -772,6 +830,10 @@ final class AppSettings {
     var skiDayReminders: Bool {
         didSet { UserDefaults.standard.set(skiDayReminders, forKey: "skiDayReminders") }
     }
+    /// Start recording by itself once it's clearly a ski day (a lift ride or a run at the ski area). Off: it only asks.
+    var autoStartDay: Bool {
+        didSet { UserDefaults.standard.set(autoStartDay, forKey: "autoStartDay") }
+    }
     var liftsCloseHour: Int {
         didSet { UserDefaults.standard.set(liftsCloseHour, forKey: "liftsCloseHour") }
     }
@@ -798,6 +860,7 @@ final class AppSettings {
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
         liftsCloseHour = d.object(forKey: "liftsCloseHour") as? Int ?? 16
         skiDayReminders = d.object(forKey: "skiDayReminders") as? Bool ?? true
+        autoStartDay = d.object(forKey: "autoStartDay") as? Bool ?? true
         language = d.string(forKey: "language") ?? "system"
         func choice(_ k: String, _ fallback: SlopeChoice) -> SlopeChoice {
             d.string(forKey: k).flatMap { n in SlopeChoice.entries.first { $0.name == n } } ?? fallback

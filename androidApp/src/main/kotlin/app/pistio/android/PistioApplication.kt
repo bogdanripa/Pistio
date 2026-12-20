@@ -6,6 +6,8 @@ import android.app.Application
 import app.pistio.android.data.AccountRepository
 import app.pistio.android.data.AppUpdate
 import app.pistio.android.data.ContributionRepository
+import app.pistio.android.data.ConditionsRepository
+import app.pistio.android.data.NotificationSettingsRepository
 import app.pistio.android.data.DemoFriendsService
 import app.pistio.android.data.DemoSwitch
 import app.pistio.android.data.Friend
@@ -244,7 +246,12 @@ class AppContainer(app: Application) {
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
     val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
-        onMessage = { messages.received(it) }, visibleFriend = { visibleFriendSheet })
+        onMessage = { messages.received(it) }, visibleFriend = { visibleFriendSheet },
+        lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() })
+    /** Weather, reports and webcams per ski area (asked when a panel or page opens, never polled). */
+    val weather = ConditionsRepository(app, server)
+    /** More > Notifications. */
+    val notificationSettings = NotificationSettingsRepository(app, server)
 
     /** "Skiing is better with friends": the card, the after-day prompt and the weekly-at-most notification. */
     val friendNudge = FriendNudgeManager(app, scope,
@@ -292,6 +299,11 @@ class AppContainer(app: Application) {
      * Friends already skiing here today, before my own day has started (shared FriendsSkiing rules), from the
      * live-locations poll the app already runs. Empty while recording, for guests and the store reviewer.
      */
+    /** The box of the ski area I'm in now; null away from the slopes or while exploring another area. */
+    fun myAreaBox(): app.pistio.core.BoundingBox? =
+        runCatching { autoResort.hereInArea(presence.memory.last?.let { it.coordinate to it.time }) }.getOrNull()
+            ?.let { resorts.info.value?.box }
+
     fun friendsSkiing(live: List<Friend>, loadedAt: Double?, recording: Boolean): List<Friend> {
         // Screenshots: `adb shell setprop debug.pistio.friendsskiing 1` for two made-up friends on the open map.
         val c = mapState.value?.first?.boundingBox?.center
@@ -302,7 +314,9 @@ class AppContainer(app: Application) {
             }
         }
         val seen = live.map { app.pistio.core.social.FriendsSkiing.Seen(it.id, it.name, it.skiing, it.sharingPaused, it.updatedAt) }
-        val ids = app.pistio.core.social.FriendsSkiing.who(seen, loadedAt, Time.now(), recording, account.isGuest || account.isReview)
+        val who = app.pistio.core.social.FriendsSkiing.who(seen, loadedAt, Time.now(), recording, account.isGuest || account.isReview)
+        // Only while I'm at that ski area myself (not at home, not exploring another one).
+        val ids = app.pistio.core.social.FriendsSkiing.atMyArea(who, live.associate { it.id to it.position }, myAreaBox())
         return ids.mapNotNull { s -> live.firstOrNull { it.id == s.id } }
     }
     private val voiceInput = VoiceInput(app)
@@ -392,6 +406,15 @@ class AppContainer(app: Application) {
         // Where you ski is where you are.
         scope.launch {
             tracker.state.collect { s -> s.lastPoint?.let { autoResort.onLocation(it.coordinate) } }
+        }
+        // Arrived (the app opened an area because you're there): who of my friends is already skiing here.
+        scope.launch {
+            autoResort.welcome.collect { name ->
+                if (name == null) return@collect
+                val info = resorts.info.value ?: return@collect
+                val at = tracker.state.value.lastPoint?.coordinate ?: return@collect
+                runCatching { presence.announceFriendsHere(info, at) }
+            }
         }
         // "George is nearby" whenever friends' positions or mine change.
         scope.launch {

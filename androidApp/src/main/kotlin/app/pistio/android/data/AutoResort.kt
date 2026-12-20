@@ -134,6 +134,24 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
             AreaBrowser.areaAt(view.center, known(), listed())?.let { browse(it) }
     }
 
+    /** Explore or a resort page's "Open slope map": a read-only visit to [info] (no START). */
+    fun explore(info: ResortInfo) {
+        browseUntil = Time.now() + 15 * 60
+        _browsing.value = true
+        _welcome.value = null
+        if (resorts.info.value?.id != info.id) resorts.select(info)
+    }
+
+    /** "Back to where I am": stop exploring; the area you're in opens again (or the away card). */
+    fun endExplore() {
+        browseUntil = 0.0
+        _browsing.value = false
+        here?.let { lastLookup = null; onLocation(it) }
+    }
+
+    /** Where I was last seen (any age), for Explore's distances. */
+    fun lastHere(): Coordinate? = here
+
     private fun browse(info: ResortInfo) {
         browseUntil = Time.now() + 15 * 60
         // Back over the area you're in: that's not exploring.

@@ -6,7 +6,9 @@ import Shared
 /// While recording, the Start button becomes the day's live stats. Tap any slope, lift or hut for details.
 struct SkiView: View {
     @Environment(AppModel.self) private var model
-    @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
+    // Not .userLocation: following the user makes MapKit run GPS, also far from any ski area.
+    @State private var camera: MapCameraPosition = .automatic
+    @State private var centredOnMe = false
     @State private var showSearch = false
     @State private var showRoute = false
     @State private var zoom: Double = 14
@@ -25,6 +27,7 @@ struct SkiView: View {
     /// "Show on map": the friend framed on the map, their pin highlighted for a moment and their heading route drawn.
     @State private var shownFriend: String?
     @State private var spotlight: String?
+    @State private var showConditions = false
 
     var body: some View {
         @Bindable var model = model
@@ -39,7 +42,7 @@ struct SkiView: View {
                     if let offer = model.rideShares.offer { RideShareOfferCard(share: offer) }
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
                     if let g = model.regroup.summary { GroupCard(summary: g) }
-                    let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed
+                    let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed && !model.autoResort.browsing
                     if awayPrompt {
                         ResortPickerPrompt { withAnimation { awayDismissed = true } }
                     }
@@ -51,7 +54,10 @@ struct SkiView: View {
                     }
                 }
                 .padding(.horizontal) }
-                if model.recorder.isRecording { RecordingPanel(stop: $drawer) } else { StartPanel(skiing: skiing, onSkiingTap: showSkiing) }
+                // Away from a resort or only exploring one: no START (the away card, or "Back to where I am").
+                if model.recorder.isRecording { RecordingPanel(stop: $drawer) }
+                else if model.autoResort.browsing { ExploringBar() }
+                else if !((model.map == nil || model.autoResort.away) && !awayDismissed) { StartPanel(skiing: skiing, onSkiingTap: showSkiing) }
             }
         }
         .safeAreaInset(edge: .top) { if !drawerFull { topBar.transition(.move(edge: .top).combined(with: .opacity)) } }
@@ -137,6 +143,15 @@ struct SkiView: View {
         .sheet(item: $friendSheet) { f in
             FriendSheet(friendId: f.id).presentationDetents([.medium, .large]).presentationBackground(Color(uiColor: .systemBackground))
         }
+        .sheet(isPresented: $showConditions) {
+            if let info = model.resorts.currentInfo { ConditionsPanel(info: info).presentationDetents([.medium, .large]) }
+        }
+        // Explore's "Open slope map": the whole area in view once.
+        .onChange(of: model.frameArea) { _, box in
+            guard let box else { return }
+            model.frameArea = nil
+            withAnimation { camera = .region(box.region) }
+        }
         .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color(uiColor: .systemBackground)) }
         .sheet(item: Binding(get: { model.navigator.nearbyPanel }, set: { model.navigator.nearbyPanel = $0 })) { panel in
             NearbySheet(panel: panel).presentationDetents([.fraction(0.42), .large])
@@ -193,6 +208,12 @@ struct SkiView: View {
         }
         #endif
         .onChange(of: model.autoResort.away) { _, away in if away { awayDismissed = false } }
+        // No area open yet: once, the map shows where I am (from whatever fix the app has, GPS or not).
+        .onChange(of: model.recorder.lastPoint?.time, initial: true) { _, _ in
+            guard !centredOnMe, model.map == nil, let me = model.recorder.lastPoint?.coordinate else { return }
+            centredOnMe = true
+            camera = .region(BoundingBox.companion.around(c: me, metres: 3_000).region)
+        }
         // A new day opens the drawer half way again.
         .onChange(of: model.recorder.isRecording) { _, _ in drawer = .half }
         .onChange(of: model.map?.id) { _, _ in
@@ -226,8 +247,8 @@ struct SkiView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(model.map?.name ?? model.speech.t(en: "Pistio", ro: "Pistio"))
                         .font(.body(17, .bold)).foregroundStyle(Color.brandInk).lineLimit(1)
-                    if model.map != nil {
-                        Text(model.speech.t(en: "Slopes, lifts, huts", ro: "Pârtii, instalații, cabane")).font(.caption).foregroundStyle(.secondary)
+                    if let m = model.map {
+                        Text(AreaCounts.companion.of(map: m).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
@@ -236,6 +257,10 @@ struct SkiView: View {
             .background(.regularMaterial, in: Capsule())
             .contentShape(Capsule())
             .onTapGesture { if model.map != nil { showSearch = true } }
+            // "−6° at 2,000 m · 12 cm new · 4 cams ›": at a ski area, or exploring one.
+            if model.map != nil, !model.autoResort.away || model.autoResort.browsing, let info = model.resorts.currentInfo {
+                ConditionsLine(info: info) { showConditions = true }
+            }
             if model.map != nil {
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
@@ -281,7 +306,15 @@ struct SkiView: View {
           MapReader { proxy in
             Map(position: $camera) {
                 let _ = Perf.count("map.content")
-                UserAnnotation()
+                // The live blue dot asks for GPS: only at a ski area (or during a day). Away, where I last was.
+                if model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away) {
+                    UserAnnotation()
+                } else if let p = model.recorder.lastPoint {
+                    Annotation("", coordinate: p.coordinate.cl, anchor: .center) {
+                        Circle().fill(Color.brandBlue.opacity(0.85)).frame(width: 14, height: 14)
+                            .overlay(Circle().stroke(.white, lineWidth: 3))
+                    }
+                }
                 if let way = model.selectedWay {
                     // The tapped slope or lift glows so it's obvious which one the sheet is about.
                     MapPolyline(coordinates: way.geometry.map(\.cl))
@@ -336,7 +369,7 @@ struct SkiView: View {
             // centre) below them instead of under the clock.
             .safeAreaPadding(.top, 170)
             .mapControls {
-                MapUserLocationButton()
+                if model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away) { MapUserLocationButton() }
                 MapCompass()
                 MapPitchToggle()
                 MapScaleView()
@@ -807,6 +840,18 @@ struct ResortPickerPrompt: View {
                     Label(n.label(s: model.speech), systemImage: "mountain.2")
                         .font(.body(14, .semibold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
                 }
+                // Any ski area in the world: weather, slopes, lifts and webcams (a read-only visit).
+                Button { model.showExplore = true } label: {
+                    VStack(spacing: 2) {
+                        Text(model.speech.t(en: "EXPLORE RESORTS", ro: "EXPLOREAZĂ STAȚIUNI")).font(.display(20)).tracking(1)
+                        Text(model.speech.t(en: "Weather, slopes, lifts and webcams for any ski area", ro: "Vremea, pârtiile, instalațiile și camerele oricărei zone"))
+                            .font(.body(12)).opacity(0.85)
+                    }
+                    .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12)
+                    .background(Brand.glow, in: RoundedRectangle(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+                if let snow = FreshSnow.latest { FreshSnowRow(snow: snow) }
                 if model.recorder.lastPoint == nil {
                     Text(model.speech.t(en: "Waiting for your location…", ro: "Se așteaptă locația…"))
                         .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
@@ -827,6 +872,31 @@ struct ResortPickerPrompt: View {
                 .accessibilityLabel(model.speech.t(en: "Close", ro: "Închide"))
             }
         }
+    }
+}
+
+/// Exploring another ski area (a read-only visit): its name and the way back. No START.
+struct ExploringBar: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let sp = model.speech
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(sp.t(en: "EXPLORING", ro: "EXPLOREZI")).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
+                Text((model.map?.name ?? "").uppercased()).font(.display(24)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            Spacer(minLength: 0)
+            Button {
+                if let info = model.resorts.currentInfo { model.resortPage = info }
+            } label: { Image(systemName: "info.circle").font(.title2) }
+                .foregroundStyle(.white).accessibilityLabel(sp.t(en: "Conditions", ro: "Condiții"))
+            Button(sp.t(en: "Back", ro: "Înapoi")) { model.autoResort.endExplore() }
+                .font(.body(15, .bold)).buttonStyle(.borderedProminent).tint(Color.brandTeal).foregroundStyle(Color.brandNavy)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .background(Brand.hero, in: RoundedRectangle(cornerRadius: 24))
+        .padding(.horizontal).padding(.bottom, 8)
     }
 }
 

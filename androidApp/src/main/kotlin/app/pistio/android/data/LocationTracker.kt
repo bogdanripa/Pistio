@@ -364,6 +364,22 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         }
     }
 
+    /**
+     * Away from the slopes the app asks for no GPS: one network-grade fix (or the last known one) says where we are,
+     * for the "not at a ski area" card, Explore and arriving. Kept even when it's too rough for [ingest]; never
+     * while recording (a day takes only real GPS fixes).
+     */
+    fun ingestCoarse(loc: Location) {
+        if (_state.value.isRecording || !loc.hasAccuracy() || loc.accuracy > 3_000f) return
+        if (loc.accuracy <= 50f) { ingest(listOf(loc)); return }
+        val p = TrackPoint(time = loc.time / 1000.0, coordinate = Coordinate(loc.latitude, loc.longitude),
+            altitude = null, horizontalAccuracy = loc.accuracy.toDouble(), speed = null)
+        val last = _state.value.lastPoint
+        if (last != null && last.time >= p.time) return
+        _state.update { it.copy(lastPoint = p) }
+        listeners.forEach { it(p) }
+    }
+
     fun ingest(locations: List<Location>, replayed: Boolean = false) {
         if (replayPending && !replayed) return
         if (_state.value.isRecording) currentMap().let { map ->

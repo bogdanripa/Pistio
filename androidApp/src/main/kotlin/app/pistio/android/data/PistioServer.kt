@@ -164,6 +164,38 @@ class PistioServer(context: Context) {
 
     suspend fun pauseLocation() { call("PUT", "/api/location", JSONObject().put("paused", true)) }
 
+    // Conditions, webcams, notification settings, arrival (server/conditions.js, reengage.js).
+
+    /** GET /api/conditions: asked only when a panel or page opens (or the app comes to the front at a ski area). */
+    suspend fun conditions(q: app.pistio.core.conditions.ConditionsAsk): app.pistio.core.conditions.ResortConditions =
+        app.pistio.core.PistioJson.decodeConditions(call("GET", q.path).toString()) ?: throw Error(0, "bad_reply")
+
+    /** "How is it?": 403 not_on_the_slopes unless I'm recording at a ski area. */
+    suspend fun reportCondition(kind: app.pistio.core.conditions.ReportKind) {
+        call("POST", "/api/conditions/reports", JSONObject().put("kind", kind.wire))
+    }
+
+    suspend fun suggestWebcam(name: String, at: Coordinate, url: String, isImage: Boolean) {
+        call("POST", "/api/webcams", JSONObject().put("name", name).put("lat", at.latitude).put("lon", at.longitude)
+            .put(if (isImage) "imageUrl" else "pageUrl", url))
+    }
+
+    suspend fun reportWebcam(id: String, problem: app.pistio.core.conditions.WebcamProblem) {
+        call("POST", "/api/webcams/${enc(id)}/report", JSONObject().put("reason", problem.key))
+    }
+
+    suspend fun notificationPrefs(): app.pistio.core.notify.NotifyPrefs =
+        app.pistio.core.PistioJson.decodeNotificationPrefs(call("GET", "/api/notifications").toString()) ?: throw Error(0, "bad_reply")
+
+    suspend fun setNotificationPref(key: String, on: Boolean): app.pistio.core.notify.NotifyPrefs =
+        app.pistio.core.PistioJson.decodeNotificationPrefs(call("PUT", "/api/notifications", JSONObject().put(key, on)).toString())
+            ?: throw Error(0, "bad_reply")
+
+    /** Just arrived at a ski area: friends skiing here right now. My position is used for the check only. */
+    suspend fun arrival(area: String, at: Coordinate): List<app.pistio.core.notify.ArrivalFriend> =
+        app.pistio.core.PistioJson.decodeArrival(call("POST", "/api/arrival",
+            JSONObject().put("area", area).put("lat", at.latitude).put("lon", at.longitude)).toString())
+
     data class Location(
         val id: String, val name: String, val position: Coordinate?, val activity: ActivityKind?, val way: String?,
         val battery: Int?, val paused: Boolean, val updatedAt: Double,

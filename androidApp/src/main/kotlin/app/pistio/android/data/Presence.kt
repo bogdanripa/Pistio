@@ -66,7 +66,13 @@ class PresenceManager(private val context: Context) {
 
     private val container get() = (context.applicationContext as PistioApplication).container
 
-    fun policy(): PresencePolicy = PresencePolicy((ResortInfo.presets + container.resorts.downloaded.value).distinctBy { it.id })
+    private val known get() = (ResortInfo.presets + container.resorts.downloaded.value).distinctBy { it.id }
+
+    /** Known areas plus every ski area in the world near [here] (bundled catalog): a first visit still gets "Welcome to …". */
+    fun policy(here: Coordinate? = memory.last?.coordinate): PresencePolicy =
+        PresencePolicy(here?.let { catalog.around(it, known, 60_000.0) + catalog.nearest(it, 10) }?.distinctBy { it.id } ?: known)
+
+    private val catalog get() = SkiAreas.catalog(context)
 
     var memory: PresenceMemory
         get() = prefs.getString("memory", null)?.let { runCatching { PistioJson.decodePresence(it) }.getOrNull() } ?: PresenceMemory()
@@ -148,16 +154,37 @@ class PresenceManager(private val context: Context) {
         }.getOrNull() ?: return null
         val sample = PresenceSample(location.time / 1000.0, Coordinate(location.latitude, location.longitude),
             if (location.hasAltitude()) location.altitude else null, if (location.hasSpeed()) location.speed.toDouble() else null)
-        val decision = policy().decide(sample, memory, recording, LocalTime.now().hour, LocalDate.now().toString(),
+        val decision = policy(sample.coordinate).decide(sample, memory, recording, LocalTime.now().hour, LocalDate.now().toString(),
             container.speech(), container.settings.current.skiDayReminders)
         memory = decision.memory
         decision.nudge?.let { n ->
             // Arrived: get the ski area's map ready before they open the app.
             if (n.kind != NudgeKind.FINISH) decision.resort?.let { container.autoResort.open(it) }
-            notify(n.kind, n.title, n.text)
+            // "Welcome to Sinaia" is an arrival notice: More > Notifications can turn it off (start reminders stay).
+            val arrival = container.notificationSettings.current.value.arrival
+            if (n.kind != NudgeKind.WELCOME || arrival) notify(n.kind, n.title, n.text)
+            // "Bogdan is also skiing here": a second notification, from POST /api/arrival (5 s at most; nothing offline).
+            if (n.kind != NudgeKind.FINISH) decision.resort?.let { announceFriendsHere(it, sample.coordinate) }
         }
         schedule(decision.mode)
         return decision
+    }
+
+    /**
+     * Arrived at [r] (the background check, or the app opening an area because you got there): "Bogdan is also
+     * skiing here", a separate notification from POST /api/arrival (5 s at most; nothing offline). Once per area a day.
+     */
+    suspend fun announceFriendsHere(r: app.pistio.core.map.ResortInfo, at: Coordinate) {
+        if (!container.notificationSettings.current.value.arrival || !container.settings.current.shareLiveLocation) return
+        val p = context.getSharedPreferences("arrivalAnnounced", Context.MODE_PRIVATE)
+        val key = r.id + "|" + LocalDate.now()
+        if (p.getBoolean(key, false)) return
+        val skiing = runCatching {
+            kotlinx.coroutines.withTimeout(5_000) { container.server.arrival(r.id, at) }
+        }.getOrNull() ?: return
+        p.edit().clear().putBoolean(key, true).apply()
+        app.pistio.core.presence.friendsSkiingNudge(skiing.map { app.pistio.core.social.FriendsSkiing.firstName(it.name) }, r, container.speech())
+            ?.let { notify(it.kind, it.title, it.text, skiing.first().id) }
     }
 
     fun notTodayPressed() {
@@ -176,7 +203,7 @@ class PresenceManager(private val context: Context) {
             sp.t("Tap to start recording on your phone.", "Atinge ca să pornești înregistrarea pe telefon."))
     }
 
-    private fun notify(kind: NudgeKind, title: String, text: String) {
+    private fun notify(kind: NudgeKind, title: String, text: String, friendId: String? = null) {
         if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) return
         val nm = context.getSystemService(NotificationManager::class.java)
         val sp = container.speech()
@@ -185,7 +212,8 @@ class PresenceManager(private val context: Context) {
                 NotificationManager.IMPORTANCE_DEFAULT))
         }
         fun open(extra: String, code: Int) = PendingIntent.getActivity(context, code,
-            Intent(context, MainActivity::class.java).putExtra(extra, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(context, MainActivity::class.java).putExtra(extra, true).apply { friendId?.let { putExtra(EXTRA_SHOW_FRIEND, it) } }
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         fun broadcast(action: String, code: Int) = PendingIntent.getBroadcast(context, code,
             Intent(context, PresenceReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -199,17 +227,20 @@ class PresenceManager(private val context: Context) {
                 .addAction(0, sp.t("Start", "Pornește"), open(EXTRA_START, 2))
                 .addAction(0, sp.t("Not today", "Nu azi"), broadcast(ACTION_NOT_TODAY, 3))
             NudgeKind.WELCOME -> b.setContentIntent(open(EXTRA_WELCOME, 7))
+            NudgeKind.FRIENDS -> b.setContentIntent(open(EXTRA_WELCOME, 8))
             NudgeKind.FINISH -> b.setContentIntent(open(EXTRA_FINISH, 4))
                 .addAction(0, sp.t("Finish", "Închei"), open(EXTRA_FINISH, 5))
                 .addAction(0, sp.t("Keep going", "Continui"), broadcast(ACTION_DISMISS, 6))
         }
-        nm.notify(NOTIFICATION, b.build())
+        nm.notify(if (kind == NudgeKind.FRIENDS) NOTIFICATION + 1 else NOTIFICATION, b.build())
     }
 
     companion object {
         const val EXTRA_START = "pistio.start"
         const val EXTRA_FINISH = "pistio.finish"
         const val EXTRA_WELCOME = "pistio.welcome"
+        /** "Bogdan is also skiing here" tapped: the map, on him. */
+        const val EXTRA_SHOW_FRIEND = "pistio.showFriend"
         const val ACTION_GEOFENCE = "app.pistio.GEOFENCE"
         const val ACTION_NOT_TODAY = "app.pistio.NOT_TODAY"
         const val ACTION_DISMISS = "app.pistio.DISMISS"

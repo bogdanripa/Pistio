@@ -49,6 +49,9 @@ final class ResortStore {
     /// This area's slopes and lifts are on the phone: it opens, routes and guides with no signal.
     func isSaved(_ id: String) -> Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent("\(id).json").path) }
 
+    /// The area's map when it's already in memory (open now or opened lately); never loads one.
+    func loadedMap(_ id: String) -> ResortMap? { current?.id == id ? current : recent[id] }
+
     /// Only the list of areas on this phone: which one opens depends on where you are (AutoResort).
     func loadLastResort() async {
         downloaded = FileStore.read(indexURL) { try PistioJson.shared.decodeResorts(s: $0) } ?? []

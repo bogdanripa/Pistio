@@ -33,7 +33,9 @@ class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
     private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private val callback = object : LocationCallback() {
-        override fun onLocationResult(result: LocationResult) = vm.tracker.ingest(result.locations)
+        override fun onLocationResult(result: LocationResult) {
+            if (locationMode == 1) result.locations.forEach { vm.tracker.ingestCoarse(it) } else vm.tracker.ingest(result.locations)
+        }
     }
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -70,8 +72,16 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 vm.account.account.map { it != null }.distinctUntilChanged().collect { signedIn ->
-                    if (signedIn) startForegroundUpdates() else client.removeLocationUpdates(callback)
+                    if (signedIn) startForegroundUpdates() else stopForegroundUpdates()
                 }
+            }
+        }
+        // GPS only at a ski area (or during a day): arriving or leaving switches the map's location updates.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                kotlinx.coroutines.flow.combine(vm.mapState, vm.container.autoResort.away, vm.tracker.state.map { it.isRecording }) { m, away, rec ->
+                    rec || (m != null && !away)
+                }.distinctUntilChanged().collect { startForegroundUpdates() }
             }
         }
         handleIntent(intent)
@@ -94,6 +104,12 @@ class MainActivity : ComponentActivity() {
         val activity = this
         lifecycleScope.launch { vm.container.connectServer(activity) }
         lifecycleScope.launch { vm.container.update.check() }
+        // At a ski area: its conditions, once (kept 20 minutes, never polled).
+        lifecycleScope.launch {
+            val info = vm.resorts.info.value ?: return@launch
+            if (vm.container.autoResort.away.value || vm.container.autoResort.browsing.value) return@launch
+            vm.container.weather.load(vm.conditionsQuery(info))
+        }
     }
 
     override fun onStop() {
@@ -102,16 +118,45 @@ class MainActivity : ComponentActivity() {
         vm.friends.foreground = false
         vm.container.friendNudge.refresh()
         // The recording service keeps its own updates; this one only feeds the visible map.
-        client.removeLocationUpdates(callback)
+        stopForegroundUpdates()
         super.onStop()
     }
 
+    /** 0: none, 1: away (passive plus one low-power fix), 2: at a ski area (GPS every 2 s). */
+    private var locationMode = 0
+
+    private fun stopForegroundUpdates() {
+        client.removeLocationUpdates(callback)
+        locationMode = 0
+    }
+
+    /**
+     * The map's own location, only while Pistio is on screen. At a ski area (or during a day): GPS every 2 s for the
+     * blue dot. Away from the slopes: no GPS at all; one network-grade fix (or the last known one) for the
+     * "You're not at a ski area" card, Explore and friends, then only fixes other apps already asked for (passive).
+     * Arriving at an area switches GPS on, leaving switches it off.
+     */
     @SuppressLint("MissingPermission")
     private fun startForegroundUpdates() {
         // The sign-in screen has no map: no GPS until there's an account (battery).
-        if (!vm.tracker.hasPermission || vm.account.account.value == null) return
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000).build()
-        client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        if (!vm.tracker.hasPermission || vm.account.account.value == null) { stopForegroundUpdates(); return }
+        val rec = vm.tracker.state.value.isRecording
+        val atArea = rec || (vm.mapState.value != null && !vm.container.autoResort.away.value)
+        val want = if (atArea) 2 else 1
+        if (want == locationMode) return
+        client.removeLocationUpdates(callback)
+        locationMode = want
+        Diag.log("location", "foreground_mode", mapOf("gps" to atArea))
+        if (atArea) {
+            client.requestLocationUpdates(LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000).build(), callback, Looper.getMainLooper())
+            return
+        }
+        client.requestLocationUpdates(LocationRequest.Builder(Priority.PRIORITY_PASSIVE, 60_000)
+            .setMinUpdateIntervalMillis(30_000).build(), callback, Looper.getMainLooper())
+        client.getCurrentLocation(com.google.android.gms.location.CurrentLocationRequest.Builder()
+            .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY).setMaxUpdateAgeMillis(10 * 60_000)
+            .setDurationMillis(30_000).build(), null)
+            .addOnSuccessListener { loc -> if (loc != null && locationMode == 1) vm.tracker.ingestCoarse(loc) }
     }
 
     /** .gpx / .skiz opened or shared from another app go straight to import. */
@@ -141,6 +186,20 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME)
             vm.container.presence.cancelNotification()
             vm.tab.value = Tab.SKI
+            // "Bogdan is also skiing here": the map on him once his position is in.
+            intent.getStringExtra(app.pistio.android.data.PresenceManager.EXTRA_SHOW_FRIEND)?.let { id ->
+                intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_SHOW_FRIEND)
+                vm.showFriendSoon(id)
+            }
+            return
+        }
+        // Fresh snow or a season opening: that resort's page.
+        if (intent?.getBooleanExtra(app.pistio.android.data.FreshSnow.EXTRA_RESORT, false) == true) {
+            intent.removeExtra(app.pistio.android.data.FreshSnow.EXTRA_RESORT)
+            vm.tab.value = Tab.SKI
+            vm.openResortAt(intent.getDoubleExtra(app.pistio.android.data.FreshSnow.EXTRA_LAT, Double.NaN),
+                intent.getDoubleExtra(app.pistio.android.data.FreshSnow.EXTRA_LON, Double.NaN),
+                intent.getStringExtra(app.pistio.android.data.FreshSnow.EXTRA_AREA))
             return
         }
         if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_START, false) == true) {

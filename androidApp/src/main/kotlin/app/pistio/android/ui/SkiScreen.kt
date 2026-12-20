@@ -79,6 +79,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wc
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -171,6 +172,10 @@ fun PistioRoot(vm: AppViewModel) {
         InviteWelcomeDialog(vm)
         FriendRequestDialog(vm)
         AfterDayFriendsSheet(vm)
+        val explore by vm.showExplore.collectAsStateWithLifecycle()
+        val page by vm.resortPage.collectAsStateWithLifecycle()
+        if (explore) ExploreScreen(vm) { vm.showExplore.value = false }
+        page?.let { ResortPage(vm, it) { vm.resortPage.value = null } }
         Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
             when (tab) {
                 Tab.SKI -> SkiScreen(vm)
@@ -207,6 +212,7 @@ fun SkiScreen(vm: AppViewModel) {
     var focusedLeg by remember { mutableStateOf<Int?>(null) }
     var problemPoi by remember { mutableStateOf<PointOfInterest?>(null) }
     var reporting by remember { mutableStateOf(false) }
+    var showConditions by remember { mutableStateOf(false) }
     // The live drawer: 0 peek, 1 half, 2 full (all the way up, over the search bar and the cards). A new day opens half way.
     var drawer by remember(rec.startedAt) { mutableIntStateOf(1) }
     val drawerFull = rec.isRecording && drawer == 2
@@ -337,13 +343,15 @@ fun SkiScreen(vm: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchPill(
                 title = map?.name ?: "Pistio",
-                hint = if (map != null) sp.t("Slopes, lifts, huts", "Pârtii, instalații, cabane") else null,
+                hint = if (map != null) remember(map.id) { app.pistio.core.conditions.AreaCounts.of(map) }.label(sp) else null,
                 onClick = { if (map != null) showSearch = true },
                 onLocate = {
                     focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
             OfflineBadge(vm, sp)
+            val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
+            if (map != null && !drawerFull) openInfo?.let { info -> ConditionsLine(vm, info) { showConditions = true } }
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
             if (map != null) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -391,10 +399,15 @@ fun SkiScreen(vm: AppViewModel) {
                 }
             }
             if (rec.isRecording) RecordingPanel(vm, sp, drawer, { drawer = it }, if (drawerFull) Modifier.weight(1f) else Modifier)
-            else StartPanel(vm, sp, map?.name, skiing, pictureOf, showSkiing)
+            // Away from the slopes there's nothing to start; exploring another area is a read-only visit.
+            else if (browsing && map != null) ExploringBar(vm, sp, map.name)
+            else if (!(away || map == null) || awayDismissed) StartPanel(vm, sp, map?.name, skiing, pictureOf, showSkiing)
         }
     }
 
+    if (showConditions) vm.resorts.info.value?.let { info ->
+        ModalBottomSheet(onDismissRequest = { showConditions = false }) { ConditionsPanel(vm, info) { showConditions = false } }
+    }
     nearbyPanel?.let { p ->
         ModalBottomSheet(onDismissRequest = { vm.navigator.closeNearby() }) { NearbySheet(vm, p) }
     }
@@ -580,6 +593,25 @@ private fun StartPanel(
                 }, contentAlignment = Alignment.Center) {
                     Text("START", fontFamily = PistioType.Display, fontSize = 26.sp, letterSpacing = 1.5.sp, color = Color.White)
                 }
+            }
+        }
+    }
+}
+
+/** Exploring another ski area: its name, its page, and the way back to where I am. No START. */
+@Composable
+private fun ExploringBar(vm: AppViewModel, sp: Speech, name: String) {
+    NightPanel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(sp.t("Exploring", "Explorezi").uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
+                Text(name.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = { vm.resorts.info.value?.let { vm.resortPage.value = it } }) {
+                Icon(Icons.Filled.Info, sp.t("Conditions", "Condiții"), tint = Color.White)
+            }
+            Button(onClick = { vm.container.autoResort.endExplore() }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
+                Text(sp.t("Back", "Înapoi"), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -860,6 +892,9 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
             if (rec.lastPoint == null) Text(sp.t("Waiting for your location…", "Se așteaptă locația…"),
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
+            val context = androidx.compose.ui.platform.LocalContext.current
+            remember { app.pistio.android.data.FreshSnow.latest(context) }?.let { FreshSnowRow(vm, it, sp) }
+            ExploreButton(vm, sp)
             error?.let { Text(it, color = Brand.Signal, style = MaterialTheme.typography.bodySmall) }
         }
     } }
@@ -1012,10 +1047,17 @@ fun MoreScreen(vm: AppViewModel) {
     val sp = vm.container.speech()
     var problem by remember { mutableStateOf(false) }
     if (contributing) { ContributeScreen(vm, onBack = { contributing = false }); return }
+    var notifications by remember { mutableStateOf(false) }
+    if (notifications) { NotificationsScreen(vm, onBack = { notifications = false }); return }
     Column(Modifier.fillMaxSize()) {
         HeroHeader(sp.t("Pistio", "Pistio"), sp.t("Settings & community", "Setări și comunitate"))
         SettingsSheet(vm) {
             if (app.pistio.android.data.PresenceManager.ENABLED) ReminderSettings(vm, sp)
+            ListItem(headlineContent = { Text(sp.t("Notifications", "Notificări")) },
+                supportingContent = { Text(sp.t("Choose what Pistio tells you about", "Alege despre ce te anunță Pistio")) },
+                leadingContent = { Icon(Icons.Filled.Notifications, null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
+                modifier = Modifier.clickable { notifications = true })
             ListItem(headlineContent = { Text(sp.t("Improve the map", "Îmbunătățește harta")) },
                 supportingContent = { Text(sp.t("Report closures and queues, name slopes, fix mistakes", "Închideri, cozi, nume de pârtii, greșeli")) },
                 leadingContent = { Icon(Icons.Filled.Map, null) },

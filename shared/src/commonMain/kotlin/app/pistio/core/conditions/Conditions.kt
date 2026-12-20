@@ -3,6 +3,11 @@ package app.pistio.core.conditions
 import app.pistio.core.BoundingBox
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Lang
+import app.pistio.core.i18n.Speech
+import app.pistio.core.map.OperatingStatus
+import app.pistio.core.map.ResortInfo
+import app.pistio.core.map.ResortMap
+import app.pistio.core.map.WayType
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.max
@@ -246,4 +251,131 @@ object ConditionsQuery {
 object ConditionsCache {
     const val FRESH_S = 20 * 60.0
     fun isFresh(fetchedAt: Double?, now: Double): Boolean = fetchedAt != null && now - fetchedAt in 0.0..FRESH_S
+}
+
+// ---- Build 28 app side: what the screens need on top of the shared logic above. ----
+
+/** What opens in the in-app browser: the owner's page, else the picture itself. */
+val Webcam.openUrl: String? get() = pageUrl ?: imageUrl
+
+/** A [ResortConditions] as kept on the phone, with when it was fetched (epoch s). */
+@Serializable
+data class CachedConditions(val c: ResortConditions, val fetchedAt: Double) {
+    fun isFresh(now: Double): Boolean = ConditionsCache.isFresh(fetchedAt, now)
+}
+
+/** Which conditions to ask for: the area's circle plus its top and base reference points (see [ReferencePoints]). */
+data class ConditionsAsk(val area: AreaCircle, val top: RefPoint?, val base: RefPoint?) {
+    /** The GET path ([ConditionsQuery.path]). */
+    val path: String get() = ConditionsQuery.path(area, top, base)
+
+    /** One cache entry per area. */
+    val key: String get() = "${(area.center.latitude * 1000).roundToLong()},${(area.center.longitude * 1000).roundToLong()}"
+
+    companion object {
+        fun of(box: BoundingBox): ConditionsAsk = ConditionsAsk(AreaCircle.of(box), null, null)
+        fun of(info: ResortInfo): ConditionsAsk = of(info.box)
+
+        /** With the map: the highest lift top and the lowest lift bottom, with their heights. */
+        fun of(info: ResortInfo, map: ResortMap?): ConditionsAsk {
+            if (map == null) return of(info)
+            val elevation = runCatching { map.elevation }.getOrNull()
+            val liftIds = map.ways.values.filter { it.type == WayType.LIFT }.map { it.id }.toSet()
+            val lifts = map.edges.filter { it.wayId in liftIds }.groupBy { it.wayId }.mapNotNull { (_, es) ->
+                val first = es.first().from
+                val last = es.last().to
+                val a = elevation?.height(first)
+                val b = elevation?.height(last)
+                if (a != null && b != null && a > b) LiftEnds(map.nodes[last], b, map.nodes[first], a)
+                else LiftEnds(map.nodes[first], a, map.nodes[last], b)
+            }
+            val top = ReferencePoints.top(lifts)
+            val base = ReferencePoints.base(lifts)?.takeIf { b -> top != null && top.alt - b.alt >= 150 }
+            return ConditionsAsk(AreaCircle.of(map.boundingBox ?: info.box), top, base)
+        }
+    }
+}
+
+/** Slope and lift counts for the resort page: "18/24 slopes · 9/11 lifts" when the map knows what's open. */
+data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val liftsOpen: Int?) {
+    fun label(s: Speech): String {
+        val sl = if (slopesOpen != null) "$slopesOpen/$slopes" else "$slopes"
+        val li = if (liftsOpen != null) "$liftsOpen/$lifts" else "$lifts"
+        return s.t("$sl slopes · $li lifts", "$sl pârtii · $li instalații")
+    }
+
+    companion object {
+        /** Slopes counted by name (a named slope drawn in several pieces is one), lifts one by one. */
+        fun of(map: ResortMap): AreaCounts {
+            val pistes = map.ways.values.filter { it.type == WayType.PISTE }
+            val groups = pistes.groupBy { w -> if (w.isNamed) "n:${w.ref.orEmpty()}|${w.name.orEmpty()}" else "w:${w.id}" }
+                .filter { (k, ws) -> k.startsWith("n:") || ws.sumOf { it.length } >= 300 }
+            val lifts = map.ways.values.filter { it.type == WayType.LIFT }
+            val statusKnown = map.ways.values.any { it.status != OperatingStatus.UNKNOWN }
+            return AreaCounts(
+                groups.size, if (statusKnown) groups.count { (_, ws) -> ws.any { it.status == OperatingStatus.OPEN } } else null,
+                lifts.size, if (statusKnown) lifts.count { it.status == OperatingStatus.OPEN } else null,
+            )
+        }
+    }
+}
+
+/** Webcam problems people can report (POST /api/webcams/:id/report). */
+enum class WebcamProblem(val key: String, val en: String, val ro: String) {
+    BROKEN("broken", "It doesn't work", "Nu merge"),
+    WRONG_PLACE("wrong_place", "Wrong place", "Alt loc"),
+    PRIVATE("private", "Shows private property", "Arată o proprietate privată"),
+    OTHER("other", "Something else", "Altceva");
+
+    fun label(s: Speech): String = s.t(en, ro)
+}
+
+/** The panel's and resort page's words, built on [ConditionsText] and [Sky]. */
+object ConditionsWords {
+    fun temp(c: Double?): String = c?.let { ConditionsText.temp(it) } ?: "–"
+    fun line(c: ResortConditions, s: Speech): String? = ConditionsText.line(c, s.lang)
+    fun weather(code: Int?, s: Speech): String = Sky.of(code)?.label(s.lang) ?: ""
+
+    /** One symbol family for both apps: sun, partly, cloud, fog, rain, snow, storm. */
+    fun symbol(code: Int?): String = when (Sky.of(code)) {
+        Sky.CLEAR -> "sun"; Sky.PARTLY_CLOUDY -> "partly"; Sky.FOG -> "fog"; Sky.DRIZZLE, Sky.RAIN -> "rain"
+        Sky.SNOW -> "snow"; Sky.STORM -> "storm"; else -> "cloud"
+    }
+
+    fun tileDetail(w: WeatherNow, s: Speech): String = ConditionsText.detail(w, s.lang) ?: ""
+    /** Tile headings with the exact height: "TOP · 1,980 m". */
+    fun topTitle(w: WeatherNow, s: Speech): String = listOfNotNull(s.t("TOP", "SUS"), w.alt?.let { exact(it, s) }).joinToString(" · ")
+    fun baseTitle(w: WeatherNow, s: Speech): String = listOfNotNull(s.t("BASE", "JOS"), w.alt?.let { exact(it, s) }).joinToString(" · ")
+
+    private fun exact(m: Int, s: Speech): String {
+        val h = m.toString()
+        val sep = if (s.lang == app.pistio.core.i18n.Lang.RO) "." else ","
+        return (if (h.length > 3) h.dropLast(3) + sep + h.takeLast(3) else h) + " m"
+    }
+
+    /** "NEXT 7 DAYS AT 2,000 m". */
+    fun forecastTitle(c: ResortConditions, days: Int, s: Speech): String {
+        val at = c.top?.alt?.let { ConditionsText.height(it, s.lang) + " m" }
+        return if (at != null) s.t("NEXT $days DAYS AT $at", "URMĂTOARELE $days ZILE LA $at") else s.t("NEXT $days DAYS", "URMĂTOARELE $days ZILE")
+    }
+
+    /** "Today", "Mon" … from "2026-12-21". */
+    fun dayLabel(day: String, index: Int, s: Speech): String {
+        val p = day.split('-').mapNotNull { it.toIntOrNull() }
+        val weekday = if (p.size == 3) runCatching { kotlinx.datetime.LocalDate(p[0], p[1], p[2]).dayOfWeek.ordinal + 1 }.getOrNull() else null
+        if (weekday == null && index > 0) return day.takeLast(5)
+        return ConditionsText.dayName(index, weekday ?: 1, s.lang)
+    }
+
+    fun daySnow(d: ForecastDay): String = d.snowCm?.roundToInt()?.takeIf { it >= 1 }?.let { "$it cm" } ?: "–"
+
+    fun reportsLine(r: SkierReports, now: Double, s: Speech): String? = ConditionsText.reports(r, now, s.lang)?.first
+    fun reportsDetail(r: SkierReports, now: Double, s: Speech): String = ConditionsText.reports(r, now, s.lang)?.second
+        ?: s.t("No reports from the mountain in the last 3 hours", "Niciun raport de pe munte în ultimele 3 ore")
+
+    fun camCount(n: Int, s: Speech): String = if (n == 1) s.t("1 cam", "1 cameră") else s.t("$n cams", "$n camere")
+
+    /** "23 Pistio skiers today" (a count only, never names). */
+    fun skiersToday(n: Int, s: Speech): String =
+        if (n == 1) s.t("1 Pistio skier today", "1 schior Pistio azi") else s.t("$n Pistio skiers today", "$n schiori Pistio azi")
 }

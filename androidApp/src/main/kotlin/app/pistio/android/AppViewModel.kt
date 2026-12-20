@@ -14,6 +14,7 @@ import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 enum class Tab { SKI, FRIENDS, LOGBOOK, MORE }
@@ -42,6 +43,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val showFriendOnMap = MutableStateFlow<String?>(null)
     /** A tapped message notification: the Ski tab opens this friend's sheet (their conversation), then clears it. */
     val openFriendSheet = MutableStateFlow<String?>(null)
+
+    /** A ski area's page (conditions, forecast, webcams), from Explore, the Conditions panel or a snow notification. */
+    val resortPage = MutableStateFlow<app.pistio.core.map.ResortInfo?>(null)
+    /** Explore resorts (search, your areas, nearby, popular). */
+    val showExplore = MutableStateFlow(false)
+
+    /** "Bogdan is also skiing here": the Ski map frames him once his position has come in. */
+    fun showFriendSoon(id: String) {
+        tab.value = Tab.SKI
+        viewModelScope.launch {
+            friends.refresh(map)
+            kotlinx.coroutines.withTimeoutOrNull(20_000) { friends.friends.first { list -> list.any { it.id == id } } }
+            showFriendOnMap.value = id
+        }
+    }
+
+    /** A fresh-snow or season notification: that area's page (by name, else the catalog area at the spot). */
+    fun openResortAt(lat: Double, lon: Double, area: String?) {
+        val catalog = app.pistio.android.data.SkiAreas.catalog(getApplication())
+        val c = if (lat.isNaN() || lon.isNaN()) null else Coordinate(lat, lon)
+        val byName = area?.takeIf { it.isNotBlank() }?.let { n -> catalog.areas.filter { it.name.equals(n, ignoreCase = true) } }.orEmpty()
+        val pick = (if (c != null) byName.minByOrNull { catalog.distance(it, c) } else byName.firstOrNull())
+            ?: c?.let { catalog.near(it, 15_000.0).minByOrNull { a -> catalog.distance(a, it) } }
+        if (pick != null) resortPage.value = pick else showExplore.value = true
+    }
+
+    /** The query for an area's conditions: highest and lowest lift stations when its map is open. */
+    fun conditionsQuery(info: app.pistio.core.map.ResortInfo): app.pistio.core.conditions.ConditionsAsk =
+        app.pistio.core.conditions.ConditionsAsk.of(info, map?.takeIf { resorts.info.value?.id == info.id })
+
+    /** Explore or "Open slope map": a read-only visit. */
+    fun visit(info: app.pistio.core.map.ResortInfo) {
+        resortPage.value = null; showExplore.value = false; tab.value = Tab.SKI
+        container.autoResort.explore(info)
+    }
 
     /** The slope, lift or hut whose details are open on the Ski tab. */
     val selectedWay = MutableStateFlow<MapWay?>(null)
