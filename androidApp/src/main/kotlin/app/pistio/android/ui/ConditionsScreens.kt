@@ -95,11 +95,12 @@ import app.pistio.android.data.SkiAreas
 import app.pistio.core.Coordinate
 import app.pistio.core.Time
 import app.pistio.core.conditions.AreaCounts
-import app.pistio.core.conditions.Conditions
-import app.pistio.core.conditions.ConditionsQuery
-import app.pistio.core.conditions.ConditionsText
+import app.pistio.core.conditions.ResortConditions
+import app.pistio.core.conditions.ConditionsAsk
+import app.pistio.core.conditions.ConditionsWords
+import app.pistio.core.conditions.openUrl
 import app.pistio.core.conditions.Explore
-import app.pistio.core.conditions.NotificationPrefs
+import app.pistio.core.notify.NotifyType
 import app.pistio.core.conditions.ReportKind
 import app.pistio.core.conditions.Webcam
 import app.pistio.core.conditions.WebcamProblem
@@ -118,7 +119,7 @@ private val Ink = Color(0xFF0B1530)
 private val Muted = Color(0xFF5B6475)
 private val Tile = Color(0xFFEEF2F8)
 
-fun weatherIcon(code: Int?): ImageVector = when (ConditionsText.symbol(code)) {
+fun weatherIcon(code: Int?): ImageVector = when (ConditionsWords.symbol(code)) {
     "sun" -> Icons.Filled.WbSunny
     "partly" -> Icons.Filled.WbCloudy
     "fog" -> Icons.Filled.Dehaze
@@ -128,7 +129,7 @@ fun weatherIcon(code: Int?): ImageVector = when (ConditionsText.symbol(code)) {
     else -> Icons.Filled.Cloud
 }
 
-private fun iconTint(code: Int?): Color = when (ConditionsText.symbol(code)) {
+private fun iconTint(code: Int?): Color = when (ConditionsWords.symbol(code)) {
     "sun" -> Color(0xFFFFB300); "partly" -> Color(0xFFFFA000); "snow" -> Brand.Blue; else -> Color(0xFF7A8699)
 }
 
@@ -145,7 +146,7 @@ fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(weatherIcon(c?.top?.code), null, Modifier.size(18.dp), tint = iconTint(c?.top?.code))
             Spacer(Modifier.width(6.dp))
-            Text(c?.let { ConditionsText.line(it, sp) } ?: sp.t("Conditions, forecast and webcams", "Condiții, prognoză și camere"),
+            Text(c?.let { ConditionsWords.line(it, sp) } ?: sp.t("Conditions, forecast and webcams", "Condiții, prognoză și camere"),
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(Icons.Filled.ChevronRight, null, Modifier.size(18.dp), tint = Muted)
@@ -197,10 +198,10 @@ private fun ConditionsPlaceholder(vm: AppViewModel, loading: Boolean, sp: Speech
 
 /** TOP · 1,980 m −6° Sunny · wind 25 km/h | BASE · 1,400 m −1° Fog. */
 @Composable
-fun WeatherTiles(c: Conditions, sp: Speech) {
+fun WeatherTiles(c: ResortConditions, sp: Speech) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        c.top?.let { WeatherTile(ConditionsText.topTitle(it, sp), it, sp, dark = true, Modifier.weight(1f)) }
-        c.base?.let { WeatherTile(ConditionsText.baseTitle(it, sp), it, sp, dark = false, Modifier.weight(1f)) }
+        c.top?.let { WeatherTile(ConditionsWords.topTitle(it, sp), it, sp, dark = true, Modifier.weight(1f)) }
+        c.base?.let { WeatherTile(ConditionsWords.baseTitle(it, sp), it, sp, dark = false, Modifier.weight(1f)) }
     }
 }
 
@@ -211,24 +212,24 @@ private fun WeatherTile(title: String, w: app.pistio.core.conditions.WeatherNow,
         Text(title, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
             color = if (dark) Brand.Teal else Brand.Blue)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(ConditionsText.temp(w.tempC), fontFamily = PistioType.Display, fontSize = 32.sp, color = if (dark) Color.White else Ink)
+            Text(ConditionsWords.temp(w.tempC), fontFamily = PistioType.Display, fontSize = 32.sp, color = if (dark) Color.White else Ink)
             Spacer(Modifier.width(6.dp))
             Icon(weatherIcon(w.code), null, tint = if (dark) Color.White else iconTint(w.code))
         }
-        Text(ConditionsText.tileDetail(w, sp), style = MaterialTheme.typography.bodySmall, maxLines = 2,
+        Text(ConditionsWords.tileDetail(w, sp), style = MaterialTheme.typography.bodySmall, maxLines = 2,
             color = if (dark) Color.White.copy(alpha = 0.8f) else Muted)
     }
 }
 
 /** "Skiers say: sunny, icy." · "3 reports, last 12 min ago" · How is it? */
 @Composable
-fun ReportsBlock(vm: AppViewModel, c: Conditions, info: ResortInfo, sp: Speech) {
+fun ReportsBlock(vm: AppViewModel, c: ResortConditions, info: ResortInfo, sp: Speech) {
     var asking by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(16.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(ConditionsText.reportsLine(c.reports, sp) ?: sp.t("What's it like up there?", "Cum e sus?"),
+            Text(ConditionsWords.reportsLine(c.reports, Time.now(), sp) ?: sp.t("What's it like up there?", "Cum e sus?"),
                 fontWeight = FontWeight.SemiBold, color = Ink)
-            Text(ConditionsText.reportsDetail(c.reports, Time.now(), sp), style = MaterialTheme.typography.bodySmall, color = Muted)
+            Text(ConditionsWords.reportsDetail(c.reports, Time.now(), sp), style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Spacer(Modifier.width(10.dp))
         Button(onClick = { asking = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.t("How is it?", "Cum e?")) }
@@ -264,7 +265,7 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
                                     else sp.t("Couldn't send it. Try again when you have signal.", "Nu s-a putut trimite. Încearcă din nou când ai semnal.")
                                 } finally { sending = false }
                             }
-                        }) { Text(k.label(sp)) }
+                        }) { Text(k.label(sp.lang).replaceFirstChar { it.uppercase() }) }
                     }
                 }
                 message?.let { Text(it, fontWeight = FontWeight.SemiBold, color = Ink) }
@@ -275,18 +276,18 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
 
 /** The forecast at the top: a strip of [days] (the panel). */
 @Composable
-fun ForecastStrip(c: Conditions, days: Int, sp: Speech) {
+fun ForecastStrip(c: ResortConditions, days: Int, sp: Speech) {
     val list = c.forecast.take(days)
     if (list.isEmpty()) return
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         list.forEachIndexed { i, d ->
             Column(Modifier.weight(1f).background(Tile, RoundedCornerShape(12.dp)).padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(ConditionsText.dayLabel(d.day, i, sp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Muted, maxLines = 1)
+                Text(ConditionsWords.dayLabel(d.day, i, sp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Muted, maxLines = 1)
                 Icon(weatherIcon(d.code), null, Modifier.size(20.dp), tint = iconTint(d.code))
-                Text(ConditionsText.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink)
-                Text(ConditionsText.temp(d.loC), style = MaterialTheme.typography.bodySmall, color = Muted)
-                Text(ConditionsText.daySnow(d), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Brand.Blue)
+                Text(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink)
+                Text(ConditionsWords.temp(d.loC), style = MaterialTheme.typography.bodySmall, color = Muted)
+                Text(ConditionsWords.daySnow(d), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Brand.Blue)
             }
         }
     }
@@ -294,18 +295,18 @@ fun ForecastStrip(c: Conditions, days: Int, sp: Speech) {
 
 /** … and a list of 7 (the resort page). */
 @Composable
-private fun ForecastList(c: Conditions, sp: Speech) {
+private fun ForecastList(c: ResortConditions, sp: Speech) {
     val list = c.forecast.take(7)
     Column(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp)) {
         list.forEachIndexed { i, d ->
             Row(Modifier.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(ConditionsText.dayLabel(d.day, i, sp), fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp), maxLines = 1)
+                Text(ConditionsWords.dayLabel(d.day, i, sp), fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp), maxLines = 1)
                 Icon(weatherIcon(d.code), null, Modifier.size(20.dp), tint = iconTint(d.code))
                 Spacer(Modifier.width(8.dp))
-                Text(ConditionsText.weather(d.code, sp), color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(ConditionsText.daySnow(d), fontWeight = FontWeight.Bold, color = Brand.Blue, modifier = Modifier.width(52.dp),
+                Text(ConditionsWords.weather(d.code, sp), color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(ConditionsWords.daySnow(d), fontWeight = FontWeight.Bold, color = Brand.Blue, modifier = Modifier.width(52.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.End)
-                Text("${ConditionsText.temp(d.hiC)} / ${ConditionsText.temp(d.loC)}", fontWeight = FontWeight.SemiBold,
+                Text("${ConditionsWords.temp(d.hiC)} / ${ConditionsWords.temp(d.loC)}", fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.width(84.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
             if (i < list.size - 1) HorizontalDivider()
@@ -316,7 +317,7 @@ private fun ForecastList(c: Conditions, sp: Speech) {
 /** Webcams near the area: a picture when the feed has one, the page in the in-app browser. Long-press: report it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WebcamCarousel(vm: AppViewModel, c: Conditions, sp: Speech) {
+fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
     if (c.webcams.isEmpty()) return
     var open by remember { mutableStateOf<String?>(null) }
     var reporting by remember { mutableStateOf<Webcam?>(null) }
@@ -473,8 +474,8 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                     if (c != null) {
                         PageSection(sp.t("WEATHER NOW", "VREMEA ACUM")) { WeatherTiles(c, sp) }
                         ReportsBlock(vm, c, info, sp)
-                        if (c.forecast.isNotEmpty()) PageSection(ConditionsText.forecastTitle(c, minOf(7, c.forecast.size), sp)) { ForecastList(c, sp) }
-                        PageSection(sp.t("WEBCAMS", "CAMERE WEB") + if (c.webcams.isEmpty()) "" else " · " + ConditionsText.camCount(c.webcams.size, sp)) {
+                        if (c.forecast.isNotEmpty()) PageSection(ConditionsWords.forecastTitle(c, minOf(7, c.forecast.size), sp)) { ForecastList(c, sp) }
+                        PageSection(sp.t("WEBCAMS", "CAMERE WEB") + if (c.webcams.isEmpty()) "" else " · " + ConditionsWords.camCount(c.webcams.size, sp)) {
                             WebcamCarousel(vm, c, sp)
                         }
                     } else ConditionsPlaceholder(vm, q.key in loading, sp)
@@ -539,7 +540,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                                 color = Muted, modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 6.dp))
                         }
                         items(s.rows, key = { s.title + it.area.id }) { r ->
-                            val t = all[ConditionsQuery.of(r.area).key]?.top?.tempC
+                            val t = all[ConditionsAsk.of(r.area).key]?.top?.tempC
                             Row(Modifier.fillMaxWidth().clickable { vm.resortPage.value = r.area }.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(40.dp).background(Brand.glow, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
@@ -550,7 +551,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                                     Text(r.area.name, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(r.subtitle(sp), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1)
                                 }
-                                t?.let { Text(ConditionsText.temp(it), fontWeight = FontWeight.Bold, color = Ink) }
+                                t?.let { Text(ConditionsWords.temp(it), fontWeight = FontWeight.Bold, color = Ink) }
                             }
                         }
                     }
@@ -605,20 +606,20 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
             trailing = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, sp.t("Back", "Înapoi"), tint = Color.White) } })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             SectionTitle(sp.t("Tell me about", "Anunță-mă despre"))
-            NotificationPrefs.kinds(sp).forEach { k ->
+            NotifyType.entries.forEach { k ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(k.title, fontWeight = FontWeight.SemiBold)
-                        Text(k.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(k.title(sp.lang), fontWeight = FontWeight.SemiBold)
+                        Text(k.detail(sp.lang), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(prefs.get(k.key), { on ->
-                        if (k.key == "friendDays") vm.settings.update { it.copy(notifyFriendDays = on) }
-                        scope.launch { store.set(k.key, on) }
+                    Switch(prefs.isOn(k), { on ->
+                        if (k == NotifyType.FRIEND_DAYS) vm.settings.update { it.copy(notifyFriendDays = on) }
+                        scope.launch { store.set(k, on) }
                     }, enabled = vm.container.server.hasSession)
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(sp.t("Need help alerts always come through.", "Alertele „Am nevoie de ajutor” vin mereu."),
+            Text(NotifyType.needHelpNote(sp.lang),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (failed) Text(sp.t("Couldn't save that. Try again when you're online.", "Nu s-a putut salva. Încearcă din nou când ai internet."),
                 style = MaterialTheme.typography.bodySmall, color = Brand.Signal)

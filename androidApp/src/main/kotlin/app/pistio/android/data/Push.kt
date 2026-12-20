@@ -43,7 +43,7 @@ class PushRegistrar(
     /** A quick message arrived: into its thread (returns it, or null when the push isn't one). */
     private val onMessage: (Map<String, String>) -> app.pistio.core.social.QuickMessage? = { null },
     /** Where this phone was last seen (fresh-snow pushes show only within their radius). */
-    private val lastPlace: () -> app.pistio.core.Coordinate? = { null },
+    private val lastPlace: () -> Pair<app.pistio.core.Coordinate, Double>? = { null },
     /** The friend whose sheet is on screen: their messages show there, no notification. */
     private val visibleFriend: () -> String? = { null },
 ) {
@@ -192,7 +192,7 @@ class PushRegistrar(
             Diag.log("push", "received", mapOf("kind" to kind))
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return
-            if (kind == "snow") FreshSnow.received(context, data, lastPlace())
+            if (kind == "snow") lastPlace().let { FreshSnow.received(context, data, it?.first, it?.second) }
             else FreshSnow.show(context, data["title"].orEmpty(), data["body"].orEmpty(), data["lat"]?.toDoubleOrNull(),
                 data["lon"]?.toDoubleOrNull(), 32, data["areaName"] ?: data["area"])
             return

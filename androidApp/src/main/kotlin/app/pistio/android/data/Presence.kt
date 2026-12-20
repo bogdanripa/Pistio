@@ -183,7 +183,7 @@ class PresenceManager(private val context: Context) {
             kotlinx.coroutines.withTimeout(5_000) { container.server.arrival(r.id, at) }
         }.getOrNull() ?: return
         p.edit().clear().putBoolean(key, true).apply()
-        app.pistio.core.presence.friendsSkiingNudge(skiing.map { it.firstName }, r, container.speech())
+        app.pistio.core.presence.friendsSkiingNudge(skiing.map { app.pistio.core.social.FriendsSkiing.firstName(it.name) }, r, container.speech())
             ?.let { notify(it.kind, it.title, it.text, skiing.first().id) }
     }
 

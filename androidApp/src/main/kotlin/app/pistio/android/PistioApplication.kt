@@ -247,7 +247,7 @@ class AppContainer(app: Application) {
     val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
         onMessage = { messages.received(it) }, visibleFriend = { visibleFriendSheet },
-        lastPlace = { tracker.state.value.lastPoint?.coordinate ?: runCatching { presence.memory.last?.coordinate }.getOrNull() })
+        lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() })
     /** Weather, reports and webcams per ski area (asked when a panel or page opens, never polled). */
     val weather = ConditionsRepository(app, server)
     /** More > Notifications. */

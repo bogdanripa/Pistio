@@ -240,15 +240,6 @@ class PresencePolicy(
  * "Bogdan and 2 friends are also skiing here". Null when nobody is (or we couldn't ask: offline).
  */
 fun friendsSkiingNudge(names: List<String>, resort: app.pistio.core.map.ResortInfo?, s: Speech): Nudge? {
-    if (names.isEmpty()) return null
-    val first = names.first()
-    val title = when (names.size) {
-        1 -> s.t("$first is also skiing here", "Și $first schiază aici")
-        2 -> s.t("$first and ${names[1]} are also skiing here", "Și $first și ${names[1]} schiază aici")
-        else -> s.t("$first and ${names.size - 1} friends are also skiing here", "Și $first și încă ${names.size - 1} prieteni schiază aici")
-    }
-    val where = resort?.name
-    val text = if (where != null) s.t("Tap to see where they are at $where.", "Atinge ca să vezi unde sunt la $where.")
-        else s.t("Tap to see where they are.", "Atinge ca să vezi unde sunt.")
-    return Nudge(NudgeKind.FRIENDS, resort?.id, title, text)
+    val title = app.pistio.core.notify.AlsoSkiing.title(names, s.lang) ?: return null
+    return Nudge(NudgeKind.FRIENDS, resort?.id, title, app.pistio.core.notify.AlsoSkiing.body(names.distinct().size, s.lang))
 }

@@ -12,10 +12,12 @@ import app.pistio.android.R
 import app.pistio.core.Coordinate
 import app.pistio.core.PistioJson
 import app.pistio.core.Time
-import app.pistio.core.conditions.Conditions
-import app.pistio.core.conditions.ConditionsQuery
-import app.pistio.core.conditions.NotificationPrefs
-import app.pistio.core.conditions.SnowPush
+import app.pistio.core.conditions.CachedConditions
+import app.pistio.core.conditions.ConditionsAsk
+import app.pistio.core.conditions.ResortConditions
+import app.pistio.core.notify.NotifyPrefs
+import app.pistio.core.notify.NotifyType
+import app.pistio.core.notify.SnowNotice
 import app.pistio.core.map.SkiAreaCatalog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,21 +30,23 @@ import org.json.JSONObject
  */
 class ConditionsRepository(context: Context, private val server: PistioServer) {
     private val prefs = context.getSharedPreferences("conditions", Context.MODE_PRIVATE)
-    private val _byKey = MutableStateFlow(restore())
-    val byKey: StateFlow<Map<String, Conditions>> = _byKey.asStateFlow()
+    private var cache: Map<String, CachedConditions> = restore()
+    private val _byKey = MutableStateFlow(cache.mapValues { it.value.c })
+    val byKey: StateFlow<Map<String, ResortConditions>> = _byKey.asStateFlow()
     private val _loading = MutableStateFlow<Set<String>>(emptySet())
     val loading: StateFlow<Set<String>> = _loading.asStateFlow()
 
-    fun cached(q: ConditionsQuery): Conditions? = _byKey.value[q.key]
+    fun cached(q: ConditionsAsk): ResortConditions? = _byKey.value[q.key]
 
-    suspend fun load(q: ConditionsQuery, force: Boolean = false) {
+    suspend fun load(q: ConditionsAsk, force: Boolean = false) {
         val key = q.key
-        if (!force && _byKey.value[key]?.isFresh(Time.now()) == true) return
+        if (!force && cache[key]?.isFresh(Time.now()) == true) return
         if (!server.hasSession || key in _loading.value) return
         _loading.value = _loading.value + key
         try {
-            val c = server.conditions(q).copy(fetchedAt = Time.now())
-            _byKey.value = _byKey.value + (key to c)
+            val c = server.conditions(q)
+            cache = cache + (key to CachedConditions(c, Time.now()))
+            _byKey.value = cache.mapValues { it.value.c }
             save()
         } catch (e: Exception) {
             Diag.log("conditions", "load_failed", mapOf("status" to PistioServer.status(e)))
@@ -51,23 +55,23 @@ class ConditionsRepository(context: Context, private val server: PistioServer) {
         }
     }
 
-    private fun restore(): Map<String, Conditions> = runCatching {
-        val o = JSONObject(prefs.getString("cache", "{}") ?: "{}")
-        o.keys().asSequence().mapNotNull { k -> PistioJson.decodeConditions(o.getString(k))?.let { k to it } }.toMap()
+    private fun restore(): Map<String, CachedConditions> = runCatching {
+        val o = JSONObject(prefs.getString("cache2", "{}") ?: "{}")
+        o.keys().asSequence().mapNotNull { k -> PistioJson.decodeCachedConditions(o.getString(k))?.let { k to it } }.toMap()
     }.getOrDefault(emptyMap())
 
     private fun save() {
         val o = JSONObject()
-        _byKey.value.entries.sortedByDescending { it.value.fetchedAt }.take(12).forEach { o.put(it.key, PistioJson.encodeConditions(it.value)) }
-        prefs.edit().putString("cache", o.toString()).apply()
+        cache.entries.sortedByDescending { it.value.fetchedAt }.take(12).forEach { o.put(it.key, PistioJson.encodeCachedConditions(it.value)) }
+        prefs.edit().putString("cache2", o.toString()).apply()
     }
 }
 
 /** More > Notifications: one switch per kind, kept on the server (a copy here so it opens offline). */
 class NotificationSettingsRepository(context: Context, private val server: PistioServer) {
     private val prefs = context.getSharedPreferences("notifyPrefs", Context.MODE_PRIVATE)
-    private val _prefs = MutableStateFlow(prefs.getString("prefs", null)?.let { PistioJson.decodeNotificationPrefs(it) } ?: NotificationPrefs())
-    val current: StateFlow<NotificationPrefs> = _prefs.asStateFlow()
+    private val _prefs = MutableStateFlow(prefs.getString("prefs", null)?.let { PistioJson.decodeNotificationPrefs(it) } ?: NotifyPrefs())
+    val current: StateFlow<NotifyPrefs> = _prefs.asStateFlow()
     val failed = MutableStateFlow(false)
 
     suspend fun refresh() {
@@ -75,15 +79,15 @@ class NotificationSettingsRepository(context: Context, private val server: Pisti
         runCatching { server.notificationPrefs() }.getOrNull()?.let(::keep)
     }
 
-    suspend fun set(key: String, on: Boolean) {
+    suspend fun set(type: NotifyType, on: Boolean) {
         val before = _prefs.value
-        keep(before.with(key, on))
-        runCatching { server.setNotificationPref(key, on) }
+        keep(before.with(type, on))
+        runCatching { server.setNotificationPref(type.key, on) }
             .onSuccess { keep(it); failed.value = false }
             .onFailure { keep(before); failed.value = true }
     }
 
-    private fun keep(p: NotificationPrefs) {
+    private fun keep(p: NotifyPrefs) {
         _prefs.value = p
         prefs.edit().putString("prefs", PistioJson.encodeNotificationPrefs(p)).apply()
     }
@@ -105,8 +109,8 @@ data class FreshSnow(val cm: Int, val areaName: String, val lat: Double, val lon
          * A silent kind=snow push: "35 cm of fresh snow at Sinaia", shown only when this phone was last seen within
          * radiusKm of the area (the server never knows where we are).
          */
-        fun received(context: Context, data: Map<String, String>, last: Coordinate?) {
-            if (!SnowPush.shouldShow(last, data)) { Diag.log("push", "snow_skipped", mapOf("located" to (last != null))); return }
+        fun received(context: Context, data: Map<String, String>, last: Coordinate?, lastAt: Double?, enabled: Boolean = true) {
+            if (!SnowNotice.shouldShow(data, last, lastAt, Time.now(), enabled)) { Diag.log("push", "snow_skipped", mapOf("located" to (last != null))); return }
             val cm = data["cm"]?.toIntOrNull() ?: return
             val lat = data["lat"]?.toDoubleOrNull() ?: return
             val lon = data["lon"]?.toDoubleOrNull() ?: return

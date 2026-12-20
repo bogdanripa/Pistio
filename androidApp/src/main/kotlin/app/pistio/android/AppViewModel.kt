@@ -70,8 +70,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The query for an area's conditions: highest and lowest lift stations when its map is open. */
-    fun conditionsQuery(info: app.pistio.core.map.ResortInfo): app.pistio.core.conditions.ConditionsQuery =
-        app.pistio.core.conditions.ConditionsQuery.of(info, map?.takeIf { resorts.info.value?.id == info.id })
+    fun conditionsQuery(info: app.pistio.core.map.ResortInfo): app.pistio.core.conditions.ConditionsAsk =
+        app.pistio.core.conditions.ConditionsAsk.of(info, map?.takeIf { resorts.info.value?.id == info.id })
 
     /** Explore or "Open slope map": a read-only visit. */
     fun visit(info: app.pistio.core.map.ResortInfo) {

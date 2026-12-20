@@ -24,22 +24,25 @@ object PistioJson {
     }
 
     /** GET /api/conditions, and the phone's cached copy. Null when it can't be read. */
-    fun decodeConditions(s: String): app.pistio.core.conditions.Conditions? =
-        runCatching { json.decodeFromString(app.pistio.core.conditions.Conditions.serializer(), s) }.getOrNull()
+    fun decodeConditions(s: String): app.pistio.core.conditions.ResortConditions? =
+        runCatching { json.decodeFromString(app.pistio.core.conditions.ResortConditions.serializer(), s) }.getOrNull()
 
-    fun encodeConditions(c: app.pistio.core.conditions.Conditions): String =
-        json.encodeToString(app.pistio.core.conditions.Conditions.serializer(), c)
+    fun decodeCachedConditions(s: String): app.pistio.core.conditions.CachedConditions? =
+        runCatching { json.decodeFromString(app.pistio.core.conditions.CachedConditions.serializer(), s) }.getOrNull()
+
+    fun encodeCachedConditions(c: app.pistio.core.conditions.CachedConditions): String =
+        json.encodeToString(app.pistio.core.conditions.CachedConditions.serializer(), c)
 
     /** GET/PUT /api/notifications; missing keys are on. */
-    fun decodeNotificationPrefs(s: String): app.pistio.core.conditions.NotificationPrefs? =
-        runCatching { json.decodeFromString(app.pistio.core.conditions.NotificationPrefs.serializer(), s) }.getOrNull()
+    fun decodeNotificationPrefs(s: String): app.pistio.core.notify.NotifyPrefs? =
+        runCatching { json.decodeFromString(app.pistio.core.notify.NotifyPrefs.serializer(), s) }.getOrNull()
 
-    fun encodeNotificationPrefs(p: app.pistio.core.conditions.NotificationPrefs): String =
-        Json { encodeDefaults = true }.encodeToString(app.pistio.core.conditions.NotificationPrefs.serializer(), p)
+    fun encodeNotificationPrefs(p: app.pistio.core.notify.NotifyPrefs): String =
+        Json { encodeDefaults = true }.encodeToString(app.pistio.core.notify.NotifyPrefs.serializer(), p)
 
     /** POST /api/arrival: who is skiing here now ({ skiing: [{ id, name, since }] }). */
-    fun decodeArrival(s: String): List<app.pistio.core.conditions.ArrivalFriend> =
-        runCatching { json.decodeFromString(app.pistio.core.conditions.ArrivalReply.serializer(), s).skiing }.getOrDefault(emptyList())
+    fun decodeArrival(s: String): List<app.pistio.core.notify.ArrivalFriend> =
+        runCatching { json.decodeFromString(app.pistio.core.notify.ArrivalAnswer.serializer(), s).skiing }.getOrDefault(emptyList())
 
     fun encodePresence(m: app.pistio.core.presence.PresenceMemory): String =
         json.encodeToString(app.pistio.core.presence.PresenceMemory.serializer(), m)
