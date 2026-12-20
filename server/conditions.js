@@ -1,0 +1,240 @@
+// Conditions at a ski area: the "Conditions" line on the Ski tab and the resort page (Explore too).
+//
+// - Weather at two on-mountain points the phone names from its map (top: e.g. the gondola top at ~2,000 m; base),
+//   from Open-Meteo at those elevations, plus a 7-day forecast at the top. Cached per point, so a busy resort makes
+//   one weather call every 20 minutes, whatever the number of phones.
+// - Skier reports, Waze style ("sunny", "fog", "icy"...): only from someone who is at the ski area right now
+//   (their last position, sent while recording, is fresh and close). Shown for 3 hours.
+// - Webcams near the area: official or public feeds, suggested by users (moderated: they show once approved) and
+//   reported when broken, in the wrong place or private; 3 people saying "broken" within a week hide one.
+// - Pistio skiers today: a count, never names (friends at home see nothing about friends on the slopes).
+// Keyed by position, not area id, so any ski area works (catalog, presets, or "area near you").
+
+export const CONDITIONS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS condition_reports (
+  id bigserial PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lat double precision NOT NULL,
+  lon double precision NOT NULL,
+  alt double precision,
+  kind text NOT NULL,
+  at double precision NOT NULL
+);
+CREATE INDEX IF NOT EXISTS condition_reports_at ON condition_reports (at);
+CREATE TABLE IF NOT EXISTS webcams (
+  id bigserial PRIMARY KEY,
+  name text NOT NULL,
+  lat double precision NOT NULL,
+  lon double precision NOT NULL,
+  alt double precision,
+  image_url text,
+  page_url text,
+  source text,
+  status text NOT NULL DEFAULT 'pending',
+  added_by text,
+  created_at double precision NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS webcams_page ON webcams (coalesce(image_url, ''), coalesce(page_url, ''));
+CREATE TABLE IF NOT EXISTS webcam_reports (
+  webcam_id bigint NOT NULL REFERENCES webcams(id) ON DELETE CASCADE,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason text NOT NULL,
+  at double precision NOT NULL,
+  PRIMARY KEY (webcam_id, user_id, reason)
+);
+`;
+
+export const REPORT_KINDS = ['sunny', 'cloudy', 'fog', 'snowing', 'raining', 'windy', 'icy', 'powder', 'slushy', 'hard_packed'];
+export const WEBCAM_REASONS = ['broken', 'wrong_place', 'private', 'other'];
+export const REPORT_TTL_S = 3 * 3600;
+export const REPORT_EVERY_S = 20 * 60;
+export const HERE_S = 30 * 60;
+/** Default radius of a ski area around its middle; the phone sends its own (from the area's outline) as r. */
+export const NEAR_M = 6000;
+export const HIDE_AFTER_BROKEN = 3;
+const WEATHER_TTL_MS = 20 * 60 * 1000;
+
+const rad = (d) => (d * Math.PI) / 180;
+export function distanceM(a, b) {
+  const x = rad(b.lon - a.lon) * Math.cos(rad((a.lat + b.lat) / 2));
+  const y = rad(b.lat - a.lat);
+  return Math.sqrt(x * x + y * y) * 6371000;
+}
+/** Degrees boxes for an index-friendly prefilter around a point. */
+const box = (p, m) => {
+  const dLat = m / 111320; const dLon = m / (111320 * Math.max(0.2, Math.cos(rad(p.lat))));
+  return [p.lat - dLat, p.lat + dLat, p.lon - dLon, p.lon + dLon];
+};
+
+/** Open-Meteo at one point and elevation: now + 7 days. */
+export async function openMeteoPoint({ lat, lon, alt }, fetchImpl = fetch) {
+  const u = new URL('https://api.open-meteo.com/v1/forecast');
+  u.search = new URLSearchParams({
+    latitude: lat.toFixed(4), longitude: lon.toFixed(4),
+    current: 'temperature_2m,weather_code,wind_speed_10m',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,wind_speed_10m_max',
+    forecast_days: '7', timezone: 'auto',
+    ...(Number.isFinite(alt) ? { elevation: String(Math.round(alt)) } : {}),
+  }).toString();
+  const r = await fetchImpl(u, { signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`open-meteo ${r.status}`);
+  const j = await r.json();
+  const c = j.current || {}; const d = j.daily || {};
+  const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
+  return {
+    alt: Number.isFinite(alt) ? Math.round(alt) : (Number.isFinite(j.elevation) ? Math.round(j.elevation) : null),
+    tempC: r1(c.temperature_2m), code: Number.isFinite(c.weather_code) ? c.weather_code : null, windKmh: r1(c.wind_speed_10m),
+    days: (d.time || []).map((day, i) => ({
+      day, code: d.weather_code?.[i] ?? null, hiC: r1(d.temperature_2m_max?.[i]), loC: r1(d.temperature_2m_min?.[i]),
+      snowCm: r1(d.snowfall_sum?.[i]), windKmh: r1(d.wind_speed_10m_max?.[i]),
+    })),
+  };
+}
+
+export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt = openMeteoPoint, notifyAdmin = async () => {}, adminKey, log = console }) {
+  const cache = new Map();
+  async function weather(p) {
+    const key = `${p.lat.toFixed(3)},${p.lon.toFixed(3)},${Number.isFinite(p.alt) ? Math.round(p.alt / 25) * 25 : ''}`;
+    const hit = cache.get(key);
+    if (hit && Date.now() - hit.at < WEATHER_TTL_MS) return hit.value;
+    try {
+      const value = await weatherAt(p);
+      if (cache.size > 2000) cache.clear();
+      cache.set(key, { at: Date.now(), value });
+      return value;
+    } catch (e) {
+      log.error('weather', e.message);
+      return hit?.value ?? null; // stale beats nothing
+    }
+  }
+
+  const point = (lat, lon, alt) => {
+    const la = Number(lat); const lo = Number(lon); const al = alt === undefined || alt === null || alt === '' ? NaN : Number(alt);
+    if (!Number.isFinite(la) || !Number.isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return null;
+    return { lat: la, lon: lo, alt: Number.isFinite(al) && al > -500 && al < 9000 ? al : undefined };
+  };
+
+  async function reports(center, t, near) {
+    const [a, b, c, d] = box(center, near);
+    const rows = (await q(`SELECT kind, lat, lon, alt, at FROM condition_reports WHERE at > $1 AND lat BETWEEN $2 AND $3 AND lon BETWEEN $4 AND $5 ORDER BY at DESC`,
+      [t - REPORT_TTL_S, a, b, c, d])).rows.filter((r) => distanceM(center, r) <= near);
+    const counts = {};
+    for (const r of rows) counts[r.kind] = (counts[r.kind] || 0) + 1;
+    return { count: rows.length, lastAt: rows[0]?.at ?? null, kinds: Object.entries(counts).sort((x, y) => y[1] - x[1]).map(([kind, n]) => ({ kind, n })) };
+  }
+
+  async function webcams(center, me, near) {
+    const [a, b, c, d] = box(center, near);
+    return (await q(`SELECT id, name, lat, lon, alt, image_url, page_url, source, status, added_by FROM webcams
+                      WHERE lat BETWEEN $1 AND $2 AND lon BETWEEN $3 AND $4 AND (status = 'live' OR (status = 'pending' AND added_by = $5))
+                      ORDER BY alt DESC NULLS LAST, id`, [a, b, c, d, me])).rows
+      .filter((w) => distanceM(center, w) <= near)
+      .map((w) => ({ id: String(w.id), name: w.name, lat: w.lat, lon: w.lon, alt: w.alt ?? undefined, imageUrl: w.image_url || undefined,
+        pageUrl: w.page_url || undefined, source: w.source || undefined, pending: w.status === 'pending' || undefined }));
+  }
+
+  async function skiersToday(center, t, near) {
+    const today = new Date(t * 1000).toISOString().slice(0, 10);
+    const [a, b, c, d] = box(center, near);
+    const r = await q(`SELECT DISTINCT user_id, lat, lon FROM ski_visits WHERE day = $1 AND lat BETWEEN $2 AND $3 AND lon BETWEEN $4 AND $5`, [today, a, b, c, d]);
+    return new Set(r.rows.filter((v) => distanceM(center, v) <= near).map((v) => v.user_id)).size;
+  }
+
+  const cleanUrl = (v) => {
+    const s = str(v, 500);
+    if (!s) return null;
+    try { const u = new URL(s); return u.protocol === 'https:' ? u.toString() : null; } catch { return null; }
+  };
+
+  const routes = {
+    /**
+     * GET /api/conditions?lat=&lon=&top=lat,lon,alt&base=lat,lon,alt -> { top, base, forecast, reports, webcams, skiersToday }.
+     * lat/lon: the ski area (its middle); r: its radius in metres (from its outline, 1-20 km, default 6 km).
+     * top/base: the phone's reference points from its map (optional).
+     */
+    'GET /api/conditions': async (req, me) => {
+      const s = new URL(req.url, 'http://x').searchParams;
+      const center = point(s.get('lat'), s.get('lon'));
+      if (!center) throw new HttpError(400, 'bad_location');
+      const parse = (v) => { if (!v) return null; const [la, lo, al] = v.split(','); return point(la, lo, al); };
+      const topP = parse(s.get('top')) || center; const baseP = parse(s.get('base'));
+      const r = s.get('r') ? Number(s.get('r')) : NaN;
+      const near = Number.isFinite(r) ? Math.max(1000, Math.min(20000, r)) : NEAR_M;
+      const t = now();
+      const [top, base] = await Promise.all([weather(topP), baseP ? weather(baseP) : null]);
+      const brief = (w) => (w ? { alt: w.alt, tempC: w.tempC, code: w.code, windKmh: w.windKmh, snowCm: w.days?.[0]?.snowCm ?? null } : null);
+      return {
+        top: brief(top), base: brief(base), forecast: top?.days || [],
+        reports: await reports(center, t, near), webcams: await webcams(center, me, near), skiersToday: await skiersToday(center, t, near),
+      };
+    },
+
+    /** "How is it?" { kind }: only from someone skiing here now (their position, never one they send). */
+    'POST /api/conditions/reports': async (req, me) => {
+      const b = await readJson(req);
+      if (!REPORT_KINDS.includes(b.kind)) throw new HttpError(400, 'bad_kind');
+      const t = now();
+      const loc = (await q('SELECT lat, lon, alt, updated_at, paused, day_start FROM locations WHERE user_id = $1', [me])).rows[0];
+      if (!loc || loc.paused || loc.day_start === null || loc.updated_at < t - HERE_S) throw new HttpError(403, 'not_on_the_slopes');
+      const recent = (await q('SELECT 1 FROM condition_reports WHERE user_id = $1 AND kind = $2 AND at > $3', [me, b.kind, t - REPORT_EVERY_S])).rowCount;
+      if (!recent) await q('INSERT INTO condition_reports (user_id, lat, lon, alt, kind, at) VALUES ($1, $2, $3, $4, $5, $6)', [me, loc.lat, loc.lon, loc.alt, b.kind, t]);
+      return { ok: true };
+    },
+
+    /** Suggest a webcam: { name, lat, lon, alt?, imageUrl?, pageUrl? } (https). Shows to me at once, to others once approved. */
+    'POST /api/webcams': async (req, me) => {
+      const b = await readJson(req);
+      const p = point(b.lat, b.lon, b.alt);
+      const name = str(b.name, 60); const imageUrl = cleanUrl(b.imageUrl); const pageUrl = cleanUrl(b.pageUrl);
+      if (!p || !name || (!imageUrl && !pageUrl)) throw new HttpError(400, 'bad_webcam');
+      const mine = (await q(`SELECT count(*)::int AS n FROM webcams WHERE added_by = $1 AND status = 'pending'`, [me])).rows[0].n;
+      if (mine >= 10) throw new HttpError(429, 'slow_down');
+      const r = await q(`INSERT INTO webcams (name, lat, lon, alt, image_url, page_url, source, status, added_by, created_at)
+                         VALUES ($1, $2, $3, $4, $5, $6, 'user', 'pending', $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
+        [name, p.lat, p.lon, p.alt ?? null, imageUrl, pageUrl, me, now()]);
+      if (r.rowCount) notifyAdmin(`New Pistio webcam to review (#${r.rows[0].id}): ${name}\n${imageUrl || ''}\n${pageUrl || ''}\nApprove: PUT /api/webcams/${r.rows[0].id} {"status":"live"}`).catch(() => {});
+      return { ok: true, id: r.rowCount ? String(r.rows[0].id) : null };
+    },
+
+    /** Report a webcam: { reason: broken | wrong_place | private | other }. Enough "broken" hides it. */
+    'POST /api/webcams/:id/report': async (req, me, params) => {
+      const b = await readJson(req);
+      if (!WEBCAM_REASONS.includes(b.reason) || !/^\d+$/.test(params.id)) throw new HttpError(400, 'bad_report');
+      const t = now();
+      const w = (await q('SELECT id, name, status FROM webcams WHERE id = $1', [params.id])).rows[0];
+      if (!w) throw new HttpError(404, 'not_found');
+      await q(`INSERT INTO webcam_reports (webcam_id, user_id, reason, at) VALUES ($1, $2, $3, $4)
+               ON CONFLICT (webcam_id, user_id, reason) DO UPDATE SET at = EXCLUDED.at`, [w.id, me, b.reason, t]);
+      const broken = (await q(`SELECT count(*)::int AS n FROM webcam_reports WHERE webcam_id = $1 AND reason = 'broken' AND at > $2`, [w.id, t - 7 * 86400])).rows[0].n;
+      if (w.status === 'live' && broken >= HIDE_AFTER_BROKEN) await q(`UPDATE webcams SET status = 'hidden' WHERE id = $1`, [w.id]);
+      if (b.reason !== 'broken') notifyAdmin(`Pistio webcam #${w.id} (${w.name}) reported: ${b.reason}`).catch(() => {});
+      return { ok: true };
+    },
+
+    /** Moderation (Bearer the server's admin key): { status: live | hidden | pending }. */
+    'PUT /api/webcams/:id': async (req, _me, params) => {
+      if (!adminKey || req.headers.authorization !== `Bearer ${adminKey}`) throw new HttpError(401, 'no_admin_key');
+      const b = await readJson(req);
+      if (!['live', 'hidden', 'pending'].includes(b.status) || !/^\d+$/.test(params.id)) throw new HttpError(400, 'bad_status');
+      const r = await q('UPDATE webcams SET status = $2 WHERE id = $1', [params.id, b.status]);
+      if (!r.rowCount) throw new HttpError(404, 'not_found');
+      if (b.status === 'live') await q('DELETE FROM webcam_reports WHERE webcam_id = $1', [params.id]);
+      return { ok: true };
+    },
+  };
+
+  /** Seeds (official/public feeds): inserted once, never over a moderator's choice. */
+  async function seed(list) {
+    for (const w of list) {
+      await q(`INSERT INTO webcams (name, lat, lon, alt, image_url, page_url, source, status, created_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, 'live', $8) ON CONFLICT DO NOTHING`,
+        [w.name, w.lat, w.lon, w.alt ?? null, w.imageUrl ?? null, w.pageUrl ?? null, w.source, now()]);
+    }
+  }
+
+  async function purge(t = now()) {
+    await q('DELETE FROM condition_reports WHERE at < $1', [t - 7 * 86400]);
+  }
+
+  return { routes, seed, purge };
+}
