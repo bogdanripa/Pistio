@@ -80,6 +80,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
 
     /** "Bogdan wants to be your friend" → Accept / Decline. */
     fun answer(r: FriendRequest, accept: Boolean, lang: Lang) {
+        app.pistio.android.Usage.tap("friend_request_answer", mapOf("accept" to accept))
         val name = r.from?.name.orEmpty()
         saveRequests(_requests.value.withoutIncoming(r.id))
         app.pistio.android.Diag.log("friends", if (accept) "request_accepted" else "request_declined")
@@ -148,6 +149,9 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     fun activeGroupIds(): List<String> = _graph.value.activeGroups(Time.now()).map { it.id }
 
     fun createInvite(meId: String, meName: String, group: SkiGroup?, resortId: String?): InviteResult =
+        app.pistio.android.Usage.tap("invite_create", mapOf("group" to (group != null))).let { createInviteNow(meId, meName, group, resortId) }
+
+    private fun createInviteNow(meId: String, meName: String, group: SkiGroup?, resortId: String?): InviteResult =
         _graph.value.invite(meId, meName, group, resortId, Time.now()).also { r ->
             save(r.graph)
             // Registered before the friend can open it (they need a moment to tap the link).
@@ -259,6 +263,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
 
     /** A lasting group with some of my friends. Made on the phone first, so it works offline. */
     fun createGroup(name: String, friendIds: List<String>, meId: String, meName: String, activate: Boolean = false): String {
+        app.pistio.android.Usage.tap("group_create", mapOf("members" to friendIds.size, "activate" to activate))
         val id = java.util.UUID.randomUUID().toString()
         save(_graph.value.createGroup(id, name, meId, meName, friendIds, Time.now()))
         if (activate) choose(id)
@@ -321,6 +326,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
         if (lang == Lang.RO) "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal." else "Couldn't reach Pistio. Try again when you have signal."
 
     fun removeFriend(id: String) {
+        app.pistio.android.Usage.tap("friend_remove", emptyMap())
         save(_graph.value.removeFriend(id))
         scope.launch { runCatching { server.removeFriend(id) } }
     }
@@ -331,6 +337,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     }
 
     fun leaveGroup(id: String) {
+        app.pistio.android.Usage.tap("group_leave", emptyMap())
         if (_mode.value.groupId == id) choose(null)
         save(_graph.value.leaveGroup(id))
         scope.launch { runCatching { server.leaveGroup(id) } }

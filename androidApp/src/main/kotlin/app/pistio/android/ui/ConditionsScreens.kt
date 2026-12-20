@@ -157,6 +157,7 @@ fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
 /** The Conditions line tapped: tiles, what skiers say, 5 days, webcams, and the way to the full resort page. */
 @Composable
 fun ConditionsPanel(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
+    TrackScreen("conditions_panel")
     val sp = vm.container.speech()
     val q = remember(info.id) { vm.conditionsQuery(info) }
     val all by vm.container.weather.byKey.collectAsStateWithLifecycle()
@@ -326,7 +327,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         c.webcams.forEach { w ->
             Box(Modifier.size(220.dp, 132.dp).clip(RoundedCornerShape(14.dp)).background(Brand.hero)
-                .combinedClickable(onClick = { open = w.openUrl }, onLongClick = { reporting = w })) {
+                .combinedClickable(onClick = { app.pistio.android.Usage.tap("webcam_open"); open = w.openUrl }, onLongClick = { reporting = w })) {
                 val bmp by produceState(Photos.cached(w.imageUrl), w.imageUrl) { if (value == null) value = Photos.load(w.imageUrl) }
                 bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                     ?: Icon(Icons.Filled.Videocam, null, Modifier.align(Alignment.Center).size(36.dp), tint = Color.White.copy(alpha = 0.6f))
@@ -430,32 +431,35 @@ private fun SuggestWebcamDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, 
 /** A ski area's page: open its slope map (a read-only visit), counts, weather now, what skiers say, 7 days, webcams. */
 @Composable
 fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
+    TrackScreen("resort_page")
     val sp = vm.container.speech()
     val q = remember(info.id) { vm.conditionsQuery(info) }
     val all by vm.container.weather.byKey.collectAsStateWithLifecycle()
     val loading by vm.container.weather.loading.collectAsStateWithLifecycle()
-    val away by vm.container.autoResort.away.collectAsStateWithLifecycle()
-    val browsing by vm.container.autoResort.browsing.collectAsStateWithLifecycle()
     val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     var suggesting by remember { mutableStateOf(false) }
     LaunchedEffect(q.key) { vm.container.weather.load(q) }
     val c = all[q.key]
     val context = androidx.compose.ui.platform.LocalContext.current
-    val km = remember(info.id) {
-        (vm.tracker.state.value.lastPoint?.coordinate ?: vm.container.autoResort.lastHere())
-            ?.let { (SkiAreas.catalog(context).distance(info, it) / 1000).roundToInt() }
+    val rec by vm.tracker.state.collectAsStateWithLifecycle()
+    val here = rec.lastPoint?.coordinate ?: vm.container.autoResort.lastHere()
+    val km = here?.let { (SkiAreas.catalog(context).distance(info, it) / 1000).roundToInt() }
+    // "You're here" only when a fix from the last 15 minutes is inside this area, however the page was opened.
+    val atIt = rec.lastPoint?.takeIf { Time.now() - it.time < 15 * 60 }
+        ?.let { info.box.expanded(app.pistio.core.map.ResortFinder.MARGIN).contains(it.coordinate) } == true
+    LaunchedEffect(info.id) {
+        app.pistio.android.Diag.log("explore", "resort_page", mapOf("area" to info.id, "here" to atIt, "km" to km))
     }
-    val atIt = openInfo?.id == info.id && !away && !browsing
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 HeroHeader(
-                    if (atIt) sp.t("You're here", "Ești aici") else km?.let { sp.t("Exploring · $it km away", "Explorezi · la $it km") } ?: sp.t("Exploring", "Explorezi"),
+                    if (atIt) sp.t("You're here", "Ești aici") else km?.let { sp.t("You're $it km away", "Ești la $it km") } ?: sp.t("Exploring", "Explorezi"),
                     info.name,
                     trailing = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, sp.t("Close", "Închide"), tint = Color.White) } },
                 ) {
-                    if (!atIt) Button(onClick = { vm.visit(info) }, modifier = Modifier.padding(top = 12.dp),
+                    if (!atIt) Button(onClick = { app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "open_slope_map", "area" to info.id)); vm.visit(info) }, modifier = Modifier.padding(top = 12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                         Icon(Icons.Filled.Map, null); Spacer(Modifier.width(8.dp)); Text(sp.t("Open slope map", "Deschide harta pârtiilor"), fontWeight = FontWeight.Bold)
                     }
@@ -469,7 +473,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                             Stat(n.liftsOpen?.let { "$it/${n.lifts}" } ?: "${n.lifts}",
                                 if (n.liftsOpen != null) sp.t("lifts running", "instalații merg") else sp.t("lifts", "instalații"), Modifier.weight(1f))
                         }
-                        c?.let { Stat("${it.skiersToday}", sp.t("Pistio skiers today", "schiori Pistio azi"), Modifier.weight(1f)) }
+                        c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.t("Pistio skiers today", "schiori Pistio azi"), Modifier.weight(1f)) }
                     }
                     if (c != null) {
                         PageSection(sp.t("WEATHER NOW", "VREMEA ACUM")) { WeatherTiles(c, sp) }
@@ -509,6 +513,7 @@ private fun PageSection(title: String, content: @Composable () -> Unit) {
 /** Explore: any ski area in the world (the bundled catalog, offline). Your ski areas, Nearby, Popular, and search. */
 @Composable
 fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
+    TrackScreen("explore")
     val sp = vm.container.speech()
     val context = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -520,6 +525,12 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
             Explore.sections(SkiAreas.catalog(context), here, Explore.visitedCounts(days.map { it.resortId }),
                 vm.container.autoResort.known(), query, sp)
         }
+    }
+    // A search, once typing stops: its length and how many it found (never the text).
+    LaunchedEffect(query) {
+        if (query.isBlank()) return@LaunchedEffect
+        kotlinx.coroutines.delay(1_500)
+        app.pistio.android.Usage.tap("explore_search", mapOf("chars" to query.length, "results" to sections?.sumOf { it.rows.size }))
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
@@ -541,7 +552,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                         }
                         items(s.rows, key = { s.title + it.area.id }) { r ->
                             val t = all[ConditionsAsk.of(r.area).key]?.top?.tempC
-                            Row(Modifier.fillMaxWidth().clickable { vm.resortPage.value = r.area }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            Row(Modifier.fillMaxWidth().clickable { app.pistio.android.Usage.tap("explore_pick", mapOf("area" to r.area.id, "section" to s.title, "searched" to query.isNotBlank())); vm.resortPage.value = r.area }.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(40.dp).background(Brand.glow, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                                     Text(r.area.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 18.sp, color = Color.White)
@@ -584,7 +595,7 @@ fun FreshSnowRow(vm: AppViewModel, snow: FreshSnow, sp: Speech) {
 /** The away card's way in: EXPLORE RESORTS. */
 @Composable
 fun ExploreButton(vm: AppViewModel, sp: Speech) {
-    Button(onClick = { vm.showExplore.value = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue),
+    Button(onClick = { app.pistio.android.Usage.tap("explore_open"); vm.showExplore.value = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue),
         modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Filled.Explore, null); Spacer(Modifier.width(8.dp))
         Text(sp.t("EXPLORE RESORTS", "EXPLOREAZĂ STAȚIUNI"), fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -594,6 +605,7 @@ fun ExploreButton(vm: AppViewModel, sp: Speech) {
 /** More > Notifications: one switch per kind (kept on the server, which checks it before every push). */
 @Composable
 fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
+    TrackScreen("notifications_settings")
     val sp = vm.container.speech()
     val store = vm.container.notificationSettings
     val prefs by store.current.collectAsStateWithLifecycle()
@@ -605,6 +617,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
         HeroHeader(sp.t("More", "Mai mult"), sp.t("Notifications", "Notificări"),
             trailing = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, sp.t("Back", "Înapoi"), tint = Color.White) } })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            AutoStartSetting(vm, sp)
             SectionTitle(sp.t("Tell me about", "Anunță-mă despre"))
             NotifyType.entries.forEach { k ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -613,6 +626,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
                         Text(k.detail(sp.lang), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(prefs.isOn(k), { on ->
+                        app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "setting_notify_" + k.name.lowercase(), "value" to on))
                         if (k == NotifyType.FRIEND_DAYS) vm.settings.update { it.copy(notifyFriendDays = on) }
                         scope.launch { store.set(k, on) }
                     }, enabled = vm.container.server.hasSession)

@@ -2,6 +2,9 @@
 
 package app.pistio.android.ui
 
+import kotlinx.coroutines.tasks.await
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
 
@@ -147,6 +150,9 @@ fun PistioRoot(vm: AppViewModel) {
     if (account == null) { SignInScreen(vm); return }
     val settingsState by vm.settings.state.collectAsStateWithLifecycle()
     if (!settingsState.askedLevel) { LevelScreen(vm); return }
+    // Existing users, once after this update: confirm the name friends see (never mid-day).
+    val recordingNow by vm.tracker.state.collectAsStateWithLifecycle()
+    if (!settingsState.nameConfirmed && !recordingNow.isRecording) { ConfirmNameScreen(vm); return }
     val sp = vm.container.speech()
     val requests by vm.social.requests.collectAsStateWithLifecycle()
     Scaffold(
@@ -172,10 +178,12 @@ fun PistioRoot(vm: AppViewModel) {
         InviteWelcomeDialog(vm)
         FriendRequestDialog(vm)
         AfterDayFriendsSheet(vm)
+        BackgroundLocationOnce(vm)
         val explore by vm.showExplore.collectAsStateWithLifecycle()
         val page by vm.resortPage.collectAsStateWithLifecycle()
         if (explore) ExploreScreen(vm) { vm.showExplore.value = false }
         page?.let { ResortPage(vm, it) { vm.resortPage.value = null } }
+        TrackScreen("tab_" + tab.name.lowercase())
         Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
             when (tab) {
                 Tab.SKI -> SkiScreen(vm)
@@ -228,6 +236,26 @@ fun SkiScreen(vm: AppViewModel) {
     val loadingName by vm.resorts.loadingName.collectAsStateWithLifecycle()
     var awayDismissed by remember { mutableStateOf(false) }
     LaunchedEffect(away) { if (away) awayDismissed = false }
+    // START only when I'm physically at the shown ski area: a fix from the last 15 minutes inside its box. However
+    // the area was opened (Explore, search, Logbook, a friend, a link), position decides, not the way in.
+    val shownInfo by vm.resorts.info.collectAsStateWithLifecycle()
+    val minute by produceState(Time.now()) { while (true) { kotlinx.coroutines.delay(60_000); value = Time.now() } }
+    val freshFix = rec.lastPoint?.takeIf { maxOf(minute, Time.now()) - it.time < 15 * 60 }
+    val areaBox = shownInfo?.takeIf { it.id == map?.id }?.box ?: map?.boundingBox
+    val atArea = map != null && freshFix != null && areaBox?.expanded(app.pistio.core.map.ResortFinder.MARGIN)?.contains(freshFix.coordinate) == true
+    val startReason = when {
+        rec.isRecording -> "recording"
+        map == null -> "no_map"
+        rec.lastPoint == null -> "no_fix"
+        freshFix == null -> "stale_fix"
+        !atArea -> if (browsing) "exploring" else "outside_area"
+        else -> "at_area"
+    }
+    LaunchedEffect(startReason, map?.id) {
+        app.pistio.android.Diag.log("ski", "start_card", mapOf("shown" to (startReason == "at_area"), "reason" to startReason, "area" to map?.id))
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val uiScope = rememberCoroutineScope()
 
     // Open on where I am (if I'm in this ski area), otherwise the whole area. Not when you zoomed in there yourself.
     LaunchedEffect(map?.id) {
@@ -346,12 +374,19 @@ fun SkiScreen(vm: AppViewModel) {
                 hint = if (map != null) remember(map.id) { app.pistio.core.conditions.AreaCounts.of(map) }.label(sp) else null,
                 onClick = { if (map != null) showSearch = true },
                 onLocate = {
-                    focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
+                    app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "my_location", "exploring" to (map != null && !atArea)))
+                    val info = shownInfo
+                    if (map != null && !atArea && info != null) {
+                        // Exploring: one fix (GPS is fine, the app is on screen), my dot, both of us in view, "N km away".
+                        // Stays in Explore: only "Back to where I am" leaves it.
+                        if (!browsing) auto.explore(info, "location_button")
+                        uiScope.launch { focus = locateWhileExploring(vm, context, info) ?: focus }
+                    } else focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
             OfflineBadge(vm, sp)
             val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
-            if (map != null && !drawerFull) openInfo?.let { info -> ConditionsLine(vm, info) { showConditions = true } }
+            if (map != null && !drawerFull) openInfo?.let { info -> ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true } }
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
             if (map != null) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -389,7 +424,7 @@ fun SkiScreen(vm: AppViewModel) {
                         }
                     })
                 }
-                val awayPrompt = (map == null || away) && !awayDismissed
+                val awayPrompt = (map == null || away) && !awayDismissed && !browsing
                 if (awayPrompt) WelcomeCard(vm, sp, onClose = if (map != null) ({ awayDismissed = true }) else null)
                 // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
                 // Friends already skiing (on the Start card) say it better: then no nudge.
@@ -400,8 +435,8 @@ fun SkiScreen(vm: AppViewModel) {
             }
             if (rec.isRecording) RecordingPanel(vm, sp, drawer, { drawer = it }, if (drawerFull) Modifier.weight(1f) else Modifier)
             // Away from the slopes there's nothing to start; exploring another area is a read-only visit.
-            else if (browsing && map != null) ExploringBar(vm, sp, map.name)
-            else if (!(away || map == null) || awayDismissed) StartPanel(vm, sp, map?.name, skiing, pictureOf, showSkiing)
+            else if (atArea) StartPanel(vm, sp, map?.name, skiing, pictureOf, showSkiing)
+            else if (map != null && (browsing || awayDismissed || (freshFix != null && !((map == null || away) && !awayDismissed)))) ExploringBar(vm, sp, map.name)
         }
     }
 
@@ -545,10 +580,10 @@ private fun StartPanel(
     }
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     val welcomeRaw by vm.container.autoResort.welcome.collectAsStateWithLifecycle()
-    val exploring by vm.container.autoResort.browsing.collectAsStateWithLifecycle()
-    val welcome = welcomeRaw.takeIf { !exploring }
+    val welcome = welcomeRaw
     var denied by remember { mutableStateOf(false) }
     val start = {
+        app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "start", "area" to vm.mapState.value?.first?.id))
         vm.container.autoResort.dismissWelcome(); vm.tracker.startRecording()
         // Developer demo (adb shell setprop debug.pistio.demoday 1): a made-up morning on the open map.
         val here = vm.tracker.state.value.lastPoint?.coordinate
@@ -565,7 +600,7 @@ private fun StartPanel(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val name = welcome ?: resortName
-                Text((if (exploring) sp.t("Exploring", "Explorezi") else if (welcome != null) sp.t("Welcome to", "Bun venit la") else if (name != null) sp.t("Today at", "Azi la")
+                Text((if (welcome != null) sp.t("Welcome to", "Bun venit la") else if (name != null) sp.t("Today at", "Azi la")
                     else sp.t("Ready to ride?", "Gata de pârtie?")).uppercase(),
                     style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
                 Text((name ?: sp.t("Let's go", "Hai pe pârtie")).uppercase(), style = MaterialTheme.typography.headlineMedium,
@@ -573,10 +608,10 @@ private fun StartPanel(
                 if (skiing.isEmpty()) Text(sp.t("Runs, lifts, speed, and where your crew is.", "Coborâri, instalații, viteză și unde e gașca."),
                     style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
                 else FriendsSkiingRow(skiing, sp, pictureOf) { onSkiingTap(skiing) }
-                if (settings.skiDayReminders && app.pistio.android.data.PresenceManager.ENABLED) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                if (settings.autoStartDay && vm.container.presence.hasBackgroundPermission) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp), tint = Brand.Teal)
                     Spacer(Modifier.width(4.dp))
-                    Text(sp.t("We'll remind you if you forget", "Îți amintim dacă uiți"), style = MaterialTheme.typography.labelMedium, color = Brand.Teal)
+                    Text(sp.t("Starts by itself on your first lift", "Pornește singură la primul teleschi"), style = MaterialTheme.typography.labelMedium, color = Brand.Teal)
                 }
                 if (denied) Text(sp.t("Location is off. Allow it in system settings to record.", "Locația e oprită. Permite-o din setări ca să înregistrezi."),
                     color = Brand.Signal, style = MaterialTheme.typography.bodySmall)
@@ -601,17 +636,30 @@ private fun StartPanel(
 /** Exploring another ski area: its name, its page, and the way back to where I am. No START. */
 @Composable
 private fun ExploringBar(vm: AppViewModel, sp: Speech, name: String) {
+    val rec by vm.tracker.state.collectAsStateWithLifecycle()
+    val info by vm.resorts.info.collectAsStateWithLifecycle()
+    // "You're 120 km away": from my last fix (any age), the ski area's box.
+    val km = info?.let { i -> rec.lastPoint?.let { vm.container.autoResort.kmTo(i, it.coordinate) } }
     NightPanel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(sp.t("Exploring", "Explorezi").uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
                 Text(name.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                km?.let { Text(sp.t("You're $it km away", "Ești la $it km"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f)) }
             }
-            IconButton(onClick = { vm.resorts.info.value?.let { vm.resortPage.value = it } }) {
+            IconButton(onClick = {
+                app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "exploring_info", "area" to info?.id))
+                vm.resorts.info.value?.let { vm.resortPage.value = it }
+            }) {
                 Icon(Icons.Filled.Info, sp.t("Conditions", "Condiții"), tint = Color.White)
             }
-            Button(onClick = { vm.container.autoResort.endExplore() }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-                Text(sp.t("Back", "Înapoi"), fontWeight = FontWeight.Bold)
+            Button(onClick = {
+                app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "back_to_where_i_am", "area" to info?.id))
+                vm.container.autoResort.endExplore()
+            }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
+                Text(sp.t("Back to where I am", "Înapoi unde sunt"), fontWeight = FontWeight.Bold, maxLines = 2,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(92.dp), fontSize = 13.sp, lineHeight = 15.sp)
             }
         }
     }
@@ -773,7 +821,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Pause saves battery (low-power location, nothing recorded); an automatic pause resumes on its own.
-                if (!s.demo) OutlinedButton(onClick = { if (s.isPaused) vm.tracker.resume() else vm.tracker.pause() }, Modifier.weight(1f),
+                if (!s.demo) OutlinedButton(onClick = { app.pistio.android.Usage.tap(if (s.isPaused) "resume" else "pause"); if (s.isPaused) vm.tracker.resume() else vm.tracker.pause() }, Modifier.weight(1f),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Teal),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Teal)) {
                     Icon(if (s.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null, Modifier.size(18.dp))
@@ -793,7 +841,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
         onDismissRequest = { confirm = false },
         title = { Text(sp.t("Finish your ski day?", "Închei ziua de schi?")) },
         text = { Text(sp.t("It's saved to your logbook.", "Se salvează în jurnal.")) },
-        confirmButton = { TextButton(onClick = { confirm = false; vm.tracker.stopRecording() }) { Text(sp.t("Finish", "Închei")) } },
+        confirmButton = { TextButton(onClick = { app.pistio.android.Usage.tap("finish", mapOf("points" to vm.tracker.state.value.pointCount)); confirm = false; vm.tracker.stopRecording() }) { Text(sp.t("Finish", "Închei")) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.t("Keep recording", "Continui")) } },
     )
 }
@@ -905,6 +953,7 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
 @Composable
 private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.core.map.ResortMap,
                      onPick: (MapWay) -> Unit, onPoi: (PointOfInterest) -> Unit, onDone: () -> Unit) {
+    TrackScreen("way_sheet")
     val d = remember(way.id, map) { WayDetails.of(way, map, sp) }
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val aliases by vm.social.aliases.collectAsStateWithLifecycle()
@@ -1052,7 +1101,6 @@ fun MoreScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize()) {
         HeroHeader(sp.t("Pistio", "Pistio"), sp.t("Settings & community", "Setări și comunitate"))
         SettingsSheet(vm) {
-            if (app.pistio.android.data.PresenceManager.ENABLED) ReminderSettings(vm, sp)
             ListItem(headlineContent = { Text(sp.t("Notifications", "Notificări")) },
                 supportingContent = { Text(sp.t("Choose what Pistio tells you about", "Alege despre ce te anunță Pistio")) },
                 leadingContent = { Icon(Icons.Filled.Notifications, null) },
@@ -1073,51 +1121,6 @@ fun MoreScreen(vm: AppViewModel) {
         }
     }
     if (problem) ModalBottomSheet(onDismissRequest = { problem = false }) { ReportProblemSheet(vm) { problem = false } }
-}
-
-/** "Remind me to start recording": explains why it needs location all the time, then asks. */
-@Composable
-private fun ReminderSettings(vm: AppViewModel, sp: Speech) {
-    val s by vm.settings.state.collectAsStateWithLifecycle()
-    val presence = vm.container.presence
-    var granted by remember { mutableStateOf(presence.hasBackgroundPermission) }
-    var explain by remember { mutableStateOf(false) }
-    val askBackground = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        granted = presence.hasBackgroundPermission
-        presence.refresh()
-    }
-    SectionTitle(sp.t("Ski day reminders", "Mementouri pentru ziua de schi"))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(sp.t("Remind me to start and finish recording", "Amintește-mi să pornesc și să opresc înregistrarea"), Modifier.weight(1f))
-        Switch(s.skiDayReminders, { on ->
-            vm.settings.update { it.copy(skiDayReminders = on) }
-            if (on && !granted) explain = true
-            presence.refresh()
-        })
-    }
-    Text(sp.t(
-        "At home Pistio checks where you are a few times a day. Near a ski area it looks every 15 minutes, " +
-            "and while you ski it records continuously. Your location stays on this phone.",
-        "Acasă, Pistio verifică unde ești de câteva ori pe zi. Lângă o zonă de schi verifică la 15 minute, " +
-            "iar cât schiezi înregistrează continuu. Locația rămâne pe telefon."),
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (s.skiDayReminders && !granted) {
-        TextButton(onClick = { explain = true }) { Text(sp.t("Needs location \"Allow all the time\"", "Are nevoie de locație „Permite tot timpul”")) }
-    }
-    if (explain) AlertDialog(
-        onDismissRequest = { explain = false },
-        title = { Text(sp.t("Allow location all the time?", "Permiți locația tot timpul?")) },
-        text = { Text(sp.t(
-            "To notice that you're at a ski area when the app is closed, Android needs \"Allow all the time\". " +
-                "Pistio uses it only to remind you to start or finish your ski day.",
-            "Ca să observe că ești la schi cu aplicația închisă, Android cere „Permite tot timpul”. " +
-                "Pistio o folosește doar ca să-ți amintească să pornești sau să închei ziua de schi.")) },
-        confirmButton = { TextButton(onClick = {
-            explain = false
-            if (Build.VERSION.SDK_INT >= 29) askBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-        }) { Text(sp.t("Continue", "Continuă")) } },
-        dismissButton = { TextButton(onClick = { explain = false }) { Text(sp.t("Not now", "Nu acum")) } },
-    )
 }
 
 /**
@@ -1209,4 +1212,32 @@ fun UpdateBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
         }
         IconButton(onClick = { vm.container.update.dismiss() }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.t("Not now", "Nu acum"), tint = Color.White.copy(alpha = 0.7f)) }
     }
+}
+
+
+/**
+ * The map's location button while exploring: one fix (on screen, GPS is fine), fed to the tracker for my dot and
+ * "N km away", and a view with both me and the ski area. Null when there's no fix (or no permission).
+ */
+@android.annotation.SuppressLint("MissingPermission")
+private suspend fun locateWhileExploring(vm: AppViewModel, context: android.content.Context, info: app.pistio.core.map.ResortInfo): BoundingBox? {
+    if (!vm.tracker.hasPermission) { app.pistio.android.Diag.log("explore", "locate_no_permission", level = "warn"); return null }
+    val loc: android.location.Location? = runCatching<android.location.Location?> {
+        com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context)
+            .getCurrentLocation(com.google.android.gms.location.CurrentLocationRequest.Builder()
+                .setPriority(com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY).setMaxUpdateAgeMillis(60_000)
+                .setDurationMillis(20_000).build(), null)
+            .await()
+    }.onFailure { app.pistio.android.Diag.log("explore", "locate_failed", mapOf("error" to it.javaClass.simpleName), "error") }.getOrNull()
+    if (loc == null) { app.pistio.android.Diag.log("explore", "locate_no_fix", level = "warn"); return null }
+    vm.tracker.ingestCoarse(loc)
+    val me = app.pistio.core.Coordinate(loc.latitude, loc.longitude)
+    val b = info.box
+    app.pistio.android.Diag.log("explore", "located", mapOf("area" to info.id, "km" to vm.container.autoResort.kmTo(info, me), "accuracyM" to loc.accuracy.toInt()))
+    return BoundingBox.enclosing(listOf(me, app.pistio.core.Coordinate(b.minLatitude, b.minLongitude), app.pistio.core.Coordinate(b.maxLatitude, b.maxLongitude)))
+        ?.let { e ->
+            // Room for the search bar and chips above and the Exploring bar below, so both ends stay in sight.
+            val dLat = maxOf(e.maxLatitude - e.minLatitude, 0.01); val dLon = maxOf(e.maxLongitude - e.minLongitude, 0.01)
+            BoundingBox(e.minLatitude - dLat * 0.7, e.minLongitude - dLon * 0.2, e.maxLatitude + dLat * 1.1, e.maxLongitude + dLon * 0.2)
+        }
 }

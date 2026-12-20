@@ -226,6 +226,7 @@ internal enum class SearchFilter(val label: String) { ALL("All"), SLOPES("Slopes
 /** Search slopes and lifts by name, number or colour; picking one opens its details. */
 @Composable
 internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
+    TrackScreen("slope_search")
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     val map = mapState?.first ?: return
     var query by remember { mutableStateOf("") }

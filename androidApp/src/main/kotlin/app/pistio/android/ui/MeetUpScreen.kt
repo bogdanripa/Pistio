@@ -69,6 +69,7 @@ private val palette = listOf(Brand.Teal, Color(0xFF7B1FA2), Color(0xFFEF6C00), C
  */
 @Composable
 fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
+    TrackScreen("meet_up")
     onBack?.let { androidx.activity.compose.BackHandler(onBack = it) }
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     val friends by vm.friends.friends.collectAsStateWithLifecycle()

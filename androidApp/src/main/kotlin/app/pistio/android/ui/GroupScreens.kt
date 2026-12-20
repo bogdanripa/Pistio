@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GroupScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
+    TrackScreen("group")
     BackHandler(onBack = onBack)
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     val mode by vm.social.mode.collectAsStateWithLifecycle()
@@ -80,6 +81,7 @@ fun GroupScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
         scope.launch {
             val text = vm.social.groupLinkMessage(group, reset, sp.lang) ?: return@launch
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+            app.pistio.android.Usage.tap("group_share")
             context.startActivity(Intent.createChooser(send, sp.t("Share the group link", "Trimite linkul grupului")))
         }
     }

@@ -64,6 +64,7 @@ import app.pistio.core.map.PointOfInterest
  */
 @Composable
 fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfInterest? = null, contributionId: String? = null, onDone: () -> Unit) {
+    TrackScreen("report_problem")
     val sp = vm.container.speech()
     val kinds = when {
         way != null -> ProblemReport.forWay

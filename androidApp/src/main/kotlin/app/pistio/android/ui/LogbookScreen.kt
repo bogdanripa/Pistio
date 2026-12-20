@@ -214,6 +214,7 @@ private fun DayRow(d: DaySummary, modifier: Modifier) {
 
 @Composable
 private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit) {
+    TrackScreen("day_detail")
     val sp = remember { vm.container.speech() }
     var day by remember { mutableStateOf<SkiDay?>(null) }
     var insights by remember { mutableStateOf<DayInsights?>(null) }

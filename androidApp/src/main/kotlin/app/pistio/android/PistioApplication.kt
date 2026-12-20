@@ -403,6 +403,12 @@ class AppContainer(app: Application) {
             val scope = if (cmd.aliasScope == AliasScope.GROUP && group == null) AliasScope.PERSONAL else cmd.aliasScope
             teach(cmd.aliasPhrase.orEmpty(), cmd.way, scope, group?.id)
         }
+        // The automatic ski day: while recording, the usual presence check every 10 minutes (leaving the area stops
+        // a day that started by itself); starting or stopping changes what the phone is asked for.
+        tracker.listeners += { p -> if (tracker.state.value.isRecording) presence.onRecordingFix(p) }
+        scope.launch {
+            tracker.state.map { it.isRecording }.distinctUntilChanged().collect { rec -> runCatching { presence.recordingChanged(rec) } }
+        }
         // Where you ski is where you are.
         scope.launch {
             tracker.state.collect { s -> s.lastPoint?.let { autoResort.onLocation(it.coordinate) } }
