@@ -470,7 +470,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     class OverpassBusy : Exception("busy")
 
     companion object {
-        const val USER_AGENT = "Pistio-Android/1.0.0 (pistio@bogdanripa.com)"
+        const val USER_AGENT = "Pistio-Android/1.0.0 (support@pistioapp.com)"
         const val BUSY_TRIES = 10
         /** Between quiet retries of an area whose map servers were busy. Debug builds can shorten it (tests). */
         @Volatile var busyRetryMs = 60_000L

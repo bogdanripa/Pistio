@@ -67,7 +67,7 @@ android {
         applicationId = "app.pistio.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
+        versionCode = 36
         versionName = "1.0.2"
         // Test hooks (developer sign-in with demo friends, tools/replay) in a release build, for verifying on replays of
         // real days: ./gradlew :androidApp:assembleRelease -Ppistio.replay=true. Never set for store builds.
@@ -94,9 +94,20 @@ android {
         }
     }
 
+    // `-PtestBuildType=minified`: the UI tests against an R8-shrunk build (the release's rules, debug hooks on).
+    testBuildType = (project.findProperty("testBuildType") as String?) ?: "debug"
     buildTypes {
+        create("minified") {
+            initWith(getByName("debug"))
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", "proguard-test.pro")
+            matchingFallbacks += listOf("debug")
+        }
         release {
-            isMinifyEnabled = false
+            // R8: shrink and obfuscate (Play's DEX optimisation check); rules in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }

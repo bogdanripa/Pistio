@@ -274,7 +274,7 @@ final class ResortStore {
 
     static let userAgent: String = {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        return "Pistio-iOS/\(v) (pistio@bogdanripa.com)"
+        return "Pistio-iOS/\(v) (support@pistioapp.com)"
     }()
 
     /// Words for people, not NSError codes.
