@@ -2,7 +2,7 @@ import SwiftUI
 import MapKit
 import Shared
 
-/// The visible part of the map, for culling lines and labels outside it.
+/// The visible part of the map, for leaving out labels outside it.
 struct ViewBox: Equatable {
     var minLat, minLon, maxLat, maxLon: Double
 
@@ -20,24 +20,54 @@ struct ViewBox: Equatable {
             && maxLon - minLon <= r.span.longitudeDelta * 4
     }
 
-    func intersects(_ l: MapLayers.Line) -> Bool {
-        l.maxLat >= minLat && l.minLat <= maxLat && l.maxLon >= minLon && l.minLon <= maxLon
-    }
     func contains(_ c: CLLocationCoordinate2D) -> Bool {
         c.latitude >= minLat && c.latitude <= maxLat && c.longitude >= minLon && c.longitude <= maxLon
     }
 }
 
+/// Many separate lines as ONE map overlay. SwiftUI's Map has no multi-line, and an overlay per line is what made
+/// zooming a huge area freeze (Les 3 Vallées: 2,300 overlays restyled at every zoom step). A polygon can have any
+/// number of rings, so each line is a ring that runs to its end and back: it has no inside, and its outline is the line.
+final class LineNet: MKPolygon {
+    /// Around all the lines: MapKit would take the first ring's box and clip the rest.
+    private var whole = MKMapRect.null
+    override var boundingMapRect: MKMapRect { whole }
+    override var coordinate: CLLocationCoordinate2D { MKMapPoint(x: whole.midX, y: whole.midY).coordinate }
+
+    static func of(_ lines: [[CLLocationCoordinate2D]]) -> LineNet? {
+        var box = MKMapRect.null
+        let rings = lines.filter { $0.count >= 2 }.map { l -> MKPolygon in
+            let ring = l + l.dropFirst().dropLast().reversed()
+            let p = MKPolygon(coordinates: ring, count: ring.count)
+            box = box.union(p.boundingMapRect)
+            return p
+        }
+        guard let first = rings.first else { return nil }
+        let net = LineNet(points: first.points(), count: first.pointCount, interiorPolygons: Array(rings.dropFirst()))
+        net.whole = box
+        return net
+    }
+}
+
 /// A ski area's slopes, lifts and labels, pre-built once per area ([PisteLayers]) and converted to Swift values
 /// with small integer ids, so that SwiftUI's Map never walks Kotlin geometry or hashes Kotlin strings while
-/// panning or when a GPS fix arrives. Zoomed out, lines are drawn simplified; zoomed in, only near the view.
+/// panning or when a GPS fix arrives. The lines are a handful of overlays ([LineNet]) however big the area is.
 final class MapLayers: @unchecked Sendable {
-    struct Line: Identifiable {
-        let id: Int
-        let lift: Bool
+    /// All slopes of one colour, as one overlay.
+    struct Slopes: Identifiable {
+        let id: String
         let color: Color
-        let levels: [[CLLocationCoordinate2D]]
-        let minLat, minLon, maxLat, maxLon: Double
+        let net: LineNet
+    }
+
+    /// Everything drawn at one simplification level ([PisteLayers.LEVEL_MAX_ZOOM]).
+    struct Level {
+        let id: Int
+        /// Every slope, for the white edge under all the colours.
+        let slopes: LineNet?
+        /// In drawing order: easy runs first, harder ones on top.
+        let colors: [Slopes]
+        let lifts: LineNet?
     }
 
     /// One label of the piste map, as plain values (see [MapLabel]).
@@ -56,33 +86,33 @@ final class MapLayers: @unchecked Sendable {
         var liftKind: LiftKind? = nil
     }
 
-    let pistes: [Line]
-    let lifts: [Line]
+    let levels: [Level]
+    let lineCount: Int
     let pointCount: Int
     let labelSet: LabelSet
 
     init(map: ResortMap, labels: [MapLabel]) {
         let built = PisteLayers.companion.build(map: map)
-        func convert(_ l: LayerLine) -> Line {
-            Line(id: Int(l.index), lift: l.kind == .lift, color: Color(argb: l.color),
-                 levels: l.levels.map { $0.map(\.cl) },
-                 minLat: l.box.minLatitude, minLon: l.box.minLongitude, maxLat: l.box.maxLatitude, maxLon: l.box.maxLongitude)
+        // Slopes come in drawing order, so the colours do too.
+        var colors: [Int64] = []
+        for p in built.pistes where !colors.contains(p.color) { colors.append(p.color) }
+        levels = (0..<Int(PisteLayers.companion.LEVEL_MAX_ZOOM.size)).map { i in
+            let slopes = built.pistes.map { (color: $0.color, line: $0.levels[i].map(\.cl)) }
+            return Level(
+                id: i,
+                slopes: .of(slopes.map(\.line)),
+                colors: colors.compactMap { c in
+                    LineNet.of(slopes.filter { $0.color == c }.map(\.line)).map { Slopes(id: "\(i)-\(c)", color: Color(argb: c), net: $0) }
+                },
+                lifts: .of(built.lifts.map { $0.levels[i].map(\.cl) }))
         }
-        pistes = built.pistes.map(convert)
-        lifts = built.lifts.map(convert)
+        lineCount = Int(built.lineCount)
         pointCount = Int(built.pointCount(level: Int32(PisteLayers.companion.LEVEL_MAX_ZOOM.size - 1)))
         labelSet = LabelSet(labels)
     }
 
-    /// Lines to draw at [zoom]: simplified for it, and (zoomed in) only those near [view].
-    func lines(_ all: [Line], zoom: Double, view: ViewBox?) -> [(id: Int, coords: [CLLocationCoordinate2D])] {
-        let level = Int(PisteLayers.companion.level(zoom: zoom))
-        let cull = level >= 2 ? view : nil
-        return all.compactMap { l in
-            if let cull, !cull.intersects(l) { return nil }
-            return (l.id, l.levels[min(level, l.levels.count - 1)])
-        }
-    }
+    /// The lines to draw at [zoom].
+    func level(zoom: Double) -> Level { levels[min(Int(PisteLayers.companion.level(zoom: zoom)), levels.count - 1)] }
 
     /// Labels that fit at [zoom], near [view]. Main thread only.
     func labels(zoom: Double, view: ViewBox?) -> [Label] { labelSet.labels(zoom: zoom, view: view) }
@@ -147,7 +177,7 @@ final class MapLayerCache {
             inFlight.remove(key)
             built[key] = layers
             order.append(key)
-            Perf.log.info("layers: \(layers.pistes.count + layers.lifts.count, privacy: .public) lines, \(layers.pointCount, privacy: .public) points")
+            Perf.log.info("layers: \(layers.lineCount, privacy: .public) lines, \(layers.pointCount, privacy: .public) points")
             while order.count > 3 { let old = order.removeFirst(); built[old] = nil; maps[old] = nil }
         }
     }

@@ -225,14 +225,13 @@ extension Color {
 
 /// Slopes and lifts drawn like a printed piste map ([PisteMapStyle]): bold runs with a white edge in
 /// the European colours, thin black lifts. [zoom] sets the line widths and how simplified the lines are.
-/// Drawn from the area's pre-built [MapLayers] (slopes of one colour chained, simplified by zoom); with
-/// [view], zoomed in, only lines near it.
+/// Drawn from the area's pre-built [MapLayers]: one overlay per colour, so a zoom step restyles about ten
+/// overlays in the biggest area, not thousands.
 struct ResortOverlay: MapContent {
     let layers: MapLayers
     var zoom: Double = 14
     /// Your own track is on top: slopes and lifts step back (thinner, see-through).
     var faded: Bool = false
-    var view: ViewBox? = nil
 
     private var style: PisteMapStyle { PisteMapStyle.shared }
 
@@ -241,21 +240,28 @@ struct ResortOverlay: MapContent {
         let _ = Perf.once("first.overlay")
         let k = faded ? 0.6 : 1.0, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
-        let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
         let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
-        let pistes = layers.lines(layers.pistes, zoom: zoom, view: view)
-        let lifts = layers.lines(layers.lifts, zoom: zoom, view: view)
-        let colors = Dictionary(uniqueKeysWithValues: layers.pistes.map { ($0.id, $0.color.opacity(a)) })
-        ForEach(pistes, id: \.id) { l in
-            MapPolyline(coordinates: l.coords).stroke(casing, style: round(pw + 2 * cw))
+        // The whole level is replaced at once, so its overlays are always added in this order.
+        ForEach([layers.level(zoom: zoom)], id: \.id) { level in
+            if let slopes = level.slopes { NetOverlay(net: slopes, color: casing, width: pw + 2 * cw) }
+            ForEach(level.colors) { c in NetOverlay(net: c.net, color: c.color.opacity(a), width: pw) }
+            if let lifts = level.lifts {
+                NetOverlay(net: lifts, color: casing, width: lw + 2 * cw)
+                NetOverlay(net: lifts, color: lift, width: lw)
+            }
         }
-        ForEach(pistes, id: \.id) { l in
-            MapPolyline(coordinates: l.coords).stroke(colors[l.id] ?? .gray, style: round(pw))
-        }
-        ForEach(lifts, id: \.id) { l in
-            MapPolyline(coordinates: l.coords).stroke(casing, style: round(lw + 2 * cw))
-            MapPolyline(coordinates: l.coords).stroke(lift, lineWidth: lw)
-        }
+    }
+}
+
+/// One [LineNet] in one colour.
+private struct NetOverlay: MapContent {
+    let net: LineNet
+    let color: Color
+    let width: Double
+
+    var body: some MapContent {
+        MapPolygon(net).foregroundStyle(.clear)
+            .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
     }
 }
 

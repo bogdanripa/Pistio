@@ -274,7 +274,7 @@ private struct DayMapView: View {
         .onMapCameraChange(frequency: .onEnd) { ctx in
             let z = (MapZoom.of(ctx.region, width: geo.size.width) * 4).rounded() / 4
             if z != zoom { zoom = z }
-            if !(viewBox?.covers(ctx.region) ?? false) { viewBox = ViewBox(ctx.region, grow: 1) }
+            if !(viewBox?.covers(ctx.region) ?? false) { viewBox = ViewBox(ctx.region, grow: 0.5) }
         }
         }
         .onAppear { fit(animated: false) }
