@@ -52,6 +52,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -174,7 +175,7 @@ fun LogbookScreen(vm: AppViewModel) {
                     item(key = season.label) {
                         SectionTitle("${season.label} · ${season.days.size} ${if (season.days.size == 1) "day" else "days"} · ${Format.distance(season.totals.verticalDescent)} vertical")
                     }
-                    items(season.days, key = { it.id }) { d -> DayRow(d, Modifier.clickable { openDay = d }) }
+                    items(season.days, key = { it.id }) { d -> DayRow(d, Modifier.testTag("logbook_day").clickable { openDay = d }) }
                 }
                 item { Spacer(Modifier.height(16.dp)) }
             }

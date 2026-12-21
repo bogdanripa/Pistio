@@ -67,7 +67,7 @@ android {
         applicationId = "app.pistio.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
+        versionCode = 30
         versionName = "1.0.2"
         // Test hooks (developer sign-in with demo friends, tools/replay) in a release build, for verifying on replays of
         // real days: ./gradlew :androidApp:assembleRelease -Ppistio.replay=true. Never set for store builds.
@@ -77,6 +77,10 @@ android {
         buildConfigField("String", "FIREBASE_API_KEY", "\"${firebase["apiKey"].orEmpty()}\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${firebase["projectId"].orEmpty()}\"")
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"${firebase["senderId"].orEmpty()}\"")
+        // Instrumented UI tests (src/androidTest): ./gradlew :androidApp:connectedDebugAndroidTest on a running emulator.
+        // Each test starts from a fresh install state (the orchestrator clears the app's data and permissions between tests).
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
     }
 
     signingConfigs {
@@ -106,6 +110,8 @@ android {
         buildConfig = true
     }
     testOptions {
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
+        animationsDisabled = true
         unitTests {
             isIncludeAndroidResources = true
             all {
@@ -160,4 +166,13 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
+
+    // Instrumented UI tests on an emulator or phone: ./gradlew :androidApp:connectedDebugAndroidTest
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext)
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    androidTestUtil("androidx.test:orchestrator:1.5.1")
 }

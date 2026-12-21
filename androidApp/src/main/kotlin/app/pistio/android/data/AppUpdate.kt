@@ -32,6 +32,10 @@ class AppUpdate(private val context: Context) {
         _available.value = null
     }
 
+    /** Instrumented UI tests only (debug builds never ask the server): the banner as if a newer build were out. */
+    @androidx.annotation.VisibleForTesting
+    fun showForTest(a: Available) { _available.value = a }
+
     suspend fun check() {
         val channel = channel(context) ?: return
         if (System.currentTimeMillis() - lastCheck < 4 * 3600_000L || Connectivity.forcedOffline) return

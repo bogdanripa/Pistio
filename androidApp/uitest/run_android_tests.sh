@@ -1,0 +1,27 @@
+#!/bin/bash
+# Instrumented UI tests on the running emulator (or a USB phone), then screenshots and a crash check.
+#   androidApp/uitest/run_android_tests.sh                       # all tests
+#   androidApp/uitest/run_android_tests.sh SkiExploreTest        # one class
+#   SHOTS=docs/review/build30 androidApp/uitest/run_android_tests.sh
+# Needs network (ski area maps come from the Pistio server). Exit code: gradle's, or 3 on a crash/ANR in logcat.
+set -u
+cd "$(dirname "$0")/../.."
+ADB=${ADB:-~/Library/Android/sdk/platform-tools/adb}
+SHOTS=${SHOTS:-androidApp/build/outputs/uitest-shots}
+ARGS=()
+[ $# -gt 0 ] && ARGS=(-Pandroid.testInstrumentationRunnerArguments.class=app.pistio.android.$1)
+$ADB shell settings put global window_animation_scale 0
+$ADB shell settings put global transition_animation_scale 0
+$ADB shell settings put global animator_duration_scale 0
+$ADB shell svc power stayon true
+$ADB shell rm -rf /data/local/tmp/pistio-shots
+$ADB logcat -c
+./gradlew :androidApp:connectedDebugAndroidTest ${ARGS[@]+"${ARGS[@]}"}
+rc=$?
+mkdir -p "$SHOTS"
+$ADB pull /data/local/tmp/pistio-shots/. "$SHOTS" >/dev/null 2>&1
+$ADB logcat -d > androidApp/build/outputs/uitest-logcat.txt
+if grep -E "FATAL EXCEPTION|ANR in app.pistio" -A6 androidApp/build/outputs/uitest-logcat.txt | grep -B2 -A6 "app.pistio.android"; then
+  echo "CRASH or ANR from app.pistio.android (androidApp/build/outputs/uitest-logcat.txt)"; [ $rc -eq 0 ] && rc=3
+fi
+exit $rc

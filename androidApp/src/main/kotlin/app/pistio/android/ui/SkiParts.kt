@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
@@ -325,7 +326,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
 fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Switch(checked, onChange)
+        Switch(checked, onChange, Modifier.testTag("toggle:$label"))
     }
 }
 

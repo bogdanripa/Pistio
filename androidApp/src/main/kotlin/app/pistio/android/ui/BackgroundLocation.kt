@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -234,7 +235,7 @@ fun AutoStartSetting(vm: AppViewModel, sp: Speech) {
             vm.settings.update { it.copy(autoStartDay = on) }
             if (on && !granted) disclose = true
             vm.container.presence.refresh("setting")
-        })
+        }, Modifier.testTag("toggle:auto_start"))
     }
     if (s.autoStartDay && !granted) {
         TextButton(onClick = { Diag.log("ui", "tap", mapOf("control" to "allow_all_the_time")); disclose = true }) {

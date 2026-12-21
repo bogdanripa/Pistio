@@ -38,6 +38,13 @@ class ConditionsRepository(context: Context, private val server: PistioServer) {
 
     fun cached(q: ConditionsAsk): ResortConditions? = _byKey.value[q.key]
 
+    /** Instrumented UI tests only (no server session on the emulator): conditions shown as if just loaded. Memory only. */
+    @androidx.annotation.VisibleForTesting
+    fun showForTest(q: ConditionsAsk, c: ResortConditions) {
+        cache = cache + (q.key to CachedConditions(c, Time.now()))
+        _byKey.value = cache.mapValues { it.value.c }
+    }
+
     suspend fun load(q: ConditionsAsk, force: Boolean = false) {
         val key = q.key
         if (!force && cache[key]?.isFresh(Time.now()) == true) return

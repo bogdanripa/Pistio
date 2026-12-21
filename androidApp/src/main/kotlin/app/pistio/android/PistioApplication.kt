@@ -8,6 +8,7 @@ import app.pistio.android.data.AppUpdate
 import app.pistio.android.data.ContributionRepository
 import app.pistio.android.data.ConditionsRepository
 import app.pistio.android.data.NotificationSettingsRepository
+import app.pistio.android.data.SkiAreas
 import app.pistio.android.data.DemoFriendsService
 import app.pistio.android.data.DemoSwitch
 import app.pistio.android.data.Friend
@@ -165,7 +166,7 @@ class AppContainer(app: Application) {
     /** The ski area's relief map, saved for offline on Wi-Fi (once per area). */
     val tiles = TilePrefetch(app)
     val presence = PresenceManager(app)
-    val autoResort = AutoResort(resorts, scope, app.filesDir)
+    val autoResort = AutoResort(resorts, scope, app.filesDir) { SkiAreas.catalog(app) }
     val problems = ProblemRepository(app.filesDir, scope)
     /** Remembers across launches which waits it already shared, so a relaunch mid-day doesn't send them again. */
     private val queuePrefs = app.getSharedPreferences("queues", android.content.Context.MODE_PRIVATE)

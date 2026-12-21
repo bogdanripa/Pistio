@@ -117,6 +117,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -236,6 +237,8 @@ fun SkiScreen(vm: AppViewModel) {
     val loadingName by vm.resorts.loadingName.collectAsStateWithLifecycle()
     var awayDismissed by remember { mutableStateOf(false) }
     LaunchedEffect(away) { if (away) awayDismissed = false }
+    // Back from exploring: the away card may show again (it was dismissed to go exploring).
+    LaunchedEffect(browsing) { if (!browsing) awayDismissed = false }
     // START only when I'm physically at the shown ski area: a fix from the last 15 minutes inside its box. However
     // the area was opened (Explore, search, Logbook, a friend, a link), position decides, not the way in.
     val shownInfo by vm.resorts.info.collectAsStateWithLifecycle()
@@ -258,8 +261,10 @@ fun SkiScreen(vm: AppViewModel) {
     val uiScope = rememberCoroutineScope()
 
     // Open on where I am (if I'm in this ski area), otherwise the whole area. Not when you zoomed in there yourself.
+    // Opened on purpose (Explore, a resort page): the camera goes there, else it stays over my area, and settling
+    // there would end the visit.
     LaunchedEffect(map?.id) {
-        if (browsing) return@LaunchedEffect
+        if (browsing && !auto.exploringOnPurpose(map?.id)) return@LaunchedEffect
         val me = rec.lastPoint?.coordinate
         focus = if (map != null && me != null && map.boundingBox?.contains(me) == true) BoundingBox.around(me, 1_500.0) else map?.boundingBox
     }
@@ -376,11 +381,13 @@ fun SkiScreen(vm: AppViewModel) {
                 onLocate = {
                     app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "my_location", "exploring" to (map != null && !atArea)))
                     val info = shownInfo
-                    if (map != null && !atArea && info != null) {
+                    if (map != null && !atArea && info != null && browsing) {
                         // Exploring: one fix (GPS is fine, the app is on screen), my dot, both of us in view, "N km away".
                         // Stays in Explore: only "Back to where I am" leaves it.
-                        if (!browsing) auto.explore(info, "location_button")
                         uiScope.launch { focus = locateWhileExploring(vm, context, info) ?: focus }
+                    } else if (!atArea) {
+                        // Away from the slopes: one fix, then where I am.
+                        uiScope.launch { focus = locateWhileExploring(vm, context, null) ?: focus }
                     } else focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
@@ -436,7 +443,11 @@ fun SkiScreen(vm: AppViewModel) {
             if (rec.isRecording) RecordingPanel(vm, sp, drawer, { drawer = it }, if (drawerFull) Modifier.weight(1f) else Modifier)
             // Away from the slopes there's nothing to start; exploring another area is a read-only visit.
             else if (atArea) StartPanel(vm, sp, map?.name, skiing, pictureOf, showSkiing)
-            else if (map != null && (browsing || awayDismissed || (freshFix != null && !((map == null || away) && !awayDismissed)))) ExploringBar(vm, sp, map.name)
+            else if (map != null && (browsing || awayDismissed || (freshFix != null && !((map == null || away) && !awayDismissed)))) ExploringBar(vm, sp, map.name) {
+                // Back always leaves visibly: the away card again (it was closed to explore), the camera on me.
+                awayDismissed = false
+                uiScope.launch { focus = locateWhileExploring(vm, context, null) ?: focus }
+            }
         }
     }
 
@@ -597,7 +608,7 @@ private fun StartPanel(
         if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) start() else denied = true
     }
     NightPanel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.testTag("start_panel"), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val name = welcome ?: resortName
                 Text((if (welcome != null) sp.t("Welcome to", "Bun venit la") else if (name != null) sp.t("Today at", "Azi la")
@@ -635,13 +646,13 @@ private fun StartPanel(
 
 /** Exploring another ski area: its name, its page, and the way back to where I am. No START. */
 @Composable
-private fun ExploringBar(vm: AppViewModel, sp: Speech, name: String) {
+private fun ExploringBar(vm: AppViewModel, sp: Speech, name: String, onBack: () -> Unit = {}) {
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val info by vm.resorts.info.collectAsStateWithLifecycle()
     // "You're 120 km away": from my last fix (any age), the ski area's box.
     val km = info?.let { i -> rec.lastPoint?.let { vm.container.autoResort.kmTo(i, it.coordinate) } }
     NightPanel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.testTag("exploring_bar"), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(sp.t("Exploring", "Explorezi").uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
                 Text(name.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -656,6 +667,7 @@ private fun ExploringBar(vm: AppViewModel, sp: Speech, name: String) {
             Button(onClick = {
                 app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "back_to_where_i_am", "area" to info?.id))
                 vm.container.autoResort.endExplore()
+                onBack()
             }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
                 Text(sp.t("Back to where I am", "Înapoi unde sunt"), fontWeight = FontWeight.Bold, maxLines = 2,
@@ -721,7 +733,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
     LaunchedEffect(Unit) { while (true) { now = Time.now(); kotlinx.coroutines.delay(1000) } }
     val label = Color.White.copy(alpha = 0.6f)
     val st = s.liveStats
-    Box(modifier.offset { androidx.compose.ui.unit.IntOffset(0, drag.coerceAtLeast(-60f).toInt()) }
+    Box(modifier.testTag("recording_panel").offset { androidx.compose.ui.unit.IntOffset(0, drag.coerceAtLeast(-60f).toInt()) }
         .pointerInput(Unit) {
             detectVerticalDragGestures(
                 onDragEnd = {
@@ -917,7 +929,7 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
     val loading by vm.resorts.loading.collectAsStateWithLifecycle()
     val error by vm.resorts.error.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
-    Card(Modifier.fillMaxWidth()) { Box {
+    Card(Modifier.fillMaxWidth().testTag("away_card")) { Box {
         onClose?.let { close ->
             IconButton(onClick = close, Modifier.align(Alignment.TopEnd)) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = sp.t("Close", "Închide"), tint = Color(0xFF5B6475))
@@ -1220,7 +1232,7 @@ fun UpdateBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
  * "N km away", and a view with both me and the ski area. Null when there's no fix (or no permission).
  */
 @android.annotation.SuppressLint("MissingPermission")
-private suspend fun locateWhileExploring(vm: AppViewModel, context: android.content.Context, info: app.pistio.core.map.ResortInfo): BoundingBox? {
+private suspend fun locateWhileExploring(vm: AppViewModel, context: android.content.Context, info: app.pistio.core.map.ResortInfo?): BoundingBox? {
     if (!vm.tracker.hasPermission) { app.pistio.android.Diag.log("explore", "locate_no_permission", level = "warn"); return null }
     val loc: android.location.Location? = runCatching<android.location.Location?> {
         com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context)
@@ -1232,6 +1244,8 @@ private suspend fun locateWhileExploring(vm: AppViewModel, context: android.cont
     if (loc == null) { app.pistio.android.Diag.log("explore", "locate_no_fix", level = "warn"); return null }
     vm.tracker.ingestCoarse(loc)
     val me = app.pistio.core.Coordinate(loc.latitude, loc.longitude)
+    // Not exploring (Back, or away): just where I am.
+    if (info == null) { app.pistio.android.Diag.log("explore", "located_me", mapOf("accuracyM" to loc.accuracy.toInt())); return BoundingBox.around(me, 2_500.0) }
     val b = info.box
     app.pistio.android.Diag.log("explore", "located", mapOf("area" to info.id, "km" to vm.container.autoResort.kmTo(info, me), "accuracyM" to loc.accuracy.toInt()))
     return BoundingBox.enclosing(listOf(me, app.pistio.core.Coordinate(b.minLatitude, b.minLongitude), app.pistio.core.Coordinate(b.maxLatitude, b.maxLongitude)))

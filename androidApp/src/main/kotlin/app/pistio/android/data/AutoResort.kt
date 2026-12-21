@@ -18,13 +18,25 @@ import kotlinx.coroutines.withContext
  * found (known areas instantly, otherwise one small OpenStreetMap lookup, at most every 3 km / 30 min)
  * and opened. Picking an area by hand pauses this for two hours (planning tomorrow from the hotel).
  */
-class AutoResort(private val resorts: ResortRepository, private val scope: CoroutineScope, private val dir: java.io.File) {
+class AutoResort(
+    private val resorts: ResortRepository, private val scope: CoroutineScope, private val dir: java.io.File,
+    /** The bundled list of ski areas (Explore's): where I am when the online lookup can't answer. */
+    private val catalog: () -> app.pistio.core.map.SkiAreaCatalog? = { null },
+) {
     private var busy = false
     private var lastLookup: Pair<Coordinate, Double>? = null
     private var manualUntil = 0.0
     private var browseUntil = 0.0
     private var here: Coordinate? = null
     private var hereAt = 0.0
+    /** The area being explored (Explore, a resort page, panning the map), until "Back to where I am". */
+    private var exploringId: String? = null
+    /** The latest fix that came while an area was opening, looked at again once it's open. */
+    private var dropped: Coordinate? = null
+    /** Explore, a resort page or a notification opened [exploringId] on purpose: only Back ends it (not a pan). */
+    private var deliberate = false
+    /** The camera has come to rest over the deliberately explored area since it opened (until then it's on its way). */
+    private var reached = false
 
     /** "Welcome to …" for the Ski tab, set when an area opens because you arrived there. */
     private val _welcome = MutableStateFlow<String?>(null)
@@ -72,9 +84,14 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
         val now = Time.now()
         here = c
         hereAt = now
-        if (busy || resorts.loading.value) return
+        // An area is opening: this fix is looked at once it's open (else the area opened says I'm there when I've left).
+        if (busy || resorts.loading.value) { dropped = c; return }
+        dropped = null
         val open = resorts.info.value
         if (open != null && open.box.expanded(ResortFinder.MARGIN).contains(c)) {
+            // Exploring another area while I'm at this one: it's still loading, so this area is still the open one.
+            // Not an arrival: Explore (its bar and Back) stays.
+            if (_browsing.value && exploringId != null && open.id != exploringId) return
             if (_browsing.value) app.pistio.android.Diag.log("explore", "exit", mapOf("reason" to "arrived", "area" to open.id))
             _away.value = false; _browsing.value = false; return
         }
@@ -90,11 +107,22 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
         lastLookup = c to now
         busy = true
         scope.launch {
-            val found = runCatching {
+            val result = runCatching {
                 withContext(Dispatchers.IO) { ResortFinder.parse(resorts.overpass(ResortFinder.query(c)), c) }
-            }.getOrNull()
+            }
+            val found = result.getOrNull()
             busy = false
-            if (found != null) open(found) else { _away.value = true; findNearest(c) }
+            // The lookup itself failed (no signal, server busy): ask again in 2 minutes, not 30 (one request at most).
+            // ...and meanwhile the bundled list says whether I'm in a ski area it knows (no network).
+            val offline = if (result.isFailure) runCatching { catalog()?.near(c, 5_000.0) }.getOrNull()
+                ?.firstOrNull { it.box.expanded(ResortFinder.MARGIN).contains(c) } else null
+            if (result.isFailure) {
+                lastLookup = c to (now - 28 * 60)
+                app.pistio.android.Diag.log("area", "lookup_failed", mapOf("error" to result.exceptionOrNull()?.javaClass?.simpleName,
+                    "catalog" to offline?.id), "warn")
+            }
+            val area = found ?: offline
+            if (area != null) open(area) else { _away.value = true; findNearest(c) }
         }
     }
 
@@ -113,7 +141,11 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
         if (resorts.info.value?.id == info.id) { _away.value = false; return }
         busy = true
         _browsing.value = false
-        resorts.select(info) { _welcome.value = it.name; _nearest.value = null; _away.value = false }
+        resorts.select(info) {
+            _welcome.value = it.name; _nearest.value = null; _away.value = false
+            // A fix that came while it loaded: I may not be here any more.
+            scope.launch { kotlinx.coroutines.delay(1100); dropped?.let { d -> dropped = null; onLocation(d) } }
+        }
         scope.launch { kotlinx.coroutines.delay(1000); busy = false }
     }
 
@@ -123,6 +155,8 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
      */
     fun cameraSettled(view: app.pistio.core.BoundingBox) {
         lastView = view
+        resorts.info.value?.takeIf { deliberate && it.id == exploringId && it.box.expanded(ResortFinder.MARGIN).contains(view.center) }
+            ?.let { reached = true }
         if (!AreaBrowser.showsNames(view)) { _names.value = emptyList(); return }
         refresh(view)
         val missing = AreaBrowser.tiles(view).filter { !tiles.containsKey(it) && it !in fetching }.take(6)
@@ -144,6 +178,9 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
         app.pistio.android.Diag.log("explore", "enter", mapOf("area" to info.id, "from" to from,
             "km" to here?.let { kmTo(info, it) }))
         browseUntil = Time.now() + 15 * 60
+        exploringId = info.id
+        deliberate = true
+        reached = false
         _browsing.value = true
         _welcome.value = null
         if (resorts.info.value?.id != info.id) resorts.select(info)
@@ -153,8 +190,17 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
     fun endExplore() {
         app.pistio.android.Diag.log("explore", "exit", mapOf("reason" to "back", "area" to resorts.info.value?.id))
         browseUntil = 0.0
+        exploringId = null
+        deliberate = false
+        // A search pick also holds the map for 2 h: Back means back to where I am, now.
+        manualUntil = 0.0
         _browsing.value = false
-        here?.let { lastLookup = null; onLocation(it) }
+        val c = here ?: run { _away.value = true; _welcome.value = null; return }
+        lastLookup = null
+        onLocation(c)
+        // Still showing the explored area (a lookup is under way, or none is near): I'm not there.
+        val open = resorts.info.value
+        if (open != null && !open.box.expanded(ResortFinder.MARGIN).contains(c)) { _away.value = true; _welcome.value = null }
     }
 
     /** Whole km from [c] to [info]'s box (0 inside): for logs and "You're N km away", never a position. */
@@ -164,16 +210,24 @@ class AutoResort(private val resorts: ResortRepository, private val scope: Corou
         return kotlin.math.round(c.distanceTo(p) / 1000).toInt()
     }
 
+    /** [id] was opened on purpose (Explore, a resort page, a notification), not by panning the map there. */
+    fun exploringOnPurpose(id: String?): Boolean = deliberate && _browsing.value && id != null && id == exploringId
+
     /** Where I was last seen (any age), for Explore's distances. */
     fun lastHere(): Coordinate? = here
 
     private fun browse(info: ResortInfo) {
+        // A deliberate explore whose area hasn't opened yet, or that the camera hasn't flown to yet: the camera resting
+        // over my own area meanwhile isn't a pan.
+        if (deliberate && _browsing.value && exploringId != null && (resorts.info.value?.id != exploringId || !reached)) return
         browseUntil = Time.now() + 15 * 60
         // Back over the area you're in: that's not exploring.
         val mine = here?.let { info.box.expanded(ResortFinder.MARGIN).contains(it) } ?: false
         if (resorts.info.value?.id == info.id || resorts.loading.value) { if (mine) _browsing.value = false; return }
         if (!mine && !_browsing.value) app.pistio.android.Diag.log("explore", "enter", mapOf("area" to info.id, "from" to "map_pan"))
         _browsing.value = !mine
+        exploringId = if (mine) null else info.id
+        deliberate = false
         resorts.select(info)
     }
 
