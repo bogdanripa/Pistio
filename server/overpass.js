@@ -66,8 +66,31 @@ export function validBox(b) {
 const key = (query) => crypto.createHash('sha256').update(query).digest('hex');
 const now = () => Date.now() / 1000;
 
-export function createOverpass({ pool, fetchImpl = fetch, log = console }) {
+/** When every mirror is busy, the area is fetched again in the background this often, this many times. */
+const RETRY_MS = Number(process.env.OVERPASS_RETRY_MS || 90_000);
+const RETRY_TRIES = 20;
+
+export function createOverpass({ pool, fetchImpl = fetch, log = console, retryMs = RETRY_MS }) {
   const inflight = new Map();
+  const retrying = new Set();
+
+  /**
+   * Public Overpass servers are often all at capacity for a few minutes. The phone gives up, so keep trying
+   * here and cache the answer: the next time anyone opens that area it loads at once.
+   */
+  function retryLater(query, tries = RETRY_TRIES) {
+    const k = key(query);
+    if (retrying.has(k) || !(retryMs > 0)) return;
+    retrying.add(k);
+    const step = (left) => setTimeout(() => {
+      refresh(query).then(() => { retrying.delete(k); log.log('overpass: cached after retry'); })
+        .catch((e) => {
+          if (left > 1) step(left - 1);
+          else { retrying.delete(k); log.error('overpass: gave up retrying', e.message); }
+        });
+    }, retryMs).unref?.();
+    step(tries);
+  }
 
   async function upstream(query) {
     let last = 'no mirror answered';
@@ -117,7 +140,12 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console }) {
       if (now() - row.fetched_at > FRESH_S) refresh(query).catch((e) => log.error('overpass refresh', e.message));
       return { body: row.body, cache: now() - row.fetched_at > FRESH_S ? 'stale' : 'hit' };
     }
-    return { body: await refresh(query), cache: 'miss' };
+    try {
+      return { body: await refresh(query), cache: 'miss' };
+    } catch (e) {
+      retryLater(query);
+      throw e;
+    }
   }
 
   /**
@@ -137,5 +165,5 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console }) {
     }
   }
 
-  return { get, warm, refresh };
+  return { get, warm, refresh, retrying };
 }
