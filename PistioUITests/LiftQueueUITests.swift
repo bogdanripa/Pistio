@@ -43,8 +43,12 @@ final class LiftQueueUITests: XCTestCase {
                                "-importTrack", path, "-openLatestDay", "YES"]
         app.launch()
 
+        // The day opens at its summary; the timeline is further down (a lazy list: rows exist once scrolled to).
+        let day = app.collectionViews.firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 90), "the day opened")
         let lift = app.buttons.matching(identifier: "timelineLift").firstMatch
-        XCTAssertTrue(lift.waitForExistence(timeout: 90), "the day's timeline lists a lift ride")
+        for _ in 0..<15 where !lift.exists { day.swipeUp() }
+        XCTAssertTrue(lift.waitForExistence(timeout: 5), "the day's timeline lists a lift ride")
         shot("logbook-day")
 
         // Down the whole day screen: no lift-queue card anywhere.

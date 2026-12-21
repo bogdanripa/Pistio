@@ -129,6 +129,9 @@ final class AutoResort {
 
     /// The map came to rest on [view]. Zoomed out: name the ski areas in sight. Zoomed in over
     /// another area: open its slopes and lifts (the phone's copy, the server's, then OpenStreetMap).
+    /// Until then a camera settle doesn't open the area under it (on the way home after leaving Explore).
+    private var homeUntil: Double = 0
+
     func cameraSettled(_ view: BoundingBox) {
         lastView = view
         // Exploring, and the map moved well off the explored area: I've left it. Home (no area when I'm away, or the
@@ -144,8 +147,11 @@ final class AutoResort {
         }
         let browser = AreaBrowser.shared
         guard browser.showsNames(view: view) else { names = []; return }
+        // Just sent home (the location button): the camera still settles over the area I left before it flies to me.
+        // That isn't zooming in on it.
+        let goingHome = Date().epoch < homeUntil
         refreshNames(view)
-        if browser.shouldLoad(view: view), !(resorts.currentInfo?.box.contains(c: view.center) ?? false),
+        if !goingHome, browser.shouldLoad(view: view), !(resorts.currentInfo?.box.contains(c: view.center) ?? false),
            let a = browser.areaAt(c: view.center, known: known, listed: listed) {
             browse(a)
         }
@@ -155,7 +161,7 @@ final class AutoResort {
             for tile in missing { await loadTile(tile) }
             guard lastView == view else { return }
             refreshNames(view)
-            if browser.shouldLoad(view: view), !(resorts.currentInfo?.box.contains(c: view.center) ?? false),
+            if Date().epoch >= homeUntil, browser.shouldLoad(view: view), !(resorts.currentInfo?.box.contains(c: view.center) ?? false),
                let a = browser.areaAt(c: view.center, known: known, listed: listed) {
                 browse(a)
             }
@@ -179,6 +185,7 @@ final class AutoResort {
 
     /// "Back to where I am": stop exploring; the area you're in opens again (or the away card).
     func endExplore() {
+        homeUntil = Date().epoch + 4
         browseUntil = 0
         exploringId = nil
         // A search pick also holds the map for 2 h: Back means back to where I am, now.

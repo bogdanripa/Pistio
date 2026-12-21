@@ -104,9 +104,9 @@ android {
             matchingFallbacks += listOf("debug")
         }
         release {
-            // R8: shrink and obfuscate (Play's DEX optimisation check); rules in proguard-rules.pro.
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // R8 (Play's DEX optimisation check, due Feb 2027): off until the `minified` UI suite is green.
+            // On the R8 build the area lookup fell through to Overpass where debug finds the resort locally.
+            isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }

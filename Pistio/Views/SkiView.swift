@@ -68,7 +68,11 @@ struct SkiView: View {
                 .padding(.horizontal) }
                 // Away from a resort or only looking at one: no START (the away card, or the Exploring bar with
                 // "Back to where I am"). START needs me in the area.
-                if model.recorder.isRecording { RecordingPanel(stop: $drawer) }
+                if model.recorder.isRecording {
+                    // Looking at another area while the day records: which one, and the way back (the location button).
+                    if model.map != nil, model.autoResort.browsing { ExploringBar() }
+                    RecordingPanel(stop: $drawer)
+                }
                 else if here { StartPanel(skiing: skiing, onSkiingTap: showSkiing) }
                 else if model.map != nil, model.autoResort.browsing || model.autoResort.away || model.hasFreshFix, !awayPrompt {
                     ExploringBar()
@@ -992,6 +996,7 @@ struct ExploringBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(sp.t(en: "EXPLORING", ro: "EXPLOREZI")).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                 Text((model.map?.name ?? "").uppercased()).font(.display(24)).foregroundStyle(.white).fitLines(3, scale: 0.5)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let km = model.kmFromShownArea, km >= 1 {
                     Text(sp.t(en: "You're \(km) km away", ro: "Ești la \(km) km")).font(.body(13, .semibold)).foregroundStyle(.white.opacity(0.8))
                 }
