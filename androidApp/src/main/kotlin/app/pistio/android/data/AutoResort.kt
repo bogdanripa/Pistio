@@ -31,11 +31,11 @@ class AutoResort(
     private var browseUntil = 0.0
     private var here: Coordinate? = null
     private var hereAt = 0.0
-    /** The area being explored (Explore, a resort page, panning the map), until "Back to where I am". */
+    /** The area being explored (Explore, a resort page, panning the map), until the location button takes me home. */
     private var exploringId: String? = null
     /** The latest fix that came while an area was opening, looked at again once it's open. */
     private var dropped: Coordinate? = null
-    /** Explore, a resort page or a notification opened [exploringId] on purpose: only Back ends it (not a pan). */
+    /** Explore, a resort page or a notification opened [exploringId] on purpose: only going home (the location button) ends it, not a pan. */
     private var deliberate = false
     /** The camera has come to rest over the deliberately explored area since it opened (until then it's on its way). */
     private var reached = false
@@ -92,12 +92,12 @@ class AutoResort(
         val open = resorts.info.value
         if (open != null && open.box.expanded(ResortFinder.MARGIN).contains(c)) {
             // Exploring another area while I'm at this one: it's still loading, so this area is still the open one.
-            // Not an arrival: Explore (its bar and Back) stays.
+            // Not an arrival: Explore (its card) stays.
             if (_browsing.value && exploringId != null && open.id != exploringId) return
             if (_browsing.value) app.pistio.android.Diag.log("explore", "exit", mapOf("reason" to "arrived", "area" to open.id))
             _away.value = false; _browsing.value = false; return
         }
-        // Exploring another area: only "Back to where I am" leaves it (a fix, e.g. the map's location button, doesn't).
+        // Exploring another area: only going home (the location button) leaves it; a fix doesn't.
         if (_browsing.value) return
         // Picked by hand: leave the map alone for a while.
         if (now < manualUntil || now < browseUntil) return
@@ -224,7 +224,7 @@ class AutoResort(
         if (resorts.info.value?.id != info.id) resorts.select(info)
     }
 
-    /** "Back to where I am": stop exploring; the area you're in opens again (or the away card). */
+    /** Home (the location button): stop exploring; the area you're in opens again (or the away card). */
     fun endExplore(logged: Boolean = false) {
         if (!logged) app.pistio.android.Diag.log("explore", "exit", mapOf("reason" to "back", "area" to resorts.info.value?.id))
         browseUntil = 0.0
@@ -235,7 +235,7 @@ class AutoResort(
         }
         exploringId = null
         deliberate = false
-        // A search pick also holds the map for 2 h: Back means back to where I am, now.
+        // A search pick also holds the map for 2 h: going home means where I am, now.
         manualUntil = 0.0
         _browsing.value = false
         val c = here ?: run { leaveArea("explore_back"); return }

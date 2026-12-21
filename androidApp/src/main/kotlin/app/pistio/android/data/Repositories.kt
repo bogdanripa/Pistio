@@ -303,11 +303,6 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         loadingSince.value = null
     }
 
-    fun openLast(id: String?) {
-        val info = _downloaded.value.firstOrNull { it.id == id } ?: return
-        select(info)
-    }
-
     fun select(info: ResortInfo, forceRefresh: Boolean = false, retrying: Boolean = false, onLoaded: (ResortInfo) -> Unit = {}) = scope.launch {
         if (!retrying) { busyJob?.cancel(); busyJob = null; if (busyId != info.id) busyTries = 0 }
         if (!forceRefresh) synchronized(recent) { recent[info.id] }?.let { map ->

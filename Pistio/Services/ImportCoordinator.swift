@@ -48,8 +48,6 @@ final class ImportCoordinator {
         if !isImporting { Task { await run() } }
     }
 
-    func clearResults() { results = [] }
-
     /// Retry only the files that failed (duplicates are skipped automatically by fingerprint).
     func retryFailed() {
         let failed = results.filter { $0.status == .failed }.map(\.fileName)

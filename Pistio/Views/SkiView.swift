@@ -17,7 +17,7 @@ struct SkiView: View {
     @State private var spanKm = 0
     /// UI tests: the last background location state (DEBUG only), read each time the app comes back.
     @State private var bgStateProbe = ""
-    /// Where the map rests: Explore's button is "Back to <area>" when it's elsewhere, "Exit" when it's on the area.
+    /// Where the map rests (is it still over the area being explored?).
     @State private var viewRegion: MKCoordinateRegion?
     /// UI tests: kilometres from the map's centre to my last fix (DEBUG only).
     @State private var meKm = -1
@@ -257,7 +257,7 @@ struct SkiView: View {
         }
         #endif
         .onChange(of: model.autoResort.away) { _, away in if away, !model.autoResort.browsing { awayDismissed = false } }
-        // Back from exploring: the away card may show again (it was dismissed to go exploring).
+        // Home from exploring: the away card may show again (it was dismissed to go exploring).
         .onChange(of: model.autoResort.browsing) { _, b in if !b { awayDismissed = false } }
         .modifier(ExploreHooks(camera: $camera, here: here))
         // No area open yet: once, the map shows where I am (from whatever fix the app has, GPS or not).
@@ -1110,7 +1110,7 @@ private struct ExploreHooks: ViewModifier {
             Diag.log("ui", b ? "explore_enter" : "explore_exit", ["area": model.resorts.currentInfo?.id ?? ""])
         }
             .onChange(of: here) { _, h in Diag.log("ui", h ? "start_shown" : "start_hidden", ["area": model.resorts.currentInfo?.id ?? "", "reason": h ? "in_area" : (model.autoResort.browsing ? "exploring" : "not_in_area")]) }
-        // The location buttons and Back: once my fix is in, show me (and, exploring, the area) in view. A recent fix
+        // The location buttons: once my fix is in, show me (and, exploring, the area) in view. A recent fix
         // frames right away; a fresh one frames again when it comes.
             .onChange(of: model.recorder.lastPoint?.time) { _, _ in
                 guard let asked = model.fitMeAndArea, Date().timeIntervalSince(asked) < 60 else { return }
