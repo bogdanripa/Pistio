@@ -30,7 +30,10 @@ ALTER TABLE overpass_cache ADD COLUMN IF NOT EXISTS last_hit double precision;
 `;
 
 /** The app's ski-area map query for a box (same text as OsmImporter.overpassQuery in shared/). */
-export function mapQuery([minLat, minLon, maxLat, maxLon]) {
+export function mapQuery(box) {
+  // Rounded outward to 4 decimals (~11 m): phones on different platforms compute the padded box with
+  // slightly different last digits, and the catalog crawl must land on the same cache key as the phone.
+  const [minLat, minLon, maxLat, maxLon] = roundBox(box);
   const b = `${minLat},${minLon},${maxLat},${maxLon}`;
   return [
     '[out:json][timeout:60];',
@@ -46,6 +49,24 @@ export function mapQuery([minLat, minLon, maxLat, maxLon]) {
     '(._;>;);',
     'out body;',
   ].join('\n');
+}
+
+const r4 = (x, f) => f(Math.round(x * 1e6) / 100) / 1e4;
+export const roundBox = ([a, b, c, d]) => [r4(a, Math.floor), r4(b, Math.floor), r4(c, Math.ceil), r4(d, Math.ceil)];
+
+/** The app's catalog box for an area (SkiAreaCatalog.PAD in shared/: widened by 1 km). */
+export function catalogBox(minLat, minLon, maxLat, maxLon, pad = 1000) {
+  const dLat = pad / 110540.0;
+  const dLon = pad / (111320.0 * Math.max(0.1, Math.cos(((minLat + maxLat) / 2) * Math.PI / 180)));
+  return [minLat - dLat, minLon - dLon, maxLat + dLat, maxLon + dLon];
+}
+
+/** Catalog rows (`id, name, country, minLat, minLon, maxLat, maxLon` TSV), biggest areas first. */
+export function parseCatalog(tsv) {
+  return tsv.split('\n').slice(1).map((l) => l.split('\t')).filter((f) => f.length >= 7)
+    .map((f) => ({ id: 'ska-' + f[0], box: catalogBox(+f[3], +f[4], +f[5], +f[6]) }))
+    .filter((a) => a.box.every(Number.isFinite) && validBox(a.box))
+    .sort((x, y) => (y.box[2] - y.box[0]) * (y.box[3] - y.box[1]) - (x.box[2] - x.box[0]) * (x.box[3] - x.box[1]));
 }
 
 /** Ski areas kept warm (ResortInfo presets in shared/). */
@@ -165,5 +186,23 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console, retryMs
     }
   }
 
-  return { get, warm, refresh, retrying };
+  /**
+   * Fills the cache with every catalog ski area, one every [everyMs] (polite to the public servers), so a
+   * first open anywhere loads from Pistio's server instead of a public Overpass server. Skips areas
+   * already cached; one busy answer just moves on (the next daily pass picks it up).
+   */
+  async function crawl(areas, { everyMs = 45_000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    let fetched = 0;
+    for (const a of areas) {
+      const q = mapQuery(a.box);
+      const r = await pool.query('SELECT 1 FROM overpass_cache WHERE key = $1', [key(q)]);
+      if (r.rows[0]) continue;
+      try { await refresh(q); fetched++; } catch (e) { log.error(`overpass: crawl ${a.id}`, e.message); }
+      await sleep(everyMs);
+    }
+    if (fetched) log.log(`overpass: crawl cached ${fetched} areas`);
+    return fetched;
+  }
+
+  return { get, warm, refresh, retrying, crawl };
 }
