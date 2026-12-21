@@ -279,7 +279,7 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
       btn.disabled=true;btn.textContent='Sending…';
       try{const r=await fetch('/api/testflight',{method:'POST',headers:{'content-type':'application/json'},
           body:JSON.stringify({...d,platform:form.dataset.platform,t:Date.now()-openedAt})});
-        if(r.status===429)throw new Error('Too many tries from here. Give it an hour, or write to pistio@bogdanripa.com.');
+        if(r.status===429)throw new Error('Too many tries from here. Give it an hour, or write to support@pistioapp.com.');
         if(!r.ok)throw new Error(r.status===400?'That email doesn\u2019t look right.':'Something went wrong. Try again in a minute.');
         form.reset();show(form.dataset.done);
       }catch(x){err.textContent=x.message.startsWith('Failed')?'No connection. Try again in a minute.':x.message;err.hidden=false}

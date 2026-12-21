@@ -16,7 +16,7 @@ const FRESH_S = 7 * 86400;
 /** Areas opened within this many days are kept fresh; at most [MAX_WARM] per run, busiest first. */
 const ACTIVE_DAYS = 30;
 const MAX_WARM = 40;
-const USER_AGENT = 'Pistio-Server/1.0 (pistio@bogdanripa.com)';
+const USER_AGENT = 'Pistio-Server/1.0 (support@pistioapp.com)';
 
 export const OVERPASS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS overpass_cache (

@@ -4,7 +4,7 @@ Metadata files: `fastlane/metadata/android/en-US` (Google Play, `fastlane supply
 `fastlane/metadata/ios/en-US` (App Store, `fastlane deliver` layout). Live URLs:
 - Marketing: https://pistioapp.com/
 - Privacy policy: https://pistioapp.com/privacy.html (Play: App content > Privacy policy)
-- Support: https://pistioapp.com/support.html, email pistio@bogdanripa.com (both stores)
+- Support: https://pistioapp.com/support.html, email support@pistioapp.com (both stores)
 - Terms: https://pistioapp.com/terms.html
 
 ## Categories and ratings
