@@ -25,6 +25,8 @@ final class AutoResort {
     @ObservationIgnored private var browseUntil: Double = 0
     /// The area being explored: until it has opened, a fix in the area I'm in isn't an arrival.
     @ObservationIgnored private var exploringId: String?
+    /// The explored area the camera has been on (panning off it after that leaves it).
+    @ObservationIgnored private var exploredSeen: String?
     @ObservationIgnored private var lastLookup: (Coordinate, Double)?
     /// Ski areas OpenStreetMap lists, by 1° tile, kept on the phone.
     @ObservationIgnored private var tiles: [String: [ResortInfo]] = [:]
@@ -34,6 +36,20 @@ final class AutoResort {
     @ObservationIgnored private var hereAt: Double = 0
 
     init(resorts: ResortStore) { self.resorts = resorts }
+
+    /// A ski day is recording: its area's map stays open whatever happens (the day needs it).
+    @ObservationIgnored var recording: () -> Bool = { false }
+
+    /// I'm not at a ski area: the away card, and no area's map left open (its name in the top bar, its slopes,
+    /// conditions and places would say I'm there). Not while exploring (that map is the point) or recording.
+    private func leaveArea() {
+        away = true
+        welcome = nil
+        if !browsing, !recording() {
+            if resorts.currentInfo != nil || resorts.isLoading { Diag.log("area", "closed_away", ["id": resorts.currentInfo?.id ?? ""]) }
+            resorts.close()
+        }
+    }
 
     func pickedByHand() { manualUntil = Date().epoch + 2 * 3600 }
 
@@ -69,9 +85,8 @@ final class AutoResort {
         // Looking around another area: leave the map alone for a while.
         guard now >= manualUntil, now >= browseUntil else { return }
         if let open = resorts.currentInfo, !open.box.expanded(metres: 15_000).contains(c: c) {
-            // Well away from it (driving home): the map stays, the card says you're not at a ski area.
-            away = true
-            welcome = nil
+            // Well away from it (driving home): the map closes, the card says you're not at a ski area.
+            leaveArea()
         }
         if let k = ResortFinder.shared.known(c: c, areas: known) { open(k); return }
         if let (at, when) = lastLookup, at.distanceTo(other: c) < 3_000, now - when < 30 * 60 { return }
@@ -82,7 +97,7 @@ final class AutoResort {
             guard let data = try? await resorts.overpass(ResortFinder.shared.query(c: c)),
                   let json = String(data: data, encoding: .utf8),
                   let found = ResortFinder.shared.parse(json: json, c: c, minWays: 8) else {
-                away = true
+                leaveArea()
                 await findNearest(c)
                 return
             }
@@ -107,7 +122,7 @@ final class AutoResort {
         Task {
             browsing = false
             await resorts.select(info)
-            if resorts.currentInfo?.id == info.id { welcome = info.name; nearest = nil; away = false }
+            if resorts.currentInfo?.id == info.id, exploringId == nil { welcome = info.name; nearest = nil; away = false }
             busy = false
         }
     }
@@ -116,6 +131,17 @@ final class AutoResort {
     /// another area: open its slopes and lifts (the phone's copy, the server's, then OpenStreetMap).
     func cameraSettled(_ view: BoundingBox) {
         lastView = view
+        // Exploring, and the map moved well off the explored area: I've left it. Home (no area when I'm away, or the
+        // area I'm in), the camera staying where it was put; zooming in over another area opens that one below.
+        if browsing, let e = exploringId, let open = resorts.currentInfo, open.id == e, !resorts.isLoading {
+            // Only after the camera has been on it (a settle on the way there, or before it framed it, isn't leaving).
+            if open.box.expanded(metres: 3_000).contains(c: view.center) { exploredSeen = e }
+        }
+        if browsing, let e = exploringId, exploredSeen == e, let open = resorts.currentInfo, open.id == e, !resorts.isLoading,
+           !open.box.expanded(metres: 3_000).contains(c: view.center) {
+            Diag.log("area", "explore_left_by_pan", ["id": e])
+            endExplore()
+        }
         let browser = AreaBrowser.shared
         guard browser.showsNames(view: view) else { names = []; return }
         refreshNames(view)
@@ -158,13 +184,22 @@ final class AutoResort {
         // A search pick also holds the map for 2 h: Back means back to where I am, now.
         manualUntil = 0
         browsing = false
-        guard let here else { away = true; welcome = nil; return }
+        guard let here else { leaveArea(); return }
         lastLookup = nil
+        // The explored map may still be opening: then this check would be dropped and its map kept. Check again once
+        // it has opened (seen in a test: location tapped right after Explore opened Poiana, from Sinaia).
+        if busy || resorts.isLoading {
+            Task { @MainActor in
+                for _ in 0..<60 where self.busy || self.resorts.isLoading { try? await Task.sleep(for: .milliseconds(500)) }
+                guard !self.browsing, let c = self.here else { return }
+                self.lastLookup = nil
+                self.onLocation(c)
+            }
+        }
         onLocation(here)
         // Still showing the explored area (an area lookup is under way, or none is near): I'm not there.
         if let open = resorts.currentInfo, !open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: here) {
-            away = true
-            welcome = nil
+            leaveArea()
         }
     }
 

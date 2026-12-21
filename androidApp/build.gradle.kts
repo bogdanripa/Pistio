@@ -67,7 +67,7 @@ android {
         applicationId = "app.pistio.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30
+        versionCode = 35
         versionName = "1.0.2"
         // Test hooks (developer sign-in with demo friends, tools/replay) in a release build, for verifying on replays of
         // real days: ./gradlew :androidApp:assembleRelease -Ppistio.replay=true. Never set for store builds.
@@ -136,6 +136,8 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.service)
+    // ProcessLifecycleOwner: the app going to the background (location bg_state).
+    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.play.services.location)

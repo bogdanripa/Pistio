@@ -8,7 +8,9 @@ extension AppModel {
         #if DEBUG
         // Screenshots: launch with -demoFriendsSkiing YES for two made-up friends on the open map.
         if UserDefaults.standard.bool(forKey: "demoFriendsSkiing"), !recorder.isRecording, let c = map?.boundingBox?.center {
-            return [("demo-sergiu", "Sergiu", 0.004), ("demo-daniel", "Daniel", -0.006)].map { id, name, d in
+            return (UserDefaults.standard.bool(forKey: "longNames")
+                    ? [("demo-sergiu", "Alexandru-Constantin Popescu-Ionescu", 0.004), ("demo-daniel", "Maria-Magdalena Constantinescu-Dumitrescu", -0.006)]
+                    : [("demo-sergiu", "Sergiu", 0.004), ("demo-daniel", "Daniel", -0.006)]).map { id, name, d in
                 Friend(id: id, name: name, ability: .intermediate, position: Coordinate(latitude: c.latitude + d, longitude: c.longitude + d),
                        updatedAt: Date().addingTimeInterval(-90), activity: .skiing, skiing: true)
             }
@@ -49,7 +51,7 @@ struct FriendsSkiingRow: View {
                     }
                 }
                 Text(line).font(.body(14, .bold)).foregroundStyle(.white).multilineTextAlignment(.leading)
-                    .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                    .fitLines(3, scale: 0.85).fixedSize(horizontal: false, vertical: true)
             }
             .contentShape(Rectangle())
         }

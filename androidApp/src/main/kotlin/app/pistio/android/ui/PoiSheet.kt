@@ -21,7 +21,7 @@ import app.pistio.core.map.ToiletLevel
 
 /** A hut, bar or WC: what it is, whether the toilets need stairs, and a one-tap report to fix that. */
 @Composable
-fun PoiSheet(poi: PointOfInterest, ro: Boolean, onGo: () -> Unit, onReport: (ToiletLevel?) -> Unit, onProblem: () -> Unit = {}) {
+fun PoiSheet(poi: PointOfInterest, ro: Boolean, onGo: (() -> Unit)?, onReport: (ToiletLevel?) -> Unit, onProblem: () -> Unit = {}) {
     TrackScreen("poi_sheet")
     fun t(en: String, r: String) = if (ro) r else en
     Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -42,7 +42,8 @@ fun PoiSheet(poi: PointOfInterest, ro: Boolean, onGo: () -> Unit, onReport: (Toi
             else -> t("WC: stairs or not? Nobody has said yet", "WC: cu scări sau nu? Încă nu știm") to Color(PisteMapStyle.WC.toInt())
         }
         Text(line, color = colour, style = MaterialTheme.typography.titleSmall)
-        Button(onClick = onGo, modifier = Modifier.fillMaxWidth()) { Text(t("Take me there", "Du-mă acolo")) }
+        // Null when I'm not here (exploring another area): nothing to take me there from.
+        onGo?.let { go -> Button(onClick = go, modifier = Modifier.fillMaxWidth()) { Text(t("Take me there", "Du-mă acolo")) } }
         Text(t("Been to the toilets here?", "Ați fost la toaleta de aici?"), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { onReport(ToiletLevel.SLOPE_LEVEL) }) { Text(t("Slope level", "La nivel")) }

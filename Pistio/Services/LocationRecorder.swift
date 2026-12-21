@@ -61,6 +61,10 @@ final class LocationRecorder: NSObject {
     @ObservationIgnored private var clock: Timer?
     /// Keeps a recording alive in the background, and lets iOS resume it after relaunching the app (iOS 17).
     @ObservationIgnored private var backgroundSession: CLBackgroundActivitySession?
+    /// Continuous location updates are on (the map's GPS, or a day's). For the background check: off unless recording.
+    @ObservationIgnored private(set) var updating = false
+    private func startGPS() { updating = true; manager.startUpdatingLocation() }
+    private func stopGPS() { updating = false; manager.stopUpdatingLocation() }
     /// Restored from the checkpoint at launch; `resume()` picks it up.
     @ObservationIgnored private(set) var restoredFromCheckpoint = false
     /// On screen (scene active). Off screen and not recording, no continuous location at all.
@@ -78,6 +82,10 @@ final class LocationRecorder: NSObject {
 
     override init() {
         super.init()
+        // Older builds may have left always-on location services running for this app (iOS keeps them across
+        // launches and updates until the app stops them): stop them every launch. Neither is ever started now.
+        manager.stopMonitoringSignificantLocationChanges()
+        manager.stopMonitoringVisits()
         manager.delegate = self
         manager.activityType = .otherNavigation
         manager.desiredAccuracy = kCLLocationAccuracyBest
@@ -153,7 +161,7 @@ final class LocationRecorder: NSObject {
         restoredFromCheckpoint = false
         leaveAwayMode()
         beginBackgroundUpdates()
-        manager.startUpdatingLocation()
+        startGPS()
         startAltimeter()
         startClock()
         onStart?(true)
@@ -180,18 +188,18 @@ final class LocationRecorder: NSObject {
         if isRecording {
             leaveAwayMode()
             beginBackgroundUpdates(); if !isPaused { startAltimeter() }
-            manager.startUpdatingLocation()
+            startGPS()
             return
         }
         guard mapWantsLocation() else { return }
         if mapAtSkiArea() {
             leaveAwayMode()
-            manager.startUpdatingLocation()
+            startGPS()
             return
         }
         if !awayMode { Diag.log("location", "away_no_gps") }
         awayMode = true
-        manager.stopUpdatingLocation()
+        stopGPS()
         manager.allowsBackgroundLocationUpdates = false
         manager.showsBackgroundLocationIndicator = false
         backgroundSession?.invalidate()
@@ -250,8 +258,12 @@ final class LocationRecorder: NSObject {
     /// Ski-day reminders use significant-change / regions in PresenceMonitor, which don't need this.
     func appLeftForeground() {
         appActive = false
-        guard !isRecording else { return }
-        manager.stopUpdatingLocation()
+        if isRecording {
+            // The day so far, written now: iOS may end the app in the background before the next 30 s checkpoint.
+            if !isDemo, !points.isEmpty { FileStore.writeText(PistioJson.shared.encodePoints(list: points), to: Self.checkpointURL) }
+            return
+        }
+        stopGPS()
         manager.allowsBackgroundLocationUpdates = false
         manager.showsBackgroundLocationIndicator = false
         backgroundSession?.invalidate()
@@ -290,7 +302,7 @@ final class LocationRecorder: NSObject {
         restoredFromCheckpoint = false
         leaveAwayMode()
         beginBackgroundUpdates()
-        manager.startUpdatingLocation()
+        startGPS()
         startAltimeter()
         autoPause.reset()
         pauseReason = nil
@@ -340,7 +352,7 @@ final class LocationRecorder: NSObject {
         points = []
         onStop?()
         // The day is over: on screen the map's location follows where I am (no GPS away from the slopes); off screen, none.
-        if appActive { startMonitoring() } else { manager.stopUpdatingLocation() }
+        if appActive { startMonitoring() } else { stopGPS() }
         // A made-up demo morning is never saved to the Logbook (it would pass for a real day).
         guard recorded.count >= 20, !wasDemo else { return }
         onFinishDay?(PistioCore.shared.recordedDay(points: recorded))

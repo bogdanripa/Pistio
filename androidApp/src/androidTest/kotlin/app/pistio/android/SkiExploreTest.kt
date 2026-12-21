@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onLast
@@ -74,6 +75,70 @@ class SkiExploreTest {
         rule.waitText("Open slope map")
     }
 
+    /** Build 35: the map servers busy for Poiana: a calm "we'll keep trying" chip, then the area loads by itself. */
+    @Test fun explorePoiana_serversBusy_calmChipThenLoadsByItself() {
+        away()
+        app.pistio.android.data.ResortRepository.busyRetryMs = 5_000
+        app.pistio.android.data.ResortRepository.forceBusyLoads = 1
+        try {
+            rule.tapText("EXPLORE RESORTS")
+            rule.waitText("Search any ski area")
+            rule.onNode(hasSetTextAction()).performTextInput("Poiana")
+            val row = hasText("Poiana", substring = true) and androidx.compose.ui.test.hasClickAction() and !hasSetTextAction()
+            rule.waitUntil(20_000) { rule.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitForIdle()
+            for (i in 1..3) {
+                rule.onAllNodes(row)[0].performClick()
+                if (runCatching { rule.waitText("Open slope map", 5_000) }.isSuccess) break
+            }
+            rule.tapText("Open slope map")
+            rule.waitFor(hasTestTag("area_busy"), 30_000)
+            rule.waitText("Map servers are busy", 5_000)
+            T.shot("area-busy")
+            assertFalse(rule.has("Couldn't load"))
+            // Retries by itself (5 s here, 60 s in the app): the map opens, the chip goes.
+            rule.waitUntil(120_000) { T.c.mapState.value?.first?.name?.contains("Poiana") == true }
+            rule.waitGone(hasTestTag("area_busy"), 10_000)
+            rule.waitFor(exploringBar, 20_000)
+        } finally {
+            app.pistio.android.data.ResortRepository.busyRetryMs = 60_000
+            app.pistio.android.data.ResortRepository.forceBusyLoads = 0
+        }
+    }
+
+    /** Opens a slope's sheet (the first piste of the open map), as a tap on it would. */
+    private fun openFirstSlope(s: ActivityScenario<MainActivity>) {
+        val map = T.c.mapState.value?.first ?: error("no map open")
+        val way = map.ways.values.first { it.type == app.pistio.core.map.WayType.PISTE }
+        s.onActivity { a -> androidx.lifecycle.ViewModelProvider(a)[AppViewModel::class.java].selectedWay.value = way }
+        rule.waitText("Give it a nickname", 10_000)
+    }
+
+    /** Build 35: exploring from afar, no "do something here" actions: no Take me to, no Report / Toilets chips. */
+    @Test fun exploring_noTakeMeToNoReport_atResort_both() {
+        val s = away()
+        exploreSinaia()
+        assertFalse("no Report chip while exploring", rule.exists(hasText("Report", substring = false)))
+        assertFalse("no Toilets chip while exploring", rule.has("Toilets"))
+        openFirstSlope(s)
+        assertFalse("no Take me to while exploring", rule.exists(hasTestTag("take_me_to")))
+        T.shot("exploring-slope-sheet")
+        s.close()
+    }
+
+    @Test fun atResort_slopeSheetHasTakeMeTo_andReportChip() {
+        T.ready(at = T.POIANA)
+        val s = T.launch()
+        T.at(T.POIANA)
+        rule.waitFor(startPanel, 120_000)
+        rule.waitFor(hasText("Report", substring = false), 10_000)
+        assertTrue(rule.has("Toilets"))
+        openFirstSlope(s)
+        rule.waitFor(hasTestTag("take_me_to"), 10_000)
+        T.shot("at-resort-slope-sheet")
+        s.close()
+    }
+
     /** ... > Open slope map: exploring Sinaia (its map loaded). */
     private fun exploreSinaia() {
         openSinaiaPage()
@@ -82,6 +147,15 @@ class SkiExploreTest {
         rule.waitText("SINAIA")
         assertTrue(T.c.autoResort.browsing.value)
         assertFalse(rule.exists(awayCard))
+    }
+
+    /** Away, with nothing of an area left: the pill searches ski areas; no conditions line, no chips, no area open. */
+    private fun assertAreaUnloaded() {
+        rule.waitUntil(15_000) { T.c.mapState.value == null }
+        rule.waitFor(hasTestTag("top_search") and androidx.compose.ui.test.hasAnyDescendant(hasText("Search ski areas")), 10_000)
+        assertFalse("no conditions line", rule.exists(hasTestTag("conditions_line")))
+        assertFalse("no Toilets chip", rule.has("Toilets"))
+        assertFalse("no Report chip", rule.exists(hasText("Report", substring = false)))
     }
 
     private fun near(s: ActivityScenario<MainActivity>, c: Coordinate, metres: Double, timeoutMs: Long = 25_000): Boolean {
@@ -118,32 +192,42 @@ class SkiExploreTest {
         exploreSinaia()
         T.shot("exploring-bar")
         T.keepMocking(T.AWAY, 25)
-        rule.tapText("Back to where I am")
+        rule.onNode(hasContentDescription("Show where I am")).performClick() // back to where I am: leaves Explore
         rule.waitGone(exploringBar)
         rule.waitFor(awayCard)
         assertFalse(T.c.autoResort.browsing.value)
         assertTrue("camera on me after Back", near(s, T.AWAY, 5_000.0))
         T.shot("back-away-card")
+        assertAreaUnloaded()
     }
 
-    /** Build 29 bug: with the away card closed (X), the Exploring bar's Back did nothing. */
-    @Test fun backAfterClosingAwayCard_leavesAndShowsAwayCard() {
+    /** Build 34: away, the top pill searches ski areas: Explore opens with its search field focused. */
+    @Test fun away_topSearch_opensExploreSearchFocused() {
+        away()
+        rule.waitFor(hasTestTag("top_search") and androidx.compose.ui.test.hasAnyDescendant(hasText("Search ski areas")))
+        rule.onNode(hasTestTag("top_search")).performClick()
+        rule.waitFor(hasTestTag("explore_search"))
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("explore_search") and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(hasTestTag("explore_search")).performTextInput("Sinaia")
+        val row = hasText("Sinaia") and androidx.compose.ui.test.hasClickAction() and !hasSetTextAction()
+        rule.waitUntil(20_000) { rule.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        T.shot("top-search-explore")
+    }
+
+    /**
+     * Build 29 bug: with the away card closed (X), the Exploring bar's Back did nothing. Since build 34 leaving Explore
+     * for home unloads the explored area entirely: no map left behind the away card, no Exploring bar to come back.
+     */
+    @Test fun backFromExplore_unloadsArea_nothingLeftBehindAwayCard() {
         val s = away()
         exploreSinaia()
         T.keepMocking(T.AWAY, 20)
-        rule.tapText("Back to where I am")
+        rule.onNode(hasContentDescription("Show where I am")).performClick() // back to where I am: leaves Explore
         rule.waitFor(awayCard)
-        // The map still shows Sinaia, so the away card has an X. Close it: the Exploring bar is back.
-        rule.onNode(hasContentDescription("Close")).performClick()
-        rule.waitFor(exploringBar)
-        // Pan away from me, so "the camera came back" means something.
-        T.shot("back-after-x-before")
-        T.keepMocking(T.AWAY, 25)
-        rule.tapText("Back to where I am")
-        rule.waitGone(exploringBar, 10_000)
-        rule.waitFor(awayCard, 10_000)
+        assertAreaUnloaded()
+        assertFalse(rule.exists(exploringBar))
         assertTrue("camera on me after Back", near(s, T.AWAY, 5_000.0))
-        T.shot("back-after-x-after")
+        T.shot("back-unloaded")
     }
 
     @Test fun locationButton_away_centresOnMeWithoutExploring() {
@@ -161,34 +245,120 @@ class SkiExploreTest {
         T.shot("locate-away-after")
     }
 
-    @Test fun locationButton_exploring_staysInExplore() {
+    /** Build 31: the location button (map or Exploring bar) leaves Explore for where I am, at street zoom. */
+    @Test fun locationButton_exploring_leavesExploreForMe() {
         val s = away()
         exploreSinaia()
         T.keepMocking(T.AWAY, 25)
         rule.onNode(hasContentDescription("Show where I am")).performClick()
-        rule.waitText("km away")
-        // Both me and Sinaia in view: the centre is between us, well away from both.
-        Thread.sleep(3_000)
-        val m = T.mapCenter(s)
-        assertNotNull(m)
-        assertTrue(T.c.autoResort.browsing.value)
-        assertTrue(rule.exists(exploringBar))
-        T.shot("locate-exploring")
+        rule.waitGone(exploringBar, 15_000)
+        rule.waitFor(awayCard, 15_000)
+        assertFalse(T.c.autoResort.browsing.value)
+        // Sinaia is ~100 km away: just me and my town (build 30 showed the whole way there, i.e. Europe for Madonna).
+        assertTrue("centred on me", near(s, T.AWAY, 2_000.0))
+        assertAreaUnloaded()
+        rule.waitForIdle(); Thread.sleep(1_000)
+        val span = T.mapSpanKm(s)
+        assertNotNull(span)
+        assertTrue("the town around me, not the way there ($span km)", span!! in 10.0..25.0)
+        T.shot("locate-exploring-leaves")
     }
 
-    @Test fun relaunchWhileExploring_keepsBarAndBackStillWorks() {
+    /** Build 31: Explore → Sinaia → look around → Back: the camera on Sinaia again, still exploring. */
+    /** Build 35: exploring Sinaia, panning well away from it goes home, and the camera stays where I panned. */
+    @Test fun exploring_panAway_goesHome_cameraStays() {
         val s = away()
         exploreSinaia()
-        // The activity goes and comes back (the process stays): still exploring, and Back still leaves.
+        assertTrue("camera on Sinaia first", near(s, sinaia.box.center, 8_000.0, 40_000))
+        rule.waitForIdle(); Thread.sleep(2_000) // settled there
+        val panned = Coordinate(44.9, 25.9) // ~60 km from Sinaia, ~70 km from home
+        T.panMap(s, panned, 10.0)
+        rule.waitGone(exploringBar, 15_000)
+        assertFalse(T.c.autoResort.browsing.value)
+        rule.waitFor(awayCard, 10_000)
+        assertAreaUnloaded()
+        Thread.sleep(3_000)
+        assertTrue("camera not moved back", near(s, panned, 10_000.0, 3_000))
+        T.shot("explore-pan-away-home")
+    }
+
+    /** Build 35: the Exploring card's mountain button flies the camera back over the area; still exploring. */
+    @Test fun exploring_slopesButton_recentresOnArea_staysExploring() {
+        val s = away()
+        exploreSinaia()
+        rule.waitForIdle(); Thread.sleep(2_000)
+        // Zoomed far out over it (the centre still on the area: not a pan away).
+        T.panMap(s, sinaia.box.center, 8.0)
+        Thread.sleep(2_500)
+        val wide = T.mapSpanKm(s) ?: 0.0
+        rule.onNode(hasTestTag("exploring_slopes")).performClick()
+        assertTrue("camera on Sinaia", near(s, sinaia.box.center, 4_000.0))
+        rule.waitUntil(10_000) { (T.mapSpanKm(s) ?: wide) < wide / 4 }
+        assertTrue(T.c.autoResort.browsing.value)
+        assertTrue(rule.exists(exploringBar))
+        assertTrue(rule.exists(hasTestTag("exploring_info")))
+        T.shot("exploring-slopes-button")
+    }
+
+    /** Build 35: from home, zooming in close over a ski area = in that area (no START). */
+    @Test fun home_zoomInOverResort_exploresIt_noStart() {
+        val s = away()
+        T.panMap(s, sinaia.box.center, 14.0)
+        rule.waitFor(exploringBar, 120_000)
+        rule.waitText("SINAIA")
+        assertTrue(T.c.autoResort.browsing.value)
+        assertFalse(rule.exists(startPanel))
+        T.shot("home-zoom-in-explores")
+        // The location arrow: home again.
+        T.keepMocking(T.AWAY, 25)
+        rule.onNode(hasContentDescription("Show where I am")).performClick()
+        rule.waitGone(exploringBar, 15_000)
+        rule.waitFor(awayCard, 15_000)
+        assertAreaUnloaded()
+        assertTrue("home at city zoom", near(s, T.AWAY, 3_000.0))
+    }
+
+    /** Build 35: recording at Poiana, exploring Sinaia, then the location arrow: back on Poiana, still recording. */
+    @Test fun recording_exploreAnother_location_backOnRecordingResort() {
+        T.ready(at = T.POIANA)
+        val s = T.launch()
+        T.at(T.POIANA)
+        rule.waitFor(startPanel, 120_000)
+        rule.tapText("START")
+        rule.waitFor(hasTestTag("recording_panel"))
+        T.ctx.startActivity(Intent(T.ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(app.pistio.android.data.FreshSnow.EXTRA_RESORT, true)
+            .putExtra(app.pistio.android.data.FreshSnow.EXTRA_LAT, sinaia.box.center.latitude)
+            .putExtra(app.pistio.android.data.FreshSnow.EXTRA_LON, sinaia.box.center.longitude)
+            .putExtra(app.pistio.android.data.FreshSnow.EXTRA_AREA, "Sinaia"))
+        rule.tapText("Open slope map")
+        rule.waitUntil(120_000) { T.c.mapState.value?.first?.name == "Sinaia" }
+        assertTrue(T.c.tracker.state.value.isRecording)
+        T.keepMocking(T.POIANA, 40)
+        rule.onNode(hasContentDescription("Show where I am")).performClick()
+        rule.waitUntil(120_000) { T.c.mapState.value?.first?.id == "poiana-brasov" }
+        rule.waitFor(hasTestTag("recording_panel"), 20_000)
+        assertFalse(T.c.autoResort.browsing.value)
+        assertTrue("still recording", T.c.tracker.state.value.isRecording)
+        assertTrue("camera on me at Poiana", near(s, T.POIANA, 3_000.0))
+        T.shot("recording-explore-back")
+        T.inst.runOnMainSync { T.c.tracker.discardRecording() }
+    }
+
+    @Test fun relaunchWhileExploring_goesHome() {
+        val s = away()
+        exploreSinaia()
+        // A rotation keeps the visit.
         s.recreate()
         rule.waitFor(exploringBar, 30_000)
+        // Opened again: home (away card, nothing loaded).
         s.close()
-        val s2 = T.launch()
-        rule.waitFor(exploringBar, 30_000)
         T.keepMocking(T.AWAY, 20)
-        rule.tapText("Back to where I am")
-        rule.waitGone(exploringBar)
-        rule.waitFor(awayCard)
+        val s2 = T.launch()
+        rule.waitFor(awayCard, 30_000)
+        assertFalse(rule.exists(exploringBar))
+        assertFalse(T.c.autoResort.browsing.value)
+        assertAreaUnloaded()
         s2.close()
     }
 
@@ -215,7 +385,7 @@ class SkiExploreTest {
         assertFalse(rule.exists(startPanel))
         T.at(T.POIANA)
         T.keepMocking(T.POIANA, 25)
-        rule.tapText("Back to where I am")
+        rule.onNode(hasContentDescription("Show where I am")).performClick() // back to where I am: leaves Explore
         rule.waitFor(startPanel, 120_000)
         rule.waitText("POIANA")
         assertFalse(T.c.autoResort.browsing.value)
@@ -252,10 +422,40 @@ class SkiExploreTest {
         assertFalse(rule.exists(startPanel))
         T.shot("explore-from-resort")
         T.keepMocking(atSinaia, 25)
-        rule.tapText("Back to where I am")
+        rule.onNode(hasContentDescription("Show where I am")).performClick() // back to where I am: leaves Explore
         rule.waitFor(startPanel, 150_000)
         rule.waitText("SINAIA")
         assertFalse(T.c.autoResort.browsing.value)
+    }
+
+    /**
+     * Build 33 (found on iOS): Back to where I am while the explored area is still loading dropped the fix (an area
+     * is opening), so the explored map stayed and the card said "not at a ski area" at my own resort.
+     */
+    @Test fun atSinaia_explorePoiana_backWhileLoading_returnsToSinaiaWithStart() {
+        val atSinaia = Coordinate(45.3515, 25.5260)
+        T.ready(at = atSinaia)
+        T.launch()
+        T.at(atSinaia)
+        T.keepMocking(atSinaia, 200)
+        rule.waitFor(startPanel, 200_000)
+        rule.waitText("SINAIA")
+        val poiana = ResortInfo.preset("poiana-brasov")!!
+        T.ctx.startActivity(Intent(T.ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(app.pistio.android.data.FreshSnow.EXTRA_RESORT, true)
+            .putExtra(app.pistio.android.data.FreshSnow.EXTRA_LAT, poiana.box.center.latitude)
+            .putExtra(app.pistio.android.data.FreshSnow.EXTRA_LON, poiana.box.center.longitude)
+            .putExtra(app.pistio.android.data.FreshSnow.EXTRA_AREA, "Poiana Brașov"))
+        rule.tapText("Open slope map")
+        rule.waitFor(exploringBar, 120_000)
+        val wasLoading = T.c.resorts.loading.value
+        T.keepMocking(atSinaia, 60)
+        rule.onNode(hasContentDescription("Show where I am")).performClick() // at once, Poiana possibly still loading
+        rule.waitFor(startPanel, 90_000)
+        rule.waitText("SINAIA")
+        assertFalse(rule.exists(awayCard))
+        assertFalse(T.c.autoResort.browsing.value)
+        android.util.Log.i("PistioTest", "backWhileLoading: poiana was loading=$wasLoading")
     }
 
     @Test fun conditionsPanel_opensAndCloses_webcamsOnResortPage() {

@@ -5,6 +5,7 @@
         <receiver android:name=".data.PresenceDebugReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="app.pistio.DEBUG_LIFT" />
+                <action android:name="app.pistio.DEBUG_LIFT_FENCE" />
                 <action android:name="app.pistio.DEBUG_CHECK" />
             </intent-filter>
         </receiver>

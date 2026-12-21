@@ -55,6 +55,8 @@ object OsmImporter {
         val names: List<SeedName> = emptyList(),
         /** A tagged height (a station, hut or peak) this close to the network says how high the nearest node is (m). */
         val heightRadius: Double = 100.0,
+        /** A lift with no slope or ski connection this close to either station isn't a ski lift: left off (m). */
+        val liftSlopeRadius: Double = 150.0,
     ) {
         companion object {
             /** Defaults plus whatever is known about this resort. */
@@ -118,6 +120,34 @@ object OsmImporter {
         val poiWays = mutableListOf<Pair<Long, Map<String, String>>>()
         val poiWayNodes = HashMap<Long, List<Long>>()
 
+        // A lift is on the ski map only if a slope comes near one of its stations: tourist cable cars and village
+        // gondolas serving no slope (Bușteni–Babele next to the Kalinderu run) would otherwise show as a lift with
+        // nothing to ski.
+        val slopePoints = rawWays.filter { w -> w.tags?.get("piste:type").let { it == "downhill" || it == "connection" } || w.id in inherited }
+            .flatMap { w -> w.nodes.orEmpty().mapNotNull { osmNodes[it] } }
+        // A lower section of a multi-section lift (Pinzolo–Campiglio Express I) counts through the section it feeds.
+        // Data with no slopes at all (an area whose pistes aren't mapped) keeps its lifts: nothing to judge by.
+        val keptLifts = HashSet<Long>()
+        val slopeGrid = SpatialGrid(slopePoints, options.liftSlopeRadius)
+        if (slopePoints.isEmpty()) {
+            rawWays.filter { it.tags?.get("aerialway") != null || it.tags?.get("railway") == "funicular" }.forEach { keptLifts += it.id }
+        } else {
+            val liftEnds = rawWays.filter { w -> w.tags?.let { LiftType.fromOsm(it["aerialway"]) != null || it["railway"] == "funicular" } == true }
+                .mapNotNull { w -> val r = w.nodes.orEmpty(); if (r.size < 2) null else
+                    Triple(w.id, osmNodes[r.first()] ?: return@mapNotNull null, osmNodes[r.last()] ?: return@mapNotNull null) }
+            liftEnds.filter { (_, a, b) -> listOf(a, b).any { slopeGrid.neighbours(it, options.liftSlopeRadius).isNotEmpty() } }
+                .forEach { keptLifts += it.first }
+            var grew = true
+            while (grew) {
+                grew = false
+                for ((id, a, b) in liftEnds) if (id !in keptLifts && liftEnds.any { (k, c, d) -> k in keptLifts &&
+                        listOf(a, b).any { p -> p.distanceTo(c) <= options.liftTransferRadius || p.distanceTo(d) <= options.liftTransferRadius } }) {
+                    keptLifts += id; grew = true
+                }
+            }
+        }
+        fun servesSlope(id: Long): Boolean = id in keptLifts
+
         for (w in rawWays) {
             val tags = (w.tags ?: emptyMap()).toMutableMap()
             inherited[w.id]?.let { parent ->
@@ -130,6 +160,7 @@ object OsmImporter {
             val draft = wayFromTags(tags) ?: continue
             // Closed piste areas describe surfaces, not routable lines.
             if (tags["area"] == "yes" || (refs.first() == refs.last() && draft.type != WayType.LIFT)) continue
+            if (draft.type == WayType.LIFT && !servesSlope(w.id)) continue
             val coords = refs.mapNotNull { osmNodes[it] }
             if (coords.size != refs.size || coords.size < 2) continue
 

@@ -1,5 +1,9 @@
 package app.pistio.android.ui
 
+import androidx.compose.ui.platform.testTag
+
+import androidx.compose.ui.focus.focusRequester
+
 import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -142,12 +146,12 @@ fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
     val c = all[q.key]
     // Once per area opened (kept 20 minutes); never polled.
     LaunchedEffect(q.key) { vm.container.weather.load(q) }
-    Surface(onClick = onTap, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.94f), shadowElevation = 2.dp) {
+    Surface(onClick = onTap, modifier = Modifier.testTag("conditions_line"), shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.94f), shadowElevation = 2.dp) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(weatherIcon(c?.top?.code), null, Modifier.size(18.dp), tint = iconTint(c?.top?.code))
             Spacer(Modifier.width(6.dp))
             Text(c?.let { ConditionsWords.line(it, sp) } ?: sp.t("Conditions, forecast and webcams", "Condiții, prognoză și camere"),
-                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1,
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(Icons.Filled.ChevronRight, null, Modifier.size(18.dp), tint = Muted)
         }
@@ -284,7 +288,7 @@ fun ForecastStrip(c: ResortConditions, days: Int, sp: Speech) {
         list.forEachIndexed { i, d ->
             Column(Modifier.weight(1f).background(Tile, RoundedCornerShape(12.dp)).padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(ConditionsWords.dayLabel(d.day, i, sp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Muted, maxLines = 1)
+                FitText(ConditionsWords.dayLabel(d.day, i, sp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Muted, maxLines = 1, minScale = 0.5f)
                 Icon(weatherIcon(d.code), null, Modifier.size(20.dp), tint = iconTint(d.code))
                 Text(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink)
                 Text(ConditionsWords.temp(d.loC), style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -301,10 +305,10 @@ private fun ForecastList(c: ResortConditions, sp: Speech) {
     Column(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp)) {
         list.forEachIndexed { i, d ->
             Row(Modifier.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(ConditionsWords.dayLabel(d.day, i, sp), fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp), maxLines = 1)
+                FitText(ConditionsWords.dayLabel(d.day, i, sp), fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp), maxLines = 1, minScale = 0.5f)
                 Icon(weatherIcon(d.code), null, Modifier.size(20.dp), tint = iconTint(d.code))
                 Spacer(Modifier.width(8.dp))
-                Text(ConditionsWords.weather(d.code, sp), color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(ConditionsWords.weather(d.code, sp), color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(ConditionsWords.daySnow(d), fontWeight = FontWeight.Bold, color = Brand.Blue, modifier = Modifier.width(52.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 Text("${ConditionsWords.temp(d.hiC)} / ${ConditionsWords.temp(d.loC)}", fontWeight = FontWeight.SemiBold,
@@ -336,7 +340,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
                     if (w.pending == true) Text(sp.t("WAITING FOR REVIEW", "ÎN AȘTEPTARE"), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Brand.Teal)
                     else Text("LIVE", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.White,
                         modifier = Modifier.background(Brand.Signal, RoundedCornerShape(50)).padding(horizontal = 5.dp))
-                    Text(w.name, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(w.name, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -539,7 +543,19 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                     IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.t("Back", "Înapoi")) }
                     Text(sp.t("Explore", "Explorează"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                // Opened from the top "Search ski areas" pill: straight into typing.
+                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                LaunchedEffect(Unit) {
+                    if (vm.exploreSearchFocus.value) {
+                        vm.exploreSearchFocus.value = false
+                        kotlinx.coroutines.delay(150)
+                        runCatching { focus.requestFocus() }
+                        keyboard?.show()
+                    }
+                }
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    .focusRequester(focus).testTag("explore_search"),
                     placeholder = { Text(sp.t("Search any ski area", "Caută orice zonă de schi")) }, singleLine = true,
                     shape = RoundedCornerShape(50))
                 val list = sections
@@ -559,8 +575,8 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(r.area.name, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(r.subtitle(sp), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1)
+                                    Text(r.area.name, fontWeight = FontWeight.Bold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(r.subtitle(sp), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                                 t?.let { Text(ConditionsWords.temp(it), fontWeight = FontWeight.Bold, color = Ink) }
                             }

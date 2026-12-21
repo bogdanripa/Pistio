@@ -108,8 +108,12 @@ struct ExportItem: Identifiable {
 
 struct DayRow: View {
     let day: DaySummary
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         let date = Date(timeIntervalSince1970: day.start)
+        // Large text: the top speed joins the line under the name instead of a column beside it (which left the name a third of the row).
+        let compact = typeSize.isAccessibilitySize
+        let top = String(format: "%.0f", day.stats.topSpeed * 3.6)
         HStack(spacing: 14) {
             // A ticket-stub date: big day number, month underneath.
             VStack(spacing: 0) {
@@ -119,16 +123,19 @@ struct DayRow: View {
             .frame(width: 52).padding(.vertical, 6)
             .background(Brand.hero, in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 2) {
-                Text(day.name ?? Format.day(day.start)).font(.body(16, .bold)).lineLimit(1)
+                Text(day.name ?? Format.day(day.start)).font(.body(16, .bold)).fitLines(3)
                 Text("\(day.stats.runs) runs · \(Format.distance(day.stats.downhillDistance)) · \(Format.distance(day.stats.verticalDescent)) vertical"
-                     + (day.queueTime >= 60 ? " · \(Format.duration(day.queueTime)) in queues" : ""))
-                    .font(.body(13)).foregroundStyle(.secondary).lineLimit(1)
+                     + (day.queueTime >= 60 ? " · \(Format.duration(day.queueTime)) in queues" : "")
+                     + (compact ? " · \(top) km/h top" : ""))
+                    .font(.body(13)).foregroundStyle(.secondary).fitLines(nil)
                 if day.source != TrackSource.recorded { Text(day.source.name).font(.body(11, .bold)).foregroundStyle(Color.brandLink) }
             }
             Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 0) {
-                Text(String(format: "%.0f", day.stats.topSpeed * 3.6)).font(.display(24)).foregroundStyle(Color.brandLink)
-                Text("KM/H TOP").font(.body(10, .bold)).foregroundStyle(.secondary)
+            if !compact {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(top).font(.display(24)).foregroundStyle(Color.brandLink)
+                    Text("KM/H TOP").font(.body(10, .bold)).foregroundStyle(.secondary).fixedSize()
+                }
             }
         }
         .padding(.vertical, 4)
@@ -185,16 +192,6 @@ struct DayDetailView: View {
                     Section(sp.t(en: "Highlights", ro: "Repere")) {
                         DayHighlights(insights: ins) { i in withAnimation { selected = i } }
                             .listRowInsets(EdgeInsets())
-                    }
-                }
-                if !day.liftQueues.isEmpty {
-                    Section {
-                        LiftQueuesCard(queues: day.liftQueues)
-                    } header: {
-                        Text(sp.t(en: "Lift queues", ro: "Cozi la lift"))
-                    } footer: {
-                        Text(sp.t(en: "Measured from your track: from slowing down near the bottom station until the ride started. Shared as live queue times with skiers at the resort.",
-                                  ro: "Măsurat din traseul tău: de când ai încetinit lângă stația de jos până a pornit urcarea. Trimis ca timp de așteptare live pentru schiorii din stațiune."))
                     }
                 }
                 Section(sp.t(en: "Timeline", ro: "Cronologie")) {
@@ -391,8 +388,8 @@ private struct SelectionChip: View {
             HStack(spacing: 8) {
                 EntryBadge(entry: e, size: 26)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(DayInsights.companion.title(e: e, sp: model.speech)).font(.body(14, .bold)).foregroundStyle(Color.brandNavy).lineLimit(1)
-                    Text(DayInsights.companion.subtitle(e: e, sp: model.speech)).font(.body(12)).foregroundStyle(Color(white: 0.35)).lineLimit(1)
+                    Text(DayInsights.companion.title(e: e, sp: model.speech)).font(.body(14, .bold)).foregroundStyle(Color.brandNavy).fitLines(2)
+                    Text(DayInsights.companion.subtitle(e: e, sp: model.speech)).font(.body(12)).foregroundStyle(Color(white: 0.35)).fitLines(2)
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -499,8 +496,8 @@ private struct EntryRow: View {
                     EntryBadge(entry: e)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(DayInsights.companion.title(e: e, sp: sp)).font(.body(15, .bold))
-                            .foregroundStyle(e.isBreak ? Color.secondary : Color.brandInk).lineLimit(1)
-                        Text(DayInsights.companion.subtitle(e: e, sp: sp)).font(.body(13)).foregroundStyle(.secondary).lineLimit(1)
+                            .foregroundStyle(e.isBreak ? Color.secondary : Color.brandInk).fitLines(2)
+                        Text(DayInsights.companion.subtitle(e: e, sp: sp)).font(.body(13)).foregroundStyle(.secondary).fitLines(2)
                     }
                     Spacer(minLength: 0)
                     Text(Format.time(e.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -508,6 +505,7 @@ private struct EntryRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(e.isLift ? "timelineLift" : "timelineEntry")
             .accessibilityHint(sp.t(en: "Shows it on the map", ro: "Arată pe hartă"))
             if selected { EntryDetail(insights: insights, entry: e).padding(.leading, 46).padding(.top, 10) }
         }
@@ -558,6 +556,14 @@ private struct EntryDetail: View {
                         MiniStat(value: "+" + Format.distance(e.vertical), label: sp.t(en: "Climb", ro: "Diferență"))
                     }
                 }
+                // Every ride on this lift that day with its measured queue, this one in bold.
+                if let id = e.way?.id {
+                    let rides = LiftWaitInfo.companion.dayRides(entries: insights.entries, liftId: id, sp: sp)
+                    if !rides.isEmpty {
+                        LiftWaitRows(info: LiftWaitInfo(expected: nil, expectedLevel: nil, source: "", rides: rides),
+                                     title: sp.t(en: "Your rides on this lift", ro: "Urcările tale cu instalația"), highlightAt: e.start)
+                    }
+                }
             }
             Text("\(Format.time(e.start)) – \(Format.time(e.end))").font(.caption).foregroundStyle(.secondary)
         }
@@ -578,8 +584,8 @@ private struct MiniStat: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(value).font(.display(18)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
-            Text(label.uppercased()).font(.body(10, .bold)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.display(18)).foregroundStyle(color).fitLines(1, scale: 0.5)
+            Text(label.uppercased()).font(.body(10, .bold)).foregroundStyle(.secondary).fitLines(2, scale: 0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -673,7 +679,7 @@ private struct DayHighlights: View {
                         VStack(alignment: .leading, spacing: 0) {
                             HStack(spacing: 4) {
                                 Circle().fill(parts[i].2).frame(width: 8, height: 8)
-                                Text(parts[i].0.uppercased()).font(.body(10, .bold)).foregroundStyle(.secondary).lineLimit(1)
+                                Text(parts[i].0.uppercased()).font(.body(10, .bold)).foregroundStyle(.secondary).fitLines(1, scale: 0.6)
                             }
                             Text(parts[i].1 >= 30 ? Format.duration(parts[i].1) : "–").font(.display(16))
                         }
@@ -705,7 +711,7 @@ private struct DayHighlights: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(value).font(.display(26)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
                 Text(title.uppercased()).font(.body(10, .bold)).tracking(0.8).foregroundStyle(label)
-                if let name { Text(name).font(.body(12, .semibold)).foregroundStyle(.white).lineLimit(1) }
+                if let name { Text(name).font(.body(12, .semibold)).foregroundStyle(.white).fitLines(2, scale: 0.85) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -782,48 +788,5 @@ struct ImportView: View {
         case .duplicate: Text("Already imported").foregroundStyle(.secondary)
         default: Text(r.message ?? "Could not read file").foregroundStyle(.red).lineLimit(2).font(.caption)
         }
-    }
-}
-
-/// The day's lift queues: a dark lift-ticket header with the totals, then one bar per ride, coloured from
-/// walk-on green to long-wait red and scaled to the longest wait of the day.
-struct LiftQueuesCard: View {
-    @Environment(AppModel.self) private var model
-    let queues: [LiftQueue]
-
-    var body: some View {
-        let sp = model.speech
-        let totals = PistioCore.shared.queueTotals(queues: queues)
-        let label = Color.white.opacity(0.65)
-        let longest = max(totals.longest?.wait ?? 0, 60)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                BigStat(value: Format.duration(totals.total), label: sp.t(en: "Queuing", ro: "La coadă"), color: .white, labelColor: label)
-                BigStat(value: totals.longest.map { LiveReportStyle.shared.wait(seconds: $0.wait, sp: sp) } ?? "–",
-                        label: sp.t(en: "Longest", ro: "Cea mai lungă"), color: totals.longest?.color ?? .white, labelColor: label)
-                BigStat(value: "\(totals.queued)/\(totals.rides)", label: sp.t(en: "Rides with a wait", ro: "Cu așteptare"),
-                        color: .white, labelColor: label)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 14)
-            .background(Brand.hero, in: RoundedRectangle(cornerRadius: 18))
-            ForEach(Array(queues.enumerated()), id: \.offset) { _, q in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(q.liftName).font(.body(15, .bold)).lineLimit(1)
-                        Spacer()
-                        Text(Format.time(q.boardedAt)).font(.caption).foregroundStyle(.secondary)
-                        Text(LiveReportStyle.shared.wait(seconds: q.wait, sp: sp).uppercased()).font(.display(18))
-                    }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color(.tertiarySystemFill))
-                            Capsule().fill(q.color).frame(width: geo.size.width * min(1, max(0.04, q.wait / longest)))
-                        }
-                    }
-                    .frame(height: 8)
-                }
-            }
-        }
-        .padding(.vertical, 6)
     }
 }

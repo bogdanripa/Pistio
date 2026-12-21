@@ -14,6 +14,8 @@ enum class WaitSource(val key: String) {
     LIVE("live"),
     /** What it usually is at that lift at the time you'll get there (same half hour, weekday or weekend). */
     USUAL("usual"),
+    /** Your own measured waits at this very lift around that time of day. */
+    OWN("own"),
     /** Your own usual dead time at this kind of lift. */
     PERSONAL("personal"),
     /** The lift type's default. */
@@ -49,7 +51,7 @@ object LiftWaits {
     /**
      * Expected wait at [way]'s bottom station for a skier reaching it [elapsed] seconds after
      * [RoutingConditions.departAt]: live (fading with age and distance) → usual for that half hour →
-     * your own usual → the type's default; never less than the base dead time.
+     * your own waits at this lift around then ([own]) → your own usual at this lift type → the type's default.
      */
     fun estimate(way: MapWay, t: LiftType, profile: SkierProfile, conditions: RoutingConditions, elapsed: Double): LiftWait {
         val arrival = conditions.departAt + elapsed
@@ -58,8 +60,12 @@ object LiftWaits {
         // Today's forecast for that half hour (the usual wait × how busy today is) beats the plain usual wait.
         val usual = if (conditions.forecastWaits[way.id].isNullOrEmpty() && conditions.typicalWaits[way.id].isNullOrEmpty()) null
         else slotKey(arrival, conditions.zone).let { k -> conditions.forecastWaits[way.id]?.get(k) ?: conditions.typicalWaits[way.id]?.get(k) }
-        val fallback = if (usual != null) LiftWait(max(base, usual + LOADING), WaitSource.USUAL, arrival)
-        else LiftWait(base, baseSource, arrival)
+        val mine = if (usual == null) own(way.id, profile, arrival, conditions.zone) else null
+        val fallback = when {
+            usual != null -> LiftWait(max(base, usual + LOADING), WaitSource.USUAL, arrival)
+            mine != null -> LiftWait(base * (1 - mine.second) + (mine.first + LOADING) * mine.second, WaitSource.OWN, arrival)
+            else -> LiftWait(base, baseSource, arrival)
+        }
         val q = conditions.queueDelay[way.id] ?: return fallback
         if (way.id !in conditions.liveQueues) {
             // A report, not a measurement: replaces the guess when longer (as it always has).
@@ -71,6 +77,23 @@ object LiftWaits {
         val live = max(base, q + LOADING)
         val blended = live * w + fallback.seconds * (1 - w)
         return LiftWait(blended, if (w >= 0.5) WaitSource.LIVE else fallback.source, arrival)
+    }
+
+    /** Your own waits count within this many half hours of the arrival's (one: 10:30 uses 10:00–11:29). */
+    const val OWN_SLOT_REACH = 1
+    /** Your own waits at a lift weigh half against the default with this many samples (like [PaceBook.LIFT_HALF_WEIGHT]). */
+    const val OWN_HALF_WEIGHT = 3.0
+
+    /**
+     * Your own measured wait at [liftId] around [arrival]'s half hour: the median of your queues there within
+     * [OWN_SLOT_REACH] half hours, and how far to trust it (samples / (samples + [OWN_HALF_WEIGHT])); null without any.
+     */
+    fun own(liftId: String, profile: SkierProfile, arrival: Double, zone: TimeZone): Pair<Double, Double>? {
+        val log = profile.liftWaitLog[liftId] ?: return null
+        val slot = slot(arrival, zone).second
+        val near = log.filter { kotlin.math.abs(it.slot - slot) <= OWN_SLOT_REACH }.map { it.wait }
+        val m = app.pistio.core.Median.of(near) ?: return null
+        return m to near.size / (near.size + OWN_HALF_WEIGHT)
     }
 
     /** "we-21": weekday ("wd") or weekend ("we") and the local half hour (0–47) of [epoch]. */

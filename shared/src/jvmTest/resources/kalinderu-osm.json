@@ -1,0 +1,1394 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-21T14:28:06Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 60012776,
+  "lat": 45.4144637,
+  "lon": 25.5352998,
+  "tags": {
+    "is_in": "Prahova;România",
+    "is_in:country": "România",
+    "is_in:county": "Prahova",
+    "name": "Bușteni",
+    "name:sr": "Буштени",
+    "name:uk": "Буштень",
+    "old_postal_code": "2185",
+    "place": "town",
+    "population": "10000",
+    "population:census:1992": "9699",
+    "postal_code": "105500",
+    "postal_code:source": "INSSE - SIRUTA",
+    "siruta:code": "131229",
+    "siruta:code_sup": "131210",
+    "siruta:county": "Prahova",
+    "siruta:county_code": "PH",
+    "siruta:county_id": "29",
+    "siruta:name_sup": "Bușteni",
+    "siruta:type": "17",
+    "wikidata": "Q265012",
+    "wikipedia": "ro:Bușteni"
+  }
+},
+{
+  "type": "node",
+  "id": 293452802,
+  "lat": 45.4045730,
+  "lon": 25.4730506,
+  "tags": {
+    "aerialway": "station",
+    "ele": "2170",
+    "name": "Telecabina Babele",
+    "public_transport": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 326051905,
+  "lat": 45.4195444,
+  "lon": 25.5246367
+},
+{
+  "type": "node",
+  "id": 326051908,
+  "lat": 45.4159572,
+  "lon": 25.5135348
+},
+{
+  "type": "node",
+  "id": 326053387,
+  "lat": 45.4157370,
+  "lon": 25.5137520
+},
+{
+  "type": "node",
+  "id": 326053402,
+  "lat": 45.4164340,
+  "lon": 25.5188503
+},
+{
+  "type": "node",
+  "id": 326053406,
+  "lat": 45.4164406,
+  "lon": 25.5190947
+},
+{
+  "type": "node",
+  "id": 326053409,
+  "lat": 45.4162955,
+  "lon": 25.5195852
+},
+{
+  "type": "node",
+  "id": 326053417,
+  "lat": 45.4170951,
+  "lon": 25.5216848
+},
+{
+  "type": "node",
+  "id": 326053421,
+  "lat": 45.4184325,
+  "lon": 25.5249762
+},
+{
+  "type": "node",
+  "id": 326053565,
+  "lat": 45.4187065,
+  "lon": 25.5247444
+},
+{
+  "type": "node",
+  "id": 326053568,
+  "lat": 45.4187927,
+  "lon": 25.5241640
+},
+{
+  "type": "node",
+  "id": 326053573,
+  "lat": 45.4190808,
+  "lon": 25.5240173
+},
+{
+  "type": "node",
+  "id": 326053576,
+  "lat": 45.4192696,
+  "lon": 25.5241674
+},
+{
+  "type": "node",
+  "id": 326053577,
+  "lat": 45.4193388,
+  "lon": 25.5243345
+},
+{
+  "type": "node",
+  "id": 326053774,
+  "lat": 45.4186561,
+  "lon": 25.5249830
+},
+{
+  "type": "node",
+  "id": 326069849,
+  "lat": 45.4196158,
+  "lon": 25.5253030
+},
+{
+  "type": "node",
+  "id": 327047080,
+  "lat": 45.4186383,
+  "lon": 25.5251983
+},
+{
+  "type": "node",
+  "id": 327047356,
+  "lat": 45.4158674,
+  "lon": 25.5135989
+},
+{
+  "type": "node",
+  "id": 344871000,
+  "lat": 45.4189483,
+  "lon": 25.5240175
+},
+{
+  "type": "node",
+  "id": 355527657,
+  "lat": 45.4088295,
+  "lon": 25.5253380,
+  "tags": {
+    "addr:city": "Bușteni",
+    "aerialway": "station",
+    "name": "Telecabina Bușteni",
+    "public_transport": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 390156469,
+  "lat": 45.4185373,
+  "lon": 25.5249967
+},
+{
+  "type": "node",
+  "id": 390156473,
+  "lat": 45.4189227,
+  "lon": 25.5252663
+},
+{
+  "type": "node",
+  "id": 430758332,
+  "lat": 45.4275537,
+  "lon": 25.5107459,
+  "tags": {
+    "ele": "1310",
+    "name": "La Măsurătoarea Urșilor",
+    "natural": "saddle",
+    "note": "aproximatie"
+  }
+},
+{
+  "type": "node",
+  "id": 1238543973,
+  "lat": 45.4196622,
+  "lon": 25.5427046,
+  "tags": {
+    "addr:city": "Bușteni",
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "New Miorița"
+  }
+},
+{
+  "type": "node",
+  "id": 1238564830,
+  "lat": 45.4181087,
+  "lon": 25.5389400,
+  "tags": {
+    "addr:city": "Bușteni",
+    "amenity": "bar",
+    "name": "Bar la Murguț"
+  }
+},
+{
+  "type": "node",
+  "id": 1238564833,
+  "lat": 45.4167019,
+  "lon": 25.5375234,
+  "tags": {
+    "addr:city": "Bușteni",
+    "amenity": "pub",
+    "name": "Uncle Jacks"
+  }
+},
+{
+  "type": "node",
+  "id": 1238574988,
+  "lat": 45.4135869,
+  "lon": 25.5351484,
+  "tags": {
+    "addr:city": "Bușteni",
+    "addr:street": "Bulevardul Libertății",
+    "amenity": "restaurant",
+    "name": "ROA"
+  }
+},
+{
+  "type": "node",
+  "id": 1238574989,
+  "lat": 45.4128678,
+  "lon": 25.5344101,
+  "tags": {
+    "addr:city": "Bușteni",
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "Casa Ancuței"
+  }
+},
+{
+  "type": "node",
+  "id": 1365714439,
+  "lat": 45.4163545,
+  "lon": 25.5186988
+},
+{
+  "type": "node",
+  "id": 1365714441,
+  "lat": 45.4163219,
+  "lon": 25.5194223
+},
+{
+  "type": "node",
+  "id": 1365714442,
+  "lat": 45.4163299,
+  "lon": 25.5197987
+},
+{
+  "type": "node",
+  "id": 1365714450,
+  "lat": 45.4197682,
+  "lon": 25.5245646,
+  "tags": {
+    "amenity": "toilets"
+  }
+},
+{
+  "type": "node",
+  "id": 1365714453,
+  "lat": 45.4198294,
+  "lon": 25.5247437,
+  "tags": {
+    "amenity": "fast_food",
+    "cuisine": "burger",
+    "name": "Burger Tim-Ton"
+  }
+},
+{
+  "type": "node",
+  "id": 1502734910,
+  "lat": 45.4090320,
+  "lon": 25.5255615
+},
+{
+  "type": "node",
+  "id": 1502738210,
+  "lat": 45.4088023,
+  "lon": 25.5256301
+},
+{
+  "type": "node",
+  "id": 1502738536,
+  "lat": 45.4195711,
+  "lon": 25.5246623
+},
+{
+  "type": "node",
+  "id": 1502742675,
+  "lat": 45.4087761,
+  "lon": 25.5253480
+},
+{
+  "type": "node",
+  "id": 1502743132,
+  "lat": 45.4196242,
+  "lon": 25.5248264
+},
+{
+  "type": "node",
+  "id": 1502744051,
+  "lat": 45.4090140,
+  "lon": 25.5253670
+},
+{
+  "type": "node",
+  "id": 1502744615,
+  "lat": 45.4195442,
+  "lon": 25.5246747
+},
+{
+  "type": "node",
+  "id": 1502746898,
+  "lat": 45.4195982,
+  "lon": 25.5248488
+},
+{
+  "type": "node",
+  "id": 1942477743,
+  "lat": 45.4088807,
+  "lon": 25.5253283
+},
+{
+  "type": "node",
+  "id": 1942477745,
+  "lat": 45.4088865,
+  "lon": 25.5253910
+},
+{
+  "type": "node",
+  "id": 1942477746,
+  "lat": 45.4089040,
+  "lon": 25.5255856
+},
+{
+  "type": "node",
+  "id": 1942477747,
+  "lat": 45.4089063,
+  "lon": 25.5256105
+},
+{
+  "type": "node",
+  "id": 2495229016,
+  "lat": 45.4159506,
+  "lon": 25.5135113
+},
+{
+  "type": "node",
+  "id": 2495229018,
+  "lat": 45.4159982,
+  "lon": 25.5136845
+},
+{
+  "type": "node",
+  "id": 2495229021,
+  "lat": 45.4160054,
+  "lon": 25.5134807
+},
+{
+  "type": "node",
+  "id": 2495229023,
+  "lat": 45.4160276,
+  "lon": 25.5136684
+},
+{
+  "type": "node",
+  "id": 2495229025,
+  "lat": 45.4160530,
+  "lon": 25.5136540
+},
+{
+  "type": "node",
+  "id": 2498136757,
+  "lat": 45.4051125,
+  "lon": 25.4796782,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 2498136758,
+  "lat": 45.4054265,
+  "lon": 25.4835354,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 2498136759,
+  "lat": 45.4056869,
+  "lon": 25.4867336,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 2498136761,
+  "lat": 45.4083052,
+  "lon": 25.5188971,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 2830357484,
+  "lat": 45.4194600,
+  "lon": 25.5248808
+},
+{
+  "type": "node",
+  "id": 2830357485,
+  "lat": 45.4194148,
+  "lon": 25.5246018
+},
+{
+  "type": "node",
+  "id": 2830357486,
+  "lat": 45.4161577,
+  "lon": 25.5184247
+},
+{
+  "type": "node",
+  "id": 2830357487,
+  "lat": 45.4158395,
+  "lon": 25.5167269
+},
+{
+  "type": "node",
+  "id": 2830357488,
+  "lat": 45.4159826,
+  "lon": 25.5179848
+},
+{
+  "type": "node",
+  "id": 2830357489,
+  "lat": 45.4196972,
+  "lon": 25.5252831
+},
+{
+  "type": "node",
+  "id": 2830357490,
+  "lat": 45.4194901,
+  "lon": 25.5251517
+},
+{
+  "type": "node",
+  "id": 2830357491,
+  "lat": 45.4198365,
+  "lon": 25.5252080
+},
+{
+  "type": "node",
+  "id": 2830357492,
+  "lat": 45.4159129,
+  "lon": 25.5174376
+},
+{
+  "type": "node",
+  "id": 2830357493,
+  "lat": 45.4160485,
+  "lon": 25.5182208
+},
+{
+  "type": "node",
+  "id": 2830357494,
+  "lat": 45.4195505,
+  "lon": 25.5252995
+},
+{
+  "type": "node",
+  "id": 2830357495,
+  "lat": 45.4197819,
+  "lon": 25.5252482
+},
+{
+  "type": "node",
+  "id": 2830357496,
+  "lat": 45.4191831,
+  "lon": 25.5240734
+},
+{
+  "type": "node",
+  "id": 2830357497,
+  "lat": 45.4195240,
+  "lon": 25.5252590
+},
+{
+  "type": "node",
+  "id": 2830357498,
+  "lat": 45.4157981,
+  "lon": 25.5158793
+},
+{
+  "type": "node",
+  "id": 2830368665,
+  "lat": 45.4198879,
+  "lon": 25.5251644
+},
+{
+  "type": "node",
+  "id": 2920148975,
+  "lat": 45.4067630,
+  "lon": 25.4999528,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 2920148977,
+  "lat": 45.4071497,
+  "lon": 25.5047022,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 2980125079,
+  "lat": 45.4087941,
+  "lon": 25.5255414
+},
+{
+  "type": "node",
+  "id": 2980125084,
+  "lat": 45.4087811,
+  "lon": 25.5254016
+},
+{
+  "type": "node",
+  "id": 2995768280,
+  "lat": 45.4138556,
+  "lon": 25.5423681,
+  "tags": {
+    "addr:city": "Bușteni",
+    "addr:housenumber": "1",
+    "addr:postcode": "105500",
+    "addr:street": "Strada Zamorei",
+    "amenity": "restaurant",
+    "cuisine": "regional;french",
+    "email": "office@cantacuisine.ro",
+    "name": "Canta Cuisine",
+    "opening_hours": "Tu-Su 11:00-23:00",
+    "phone": "+40 737 299 464",
+    "website": "https://www.cantacuisine.com/"
+  }
+},
+{
+  "type": "node",
+  "id": 3074044944,
+  "lat": 45.4105808,
+  "lon": 25.5343043,
+  "tags": {
+    "amenity": "pub",
+    "name": "39 Pub",
+    "source": "survey"
+  }
+},
+{
+  "type": "node",
+  "id": 3147219265,
+  "lat": 45.4201874,
+  "lon": 25.5267800,
+  "tags": {
+    "addr:city": "Bușteni",
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "Restaurant Kalinder"
+  }
+},
+{
+  "type": "node",
+  "id": 3475369719,
+  "lat": 45.4089805,
+  "lon": 25.5255712,
+  "tags": {
+    "entrance": "main"
+  }
+},
+{
+  "type": "node",
+  "id": 4421760514,
+  "lat": 45.4087342,
+  "lon": 25.5263036,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "La Andutu"
+  }
+},
+{
+  "type": "node",
+  "id": 4421760517,
+  "lat": 45.4086099,
+  "lon": 25.5256491,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "Terasa Valea Spumoasă"
+  }
+},
+{
+  "type": "node",
+  "id": 4421760518,
+  "lat": 45.4092257,
+  "lon": 25.5258369,
+  "tags": {
+    "amenity": "restaurant",
+    "check_date": "2025-06-26",
+    "cuisine": "regional",
+    "name": "Restaurant Silva"
+  }
+},
+{
+  "type": "node",
+  "id": 4424715340,
+  "lat": 45.4138765,
+  "lon": 25.5353554,
+  "tags": {
+    "addr:city": "Bușteni",
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "Dor de Munte"
+  }
+},
+{
+  "type": "node",
+  "id": 4424715342,
+  "lat": 45.4132361,
+  "lon": 25.5349820,
+  "tags": {
+    "addr:city": "Bușteni",
+    "amenity": "restaurant",
+    "cuisine": "irish;european",
+    "name": "Crocant"
+  }
+},
+{
+  "type": "node",
+  "id": 5742858831,
+  "lat": 45.4166196,
+  "lon": 25.5374461,
+  "tags": {
+    "addr:city": "Bușteni",
+    "addr:street": "Bulevardul Libertății",
+    "amenity": "restaurant",
+    "name": "Autoservire K La Mama"
+  }
+},
+{
+  "type": "node",
+  "id": 5851278412,
+  "lat": 45.4187031,
+  "lon": 25.5248489
+},
+{
+  "type": "node",
+  "id": 5892708087,
+  "lat": 45.4188311,
+  "lon": 25.5347485,
+  "tags": {
+    "addr:postcode": "105500",
+    "amenity": "restaurant",
+    "cuisine": "balkan;local",
+    "internet_access": "wlan",
+    "name": "Casa Magică",
+    "name:en": "Magic House",
+    "name:ro": "Casa Magică",
+    "opening_hours": "Mo-Su 08:15-21:00",
+    "phone": "0244323450"
+  }
+},
+{
+  "type": "node",
+  "id": 6447300418,
+  "lat": 45.4104912,
+  "lon": 25.5344051,
+  "tags": {
+    "addr:city": "Bușteni",
+    "amenity": "restaurant",
+    "cuisine": "pizza",
+    "name": "Restaurant grill express pizzerie"
+  }
+},
+{
+  "type": "node",
+  "id": 6447316784,
+  "lat": 45.4086067,
+  "lon": 25.5258283,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "La Ion"
+  }
+},
+{
+  "type": "node",
+  "id": 6447317502,
+  "lat": 45.4086841,
+  "lon": 25.5261323,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "pizza",
+    "name": "Pizzerie restaurant Alicia"
+  }
+},
+{
+  "type": "node",
+  "id": 6447353274,
+  "lat": 45.4129893,
+  "lon": 25.5344410,
+  "tags": {
+    "addr:city": "Bușteni",
+    "amenity": "cafe",
+    "cuisine": "regional;coffee_shop",
+    "name": "Tango cafe"
+  }
+},
+{
+  "type": "node",
+  "id": 6665823491,
+  "lat": 45.4122892,
+  "lon": 25.5342369,
+  "tags": {
+    "addr:city": "Bușteni",
+    "addr:housenumber": "67",
+    "addr:street": "Bulevardul Libertății",
+    "amenity": "restaurant",
+    "cuisine": "local",
+    "email": "laetajrestaurant@gmail.com",
+    "name": "Restaurant La Etaj",
+    "phone": "0729960888"
+  }
+},
+{
+  "type": "node",
+  "id": 7882898490,
+  "lat": 45.4105557,
+  "lon": 25.5343274,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "Grigo's Green"
+  }
+},
+{
+  "type": "node",
+  "id": 7965467970,
+  "lat": 45.4188649,
+  "lon": 25.5240707
+},
+{
+  "type": "node",
+  "id": 7965467971,
+  "lat": 45.4185064,
+  "lon": 25.5250970
+},
+{
+  "type": "node",
+  "id": 7965467972,
+  "lat": 45.4187298,
+  "lon": 25.5252206
+},
+{
+  "type": "node",
+  "id": 7965467973,
+  "lat": 45.4164524,
+  "lon": 25.5189725
+},
+{
+  "type": "node",
+  "id": 8797566400,
+  "lat": 45.4155004,
+  "lon": 25.5366825,
+  "tags": {
+    "amenity": "bar",
+    "name": "Bar caffe Yannis"
+  }
+},
+{
+  "type": "node",
+  "id": 8901030168,
+  "lat": 45.4192926,
+  "lon": 25.5238515,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 8901030169,
+  "lat": 45.4185204,
+  "lon": 25.5214430,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 8901030170,
+  "lat": 45.4180642,
+  "lon": 25.5200202,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 8901030171,
+  "lat": 45.4175149,
+  "lon": 25.5183070,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 8901030172,
+  "lat": 45.4169956,
+  "lon": 25.5166875,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 8901030173,
+  "lat": 45.4166753,
+  "lon": 25.5156885,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 8901030174,
+  "lat": 45.4160781,
+  "lon": 25.5138259,
+  "tags": {
+    "aerialway": "pylon"
+  }
+},
+{
+  "type": "node",
+  "id": 8906819063,
+  "lat": 45.4106904,
+  "lon": 25.5343925,
+  "tags": {
+    "amenity": "cafe",
+    "name": "Cofee"
+  }
+},
+{
+  "type": "node",
+  "id": 8907289089,
+  "lat": 45.4099022,
+  "lon": 25.5348835,
+  "tags": {
+    "amenity": "fast_food",
+    "name": "Aventura culinară - catering"
+  }
+},
+{
+  "type": "node",
+  "id": 8909162240,
+  "lat": 45.4130197,
+  "lon": 25.5344837,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Bistri Floare de vis"
+  }
+},
+{
+  "type": "node",
+  "id": 8910051877,
+  "lat": 45.4087970,
+  "lon": 25.5255727,
+  "tags": {
+    "entrance": "exit"
+  }
+},
+{
+  "type": "node",
+  "id": 8922706811,
+  "lat": 45.4136943,
+  "lon": 25.5347932
+},
+{
+  "type": "node",
+  "id": 8922706812,
+  "lat": 45.4136741,
+  "lon": 25.5348575
+},
+{
+  "type": "node",
+  "id": 8922706813,
+  "lat": 45.4136921,
+  "lon": 25.5348689
+},
+{
+  "type": "node",
+  "id": 8922706814,
+  "lat": 45.4137123,
+  "lon": 25.5348046
+},
+{
+  "type": "node",
+  "id": 8923053479,
+  "lat": 45.4139730,
+  "lon": 25.5428430,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "romanian",
+    "name": "Nababu' Restaurant"
+  }
+},
+{
+  "type": "node",
+  "id": 9975734854,
+  "lat": 45.4136873,
+  "lon": 25.5352731,
+  "tags": {
+    "addr:city": "Bușteni",
+    "addr:street": "Bulevardul Libertății",
+    "amenity": "fast_food",
+    "name": "SHAORMA"
+  }
+},
+{
+  "type": "node",
+  "id": 10718860964,
+  "lat": 45.4136330,
+  "lon": 25.5351748,
+  "tags": {
+    "addr:city": "Bușteni",
+    "addr:housenumber": "150",
+    "addr:street": "Bulevardul Libertății",
+    "amenity": "cafe",
+    "brand": "5 to go",
+    "brand:wikidata": "Q115684369",
+    "cuisine": "coffee_shop",
+    "name": "5 to go",
+    "takeaway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10720798041,
+  "lat": 45.4097083,
+  "lon": 25.5286065,
+  "tags": {
+    "amenity": "bar",
+    "name": "Breks"
+  }
+},
+{
+  "type": "node",
+  "id": 10726446147,
+  "lat": 45.4072026,
+  "lon": 25.5296015,
+  "tags": {
+    "addr:city": "Bușteni",
+    "addr:street": "Strada Palanca",
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "Ermitage"
+  }
+},
+{
+  "type": "node",
+  "id": 11107131876,
+  "lat": 45.4112127,
+  "lon": 25.5346758,
+  "tags": {
+    "amenity": "fast_food",
+    "name": "Fast food \"La Puiu\""
+  }
+},
+{
+  "type": "node",
+  "id": 11115713569,
+  "lat": 45.4185609,
+  "lon": 25.5251500
+},
+{
+  "type": "node",
+  "id": 11115713570,
+  "lat": 45.4187578,
+  "lon": 25.5243238
+},
+{
+  "type": "node",
+  "id": 11115713571,
+  "lat": 45.4187109,
+  "lon": 25.5245807
+},
+{
+  "type": "node",
+  "id": 11703839700,
+  "lat": 45.4188879,
+  "lon": 25.5396792,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Eidolon"
+  }
+},
+{
+  "type": "node",
+  "id": 12649365891,
+  "lat": 45.4193806,
+  "lon": 25.5244601
+},
+{
+  "type": "node",
+  "id": 12649458400,
+  "lat": 45.4155057,
+  "lon": 25.5359649,
+  "tags": {
+    "addr:city": "Bușteni",
+    "amenity": "restaurant",
+    "name": "Casa Țărănească"
+  }
+},
+{
+  "type": "node",
+  "id": 13630011044,
+  "lat": 45.4138503,
+  "lon": 25.5341676,
+  "tags": {
+    "amenity": "toilets",
+    "name": "WC"
+  }
+},
+{
+  "type": "node",
+  "id": 14110716624,
+  "lat": 45.4109385,
+  "lon": 25.5346774,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Anastasia by Casa Ancuței"
+  }
+},
+{
+  "type": "node",
+  "id": 14110757626,
+  "lat": 45.4156801,
+  "lon": 25.5362249,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Casa Țărănească"
+  }
+},
+{
+  "type": "way",
+  "id": 29595654,
+  "nodes": [
+    326051905,
+    8901030168,
+    8901030169,
+    8901030170,
+    8901030171,
+    8901030172,
+    8901030173,
+    8901030174,
+    2495229023
+  ],
+  "tags": {
+    "aerialway": "chair_lift",
+    "aerialway:bubble": "yes",
+    "aerialway:occupancy": "4",
+    "name": "Telescaun",
+    "oneway": "no"
+  }
+},
+{
+  "type": "way",
+  "id": 29595708,
+  "nodes": [
+    326051908,
+    327047356,
+    326053387,
+    2830357498,
+    2830357487,
+    2830357492,
+    2830357488,
+    2830357493,
+    2830357486,
+    1365714439
+  ],
+  "tags": {
+    "name": "Kalinderu",
+    "piste:difficulty": "intermediate",
+    "piste:type": "downhill"
+  }
+},
+{
+  "type": "way",
+  "id": 29596770,
+  "nodes": [
+    326053421,
+    390156469,
+    326053774
+  ],
+  "tags": {
+    "name": "Kalinderu - varianta",
+    "piste:difficulty": "easy",
+    "piste:type": "downhill"
+  }
+},
+{
+  "type": "way",
+  "id": 33421785,
+  "nodes": [
+    293452802,
+    2498136757,
+    2498136758,
+    2498136759,
+    2920148975,
+    2920148977,
+    2498136761,
+    355527657
+  ],
+  "tags": {
+    "aerialway": "cable_car",
+    "bicycle": "yes",
+    "fee": "yes",
+    "foot": "yes",
+    "layer": "3",
+    "name": "Telecabina Bușteni - Babele",
+    "payment:cards": "yes",
+    "payment:cash": "yes",
+    "wikidata": "Q3546658"
+  }
+},
+{
+  "type": "way",
+  "id": 122152869,
+  "nodes": [
+    327047080,
+    7965467972,
+    390156473,
+    2830357494,
+    326069849,
+    2830357489,
+    2830357495,
+    2830357491,
+    2830368665
+  ],
+  "tags": {
+    "name": "Kalinderu - Boncu",
+    "piste:difficulty": "intermediate",
+    "piste:type": "downhill"
+  }
+},
+{
+  "type": "way",
+  "id": 122152875,
+  "nodes": [
+    1365714439,
+    326053402,
+    7965467973,
+    326053406,
+    1365714441,
+    326053409,
+    1365714442
+  ],
+  "tags": {
+    "name": "Kalinderu - S",
+    "piste:difficulty": "intermediate",
+    "piste:type": "downhill"
+  }
+},
+{
+  "type": "way",
+  "id": 122152876,
+  "nodes": [
+    1365714442,
+    326053417,
+    326053421,
+    7965467971,
+    11115713569,
+    327047080
+  ],
+  "tags": {
+    "name": "Kalinderu",
+    "piste:difficulty": "intermediate",
+    "piste:type": "downhill"
+  }
+},
+{
+  "type": "way",
+  "id": 136983978,
+  "nodes": [
+    1502744051,
+    1502734910,
+    3475369719,
+    1942477746,
+    1942477747,
+    1502738210,
+    8910051877,
+    2980125079,
+    2980125084,
+    1502742675,
+    355527657,
+    1942477743,
+    1942477745,
+    1502744051
+  ],
+  "tags": {
+    "addr:city": "Bușteni",
+    "addr:housenumber": "56",
+    "addr:street": "Strada Telecabinei",
+    "aerialway": "station",
+    "building": "yes",
+    "name": "Telecabina Bușteni",
+    "phone": "+40244311674",
+    "public_transport": "station",
+    "start_date": "1978",
+    "website": "https://www.teleferic.ro/",
+    "wikidata": "Q3546658"
+  }
+},
+{
+  "type": "way",
+  "id": 136984054,
+  "nodes": [
+    1502744615,
+    326051905,
+    1502738536,
+    1502743132,
+    1502746898,
+    1502744615
+  ],
+  "tags": {
+    "aerialway": "station",
+    "building": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 241953525,
+  "nodes": [
+    2495229021,
+    2495229025,
+    2495229023,
+    2495229018,
+    326051908,
+    2495229016,
+    2495229021
+  ],
+  "tags": {
+    "aerialway": "station",
+    "building": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 691207608,
+  "nodes": [
+    326053774,
+    5851278412,
+    326053565,
+    11115713571,
+    11115713570,
+    326053568
+  ],
+  "tags": {
+    "name": "Kalinderu - varianta",
+    "piste:difficulty": "easy",
+    "piste:type": "downhill"
+  }
+},
+{
+  "type": "way",
+  "id": 691207610,
+  "nodes": [
+    326053568,
+    7965467970,
+    344871000,
+    326053573,
+    2830357496,
+    326053576,
+    326053577,
+    12649365891,
+    2830357485,
+    2830357484,
+    2830357490,
+    2830357497,
+    2830357494
+  ],
+  "tags": {
+    "name": "Kalinderu - varianta",
+    "piste:difficulty": "easy",
+    "piste:type": "downhill"
+  }
+},
+{
+  "type": "way",
+  "id": 964624512,
+  "nodes": [
+    8922706811,
+    8922706812,
+    8922706813,
+    8922706814,
+    8922706811
+  ],
+  "tags": {
+    "amenity": "fast_food",
+    "building": "yes",
+    "name": "Clătite Minunate"
+  }
+},
+{
+  "type": "relation",
+  "id": 4429519,
+  "members": [
+    {
+      "type": "node",
+      "ref": 326051908,
+      "role": "start"
+    },
+    {
+      "type": "way",
+      "ref": 29595708,
+      "role": ""
+    },
+    {
+      "type": "way",
+      "ref": 122152875,
+      "role": ""
+    },
+    {
+      "type": "way",
+      "ref": 122152876,
+      "role": ""
+    },
+    {
+      "type": "way",
+      "ref": 122152869,
+      "role": ""
+    },
+    {
+      "type": "way",
+      "ref": 29596770,
+      "role": "variant"
+    },
+    {
+      "type": "way",
+      "ref": 691207608,
+      "role": "variant"
+    },
+    {
+      "type": "way",
+      "ref": 691207610,
+      "role": "variant"
+    }
+  ],
+  "tags": {
+    "name": "Kalinderu",
+    "piste:type": "downhill",
+    "route": "piste",
+    "type": "route"
+  }
+}
+
+  ]
+}

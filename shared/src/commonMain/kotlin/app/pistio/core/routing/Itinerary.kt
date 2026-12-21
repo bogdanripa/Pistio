@@ -60,6 +60,10 @@ data class ItineraryLeg(
                 val at = LiftWaits.slotClock(waitAt, zone)
                 sp.t("~$w min wait · usual at $at · ride $ride min", "~$w min de așteptat · de obicei la $at · urcare $ride min")
             }
+            waitSource == WaitSource.OWN.key -> {
+                val at = LiftWaits.slotClock(waitAt, zone)
+                sp.t("~$w min wait · yours at $at · ride $ride min", "~$w min de așteptat · ale tale la $at · urcare $ride min")
+            }
             else -> sp.t("~$w min wait · typical · ride $ride min", "~$w min de așteptat · de obicei · urcare $ride min")
         }
     }

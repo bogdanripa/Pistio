@@ -114,6 +114,10 @@ class PistioApplication : Application() {
             override fun onActivityDestroyed(a: android.app.Activity) {}
         })
         runCatching { container.presence.refresh() }
+        // Every time the app goes to the background: which location requests are still on, and why (location bg_state).
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) runCatching { container.presence.logBgState() }
+        })
     }
 }
 
@@ -166,13 +170,15 @@ class AppContainer(app: Application) {
     /** The ski area's relief map, saved for offline on Wi-Fi (once per area). */
     val tiles = TilePrefetch(app)
     val presence = PresenceManager(app)
-    val autoResort = AutoResort(resorts, scope, app.filesDir) { SkiAreas.catalog(app) }
+    val autoResort = AutoResort(resorts, scope, app.filesDir, { SkiAreas.catalog(app) }, { tracker.state.value.isRecording })
     val problems = ProblemRepository(app.filesDir, scope)
     /** Remembers across launches which waits it already shared, so a relaunch mid-day doesn't send them again. */
     private val queuePrefs = app.getSharedPreferences("queues", android.content.Context.MODE_PRIVATE)
     private val queueWatcher = LiveQueueWatcher().apply { restore(queuePrefs.getString("sent", null)) }
     /** The last lift queue measured today, for the live panel. */
     val lastQueue = MutableStateFlow<LiftQueue?>(null)
+    /** Every lift queue measured today, for a tapped lift's "your rides today" ([app.pistio.core.routing.LiftWaitInfo]). */
+    val todayQueues = MutableStateFlow<List<LiftQueue>>(emptyList())
 
     /** Resort map with verified community corrections applied, plus its router. */
     val mapState: StateFlow<Pair<ResortMap, Router>?> =
@@ -479,7 +485,7 @@ class AppContainer(app: Application) {
         scope.launch {
             mapState.map { it?.first?.id }.distinctUntilChanged().collect { id ->
                 if (id == null) return@collect
-                for (d in logbook.days.value.filter { it.resortId == id && it.id !in pace.value.learnedDays }.sortedBy { it.start }.takeLast(10)) {
+                for (d in logbook.days.value.filter { it.resortId == id && pace.value.needsLearning(it.id) }.sortedBy { it.start }.takeLast(10)) {
                     logbook.day(d.id)?.let { learnPace(it) }
                 }
             }
@@ -514,7 +520,7 @@ class AppContainer(app: Application) {
                 kotlinx.coroutines.delay(maxOf(120_000L, (backoff.waitS(Time.now()) * 1000).toLong()))
             }
         }
-        scope.launch { tracker.state.map { it.startedAt }.distinctUntilChanged().collect { lastQueue.value = null } }
+        scope.launch { tracker.state.map { it.startedAt }.distinctUntilChanged().collect { lastQueue.value = null; todayQueues.value = emptyList() } }
         // Lift queues, measured while recording and shared once each, as soon as the ride after them has ended.
         scope.launch {
             tracker.state.map { it.liveStats }.distinctUntilChanged().collect {
@@ -527,6 +533,7 @@ class AppContainer(app: Application) {
                 for (q in fresh) {
                     contributions.submit(Contribution.queueTime(q, map.id, userId, tracker.state.value.lastPoint?.horizontalAccuracy))
                     lastQueue.value = q
+                    todayQueues.value = todayQueues.value + q
                     Diag.log("queues", "measured", mapOf("lift" to q.liftId, "wait" to q.wait))
                 }
                 // Everyone's live waits come from these: sent right away when "Help improve tracks" is on.

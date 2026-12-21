@@ -47,6 +47,8 @@ object T {
     val POIANA = Coordinate(45.5930, 25.5540)
     /** A second point in Bucharest, ~3 km from [AWAY], to tell "the camera moved to me" apart from where it was. */
     val AWAY2 = Coordinate(44.4500, 26.0800)
+    /** Comarnic: a town ~12 km down the valley from Sinaia's slopes, in no ski area. */
+    val COMARNIC = Coordinate(45.2512, 25.6355)
 
     fun shell(cmd: String): String {
         val pfd = inst.uiAutomation.executeShellCommand(cmd)
@@ -138,6 +140,8 @@ object T {
     /** Launches Pistio with no splash hold (it would cover the first taps). */
     fun launch(): ActivityScenario<MainActivity> {
         shell("setprop debug.pistio.splash 0")
+        // A notification shade left open by an earlier test covers the app and the system permission dialogs.
+        shell("cmd statusbar collapse")
         return ActivityScenario.launch(MainActivity::class.java)
     }
 
@@ -149,6 +153,32 @@ object T {
     }
 
     /** The osmdroid map's centre, from the view tree (for "the camera moved to me"). */
+    /** Moves the map like a pan and a zoom out: centred on [c] at [zoom]. */
+    fun panMap(s: ActivityScenario<MainActivity>, c: Coordinate, zoom: Double) {
+        s.onActivity { a ->
+            fun find(v: View): org.osmdroid.views.MapView? = when (v) {
+                is org.osmdroid.views.MapView -> v
+                is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+                else -> null
+            }
+            find(a.window.decorView)?.let { m -> m.controller.setZoom(zoom); m.controller.setCenter(org.osmdroid.util.GeoPoint(c.latitude, c.longitude)) }
+        }
+    }
+
+    /** East–west kilometres the map shows (its width: a portrait screen is twice as tall). */
+    fun mapSpanKm(s: ActivityScenario<MainActivity>): Double? {
+        var out: Double? = null
+        s.onActivity { a ->
+            fun find(v: View): org.osmdroid.views.MapView? = when (v) {
+                is org.osmdroid.views.MapView -> v
+                is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+                else -> null
+            }
+            find(a.window.decorView)?.boundingBox?.let { out = it.longitudeSpan * 111.32 * kotlin.math.cos(Math.toRadians(it.centerLatitude)) }
+        }
+        return out
+    }
+
     fun mapCenter(s: ActivityScenario<MainActivity>): Coordinate? {
         var out: Coordinate? = null
         s.onActivity { a ->

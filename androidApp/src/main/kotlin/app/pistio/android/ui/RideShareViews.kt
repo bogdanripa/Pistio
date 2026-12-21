@@ -60,7 +60,7 @@ internal fun RideShareRow(vm: AppViewModel, route: ActiveRoute) {
             Text(if (following.ended) RideShares.endedLine(following, sp) else RideShares.followingLine(following, sp),
                 style = MaterialTheme.typography.bodyMedium, fontWeight = if (following.ended) FontWeight.Normal else FontWeight.Bold,
                 color = if (following.ended) MaterialTheme.colorScheme.onSurfaceVariant else Brand.Navy,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         mine != null -> Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
             .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -73,7 +73,7 @@ internal fun RideShareRow(vm: AppViewModel, route: ActiveRoute) {
             }
             Spacer(Modifier.width(8.dp))
             Text(RideShares.followersLine(mine, sp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
-                color = Brand.Navy, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                color = Brand.Navy, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconButton(onClick = { shares.endMine() }) { Icon(Icons.Filled.Close, sp.t("Stop sharing", "Nu mai partaja")) }
         }
         shares.canShare && route.previewArea == null && route.state != RouteProgress.State.ARRIVED ->

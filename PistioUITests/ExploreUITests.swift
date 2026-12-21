@@ -1,14 +1,16 @@
 import XCTest
 import CoreLocation
 
-/// Explore and the Ski screen, as a skier taps through them: every way into Explore and every way back, from
-/// the away card shown and closed, and at a resort. After each Back the Exploring bar is gone and the away card
-/// (or START, at a resort) is back. Runs on the simulator with a simulated location; no network mocks.
+/// Explore and the Ski screen, as a skier taps through them: every way into Explore and out, from the away card
+/// shown and closed, and at a resort. The location buttons leave Explore for where I am (the away card, or my
+/// resort and START, me at street zoom); Explore's Back flies the camera back to the explored area, still exploring. Runs on the simulator with a simulated location; no network mocks.
 ///
 ///     xcodebuild test -project Pistio.xcodeproj -scheme Pistio -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 final class ExploreUITests: XCTestCase {
     static let bucharest = CLLocation(latitude: 44.4268, longitude: 26.1025)
     static let sinaia = CLLocation(latitude: 45.3515, longitude: 25.5260)
+    /// A town ~12 km down the valley from Sinaia's slopes, in no ski area.
+    static let comarnic = CLLocation(latitude: 45.2512, longitude: 25.6355)
 
     var app: XCUIApplication!
 
@@ -38,7 +40,8 @@ final class ExploreUITests: XCTestCase {
     func launch(at place: CLLocation, _ extra: [String] = []) {
         XCUIDevice.shared.location = XCUILocation(location: place)
         app = XCUIApplication()
-        app.launchArguments = ["-devSignIn", "YES", "-splashSeconds", "0.1", "-nameConfirmed", "YES"] + extra
+        // No ski day left over from another test (a restored day changes everything here).
+        app.launchArguments = ["-devSignIn", "YES", "-splashSeconds", "0.1", "-nameConfirmed", "YES", "-discardDay", "YES"] + extra
         app.launch()
         // (no tap on the map here: a map tap can swallow the next tap on a control)
     }
@@ -74,55 +77,110 @@ final class ExploreUITests: XCTestCase {
         XCTAssertFalse(el("startButton").exists, "no START while only exploring")
     }
 
-    func backLeavesExplore(expect: String) {
-        see("exploreBack").tap()
-        gone("exploringBar")
-        see(expect)
+    /// (east–west km shown, km from the map's centre to me), once the map has settled.
+    func mapSpan() -> (span: Int, me: Int) {
+        sleep(4)
+        let parts = see("mapSpanKm").label.split(separator: " ").compactMap { Int($0) }
+        XCTAssertEqual(parts.count, 2, "map span probe")
+        return (parts.first ?? -1, parts.last ?? -1)
+    }
+
+    /// A location button leaves Explore: the bar goes, [expect] shows, the camera is on me at street zoom.
+    func locateLeavesExplore(_ button: String = "mapLocate", expect: String, file: StaticString = #filePath, line: UInt = #line) {
+        see(button, file: file, line: line).tap()
+        gone("exploringBar", 20, file: file, line: line)
+        see(expect, 40, file: file, line: line)
+        let m = mapSpan()
+        XCTAssertLessThanOrEqual(m.me, 2, "camera on me (\(m.me) km off)", file: file, line: line)
+        if expect == "awayCard" {
+            XCTAssertTrue((10...25).contains(m.span), "the town around me, not the way there (\(m.span) km)", file: file, line: line)
+            leftTheArea(file: file, line: line)
+        }
+    }
+
+    /// Away with no area open: the top bar searches ski areas; no area's name, conditions or places are left.
+    func leftTheArea(file: StaticString = #filePath, line: UInt = #line) {
+        let top = see("topSearch", file: file, line: line)
+        let p = expectation(for: NSPredicate(format: "label CONTAINS 'Search ski areas'"), evaluatedWith: top)
+        XCTAssertEqual(XCTWaiter().wait(for: [p], timeout: 10), .completed, "top bar: \(top.label)", file: file, line: line)
+        XCTAssertFalse(el("conditionsLine").exists, "no conditions of the explored area", file: file, line: line)
+        XCTAssertFalse(app.buttons["Toilets"].exists, "no places of the explored area", file: file, line: line)
+    }
+
+    /// Move the map well away from the explored area (pans and a zoom out).
+    func lookAround() {
+        // On the map itself (a swipe on the app can change tabs).
+        let map = app.maps.firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 10), "the map")
+        for _ in 0..<3 {
+            map.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(forDuration: 0.05, thenDragTo: map.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)))
+        }
+        map.pinch(withScale: 0.3, velocity: -2)
+        sleep(2)
     }
 
     // MARK: away, card shown
 
-    func test01_awayCard_explore_back() {
+    func test01_awayCard_explore_locate_leaves() {
         launch(at: Self.bucharest)
         see("awayCard")
         exploreFromAwayCard()
-        backLeavesExplore(expect: "awayCard")
+        XCTAssertFalse(el("exploreBack").exists, "no Back on the card")
+        XCTAssertFalse(el("exploreLocate").exists, "the card's button shows the slopes, not me")
+        // The card's mountain button: the camera on Sinaia's slopes, still exploring.
+        see("exploreSlopes").tap()
+        let m = mapSpan()
+        XCTAssertGreaterThan(m.me, 50, "on Sinaia, not on me (\(m.me) km)")
+        XCTAssertTrue((1...30).contains(m.span), "Sinaia framed (\(m.span) km)")
+        see("exploringBar")
+        XCTAssertTrue(see("conditionsLine").exists, "in that resort: its conditions")
+        locateLeavesExplore(expect: "awayCard") // Sinaia is ~100 km away: me, not the way there
     }
 
-    func test02_awayCard_explore_locate_then_back() {
+    func test02_explore_panAway_isHome_cameraStays() {
         launch(at: Self.bucharest)
         see("awayCard")
         exploreFromAwayCard()
-        see("exploreLocate").tap()
-        sleep(3)
-        see("exploringBar") // the location button doesn't leave Explore
-        XCTAssertFalse(el("awayCard").exists, "the away card doesn't come back while exploring")
-        backLeavesExplore(expect: "awayCard")
+        lookAround()
+        // Off Sinaia without reaching another area: home (no area, the away card), the map left where I put it.
+        gone("exploringBar", 20)
+        leftTheArea()
+        see("awayCard", 20)
+        let m = mapSpan()
+        XCTAssertGreaterThan(m.me, 40, "the camera stays where I moved it (\(m.me) km from me)")
+        XCTAssertFalse(el("startButton").exists)
     }
 
-    // MARK: away, card closed (the build 29 bug: Back did nothing)
-
-    func test03_awayCardClosed_back() {
-        launch(at: Self.bucharest, ["-exploreArea", "Sinaia"])
-        see("exploringBar", 30)
-        backLeavesExplore(expect: "awayCard")
-        see("awayClose").tap()
-        // The map still shows the last area, so the bar offers the way back again…
-        see("exploringBar")
-        // …and Back must show the away card again.
-        backLeavesExplore(expect: "awayCard")
+    func test11_home_zoomInOverResort_isInIt_noStart() {
+        launch(at: Self.bucharest, ["-zoomTo", "45.3515,25.5260,4000", "-zoomAfter", "12"])
+        see("awayCard", 40)
+        // The user zooms in over Sinaia: in that resort, no START, then the location button brings me home.
+        see("exploringBar", 40)
+        XCTAssertFalse(el("startButton").exists, "no START away from it")
+        locateLeavesExplore("mapLocate", expect: "awayCard")
     }
 
-    func test04_awayCardClosed_mapLocate_then_back() {
+    // MARK: away, card closed (build 29: Back did nothing)
+
+    func test03_awayCardClosed_locate_showsCardAgain() {
         launch(at: Self.bucharest, ["-exploreArea", "Sinaia"])
         see("exploringBar", 30)
-        see("mapLocate").tap()
-        sleep(3)
-        see("exploringBar")
-        backLeavesExplore(expect: "awayCard")
+        locateLeavesExplore(expect: "awayCard")
         see("awayClose").tap()
+        // Sinaia was unloaded: no bar, no area; the top bar searches ski areas…
+        XCTAssertFalse(el("exploringBar").exists, "Sinaia left behind")
+        leftTheArea()
+        // …and the location button brings the away card back.
         see("mapLocate").tap()
-        sleep(2)
+        see("awayCard", 20)
+    }
+
+    func test04_awayCardClosed_mapLocate_showsCardAgain() {
+        launch(at: Self.bucharest, ["-exploreArea", "Sinaia"])
+        see("exploringBar", 30)
+        locateLeavesExplore("mapLocate", expect: "awayCard")
+        see("awayClose").tap()
+        locateLeavesExplore("mapLocate", expect: "awayCard")
         XCTAssertFalse(el("startButton").exists)
     }
 
@@ -132,11 +190,9 @@ final class ExploreUITests: XCTestCase {
         launch(at: Self.bucharest)
         see("awayCard")
         see("mapLocate").tap()
+        see("awayCard")
         exploreFromAwayCard()
-        see("mapLocate").tap()
-        sleep(3)
-        see("exploringBar") // still exploring
-        backLeavesExplore(expect: "awayCard")
+        locateLeavesExplore("mapLocate", expect: "awayCard")
         app.terminate()
         launch(at: Self.sinaia)
         see("startButton", 40)
@@ -151,22 +207,60 @@ final class ExploreUITests: XCTestCase {
         see("exploringBar", 30)
         app.terminate()
         launch(at: Self.bucharest)
-        // Not exploring any more: the away card, or (map kept) a bar whose Back works.
-        if el("exploringBar").waitForExistence(timeout: 15) { backLeavesExplore(expect: "awayCard") } else { see("awayCard") }
+        // Not exploring any more: the away card, or (map kept) a bar whose location button leaves.
+        if el("exploringBar").waitForExistence(timeout: 15) { locateLeavesExplore(expect: "awayCard") } else { see("awayCard") }
         XCTAssertFalse(el("startButton").exists)
     }
 
     // MARK: at a resort
 
-    func test07_atResort_exploreAnother_backToMine() {
+    func test07_atResort_exploreAnother_locate_backToMineWithStart() {
         launch(at: Self.sinaia)
         see("startButton", 40)
         launch(at: Self.sinaia, ["-exploreArea", "Poiana Brașov"])
         see("exploringBar", 40)
         XCTAssertFalse(el("startButton").exists, "no START at an area I'm not in")
-        see("exploreBack").tap()
+        see("mapLocate").tap()
         gone("exploringBar", 20)
         see("startButton", 40) // back at my resort, with START
+        XCTAssertLessThanOrEqual(mapSpan().me, 2, "camera on me")
+    }
+
+    func test10_away_topBar_opensExploreSearch() {
+        launch(at: Self.bucharest)
+        see("awayCard", 40)
+        leftTheArea()
+        see("topSearch").tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Explore's search")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "typing straight away")
+        field.typeText("Sinaia")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exploreRow_' AND label CONTAINS[c] 'Sinaia'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Sinaia found")
+    }
+
+    func test12_busyMapServers_calmMessage_thenLoadsByItself() {
+        launch(at: Self.bucharest, ["-exploreArea", "Poiana Brașov", "-areaBusyTimes", "1", "-areaRetrySeconds", "4"])
+        see("areaBusy", 40) // "Map servers are busy. We'll keep trying…"
+        gone("areaBusy", 30)
+        let top = see("topSearch")
+        let p = expectation(for: NSPredicate(format: "label CONTAINS 'Poiana'"), evaluatedWith: top)
+        XCTAssertEqual(XCTWaiter().wait(for: [p], timeout: 30), .completed, "loaded on its own: \(top.label)")
+    }
+
+    func test13_exploring_noOnLocationActions_atResort_yes() {
+        // Exploring from home: information only (no Report, no nearby toilets/food, no START).
+        launch(at: Self.bucharest, ["-exploreArea", "Sinaia"])
+        see("exploringBar", 40)
+        _ = see("conditionsLine", 30)
+        XCTAssertFalse(app.buttons["Report"].exists, "no Report while exploring")
+        XCTAssertFalse(app.buttons["Toilets"].exists, "no nearby toilets while exploring")
+        XCTAssertFalse(el("startButton").exists)
+        // There: all of it.
+        launch(at: Self.sinaia)
+        see("startButton", 40)
+        XCTAssertTrue(app.buttons["Report"].waitForExistence(timeout: 10), "Report at the resort")
+        XCTAssertTrue(app.buttons["Toilets"].exists, "nearby toilets at the resort")
     }
 
     func test08_conditions_open_close() {

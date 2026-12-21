@@ -13,6 +13,14 @@ struct SkiView: View {
     @State private var showRoute = false
     @State private var zoom: Double = 14
     @State private var metresPerPoint: Double = 10
+    /// UI tests: east–west kilometres the map shows (DEBUG only).
+    @State private var spanKm = 0
+    /// UI tests: the last background location state (DEBUG only), read each time the app comes back.
+    @State private var bgStateProbe = ""
+    /// Where the map rests: Explore's button is "Back to <area>" when it's elsewhere, "Exit" when it's on the area.
+    @State private var viewRegion: MKCoordinateRegion?
+    /// UI tests: kilometres from the map's centre to my last fix (DEBUG only).
+    @State private var meKm = -1
     @State private var selectedPoi: PointOfInterest?
     @State private var reporting = false
     @State private var friendSheet: FriendID?
@@ -63,12 +71,32 @@ struct SkiView: View {
                 if model.recorder.isRecording { RecordingPanel(stop: $drawer) }
                 else if here { StartPanel(skiing: skiing, onSkiingTap: showSkiing) }
                 else if model.map != nil, model.autoResort.browsing || model.autoResort.away || model.hasFreshFix, !awayPrompt {
-                    ExploringBar { awayDismissed = false; model.locateMe() }
+                    ExploringBar()
                 }
             }
+            // The cards on the map stop growing at Accessibility Medium: bigger, they would cover the whole map and
+            // still cut names. Sheets, lists and settings follow every size.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .overlay(alignment: .topTrailing) { if !drawerFull { locationButton } }
-        .safeAreaInset(edge: .top) { if !drawerFull { topBar.transition(.move(edge: .top).combined(with: .opacity)) } }
+        #if DEBUG
+        .overlay(alignment: .bottomLeading) {
+            Text("\(spanKm)").font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
+                .accessibilityIdentifier("mapSpanKm").accessibilityLabel("\(spanKm) \(meKm)")
+        }
+        // The location state the last time the app went to the background (UI tests).
+        .overlay(alignment: .bottomTrailing) {
+            Text("bg").font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
+                .accessibilityIdentifier("bgState")
+                .accessibilityLabel(bgStateProbe)
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                    bgStateProbe = UserDefaults.standard.string(forKey: "lastBgState") ?? ""
+                }
+        }
+        #endif
+        .safeAreaInset(edge: .top) {
+            if !drawerFull { topBar.dynamicTypeSize(...DynamicTypeSize.accessibility1).transition(.move(edge: .top).combined(with: .opacity)) }
+        }
         .sheet(isPresented: $showSearch) {
             SlopeSearchView { way in
                 showSearch = false
@@ -204,6 +232,15 @@ struct SkiView: View {
             track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
         }
         #if DEBUG
+        // UI tests: `-zoomTo "lat,lon,metres" -zoomAfter 10`: the user zooming in somewhere, once, that many seconds in.
+        .task {
+            guard let v = UserDefaults.standard.string(forKey: "zoomTo") else { return }
+            let n = v.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            guard n.count == 3 else { return }
+            try? await Task.sleep(for: .seconds(max(1, UserDefaults.standard.double(forKey: "zoomAfter"))))
+            camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: n[0], longitude: n[1]),
+                                                latitudinalMeters: n[2], longitudinalMeters: n[2]))
+        }
         // Replay reviews (tools/replay, -replayCamera <metres>): keep the skier framed, a little above the drawer.
         .onChange(of: model.recorder.points.count, initial: true) { _, _ in
             // -pinCamera "lat,lon,metres": the same view every time (before/after screenshots), whatever the skier does.
@@ -256,8 +293,9 @@ struct SkiView: View {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInk)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(model.map?.name ?? model.speech.t(en: "Pistio", ro: "Pistio"))
-                        .font(.body(17, .bold)).foregroundStyle(Color.brandInk).lineLimit(1)
+                    Text(model.map?.name ?? model.speech.t(en: "Search ski areas", ro: "Caută zone de schi"))
+                        .font(.body(17, model.map == nil ? .regular : .bold))
+                        .foregroundStyle(model.map == nil ? Color.secondary : Color.brandInk).fitLines(2, scale: 0.85)
                     if let m = model.map {
                         Text(AreaCounts.companion.of(map: m).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
                     }
@@ -267,7 +305,14 @@ struct SkiView: View {
             .padding(.horizontal, 16).padding(.vertical, 10)
             .background(.regularMaterial, in: Capsule())
             .contentShape(Capsule())
-            .onTapGesture { if model.map != nil { showSearch = true } }
+            .onTapGesture {
+                // An area open: its slopes and lifts. None (away): Explore, typing straight away.
+                if model.map != nil { showSearch = true }
+                else { Analytics.tap("topbar_search_areas"); model.exploreSearch = true; model.showExplore = true }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("topSearch")
             // "−6° at 2,000 m · 12 cm new · 4 cams ›": at a ski area, or exploring one.
             if model.map != nil, !model.autoResort.away || model.autoResort.browsing, let info = model.resorts.currentInfo {
                 ConditionsLine(info: info) { showConditions = true }
@@ -276,6 +321,8 @@ struct SkiView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     SkiModeChip()
+                    // Only on location: reporting, nearby places and the group need me there (exploring hides them).
+                    if model.onLocation {
                     // Waze-style live report: warm and loud against the cold map, easy to hit with gloves on.
                     Button { reporting = true } label: {
                         Label(model.speech.t(en: "Report", ro: "Raportează"), systemImage: "megaphone.fill").fontWeight(.heavy)
@@ -292,6 +339,7 @@ struct SkiView: View {
                         Button { model.navigator.reply(model.regroup.start()) } label: {
                             Label(model.speech.t(en: "Wait for group", ro: "Așteaptă grupul"), systemImage: "person.3")
                         }
+                    }
                     }
                 }
                 .font(.subheadline)
@@ -312,14 +360,22 @@ struct SkiView: View {
         .padding(.horizontal)
     }
 
+    /// Leave Explore for where I am: the away card again (it may have been closed), the camera on me.
+    private func backToMe() {
+        if model.autoResort.browsing { model.autoResort.endExplore() }
+        awayDismissed = false
+        model.locateMe()
+    }
+
     /// "Where am I?", always on the map while the app is open (GPS on screen is fine). At my ski area or during
-    /// a day: follow me. Away or exploring: one fix, then me (and the area I'm looking at) in view.
+    /// a day: follow me. Away or exploring: back to where I am — out of Explore, one fix, me at street zoom, and the
+    /// away card again (or my resort and START).
     private var locationButton: some View {
         Button {
             let live = model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away && !model.autoResort.browsing)
             Diag.log("ui", "tap", ["control": "map_locate", "mode": live ? "follow" : (model.autoResort.browsing ? "explore" : "away")])
             if live { withAnimation { camera = .userLocation(followsHeading: false, fallback: camera) } }
-            else { model.locateMe() }
+            else { backToMe() }
         } label: {
             Image(systemName: "location.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.brandBlue)
                 .frame(width: 44, height: 44).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
@@ -370,9 +426,15 @@ struct SkiView: View {
                 // Lines and labels within a screen of the view either way: panning that far needs no redraw.
                 let box = ViewBox(ctx.region, grow: 1)
                 if !(viewBox?.covers(ctx.region) ?? false) { viewBox = box }
+                #if DEBUG
+                spanKm = Int((ctx.region.span.longitudeDelta * 111.32 * cos(ctx.region.center.latitude * .pi / 180)).rounded())
+                meKm = model.recorder.lastPoint.map { p in Int((CLLocation(latitude: p.coordinate.latitude, longitude: p.coordinate.longitude)
+                    .distance(from: CLLocation(latitude: ctx.region.center.latitude, longitude: ctx.region.center.longitude)) / 1000).rounded()) } ?? -1
+                #endif
                 metresPerPoint = ctx.region.span.longitudeDelta * 111_320 * cos(ctx.region.center.latitude * .pi / 180) / max(geo.size.width, 1)
                 // Once the map has been still for a second: name the ski areas in sight, or open the one zoomed into.
                 let r = ctx.region
+                viewRegion = r
                 let view = BoundingBox(minLatitude: r.center.latitude - r.span.latitudeDelta / 2, minLongitude: r.center.longitude - r.span.longitudeDelta / 2,
                                        maxLatitude: r.center.latitude + r.span.latitudeDelta / 2, maxLongitude: r.center.longitude + r.span.longitudeDelta / 2)
                 settle?.cancel()
@@ -531,19 +593,23 @@ struct StartPanel: View {
     var skiing: [Friend] = []
     var onSkiingTap: ([Friend]) -> Void = { _ in }
     @State private var loggedSkiing = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let sp = model.speech
         let exploring = model.autoResort.browsing
         let welcome = exploring ? nil : model.autoResort.welcome
         let name = welcome ?? model.map?.name
-        HStack(spacing: 14) {
+        // Large text: START goes under the words (beside them it left "MAYRHOFEN HIPPA…" a third of the width).
+        let stacked = typeSize >= .xxxLarge
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
+        layout {
             VStack(alignment: .leading, spacing: 3) {
                 Text((exploring ? sp.t(en: "Exploring", ro: "Explorezi") : welcome != nil ? sp.t(en: "Welcome to", ro: "Bun venit la") : name != nil ? sp.t(en: "Today at", ro: "Azi la")
                       : sp.t(en: "Ready to ride?", ro: "Gata de pârtie?")).uppercased())
                     .font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                 Text((name ?? sp.t(en: "Let's go", ro: "Hai pe pârtie")).uppercased())
-                    .font(.display(32)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
+                    .font(.display(32)).foregroundStyle(.white).fitLines(2, scale: 0.6)
                 if skiing.isEmpty {
                     Text(sp.t(en: "Runs, lifts, speed, and where your crew is.", ro: "Coborâri, instalații, viteză și unde e gașca."))
                         .font(.body(15)).foregroundStyle(.white.opacity(0.72))
@@ -559,7 +625,7 @@ struct StartPanel: View {
                         .font(.body(12)).foregroundStyle(Color.brandSignal)
                 }
             }
-            Spacer(minLength: 0)
+            if !stacked { Spacer(minLength: 0) }
             // A glowing ring around a gradient disc: the one thing to press.
             Button {
                 model.autoResort.welcome = nil
@@ -583,6 +649,7 @@ struct StartPanel: View {
             .buttonStyle(.plain)
             .accessibilityLabel(sp.t(en: "Start recording", ro: "Pornește înregistrarea"))
             .accessibilityIdentifier("startButton")
+            .frame(maxWidth: stacked ? .infinity : nil)
         }
         .nightPanel()
         // Seen: logged once per change in how many (no names).
@@ -667,7 +734,7 @@ struct RecordingPanel: View {
                 }
                 Text(LiveStatus.shared.line(activity: recorder.liveState, pause: recorder.pauseReason, map: model.map,
                                             at: recorder.lastPoint?.coordinate, sp: sp))
-                    .font(.body(15, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.body(15, .bold)).foregroundStyle(.white).fitLines(2, scale: 0.8)
                 Spacer(minLength: 6)
                 if let alt = LiveStatus.shared.altitude(metres: recorder.altitude.map { KotlinDouble(value: $0) } ?? recorder.lastPoint?.altitude) {
                     Text(alt).font(.body(15, .heavy)).foregroundStyle(Color.brandTeal).monospacedDigit()
@@ -708,7 +775,7 @@ struct RecordingPanel: View {
                         if let line = q.drawerLine(now: tl.date.timeIntervalSince1970, sp: sp) {
                             HStack(spacing: 8) {
                                 Circle().fill(q.color).frame(width: 9, height: 9)
-                                Text(line).font(.body(14, .heavy)).foregroundStyle(.white).lineLimit(1)
+                                Text(line).font(.body(14, .heavy)).foregroundStyle(.white).fitLines(2, scale: 0.85)
                                 Spacer(minLength: 0)
                                 Text(sp.t(en: "SHARED", ro: "TRIMIS")).font(.body(11, .bold)).tracking(0.8).foregroundStyle(Color.brandTeal)
                             }
@@ -811,8 +878,8 @@ struct LiveLiftRow: View {
                 .background(Circle().fill(.white.opacity(0.08)))
                 .overlay(Circle().strokeBorder(.white.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
             VStack(alignment: .leading, spacing: 1) {
-                Text(DayTimeline.shared.title(ride: ride, sp: sp)).font(.body(15, .bold)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
-                Text(details).font(.body(13)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                Text(DayTimeline.shared.title(ride: ride, sp: sp)).font(.body(15, .bold)).foregroundStyle(.white.opacity(0.8)).fitLines(2)
+                Text(details).font(.body(13)).foregroundStyle(.white.opacity(0.55)).fitLines(2)
             }
             Spacer()
             Text("↑ \(Format.distance(ride.vertical))").font(.body(15, .heavy)).foregroundStyle(.white.opacity(0.6)).monospacedDigit()
@@ -854,6 +921,28 @@ struct ResortPickerPrompt: View {
     var onClose: (() -> Void)? = nil
 
     var body: some View {
+        // At the largest text sizes the card is taller than the room it gets: it scrolls instead of cutting lines.
+        ViewThatFits(in: .vertical) {
+            card
+            ScrollView { card }.scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(maxWidth: .infinity)
+        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 20))
+        .overlay(alignment: .topTrailing) {
+            // Look around the map anyway: zoom into any ski area to see its slopes.
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
+                }
+                .padding(10)
+                .accessibilityLabel(model.speech.t(en: "Close", ro: "Închide"))
+                .accessibilityIdentifier("awayClose")
+            }
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("awayCard")
+    }
+
+    private var card: some View {
         VStack(spacing: 12) {
             if model.resorts.isLoading || model.resorts.failed != nil {
                 AreaLoadingChip()
@@ -890,58 +979,55 @@ struct ResortPickerPrompt: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity)
-        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 20))
-        .overlay(alignment: .topTrailing) {
-            // Look around the map anyway: zoom into any ski area to see its slopes.
-            if let onClose {
-                Button(action: onClose) {
-                    Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
-                }
-                .padding(10)
-                .accessibilityLabel(model.speech.t(en: "Close", ro: "Închide"))
-                .accessibilityIdentifier("awayClose")
-            }
-        }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("awayCard")
     }
 }
 
 /// Exploring another ski area (a read-only visit): its name and the way back. No START.
 struct ExploringBar: View {
     @Environment(AppModel.self) private var model
-    /// SkiView's part of "Back": the away card may show again, the camera comes back to me.
-    var onBack: () -> Void = {}
 
     var body: some View {
         let sp = model.speech
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(sp.t(en: "EXPLORING", ro: "EXPLOREZI")).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
-                Text((model.map?.name ?? "").uppercased()).font(.display(24)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+                Text((model.map?.name ?? "").uppercased()).font(.display(24)).foregroundStyle(.white).fitLines(3, scale: 0.5)
                 if let km = model.kmFromShownArea, km >= 1 {
                     Text(sp.t(en: "You're \(km) km away", ro: "Ești la \(km) km")).font(.body(13, .semibold)).foregroundStyle(.white.opacity(0.8))
                 }
             }
-            Spacer(minLength: 0)
-            // Where am I compared with this area: one fix (the app is open, so GPS is fine), then both on the map.
-            Button {
-                Diag.log("ui", "tap", ["control": "explore_locate", "area": model.resorts.currentInfo?.id ?? ""])
-                model.locateMe()
-            } label: { Image(systemName: "location.fill").font(.title2) }
-                .foregroundStyle(.white).accessibilityLabel(sp.t(en: "My location", ro: "Locația mea"))
-                .accessibilityIdentifier("exploreLocate")
-            Button {
-                Diag.log("ui", "tap", ["control": "explore_info", "area": model.resorts.currentInfo?.id ?? ""])
-                if let info = model.resorts.currentInfo { model.resortPage = info }
-            } label: { Image(systemName: "info.circle").font(.title2) }
-                .foregroundStyle(.white).accessibilityLabel(sp.t(en: "Conditions", ro: "Condiții"))
-            Button(sp.t(en: "Back", ro: "Înapoi")) {
-                Diag.log("ui", "tap", ["control": "explore_back", "browsing": model.autoResort.browsing])
-                model.autoResort.endExplore()
-                onBack()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            // The card itself: back to the area I'm exploring (after panning away or showing me). Only the arrow shows me.
+            .onTapGesture {
+                Diag.log("ui", "tap", ["control": "explore_card", "area": model.resorts.currentInfo?.id ?? ""])
+                model.fitMeAndArea = nil
+                if let box = model.resorts.currentInfo?.box { model.frameArea = box }
             }
-                .accessibilityIdentifier("exploreBack")
-                .font(.body(15, .bold)).buttonStyle(.borderedProminent).tint(Color.brandTeal).foregroundStyle(Color.brandNavy)
+            .accessibilityAddTraits(.isButton).accessibilityIdentifier("exploreCard")
+            // The card's two round buttons: the slopes (the camera back on the area I'm exploring; "home" is the map's
+            // own location button), and the area's page (conditions, webcams).
+            HStack(spacing: 10) {
+                Button {
+                    Diag.log("ui", "tap", ["control": "explore_slopes", "area": model.resorts.currentInfo?.id ?? ""])
+                    model.fitMeAndArea = nil
+                    if let box = model.resorts.currentInfo?.box { model.frameArea = box }
+                } label: {
+                    Image(systemName: "mountain.2.fill").font(.title3).frame(width: 44, height: 44)
+                        .background(Color.white.opacity(0.15), in: Circle())
+                }
+                .foregroundStyle(.white).accessibilityLabel(sp.t(en: "Show the slopes", ro: "Arată pârtiile"))
+                .accessibilityIdentifier("exploreSlopes")
+                Button {
+                    Diag.log("ui", "tap", ["control": "explore_info", "area": model.resorts.currentInfo?.id ?? ""])
+                    if let info = model.resorts.currentInfo { model.resortPage = info }
+                } label: {
+                    Image(systemName: "info").font(.title3.weight(.bold)).frame(width: 44, height: 44)
+                        .background(Color.white.opacity(0.15), in: Circle())
+                }
+                .foregroundStyle(.white).accessibilityLabel(sp.t(en: "Conditions", ro: "Condiții"))
+                .accessibilityIdentifier("exploreInfo")
+            }
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
         .background(Brand.hero, in: RoundedRectangle(cornerRadius: 24))
@@ -955,7 +1041,7 @@ struct AreaName: View {
     let name: String
     var body: some View {
         Label(name, systemImage: "mountain.2.fill")
-            .font(.body(12, .bold)).foregroundStyle(.white).lineLimit(1).truncationMode(.tail)
+            .font(.body(12, .bold)).foregroundStyle(.white).multilineTextAlignment(.center).fitLines(2, scale: 0.8)
             .frame(maxWidth: 150)
             .padding(.horizontal, 8).padding(.vertical, 5)
             .background(Capsule().fill(Color.brandNavy))
@@ -968,17 +1054,26 @@ struct AreaName: View {
 /// "Loading Sinaia…" right away; after 20 s "Still loading…" with Try again; on failure, why and Try again.
 struct AreaLoadingChip: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let sp = model.speech, r = model.resorts
+        // Side by side, or stacked at the accessibility text sizes (side by side broke words: "Load / ing / Mayr / hofe…").
+        let stack = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let slow = r.loadingSince.map { ctx.date.timeIntervalSince($0) > 20 } ?? false
-            HStack(spacing: 10) {
+            stack {
                 if let name = r.loadingName {
                     ProgressView().controlSize(.small)
                     Text(slow ? sp.t(en: "Still loading \(name)… first time can take a minute", ro: "Încă se încarcă \(name)… prima dată poate dura un minut")
                               : sp.t(en: "Loading \(name)…", ro: "Se încarcă \(name)…"))
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
+                } else if let f = r.failed, r.lastError == ResortStore.describe(OverpassError.busy) {
+                    // Busy map servers: calm, and it keeps trying by itself.
+                    Image(systemName: "hourglass").foregroundStyle(Color.brandInk)
+                    Text(sp.t(en: "Map servers are busy. We'll keep trying \(f.name).", ro: "Serverele de hărți sunt ocupate. Mai încercăm \(f.name)."))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
+                        .accessibilityIdentifier("areaBusy")
                 } else if let f = r.failed {
                     Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
                     Text(sp.t(en: "Couldn't load \(f.name)", ro: "Nu s-a putut încărca \(f.name)"))
@@ -990,7 +1085,7 @@ struct AreaLoadingChip: View {
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(.regularMaterial, in: Capsule())
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: typeSize.isAccessibilitySize ? 18 : 100))
         }
     }
 }
@@ -1019,13 +1114,17 @@ private struct ExploreHooks: ViewModifier {
             }
             .onChange(of: model.fitMeAndArea) { _, asked in
                 guard asked != nil, let p = model.recorder.lastPoint, Date().epoch - p.time < 10 * 60 else { return }
+                // Framed now: a later fix must not pull the camera back to me (it did, after a tap on the card).
+                model.fitMeAndArea = nil
                 fit()
             }
     }
 
     private func fit() {
         guard let me = model.recorder.lastPoint?.coordinate else { return }
-        if model.autoResort.browsing, let box = model.resorts.currentInfo?.box {
+        // Exploring an area near me (≤ 25 km): both in view. Farther (Madonna from Bucharest): just me, at a local
+        // zoom; the whole way there would be a map of Europe. Explore stays open either way.
+        if model.autoResort.browsing, let box = model.resorts.currentInfo?.box, box.expanded(metres: 25_000).contains(c: me) {
             let pts = [me, Coordinate(latitude: box.minLatitude, longitude: box.minLongitude), Coordinate(latitude: box.maxLatitude, longitude: box.maxLongitude)]
             if let all = BoundingBox.companion.enclosing(coords: pts) {
                 var r = all.region
@@ -1033,7 +1132,8 @@ private struct ExploreHooks: ViewModifier {
                 withAnimation { camera = .region(r) }
             }
         } else {
-            withAnimation { camera = .region(BoundingBox.companion.around(c: me, metres: 2_500).region) }
+            // Away: the whole town around me (~16 km across). At a resort: the slopes around me.
+            withAnimation { camera = .region(BoundingBox.companion.around(c: me, metres: model.autoResort.away ? 8_000 : 1_500).region) }
         }
     }
 }

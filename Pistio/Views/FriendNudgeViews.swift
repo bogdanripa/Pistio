@@ -75,7 +75,7 @@ struct FriendNudgeActions: View {
         Button { onAction(); run() } label: {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 19, weight: .bold))
-                Text(title).font(.body(13, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.body(13, .heavy)).multilineTextAlignment(.center).fitLines(2, scale: 0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 56)
             .foregroundStyle(primary ? Color.brandNavy : onDark ? .white : Color.brandNavy)

@@ -1,5 +1,6 @@
 package app.pistio.android.data
 
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -218,6 +219,43 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     val failed = MutableStateFlow<ResortInfo?>(null)
     private var pending: ResortInfo? = null
     private var loadSeq = 0
+    /**
+     * The map servers were busy (or didn't answer) for this area: "Map servers are busy. We'll keep trying X." and a
+     * quiet retry every [busyRetryMs] while it's still the area picked and the app is on screen, [BUSY_TRIES] at most.
+     */
+    val busy = MutableStateFlow<ResortInfo?>(null)
+    private var busyJob: kotlinx.coroutines.Job? = null
+    private var busyTries = 0
+    private var busyId: String? = null
+
+    private fun stopBusy() { busyJob?.cancel(); busyJob = null; busy.value = null }
+
+    private fun isBusy(e: Exception) = e is OverpassBusy || e is java.net.SocketTimeoutException || e is java.net.ConnectException
+
+    private fun scheduleBusyRetry(info: ResortInfo, onLoaded: (ResortInfo) -> Unit) {
+        if (busyId != info.id) { busyId = info.id; busyTries = 0 }
+        if (busyTries >= BUSY_TRIES) {
+            busy.value = null
+            app.pistio.android.Diag.log("area", "busy_gave_up", mapOf("id" to info.id, "tries" to busyTries), "warn")
+            return
+        }
+        busyTries++
+        busy.value = info
+        val seq = loadSeq
+        app.pistio.android.Diag.log("area", "busy_retry_scheduled", mapOf("id" to info.id, "try" to busyTries))
+        busyJob?.cancel()
+        busyJob = scope.launch {
+            kotlinx.coroutines.delay(busyRetryMs)
+            // On screen only: no polling in the background (it resumes when the app comes back).
+            withContext(Dispatchers.Main) {
+                androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentStateFlow
+                    .first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }
+            }
+            // Another area picked, or this one left, meanwhile: nothing to retry.
+            if (seq != loadSeq || failed.value?.id != info.id) { busy.value = null; return@launch }
+            select(info, retrying = true, onLoaded = onLoaded)
+        }
+    }
 
     /** "Try again" on a slow or failed area: starts over. */
     fun retry() {
@@ -238,15 +276,40 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         "https://overpass.kumi.systems/api/interpreter",
     )
 
+    /**
+     * [id]'s map if it's on the phone (open, lately opened, or saved): never downloaded. For the lift-base
+     * geofences, armed from the background.
+     */
+    suspend fun cached(id: String, name: String): ResortMap? {
+        _current.value?.takeIf { it.id == id }?.let { return it }
+        synchronized(recent) { recent[id] }?.let { return it }
+        val file = File(dir, "$id.json")
+        if (!file.exists()) return null
+        return runCatching { withContext(Dispatchers.IO) { OsmImporter.build(id, name, file.readText()) } }.getOrNull()
+            ?.takeIf { it.ways.isNotEmpty() }?.also { m -> synchronized(recent) { recent[id] = m } }
+    }
+
     /** Left the ski area: the map closes until the next one. */
-    fun close() { _current.value = null; _info.value = null }
+    fun close() { _current.value = null; _info.value = null; stopBusy(); failed.value = null }
+
+    /** Left the area: a map still loading is not shown when it arrives (it's kept for later). */
+    fun cancelLoading() {
+        if (busy.value != null) { stopBusy(); failed.value = null; loadSeq++ }
+        if (!loading.value) return
+        loadSeq++
+        pending = null
+        loading.value = false
+        loadingName.value = null
+        loadingSince.value = null
+    }
 
     fun openLast(id: String?) {
         val info = _downloaded.value.firstOrNull { it.id == id } ?: return
         select(info)
     }
 
-    fun select(info: ResortInfo, forceRefresh: Boolean = false, onLoaded: (ResortInfo) -> Unit = {}) = scope.launch {
+    fun select(info: ResortInfo, forceRefresh: Boolean = false, retrying: Boolean = false, onLoaded: (ResortInfo) -> Unit = {}) = scope.launch {
+        if (!retrying) { busyJob?.cancel(); busyJob = null; if (busyId != info.id) busyTries = 0 }
         if (!forceRefresh) synchronized(recent) { recent[info.id] }?.let { map ->
             app.pistio.android.Diag.log("area", "load", mapOf("id" to info.id, "source" to "memory", "ms" to 0))
             failed.value = null
@@ -267,6 +330,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         var downloadMs = 0L
         try {
             val map = withContext(Dispatchers.IO) {
+                if (forceBusyLoads > 0) { forceBusyLoads--; throw OverpassBusy() } // debug hook (tests)
                 val file = File(dir, "${info.id}.json")
                 if (forceRefresh || !file.exists()) {
                     val t1 = System.currentTimeMillis()
@@ -283,14 +347,23 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             }
             if (map.ways.isEmpty()) throw IllegalStateException("no slopes or lifts found here")
             synchronized(recent) { recent[info.id] = map }
+            // Cancelled (I left the area, or another one was asked for since): kept for later, not shown.
+            if (seq != loadSeq) {
+                app.pistio.android.Diag.log("area", "load_dropped", mapOf("id" to info.id))
+                return@launch
+            }
             app.pistio.android.Diag.log("area", "load", mapOf("id" to info.id, "name" to info.name, "source" to source,
                 "downloadMs" to downloadMs, "ms" to System.currentTimeMillis() - t0, "ways" to map.ways.size))
             _current.value = map
             _info.value = info
+            busy.value = null
+            busyTries = 0
             onLoaded(info)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             error.value = "Couldn't load ${info.name}. ${describe(e)}"
             failed.value = info
+            if (seq == loadSeq && isBusy(e)) scheduleBusyRetry(info, onLoaded) else busy.value = null
             app.pistio.android.Diag.error("area", "load_failed", e, mapOf("id" to info.id, "name" to info.name, "source" to source,
                 "ms" to System.currentTimeMillis() - t0))
         } finally {
@@ -353,7 +426,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         val conn = URL("${PistioServer.BASE}/api/area").openConnection() as HttpURLConnection
         conn.requestMethod = "POST"
         conn.connectTimeout = 5_000
-        conn.readTimeout = 10_000
+        conn.readTimeout = 60_000 // a big area built on a busy Overpass takes a while; the fallback is no faster
         conn.doOutput = true
         conn.setRequestProperty("User-Agent", USER_AGENT)
         conn.setRequestProperty("Content-Type", "application/json")
@@ -398,6 +471,11 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
 
     companion object {
         const val USER_AGENT = "Pistio-Android/1.0.0 (pistio@bogdanripa.com)"
+        const val BUSY_TRIES = 10
+        /** Between quiet retries of an area whose map servers were busy. Debug builds can shorten it (tests). */
+        @Volatile var busyRetryMs = 60_000L
+        /** Debug hook: the next N area loads fail as "busy". */
+        @Volatile var forceBusyLoads = 0
 
         /** Words for people, not exception class names. */
         fun describe(e: Exception): String = when (e) {

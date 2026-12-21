@@ -144,8 +144,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically) {
                 PersonAvatar(name, saved?.picture, 68, if (fresh) Brand.Teal else Color.White.copy(alpha = 0.3f))
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text(name.uppercase(), fontFamily = PistioType.Display, fontSize = 28.sp, color = Color.White, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    FitText(name.uppercase(), fontFamily = PistioType.Display, fontSize = 28.sp, color = Color.White, maxLines = 2, minScale = 0.6f)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (fresh) { Box(Modifier.size(8.dp).background(Brand.Teal, CircleShape)); Text("  ", fontSize = 4.sp) }
                         Text(when {
@@ -160,6 +159,8 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
             }
             if (name.isNotEmpty()) QuickMessageBar(name, suggestions, question, sp) { app.pistio.android.Usage.tap("friend_quick_message"); vm.container.messages.send(it, friendId) }
             if (live != null && canSee) live.heading?.let { FriendHeadingRow(it, live.updatedAt, sp) }
+            // "Take me to <friend>": only when I'm on location myself.
+            val here by vm.onLocation.collectAsStateWithLifecycle()
             if (live != null && canSee) {
                 // Facts: equal columns.
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
@@ -181,7 +182,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                         }
                     }
                 }
-                Button(onClick = {
+                if (here) Button(onClick = {
                     app.pistio.android.Usage.tap("friend_take_me")
                     vm.tab.value = Tab.SKI
                     onDismiss()
@@ -275,7 +276,8 @@ private fun QuickThread(messages: List<QuickMessage>, meId: String, sp: app.pist
 private fun FriendStat(icon: ImageVector, value: String, label: String, modifier: Modifier, tint: Color = MaterialTheme.colorScheme.onSurface) {
     Column(modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, Modifier.size(18.dp), tint = Brand.Blue)
-        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tint, maxLines = 1,
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tint, maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

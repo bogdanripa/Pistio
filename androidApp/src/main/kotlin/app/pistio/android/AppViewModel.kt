@@ -15,6 +15,7 @@ import app.pistio.core.routing.RoutingConditions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class Tab { SKI, FRIENDS, LOGBOOK, MORE }
@@ -33,6 +34,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val navigator = container.navigator
     val voiceInput = navigator.voiceInput
     val regroup = container.regroup
+
+    /**
+     * Physically there: a day recording, or an area open that I'm at (not away, not exploring). Only then the
+     * "do something here" actions show (START, Take me to…, Report, Toilets, Food, Wait for group); everything
+     * informational stays while exploring.
+     */
+    val onLocation: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(
+        tracker.state, resorts.current, container.autoResort.away, container.autoResort.browsing,
+    ) { rec, map, away, browsing -> rec.isRecording || (map != null && !away && !browsing) }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
     val social = container.social
 
     /** An invite link opened before signing in; handled once the Google account is known. */
@@ -48,6 +59,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val resortPage = MutableStateFlow<app.pistio.core.map.ResortInfo?>(null)
     /** Explore resorts (search, your areas, nearby, popular). */
     val showExplore = MutableStateFlow(false)
+    /** Explore opened from the top search pill: its search field focused, keyboard up. */
+    val exploreSearchFocus = MutableStateFlow(false)
 
     /** "Bogdan is also skiing here": the Ski map frames him once his position has come in. */
     fun showFriendSoon(id: String) {

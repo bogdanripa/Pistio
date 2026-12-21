@@ -53,6 +53,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -83,6 +85,7 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wc
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -218,6 +221,10 @@ fun SkiScreen(vm: AppViewModel) {
     var showSearch by remember { mutableStateOf(false) }
     var showRoute by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf<BoundingBox?>(null) }
+    /** The location button's pending fix: a tap on the Exploring card cancels it, so it can't pull the camera to me after. */
+    var locateJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    /** Where the map rests (Explore's Back is only needed when it's away from the explored area). */
+    var cameraView by remember { mutableStateOf<BoundingBox?>(null) }
     var focusedLeg by remember { mutableStateOf<Int?>(null) }
     var problemPoi by remember { mutableStateOf<PointOfInterest?>(null) }
     var reporting by remember { mutableStateOf(false) }
@@ -232,6 +239,7 @@ fun SkiScreen(vm: AppViewModel) {
     val map = mapState?.first
     val auto = vm.container.autoResort
     val browsing by auto.browsing.collectAsStateWithLifecycle()
+    val onLocation by vm.onLocation.collectAsStateWithLifecycle()
     val away by auto.away.collectAsStateWithLifecycle()
     val areaNames by auto.names.collectAsStateWithLifecycle()
     val loadingName by vm.resorts.loadingName.collectAsStateWithLifecycle()
@@ -264,6 +272,11 @@ fun SkiScreen(vm: AppViewModel) {
     // Opened on purpose (Explore, a resort page): the camera goes there, else it stays over my area, and settling
     // there would end the visit.
     LaunchedEffect(map?.id) {
+        // The area closed (left it, or back home from Explore): the camera stays put or goes where "where I am" sends
+        // it. Setting null here in the same frame as that would swallow the move.
+        if (map == null) return@LaunchedEffect
+        // Home after panning away from an explored area: my resort opens under the camera, which stays put.
+        if (auto.takeHoldCamera()) return@LaunchedEffect
         if (browsing && !auto.exploringOnPurpose(map?.id)) return@LaunchedEffect
         val me = rec.lastPoint?.coordinate
         focus = if (map != null && me != null && map.boundingBox?.contains(me) == true) BoundingBox.around(me, 1_500.0) else map?.boundingBox
@@ -365,30 +378,41 @@ fun SkiScreen(vm: AppViewModel) {
         areaNames.filter { it.id != map?.id }.forEach { add(MapItem.Area(it.box.center, it.name, it.id)) }
     }
 
+    /** Out of Explore, to where I am: the away card again (it may have been closed), one fix, me at street zoom. */
+    fun backToMe() {
+        locateJob?.cancel()
+        if (browsing) auto.endExplore()
+        awayDismissed = false
+        locateJob = uiScope.launch { focus = locateWhileExploring(vm, context, null) ?: focus }
+    }
+
     Box(Modifier.fillMaxSize()) {
         SkiMap(map, items, focus, Modifier.fillMaxSize(), onPoiTap = { vm.selectedPoi.value = it; vm.selectedWay.value = null },
             onWayTap = { vm.selectedWay.value = it; vm.selectedPoi.value = null },
             onFriendTap = { friendSheet = it },
             onAreaTap = { id -> areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
-            onCameraSettled = { auto.cameraSettled(it) }, fadedPistes = tracking)
+            onCameraSettled = { cameraView = it; auto.cameraSettled(it) }, fadedPistes = tracking)
 
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchPill(
-                title = map?.name ?: "Pistio",
+                // No area open: the pill searches ski areas (Explore, typing).
+                title = map?.name ?: sp.t("Search ski areas", "Caută zone de schi"),
+                placeholder = map == null,
                 hint = if (map != null) remember(map.id) { app.pistio.core.conditions.AreaCounts.of(map) }.label(sp) else null,
-                onClick = { if (map != null) showSearch = true },
+                onClick = {
+                    if (map != null) showSearch = true
+                    else {
+                        app.pistio.android.Usage.tap("topbar_search_areas")
+                        vm.exploreSearchFocus.value = true
+                        vm.showExplore.value = true
+                    }
+                },
                 onLocate = {
                     app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "my_location", "exploring" to (map != null && !atArea)))
-                    val info = shownInfo
-                    if (map != null && !atArea && info != null && browsing) {
-                        // Exploring: one fix (GPS is fine, the app is on screen), my dot, both of us in view, "N km away".
-                        // Stays in Explore: only "Back to where I am" leaves it.
-                        uiScope.launch { focus = locateWhileExploring(vm, context, info) ?: focus }
-                    } else if (!atArea) {
-                        // Away from the slopes: one fix, then where I am.
-                        uiScope.launch { focus = locateWhileExploring(vm, context, null) ?: focus }
-                    } else focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
+                    // Exploring or away: back to where I am (out of Explore, the away card or my resort). At my resort: follow.
+                    if (browsing || !atArea) backToMe()
+                    else focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
             OfflineBadge(vm, sp)
@@ -398,10 +422,11 @@ fun SkiScreen(vm: AppViewModel) {
             if (map != null) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SkiModeChip(vm)
-                ReportChip(sp.t("Report", "Raportează")) { reporting = true }
-                MapChip(sp.t("Toilets", "Toalete"), Icons.Filled.Wc) { vm.findNearby(Need.TOILETS) }
-                MapChip(sp.t("Food", "Mâncare"), Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }
-                if (group == null && route == null && friends.isNotEmpty() && rec.lastPoint != null) {
+                // Things to do here: only when I'm here (not exploring another area, not away).
+                if (onLocation) ReportChip(sp.t("Report", "Raportează")) { reporting = true }
+                if (onLocation) MapChip(sp.t("Toilets", "Toalete"), Icons.Filled.Wc) { vm.findNearby(Need.TOILETS) }
+                if (onLocation) MapChip(sp.t("Food", "Mâncare"), Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }
+                if (onLocation && group == null && route == null && friends.isNotEmpty() && rec.lastPoint != null) {
                     MapChip(sp.t("Wait for group", "Așteaptă grupul"), Icons.Filled.Groups) { vm.waitForGroup() }
                 }
             }
@@ -443,11 +468,11 @@ fun SkiScreen(vm: AppViewModel) {
             if (rec.isRecording) RecordingPanel(vm, sp, drawer, { drawer = it }, if (drawerFull) Modifier.weight(1f) else Modifier)
             // Away from the slopes there's nothing to start; exploring another area is a read-only visit.
             else if (atArea) StartPanel(vm, sp, map?.name, skiing, pictureOf, showSkiing)
-            else if (map != null && (browsing || awayDismissed || (freshFix != null && !((map == null || away) && !awayDismissed)))) ExploringBar(vm, sp, map.name) {
-                // Back always leaves visibly: the away card again (it was closed to explore), the camera on me.
-                awayDismissed = false
-                uiScope.launch { focus = locateWhileExploring(vm, context, null) ?: focus }
-            }
+            else if (map != null && (browsing || awayDismissed || (freshFix != null && !((map == null || away) && !awayDismissed)))) ExploringBar(vm, sp, map.name, toSlopes = {
+                // The camera back over the area I'm exploring (after a pan or a zoom). Still exploring.
+                locateJob?.cancel()
+                vm.resorts.info.value?.box?.let { b -> val f = b.expanded(300.0); focus = if (focus == f) b.expanded(301.0) else f }
+            })
         }
     }
 
@@ -479,7 +504,7 @@ fun SkiScreen(vm: AppViewModel) {
         val current = map?.pointsOfInterest?.firstOrNull { it.id == poi.id } ?: poi
         ModalBottomSheet(onDismissRequest = { vm.selectedPoi.value = null }) {
             PoiSheet(current, sp.isRomanian,
-                onGo = { vm.navigateTo(current); vm.selectedPoi.value = null },
+                onGo = if (onLocation) ({ vm.navigateTo(current); vm.selectedPoi.value = null }) else null,
                 onReport = { level -> vm.reportToilets(current, level) },
                 onProblem = { problemPoi = current; vm.selectedPoi.value = null })
         }
@@ -533,14 +558,16 @@ fun SkiScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLocate: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(28.dp), shadowElevation = 6.dp,
+private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLocate: () -> Unit, placeholder: Boolean = false) {
+    Surface(Modifier.fillMaxWidth().testTag("top_search").clickable(onClick = onClick), shape = RoundedCornerShape(28.dp), shadowElevation = 6.dp,
         color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Search, null, tint = Brand.Navy)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = Brand.Navy, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (placeholder) Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                else Text(title, style = MaterialTheme.typography.titleMedium, color = Brand.Navy, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, "Show where I am", tint = Brand.Blue) }
@@ -644,36 +671,44 @@ private fun StartPanel(
     }
 }
 
-/** Exploring another ski area: its name, its page, and the way back to where I am. No START. */
+/**
+ * In another ski area (Explore, or zoomed in over it): its name, how far, and two round buttons: the slopes (the
+ * camera back over the area) and its page. No START. Home is the map's own location button; panning well away goes
+ * home by itself (AutoResort.cameraSettled).
+ */
 @Composable
-private fun ExploringBar(vm: AppViewModel, sp: Speech, name: String, onBack: () -> Unit = {}) {
+private fun ExploringBar(vm: AppViewModel, sp: Speech, name: String, toSlopes: () -> Unit) {
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val info by vm.resorts.info.collectAsStateWithLifecycle()
     // "You're 120 km away": from my last fix (any age), the ski area's box.
-    val km = info?.let { i -> rec.lastPoint?.let { vm.container.autoResort.kmTo(i, it.coordinate) } }
+    val km = info?.let { i -> (rec.lastPoint?.coordinate ?: vm.container.autoResort.lastHere())?.let { vm.container.autoResort.kmTo(i, it) } }
     NightPanel {
         Row(Modifier.testTag("exploring_bar"), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).testTag("exploring_card")) {
                 Text(sp.t("Exploring", "Explorezi").uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
-                Text(name.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(name.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 3, minScale = 0.5f)
                 km?.let { Text(sp.t("You're $it km away", "Ești la $it km"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f)) }
             }
-            IconButton(onClick = {
+            Spacer(Modifier.width(10.dp))
+            ExploringRoundButton(Icons.Filled.Terrain, sp.t("Show the slopes", "Arată pârtiile"), "exploring_slopes") {
+                app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "exploring_slopes", "area" to info?.id))
+                toSlopes()
+            }
+            Spacer(Modifier.width(8.dp))
+            ExploringRoundButton(Icons.Filled.Info, sp.t("Conditions", "Condiții"), "exploring_info") {
                 app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "exploring_info", "area" to info?.id))
                 vm.resorts.info.value?.let { vm.resortPage.value = it }
-            }) {
-                Icon(Icons.Filled.Info, sp.t("Conditions", "Condiții"), tint = Color.White)
-            }
-            Button(onClick = {
-                app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "back_to_where_i_am", "area" to info?.id))
-                vm.container.autoResort.endExplore()
-                onBack()
-            }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
-                Text(sp.t("Back to where I am", "Înapoi unde sunt"), fontWeight = FontWeight.Bold, maxLines = 2,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(92.dp), fontSize = 13.sp, lineHeight = 15.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun ExploringRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, tag: String, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick).testTag(tag)
+        .semantics { contentDescription = description; role = androidx.compose.ui.semantics.Role.Button },
+        contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -764,7 +799,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
             }
             Text(app.pistio.core.activity.LiveStatus.line(s.state, s.pause, mapState?.first, s.lastPoint?.coordinate, sp),
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             app.pistio.core.activity.LiveStatus.altitude(s.altitude ?: s.lastPoint?.altitude)?.let {
                 Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Brand.Teal)
             }
@@ -807,7 +842,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
                     Box(Modifier.size(9.dp).background(q.level.color, CircleShape))
                     Spacer(Modifier.width(8.dp))
                     Text(line,
-                        style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f))
                     Text(sp.t("SHARED", "TRIMIS"), style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
                 }
@@ -895,8 +930,8 @@ private fun LiveLiftRow(ride: app.pistio.core.activity.LiftRide, sp: Speech) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(app.pistio.core.activity.DayTimeline.title(ride, sp), color = Color.White.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(details, color = Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(details, color = Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Text("↑ ${Format.distance(ride.vertical)}", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
     }
@@ -935,7 +970,7 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
                 Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = sp.t("Close", "Închide"), tint = Color(0xFF5B6475))
             }
         }
-        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val failedArea by vm.resorts.failed.collectAsStateWithLifecycle()
             if (loading || failedArea != null) {
                 AreaLoadingChip(vm, sp)
@@ -1005,6 +1040,7 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
                 }
             }
         }
+        LiftQueueInfo(vm, way, sp)
         // "Busier than usual today (×1.4)", from today's waits against the usual ones.
         if (way.type == app.pistio.core.map.WayType.LIFT) vm.conditions().busyLine(way.id, sp)?.let {
             Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -1013,9 +1049,11 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
         val ends by produceState(emptyList<app.pistio.core.routing.EndOption>(), way.id) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.navigator.endOptions(way) }
         }
-        Text(sp.t("Take me to…", "Du-mă la…").uppercase(), style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold, color = Brand.Blue, letterSpacing = 1.2.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Taking me there: only when I'm here (exploring from afar, there's no "from here").
+        val here by vm.onLocation.collectAsStateWithLifecycle()
+        if (here) Text(sp.t("Take me to…", "Du-mă la…").uppercase(), style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold, color = Brand.Blue, letterSpacing = 1.2.sp, modifier = Modifier.testTag("take_me_to"))
+        if (here) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (end in listOf(app.pistio.core.routing.WayEnd.TOP, app.pistio.core.routing.WayEnd.BOTTOM)) {
                 val o = ends.firstOrNull { it.end == end }
                 val primary = if (way.isLift) end == app.pistio.core.routing.WayEnd.BOTTOM else end == app.pistio.core.routing.WayEnd.TOP
@@ -1023,7 +1061,7 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
                 val time = o?.route?.let { app.pistio.core.routing.RouteAdvice.about(it.duration) }
                 val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(label, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(label, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(time ?: if (ends.isEmpty()) "…" else sp.t("from the lifts", "de la instalații"), style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -1042,7 +1080,7 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
                     // Several unnamed blue slopes read as one chip ("Blue slope ×3").
                     ways.groupBy { sp.shortName(it) }.forEach { (name, same) ->
                         val w = same.first()
-                        AssistChip(onClick = { onPick(w) }, label = { Text(if (same.size > 1) "$name ×${same.size}" else name, maxLines = 1) },
+                        AssistChip(onClick = { onPick(w) }, label = { Text(if (same.size > 1) "$name ×${same.size}" else name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             leadingIcon = { Box(Modifier.size(12.dp).background(w.color, CircleShape)) })
                     }
                 }
@@ -1172,7 +1210,17 @@ internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
     val name by vm.resorts.loadingName.collectAsStateWithLifecycle()
     val since by vm.resorts.loadingSince.collectAsStateWithLifecycle()
     val failed by vm.resorts.failed.collectAsStateWithLifecycle()
+    val busy by vm.resorts.busy.collectAsStateWithLifecycle()
     if (name == null && failed == null) return
+    // The map servers are busy: calm, no button, it retries by itself.
+    busy?.takeIf { name == null }?.let { b ->
+        Row(Modifier.testTag("area_busy").background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(sp.t("Map servers are busy. We'll keep trying ${b.name}.", "Serverele de hărți sunt ocupate. Mai încercăm ${b.name}."),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
+        return
+    }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(since) { while (since != null) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
     val slow = since?.let { now - it > 20_000 } ?: false
@@ -1213,7 +1261,7 @@ fun UpdateBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
         Icon(Icons.Filled.CloudDownload, null, tint = Brand.Teal)
         Spacer(Modifier.width(10.dp))
         Text(sp.t("Pistio ${a.version} (${a.build}) is out", "A apărut Pistio ${a.version} (${a.build})"),
-            color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+            color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         androidx.compose.material3.Button(onClick = {
             app.pistio.android.Diag.log("update", "open", mapOf("build" to a.build))
@@ -1225,6 +1273,7 @@ fun UpdateBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
         IconButton(onClick = { vm.container.update.dismiss() }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.t("Not now", "Nu acum"), tint = Color.White.copy(alpha = 0.7f)) }
     }
 }
+
 
 
 /**
@@ -1245,9 +1294,13 @@ private suspend fun locateWhileExploring(vm: AppViewModel, context: android.cont
     vm.tracker.ingestCoarse(loc)
     val me = app.pistio.core.Coordinate(loc.latitude, loc.longitude)
     // Not exploring (Back, or away): just where I am.
-    if (info == null) { app.pistio.android.Diag.log("explore", "located_me", mapOf("accuracyM" to loc.accuracy.toInt())); return BoundingBox.around(me, 2_500.0) }
+    if (info == null) { app.pistio.android.Diag.log("explore", "located_me", mapOf("accuracyM" to loc.accuracy.toInt())); // Away: the whole town around me (~16 km across). At a resort: the slopes around me.
+        return BoundingBox.around(me, if (vm.container.autoResort.away.value) 8_000.0 else 1_500.0) }
     val b = info.box
     app.pistio.android.Diag.log("explore", "located", mapOf("area" to info.id, "km" to vm.container.autoResort.kmTo(info, me), "accuracyM" to loc.accuracy.toInt()))
+    // Far from the explored area (Madonna from Bucharest): just me, at a local zoom; both would be a map of Europe.
+    // Near (≤ 25 km): me and the area together. Explore stays open either way.
+    if (!b.expanded(25_000.0).contains(me)) return BoundingBox.around(me, 2_000.0)
     return BoundingBox.enclosing(listOf(me, app.pistio.core.Coordinate(b.minLatitude, b.minLongitude), app.pistio.core.Coordinate(b.maxLatitude, b.maxLongitude)))
         ?.let { e ->
             // Room for the search bar and chips above and the Exploring bar below, so both ends stay in sight.

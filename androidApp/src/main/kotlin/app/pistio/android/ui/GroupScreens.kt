@@ -251,7 +251,8 @@ fun SkiModeChip(vm: AppViewModel, modifier: Modifier = Modifier) {
                 containerColor = if (current != null) Brand.Navy else MaterialTheme.colorScheme.surface,
                 contentColor = if (current != null) Color.White else MaterialTheme.colorScheme.onSurface)) {
             Icon(if (current != null) Icons.Filled.Groups else Icons.Filled.People, null)
-            Text("  " + (current?.name ?: sp.t("Friends nearby", "Prietenii din jur")), fontWeight = if (current != null) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+            Text("  " + (current?.name ?: sp.t("Friends nearby", "Prietenii din jur")), fontWeight = if (current != null) FontWeight.Bold else FontWeight.Normal, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         DropdownMenu(open, { open = false }) {
             DropdownMenuItem(text = { Text(sp.t("Friends nearby", "Prietenii din jur")) },

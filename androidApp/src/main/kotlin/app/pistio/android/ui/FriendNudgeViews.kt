@@ -130,7 +130,8 @@ private fun NudgeAction(label: String, icon: ImageVector, primary: Boolean, onDa
         .clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(icon, null, Modifier.size(20.dp), tint = ink)
-        Text(label, color = ink, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, maxLines = 1)
+        Text(label, color = ink, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

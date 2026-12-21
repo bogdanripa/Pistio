@@ -40,6 +40,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -333,4 +336,43 @@ fun LightStatusBarIcons() {
         controller?.isAppearanceLightStatusBars = false
         onDispose { controller?.isAppearanceLightStatusBars = true }
     }
+}
+
+/**
+ * A name that must be read whole (resorts, slopes, lifts, people): up to [maxLines] lines, shrinking step by step
+ * down to [minScale] of its size before it would be cut; only then an ellipsis. Use it instead of `maxLines = 1`
+ * on names (LongNamesTest checks every Text at font scale 2.0). iOS: `.fitLines(…)`.
+ */
+@Composable
+fun FitText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = androidx.compose.material3.LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null,
+    fontFamily: FontFamily? = null,
+    fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    letterSpacing: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    textAlign: androidx.compose.ui.text.style.TextAlign? = null,
+    maxLines: Int = 2,
+    minScale: Float = 0.7f,
+) {
+    val base = (if (fontSize != androidx.compose.ui.unit.TextUnit.Unspecified) fontSize else style.fontSize).let { if (it == androidx.compose.ui.unit.TextUnit.Unspecified) 14.sp else it }
+    val baseLine = style.lineHeight
+    var scale by androidx.compose.runtime.remember(text, base) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    var ready by androidx.compose.runtime.remember(text, base) { androidx.compose.runtime.mutableStateOf(false) }
+    Text(
+        text,
+        modifier.drawWithContent { if (ready) drawContent() },
+        color = color, fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing, textAlign = textAlign,
+        style = style.copy(
+            fontSize = base * scale,
+            lineHeight = if (baseLine == androidx.compose.ui.unit.TextUnit.Unspecified) androidx.compose.ui.unit.TextUnit.Unspecified else baseLine * scale,
+        ),
+        maxLines = maxLines,
+        overflow = if (scale <= minScale) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,
+        onTextLayout = { r ->
+            if (r.hasVisualOverflow && scale > minScale) scale = maxOf(minScale, scale - 0.1f) else ready = true
+        },
+    )
 }
