@@ -40,6 +40,8 @@ struct FriendNudgeActions: View {
     let place: FriendNudgePlace
     /// On the blue card / night sheet (true) or on a light list (false).
     var onDark = true
+    /// Any of the three was tapped (the after-day sheet then counts it as answered).
+    var onAction: () -> Void = {}
     @State private var shaking = false
     @State private var qrLink: String?
     @State private var message: String?
@@ -70,7 +72,7 @@ struct FriendNudgeActions: View {
     }
 
     private func action(_ title: String, _ icon: String, primary: Bool = false, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
+        Button { onAction(); run() } label: {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 19, weight: .bold))
                 Text(title).font(.body(13, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
@@ -171,7 +173,7 @@ struct AfterDayFriendsSheet: View {
             FriendsIllustration(size: 110).padding(.top, 8)
             Text(copy.title.uppercased()).font(.display(30)).foregroundStyle(.white).multilineTextAlignment(.center)
             Text(copy.text).font(.body(15)).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
-            FriendNudgeActions(place: .afterDay).simultaneousGesture(TapGesture().onEnded { answered = true })
+            FriendNudgeActions(place: .afterDay, onAction: { answered = true })
             Button(sp.t(en: "Not now", ro: "Nu acum")) {
                 answered = true
                 model.friendNudge.dismissed(.afterDay)

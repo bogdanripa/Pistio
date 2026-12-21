@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.heightIn
 
 import androidx.compose.foundation.Image
@@ -108,9 +109,10 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         else router.directions(me, vm.navigator.ridingLift(me), node, vm.navigator.profile(), vm.container.conditions())
     }
 
-    @Suppress("UNUSED_VARIABLE") val msgVersion by vm.container.messages.version.collectAsStateWithLifecycle()
+    // Read here so a message sent or received redraws the thread (a delegated state that's never read doesn't).
+    val msgVersion by vm.container.messages.version.collectAsStateWithLifecycle()
     val active by vm.navigator.active.collectAsStateWithLifecycle()
-    val thread = vm.container.messages.thread(friendId)
+    val thread = remember(msgVersion, friendId) { vm.container.messages.thread(friendId) }
     val suggestions = run {
         val toFriend = active?.let { it.title == name && it.state != app.pistio.core.routing.RouteProgress.State.ARRIVED && !it.awaitingStart } == true
         val me = QuickMeNow(
@@ -231,7 +233,7 @@ private fun QuickMessageBar(name: String, suggestions: List<QuickSuggestion>, qu
                 val help = s.isReply && s.code == QuickCode.NEED_HELP
                 val bg = when { help -> Color(0xFFD32F2F); s.isReply -> Brand.Teal; else -> MaterialTheme.colorScheme.surfaceVariant }
                 val fg = when { help -> Color.White; s.isReply -> Brand.Night; else -> MaterialTheme.colorScheme.onSurface }
-                Row(Modifier.clip(RoundedCornerShape(50)).background(bg).clickable { send(s) }.padding(horizontal = 14.dp, vertical = 9.dp),
+                Row(Modifier.testTag("quick_suggestion").clip(RoundedCornerShape(50)).background(bg).clickable { send(s) }.padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (s.code == QuickCode.HERE || (s.spot != null && s.code != QuickCode.NEED_HELP)) {
                         Icon(Icons.Filled.Place, null, Modifier.size(14.dp), tint = fg); Spacer(Modifier.width(4.dp))

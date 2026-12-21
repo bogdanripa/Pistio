@@ -64,7 +64,8 @@ object Diag {
     fun log(category: String, event: String, data: Map<String, Any?> = emptyMap(), level: String = "info") {
         val e = runCatching { Telemetry.event(Time.now(), level, category, event, area(), data) }.getOrNull() ?: return
         synchronized(buffer) { buffer.add(e) }
-        if (level == "error") android.util.Log.w("Pistio", "$category/$event $data") else android.util.Log.d("Pistio", if (BuildConfig.DEBUG) "$category/$event $data" else "$category/$event")
+        // Logcat gets the sanitized event (positions rounded as for the server), never the raw data.
+        if (level == "error") android.util.Log.w("Pistio", "$category/$event ${e.data}") else android.util.Log.d("Pistio", if (BuildConfig.DEBUG) "$category/$event ${e.data}" else "$category/$event")
     }
 
     fun error(category: String, event: String, t: Throwable, data: Map<String, Any?> = emptyMap()) =

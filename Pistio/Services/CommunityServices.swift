@@ -23,6 +23,8 @@ final class AutoResort {
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var manualUntil: Double = 0
     @ObservationIgnored private var browseUntil: Double = 0
+    /// The area being explored: until it has opened, a fix in the area I'm in isn't an arrival.
+    @ObservationIgnored private var exploringId: String?
     @ObservationIgnored private var lastLookup: (Coordinate, Double)?
     /// Ski areas OpenStreetMap lists, by 1° tile, kept on the phone.
     @ObservationIgnored private var tiles: [String: [ResortInfo]] = [:]
@@ -57,8 +59,11 @@ final class AutoResort {
         hereAt = now
         guard !busy, !resorts.isLoading else { return }
         if let open = resorts.currentInfo, open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) {
+            // Exploring another area from here, still loading: not an arrival (it used to cancel Explore).
+            if browsing, let e = exploringId, e != open.id { return }
             away = false
             browsing = false
+            exploringId = nil
             return
         }
         // Looking around another area: leave the map alone for a while.
@@ -140,6 +145,7 @@ final class AutoResort {
         // Until "Back": a fix where I really am (the location button) doesn't end it.
         browseUntil = .infinity
         browsing = true
+        exploringId = info.id
         welcome = nil
         guard resorts.currentInfo?.id != info.id else { return }
         Task { await resorts.select(info) }
@@ -148,16 +154,29 @@ final class AutoResort {
     /// "Back to where I am": stop exploring; the area you're in opens again (or the away card).
     func endExplore() {
         browseUntil = 0
+        exploringId = nil
+        // A search pick also holds the map for 2 h: Back means back to where I am, now.
+        manualUntil = 0
         browsing = false
-        if let here { lastLookup = nil; onLocation(here) }
+        guard let here else { away = true; welcome = nil; return }
+        lastLookup = nil
+        onLocation(here)
+        // Still showing the explored area (an area lookup is under way, or none is near): I'm not there.
+        if let open = resorts.currentInfo, !open.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: here) {
+            away = true
+            welcome = nil
+        }
     }
 
     private func browse(_ info: ResortInfo) {
+        // Explore's pick is still opening: the camera settling over where I am (on its way there) isn't a choice.
+        if browseUntil == .infinity, let e = exploringId, resorts.currentInfo?.id != e { return }
         browseUntil = Date().epoch + 15 * 60
         // Back over the area you're in: that's not exploring.
         let mine = here.map { info.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: $0) } ?? false
         guard resorts.currentInfo?.id != info.id, !resorts.isLoading else { browsing = !mine && browsing; return }
         browsing = !mine
+        exploringId = browsing ? info.id : nil
         Task { await resorts.select(info) }
     }
 

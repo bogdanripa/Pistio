@@ -1,0 +1,156 @@
+package app.pistio.android
+
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.pistio.android.data.AppUpdate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Friends (invite, QR), groups, quick messages, settings switches and the update banner. */
+@RunWith(AndroidJUnit4::class)
+class SocialAndSettingsTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    @get:Rule val failShot = FailShot()
+
+    @Test fun friends_addFriend_qrCode() {
+        T.ready()
+        T.launch()
+        T.at(T.AWAY)
+        rule.tapText("Friends")
+        rule.waitText("Add a friend")
+        T.shot("friends")
+        rule.tapText("Add a friend", substring = true)
+        // "Is your friend next to you?" (first time), then "Shake together" with the QR code and a link as ways out.
+        rule.waitUntil(20_000) { rule.has("Is your friend next to you?") || rule.has("Shake together") }
+        if (rule.has("Is your friend next to you?")) { T.shot("add-friend-ask"); rule.tapText("Yes, shake phones") }
+        rule.waitText("Shake together")
+        T.shot("shake-together")
+        rule.tapText("Show a QR code", substring = true)
+        rule.waitText("Scan with the camera")
+        T.shot("invite-qr")
+        rule.tapText("Done")
+        rule.waitGone(hasText("Scan with the camera"))
+    }
+
+    @Test fun friends_sendLink_opensShareSheet() {
+        T.ready()
+        T.launch()
+        T.at(T.AWAY)
+        rule.tapText("Friends")
+        rule.tapText("Add a friend", substring = true)
+        rule.tapText("No, send a link")
+        // Android's share sheet, with the invite text.
+        assertTrue("share sheet", T.systemShows(".*(Invite with|Share|Copy).*", 10_000))
+        T.shot("invite-share")
+        T.device.pressBack()
+        rule.waitText("Add a friend")
+    }
+
+    @Test fun groups_create() {
+        T.ready()
+        T.launch()
+        T.at(T.AWAY)
+        rule.tapText("Friends")
+        rule.tapText("New group")
+        rule.waitText("Friends in it")
+        rule.onNode(hasSetTextAction()).performTextInput("Sinaia crew")
+        rule.tapText("Create")
+        rule.waitText("Sinaia crew")
+        T.shot("group")
+        rule.waitUntil(10_000) { T.c.social.graph.value.groups.any { it.name == "Sinaia crew" } }
+    }
+
+    @Test fun quickMessage_toDemoFriend() {
+        T.ready(at = T.POIANA)
+        val s = T.launch()
+        T.at(T.POIANA)
+        rule.waitFor(hasTestTag("start_panel"), 120_000)
+        // Guests (the developer account) get demo friends at the ski area.
+        rule.waitUntil(30_000) { T.c.friends.friends.value.any { it.id == "demo-1" } }
+        s.onActivity { ViewModelProvider(it)[AppViewModel::class.java].openFriendSheet.value = "demo-1" }
+        rule.waitText("Quick message")
+        rule.waitText("One tap sends Mihai a quick message")
+        T.shot("friend-sheet")
+        // Once the sheet has settled (a tap while it slides up can be lost).
+        Thread.sleep(1_500)
+        rule.onAllNodes(hasTestTag("quick_suggestion"), useUnmergedTree = true).onFirst().performClick()
+        rule.waitUntil(10_000) { T.c.messages.thread("demo-1").isNotEmpty() }
+        rule.waitGone(hasText("One tap sends Mihai", substring = true), 10_000)
+        T.shot("quick-message-sent")
+    }
+
+    @Test fun settings_switches() {
+        T.ready()
+        T.launch()
+        T.at(T.AWAY)
+        rule.tapText("More")
+        rule.waitText("Settings & community")
+        val share = rule.onNode(hasTestTag("toggle:Share my live location with friends"), useUnmergedTree = true)
+        share.performScrollTo()
+        val before = T.c.settings.current.shareLiveLocation
+        share.performClick()
+        rule.waitUntil(5_000) { T.c.settings.current.shareLiveLocation != before }
+        share.performClick()
+        rule.waitUntil(5_000) { T.c.settings.current.shareLiveLocation == before }
+        T.shot("settings")
+    }
+
+    @Test fun settings_autoStartDay_switch_andDisclosureDecline() {
+        T.ready()
+        T.launch()
+        T.at(T.AWAY)
+        rule.tapText("More")
+        rule.tapText("Notifications")
+        rule.waitText("Start my ski day automatically")
+        val sw = rule.onNode(hasTestTag("toggle:auto_start"), useUnmergedTree = true)
+        assertTrue(T.c.settings.current.autoStartDay)
+        sw.assertIsOn()
+        sw.performClick()
+        rule.waitUntil(5_000) { !T.c.settings.current.autoStartDay }
+        sw.assertIsOff()
+        // On again without "Allow all the time": the disclosure (Android 10+); No thanks keeps the switch on.
+        sw.performClick()
+        rule.waitUntil(5_000) { T.c.settings.current.autoStartDay }
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            rule.waitText("Pistio collects location data", 10_000)
+            T.shot("disclosure-settings")
+            rule.tapText("No thanks")
+            rule.waitGone(hasText("Pistio collects location data", substring = true))
+            rule.waitText("Needs location \"Allow all the time\"")
+        }
+        T.shot("notifications-settings")
+    }
+
+    @Test fun updateBanner_showsAndDismisses() {
+        T.ready()
+        T.launch()
+        T.at(T.AWAY)
+        rule.waitText("EXPLORE RESORTS")
+        T.inst.runOnMainSync { T.c.update.showForTest(AppUpdate.Available("1.0.3", 99, "https://pistioapp.com/pistio.apk")) }
+        rule.waitText("Pistio 1.0.3 (99) is out")
+        T.shot("update-banner")
+        rule.onNode(hasContentDescription("Not now")).performClick()
+        rule.waitGone(hasText("is out", substring = true))
+        assertEquals(null, T.c.update.available.value)
+    }
+
+    /** A switch in a row with [m] (the label, or the label in a column beside it). */
+    private fun hasParentWith(m: androidx.compose.ui.test.SemanticsMatcher) = androidx.compose.ui.test.hasParent(
+        androidx.compose.ui.test.hasAnyChild(m) or androidx.compose.ui.test.hasAnyChild(androidx.compose.ui.test.hasAnyChild(m)))
+}
