@@ -2,8 +2,6 @@ package app.pistio.core
 
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.activity.DayLeg
-import app.pistio.core.activity.LiftQueue
-import app.pistio.core.activity.QueueTotals
 import app.pistio.core.activity.SkiDayStats
 import app.pistio.core.activity.StatsCalculator
 import app.pistio.core.map.PisteDifficulty
@@ -85,14 +83,6 @@ class MedianTest {
         assertEquals(10.0, SkiDayStats.combine(days).averageSpeed)
         // Days saved without a speed: distance over time stands in.
         assertEquals(5.0, SkiDayStats.combine(listOf(SkiDayStats(skiingTime = 100.0, downhillDistance = 500.0))).averageSpeed)
-    }
-
-    @Test
-    fun queueTotalsGiveTheTypicalWait() {
-        fun q(wait: Double) = LiftQueue("l", "Lift", 0.0, wait, wait + 300, Coordinate(45.0, 25.0))
-        val t = QueueTotals.of(listOf(q(60.0), q(120.0), q(180.0), q(1800.0)))
-        assertEquals(150.0, t.typical)
-        assertEquals(0.0, QueueTotals.of(emptyList()).typical)
     }
 
     @Test

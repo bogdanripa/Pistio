@@ -68,12 +68,6 @@ object SpeedBands {
             while (b < edges.size && speed >= edges[b]) b++
             return b
         }
-        /** The speed (m/s) in the middle of [band], for a legend. */
-        fun speedOf(band: Int): Double {
-            val lo = if (band <= 0) slow else edges[band - 1]
-            val hi = if (band >= COUNT - 1) fast else edges[band]
-            return (lo + hi) / 2
-        }
     }
 
     /**

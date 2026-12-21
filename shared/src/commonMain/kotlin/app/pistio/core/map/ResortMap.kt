@@ -263,8 +263,6 @@ data class ResortMap(
 
     fun nearestNode(to: Coordinate): Int? = nodes.indices.minByOrNull { nodes[it].distanceTo(to) }
 
-    fun nearestNodeDistance(to: Coordinate): Double = nearestNode(to)?.let { nodes[it].distanceTo(to) } ?: Double.POSITIVE_INFINITY
-
     /** The slope or lift passing closest to a coordinate, within [maxDistance] metres. */
     fun nearestWay(to: Coordinate, maxDistance: Double = 50.0): MapWay? {
         // Against the drawn line, not the routing graph: every visible bit of a slope or lift is tappable.

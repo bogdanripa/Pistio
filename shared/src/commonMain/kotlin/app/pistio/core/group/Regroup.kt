@@ -129,7 +129,6 @@ class Regroup(
         var offCourse: Boolean = false,
         var last: RegroupStatus? = null,
         var lastConcern: Boolean = false,
-        var expectedEta: Double? = null,
     )
 
     private val tracks = HashMap<String, Track>()

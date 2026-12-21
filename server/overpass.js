@@ -16,7 +16,7 @@ const FRESH_S = 7 * 86400;
 /** Areas opened within this many days are kept fresh; at most [MAX_WARM] per run, busiest first. */
 const ACTIVE_DAYS = 30;
 const MAX_WARM = 40;
-const USER_AGENT = 'Pistio-Server/1.0 (pistio@bogdanripa.com)';
+const USER_AGENT = 'Pistio-Server/1.0 (support@pistioapp.com)';
 
 export const OVERPASS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS overpass_cache (
@@ -30,7 +30,10 @@ ALTER TABLE overpass_cache ADD COLUMN IF NOT EXISTS last_hit double precision;
 `;
 
 /** The app's ski-area map query for a box (same text as OsmImporter.overpassQuery in shared/). */
-export function mapQuery([minLat, minLon, maxLat, maxLon]) {
+export function mapQuery(box) {
+  // Rounded outward to 4 decimals (~11 m): phones on different platforms compute the padded box with
+  // slightly different last digits, and the catalog crawl must land on the same cache key as the phone.
+  const [minLat, minLon, maxLat, maxLon] = roundBox(box);
   const b = `${minLat},${minLon},${maxLat},${maxLon}`;
   return [
     '[out:json][timeout:60];',
@@ -46,6 +49,24 @@ export function mapQuery([minLat, minLon, maxLat, maxLon]) {
     '(._;>;);',
     'out body;',
   ].join('\n');
+}
+
+const r4 = (x, f) => f(Math.round(x * 1e6) / 100) / 1e4;
+export const roundBox = ([a, b, c, d]) => [r4(a, Math.floor), r4(b, Math.floor), r4(c, Math.ceil), r4(d, Math.ceil)];
+
+/** The app's catalog box for an area (SkiAreaCatalog.PAD in shared/: widened by 1 km). */
+export function catalogBox(minLat, minLon, maxLat, maxLon, pad = 1000) {
+  const dLat = pad / 110540.0;
+  const dLon = pad / (111320.0 * Math.max(0.1, Math.cos(((minLat + maxLat) / 2) * Math.PI / 180)));
+  return [minLat - dLat, minLon - dLon, maxLat + dLat, maxLon + dLon];
+}
+
+/** Catalog rows (`id, name, country, minLat, minLon, maxLat, maxLon` TSV), biggest areas first. */
+export function parseCatalog(tsv) {
+  return tsv.split('\n').slice(1).map((l) => l.split('\t')).filter((f) => f.length >= 7)
+    .map((f) => ({ id: 'ska-' + f[0], box: catalogBox(+f[3], +f[4], +f[5], +f[6]) }))
+    .filter((a) => a.box.every(Number.isFinite) && validBox(a.box))
+    .sort((x, y) => (y.box[2] - y.box[0]) * (y.box[3] - y.box[1]) - (x.box[2] - x.box[0]) * (x.box[3] - x.box[1]));
 }
 
 /** Ski areas kept warm (ResortInfo presets in shared/). */
@@ -66,8 +87,31 @@ export function validBox(b) {
 const key = (query) => crypto.createHash('sha256').update(query).digest('hex');
 const now = () => Date.now() / 1000;
 
-export function createOverpass({ pool, fetchImpl = fetch, log = console }) {
+/** When every mirror is busy, the area is fetched again in the background this often, this many times. */
+const RETRY_MS = Number(process.env.OVERPASS_RETRY_MS || 90_000);
+const RETRY_TRIES = 20;
+
+export function createOverpass({ pool, fetchImpl = fetch, log = console, retryMs = RETRY_MS }) {
   const inflight = new Map();
+  const retrying = new Set();
+
+  /**
+   * Public Overpass servers are often all at capacity for a few minutes. The phone gives up, so keep trying
+   * here and cache the answer: the next time anyone opens that area it loads at once.
+   */
+  function retryLater(query, tries = RETRY_TRIES) {
+    const k = key(query);
+    if (retrying.has(k) || !(retryMs > 0)) return;
+    retrying.add(k);
+    const step = (left) => setTimeout(() => {
+      refresh(query).then(() => { retrying.delete(k); log.log('overpass: cached after retry'); })
+        .catch((e) => {
+          if (left > 1) step(left - 1);
+          else { retrying.delete(k); log.error('overpass: gave up retrying', e.message); }
+        });
+    }, retryMs).unref?.();
+    step(tries);
+  }
 
   async function upstream(query) {
     let last = 'no mirror answered';
@@ -117,7 +161,12 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console }) {
       if (now() - row.fetched_at > FRESH_S) refresh(query).catch((e) => log.error('overpass refresh', e.message));
       return { body: row.body, cache: now() - row.fetched_at > FRESH_S ? 'stale' : 'hit' };
     }
-    return { body: await refresh(query), cache: 'miss' };
+    try {
+      return { body: await refresh(query), cache: 'miss' };
+    } catch (e) {
+      retryLater(query);
+      throw e;
+    }
   }
 
   /**
@@ -137,5 +186,23 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console }) {
     }
   }
 
-  return { get, warm, refresh };
+  /**
+   * Fills the cache with every catalog ski area, one every [everyMs] (polite to the public servers), so a
+   * first open anywhere loads from Pistio's server instead of a public Overpass server. Skips areas
+   * already cached; one busy answer just moves on (the next daily pass picks it up).
+   */
+  async function crawl(areas, { everyMs = 45_000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    let fetched = 0;
+    for (const a of areas) {
+      const q = mapQuery(a.box);
+      const r = await pool.query('SELECT 1 FROM overpass_cache WHERE key = $1', [key(q)]);
+      if (r.rows[0]) continue;
+      try { await refresh(q); fetched++; } catch (e) { log.error(`overpass: crawl ${a.id}`, e.message); }
+      await sleep(everyMs);
+    }
+    if (fetched) log.log(`overpass: crawl cached ${fetched} areas`);
+    return fetched;
+  }
+
+  return { get, warm, refresh, retrying, crawl };
 }

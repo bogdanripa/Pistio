@@ -1,0 +1,158 @@
+# Pistio design system
+
+Living version (with comments): https://claude.ai/artifact/9ysx4jCi6X3q1TxRVSW5Ay. This file is the copy every build follows. Update both together.
+
+## How Pistio feels
+
+Pistio should feel like a snowboard brand that happens to be a map: loud type, cold night-blue, a hit of neon, and every tap answered instantly. If a screen could pass for a settings page or a bank app, it is wrong.
+
+Five principles, in priority order when they clash:
+
+1. **Stoked, not stock.** Every screen gets one hero moment: a big Anton number, a colored tile, a gradient, a piste badge. No screen is only system rows of blue text.
+2. **Glove-first, glance-first.** Used on a chairlift with gloves, in sun glare, in 3 seconds. Targets are big, the one thing to do is obvious, text is short and high contrast.
+3. **Instant.** Every tap answers within 100 ms with motion or haptics, even when the real work (route, upload) takes longer. Nothing waits silently.
+4. **The mountain is the hero.** The map and the user's own day (runs, speed, friends) carry the color. Chrome around them stays quiet and compact; no new tabs or map buttons.
+5. **Same soul on both phones.** iOS and Android share layout, color, type and copy. Only system controls (sheets, back, share) follow each platform.
+
+Reference mood: Burton and Red Bull snow graphics, Strava's bold stats, Apple Fitness rings, Duolingo's celebratory micro-moments. Not: Apple Settings, Google Forms, enterprise dashboards.
+
+## What we never ship
+
+Two screens from build 35 (21 Dec 2026) show the failures this system exists to stop.
+
+**Slope sheet, "Take me to" buttons.** Labels read "Top of Red 66 Rastk..." and "Bottom of Red 66 R...": the piste name is repeated from the header and then cut off. Fix: the buttons say only **Top** and **Bottom**, with an icon (summit / base) and the ETA ("12 min") as the second line.
+
+**Slope sheet, Report list.** Eight rows of blue system text (Crowded, Long queue, Accident, Icy, Closed, Fog, Great snow, Hazard) in a Settings-style grouped list. No icons, no color, nothing that invites a tap. Fix: a grid of chunky report tiles, each with a bold icon and its own color, one tap to send, with a burst animation and haptic on send.
+
+Never:
+
+- Truncated text with "..." on any button, chip or title. Shorten the copy, wrap to two lines, or shrink one step.
+- Repeating the screen's subject inside its own controls.
+- Plain grouped lists of blue text for actions a skier takes on the mountain. Lists are only for settings and long data.
+- Stock system blue as the only accent.
+- Screens with no hero element: just rows, just a form.
+- Silent taps: a button that does work with no press state, motion or haptic.
+- Targets under 48 pt for anything used on the slope.
+- Secondary links stacked as a second list next to the main actions.
+
+## Foundations
+
+Tokens live in `Pistio/Views/Shared.swift` and `androidApp/src/main/res/values/colors.xml` (+ the Compose `Brand` object). They are the only palette.
+
+### Color
+
+| Token | Hex | Use |
+| --- | --- | --- |
+| Night | #020B22 | Hero backgrounds, Start panel, dark mode base |
+| Navy | #051840 | Ink on light, cards in dark mode |
+| Blue | #0045FB | Primary action, links, selection |
+| Teal | #00D8CC | Live, "now", friends online, glow gradient end |
+| Signal | #FF4D2E | Finish, warnings, hazards |
+| Ice | #D9F9F6 | Soft fills behind teal content |
+| Powder | #F3F6FB | Light-mode screen background |
+
+- **Glow gradient** (Blue → #0091FF → Teal): main CTA of a screen, progress, celebrations. At most one glow element visible at a time.
+- **Hero gradient** (Night → Navy → #0A2F9E): headers, stats panels, full-screen moments.
+- **Meaning colors** are fixed: pistes use the map's green/blue/red/black. Reports: Icy = ice blue, Fog = slate, Great snow = teal, Crowded / Long queue = amber, Closed / Accident / Hazard = Signal.
+- Never stock system blue or red. iOS accentColor and Android primary are brand Blue.
+
+### Type
+
+- **Anton**, uppercase: screen titles, hero numbers (speed, km, vertical), celebration headlines. Line height 1.1.
+- **Manrope**: 17 pt Medium body, 15 pt SemiBold labels, 13 pt Bold uppercase +8% tracking for eyebrows.
+- A stat is at least 2x the size of its label.
+- Dynamic Type / font scale wrap layouts, never clip.
+
+### Shape and depth
+
+- Radius: 24 sheets, 20 cards, 16 tiles and buttons, pill chips.
+- Light: shadow y 6, blur 20, Navy 10%. Dark: 1 px white-8% hairline.
+- 8 pt grid, 20 pt screen padding, 12 pt between tiles.
+
+### Icons and imagery
+
+- SF Symbols (iOS) / Material Symbols Rounded (Android), filled, 24–32 pt in tiles; matching glyphs on both.
+- Piste badge (colored rounded square, number in Anton) wherever a slope is named.
+- Photography/illustration only in onboarding, empty states, share cards.
+
+### Dark and light
+
+Both first class. Dark is Night/Navy with teal glows, not grey.
+
+## Motion and haptics
+
+| Moment | Motion | Haptic |
+| --- | --- | --- |
+| Tap on tile/button | Scale 0.96 on press, spring back (0.3 s, damping 0.7) | Light impact |
+| Report sent | Tile pops 1.08x, icon bursts into 6–8 particles in its color, label flips to "Sent" ✓ | Success |
+| Route found | Line draws from you to target in 0.6 s, ETA counts up | Soft impact |
+| Day started / finished | Full-screen hero, Anton headline slides in, stats count up | Heavy, then success |
+| Personal best | Badge drops in with bounce + glow ring | Success |
+| Friend nearby / arrived | Avatar pulses teal ring twice | Light impact |
+| Sheet open | System spring; content fades up 8 pt, 30 ms stagger | – |
+| Error | 3 horizontal shakes (6 pt), Signal color | Error |
+
+- Feedback within 100 ms of touch. Longer work shows a skeleton or in-place progress, not a blocking spinner.
+- UI 150–400 ms; celebrations ≤ 1.2 s and skippable.
+- Reduce Motion / Remove animations: fade instead, keep haptics.
+- Battery wins: no idle loops, nothing animates in the background.
+
+## Components
+
+- **Action tile**: default for on-mountain action sets (reports, quick replies, Take me to). 2 or 4 per row, ≥ 72 pt tall, 16 radius, filled icon 28 pt, 1–2 word Manrope Bold label. Background = meaning color at 14% (light) / 24% (dark). Sent/selected: full color, white icon, check badge.
+- **Primary button**: full width, 56 pt, glow gradient or Blue, Manrope ExtraBold 17. One per screen.
+- **Destination button**: "Top" / "Bottom" side by side: icon, one word, ETA second line. First filled Blue, second Ice-tinted. Never repeats the slope name.
+- **Hero header**: piste badge or lift icon (56 pt), name in Manrope ExtraBold 22 wrapping to 2 lines, meta line ("Red · 2.5 km · 12 min down"), optional live strip ("3 friends here", "Queue 4 min").
+- **Stat block**: big Anton number, small uppercase label, smaller inline unit. Rows of 2–3 in a hero gradient card.
+- **Chip**: pill, 36 pt, icon + word.
+- **Live strip**: horizontal scroll of recent nearby reports (icon, word, age: "Icy · 4 min").
+- **Sheet**: 24 radius, grabber, hero header first, max three sections (what is here, what you can do, details). Secondary links (nickname, fix the map, report a bug) as a compact row of small text buttons at the end.
+- **Map overlays**: friend bubbles with colored ring, piste badges, lift icons. No new floating map buttons.
+- **Empty state**: illustration or big icon, Anton one-liner, one action.
+- **Lists**: Settings, logbook history, long search results only. Rows ≥ 56 pt, leading icon or badge on every row.
+
+## Voice and copy
+
+Like a friend on the lift: short, warm, a bit cheeky, never corporate.
+
+| Instead of | Write |
+| --- | --- |
+| Top of Red 66 Rastkogel Panoramaabfahrt, from the lifts | Top · 12 min |
+| Report | What's it like? |
+| Great snow | Powder! |
+| Long queue | Big queue |
+| Something wrong? Correct it | Fix the map |
+| Your ski day has been saved | Day saved. 42 km, legend. |
+| No friends found | No crew yet. Shake phones to add one. |
+| An error occurred | Couldn't reach the mountain. We'll retry. |
+
+- Buttons 1–2 words; titles 1–4 words. Numbers over words.
+- Celebrate, never scold. Safety copy (Accident, Closed) stays plain, no jokes.
+- Every string fits the smallest phone at the largest default text size.
+
+## Layout, platforms and accessibility
+
+- Main action in the bottom half (one-thumb zone).
+- Targets ≥ 48 pt; on-slope actions ≥ 64 pt.
+- Contrast ≥ 4.5:1; key numbers and map labels ≥ 7:1.
+- Design and screenshot at iPhone SE / 360 dp width first.
+- iOS and Android share tokens; a look change ships on both in the same build. Native only for sheets, back, share, permission prompts.
+- Every icon-only control has an accessibility label; color is never the only signal.
+- Offline and battery product rules apply: a screen looks complete with no network (cached data + its age).
+
+## UI/UX review checklist
+
+Every build that touches UI passes this before shipping. Open each changed screen on the smallest phone, light and dark, iOS and Android. A failure blocks that screen, not the build.
+
+- [ ] No text truncated with "..." at default and largest text size.
+- [ ] No control repeats the name shown in the header.
+- [ ] The screen has a hero element, not only rows.
+- [ ] On-mountain actions are tiles/buttons with icons and meaning colors, not a plain list.
+- [ ] Only brand tokens; no stock system blue or red.
+- [ ] Every tap has press state + haptic; sends/saves have a success animation.
+- [ ] Targets ≥ 48 pt, on-slope ≥ 64 pt, main action in the bottom half.
+- [ ] Copy follows Voice.
+- [ ] Contrast passes in both themes.
+- [ ] iOS and Android match.
+- [ ] Looks complete offline.
+- [ ] Before/after screenshots posted with the build.
