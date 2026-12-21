@@ -4,14 +4,15 @@ Living version (with comments): https://claude.ai/artifact/LyXwA4iKfbYtAQU5T5Tij
 
 ## What Pistio is
 
-Pistio is the app you open to ski with your friends: see where your crew is, get to them, and know what the mountain is like right now, because everyone on Pistio tells everyone else. Every feature stays true to six values:
+Pistio is the app you open to ski with your friends: see where your crew is, get to them, and know what the mountain is like right now, because everyone on Pistio tells everyone else. Every feature stays true to seven values:
 
 1. **Friends first.** Skiing is better together. Seeing, reaching and grouping with friends is the core, not an add-on.
-2. **Grows by itself.** Every user makes Pistio better for the next one, like Waze. Friends bring friends because the app is worth more when they are on it.
-3. **Invisible until needed.** We know roughly where you are, sleep when you're away, and wake up when you reach a ski resort. GPS only when it earns its battery.
-4. **Explore from anywhere.** From your sofa you can visit any resort: slopes, lifts, weather, webcams, who's skiing there.
-5. **Works on the mountain.** No signal, cold battery, gloves on: Pistio still works.
-6. **Lean and alive.** Few screens, no clutter, a bold snowboard feel.
+2. **Convenience.** Pistio does the boring parts for you: your day starts and stops by itself, and what you need on the mountain (a quick bite, good food, a toilet) is one tap away.
+3. **Grows by itself.** Every user makes Pistio better for the next one, like Waze. Friends bring friends because the app is worth more when they are on it.
+4. **Invisible until needed.** We know roughly where you are, sleep when you're away, and wake up when you reach a ski resort. GPS only when it earns its battery.
+5. **Explore from anywhere.** From your sofa you can visit any resort: slopes, lifts, weather, webcams, who's skiing there.
+6. **Works on the mountain.** No signal, cold battery, gloves on: Pistio still works.
+7. **Lean and alive.** Few screens, no clutter, a bold snowboard feel.
 
 ## Friends first
 
@@ -24,6 +25,15 @@ When a feature competes with friends for space or attention, friends win.
 - **Friendship is mutual.** Two-way only, after both accept. Never "following".
 - **Privacy by place.** Live location only to friends at the same resort at the same time. Friends at home see only quick messages you send on purpose.
 - **Not chatty on the slope.** No prompts or nudges mid-run; they wait for the next stop or app open.
+
+## Convenience
+
+Pistio removes the small hassles other ski apps leave to you. If the user has to remember something, we try to do it for them.
+
+- **The day records itself.** Other trackers miss the first runs when you forget to press start, and count the drive home when you forget to stop. Pistio starts your day once you're on a lift or slope, pauses when you stop, and ends it when you clearly leave the resort. When unsure, it asks instead of guessing.
+- **Find what you need fast.** Toilets (including accessible ones) and food on the mountain, on the map and routable like any slope.
+- **Food that fits your day.** Skiers report what a chalet or hut serves and how it is: a quick bite to grab and go, or a sit-down meal worth the stop. Reports feed the same crowd loop as queues and conditions. (Food and toilets are not built yet.)
+- **Fewer taps everywhere.** Right defaults, one-tap reports, routes that already know your pace and the queues.
 
 ## Grows by itself
 
@@ -80,6 +90,7 @@ A typical user skis ~5 trips a year, so the rest of the year Pistio must cost cl
 Every feature answers these before it is built. A "no" means rethink it.
 
 - [ ] Makes skiing with friends better, or at least doesn't get in its way?
+- [ ] Saves the user a step or something to remember?
 - [ ] Gets better as more people use Pistio, or feeds data back to everyone?
 - [ ] Gives people a reason to bring a friend?
 - [ ] Keeps GPS off until needed and battery drain low?
