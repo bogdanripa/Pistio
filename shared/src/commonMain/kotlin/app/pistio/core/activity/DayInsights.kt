@@ -102,15 +102,11 @@ class DayInsights private constructor(
     /** The track piece by piece in time order ([pieces] with their [speedLines]): draw each whole, one after another. */
     val units: List<TrackUnit> = emptyList(),
 ) {
-    /** Speed lines of one entry, for highlighting it on the map. */
-    fun speedLinesOf(entry: Int): List<SpeedLine> = speedLines.filter { it.entry == entry }
-
     val runs: List<DayEntry> get() = entries.filter { it.isRun && it.number > 0 }
     val lifts: List<DayEntry> get() = entries.filter { it.isLift }
 
     val longestRun: DayEntry? get() = runs.maxByOrNull { it.distance }
     val fastestRun: DayEntry? get() = runs.maxByOrNull { it.topSpeed }
-    val biggestDrop: DayEntry? get() = runs.maxByOrNull { it.vertical }
 
     /** The slope on the most runs (ties: the one skied furthest). */
     val mostSkiedSlope: SlopeCount?

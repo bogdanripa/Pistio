@@ -73,8 +73,6 @@ object FriendDayStart {
     fun message(lang: Lang) = if (lang == Lang.RO) "Vezi unde sunt pe hartă." else "See where they are on the map."
 
     fun settingTitle(lang: Lang) = if (lang == Lang.RO) "Când prietenii încep ziua de schi" else "When friends start skiing"
-    fun settingDetail(lang: Lang) = if (lang == Lang.RO) "O notificare când un prieten din aceeași zonă începe ziua. Fără sunet cât schiezi."
-        else "A notification when a friend at the same ski area starts their day. Silent while you ski."
 }
 
 /** Someone from "people you skied near" (GET /api/friend-requests/people). */

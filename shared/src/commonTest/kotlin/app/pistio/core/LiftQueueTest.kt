@@ -3,7 +3,6 @@ package app.pistio.core
 import app.pistio.core.activity.LiftQueueDetector
 import app.pistio.core.activity.LiveQueueWatcher
 import app.pistio.core.activity.QueueLevel
-import app.pistio.core.activity.QueueTotals
 import app.pistio.core.activity.SkiDay
 import app.pistio.core.activity.TrackSource
 import app.pistio.core.community.Contribution
@@ -117,11 +116,10 @@ class LiftQueueTest {
         val points = first + lap(first.last().time + 1, wait = 300).let { it + lap(it.last().time + 1, wait = 600) }
         val d = day(points).withLiftQueues(map)
         assertEquals("sample", d.resortId)
-        val totals = QueueTotals.of(d.liftQueues)
-        assertEquals(2, totals.queued)
-        assertTrue(abs(totals.total - 900) < 120, "total ${totals.total}")
+        assertEquals(2, d.liftQueues.count { it.level != app.pistio.core.activity.QueueLevel.NONE })
         val summary = app.pistio.core.activity.DaySummary.of(d)
-        assertEquals(totals.total, summary.queueTime)
+        assertTrue(abs(summary.queueTime - 900) < 120, "total ${summary.queueTime}")
+        assertEquals(d.liftQueues.sumOf { it.wait }, summary.queueTime)
         // Stored and read back; recomputing statistics keeps the queues.
         val back = PistioJson.decodeDay(PistioJson.encodeDay(d))
         assertEquals(d.liftQueues, back.liftQueues)

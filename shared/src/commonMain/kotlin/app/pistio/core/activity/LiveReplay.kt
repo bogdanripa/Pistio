@@ -27,7 +27,6 @@ class LiveReplay(
     }
 
     val isEmpty: Boolean get() = points.isEmpty()
-    val isOver: Boolean get() = next >= points.size
 
     /** The fixture's time at wall-clock [now]. */
     fun fixtureTime(now: Double): Double = from + (now - wallStart) * speed

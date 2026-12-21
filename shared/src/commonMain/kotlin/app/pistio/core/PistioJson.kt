@@ -9,7 +9,6 @@ import app.pistio.core.map.ResortMap
 import app.pistio.core.watch.WatchState
 import kotlinx.datetime.Clock
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -151,8 +150,6 @@ object PistioJson {
 
     fun decodeRideShareMemory(s: String): app.pistio.core.social.RideShareMemory =
         runCatching { json.decodeFromString(app.pistio.core.social.RideShareMemory.serializer(), s) }.getOrDefault(app.pistio.core.social.RideShareMemory())
-
-    fun encodeStrings(list: List<String>): String = json.encodeToString(ListSerializer(String.serializer()), list)
 }
 
 /** Current time as epoch seconds (shared clock helper). */
