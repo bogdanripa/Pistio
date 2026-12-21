@@ -232,13 +232,15 @@ struct ResortOverlay: MapContent {
     var zoom: Double = 14
     /// Your own track is on top: slopes and lifts step back (thinner, see-through).
     var faded: Bool = false
+    /// [LineNet.stretch] at the map's exact zoom: divided out, so lines are as wide as asked.
+    let stretch: Double
 
     private var style: PisteMapStyle { PisteMapStyle.shared }
 
     var body: some MapContent {
         let _ = Perf.count("resortOverlay.body")
         let _ = Perf.once("first.overlay")
-        let k = faded ? 0.6 : 1.0, a = faded ? 0.4 : 1.0
+        let k = (faded ? 0.6 : 1.0) / stretch, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
         let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
         // The whole level is replaced at once, so its overlays are always added in this order.

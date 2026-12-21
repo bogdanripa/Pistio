@@ -12,6 +12,7 @@ struct SkiView: View {
     @State private var showSearch = false
     @State private var showRoute = false
     @State private var zoom: Double = 14
+    @State private var stretch = LineNet.stretch(zoom: 14)
     @State private var metresPerPoint: Double = 10
     /// UI tests: east–west kilometres the map shows (DEBUG only).
     @State private var spanKm = 0
@@ -410,7 +411,7 @@ struct SkiView: View {
                 }
                 let tracking = model.recorder.isRecording && model.recorder.liveSegments.contains { $0.kind != .stopped }
                 if let resort = model.map, let layers = MapLayerCache.shared.layers(for: resort) {
-                    ResortOverlay(layers: layers, zoom: zoom, faded: tracking)
+                    ResortOverlay(layers: layers, zoom: zoom, faded: tracking, stretch: stretch)
                     PisteLabels(labels: layers.labels(zoom: zoom, view: viewBox)) { id in
                         selectedPoi = resort.pointsOfInterest.first { $0.id == id }
                     } onWay: { id in
@@ -430,6 +431,8 @@ struct SkiView: View {
                 // In quarter steps: a pan (same zoom, give or take rounding) then changes nothing on the map.
                 let z = (MapZoom.of(ctx.region, width: geo.size.width) * 4).rounded() / 4
                 if z != zoom { zoom = z }
+                let s = LineNet.stretch(zoom: MapZoom.of(ctx.region, width: geo.size.width))
+                if s != stretch { stretch = s }
                 // Labels within half a screen of the view either way: panning that far needs no redraw.
                 let box = ViewBox(ctx.region, grow: 0.5)
                 if !(viewBox?.covers(ctx.region) ?? false) { viewBox = box }

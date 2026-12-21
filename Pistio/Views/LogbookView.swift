@@ -258,13 +258,14 @@ private struct DayMapView: View {
     @State private var position: MapCameraPosition = .automatic
     /// Like the live map: run numbers and lift names decluttered for the zoom, near what's in view.
     @State private var zoom: Double = 14
+    @State private var stretch = LineNet.stretch(zoom: 14)
     @State private var viewBox: ViewBox?
 
     var body: some View {
         GeometryReader { geo in
         Map(position: $position, interactionModes: interactive ? .all : []) {
             if let resort, let layers = MapLayerCache.shared.layers(for: resort) {
-                ResortOverlay(layers: layers, zoom: 13, faded: true)
+                ResortOverlay(layers: layers, zoom: 13, faded: true, stretch: stretch)
                 // Annotations: drawn above the track's lines, like on the live map.
                 PisteLabels(labels: (labels ?? layers.labelSet).labels(zoom: zoom, view: viewBox))
             }
@@ -274,6 +275,8 @@ private struct DayMapView: View {
         .onMapCameraChange(frequency: .onEnd) { ctx in
             let z = (MapZoom.of(ctx.region, width: geo.size.width) * 4).rounded() / 4
             if z != zoom { zoom = z }
+            let s = LineNet.stretch(zoom: MapZoom.of(ctx.region, width: geo.size.width))
+            if s != stretch { stretch = s }
             if !(viewBox?.covers(ctx.region) ?? false) { viewBox = ViewBox(ctx.region, grow: 0.5) }
         }
         }

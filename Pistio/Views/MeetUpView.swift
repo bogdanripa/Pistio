@@ -13,6 +13,7 @@ struct MeetUpView: View {
     @State private var plan: MeetUpPlan?
     @State private var alerts: [String] = []
     @State private var expanded: String?
+    @State private var stretch = LineNet.stretch(zoom: 13)
 
     static let recommend = "__recommend__"
     static let meID = "me"
@@ -102,15 +103,20 @@ struct MeetUpView: View {
                 Text("Everyone there by \(Format.time(Date().addingTimeInterval(plan.latestArrival)))")
                     .foregroundStyle(.secondary)
             }
+            GeometryReader { geo in
             Map(initialPosition: .automatic) {
                 if let map = model.map {
-                    if let layers = MapLayerCache.shared.layers(for: map) { ResortOverlay(layers: layers, zoom: 13) }
+                    if let layers = MapLayerCache.shared.layers(for: map) { ResortOverlay(layers: layers, zoom: 13, stretch: stretch) }
                     Marker(plan.meetingName, systemImage: "flag.checkered", coordinate: map.nodes[Int(plan.meetingNode)].cl)
                 }
                 ForEach(Array(plan.routes.keys.sorted()), id: \.self) { id in
                     MapPolyline(coordinates: plan.routes[id]!.geometry.map(\.cl))
                         .stroke(color(for: id), lineWidth: 5)
                 }
+            }
+            .onMapCameraChange(frequency: .onEnd) { ctx in
+                stretch = LineNet.stretch(zoom: MapZoom.of(ctx.region, width: geo.size.width))
+            }
             }
             .frame(height: 260)
             .listRowInsets(EdgeInsets())

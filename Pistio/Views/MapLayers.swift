@@ -36,7 +36,9 @@ final class LineNet: MKPolygon {
 
     static func of(_ lines: [[CLLocationCoordinate2D]]) -> LineNet? {
         var box = MKMapRect.null
-        let rings = lines.filter { $0.count >= 2 }.map { l -> MKPolygon in
+        let rings = lines.filter { $0.count >= 2 }.map { line -> MKPolygon in
+            // MapKit doesn't draw a ring of two points (most lifts): those get their middle too.
+            let l = line.count > 2 ? line : [line[0], middle(line[0], line[1]), line[1]]
             let ring = l + l.dropFirst().dropLast().reversed()
             let p = MKPolygon(coordinates: ring, count: ring.count)
             box = box.union(p.boundingMapRect)
@@ -46,6 +48,21 @@ final class LineNet: MKPolygon {
         let net = LineNet(points: first.points(), count: first.pointCount, interiorPolygons: Array(rings.dropFirst()))
         net.whole = box
         return net
+    }
+
+    private static func middle(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+        let p = MKMapPoint(a), q = MKMapPoint(b)
+        return MKMapPoint(x: (p.x + q.x) / 2, y: (p.y + q.y) / 2).coordinate
+    }
+
+    /// How much wider than asked MapKit shows a polygon's outline at [zoom] (exact, not rounded to quarters). Unlike
+    /// a polyline's, it's painted on tiles made for whole zoom levels at 2 pixels a point, then stretched to the
+    /// screen: 1.5 times on a 3x iPhone at zoom 13.0, almost 3 times at 12.98. Measured in the simulator on 3x and 2x
+    /// screens. In steps of 1/8 level, so a pan (same zoom, give or take rounding) seldom changes it.
+    @MainActor static func stretch(zoom: Double) -> Double {
+        let z = zoom + 0.015 // The next level's tiles come in just before the whole zoom.
+        let past = ((z - floor(z)) * 8).rounded(.down) / 8 + 1.0 / 16
+        return UIScreen.main.scale / 2 * pow(2, past)
     }
 }
 
