@@ -13,7 +13,8 @@ import pg from 'pg';
 import nodemailer from 'nodemailer';
 import zlib from 'node:zlib';
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
-import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox } from './overpass.js';
+import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox, parseCatalog } from './overpass.js';
+import { readFileSync } from 'node:fs';
 import { createApkResolver } from './apk.js';
 import { serve, exitOnSignals } from './lifecycle.js';
 import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
@@ -1061,6 +1062,14 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     // Keep the preset ski areas warm: now and once a day.
     overpass.warm().catch(() => {});
     setInterval(() => overpass.warm().catch(() => {}), 24 * 3600 * 1000).unref();
+    // Every catalog ski area cached ahead of time (first pass takes a few days), then again daily.
+    try {
+      const areas = parseCatalog(readFileSync(new URL('./skiareas.tsv', import.meta.url), 'utf8'));
+      let crawling = false;
+      const crawl = () => { if (crawling) return; crawling = true; overpass.crawl(areas).catch(() => {}).finally(() => { crawling = false; }); };
+      setTimeout(crawl, 60_000).unref();
+      setInterval(crawl, 24 * 3600 * 1000).unref();
+    } catch (e) { console.error('catalog:', e.message); }
     // Beta sign-ups are kept at most 12 months (privacy policy, section 12).
     const purge = () => pool.query(`DELETE FROM testflight_requests WHERE created_at < now() - interval '12 months'`).catch(() => {});
     purge(); setInterval(purge, 24 * 3600 * 1000).unref();

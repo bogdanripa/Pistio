@@ -4,3 +4,4 @@
 !server/server.js
 !server/overpass.js
 !server/shake.js
+!shared/catalog/skiareas.tsv
