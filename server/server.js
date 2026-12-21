@@ -950,12 +950,6 @@ export function createApp({
       return { ok: true };
     },
 
-    /** Who follows my share (only mine). -> { followers: [{ id, name, picture? }] } */
-    'GET /api/shares/:id/followers': async (_req, me, params) => {
-      const s = await q('SELECT 1 FROM ride_shares WHERE id = $1 AND owner_id = $2', [params.id, me]);
-      if (!s.rowCount) throw new HttpError(404, 'unknown_share');
-      return { followers: await followersOf(params.id, me) };
-    },
   };
 
   async function person(id) {

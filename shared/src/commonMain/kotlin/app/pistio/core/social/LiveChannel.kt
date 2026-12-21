@@ -228,9 +228,6 @@ object FriendLive {
         val until = (h.etaAt ?: fixAt) + 3600
         return now < until
     }
-
-    /** "Live data from 14 min ago" for cached server data (lift waits) shown while offline / Romanian. */
-    fun dataAge(seconds: Double, sp: Speech): String = sp.t("Updated ${ago(seconds, sp)}", "Actualizat ${ago(seconds, sp)}")
 }
 
 /** The state shown on the map's "Available offline" badge. */

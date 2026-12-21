@@ -104,9 +104,6 @@ object PistioCore {
 
     fun liveQueueWatcher(): app.pistio.core.activity.LiveQueueWatcher = app.pistio.core.activity.LiveQueueWatcher()
 
-    fun queueTotals(queues: List<app.pistio.core.activity.LiftQueue>): app.pistio.core.activity.QueueTotals =
-        app.pistio.core.activity.QueueTotals.of(queues)
-
     /** "Typical queue now" for a lift, from recent measured waits and reports; null when nobody said anything lately. */
     fun queueEstimate(contributions: List<Contribution>, liftId: String, now: Double): app.pistio.core.community.QueueEstimate? =
         app.pistio.core.community.QueueTimes.estimate(contributions, liftId, now)

@@ -73,18 +73,6 @@ enum class QueueLevel {
     }
 }
 
-/** Totals for a day's queues, for the logbook. [typical]: the median wait (s), 0 without queues. */
-data class QueueTotals(val rides: Int, val queued: Int, val total: Double, val longest: LiftQueue?, val typical: Double) {
-    companion object {
-        fun of(queues: List<LiftQueue>): QueueTotals {
-            val waited = queues.filter { it.level != QueueLevel.NONE }
-            val total = queues.sumOf { it.wait }
-            return QueueTotals(queues.size, waited.size, total, queues.maxByOrNull { it.wait },
-                app.pistio.core.Median.of(queues.map { it.wait }) ?: 0.0)
-        }
-    }
-}
-
 /**
  * Finds lift queue waits in a track. For every lift ride placed on the map ([DayOnMap]), it walks back from
  * the boarding moment while the skier stayed within [Config.radius] of the bottom station and moved no faster

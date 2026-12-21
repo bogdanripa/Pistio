@@ -478,8 +478,6 @@ test('shared rides: friends at the same area see, follow and get told it ended',
   assert.equal(f.body.share.followerCount, 1);
   const mine = (await call('GET', '/api/shares', bogdan)).body.mine;
   assert.deepEqual(mine.followers.map((x) => x.name), ['Ana']);
-  assert.deepEqual((await call('GET', `/api/shares/${id}/followers`, bogdan)).body.followers.map((x) => x.name), ['Ana']);
-  assert.equal((await call('GET', `/api/shares/${id}/followers`, ana)).status, 404);
 
   // Only the sharer ends it; the follower then sees it as ended.
   assert.equal((await call('POST', `/api/shares/${id}/end`, ana)).status, 404);

@@ -426,8 +426,6 @@ data class SkiDayStats(
     val liftTime: Double = 0.0,
     val breakTime: Double = 0.0,
 ) {
-    val activeTime: Double get() = skiingTime + liftTime
-
     companion object {
         /**
          * Totals for season/lifetime views: sums, maxima, and the typical speed: the days' typical speeds, their
