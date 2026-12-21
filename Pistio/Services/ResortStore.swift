@@ -211,11 +211,6 @@ final class ResortStore {
         }
     }
 
-    /// Downloads whatever ski area surrounds a position (≈ 7 × 7 km).
-    func loadArea(around c: Coordinate) async {
-        await select(ResortInfo.companion.around(c: c))
-    }
-
     /// Pistio's server keeps a copy of each ski area's map; the public OpenStreetMap servers are the fallback.
     private func download(_ info: ResortInfo) async throws -> (Data, String) {
         let query = OsmImporter.shared.overpassQuery(box: info.box)

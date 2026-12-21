@@ -65,8 +65,6 @@ final class AppModel {
     @ObservationIgnored private var liveWaits: (area: String, body: String, at: Date)? = AppModel.cachedLiveWaits() {
         didSet { if let w = liveWaits { AppModel.cacheLiveWaits(w) } }
     }
-    /// When this area's lift waits last came from the server, for "Updated 14 min ago" while offline.
-    var liveWaitsAt: Date? { liveWaits.flatMap { $0.area == resorts.current?.id ? $0.at : nil } }
     let resorts = ResortStore()
     let contributions = ContributionStore()
     /// The friends server: invites, friendships and live locations.

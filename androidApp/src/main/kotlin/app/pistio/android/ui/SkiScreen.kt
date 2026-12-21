@@ -223,7 +223,7 @@ fun SkiScreen(vm: AppViewModel) {
     var focus by remember { mutableStateOf<BoundingBox?>(null) }
     /** The location button's pending fix: a tap on the Exploring card cancels it, so it can't pull the camera to me after. */
     var locateJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    /** Where the map rests (Explore's Back is only needed when it's away from the explored area). */
+    /** Where the map rests (is it still over the area being explored?). */
     var cameraView by remember { mutableStateOf<BoundingBox?>(null) }
     var focusedLeg by remember { mutableStateOf<Int?>(null) }
     var problemPoi by remember { mutableStateOf<PointOfInterest?>(null) }
@@ -245,7 +245,7 @@ fun SkiScreen(vm: AppViewModel) {
     val loadingName by vm.resorts.loadingName.collectAsStateWithLifecycle()
     var awayDismissed by remember { mutableStateOf(false) }
     LaunchedEffect(away) { if (away) awayDismissed = false }
-    // Back from exploring: the away card may show again (it was dismissed to go exploring).
+    // Home from exploring: the away card may show again (it was dismissed to go exploring).
     LaunchedEffect(browsing) { if (!browsing) awayDismissed = false }
     // START only when I'm physically at the shown ski area: a fix from the last 15 minutes inside its box. However
     // the area was opened (Explore, search, Logbook, a friend, a link), position decides, not the way in.
@@ -1293,7 +1293,7 @@ private suspend fun locateWhileExploring(vm: AppViewModel, context: android.cont
     if (loc == null) { app.pistio.android.Diag.log("explore", "locate_no_fix", level = "warn"); return null }
     vm.tracker.ingestCoarse(loc)
     val me = app.pistio.core.Coordinate(loc.latitude, loc.longitude)
-    // Not exploring (Back, or away): just where I am.
+    // Not exploring (home, or away): just where I am.
     if (info == null) { app.pistio.android.Diag.log("explore", "located_me", mapOf("accuracyM" to loc.accuracy.toInt())); // Away: the whole town around me (~16 km across). At a resort: the slopes around me.
         return BoundingBox.around(me, if (vm.container.autoResort.away.value) 8_000.0 else 1_500.0) }
     val b = info.box

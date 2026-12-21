@@ -19,7 +19,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,13 +103,4 @@ private fun order(s: RegroupStatus) = when (s) {
     RegroupStatus.COMING -> 2
     RegroupStatus.PAUSED -> 3
     RegroupStatus.HERE -> 4
-}
-
-/** Offered when friends are sharing and you're not already guiding or waiting. */
-@Composable
-fun WaitForGroupButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(onClick = onClick, modifier = modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), CircleShape)) {
-        Icon(Icons.Filled.Groups, null)
-        Text("  Wait for the group here")
-    }
 }

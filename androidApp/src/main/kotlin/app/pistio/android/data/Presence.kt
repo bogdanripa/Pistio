@@ -205,12 +205,6 @@ class PresenceManager(private val context: Context) {
         Intent(context, PresenceReceiver::class.java).setAction(ACTION_WATCH),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
 
-    /** Check right now (boot, a debug hook). */
-    fun checkSoon() {
-        WorkManager.getInstance(context).enqueueUniqueWork(ONCE, ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<PresenceWorker>().build())
-    }
-
     // ---------------------------------------------------------------- events
 
     /** A geofence fired (Play services). Its triggering location is used when there is one: no extra fix. */
@@ -796,7 +790,6 @@ class PresenceManager(private val context: Context) {
         private const val CHANNEL = "reminders"
         private const val NOTIFICATION = 42
         private const val PERIODIC = "presence"
-        private const val ONCE = "presence-now"
         private const val MOVED = "moved"
         private const val STEP = "step"
         private const val MOVED_RADIUS = 30_000f

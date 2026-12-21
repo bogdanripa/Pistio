@@ -172,9 +172,9 @@ final class AutoResort {
         names = AreaBrowser.shared.names(view: view, known: known, listed: listed, openId: resorts.currentInfo?.id)
     }
 
-    /// Explore's "Open slope map": look around [info] for a while (15 minutes, or until "Back").
+    /// Explore's "Open slope map": look around [info] for a while (15 minutes, or until the location button takes me home).
     func explore(_ info: ResortInfo) {
-        // Until "Back": a fix where I really am (the location button) doesn't end it.
+        // Until I go home: a fix where I really am doesn't end it; only the location button does.
         browseUntil = .infinity
         browsing = true
         exploringId = info.id
@@ -183,12 +183,12 @@ final class AutoResort {
         Task { await resorts.select(info) }
     }
 
-    /// "Back to where I am": stop exploring; the area you're in opens again (or the away card).
+    /// Home (the location button): stop exploring; the area you're in opens again (or the away card).
     func endExplore() {
         homeUntil = Date().epoch + 4
         browseUntil = 0
         exploringId = nil
-        // A search pick also holds the map for 2 h: Back means back to where I am, now.
+        // A search pick also holds the map for 2 h: going home means where I am, now.
         manualUntil = 0
         browsing = false
         guard let here else { leaveArea(); return }
