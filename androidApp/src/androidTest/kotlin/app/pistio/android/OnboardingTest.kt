@@ -64,6 +64,9 @@ class OnboardingTest {
         rule.waitGone(hasText("Reviewer sign-in"))
     }
 
+    /** Past onboarding, on the Ski screen: the away card, or START if the emulator's last fix is at a resort. */
+    private fun onSkiScreen() = rule.waitUntil(30_000) { rule.has("EXPLORE RESORTS") || rule.has("START") }
+
     @Test fun nameStep_validatesAndSaves() {
         T.grantLocation()
         T.disclosureAnswered()
@@ -95,7 +98,7 @@ class OnboardingTest {
 
         rule.tapText("Advanced", substring = true)
         rule.tapText("Done")
-        rule.waitText("EXPLORE RESORTS")
+        onSkiScreen()
         val s = T.c.settings.current
         assertEquals("Ana Maria", s.displayName)
         assertTrue(s.nameConfirmed)
@@ -110,7 +113,7 @@ class OnboardingTest {
         rule.tapText("Developer sign-in", substring = true)
         rule.waitText("How do you ski?")
         rule.tapText("Skip")
-        rule.waitText("EXPLORE RESORTS")
+        onSkiScreen()
         assertTrue(T.c.settings.current.askedLevel)
         assertEquals("Developer", T.c.settings.current.displayName)
     }
@@ -131,7 +134,7 @@ class OnboardingTest {
         field.performTextClearance()
         field.performTextInput("Bogdan")
         rule.tapText("Continue")
-        rule.waitText("EXPLORE RESORTS")
+        onSkiScreen()
         assertEquals("Bogdan", T.c.settings.current.displayName)
     }
 }

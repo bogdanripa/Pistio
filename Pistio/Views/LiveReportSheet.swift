@@ -36,7 +36,7 @@ struct WayBadge: View {
                 Circle().fill(Color(argb: PisteMapStyle.shared.pisteColor(d: way.difficulty))).frame(width: 14, height: 14)
                     .overlay(Circle().stroke(.white, lineWidth: 1.5)).frame(width: 20, height: 20)
             }
-            Text(model.speech.shortName(way: way)).font(.body(13, .bold)).foregroundStyle(Color.brandNavy).lineLimit(1)
+            Text(model.speech.shortName(way: way)).font(.body(13, .bold)).foregroundStyle(Color.brandNavy).fitLines(2)
         }
         .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
         .background(Capsule().fill(Color.brandPowder))
@@ -119,8 +119,8 @@ struct ReportTiles: View {
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: k.reportSymbol).font(.system(size: 28, weight: .bold))
                 Spacer(minLength: 6)
-                Text(LiveReportStyle.shared.title(kind: k, sp: sp).uppercased()).font(.body(19, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
-                Text(LiveReportStyle.shared.hint(kind: k, sp: sp)).font(.body(12, .bold)).opacity(0.9).lineLimit(1)
+                Text(LiveReportStyle.shared.title(kind: k, sp: sp).uppercased()).font(.body(19, .heavy)).fitLines(2, scale: 0.6)
+                Text(LiveReportStyle.shared.hint(kind: k, sp: sp)).font(.body(12, .bold)).opacity(0.9).fitLines(2, scale: 0.8)
             }
             .foregroundStyle(k.onReportColor)
             .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
@@ -235,7 +235,7 @@ struct LiveReportSheet: View {
                     Label(here == nil ? sp.t(en: "Waiting for GPS…", ro: "Se caută GPS…")
                           : pinned.map { sp.t(en: "On ", ro: "Pe ") + sp.shortName(way: $0) } ?? sp.t(en: "At your spot", ro: "Unde ești acum"),
                           systemImage: "mappin.and.ellipse")
-                        .font(.body(15)).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.body(15)).foregroundStyle(.secondary).fitLines(2)
                 }
                 ReportTiles(onSent: { dismiss() })
                 NearbyReports()

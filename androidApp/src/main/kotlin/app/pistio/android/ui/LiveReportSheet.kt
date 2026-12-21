@@ -145,7 +145,7 @@ internal fun WayBadge(way: MapWay, sp: Speech) {
         Icon(way.icon, null, Modifier.size(14.dp), tint = Color.White)
         Spacer(Modifier.width(4.dp))
         Text(sp.shortName(way), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -277,8 +277,8 @@ private fun ReportTile(kind: ContributionKind, sp: Speech, enabled: Boolean, mod
         Icon(kind.reportIcon, null, Modifier.size(32.dp), tint = fg)
         Spacer(Modifier.height(8.dp))
         Text(LiveReportStyle.title(kind, sp).uppercase(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-            color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(LiveReportStyle.hint(kind, sp), style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.9f),
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

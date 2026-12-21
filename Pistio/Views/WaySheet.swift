@@ -41,7 +41,8 @@ struct WaySheet: View {
                             }
                         }
                     }
-                    if way.isLift, let e = PistioCore.shared.queueEstimate(contributions: model.contributions.all, liftId: way.id, now: Date().epoch) {
+                    let queueNow = way.isLift ? PistioCore.shared.queueEstimate(contributions: model.contributions.all, liftId: way.id, now: Date().epoch) : nil
+                    if let e = queueNow {
                         // "Typical queue now", from skiers' measured waits and reports in the last half hour.
                         HStack(spacing: 8) {
                             Circle().fill(Color(argb: LiveReportStyle.shared.queueColor(level: QueueLevel.companion.of(seconds: e.seconds))))
@@ -53,10 +54,23 @@ struct WaySheet: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    // Top or bottom? Each with how long it takes from here.
-                    EndChoice(way: way) { end in
-                        model.navigator.navigate(to: way, end: end)
-                        model.selectedWay = nil
+                    if way.isLift {
+                        // The wait the router counts on here (live, usual for this half hour, or your own usual),
+                        // and while a day is recording, your measured rides on it today.
+                        let info = LiftWaitInfo.companion.of(way: way, profile: model.routingProfile, conditions: model.conditions,
+                                                             today: model.recorder.isRecording ? model.todayQueues : nil, sp: sp)
+                        if !info.isEmpty {
+                            LiftWaitRows(info: info, showExpected: !(queueNow != nil && info.source == "live"),
+                                         title: sp.t(en: "Your rides today", ro: "Urcările tale azi"))
+                        }
+                    }
+                    // Top or bottom? Each with how long it takes from here. Only when I'm there (not exploring).
+                    if model.onLocation {
+                        EndChoice(way: way) { end in
+                            model.navigator.navigate(to: way, end: end)
+                            model.selectedWay = nil
+                        }
+                        .accessibilityIdentifier("takeMeTo")
                     }
                     Button(sp.t(en: "Give it a nickname", ro: "Dă-i o poreclă")) { naming = true }.buttonStyle(.borderless)
                 }
@@ -141,6 +155,43 @@ struct WaySheet: View {
 }
 
 
+/// A lift's queue, compactly: the wait to expect (a dot coloured by how bad), then your rides on it with
+/// their measured waits ("10:42 · 3 min wait"), [highlightAt] (a ride's boarding time) in bold.
+struct LiftWaitRows: View {
+    let info: LiftWaitInfo
+    var showExpected = true
+    let title: String
+    var highlightAt: Double? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if showExpected, let e = info.expected {
+                HStack(spacing: 8) {
+                    Circle().fill(Self.color(info.expectedLevel ?? QueueLevel.companion.of(seconds: 0))).frame(width: 10, height: 10)
+                    Text(e).font(.subheadline.weight(.semibold))
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("liftWaitExpected")
+            }
+            if !info.rides.isEmpty {
+                Text(title.uppercased()).font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(.secondary).padding(.top, 2)
+                ForEach(Array(info.rides.enumerated()), id: \.offset) { _, r in
+                    HStack(spacing: 8) {
+                        Circle().fill(Self.color(r.level)).frame(width: 8, height: 8)
+                        Text(r.line).font(.subheadline.monospacedDigit())
+                            .fontWeight(highlightAt == r.boardedAt ? .bold : .regular)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("liftRideWait")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    static func color(_ level: QueueLevel) -> Color { Color(argb: LiveReportStyle.shared.queueColor(level: level)) }
+}
+
 /// "Take me to…": the top or the bottom of a slope, a lift's bottom or top station, each with its time.
 struct EndChoice: View {
     @Environment(AppModel.self) private var model
@@ -162,11 +213,13 @@ struct EndChoice: View {
                     let primary = way.isLift ? end == .bottom : end == .top
                     Button { go(end) } label: {
                         VStack(spacing: 2) {
-                            Text(o?.label ?? WayEnds.shared.label(way: way, end: end, sp: sp)).font(.subheadline.weight(.bold)).lineLimit(1)
+                            Text(o?.label ?? WayEnds.shared.label(way: way, end: end, sp: sp)).font(.subheadline.weight(.bold))
+                                .multilineTextAlignment(.center).fitLines(2, scale: 0.8)
                             Text(o?.route.map { RouteAdvice.shared.about(seconds: $0.duration) }
                                  ?? (options.isEmpty ? "…" : sp.t(en: "from the lifts", ro: "de la instalații")))
-                                .font(.caption)
+                                .font(.caption).multilineTextAlignment(.center).fitLines(2, scale: 0.8)
                         }
+                        .padding(.vertical, 6).padding(.horizontal, 4)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .foregroundStyle(primary ? .white : Color.brandBlue)
                         .background(RoundedRectangle(cornerRadius: 14).fill(primary ? Color.brandBlue : Color.brandBlue.opacity(0.1)))

@@ -24,11 +24,11 @@ struct GuidanceBanner: View {
                     .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     if nav.awaitingStart {
-                        Text(nav.title ?? "Route").font(.title3.bold()).lineLimit(1)
+                        Text(nav.title ?? "Route").font(.title3.bold()).fitLines(2, scale: 0.85)
                         Text(nav.arrivalLine).font(.body(16, .heavy)).foregroundStyle(Color.brandBlue)
                         if let r = nav.route { Text(RouteAdvice.shared.detailLine(route: r, sp: model.speech)).font(.caption).foregroundStyle(.secondary) }
                     } else if let area = nav.previewArea {
-                        Text(nav.title ?? "Route").font(.title3.bold()).lineLimit(1)
+                        Text(nav.title ?? "Route").font(.title3.bold()).fitLines(2, scale: 0.85)
                         Text("Directions start once you're at \(area).").font(.caption)
                     } else if nav.state == .arrived {
                         Text("You've arrived").font(.title3.bold())
@@ -186,7 +186,7 @@ struct RideShareRow: View {
                 Text(f.ended ? RideShares.shared.endedLine(s: f, sp: sp) : RideShares.shared.followingLine(s: f, sp: sp))
                     .font(.caption.weight(f.ended ? .regular : .bold))
                     .foregroundStyle(f.ended ? Color.secondary : Color.brandNavy)
-                    .lineLimit(1)
+                    .fitLines(2)
                 Spacer(minLength: 0)
             }
         } else if let m = shares.mine {
@@ -198,7 +198,7 @@ struct RideShareRow: View {
                         ForEach(m.followers.prefix(4), id: \.id) { p in Avatar(name: p.name, picture: p.picture, size: 24, ring: .white, ringWidth: 2) }
                     }
                 }
-                Text(RideShares.shared.followersLine(mine: m, sp: sp)).font(.caption.bold()).foregroundStyle(Color.brandNavy).lineLimit(1)
+                Text(RideShares.shared.followersLine(mine: m, sp: sp)).font(.caption.bold()).foregroundStyle(Color.brandNavy).fitLines(2)
                 Spacer(minLength: 0)
                 Button { shares.endMine() } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain).foregroundStyle(.secondary)

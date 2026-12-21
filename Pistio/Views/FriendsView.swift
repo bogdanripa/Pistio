@@ -185,6 +185,7 @@ private struct IdentifiedWay: Identifiable {
 /// Night-sky header: the crew you're skiing with this trip (not all 100 friends), and Invite.
 struct CrewHero: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let crew: SkiGroup?
 
     var body: some View {
@@ -195,15 +196,33 @@ struct CrewHero: View {
                    title: crew != nil ? sp.t(en: "Your crew", ro: "Gașca ta") : sp.t(en: "Ski together", ro: "Schiați împreună")) {
             VStack(alignment: .leading, spacing: 12) {
                 if crew != nil {
-                    HStack(spacing: 14) {
+                    // Side by side under the avatars; at the accessibility text sizes one per row (72 pt columns cut
+                    // "Alexandru-Co…" and "nu partaj…").
+                    let rows = typeSize.isAccessibilitySize
+                    let layout = rows ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
+                    layout {
                         ForEach(members.prefix(6), id: \.id) { f in
                             let l = model.friends.friends.first { $0.id == f.id }
                             let on = l.map { !$0.sharingPaused && !$0.isStale(now: now) } ?? false
-                            VStack(spacing: 2) {
-                                Avatar(name: f.name, picture: f.picture, size: 50, ring: on ? .brandTeal : .white.opacity(0.3))
-                                Text(f.name.components(separatedBy: " ").first ?? f.name).font(.body(12, .bold)).foregroundStyle(.white)
-                                Text(on ? (l?.currentWay ?? "live") : l == nil ? sp.t(en: "not sharing", ro: "nu partajează") : sp.t(en: "paused", ro: "pauză"))
-                                    .font(.body(11, .bold)).foregroundStyle(on ? Color.brandTeal : .white.opacity(0.55)).lineLimit(1).frame(maxWidth: 72)
+                            let first = f.name.components(separatedBy: " ").first ?? f.name
+                            let status = on ? (l?.currentWay ?? "live") : l == nil ? sp.t(en: "not sharing", ro: "nu partajează") : sp.t(en: "paused", ro: "pauză")
+                            if rows {
+                                HStack(spacing: 12) {
+                                    Avatar(name: f.name, picture: f.picture, size: 44, ring: on ? .brandTeal : .white.opacity(0.3))
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text(first).font(.body(12, .bold)).foregroundStyle(.white).fitLines(nil)
+                                        Text(status).font(.body(11, .bold)).foregroundStyle(on ? Color.brandTeal : .white.opacity(0.55)).fitLines(nil)
+                                    }
+                                    .fixedSize(horizontal: false, vertical: true)
+                                }
+                            } else {
+                                VStack(spacing: 2) {
+                                    Avatar(name: f.name, picture: f.picture, size: 50, ring: on ? .brandTeal : .white.opacity(0.3))
+                                    Text(first).font(.body(12, .bold)).foregroundStyle(.white)
+                                        .multilineTextAlignment(.center).fitLines(2, scale: 0.7).frame(maxWidth: 72)
+                                    Text(status)
+                                        .font(.body(11, .bold)).foregroundStyle(on ? Color.brandTeal : .white.opacity(0.55)).multilineTextAlignment(.center).fitLines(2, scale: 0.8).frame(maxWidth: 72)
+                                }
                             }
                         }
                     }

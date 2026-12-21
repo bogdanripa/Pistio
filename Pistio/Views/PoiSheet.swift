@@ -39,13 +39,17 @@ struct PoiSheet: View {
             Text(poi.name ?? poi.displayName.capitalized).font(.title2.bold())
             Text(kind).foregroundStyle(.secondary)
             Text(toiletLine.0).font(.headline).foregroundStyle(toiletLine.1)
-            Button {
-                model.navigator.navigate(to: poi.coordinate, name: poi.name ?? poi.displayName, overview: true)
-                dismiss()
-            } label: {
-                Text(t("Take me there", "Du-mă acolo")).frame(maxWidth: .infinity)
+            // Directions only when I'm there (not exploring from afar).
+            if model.onLocation {
+                Button {
+                    model.navigator.navigate(to: poi.coordinate, name: poi.name ?? poi.displayName, overview: true)
+                    dismiss()
+                } label: {
+                    Text(t("Take me there", "Du-mă acolo")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("takeMeThere")
             }
-            .buttonStyle(.borderedProminent)
             Text(t("Been to the toilets here?", "Ați fost la toaleta de aici?")).font(.subheadline.weight(.semibold))
             HStack {
                 Button(t("Slope level", "La nivel")) { model.reportToilets(at: poi, level: .slopeLevel) }

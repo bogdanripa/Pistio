@@ -112,7 +112,21 @@ BACK = "Back to where I am"
 
 def explore_from_away_card(name="Sinaia"):
     tap("EXPLORE RESORTS")
-    row = wait(name, 15)
+    row = wait(name, 8)
+    if row is None:
+        # Not in the list: search for it.
+        tap("Search any ski area")
+        time.sleep(1)
+        adb("shell", "input", "text", name)
+        time.sleep(2)
+        row = None
+        for _ in range(15):
+            # The row, not the search field that now says the same.
+            hits = [n for n in nodes() if name.lower() in label(n).lower() and n.get("class", "") != "android.widget.EditText"]
+            if hits:
+                row = hits[-1]
+                break
+            time.sleep(1)
     if row is None:
         raise AssertionError(f"no row for {name}")
     x, y = centre(row)

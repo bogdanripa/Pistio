@@ -16,7 +16,7 @@ $ADB shell settings put global animator_duration_scale 0
 $ADB shell svc power stayon true
 $ADB shell rm -rf /data/local/tmp/pistio-shots
 $ADB logcat -c
-./gradlew :androidApp:connectedDebugAndroidTest ${ARGS[@]+"${ARGS[@]}"}
+./gradlew :androidApp:${TEST_TASK:-connectedDebugAndroidTest} ${GRADLE_EXTRA:-} ${ARGS[@]+"${ARGS[@]}"}
 rc=$?
 mkdir -p "$SHOTS"
 $ADB pull /data/local/tmp/pistio-shots/. "$SHOTS" >/dev/null 2>&1

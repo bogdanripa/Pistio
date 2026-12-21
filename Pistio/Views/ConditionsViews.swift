@@ -20,7 +20,7 @@ struct ConditionsLine: View {
                 Image(systemName: WeatherIcon.name(c?.top?.code.map { Int(truncating: $0) }))
                     .symbolRenderingMode(.multicolor)
                 Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.t(en: "Conditions, forecast and webcams", ro: "Condiții, prognoză și camere"))
-                    .lineLimit(1)
+                    .fitLines(2, scale: 0.85)
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
             }
             .font(.body(14, .semibold)).foregroundStyle(Color.brandInk)
@@ -256,11 +256,11 @@ struct ForecastList: View {
         VStack(spacing: 0) {
             ForEach(Array(c.forecast.prefix(7).enumerated()), id: \.offset) { i, d in
                 HStack(spacing: 10) {
-                    Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(14, .bold)).frame(width: 48, alignment: .leading)
+                    Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(14, .bold)).fitLines(1, scale: 0.5).frame(width: 48, alignment: .leading)
                     Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).frame(width: 28)
-                    Text(ConditionsWords.shared.weather(code: d.code, s: sp)).font(.body(14)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(ConditionsWords.shared.weather(code: d.code, s: sp)).font(.body(14)).foregroundStyle(.secondary).fitLines(2, scale: 0.8)
                     Spacer()
-                    Text(ConditionsWords.shared.daySnow(d: d)).font(.body(13, .bold)).foregroundStyle(Color.brandBlue).frame(width: 48, alignment: .trailing)
+                    Text(ConditionsWords.shared.daySnow(d: d)).font(.body(13, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.5).frame(width: 48, alignment: .trailing)
                     Text("\(ConditionsWords.shared.temp(c: d.hiC)) / \(ConditionsWords.shared.temp(c: d.loC))").font(.body(14, .semibold)).frame(width: 80, alignment: .trailing)
                 }
                 .padding(.vertical, 9)
@@ -327,7 +327,7 @@ struct WebcamCarousel: View {
                     Text("LIVE").font(.body(10, .heavy)).tracking(1).padding(.horizontal, 5).padding(.vertical, 1)
                         .background(Color.brandSignal, in: Capsule()).foregroundStyle(.white)
                 }
-                Text(w.name).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(1)
+                Text(w.name).font(.body(14, .bold)).foregroundStyle(.white).fitLines(2, scale: 0.7)
             }
             .padding(10)
         }
@@ -494,6 +494,8 @@ struct ExploreView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    /// Opened from the top bar's "Search ski areas": the search field starts focused, keyboard up.
+    @State private var searching = false
 
     var body: some View { trackedBody.tracked("ExploreView") }
 
@@ -521,7 +523,12 @@ struct ExploreView: View {
                     Text(sp.t(en: "No ski area by that name.", ro: "Nicio zonă de schi cu acest nume.")).foregroundStyle(.secondary)
                 }
             }
-            .searchable(text: $query, prompt: sp.t(en: "Search any ski area", ro: "Caută orice zonă de schi"))
+            .searchable(text: $query, isPresented: $searching, prompt: sp.t(en: "Search any ski area", ro: "Caută orice zonă de schi"))
+            .onAppear {
+                guard model.exploreSearch else { return }
+                model.exploreSearch = false
+                Task { try? await Task.sleep(for: .milliseconds(400)); searching = true }
+            }
             .navigationTitle(sp.t(en: "Explore", ro: "Explorează"))
             .toolbar { Button(sp.t(en: "Done", ro: "Gata")) { dismiss() } }
         }
@@ -533,8 +540,8 @@ struct ExploreView: View {
             Text(String(r.area.name.prefix(1)).uppercased()).font(.display(18)).foregroundStyle(.white)
                 .frame(width: 40, height: 40).background(Brand.glow, in: RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 2) {
-                Text(r.area.name).font(.body(16, .bold)).foregroundStyle(Color.brandInk).lineLimit(1)
-                Text(r.subtitle(s: model.speech)).font(.body(13)).foregroundStyle(.secondary).lineLimit(1)
+                Text(r.area.name).font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(2)
+                Text(r.subtitle(s: model.speech)).font(.body(13)).foregroundStyle(.secondary).fitLines(2)
             }
             Spacer(minLength: 0)
             if let t = c?.top?.tempC { Text(ConditionsWords.shared.temp(c: t)).font(.body(15, .bold)).foregroundStyle(Color.brandInk) }

@@ -198,11 +198,11 @@ private fun DayRow(d: DaySummary, modifier: Modifier) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(d.name ?: Format.day(d.start), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(d.name ?: Format.day(d.start), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${d.stats.runs} runs · ${Format.distance(d.stats.downhillDistance)} · ${Format.distance(d.stats.verticalDescent)} vertical" +
                     if (d.queueTime >= 60) " · ${Format.duration(d.queueTime)} in queues" else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (d.source != TrackSource.RECORDED) Text(d.source.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = Brand.Blue)
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -265,7 +265,6 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
             SectionTitle(sp.t("Stats", "Statistici"), Modifier.padding(top = 16.dp))
             StatsGrid(ins.stats)
             HighlightsCard(ins, sp, onOpen = { selected = it })
-            if (d.liftQueues.isNotEmpty()) LiftQueuesCard(d.liftQueues, sp)
             SectionTitle(sp.t("Timeline", "Cronologie"), Modifier.padding(top = 16.dp))
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(22.dp)).padding(vertical = 6.dp)) {
                 ins.entries.forEachIndexed { i, e ->
@@ -349,8 +348,8 @@ private fun SelectionChip(ins: DayInsights, i: Int, sp: Speech, modifier: Modifi
         EntryBadge(e, 26.dp)
         Spacer(Modifier.width(8.dp))
         Column {
-            Text(DayInsights.title(e, sp), style = MaterialTheme.typography.titleSmall, color = Brand.Navy, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(DayInsights.subtitle(e, sp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF4B5563), maxLines = 1)
+            Text(DayInsights.title(e, sp), style = MaterialTheme.typography.titleSmall, color = Brand.Navy, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(DayInsights.subtitle(e, sp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF4B5563), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -416,7 +415,8 @@ private fun EntryBadge(e: DayEntry, size: androidx.compose.ui.unit.Dp) {
 /** A timeline row named after its slope or lift; tapped, it shows it on the map and opens its numbers. */
 @Composable
 private fun EntryRow(ins: DayInsights, i: Int, e: DayEntry, sp: Speech, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(if (selected) Brand.Blue.copy(alpha = 0.08f) else Color.Transparent).clickable(onClick = onClick)
+    Column(Modifier.fillMaxWidth().testTag(if (e.isLift) "timeline_lift" else "timeline_entry")
+        .background(if (selected) Brand.Blue.copy(alpha = 0.08f) else Color.Transparent).clickable(onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EntryBadge(e, 34.dp)
@@ -424,9 +424,9 @@ private fun EntryRow(ins: DayInsights, i: Int, e: DayEntry, sp: Speech, selected
             Column(Modifier.weight(1f)) {
                 Text(DayInsights.title(e, sp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                     color = if (e.isBreak) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(DayInsights.subtitle(e, sp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text(Format.time(e.start), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -463,11 +463,17 @@ private fun EntryDetail(ins: DayInsights, e: DayEntry, sp: Speech) {
                     }
                 }
             }
-            DayEntryKind.LIFT -> Row {
-                MiniStat(Format.duration(e.movingTime), sp.t("Ride", "Urcare"), Modifier.weight(1f))
-                MiniStat(if (e.wait >= 30) Format.duration(e.wait) else sp.t("None", "Deloc"), sp.t("Queue", "Coadă"), Modifier.weight(1f),
-                    if (e.wait >= 300) Brand.Signal else Color.Unspecified)
-                MiniStat("+" + Format.distance(e.vertical), sp.t("Climb", "Diferență"), Modifier.weight(1f))
+            DayEntryKind.LIFT -> {
+                Row {
+                    MiniStat(Format.duration(e.movingTime), sp.t("Ride", "Urcare"), Modifier.weight(1f))
+                    MiniStat(if (e.wait >= 30) Format.duration(e.wait) else sp.t("None", "Deloc"), sp.t("Queue", "Coadă"), Modifier.weight(1f),
+                        if (e.wait >= 300) Brand.Signal else Color.Unspecified)
+                    MiniStat("+" + Format.distance(e.vertical), sp.t("Climb", "Diferență"), Modifier.weight(1f))
+                }
+                // Every ride on this lift that day with its measured queue, this one in bold.
+                val rides = remember(ins, e) { e.way?.let { app.pistio.core.routing.LiftWaitInfo.dayRides(ins.entries, it.id, sp) }.orEmpty() }
+                if (rides.isNotEmpty()) LiftWaitRows(app.pistio.core.routing.LiftWaitInfo(null, null, "", rides),
+                    sp.t("Your rides on this lift", "Urcările tale cu instalația"), Modifier.padding(top = 10.dp), highlightAt = e.start)
             }
             DayEntryKind.BREAK -> {}
         }
@@ -592,8 +598,8 @@ private fun HighlightsCard(ins: DayInsights, sp: Speech, onOpen: (Int) -> Unit) 
 private fun HighlightTile(value: String, label: String, name: String?, color: Color, labelColor: Color, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clickable(onClick = onClick)) {
         Text(value, fontFamily = PistioType.Display, style = MaterialTheme.typography.headlineSmall, color = color, maxLines = 1)
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = labelColor, maxLines = 1)
-        name?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = labelColor, maxLines = 2)
+        name?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -646,46 +652,3 @@ private fun ImportSheet(vm: AppViewModel) {
     }
 }
 
-/**
- * The day's lift queues: a dark lift-ticket header with the totals, then one bar per ride, coloured from
- * walk-on green to long-wait red, scaled to the longest wait of the day.
- */
-@Composable
-private fun LiftQueuesCard(queues: List<app.pistio.core.activity.LiftQueue>, sp: app.pistio.core.i18n.Speech) {
-    val totals = remember(queues) { app.pistio.core.activity.QueueTotals.of(queues) }
-    SectionTitle(sp.t("Lift queues", "Cozi la lift"))
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.RoundedCornerShape(22.dp))) {
-        Row(Modifier.fillMaxWidth().background(Brand.hero, androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-            .padding(horizontal = 18.dp, vertical = 14.dp)) {
-            val label = Color.White.copy(alpha = 0.65f)
-            BigStat(Format.duration(totals.total), sp.t("Queuing", "La coadă"), Modifier.weight(1f), Color.White, label)
-            BigStat(totals.longest?.let { app.pistio.core.community.LiveReportStyle.wait(it.wait, sp) } ?: "–", sp.t("Longest", "Cea mai lungă"),
-                Modifier.weight(1f), totals.longest?.level?.color ?: Color.White, label)
-            BigStat("${totals.queued}/${totals.rides}", sp.t("Rides with a wait", "Cu așteptare"), Modifier.weight(1f), Color.White, label)
-        }
-        val longest = (totals.longest?.wait ?: 0.0).coerceAtLeast(60.0)
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            queues.forEach { q ->
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(q.liftName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(Format.time(q.boardedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(10.dp))
-                        Text(app.pistio.core.community.LiveReportStyle.wait(q.wait, sp).uppercase(), style = MaterialTheme.typography.titleMedium,
-                            fontFamily = PistioType.Display, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.CircleShape)) {
-                        Box(Modifier.fillMaxWidth((q.wait / longest).toFloat().coerceIn(0.04f, 1f)).height(8.dp)
-                            .background(q.level.color, androidx.compose.foundation.shape.CircleShape))
-                    }
-                }
-            }
-            Text(sp.t("Measured from your track: from slowing down near the bottom station until the ride started. " +
-                "Shared as live queue times with skiers at the resort.",
-                "Măsurat din traseul tău: de când ai încetinit lângă stația de jos până a pornit urcarea. " +
-                "Trimis ca timp de așteptare live pentru schiorii din stațiune."),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}

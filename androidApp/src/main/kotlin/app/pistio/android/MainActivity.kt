@@ -48,6 +48,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Debug-only test hooks: the next N area loads fail as "busy", and a shorter quiet retry.
+        if (BuildConfig.DEBUG) intent?.let { i ->
+            i.getIntExtra("debug.pistio.area_busy", -1).takeIf { it >= 0 }?.let { app.pistio.android.data.ResortRepository.forceBusyLoads = it }
+            i.getLongExtra("debug.pistio.area_busy_retry_ms", -1L).takeIf { it > 0 }?.let { app.pistio.android.data.ResortRepository.busyRetryMs = it }
+        }
+        // Opened again (not a rotation) while exploring another area: home, or my own resort if I'm at one.
+        if (savedInstanceState == null) vm.container.autoResort.takeIf { it.browsing.value }?.let { auto ->
+            Diag.log("explore", "exit", mapOf("reason" to "relaunch", "area" to vm.resorts.info.value?.id))
+            auto.endExplore(logged = true)
+        }
         // Pistio is a light app, also when the phone is in dark mode: dark status and nav bar icons.
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
@@ -132,6 +142,7 @@ class MainActivity : ComponentActivity() {
 
     private fun stopForegroundUpdates() {
         client.removeLocationUpdates(callback)
+        app.pistio.android.data.LocationUse.updating("screen", false)
         locationMode = 0
     }
 
@@ -151,6 +162,7 @@ class MainActivity : ComponentActivity() {
         if (want == locationMode) return
         client.removeLocationUpdates(callback)
         locationMode = want
+        app.pistio.android.data.LocationUse.updating("screen", true)
         Diag.log("location", "foreground_mode", mapOf("gps" to atArea))
         if (atArea) {
             client.requestLocationUpdates(LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000).build(), callback, Looper.getMainLooper())

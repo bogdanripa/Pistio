@@ -111,8 +111,9 @@ struct BigStat: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(value).font(.display(28)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label.uppercased()).font(.body(11, .bold)).tracking(0.8).foregroundStyle(labelColor)
+            Text(value).font(.display(28)).foregroundStyle(color).fitLines(1, scale: 0.5)
+            // One word per line at most: shrink rather than break "VERTICAL" into "VERTIC / AL".
+            Text(label.uppercased()).font(.body(11, .bold)).tracking(0.8).foregroundStyle(labelColor).fitLines(2, scale: 0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -81,7 +81,7 @@ struct PistioApp: App {
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
                 if phase == .active { Analytics.foreground(); model.recorder.appBecameActive(); model.cameToFront() }
-                if phase == .background { Analytics.background(); model.recorder.appLeftForeground() }
+                if phase == .background { Analytics.background(); model.recorder.appLeftForeground(); model.logBackgroundState() }
                 if phase != .inactive { model.friendNudgeIfReady?.refresh() }
                 // Bump to add a friend: only while the app is on screen.
                 if phase != .inactive { BumpToFriend.shared.scene(active: phase == .active) }

@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Automatic ski day: notice arriving at a ski area and the first lift ride while the app is closed
-         (geofences, a 6-hourly network fix, low-power fixes at the ski area). Asked for after an in-app disclosure. -->
+         (geofences, a 6-hourly network fix, a few minutes of GPS after reaching a lift). Asked for after an in-app disclosure. -->
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- Geofences don't survive a reboot: armed again on boot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -83,6 +83,12 @@
 
         <service
             android:name=".data.RecordingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <!-- Up to 5 minutes of precise GPS after a lift-base geofence, to see whether the ski day has started -->
+        <service
+            android:name=".data.BurstService"
             android:exported="false"
             android:foregroundServiceType="location" />
 

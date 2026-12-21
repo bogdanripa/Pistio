@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import Shared
 
 /// Downloads OpenStreetMap piste/lift data, caches it for offline use and builds the routing graph
@@ -59,6 +60,8 @@ final class ResortStore {
 
     /// Left the ski area: the map closes until the next one.
     func close() {
+        // A map still loading (an explored area) mustn't open after this.
+        if isLoading { loadToken = UUID(); isLoading = false; loadingName = nil; loadingSince = nil; pendingInfo = nil }
         guard current != nil else { return }
         current = nil
         currentInfo = nil
@@ -68,6 +71,8 @@ final class ResortStore {
     /// Opens a resort from the offline cache, downloading it first if needed.
     func select(_ info: ResortInfo, forceRefresh: Bool = false) async {
         if !forceRefresh, let map = recent[info.id] {
+            loadToken = UUID() // anything still loading is older than this pick
+            isLoading = false; loadingName = nil; loadingSince = nil
             Diag.log("area", "load", ["id": info.id, "source": "memory", "ms": 0])
             show(map, info)
             return
@@ -85,6 +90,11 @@ final class ResortStore {
         defer { if loadToken == token { isLoading = false; loadingName = nil; loadingSince = nil } }
         let file = dir.appendingPathComponent("\(info.id).json")
         do {
+            #if DEBUG
+            // UI tests: `-areaBusyTimes N`: the first N loads find the map servers busy.
+            let busy = UserDefaults.standard.integer(forKey: "areaBusyTimes")
+            if busy > Self.debugBusyCount { Self.debugBusyCount += 1; try await Task.sleep(for: .seconds(1)); throw OverpassError.busy }
+            #endif
             if forceRefresh || !FileManager.default.fileExists(atPath: file.path) {
                 let t1 = Date()
                 let (data, from) = try await download(info)
@@ -108,11 +118,52 @@ final class ResortStore {
             if recentOrder.count > 4 { recent[recentOrder.removeFirst()] = nil }
             Diag.log("area", "load", ["id": info.id, "name": info.name, "source": source, "downloadMs": downloadMs,
                                       "ms": Int(Date().timeIntervalSince(t0) * 1000), "ways": map.ways.count])
+            // A newer pick came while this one loaded (Explore tapped while the area I'm in was still opening): that
+            // one wins, this map stays cached only.
+            guard loadToken == token else { Diag.log("area", "load_superseded", ["id": info.id]); return }
             show(map, info)
         } catch {
             Diag.error("area", "load_failed", error, ["id": info.id, "name": info.name, "source": source, "ms": Int(Date().timeIntervalSince(t0) * 1000)])
-            lastError = "Couldn't load \(info.name). \(Self.describe(error))"
             failed = info
+            if Self.isBusy(error) {
+                // The map servers are full: a calm word, and quiet retries while this area is still the one picked and
+                // the app is on screen (no background polling), ten at most.
+                lastError = Self.describe(OverpassError.busy)
+                busyRetry(info)
+            } else {
+                lastError = "Couldn't load \(info.name). \(Self.describe(error))"
+            }
+        }
+    }
+
+    #if DEBUG
+    private static var debugBusyCount = 0
+    #endif
+    /// Quiet retries per area after "busy", and the wait between them (`-areaRetrySeconds` shortens it in tests).
+    @ObservationIgnored private var busyTries: [String: Int] = [:]
+    private static var busyRetryAfter: Double {
+        #if DEBUG
+        let t = UserDefaults.standard.double(forKey: "areaRetrySeconds"); if t > 0 { return t }
+        #endif
+        return 60
+    }
+
+    static func isBusy(_ error: Error) -> Bool {
+        if error is OverpassError { return true }
+        if let u = error as? URLError, u.code == .timedOut || u.code == .cannotConnectToHost { return true }
+        return false
+    }
+
+    private func busyRetry(_ info: ResortInfo) {
+        let n = (busyTries[info.id] ?? 0) + 1
+        busyTries[info.id] = n
+        guard n <= 10 else { Diag.log("area", "busy_gave_up", ["id": info.id]); return }
+        Diag.log("area", "busy_retry_scheduled", ["id": info.id, "try": n])
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.busyRetryAfter))
+            guard self.failed?.id == info.id, !self.isLoading, UIApplication.shared.applicationState == .active else { return }
+            await self.select(info)
+            if self.currentInfo?.id == info.id { self.busyTries[info.id] = nil }
         }
     }
 
@@ -178,7 +229,8 @@ final class ResortStore {
         let b = info.box
         let body: [String: Any] = ["id": info.id, "name": info.name,
                                    "bbox": [b.minLatitude, b.minLongitude, b.maxLatitude, b.maxLongitude], "query": query]
-        var req = URLRequest(url: PistioServer.base.appendingPathComponent("api/area"), timeoutInterval: 10)
+        // The server is the main path: when the public map servers are full it keeps trying them for a while.
+        var req = URLRequest(url: PistioServer.base.appendingPathComponent("api/area"), timeoutInterval: 60)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
@@ -222,12 +274,12 @@ final class ResortStore {
 
     static let userAgent: String = {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        return "Pistio-iOS/\(v) (pistio@bogdanripa.com)"
+        return "Pistio-iOS/\(v) (support@pistioapp.com)"
     }()
 
     /// Words for people, not NSError codes.
     static func describe(_ error: Error) -> String {
-        if error is OverpassError { return "The map server is busy. Try again in a minute." }
+        if error is OverpassError { return "Map servers are busy. We'll keep trying." }
         if let u = error as? URLError {
             switch u.code {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:

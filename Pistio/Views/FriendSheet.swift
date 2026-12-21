@@ -35,7 +35,7 @@ struct FriendSheet: View {
             HStack(spacing: 14) {
                 Avatar(name: name, picture: saved?.picture, size: 68, ring: fresh ? Color.brandTeal : .white.opacity(0.3))
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(name.uppercased()).font(.display(28)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(name.uppercased()).font(.display(28)).foregroundStyle(.white).fitLines(2, scale: 0.6)
                     HStack(spacing: 6) {
                         if fresh { LiveDot() }
                         Text(headline(sp, live, saved, now)).font(.body(14, .semibold))
@@ -75,6 +75,8 @@ struct FriendSheet: View {
                 .padding(.vertical, 14)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
 
+                // Directions only when I'm at the ski area (not exploring it from afar, not at home).
+                if model.onLocation {
                 Button {
                     model.selectedTab = .ski
                     dismiss()
@@ -92,6 +94,7 @@ struct FriendSheet: View {
                 }
                 .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNight)
                 .buttonBorderShape(.capsule)
+                }
             }
 
             ShowOnMapButton(enabled: canSee, stale: live.map { $0.isStale(now: now) } ?? false,
@@ -189,7 +192,7 @@ private struct FriendStat: View {
     var body: some View {
         VStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandBlue)
-            Text(value).font(.body(16, .bold)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.6)
+            Text(value).font(.body(16, .bold)).foregroundStyle(tint).multilineTextAlignment(.center).fitLines(2, scale: 0.6)
             Text(label.uppercased()).font(.body(10, .bold)).tracking(0.8).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)

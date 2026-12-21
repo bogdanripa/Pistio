@@ -15,6 +15,10 @@ import kotlinx.serialization.json.Json
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** One of your own measured queues at a lift: the local half hour you joined it (0–47) and the wait (s). */
+@Serializable
+data class OwnWait(val slot: Int, val wait: Double)
+
 /** What we've learned about one kind of slope (or walking): how much faster or slower than the default. */
 @Serializable
 data class PaceStat(
@@ -46,12 +50,22 @@ data class PaceBook(
     val learnedDays: List<String> = emptyList(),
     /** Your recent rides bottom to top (s) per lift way id, newest last: each lift's own speed. */
     val liftRides: Map<String, List<Double>> = emptyMap(),
+    /**
+     * Your own measured queue waits (s, before getting on) per lift way id, each with the local half hour it was
+     * in, newest last: so the router knows *this* lift at *this* time of day even where nobody else measured it.
+     */
+    val liftQueueLog: Map<String, List<OwnWait>> = emptyMap(),
+    /** Days whose lift queues are in [liftQueueLog] (days learned before it existed are backfilled once). */
+    val queueDays: List<String> = emptyList(),
 ) {
     /** For the apps (Swift sees no default arguments): a book without lift rides. */
     constructor(slopes: Map<String, PaceStat>, walk: PaceStat, liftWaits: Map<String, List<Double>>, learnedDays: List<String>) :
         this(slopes, walk, liftWaits, learnedDays, emptyMap())
 
-    val isEmpty: Boolean get() = slopes.isEmpty() && walk.runs == 0 && liftWaits.isEmpty() && liftRides.isEmpty()
+    val isEmpty: Boolean get() = slopes.isEmpty() && walk.runs == 0 && liftWaits.isEmpty() && liftRides.isEmpty() && liftQueueLog.isEmpty()
+
+    /** [dayId] still has something to teach: its pace, or (for days learned before) its lift queues. */
+    fun needsLearning(dayId: String): Boolean = dayId !in learnedDays || dayId !in queueDays
 
     /** [base] with this skier's own pace on every colour, on the flat and at the lifts. */
     fun apply(base: SkierProfile): SkierProfile = base.copy(
@@ -64,14 +78,32 @@ data class PaceBook(
             osm to t.boardingTime * (1 - w) + median(waits) * w
         }.toMap(),
         liftRide = liftRides.filterValues { it.isNotEmpty() }.mapValues { (_, r) -> median(r) },
+        liftWaitLog = liftQueueLog.filterValues { it.isNotEmpty() },
     )
 
     /** Learns from one recorded day placed on [map]. A day learned before is ignored. */
-    fun learn(day: SkiDay, map: ResortMap, base: SkierProfile): PaceBook {
-        if (day.id in learnedDays) return this
+    fun learn(day: SkiDay, map: ResortMap, base: SkierProfile): PaceBook =
+        learn(day, map, base, kotlinx.datetime.TimeZone.currentSystemDefault())
+
+    /** [learn] with the resort's time zone for the half hours of [liftQueueLog]. */
+    fun learn(day: SkiDay, map: ResortMap, base: SkierProfile, zone: kotlinx.datetime.TimeZone): PaceBook {
+        if (!needsLearning(day.id)) return this
+        val withQueues = learnQueues(day.liftQueues.filter { it.liftId in map.ways }, zone).copy(queueDays = (queueDays + day.id).takeLast(MAX_DAYS_KEPT))
+        if (day.id in learnedDays) return withQueues
         val legs = DayOnMap(map).legs(day.points, day.segments)
         val waits = day.liftQueues.mapNotNull { q -> map.ways[q.liftId]?.liftType?.let { it to q.wait } }
-        return learn(legs, waits, base).copy(learnedDays = (learnedDays + day.id).takeLast(MAX_DAYS_KEPT))
+        return withQueues.learn(legs, waits, base).copy(learnedDays = (learnedDays + day.id).takeLast(MAX_DAYS_KEPT))
+    }
+
+    /** Adds a day's measured queues to [liftQueueLog], each lift keeping its last [MAX_QUEUES_PER_LIFT]. */
+    fun learnQueues(queues: List<app.pistio.core.activity.LiftQueue>, zone: kotlinx.datetime.TimeZone): PaceBook {
+        if (queues.isEmpty()) return this
+        val log = liftQueueLog.toMutableMap()
+        for (q in queues.sortedBy { it.boardedAt }) {
+            val slot = LiftWaits.slot(q.joinedAt, zone).second
+            log[q.liftId] = ((log[q.liftId] ?: emptyList()) + OwnWait(slot, q.wait)).takeLast(MAX_QUEUES_PER_LIFT)
+        }
+        return copy(liftQueueLog = log)
     }
 
     /** Learns from a day's [legs] and the lift queues measured that day ([waits]: lift type and seconds). */
@@ -145,6 +177,8 @@ data class PaceBook(
         const val MIN_RUNS_SHOWN = 3
         const val MAX_WAITS_KEPT = 15
         const val MAX_RIDES_KEPT = 10
+        /** Own measured queues kept per lift for [liftQueueLog]. */
+        const val MAX_QUEUES_PER_LIFT = 30
         /** A ride counts as whole when it starts and ends this close to the lift's ends (m). */
         const val RIDE_END_RADIUS = 150.0
         const val MAX_DAYS_KEPT = 60

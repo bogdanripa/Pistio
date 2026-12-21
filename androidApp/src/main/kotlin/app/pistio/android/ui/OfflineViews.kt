@@ -72,7 +72,7 @@ fun OfflineBadge(vm: AppViewModel, sp: Speech) {
         Icon(if (!online) Icons.Filled.WifiOff else if (ok) Icons.Filled.CloudDone else Icons.Filled.CloudDownload, null,
             Modifier.size(16.dp), tint = tint)
         Spacer(Modifier.width(6.dp))
-        Text(state.label(sp, pending), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = tint, maxLines = 1)
+        Text(state.label(sp, pending), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = tint, maxLines = 2)
     }
 }
 

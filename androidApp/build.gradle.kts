@@ -67,7 +67,7 @@ android {
         applicationId = "app.pistio.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30
+        versionCode = 36
         versionName = "1.0.2"
         // Test hooks (developer sign-in with demo friends, tools/replay) in a release build, for verifying on replays of
         // real days: ./gradlew :androidApp:assembleRelease -Ppistio.replay=true. Never set for store builds.
@@ -94,9 +94,20 @@ android {
         }
     }
 
+    // `-PtestBuildType=minified`: the UI tests against an R8-shrunk build (the release's rules, debug hooks on).
+    testBuildType = (project.findProperty("testBuildType") as String?) ?: "debug"
     buildTypes {
+        create("minified") {
+            initWith(getByName("debug"))
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", "proguard-test.pro")
+            matchingFallbacks += listOf("debug")
+        }
         release {
+            // R8 (Play's DEX optimisation check, due Feb 2027): off until the `minified` UI suite is green.
+            // On the R8 build the area lookup fell through to Overpass where debug finds the resort locally.
             isMinifyEnabled = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
@@ -136,6 +147,8 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.service)
+    // ProcessLifecycleOwner: the app going to the background (location bg_state).
+    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.play.services.location)

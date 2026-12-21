@@ -121,7 +121,7 @@ class LiftWaitsAndPaceTest {
         assertTrue(top.steps.any { it.wayId == ursul.id }, top.summary)
         assertTrue(top.duration > bottom.duration)
         assertEquals(red.geometry.first(), app.pistio.core.routing.WayEnds.coordinate(red, app.pistio.core.routing.WayEnd.TOP))
-        assertTrue(app.pistio.core.routing.WayEnds.label(red, app.pistio.core.routing.WayEnd.BOTTOM, sp).startsWith("Bottom of "))
+        assertTrue(app.pistio.core.routing.WayEnds.label(red, app.pistio.core.routing.WayEnd.BOTTOM, sp) == "Bottom")
         assertEquals(app.pistio.core.routing.WayEnd.TOP, app.pistio.core.routing.WayEnds.parse("Sus"))
         assertEquals(null, app.pistio.core.routing.WayEnds.parse("hmm"))
     }

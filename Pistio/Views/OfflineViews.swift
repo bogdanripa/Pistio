@@ -15,7 +15,7 @@ struct OfflineBadge: View {
             Label(state.label(sp: model.speech, pending: Int32(model.uploads.pending)),
                   systemImage: online ? (ok ? "checkmark.icloud.fill" : "icloud.and.arrow.down") : "wifi.slash")
                 .font(.caption2.weight(.bold))
-                .lineLimit(1)
+                .fitLines(2, scale: 0.85)
                 .foregroundStyle(online ? Color.brandTeal : (ok ? Color.brandInk : .orange))
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(.regularMaterial, in: Capsule())

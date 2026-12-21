@@ -123,10 +123,9 @@ def case_process_death_exploring():
     assert not pid(), "am kill left the process"
     geo(BUCHAREST)
     open_app()
-    # The process is new: Explore is gone, the app opens where I am.
-    if wait(ui.BAR, 8) is not None:
-        ui.back_to(ui.AWAY)
+    # The process is new: Explore is gone, the app opens where I am (home).
     see(ui.AWAY, 40)
+    absent(ui.BAR)
     absent("START")
     shot("relaunch-after-kill-exploring")
 
@@ -148,9 +147,16 @@ def case_process_death_recording():
     resumed = logs(r"recording/resume")
     shot("relaunch-after-kill-recording")
     assert resumed, "no recording/resume in the log"
+    # GPS on again: the recording service in the foreground, and its updates on when the app goes to the background.
+    svc = sh(f"dumpsys activity services {PKG}/.data.RecordingService")
+    assert "isForeground=true" in svc, "recording service not in the foreground after the restart"
+    home()
+    bg = logs(r"location/bg_state")
+    assert bg and "updating=true" in bg[-1] and "recording=true" in bg[-1], f"bg_state after restart: {bg[-1:]}"
+    open_app()
     tap("Finish ski day")
     tap("Finish", exact=True)
-    see("START", 30)
+    time.sleep(3)  # the day ends (a summary may show first); not part of this check
 
 
 def case_doze_recording_service():
@@ -254,7 +260,15 @@ def arrival_killed_autostart_undo():
     shot("arrival-notification")
     sh("cmd statusbar collapse")
     time.sleep(1)
-    # The first lift ride (debug hook: the same detector and confirmation as real fixes). A real geofence or
+    # Lift-base geofences armed (the map of the area is on the phone once the arrival opened it).
+    fences = None
+    for _ in range(90):
+        fences = logs(r"presence/lift_fences ")
+        if fences:
+            break
+        time.sleep(1)
+    assert fences and "count=0" not in fences[-1], f"no lift fences: {fences[-1:] if fences else 'none'}"
+    # The first lift ride (debug hook: a lift-base EXIT, then the burst's detector fed a lift ride). A real geofence or
     # activity-recognition event lets a background app start its recording service (Android 12+); a broadcast from
     # adb doesn't, so the app gets the same short allowance by hand.
     sh(f"cmd deviceidle tempwhitelist -d 60000 {PKG}")
@@ -266,6 +280,8 @@ def arrival_killed_autostart_undo():
             break
         time.sleep(1)
     assert started and "ok=true" in started[-1], f"no automatic start ({started[-1][-160:] if started else 'none'})"
+    assert logs(r"presence/burst_start"), "no burst before the automatic start"
+    assert logs(r'presence/burst_end.*result="?lift'), "the burst didn't end on the lift ride"
     sh("cmd statusbar expand-notifications")
     time.sleep(2)
     shot("autostart-notification")
@@ -319,6 +335,7 @@ CASES = [case_rotation, case_process_death_exploring, case_process_death_recordi
 def main():
     only = sys.argv[1:]
     results = []
+    sh("logcat -c -b crash")  # an older crash isn't this run's
     for c in CASES:
         if only and c.__name__ not in only:
             continue

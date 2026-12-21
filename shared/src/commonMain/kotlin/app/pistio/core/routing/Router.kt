@@ -30,6 +30,8 @@ data class SkierProfile(
     val liftDeadTime: Map<String, Double> = emptyMap(),
     /** This skier's own measured ride, bottom to top (s), per lift way id ([PaceBook.liftRides]). */
     val liftRide: Map<String, Double> = emptyMap(),
+    /** This skier's own measured queues per lift way id, by local half hour ([PaceBook.liftQueueLog]). */
+    val liftWaitLog: Map<String, List<OwnWait>> = emptyMap(),
 ) {
     fun accepts(d: PisteDifficulty?): Boolean =
         if (d == null) allowUnknownDifficulty else d <= maxDifficulty && d != PisteDifficulty.FREERIDE && d !in avoid
@@ -136,7 +138,7 @@ data class RouteStep(
     val wait: Double = 0.0,
     /** Lifts: [wait] comes from skiers waiting there now, not a typical figure. */
     val liveWait: Boolean = false,
-    /** Lifts: where [wait] comes from, a [WaitSource.key] ("live", "usual", "personal", "default"). */
+    /** Lifts: where [wait] comes from, a [WaitSource.key] ("live", "usual", "own", "personal", "default"). */
     val waitSource: String = "",
     /** Lifts: when the skier gets there (epoch s); a "usual" wait is the one for this half hour. */
     val waitAt: Double = 0.0,

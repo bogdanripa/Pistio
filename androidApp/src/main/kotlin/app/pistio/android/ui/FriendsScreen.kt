@@ -131,14 +131,16 @@ fun FriendsScreen(vm: AppViewModel) {
                         val on = l != null && !l.sharingPaused && !l.isStale(now)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             PersonAvatar(f.name, f.picture, 52, if (on) Brand.Teal else Color.White.copy(alpha = 0.3f))
-                            Text(f.name.substringBefore(' '), color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            FitText(f.name.substringBefore(' '), color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 2,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center, minScale = 0.5f, modifier = Modifier.widthIn(max = 72.dp))
                             Text(when {
                                 l == null -> sp.t("not sharing", "nu partajează")
                                 l.sharingPaused -> sp.t("paused", "pauză")
                                 l.isStale(now) -> sp.t("${sp.minutes(now - l.updatedAt)} ago", "acum ${sp.minutes(now - l.updatedAt)}")
                                 else -> l.currentWay ?: sp.t("live", "live")
                             }, color = if (on) Brand.Teal else Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 72.dp))
+                                maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 72.dp))
                         }
                     }
                 }

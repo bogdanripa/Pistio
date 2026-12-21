@@ -315,10 +315,18 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     fun debugGroup(meId: String, meName: String) {
         if (!app.pistio.android.BuildConfig.DEBUG) return
         val t = Time.now()
-        val members = listOf(GroupMember(meId, meName), GroupMember("demo-ana", "Ana"), GroupMember("demo-mihai", "Mihai"), GroupMember("demo-george", "George"))
+        // `setprop debug.pistio.longnames 1` (LongNamesTest): the longest names people really have, to catch cut-off text.
+        val long = runCatching {
+            Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.pistio.longnames") as String == "1"
+        }.getOrDefault(false)
+        val ana = if (long) "Alexandru-Constantin Popescu-Ionescu" else "Ana"
+        val mihai = if (long) "Maria-Magdalena Constantinescu-Dumitrescu" else "Mihai"
+        val george = if (long) "Hans-Christoph Oberhollenzer-Kirchmair" else "George"
+        val members = listOf(GroupMember(meId, meName), GroupMember("demo-ana", ana), GroupMember("demo-mihai", mihai), GroupMember("demo-george", george))
         _graph.value = SocialGraph(
-            friends = listOf(app.pistio.core.social.Friend("demo-ana", "Ana", t - 40 * 86400), app.pistio.core.social.Friend("demo-mihai", "Mihai", t - 300 * 86400)),
-            groups = listOf(SkiGroup("demo-group", "Madonna crew", meId, members.map { it.id }, t - 3 * 86400, null, members, hasLink = true)))
+            friends = listOf(app.pistio.core.social.Friend("demo-ana", ana, t - 40 * 86400), app.pistio.core.social.Friend("demo-mihai", mihai, t - 300 * 86400)),
+            groups = listOf(SkiGroup("demo-group", if (long) "Mayrhofen Hippach Freeride Crew 2026" else "Madonna crew", meId, members.map { it.id },
+                t - 3 * 86400, null, members, hasLink = true)))
         _mode.value = SkiModeState("demo-group", t)
     }
 

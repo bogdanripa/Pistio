@@ -79,6 +79,14 @@ final class AppModel {
     var resortPage: ResortInfo?
     /// Explore (search any ski area), from the away card.
     var showExplore = false
+    /// I'm at the open ski area (or a day is recording): only then the actions that need me there — START, "Take me
+    /// to", directions, nearby toilets/food, waiting for the group, sending a report. Exploring from afar hides them.
+    var onLocation: Bool {
+        recorder.isRecording || (resorts.currentInfo != nil && !autoResort.away && !autoResort.browsing)
+    }
+
+    /// Explore opens with its search field focused (the top bar's "Search ski areas", away from the slopes).
+    var exploreSearch = false
     let friends: ServerFriendsService
     /// Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live.
     let uploads: UploadStore
@@ -210,12 +218,14 @@ final class AppModel {
             } else {
                 Diag.log("recording", "start")
                 self.lastQueue = nil
+                self.todayQueues = []
             }
             self.liveActivity.start()
             // Not chatty while skiing: no friend nudge goes off during a recording.
             self.friendNudge.refresh()
         }
         recorder.currentMap = { [weak self] in self?.map }
+        autoResort.recording = { [weak self] in self?.recorder.isRecording ?? false }
         // Resume right away, not when the first view appears: a background relaunch may show none.
         recorder.resume()
         resorts.onChange = { [weak self] in self?.refreshMap() }
@@ -399,6 +409,20 @@ final class AppModel {
         recorder.locateOnce()
     }
 
+    /// The app went to the background: is any location service still on, and why. GPS may stay on only while a day
+    /// records or during a lift-base burst (the status-bar arrow otherwise means a bug). Logged every time, so real
+    /// phones can be checked; DEBUG builds also keep it for the UI tests.
+    func logBackgroundState() {
+        let recording = recorder.isRecording, burst = presence.bursting
+        let updating = recorder.updating || burst
+        let reason = recording ? "recording" : burst ? "lift_burst" : updating ? "BUG" : "none"
+        Diag.log("location", "bg_state", ["updating": updating, "slc": false, "recording": recording, "burst": burst, "reason": reason],
+                 level: reason == "BUG" ? "error" : "info")
+        #if DEBUG
+        UserDefaults.standard.set("updating=\(updating) recording=\(recording) burst=\(burst) reason=\(reason)", forKey: "lastBgState")
+        #endif
+    }
+
     /// Where I was last seen: the map's GPS, else the presence checks' last fix.
     var lastKnownPlace: Coordinate? { recorder.lastPoint?.coordinate ?? presence.lastKnown }
     /// When [lastKnownPlace] was taken (epoch s).
@@ -473,6 +497,8 @@ final class AppModel {
 
     /// The last lift queue measured today (shown on the live panel, shared as a live queue time).
     private(set) var lastQueue: LiftQueue?
+    /// Every lift queue measured today, for a tapped lift's "your rides today" (LiftWaitInfo).
+    private(set) var todayQueues: [LiftQueue] = []
     /// Remembers across launches which waits it already shared, so a relaunch mid-day doesn't send them again.
     @ObservationIgnored private let queueWatcher: LiveQueueWatcher = {
         let w = PistioCore.shared.liveQueueWatcher()
@@ -523,6 +549,8 @@ final class AppModel {
         // `-devSignIn YES -openLatestDay YES`: signed in as the developer, straight to the newest Logbook day.
         if UserDefaults.standard.bool(forKey: "devSignIn"), account.account == nil { account.continueAsDeveloper(); settings.askedLevel = true }
         #if DEBUG
+        // `-discardDay YES` (UI tests): drop a day restored from the checkpoint, so tests start clean.
+        if UserDefaults.standard.bool(forKey: "discardDay"), recorder.isRecording { recorder.discardRecording() }
         // `-exploreArea Sinaia` (debug builds): Explore's "Open slope map" on that area, for screenshots.
         if let name = UserDefaults.standard.string(forKey: "exploreArea"),
            let area = SkiAreas.catalog.areas.first(where: { $0.name == name || $0.id == name }) {
@@ -643,6 +671,7 @@ final class AppModel {
                     self.contributions.submit(Contribution.companion.queueTime(queue: q, resortId: map.id, authorId: self.userId,
                                                                                reporterAccuracy: accuracy))
                     self.lastQueue = q
+                    self.todayQueues.append(q)
                     Diag.log("queues", "measured", ["lift": q.liftId, "wait": q.wait])
                 }
                 // Everyone's live waits come from these: sent right away when "Help improve tracks" is on.
@@ -701,7 +730,7 @@ final class AppModel {
 
     /// Your pace from days recorded before this version: learned once per day.
     private func backfillPace(areaId: String) {
-        let todo = logbook.days.filter { $0.resortId == areaId && !pace.learnedDays.contains($0.id) }.sorted { $0.start < $1.start }.suffix(10)
+        let todo = logbook.days.filter { $0.resortId == areaId && pace.needsLearning(dayId: $0.id) }.sorted { $0.start < $1.start }.suffix(10)
         Task { @MainActor in
             for d in todo { if let day = logbook.day(d.id) { learnPace(day); try? await Task.sleep(nanoseconds: 300_000_000) } }
         }

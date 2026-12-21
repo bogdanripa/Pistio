@@ -519,6 +519,7 @@ class RecordingService : LifecycleService() {
             stopSelf()
             return START_NOT_STICKY
         }
+        LocationUse.foreground("recording", true)
         // Paused: network-grade fixes every 30-60 s and only after moving 30 m (GPS mostly off), enough to notice
         // the skier moving off. Same foreground service and permission (no background location).
         val request = if (tracker.lowPower) {
@@ -534,11 +535,14 @@ class RecordingService : LifecycleService() {
                 .build()
         }
         client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        LocationUse.updating("recording", true)
         return START_STICKY
     }
 
     override fun onDestroy() {
         client.removeLocationUpdates(callback)
+        LocationUse.updating("recording", false)
+        LocationUse.foreground("recording", false)
         super.onDestroy()
     }
 

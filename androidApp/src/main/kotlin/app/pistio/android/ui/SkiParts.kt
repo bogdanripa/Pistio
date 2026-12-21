@@ -117,7 +117,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                 val next = route.next
                 when {
                     route.awaitingStart -> {
-                        Text(route.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(route.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         androidx.compose.runtime.key(tick) {
                             Text(vm.navigator.arrivalLine(route.route.duration), style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold, color = Brand.Blue)
@@ -134,7 +134,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     next != null -> {
                         route.distanceToNext?.let { Text(Format.distance(it), style = MaterialTheme.typography.labelLarge, color = Brand.Blue) }
                         Text(next.short.substringBefore(" · "), style = MaterialTheme.typography.titleMedium)
-                        Text(next.short.substringAfter(" · ", ""), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(next.short.substringAfter(" · ", ""), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     else -> Text(route.title, style = MaterialTheme.typography.titleMedium)
                 }
@@ -145,7 +145,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                 } else androidx.compose.runtime.key(tick) {
                     Text("${route.title} · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
-                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             IconButton(onClick = { vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {
@@ -350,9 +350,9 @@ fun DeleteAccountButton(vm: AppViewModel) {
                 "Te deconectează și șterge tot ce păstrează Pistio pe telefon: jurnalul și zilele de schi, prietenii, " +
                     "grupul, rapoartele netrimise și setările. Nu poate fi anulat. Pistio se va închide."))
             Text(sp.t("Data you shared with others is handled as described in the privacy policy. To have it removed, " +
-                    "email pistio@bogdanripa.com from your Google address.",
+                    "email support@pistioapp.com from your Google address.",
                 "Datele partajate cu alții sunt tratate conform politicii de confidențialitate. Ca să fie șterse, " +
-                    "scrie la pistio@bogdanripa.com de pe adresa ta Google."),
+                    "scrie la support@pistioapp.com de pe adresa ta Google."),
                 style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { uri.openUri(app.pistio.android.data.PRIVACY_URL) }) {
                 Text(sp.t("Privacy policy", "Politica de confidențialitate"))

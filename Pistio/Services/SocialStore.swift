@@ -349,11 +349,15 @@ final class SocialStore {
     /// Screenshots only (`-demoGroup YES`): never in App Store builds, never sent anywhere.
     func debugGroup(meId: String, meName: String) {
         let t = Date().epoch
-        let friends = [Shared.Friend(id: "demo-ana", name: "Ana", since: t - 86_400 * 40, viaInvite: nil, picture: nil),
-                       Shared.Friend(id: "demo-mihai", name: "Mihai", since: t - 86_400 * 300, viaInvite: nil, picture: nil)]
-        let members = [GroupMember(id: meId, name: meName, picture: nil), GroupMember(id: "demo-ana", name: "Ana", picture: nil),
-                       GroupMember(id: "demo-mihai", name: "Mihai", picture: nil), GroupMember(id: "demo-george", name: "George", picture: nil)]
-        let g = SkiGroup(id: "demo-group", name: "Madonna crew", ownerId: meId, memberIds: members.map(\.id), createdAt: t - 86_400 * 3,
+        // `-longNames YES` (LongNamesUITests): the longest names people really have, to catch cut-off text.
+        let long = UserDefaults.standard.bool(forKey: "longNames")
+        let ana = long ? "Alexandru-Constantin Popescu-Ionescu" : "Ana", mihai = long ? "Maria-Magdalena Constantinescu-Dumitrescu" : "Mihai"
+        let george = long ? "Hans-Christoph Oberhollenzer-Kirchmair" : "George"
+        let friends = [Shared.Friend(id: "demo-ana", name: ana, since: t - 86_400 * 40, viaInvite: nil, picture: nil),
+                       Shared.Friend(id: "demo-mihai", name: mihai, since: t - 86_400 * 300, viaInvite: nil, picture: nil)]
+        let members = [GroupMember(id: meId, name: meName, picture: nil), GroupMember(id: "demo-ana", name: ana, picture: nil),
+                       GroupMember(id: "demo-mihai", name: mihai, picture: nil), GroupMember(id: "demo-george", name: george, picture: nil)]
+        let g = SkiGroup(id: "demo-group", name: long ? "Mayrhofen Hippach Freeride Crew 2026" : "Madonna crew", ownerId: meId, memberIds: members.map(\.id), createdAt: t - 86_400 * 3,
                          expiresAt: nil, members: members, hasLink: true, pending: false)
         graph = SocialGraph(friends: friends, groups: [g], sentInvites: [])
         mode = SkiModeState(groupId: g.id, lastActiveAt: t)
