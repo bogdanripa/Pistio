@@ -24,7 +24,7 @@ class NotifyTest {
 
     @Test fun alsoSkiingHere() {
         assertEquals("Bogdan is also skiing here", AlsoSkiing.title(listOf("Bogdan"), Lang.EN))
-        assertEquals("Bogdan schiază și el aici", AlsoSkiing.title(listOf("Bogdan"), Lang.RO))
+        assertEquals("Bogdan schiază în apropiere", AlsoSkiing.title(listOf("Bogdan"), Lang.RO))
         assertEquals("Bogdan and Filip are also skiing here", AlsoSkiing.title(listOf("Bogdan", "Filip"), Lang.EN))
         assertEquals("Bogdan, Filip and 2 more are also skiing here", AlsoSkiing.title(listOf("Bogdan", "Filip", "Ana", "Dan"), Lang.EN))
         assertNull(AlsoSkiing.title(emptyList(), Lang.EN))

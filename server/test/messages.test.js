@@ -52,9 +52,9 @@ const mid = () => `msg-${Date.now().toString(36)}-${(n++).toString().padStart(4,
 
 test('words in both languages, with places and ETAs; every code has words', () => {
   assert.equal(messageText({ code: 'you_ok' }, 'en'), 'You OK? 🙂');
-  assert.equal(messageText({ code: 'you_ok' }, 'ro'), 'Ești bine? 🙂');
+  assert.equal(messageText({ code: 'you_ok' }, 'ro'), 'Ești OK? 🙂');
   assert.equal(messageText({ code: 'wait_for_me', place: 'Fortini', placeKind: 'lift_bottom' }, 'en'), 'Wait for me at the bottom of Fortini');
-  assert.equal(messageText({ code: 'wait_for_me', place: 'Fortini', placeKind: 'lift_bottom' }, 'ro'), 'Așteaptă-mă la baza Fortini');
+  assert.equal(messageText({ code: 'wait_for_me', place: 'Fortini', placeKind: 'lift_bottom' }, 'ro'), 'Așteaptă-mă jos la Fortini');
   assert.equal(messageText({ code: 'ill_wait', place: 'Cabana', placeKind: 'hut' }, 'en'), "I'll wait for you at Cabana");
   assert.equal(messageText({ code: 'on_my_way', etaMin: 6 }, 'en'), 'On my way · ~6 min');
   assert.equal(messageText({ code: 'eta_min', eta_min: 4 }, 'ro'), 'În ~4 min');
@@ -98,7 +98,7 @@ test('friends only; delivered by push (quiet mid-run, "Need help" rings); in /ap
   assert.equal(pushes.length, 1);
   assert.deepEqual(pushes[0].tokens, ['s'.repeat(64)]);
   assert.equal(pushes[0].msg.title, 'Bogdan');
-  assert.equal(pushes[0].msg.body, 'Ești bine? 🙂');
+  assert.equal(pushes[0].msg.body, 'Ești OK? 🙂');
   assert.equal(pushes[0].msg.quiet, true);
   assert.equal(pushes[0].msg.data.kind, 'friend_message');
   assert.equal(pushes[0].msg.data.id, id);

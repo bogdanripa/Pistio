@@ -1,28 +1,28 @@
-Pistio e partenerul tău de schi. Îți înregistrezi ziua, te descurci pe munte și te aduni cu prietenii la baza pârtiei.
+Pistio vine cu tine la schi: îți înregistrează ziua, te duce cu vocea pe munte și strânge gașca la loc.
 
 ÎNREGISTREAZĂ ZIUA
-• Pornești ziua de schi și bagi telefonul în buzunar. Pistio știe singur ce e coborâre, ce e lift și ce e pauză.
+• Pornești ziua de schi și bagi telefonul în buzunar. Pistio știe singur ce e coborâre, ce e instalație și ce e pauză.
 • Coborâri, diferență de nivel, distanță, viteză maximă și timp pe zăpadă: pe zi, pe sezon și de când schiezi.
 • Ziua ta pe ecranul blocat, cât schiezi.
-• Importă istoricul din Ski Tracks (.skiz) și fișiere GPX. Duplicatele sunt găsite automat.
+• Importă istoricul din Ski Tracks (.skiz) și fișiere GPX. Ce ai deja nu se dublează.
 
 DESCURCĂ-TE PE MUNTE
-• Harta cu pârtii, lifturi, cabane și toalete, din OpenStreetMap.
-• Trasee pe nivelul tău: zici „du-mă la pârtia 32” și primești indicații vocale la fiecare viraj.
-• Vocea tace până se apropie o bifurcație sau un lift, apoi îți spune ce lift și pe ce parte.
+• Harta cu pârtii, instalații, cabane și toalete, din OpenStreetMap.
+• Trasee pe nivelul tău: zici „du-mă la pârtia 32” și vocea te duce, viraj cu viraj.
+• Vocea tace până ai de ales: atunci îți zice ce instalație să iei și pe ce parte.
 • Merge în română și engleză.
 
 SCHIAZĂ CU GAȘCA
 • „Unde sunt toți?” îți arată cine a ajuns, cine mai are câteva minute și cine a luat-o pe altă parte.
-• Meet Up alege locul unde vă adunați cel mai repede cu toții.
-• Îți împarți locația doar cu prietenii și grupurile tale și o pui pe pauză oricând.
+• Meet Up alege locul unde vă strângeți cel mai repede.
+• Locația ta o văd doar prietenii și grupurile tale, și o pui pe pauză oricând.
 
 FACEM HARTA ÎMPREUNĂ
-• Raportează o pârtie închisă, gheață sau un lift oprit. Rapoartele expiră singure.
-• Adaugă repere („liftul cu cupola albastră”) ca vocea să fie mai de ajutor pentru toți.
+• Anunță o pârtie închisă, gheață sau o instalație oprită. Dispar singure după o vreme.
+• Zi cum recunoști o instalație („cea cu cupolă albastră”), ca vocea să-i ajute pe toți.
 
 PE CEAS
-• Statisticile și indicațiile tale pe Apple Watch.
+• Statisticile și drumul tău, pe Apple Watch.
 
 Pistio e susținut de La Monitori.
 

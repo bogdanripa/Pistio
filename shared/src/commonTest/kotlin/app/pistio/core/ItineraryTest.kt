@@ -173,8 +173,8 @@ class ItineraryTest {
     @Test
     fun readsInRomanian() {
         daolasa()
-        assertEquals(listOf("Ia telegondola 37 Spinale", "Coboară pe albastră/roșie 73 Spinale", "Coboară pe roșie 77 Fortini",
-            "Ia telegondola 32 Fortini Express", "Coboară pe albastră 50 Pradalago facile"),
+        assertEquals(listOf("Ia gondola 37 Spinale", "Coboară pe albastră/roșie 73 Spinale", "Coboară pe roșie 77 Fortini",
+            "Ia gondola 32 Fortini Express", "Coboară pe albastră 50 Pradalago facile"),
             Itinerary.legs(route(), ways, Speech.RO).map { it.title })
     }
 

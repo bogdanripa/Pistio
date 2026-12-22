@@ -59,10 +59,10 @@ class SocialAndLanguageTest {
         val route = router.route(SampleResort.bottom, map.nearestNode(SampleResort.ursulBottom)!!, SkierProfile.INTERMEDIATE, RoutingConditions(now))!!
         val ms = ManeuverBuilder.build(route, map, Speech.RO)
         assertEquals("Ia telescaunul Fortini, drept înainte.", ms[0].text)
-        assertEquals("Sus, fă la dreapta pe pârtia albastră 12.", ms[1].text)
-        assertEquals("Urcare înainte · Telescaun Fortini", ms[0].short)
+        assertEquals("Sus, ia-o la dreapta pe pârtia albastră 12.", ms[1].text)
+        assertEquals("Instalație în față · Telescaun Fortini", ms[0].short)
         val guide = VoiceGuide.create(route, map, "Ursul", Speech.RO)
-        assertTrue(guide.start().text.startsWith("Traseu spre Ursul. Aproximativ"), guide.start().text)
+        assertTrue(guide.start().text.startsWith("Traseu spre Ursul. Cam"), guide.start().text)
         assertEquals("Traseu nou.", VoiceGuide.rerouteIn(Speech.RO).text)
     }
 
@@ -72,7 +72,7 @@ class SocialAndLanguageTest {
         r.update(listOf(FriendFix("d", "Dan", onRed53, SkierProfile.INTERMEDIATE, now, 40)), now, RoutingConditions(now))
         val s = r.update(listOf(FriendFix("d", "Dan", onRed53, SkierProfile.INTERMEDIATE, now, 6)), now + 660, RoutingConditions(now + 660))
         assertEquals(RegroupStatus.LAST_SEEN, s.members[0].status)
-        assertEquals("Ultima locație de la Dan: acum 11 minute, pe pârtia roșie 53, Lupului. Bateria era la 6%.", s.news.single())
+        assertEquals("Ultima locație de la Dan: acum 11 minute, pârtia roșie 53, Lupului. Avea 6% baterie.", s.news.single())
     }
 
     @Test
@@ -90,8 +90,8 @@ class SocialAndLanguageTest {
         val c = VoiceCommands.parse("du-mă la telescaunul Fortini", map, Speech.RO)
         assertEquals(VoiceIntent.NAVIGATE, c.intent)
         assertEquals("Sus sau jos?", c.reply)
-        assertEquals("Navighez spre telescaunul Fortini.", VoiceCommands.answerEnd("jos", c.way!!, Speech.RO)!!.reply)
-        assertEquals("Navigarea s-a oprit.", VoiceCommands.parse("oprește navigarea", map, Speech.RO).reply)
+        assertEquals("Mergem spre telescaunul Fortini.", VoiceCommands.answerEnd("jos", c.way!!, Speech.RO)!!.reply)
+        assertEquals("Am oprit navigația.", VoiceCommands.parse("oprește navigarea", map, Speech.RO).reply)
     }
 
     // --- Nicknames ------------------------------------------------------------------------------
@@ -137,7 +137,7 @@ class SocialAndLanguageTest {
         val ro = VoiceCommands.parse("N1 înseamnă telescaunul Fortini", map, Speech.RO)
         assertEquals(VoiceIntent.TEACH_ALIAS, ro.intent)
         assertEquals(fortini.id, ro.way?.id)
-        assertEquals("Am reținut: N1 este telescaunul Fortini.", VoiceCommands.taught("N1", ro.way, ro.aliasScope, Speech.RO))
+        assertEquals("Am ținut minte: N1 e telescaunul Fortini.", VoiceCommands.taught("N1", ro.way, ro.aliasScope, Speech.RO))
 
         val roHere = VoiceCommands.parse("numește telescaunul ăsta bula galbenă pentru grup", map, Speech.RO)
         assertEquals("bula galbenă", roHere.aliasPhrase)

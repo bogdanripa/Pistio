@@ -48,7 +48,7 @@ class FriendRequestTest {
 
     @Test fun wordsInBothLanguages() {
         assertEquals("Bogdan wants to be your friend", FriendRequestPrompt.title("Bogdan", Lang.EN))
-        assertEquals("Bogdan vrea să fie prietenul tău", FriendRequestPrompt.title("Bogdan", Lang.RO))
+        assertEquals("Bogdan vrea să fiți prieteni", FriendRequestPrompt.title("Bogdan", Lang.RO))
         assertEquals("Acceptă", FriendRequestPrompt.accept(Lang.RO))
         assertEquals("Refuză", FriendRequestPrompt.decline(Lang.RO))
         assertEquals("Waiting for Sergiu", FriendRequestPrompt.waiting("Sergiu", Lang.EN))
@@ -63,7 +63,7 @@ class FriendRequestTest {
         assertEquals("r9", FriendRequestPrompt.nextAccepted(r, recording = true, paused = false, activity = ActivityKind.STOPPED)?.id)
         assertNull(FriendRequestPrompt.nextAccepted(r.withoutAccepted("r9"), recording = false, paused = false, activity = null))
         assertEquals("Sergiu accepted your friend request", FriendRequestPrompt.acceptedTitle("Sergiu", Lang.EN))
-        assertEquals("Sergiu a acceptat cererea ta de prietenie", FriendRequestPrompt.acceptedTitle("Sergiu", Lang.RO))
+        assertEquals("Sergiu ți-a acceptat cererea de prietenie", FriendRequestPrompt.acceptedTitle("Sergiu", Lang.RO))
         assertEquals(FriendRequestPrompt.acceptedTitle("Sergiu", Lang.RO), FriendRequestPrompt.pushTitle("friend_accepted", "Sergiu", Lang.RO))
     }
 
@@ -89,10 +89,10 @@ class FriendRequestTest {
         assertEquals(2, r.skiing.size)
         val all = app.pistio.core.social.FriendDayStart.toShow(r, emptySet(), recording = false, paused = false, activity = null)
         assertEquals("Filip and Daniel are skiing at Madonna di Campiglio", app.pistio.core.social.FriendDayStart.title(all, app.pistio.core.i18n.Lang.EN))
-        assertEquals("Filip și Daniel schiază la Madonna di Campiglio", app.pistio.core.social.FriendDayStart.title(all, app.pistio.core.i18n.Lang.RO))
+        assertEquals("Filip și Daniel sunt la schi la Madonna di Campiglio", app.pistio.core.social.FriendDayStart.title(all, app.pistio.core.i18n.Lang.RO))
         val one = app.pistio.core.social.FriendDayStart.toShow(r, setOf("8"), recording = false, paused = false, activity = null)
         assertEquals("Filip started skiing at Madonna di Campiglio", app.pistio.core.social.FriendDayStart.title(one, app.pistio.core.i18n.Lang.EN))
-        assertEquals("Filip a început ziua de schi la Madonna di Campiglio", app.pistio.core.social.FriendDayStart.title(one, app.pistio.core.i18n.Lang.RO))
+        assertEquals("Filip a ieșit la schi la Madonna di Campiglio", app.pistio.core.social.FriendDayStart.title(one, app.pistio.core.i18n.Lang.RO))
         // Not mid-run: it waits for a stop.
         assertTrue(app.pistio.core.social.FriendDayStart.toShow(r, emptySet(), recording = true, paused = false,
             activity = app.pistio.core.activity.ActivityKind.SKIING).isEmpty())

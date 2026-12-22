@@ -65,6 +65,8 @@ data class MemberStatus(
     val route: Route?,
     /** Battery % at their last position, if shared. */
     val battery: Int?,
+    /** [whereSpoken] is a lift, not a slope: Romanian says "în telescaun" but "pe pârtie". */
+    val onLift: Boolean = false,
 )
 
 data class RegroupSummary(
@@ -215,7 +217,7 @@ class Regroup(
             RegroupStatus.CANT_REACH -> true
             else -> false
         }
-        return MemberStatus(f.id, f.name, status, if (here) null else eta, idle, whereShort, whereSpoken, concern, f.position, route, f.battery)
+        return MemberStatus(f.id, f.name, status, if (here) null else eta, idle, whereShort, whereSpoken, concern, f.position, route, f.battery, way?.isLift == true)
     }
 
     /** A stop next to a restaurant or hut is probably a break, not a problem. */
@@ -291,7 +293,7 @@ class Regroup(
 
     private fun min(seconds: Double?) = speech.minutes(seconds)
 
-    private fun on(m: MemberStatus) = m.whereSpoken?.let { speech.texts.onPart(it) } ?: ""
+    private fun on(m: MemberStatus) = m.whereSpoken?.let { if (m.onLift) speech.texts.onLiftPart(it) else speech.texts.onPart(it) } ?: ""
 
     companion object {
         fun minutes(seconds: Double?): String {

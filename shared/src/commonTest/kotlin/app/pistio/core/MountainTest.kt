@@ -98,7 +98,7 @@ class MountainTest {
         val stepFree = Nearby.find(router, top, Need.TOILETS, SkierProfile.INTERMEDIATE, cond, stepFreeOnly = true)
         assertEquals(listOf("Rifugio Lupului"), stepFree.options.map { it.poi.name })
         val ro = Nearby.find(router, top, Need.FOOD, SkierProfile.INTERMEDIATE, cond, Speech.RO)
-        assertTrue(ro.spoken.startsWith("Cel mai apropiat loc de mâncat: Cabana"), ro.spoken)
+        assertTrue(ro.spoken.startsWith("Cel mai aproape mănânci la Cabana"), ro.spoken)
     }
 
     @Test
@@ -145,7 +145,7 @@ class MountainTest {
         assertEquals(VoiceIntent.NAVIGATE, VoiceCommands.parse("Pradalago", map).intent)
         assertEquals("5 Laghi", VoiceCommands.parse("take me to cinque laghi", map).place?.name)
         assertEquals("5 Laghi", VoiceCommands.parse("let's go to 5 lague", map).place?.name)
-        assertEquals("Navighez spre Pradalago, sus la telescaunul 32 Fortini.",
+        assertEquals("Mergem la Pradalago, sus la telescaunul 32 Fortini.",
             VoiceCommands.parse("hai la pradalago", map, Speech.RO).reply)
     }
 

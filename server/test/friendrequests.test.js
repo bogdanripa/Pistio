@@ -53,10 +53,10 @@ test('helpers: email check, hash, push words, quiet while skiing', () => {
   assert.equal(emailHash('A@B.co'), emailHash(' a@b.co'));
   assert.notEqual(emailHash('a@b.co'), emailHash('a@b.co', 'salt'));
   assert.equal(emailHash('nope'), null);
-  assert.equal(pushText('request', 'Bogdan', 'ro').title, 'Bogdan vrea să fie prietenul tău');
+  assert.equal(pushText('request', 'Bogdan', 'ro').title, 'Bogdan vrea să fiți prieteni');
   assert.equal(pushText('request', 'Bogdan', 'en').title, 'Bogdan wants to be your friend');
   assert.equal(pushText('accepted', 'Sergiu', 'en').title, 'Sergiu accepted your friend request');
-  assert.equal(pushText('accepted', 'Sergiu', 'ro').title, 'Sergiu a acceptat cererea ta de prietenie');
+  assert.equal(pushText('accepted', 'Sergiu', 'ro').title, 'Sergiu ți-a acceptat cererea de prietenie');
   assert.ok(isSkiing({ activity: 'SKIING', paused: false, updated_at: 1000 }, 1100));
   assert.ok(!isSkiing({ activity: 'STOPPED', paused: false, updated_at: 1000 }, 1100));
   assert.ok(!isSkiing({ activity: 'LIFT', paused: false, updated_at: 1000 }, 5000));
@@ -96,7 +96,7 @@ test('request, push, in-app list on both sides, accept makes friends both ways',
   await settle();
   assert.equal(pushes.length, 1);
   assert.deepEqual(pushes[0].tokens, ['sergiu-phone']);
-  assert.equal(pushes[0].msg.title, 'Bogdan vrea să fie prietenul tău');
+  assert.equal(pushes[0].msg.title, 'Bogdan vrea să fiți prieteni');
   assert.equal(pushes[0].msg.data.kind, 'friend_request');
 
   // Sergiu sees it whenever he opens the app (no push needed): in /api/social and /api/friend-requests.

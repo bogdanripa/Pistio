@@ -149,7 +149,7 @@ class FriendNudgeTest {
 
     @Test
     fun bilingualCopy() {
-        assertEquals("Schiatul e mai frumos cu prietenii", nudge.cardCopy(0, Speech.RO).title)
+        assertEquals("La schi e mai fain cu prietenii", nudge.cardCopy(0, Speech.RO).title)
         assertEquals("Skiing is better with friends", nudge.cardCopy(0, Speech.EN).title)
         assertTrue(nudge.cardCopy(1, Speech.EN).text.startsWith("One friend"))
         assertTrue(nudge.afterDayCopy(Speech.RO).title.startsWith("Cu cine"))

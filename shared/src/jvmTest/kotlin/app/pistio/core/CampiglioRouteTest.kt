@@ -92,7 +92,7 @@ class CampiglioUnnamedSlopeTest {
         val texts = app.pistio.core.guidance.ManeuverBuilder.build(r, map).map { it.text }
         assertTrue("Turn right onto the blue slope towards red 52, Pradalago provetti." in texts, texts.joinToString("\n"))
         val ro = app.pistio.core.guidance.ManeuverBuilder.build(r, map, app.pistio.core.i18n.Speech.RO).map { it.short }
-        assertTrue("Dreapta · Pârtie albastră către Roșie 52 Pradalago provetti" in ro, ro.joinToString("\n"))
+        assertTrue("Dreapta · Pârtie albastră spre Roșie 52 Pradalago provetti" in ro, ro.joinToString("\n"))
     }
 
     @Test
