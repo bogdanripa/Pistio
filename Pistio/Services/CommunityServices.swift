@@ -89,6 +89,9 @@ final class AutoResort {
             leaveArea()
         }
         if let k = ResortFinder.shared.known(c: c, areas: known) { open(k); return }
+        // The bundled list of ski areas next (no network): the public map servers are only asked about places it lacks.
+        if let k = SkiAreas.catalog.near(c: c, radius: 5_000)
+            .first(where: { $0.box.expanded(metres: ResortFinder.shared.MARGIN).contains(c: c) }) { open(k); return }
         if let (at, when) = lastLookup, at.distanceTo(other: c) < 3_000, now - when < 30 * 60 { return }
         lastLookup = (c, now)
         busy = true

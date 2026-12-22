@@ -142,7 +142,7 @@ fun LogbookScreen(vm: AppViewModel) {
 
     val life = remember(days) { Logbook.lifetime(days) }
     Column(Modifier.fillMaxSize()) {
-        HeroHeader("${days.size} days on snow", "Logbook", trailing = {
+        HeroHeader(if (days.size == 1) "1 day on snow" else "${days.size} days on snow", "Logbook", trailing = {
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More", tint = Color.White) }
                 DropdownMenu(menu, { menu = false }) {

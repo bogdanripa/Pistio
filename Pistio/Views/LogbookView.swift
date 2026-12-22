@@ -24,7 +24,7 @@ struct LogbookView: View {
                     }
                 } else {
                     Section {
-                        HeroHeader(eyebrow: "\(model.logbook.days.count) days on snow", title: "Logbook") {
+                        HeroHeader(eyebrow: model.logbook.days.count == 1 ? "1 day on snow" : "\(model.logbook.days.count) days on snow", title: "Logbook") {
                             let life = model.logbook.lifetime
                             let label = Color.white.opacity(0.6)
                             HStack {
