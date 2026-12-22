@@ -1,0 +1,56 @@
+name: screens
+# The screen tour (docs/design-system.md): pictures of every tab, sheet, dialog and empty state. Look at them before a
+# build is uploaded. Runs on a pull request that changes what people see, or by hand. Made-up people and places only.
+on:
+  pull_request:
+    paths:
+      - 'Pistio/Views/**'
+      - 'PistioUITests/ScreenTourUITests.swift'
+      - 'shared/strings/**'
+      - 'tools/screens/**'
+      - '.github/workflows/screens.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: ['iPhone SE (3rd generation)', 'iPhone 17']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - run: command -v xcodegen || brew install xcodegen
+      - run: xcodegen generate
+      - run: python3 -m pip install --break-system-packages --quiet pillow
+      - name: Phones on this machine
+        run: xcrun simctl list devicetypes | grep iPhone; xcrun simctl list runtimes
+      - name: Tour
+        run: OUT="$PWD/build/screens/ios" PHONES="${{ matrix.phone }}" tools/screens/ios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens-${{ matrix.phone }}
+          path: |
+            build/screens/ios/*.jpg
+            build/screens/ios/*.txt
+            build/screens/ios/*.log
+            build/screens/ios/*/*.png
+          retention-days: 14

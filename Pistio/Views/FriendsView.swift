@@ -185,6 +185,21 @@ private struct IdentifiedWay: Identifiable {
     var id: String { way.id }
 }
 
+/// Icon and words of a header button. The List's own label keeps a column for the icon and wraps words that would fit.
+private struct HeroLabel: LabelStyle {
+    /// One under the other: as wide as the card, so the buttons match.
+    let wide: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon
+            if wide { configuration.title.multilineTextAlignment(.leading) } else { configuration.title.lineLimit(1) }
+        }
+        .font(.body(16, .bold))
+        .frame(maxWidth: wide ? .infinity : nil, minHeight: 34)
+    }
+}
+
 /// Night-sky header: add a friend, or pick where to meet.
 private struct FriendsHero: View {
     @Environment(AppModel.self) private var model
@@ -195,8 +210,8 @@ private struct FriendsHero: View {
         HeroHeader(eyebrow: nil, title: sp.texts.skiTogether) {
             // Side by side, or one under the other when the words don't fit.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { buttons(sp) }
-                VStack(alignment: .leading, spacing: 10) { buttons(sp) }
+                HStack(spacing: 10) { buttons(sp) }.labelStyle(HeroLabel(wide: false)).fixedSize()
+                VStack(spacing: 10) { buttons(sp) }.labelStyle(HeroLabel(wide: true))
             }
             .controlSize(.large)
             .padding(.top, 14)
@@ -270,6 +285,7 @@ struct ShareSheet: UIViewControllerRepresentable {
 /// Name, a line under it (bold while it's a message I haven't seen) and the red number.
 private struct ChatRow<Picture: View, Title: View>: View {
     let detail: String?
+    let pictureWidth: CGFloat
     let unread: Int
     @ViewBuilder var picture: Picture
     @ViewBuilder var title: Title
@@ -291,6 +307,8 @@ private struct ChatRow<Picture: View, Title: View>: View {
         .padding(.leading, 12).padding(.trailing, 14).padding(.vertical, 10)
         .frame(minHeight: 72)
         .contentShape(Rectangle())
+        // The line between rows starts under the names, the same in every row.
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 12 + pictureWidth + 12 }
     }
 }
 
@@ -306,7 +324,7 @@ private struct GroupRow: View {
         let detail = last.map { m in
             GroupChat.shared.preview(m: m, meId: model.userId, name: (others.first { $0.id == m.fromId } ?? model.social.person(m.fromId))?.name, sp: sp)
         } ?? GroupChat.shared.members(n: Int32(group.memberIds.count), sp: sp)
-        ChatRow(detail: detail, unread: model.messages.unread[ChatKey.shared.group(id: group.id)] ?? 0) {
+        ChatRow(detail: detail, pictureWidth: 56, unread: model.messages.unread[ChatKey.shared.group(id: group.id)] ?? 0) {
             ZStack {
                 if let a = others.first { Avatar(name: a.name, picture: a.picture, size: 32).frame(width: 56, height: 50, alignment: .topLeading) }
                 if others.count > 1 {
@@ -350,7 +368,7 @@ private struct FriendRow: View {
         let on = live.map { !$0.sharingPaused && !$0.isStale(now: now) } ?? false
         let unread = model.messages.unread[ChatKey.shared.person(id: friend.id)] ?? 0
         let said = unread > 0 ? model.messages.thread(with: friend.id).last { $0.fromId == friend.id } : nil
-        ChatRow(detail: said.map { GroupChat.shared.preview(m: $0, meId: model.userId, name: friend.name, sp: sp) } ?? status(sp, now), unread: unread) {
+        ChatRow(detail: said.map { GroupChat.shared.preview(m: $0, meId: model.userId, name: friend.name, sp: sp) } ?? status(sp, now), pictureWidth: 48, unread: unread) {
             Avatar(name: friend.name, picture: friend.picture, size: 48, ring: on ? .brandTeal : CardColor.batteryEmpty)
                 .accessibilityHidden(true)
         } title: {

@@ -126,7 +126,7 @@ fun FriendsScreen(vm: AppViewModel) {
     ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         HeroHeader(null, sp.texts.skiTogether) {
-            FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            EvenButtons(Modifier.padding(top = 14.dp, end = 8.dp)) {
                 InviteButton(vm, sp, null, Modifier.heightIn(min = 48.dp), primary = true)
                 Button(onClick = { meetUp = true }, modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22376B), contentColor = Color.White)) {
