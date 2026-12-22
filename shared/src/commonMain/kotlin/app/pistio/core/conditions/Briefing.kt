@@ -38,18 +38,13 @@ data class DayCompare(
 data class CompareRow(val key: String, val label: String, val today: String, val yesterday: String?, val change: String?, val up: Boolean)
 
 object BriefingWords {
-    /** °F where people use it; everywhere else °C. [country]: ISO code of the phone's region. */
-    fun usesFahrenheit(country: String?): Boolean = country?.uppercase() in
-        setOf("US", "PR", "GU", "VI", "AS", "MP", "BS", "BZ", "KY", "PW", "LR", "FM", "MH")
-
-    private fun deg(c: Double, f: Boolean) = (if (f) c * 1.8 + 32 else c).roundToInt()
     private fun num(v: Int) = if (v < 0) "\u2212${abs(v)}" else "$v"
     private fun diff(v: Int, unit: String, s: Speech) = if (v == 0) s.texts.same else (if (v > 0) "+" else "\u2212") + "${abs(v)}$unit"
 
     /** "Warmer and sunnier"; "Much like yesterday"; null when there is nothing to compare with. */
-    fun headline(c: DayCompare, f: Boolean, s: Speech): String? {
+    fun headline(c: DayCompare, s: Speech): String? {
         val y = c.yesterday ?: return null
-        val dt = if (c.today.tempC != null && y.tempC != null) deg(c.today.tempC, f) - deg(y.tempC, f) else null
+        val dt = if (c.today.tempC != null && y.tempC != null) c.today.tempC.roundToInt() - y.tempC.roundToInt() else null
         val ds = if (c.today.sunH != null && y.sunH != null) c.today.sunH.roundToInt() - y.sunH.roundToInt() else null
         val words = listOfNotNull(
             dt?.takeIf { it != 0 }?.let { if (it > 0) s.texts.warmer else s.texts.colder },
@@ -59,13 +54,12 @@ object BriefingWords {
         return words.joinToString(s.texts.listAnd).replaceFirstChar { it.uppercase() }
     }
 
-    fun rows(c: DayCompare, f: Boolean, s: Speech): List<CompareRow> {
+    fun rows(c: DayCompare, s: Speech): List<CompareRow> {
         val t = c.today
         val y = c.yesterday
-        val unit = if (f) "°F" else "°C"
         fun temp(key: String, label: String, a: Double?, b: Double?) = a?.let {
-            val d = b?.let { deg(a, f) - deg(b, f) }
-            CompareRow(key, label, num(deg(a, f)) + unit, b?.let { num(deg(it, f)) + unit }, d?.let { diff(it, "°", s) }, (d ?: 0) > 0)
+            val d = b?.let { a.roundToInt() - b.roundToInt() }
+            CompareRow(key, label, num(a.roundToInt()) + "°C", b?.let { num(it.roundToInt()) + "°C" }, d?.let { diff(it, "°", s) }, (d ?: 0) > 0)
         }
         return listOfNotNull(
             temp("temp", s.texts.temperature, t.tempC, y?.tempC),

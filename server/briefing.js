@@ -169,7 +169,7 @@ export function briefingRoutes({ q, HttpError, readJson, str, now, push, weather
   const routes = {
     /**
      * I'm staying at this ski area: { token, area, areaName, lat, lon, top?: { lat, lon, alt }, tz, fahrenheit?,
-     * monitored?, seenAt? }. token: this phone's push token. lat/lon: the ski area's middle, never my own place.
+     * monitored?, seenAt? }. fahrenheit: only apps up to build 40 send it. token: this phone's push token. lat/lon: the ski area's middle, never my own place.
      */
     'PUT /api/stay': async (req, me) => {
       const b = await readJson(req, 4096);

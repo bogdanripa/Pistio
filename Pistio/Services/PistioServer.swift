@@ -407,12 +407,12 @@ final class PistioServer {
     }
 
     /// The ski area I'm staying at (not where I am), for the 7 AM weather briefing (server/briefing.js).
-    func putStay(_ token: String, area: ResortInfo, top: StayPoint, fahrenheit: Bool, monitored: Bool, seenAt: Double) async throws {
+    func putStay(_ token: String, area: ResortInfo, top: StayPoint, monitored: Bool, seenAt: Double) async throws {
         var point: [String: Any] = ["lat": top.lat, "lon": top.lon]
         if let alt = top.alt { point["alt"] = alt.doubleValue }
         let c = area.box.center
         _ = try await call("PUT", "/api/stay", ["token": token, "area": area.id, "areaName": area.name, "lat": c.latitude, "lon": c.longitude,
-                                                "top": point, "tz": TimeZone.current.identifier, "fahrenheit": fahrenheit,
+                                                "top": point, "tz": TimeZone.current.identifier,
                                                 "monitored": monitored, "seenAt": seenAt])
     }
 

@@ -332,12 +332,12 @@ class PistioServer(context: Context) {
 
     /** The ski area I'm staying at (not where I am), for the 7 AM weather briefing (server/briefing.js). */
     suspend fun putStay(token: String, area: app.pistio.core.map.ResortInfo, top: app.pistio.core.presence.StayPoint, tz: String,
-                        fahrenheit: Boolean, monitored: Boolean, seenAt: Double) {
+                        monitored: Boolean, seenAt: Double) {
         val c = area.box.center
         call("PUT", "/api/stay", JSONObject().put("token", token).put("area", area.id).put("areaName", area.name)
             .put("lat", c.latitude).put("lon", c.longitude)
             .put("top", JSONObject().put("lat", top.lat).put("lon", top.lon).apply { top.alt?.let { put("alt", it) } })
-            .put("tz", tz).put("fahrenheit", fahrenheit).put("monitored", monitored).put("seenAt", seenAt))
+            .put("tz", tz).put("monitored", monitored).put("seenAt", seenAt))
     }
 
     suspend fun deleteStay(token: String) { call("DELETE", "/api/stay", JSONObject().put("token", token)) }

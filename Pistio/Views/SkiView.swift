@@ -332,7 +332,7 @@ struct SkiView: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("topSearch")
-            // "−6° at 2,000 m · 12 cm new · 4 cams ›": at a ski area, or exploring one.
+            // "−6°C at 2,000 m · 12 cm new · 4 cams ›": at a ski area, or exploring one.
             if model.map != nil, !model.autoResort.away || model.autoResort.browsing, let info = model.resorts.currentInfo {
                 ConditionsLine(info: info) { showConditions = true }
             }

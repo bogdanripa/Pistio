@@ -102,8 +102,6 @@ class PistioApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        app.pistio.core.conditions.ConditionsText.fahrenheit =
-            app.pistio.core.conditions.BriefingWords.usesFahrenheit(java.util.Locale.getDefault().country)
         // OSM tile servers require an identifying user agent.
         Configuration.getInstance().userAgentValue = "Pistio-Android/${BuildConfigShim.VERSION}"
         // Map tiles live with the app's files, not in the cache Android may clear when storage runs low: a ski

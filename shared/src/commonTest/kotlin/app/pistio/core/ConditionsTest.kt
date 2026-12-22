@@ -32,10 +32,10 @@ class ConditionsTest {
     )
 
     @Test fun theLineUnderTheResortName() {
-        assertEquals("\u22126° at 2,000 m · 12 cm new · 4 cams", ConditionsText.line(sinaia, Lang.EN))
-        assertEquals("\u22126° la 2.000 m · 12 cm noi · 4 camere", ConditionsText.line(sinaia, Lang.RO))
+        assertEquals("\u22126°C at 2,000 m · 12 cm new · 4 cams", ConditionsText.line(sinaia, Lang.EN))
+        assertEquals("\u22126°C la 2.000 m · 12 cm noi · 4 camere", ConditionsText.line(sinaia, Lang.RO))
         // Parts without data are left out; nothing at all gives no line.
-        assertEquals("3° at 900 m", ConditionsText.line(ResortConditions(top = WeatherNow(alt = 870, tempC = 2.6, snowCm = 0.4)), Lang.EN))
+        assertEquals("3°C at 900 m", ConditionsText.line(ResortConditions(top = WeatherNow(alt = 870, tempC = 2.6, snowCm = 0.4)), Lang.EN))
         assertEquals("1 cam", ConditionsText.line(ResortConditions(webcams = listOf(Webcam("1", "A", 0.0, 0.0))), Lang.EN))
         assertNull(ConditionsText.line(ResortConditions(), Lang.EN))
     }

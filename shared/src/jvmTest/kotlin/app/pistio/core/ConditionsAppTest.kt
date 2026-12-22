@@ -55,8 +55,8 @@ class ConditionsAppTest {
 
     @Test fun serverReplyReadsAndSaysTheLine() {
         val c = assertNotNull(PistioJson.decodeConditions(reply))
-        assertEquals("−6° at 2,000 m · 12 cm new · 4 cams", ConditionsWords.line(c, en))
-        assertEquals("−6° la 2.000 m · 12 cm noi · 4 camere", ConditionsWords.line(c, ro))
+        assertEquals("−6°C at 2,000 m · 12 cm new · 4 cams", ConditionsWords.line(c, en))
+        assertEquals("−6°C la 2.000 m · 12 cm noi · 4 camere", ConditionsWords.line(c, ro))
         assertEquals("TOP · 1,980 m", ConditionsWords.topTitle(c.top!!, en))
         assertEquals("Sunny · wind 25\u00A0km/h", ConditionsWords.tileDetail(c.top!!, en))
         assertEquals("Fog · wind 6\u00A0km/h", ConditionsWords.tileDetail(c.base!!, en))
@@ -78,7 +78,7 @@ class ConditionsAppTest {
 
     @Test fun quietDayHasAShortLine() {
         val c = PistioJson.decodeConditions("""{"top":{"alt":2440,"tempC":2.4,"code":3,"snowCm":0},"forecast":[],"reports":{"count":0},"webcams":[],"skiersToday":0}""")!!
-        assertEquals("2° at 2,400 m", ConditionsWords.line(c, en))
+        assertEquals("2°C at 2,400 m", ConditionsWords.line(c, en))
         assertEquals("No reports from the mountain in the last 3 hours", ConditionsWords.reportsDetail(c.reports, 0.0, en))
         assertNull(ConditionsWords.line(PistioJson.decodeConditions("{}")!!, en))
     }
@@ -86,10 +86,10 @@ class ConditionsAppTest {
     /** The line and the forecast say the middle of the skiing; an older server sends none, then the top. */
     @Test fun theMiddleOfTheSkiingLeads() {
         val c = PistioJson.decodeConditions("""{"mid":{"alt":2032,"tempC":-4,"code":0},"top":{"alt":2510,"tempC":-9,"code":71},"forecast":[]}""")!!
-        assertEquals("\u22124° at 2,000 m", ConditionsWords.line(c, en))
+        assertEquals("\u22124°C at 2,000 m", ConditionsWords.line(c, en))
         assertEquals("NEXT 7 DAYS AT 2,000 m", ConditionsWords.forecastTitle(c, 7, en))
         assertEquals("TOP · 2,510 m", ConditionsWords.topTitle(c.top!!, en))
-        assertEquals("\u22129° at 2,500 m", ConditionsWords.line(c.copy(mid = null), en))
+        assertEquals("\u22129°C at 2,500 m", ConditionsWords.line(c.copy(mid = null), en))
     }
 
     /** Campiglio's real map: the top is a high lift station (Grostè, 5 Laghi…), the base a valley one. */

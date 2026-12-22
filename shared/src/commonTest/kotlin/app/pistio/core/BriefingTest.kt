@@ -26,32 +26,24 @@ class BriefingTest {
     private val c = DayCompare("2026-12-22", 3600, 2504, SkiHours(-3.0, -6.0, 0, 7.0), SkiHours(-7.0, -11.0, 73, 2.0))
 
     @Test fun theIssuesExample() {
-        assertEquals("Warmer and sunnier", BriefingWords.headline(c, false, Speech.EN))
+        assertEquals("Warmer and sunnier", BriefingWords.headline(c, Speech.EN))
         assertEquals("\u22123°", ConditionsText.temp(-3.0))
-        ConditionsText.fahrenheit = true
-        try { assertEquals("27°", ConditionsText.temp(-3.0)) } finally { ConditionsText.fahrenheit = false }
         assertEquals("TODAY VS YESTERDAY · 2,500\u00A0m", BriefingWords.title(c, Speech.EN))
-        val r = BriefingWords.rows(c, false, Speech.EN)
+        val r = BriefingWords.rows(c, Speech.EN)
         assertEquals(listOf("temp", "feels", "sky", "sun"), r.map { it.key })
         assertEquals(listOf("\u22123°C", "\u22126°C", "Sunny", "7\u00A0h"), r.map { it.today })
         assertEquals(listOf("\u22127°C", "\u221211°C", "Snow", "2\u00A0h"), r.map { it.yesterday })
         assertEquals(listOf("+4°", "+5°", null, "+5\u00A0h"), r.map { it.change })
     }
 
-    @Test fun fahrenheitDifferencesMatchTheNumbersShown() {
-        val r = BriefingWords.rows(c, true, Speech.EN)
-        assertEquals("27°F", r[0].today); assertEquals("19°F", r[0].yesterday); assertEquals("+8°", r[0].change)
-        assertTrue(BriefingWords.usesFahrenheit("us")); assertFalse(BriefingWords.usesFahrenheit("IT")); assertFalse(BriefingWords.usesFahrenheit(null))
-    }
-
     @Test fun nothingIsMadeUpWithoutYesterday() {
         val only = c.copy(yesterday = null)
-        assertNull(BriefingWords.headline(only, false, Speech.EN))
-        assertTrue(BriefingWords.rows(only, false, Speech.EN).all { it.yesterday == null && it.change == null })
+        assertNull(BriefingWords.headline(only, Speech.EN))
+        assertTrue(BriefingWords.rows(only, Speech.EN).all { it.yesterday == null && it.change == null })
         // Yesterday's sunshine is missing: that row has no comparison, the others do.
-        val part = BriefingWords.rows(c.copy(yesterday = SkiHours(-7.0)), false, Speech.EN)
+        val part = BriefingWords.rows(c.copy(yesterday = SkiHours(-7.0)), Speech.EN)
         assertEquals("+4°", part[0].change); assertNull(part.last().yesterday)
-        assertEquals("Much like yesterday", BriefingWords.headline(c.copy(yesterday = c.today), false, Speech.EN))
+        assertEquals("Much like yesterday", BriefingWords.headline(c.copy(yesterday = c.today), Speech.EN))
     }
 
     @Test fun aCopyFromYesterdayIsNotToday() {

@@ -159,7 +159,6 @@ final class AppModel {
     var userId: String { account.account?.userId ?? "device:\(settings.deviceID)" }
 
     private init() {
-        ConditionsText.shared.fahrenheit = StayReporter.fahrenheit
         importer = ImportCoordinator(logbook: logbook)
         // Before anything can finish a day: a background relaunch may file one without the UI ever starting.
         logbook.load()

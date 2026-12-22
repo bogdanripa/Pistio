@@ -142,7 +142,7 @@ private fun iconTint(code: Int?): Color = when (ConditionsWords.symbol(code)) {
     "sun" -> Color(0xFFFFB300); "partly" -> Color(0xFFFFA000); "snow" -> Brand.Blue; else -> Color(0xFF7A8699)
 }
 
-/** "−6° at 2,000 m · 12 cm new · 4 cams ›" under the search bar on the Ski tab. Tap: the Conditions panel. */
+/** "−6°C at 2,000 m · 12 cm new · 4 cams ›" under the search bar on the Ski tab. Tap: the Conditions panel. */
 @Composable
 fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
     val sp = vm.container.speech()
@@ -237,19 +237,19 @@ private fun WeatherTile(title: String, w: app.pistio.core.conditions.WeatherNow,
 
 /** Today's skiing hours next to yesterday's: what the 7 AM briefing opens. "WARMER AND SUNNIER", then line by line. */
 @Composable
-fun DayCompareCard(c: DayCompare, sp: Speech, fahrenheit: Boolean = BriefingWords.usesFahrenheit(java.util.Locale.getDefault().country)) {
+fun DayCompareCard(c: DayCompare, sp: Speech) {
     val soft = Color.White.copy(alpha = 0.8f)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.hero).padding(16.dp).testTag("day_compare"),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FitText(BriefingWords.title(c, sp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Brand.Teal)
-        BriefingWords.headline(c, fahrenheit, sp)?.let {
+        BriefingWords.headline(c, sp)?.let {
             FitText(it.uppercase(), style = androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = 34.sp), fontFamily = PistioType.Display, fontSize = 28.sp, color = Color.White, maxLines = 3)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FitText(BriefingWords.todayTitle(sp), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3)
             if (c.yesterday != null) FitText(BriefingWords.yesterdayTitle(sp), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = soft, maxLines = 3)
         }
-        BriefingWords.rows(c, fahrenheit, sp).forEach { r ->
+        BriefingWords.rows(c, sp).forEach { r ->
             HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
             // One stop for the screen reader: "Temperature, −3°C, +4°, −7°C".
             Column(Modifier.semantics(mergeDescendants = true) {}) {
