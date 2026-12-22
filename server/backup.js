@@ -42,8 +42,8 @@ export function createStore(env, fetchImpl = fetch) {
   if (!R2_ENDPOINT || !R2_BUCKET || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY) return null;
   const aws = new AwsClient({ accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY, service: 's3', region: 'auto' });
   const root = `${R2_ENDPOINT.replace(/\/+$/, '')}/${R2_BUCKET}`;
-  const call = async (method, path, body, ok = []) => {
-    const signed = await aws.sign(`${root}${path}`, { method, body });
+  const call = async (method, path, body, ok = [], headers = {}) => {
+    const signed = await aws.sign(`${root}${path}`, { method, body, headers });
     const r = await fetchImpl(signed, { signal: AbortSignal.timeout(30_000) });
     if (!r.ok && !ok.includes(r.status)) {
       await r.arrayBuffer().catch(() => {});
@@ -52,7 +52,8 @@ export function createStore(env, fetchImpl = fetch) {
     return r;
   };
   return {
-    async put(key, bytes) { await (await call('PUT', `/${key}`, bytes)).arrayBuffer(); },
+    /** [headers]: content type and encoding to serve the object with, for a public bucket. */
+    async put(key, bytes, headers) { await (await call('PUT', `/${key}`, bytes, [], headers)).arrayBuffer(); },
     async get(key) {
       const r = await call('GET', `/${key}`, undefined, [404]);
       const bytes = Buffer.from(await r.arrayBuffer());
