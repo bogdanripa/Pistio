@@ -2,7 +2,7 @@
 
 package app.pistio.android.ui
 
-import app.pistio.android.data.tr
+import app.pistio.android.data.texts
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -130,11 +130,11 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                     route.previewArea != null -> {
                         Text(route.title, style = MaterialTheme.typography.titleMedium)
-                        Text(sp.t("Directions start once you're at ${route.previewArea}.", "Indicațiile pornesc când ajungi la ${route.previewArea}."), style = MaterialTheme.typography.bodyMedium)
+                        Text(sp.texts.directionsStartOnceYoureAt(route.previewArea), style = MaterialTheme.typography.bodyMedium)
                     }
-                    route.state == RouteProgress.State.ARRIVED -> Text(sp.t("Arrived", "Ai ajuns") + ": ${route.title}", style = MaterialTheme.typography.titleMedium)
-                    route.state == RouteProgress.State.OFF_ROUTE -> Text(sp.t("Off route. No way back found", "Ai ieșit de pe traseu. Nu găsesc drum înapoi"), style = MaterialTheme.typography.titleMedium)
-                    route.rerouting -> Text(sp.t("Rerouting…", "Recalculez…"), style = MaterialTheme.typography.titleMedium, color = Brand.Blue)
+                    route.state == RouteProgress.State.ARRIVED -> Text(sp.texts.arrived + ": ${route.title}", style = MaterialTheme.typography.titleMedium)
+                    route.state == RouteProgress.State.OFF_ROUTE -> Text(sp.texts.offRouteNoWayBack, style = MaterialTheme.typography.titleMedium)
+                    route.rerouting -> Text(sp.texts.rerouting, style = MaterialTheme.typography.titleMedium, color = Brand.Blue)
                     next != null -> {
                         route.distanceToNext?.let { Text(Format.distance(it), style = MaterialTheme.typography.labelLarge, color = Brand.Blue) }
                         Text(next.short.substringBefore(" · "), style = MaterialTheme.typography.titleMedium)
@@ -145,7 +145,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                 if (route.awaitingStart) {
                     androidx.compose.material3.Button(onClick = { vm.startRoute() }, Modifier.padding(top = 6.dp),
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
-                        Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.t("Go", "Pornim"))
+                        Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.texts.go)
                     }
                 } else androidx.compose.runtime.key(tick) {
                     Text("${route.title} · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
@@ -154,9 +154,9 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             }
             IconButton(onClick = { vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {
                 Icon(if (settings.voiceGuidance) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                    if (settings.voiceGuidance) sp.t("Mute voice guidance", "Oprește vocea") else sp.t("Turn voice guidance on", "Pornește vocea"))
+                    if (settings.voiceGuidance) sp.texts.muteVoiceGuidance else sp.texts.turnVoiceGuidanceOn)
             }
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, sp.t("End route", "Oprește traseul")) }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, sp.texts.endRoute) }
         }
     }
     val reports by vm.contributions.all.collectAsStateWithLifecycle()
@@ -175,9 +175,9 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             Text(line, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             androidx.compose.material3.Button(onClick = { vm.navigator.takeFaster() },
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Night)) {
-                Text(sp.t("Take it", "Da"), fontWeight = FontWeight.Bold)
+                Text(sp.texts.takeIt, fontWeight = FontWeight.Bold)
             }
-            IconButton(onClick = { vm.navigator.dismissFaster() }) { Icon(Icons.Filled.Close, sp.t("Not now", "Nu acum"), tint = Color.White) }
+            IconButton(onClick = { vm.navigator.dismissFaster() }) { Icon(Icons.Filled.Close, sp.texts.notNow, tint = Color.White) }
         }
     }
     }
@@ -206,7 +206,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
     }
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val bubble = when {
-            listening -> heard ?: tr("Listening… try \"let's go to slope 32\"", "Te ascult… zi „du-mă la pârtia 32”")
+            listening -> heard ?: texts.listeningTryLetsGoTo
             reply != null -> reply
             asked -> spoken?.announcement?.text
             else -> null
@@ -225,17 +225,21 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
             },
             containerColor = if (listening) Brand.Teal else Brand.Blue,
             contentColor = Color.White,
-        ) { Icon(Icons.Filled.Mic, if (listening) tr("Stop listening", "Oprește ascultarea") else tr("Voice command", "Vorbește cu Pistio")) }
+        ) { Icon(Icons.Filled.Mic, if (listening) texts.stopListening else texts.voiceCommand) }
     }
     LaunchedEffect(spoken?.id) {
         if (asked && !listening) { kotlinx.coroutines.delay(6000); asked = false }
     }
 }
 
-internal enum class SearchFilter(private val en: String, private val ro: String) {
-    ALL("All", "Toate"), SLOPES("Slopes", "Pârtii"), LIFTS("Lifts", "Instalații");
+internal enum class SearchFilter {
+    ALL, SLOPES, LIFTS;
 
-    val label: String get() = tr(en, ro)
+    val label: String get() = when (this) {
+        ALL -> texts.all
+        SLOPES -> texts.slopesTitle
+        LIFTS -> texts.lifts
+    }
 }
 
 /** Search slopes and lifts by name, number or colour; picking one opens its details. */
@@ -247,7 +251,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(SearchFilter.ALL) }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Name, number or colour", "Nume, număr sau culoare")) }, singleLine = true)
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(texts.nameNumberOrColour) }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchFilter.entries.forEach { f -> FilterChip(filter == f, { filter = f }, { Text(f.label) }) }
         }
@@ -257,8 +261,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
         LazyColumn(Modifier.fillMaxWidth()) {
             items(results, key = { it.id }) { way -> WayRow(way, Modifier.fillMaxWidth().clickable { onShow(way) }); HorizontalDivider() }
             item {
-                Text(tr("${(map.namedCoverage * 100).toInt()}% of slopes and lifts have a name or number. Know a missing one? Tap it to add it.",
-                    "${(map.namedCoverage * 100).toInt()}% din pârtii și instalații au nume sau număr. Știi vreunul care lipsește? Atinge pârtia și adaugă-l.") +
+                Text(texts.ofSlopesAndLiftsHave((map.namedCoverage * 100).toInt()) +
                     "\n${map.attribution}",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp).navigationBarsPadding())
             }
@@ -309,9 +312,8 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             }
         }
         ToggleRow(SettingsWords.guidance(sp), s.voiceGuidance) { v -> vm.settings.update { it.copy(voiceGuidance = v) } }
-        Text(SettingsWords.voiceHelp(sp) + " " + sp.t("With the screen off, a headset button press repeats the next step.",
-            "Cu ecranul stins, butonul de la căști repetă pasul următor."), style = MaterialTheme.typography.bodySmall)
-        SectionTitle(sp.t("Friends", "Prieteni"))
+        Text(SettingsWords.voiceHelp(sp) + " " + sp.texts.withTheScreenOffA, style = MaterialTheme.typography.bodySmall)
+        SectionTitle(sp.texts.friends)
         ManageFriendsRow(vm, sp)
         ToggleRow(app.pistio.core.social.FriendDayStart.settingTitle(sp.lang), s.notifyFriendDays) { v ->
             vm.settings.update { it.copy(notifyFriendDays = v) }
@@ -373,7 +375,7 @@ private fun SignOutButton(vm: AppViewModel, enabled: Boolean) {
                         Text(SignOut.everywhere(sp), color = MaterialTheme.colorScheme.error)
                     }
                 }
-                TextButton(onClick = { ask = false }) { Text(sp.t("Cancel", "Anulează")) }
+                TextButton(onClick = { ask = false }) { Text(sp.texts.cancel) }
             }
         },
     )
@@ -409,7 +411,7 @@ fun DeleteAccountButton(vm: AppViewModel) {
             Spacer(Modifier.width(8.dp))
             Text(AccountDeletion.deleting(sp))
         } else {
-            Text(sp.t("Delete account", "Șterge contul"), color = MaterialTheme.colorScheme.error)
+            Text(sp.texts.deleteAccount, color = MaterialTheme.colorScheme.error)
         }
     }
     problem?.let { p ->
@@ -422,32 +424,25 @@ fun DeleteAccountButton(vm: AppViewModel) {
                 else TextButton(onClick = { vm.account.dismissDeletionProblem() }) { Text("OK") }
             },
             dismissButton = {
-                if (AccountDeletion.canRetry(p)) TextButton(onClick = { vm.account.dismissDeletionProblem() }) { Text(sp.t("Cancel", "Anulează")) }
+                if (AccountDeletion.canRetry(p)) TextButton(onClick = { vm.account.dismissDeletionProblem() }) { Text(sp.texts.cancel) }
             },
         )
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text(sp.t("Delete your account?", "Ștergi contul?")) },
+        title = { Text(sp.texts.deleteYourAccountQuestion) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(sp.t(
-                "This signs you out and deletes everything Pistio keeps on this phone: your logbook and ski days, " +
-                    "friends, crew, unsent reports and settings. It can't be undone. Pistio will close.",
-                "Te deconectează și șterge tot ce păstrează Pistio pe telefon: jurnalul și zilele de schi, prietenii, " +
-                    "grupul, rapoartele netrimise și setările. Nu poate fi anulat. Pistio se va închide."))
-            Text(sp.t("Data you shared with others is handled as described in the privacy policy. To have it removed, " +
-                    "email support@pistioapp.com from your Google address.",
-                "Datele partajate cu alții sunt tratate conform politicii de confidențialitate. Ca să fie șterse, " +
-                    "scrie la support@pistioapp.com de pe adresa ta Google."),
+            Text(sp.texts.thisSignsYouOutAnd)
+            Text(sp.texts.dataYouSharedWithOthers,
                 style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { uri.openUri(app.pistio.android.data.PRIVACY_URL) }) {
-                Text(sp.t("Privacy policy", "Politica de confidențialitate"))
+                Text(sp.texts.privacyPolicy)
             }
         } },
         confirmButton = { TextButton(onClick = { confirm = false; delete() }) {
-            Text(sp.t("Delete", "Șterge"), color = MaterialTheme.colorScheme.error)
+            Text(sp.texts.deleteLabel, color = MaterialTheme.colorScheme.error)
         } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.t("Cancel", "Anulează")) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.texts.cancel) } },
     )
 }
 
@@ -529,8 +524,8 @@ private fun FounderCard(vm: AppViewModel) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(SettingsWords.badges(sp).uppercase(), style = MaterialTheme.typography.labelMedium)
-            if (failed) TextButton(onClick = { attempt++ }) { Text(sp.t("Retry loading badges", "Reîncearcă încărcarea")) }
-            else if (item == null) Text(sp.t("Loading…", "Se încarcă…"))
+            if (failed) TextButton(onClick = { attempt++ }) { Text(sp.texts.retryLoadingBadges) }
+            else if (item == null) Text(sp.texts.loading)
             item?.let { b ->
                 val earned = b.badge != null
                 val title = b.title + (b.badge?.let { " #$it" } ?: "")
@@ -542,7 +537,7 @@ private fun FounderCard(vm: AppViewModel) {
                     Text(SettingsWords.badgeRule(sp), style = MaterialTheme.typography.bodySmall)
                     Text(SettingsWords.badgePlaces(b.remaining, sp))
                 }
-                if (shareError) Text(sp.t("Couldn't create the link. Try again.", "Link indisponibil. Încearcă din nou."))
+                if (shareError) Text(sp.texts.couldntCreateTheLinkTry)
                 // Showing the badge off and inviting someone are two things: a button each.
                 fun share(withBadge: Boolean) {
                     sharing = true
@@ -552,8 +547,7 @@ private fun FounderCard(vm: AppViewModel) {
                             val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id)
                             server.prepareBadgeShare(r.invite)
                             val text = (if (withBadge) "Pistio · $title · ${b.earnedOn}\n" else "") +
-                                sp.t("Ski with me on Pistio! Open this link again after installing.",
-                                    "Hai la schi cu Pistio! Redeschide linkul după instalare.") + "\n" + r.link
+                                sp.texts.skiWithMeOnPistioOpen + "\n" + r.link
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(android.content.Intent.EXTRA_TEXT, text)
                             context.startActivity(android.content.Intent.createChooser(send, title))

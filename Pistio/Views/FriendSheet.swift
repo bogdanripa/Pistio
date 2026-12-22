@@ -135,7 +135,7 @@ struct FriendSheet: View {
             ForEach(Array(list.enumerated()), id: \.offset) { _, s in
                 Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
                     .buttonStyle(TilePress())
-                    .accessibilityHint(sp.t(en: "Sends it to \(name)", ro: "I-l trimite lui \(name)"))
+                    .accessibilityHint(sp.texts.sendsItTo(name: name))
                     .accessibilityIdentifier("quickSuggestion")
             }
         }

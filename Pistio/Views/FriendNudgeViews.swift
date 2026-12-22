@@ -49,14 +49,14 @@ struct FriendNudgeActions: View {
     var body: some View {
         let sp = model.speech
         HStack(spacing: 8) {
-            action(sp.t(en: "Shake", ro: "Scutură"), "iphone.radiowaves.left.and.right", primary: true) {
+            action(sp.texts.shake, "iphone.radiowaves.left.and.right", primary: true) {
                 model.friendNudge.tapped("shake", place); shaking = true
             }
-            action(sp.t(en: "My QR", ro: "Codul QR"), "qrcode") {
+            action(sp.texts.myQr, "qrcode") {
                 model.friendNudge.tapped("qr", place)
                 qrLink = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: nil, resortId: model.map?.id).link
             }
-            action(sp.t(en: "Send link", ro: "Trimite link"), "square.and.arrow.up") {
+            action(sp.texts.sendLink, "square.and.arrow.up") {
                 model.friendNudge.tapped("link", place); shareLink()
             }
         }
@@ -129,7 +129,7 @@ struct FriendNudgeCard: View {
                     .frame(width: 28, height: 28).background(Circle().fill(.white.opacity(0.2)))
             }
             .padding(10)
-            .accessibilityLabel(model.speech.t(en: "Not now", ro: "Nu acum"))
+            .accessibilityLabel(model.speech.texts.notNow)
         }
         .shadow(color: .black.opacity(0.25), radius: 10, y: 3)
         .onAppear { model.friendNudge.shown(.home) }
@@ -148,8 +148,7 @@ struct FriendsEmptyState: View {
             Text(copy.title.uppercased()).font(.display(28)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
             Text(copy.text).font(.body(15)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
             FriendNudgeActions(place: .friends, onDark: false)
-            Text(sp.t(en: "Next to you? Shake. No Pistio yet? Show your QR. Far away? Send the link: you're friends as soon as they open it.",
-                      ro: "E lângă tine? Scuturați. N-are Pistio? Arată codul QR. E departe? Trimite linkul: sunteți prieteni când îl deschide."))
+            Text(sp.texts.nextToYouShakeNo)
                 .font(.body(12)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
         }
         .padding(.vertical, 18).padding(.horizontal, 16)
@@ -174,7 +173,7 @@ struct AfterDayFriendsSheet: View {
             Text(copy.title.uppercased()).font(.display(30)).foregroundStyle(.white).multilineTextAlignment(.center)
             Text(copy.text).font(.body(15)).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
             FriendNudgeActions(place: .afterDay, onAction: { answered = true })
-            Button(sp.t(en: "Not now", ro: "Nu acum")) {
+            Button(sp.texts.notNow) {
                 answered = true
                 model.friendNudge.dismissed(.afterDay)
                 dismiss()

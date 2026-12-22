@@ -199,22 +199,19 @@ struct FindFriendSheet: View {
                         Button {
                             send(toId: nil, email: query.trimmingCharacters(in: .whitespaces))
                         } label: {
-                            Label(sp.t(en: "Send a friend request to \(query.trimmingCharacters(in: .whitespaces))",
-                                       ro: "Trimite o cerere de prietenie la \(query.trimmingCharacters(in: .whitespaces))"),
+                            Label(sp.texts.sendAFriendRequestTo(query: query.trimmingCharacters(in: .whitespaces)),
                                   systemImage: "envelope")
                         }
                         .disabled(sending != nil)
                     } footer: {
-                        Text(sp.t(en: "Only an exact match with the email they signed in with. If it isn't on Pistio, send them a link.",
-                                  ro: "Doar dacă adresa e exact cea cu care s-a conectat. Dacă nu e pe Pistio, trimite-i un link."))
+                        Text(sp.texts.onlyAnExactMatchWith)
                     }
                 }
                 Section {
                     if loading && people.isEmpty {
                         ProgressView().frame(maxWidth: .infinity)
                     } else if people.isEmpty {
-                        Text(sp.t(en: "No one yet. People show up here after you've skied at the same ski area on the same day.",
-                                  ro: "Încă nimeni. Apar aici oamenii care au schiat în aceeași zi în aceeași zonă ca tine."))
+                        Text(sp.texts.noOneYetPeopleShow)
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     ForEach(people, id: \.id) { p in
@@ -225,31 +222,30 @@ struct FindFriendSheet: View {
                             if p.requested || sentTo.contains(p.id) {
                                 Text(FriendCard.shared.requestSent(sp: sp)).font(.caption).foregroundStyle(.secondary)
                             } else {
-                                Button(sp.t(en: "Add", ro: "Adaugă")) { send(toId: p.id, email: nil, name: p.name) }
+                                Button(sp.texts.add) { send(toId: p.id, email: nil, name: p.name) }
                                     .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
                                     .disabled(sending != nil)
                             }
                         }
                     }
                 } header: {
-                    Text(sp.t(en: "People you skied near", ro: "Oameni lângă care ai schiat"))
+                    Text(sp.texts.peopleYouSkiedNear)
                 } footer: {
-                    Text(sp.t(en: "From the last two weeks, by ski area and day. They see your request next time they open Pistio and choose whether to accept.",
-                              ro: "Din ultimele două săptămâni, după zona de schi și zi. Văd cererea ta când deschid Pistio și aleg dacă o acceptă."))
+                    Text(sp.texts.fromTheLastTwoWeeks)
                 }
                 Section {
                     Button { dismiss(); onInviteLink() } label: {
-                        Label(sp.t(en: "Send an invite link instead", ro: "Trimite un link de invitație"), systemImage: "square.and.arrow.up")
+                        Label(sp.texts.sendAnInviteLinkInstead, systemImage: "square.and.arrow.up")
                     }
                 }
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: sp.t(en: "Name or email", ro: "Nume sau email"))
+                        prompt: sp.texts.nameOrEmail)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .navigationTitle(sp.t(en: "Find a friend", ro: "Găsește un prieten"))
+            .navigationTitle(sp.texts.findAFriend)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.t(en: "Close", ro: "Închide")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.texts.close) { dismiss() } } }
             .task(id: email ? "" : query) {
                 // A short pause while typing, then ask the server (it filters by name).
                 if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
@@ -305,21 +301,20 @@ struct ManageFriendsView: View {
             }
             Section {
                 if friends.isEmpty {
-                    Text(sp.t(en: "No friends yet.", ro: "Încă nu ai prieteni.")).foregroundStyle(.secondary)
+                    Text(sp.texts.noFriendsYet).foregroundStyle(.secondary)
                 }
                 ForEach(friends, id: \.id) { f in
                     HStack(spacing: 12) {
                         Avatar(name: f.name, picture: f.picture, size: 34)
                         Text(f.name)
                         Spacer()
-                        Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { removing = f }.buttonStyle(.borderless)
+                        Button(sp.texts.remove, role: .destructive) { removing = f }.buttonStyle(.borderless)
                     }
                 }
             } header: {
-                Text(sp.t(en: "Friends", ro: "Prieteni") + " · \(friends.count)")
+                Text(sp.texts.friends + " · \(friends.count)")
             } footer: {
-                Text(sp.t(en: "Removing someone stops you seeing each other on the map. You can add each other again anytime.",
-                          ro: "Dacă ștergi pe cineva, nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând."))
+                Text(sp.texts.removingSomeoneStopsYouSeeing)
             }
             let blocked = model.social.blocked
             if !blocked.isEmpty {
@@ -339,17 +334,16 @@ struct ManageFriendsView: View {
                 }
             }
         }
-        .navigationTitle(sp.t(en: "Manage friends", ro: "Gestionează prietenii"))
-        .confirmationDialog(sp.t(en: "Remove \(removing?.name ?? "")?", ro: "Ștergi pe \(removing?.name ?? "")?"),
+        .navigationTitle(sp.texts.manageFriends)
+        .confirmationDialog(sp.texts.removeQuestion(name: removing?.name ?? ""),
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible) {
-            Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) {
+            Button(sp.texts.remove, role: .destructive) {
                 if let f = removing { model.social.removeFriend(f.id) }
                 removing = nil
             }
         } message: {
-            Text(sp.t(en: "You'll stop seeing each other on the map. You can add each other again anytime.",
-                      ro: "Nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând."))
+            Text(sp.texts.youllStopSeeingEachOther)
         }
     }
 }

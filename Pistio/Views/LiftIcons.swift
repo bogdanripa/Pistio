@@ -45,11 +45,11 @@ extension LiftKind {
     /// For screen readers.
     @MainActor var spokenName: String {
         switch self {
-        case .gondola: return tr("Gondola", "Telegondolă")
-        case .chair: return tr("Chairlift", "Telescaun")
-        case .cableCar: return tr("Cable car", "Telecabină")
-        case .drag: return tr("Drag lift", "Teleschi")
-        default: return tr("Lift", "Instalație")
+        case .gondola: return texts.gondola
+        case .chair: return texts.chairlift
+        case .cableCar: return texts.cableCar
+        case .drag: return texts.dragLift
+        default: return texts.lift
         }
     }
 }

@@ -1,6 +1,7 @@
 package app.pistio.core
 
 import app.pistio.core.guidance.ManeuverBuilder
+import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.LiftType
 import app.pistio.core.map.OsmImporter
@@ -123,7 +124,7 @@ class CampiglioDestinationTest {
         for (sp in listOf(Speech.EN, Speech.RO)) {
             val last = ManeuverBuilder.build(r, map, sp).last()
             if (tail.sumOf { it.distance } >= 40) {
-                assertTrue(last.text.contains(sp.t("top station of the Spinale Express gondola", "stația de sus: telegondola 37 Spinale Express")), last.text)
+                assertTrue(last.text.contains(if (sp.lang == Lang.RO) "stația de sus: telegondola 37 Spinale Express" else "top station of the Spinale Express gondola"), last.text)
             } else {
                 assertFalse(last.text.contains("73"), last.text)
             }

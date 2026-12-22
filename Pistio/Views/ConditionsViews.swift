@@ -19,7 +19,7 @@ struct ConditionsLine: View {
             HStack(spacing: 6) {
                 Image(systemName: WeatherIcon.name(c?.main?.code.map { Int(truncating: $0) }))
                     .symbolRenderingMode(.multicolor)
-                Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.t(en: "Weather and webcams", ro: "Vreme și webcams"))
+                Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.texts.weatherAndWebcams)
                     .fitLines(2, scale: 0.85)
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
             }
@@ -28,7 +28,7 @@ struct ConditionsLine: View {
             .background(.regularMaterial, in: Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityHint(sp.t(en: "Opens the conditions", ro: "Deschide condițiile"))
+        .accessibilityHint(sp.texts.opensTheConditions)
         .accessibilityIdentifier("conditionsLine")
         // Once per area opened (cached 20 minutes); never polled.
         .task(id: info.id) { await model.weather.load(q) }
@@ -76,7 +76,7 @@ struct ConditionsPanel: View {
                         Task { try? await Task.sleep(for: .milliseconds(350)); model.resortPage = info }
                     } label: {
                         HStack {
-                            Text(sp.t(en: "All conditions, forecast and webcams", ro: "Toate condițiile, prognoza și camerele")).font(.body(15, .bold))
+                            Text(sp.texts.allConditionsForecastAndWebcams).font(.body(15, .bold))
                             Spacer()
                             Image(systemName: "chevron.right")
                         }
@@ -88,7 +88,7 @@ struct ConditionsPanel: View {
             }
             .navigationTitle(info.name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button(sp.t(en: "Done", ro: "Gata")) { dismiss() } }
+            .toolbar { Button(sp.texts.done) { dismiss() } }
             .refreshable { await model.weather.load(q, force: true) }
         }
         .task { await model.weather.load(q) }
@@ -102,9 +102,9 @@ struct ConditionsPlaceholder: View {
         let sp = model.speech
         HStack(spacing: 10) {
             if loading { ProgressView() } else { Image(systemName: "wifi.slash").foregroundStyle(.secondary) }
-            Text(loading ? sp.t(en: "Getting the conditions…", ro: "Se încarcă condițiile…")
-                 : model.server.hasSession ? sp.t(en: "No conditions yet. They load when you're online.", ro: "Încă nu sunt condiții. Se încarcă atunci când ai internet.")
-                 : sp.t(en: "Sign in to see conditions.", ro: "Conectează-te ca să vezi condițiile."))
+            Text(loading ? sp.texts.gettingTheConditions
+                 : model.server.hasSession ? sp.texts.noConditionsYetTheyLoad
+                 : sp.texts.signInToSeeConditions)
                 .font(.body(14)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -211,12 +211,12 @@ struct ReportsBlock: View {
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text(ConditionsWords.shared.reportsLine(r: c.reports, now: Date().epoch, s: sp) ?? sp.t(en: "What's it like up there?", ro: "Cum e sus?"))
+                Text(ConditionsWords.shared.reportsLine(r: c.reports, now: Date().epoch, s: sp) ?? sp.texts.whatsItLikeUpThere)
                     .font(.body(15, .semibold)).foregroundStyle(Color.brandInk)
                 Text(ConditionsWords.shared.reportsDetail(r: c.reports, now: Date().epoch, s: sp)).font(.body(12)).foregroundStyle(.secondary)
             }
             if !large { Spacer(minLength: 0) }
-            Button(sp.t(en: "How is it?", ro: "Cum e?")) { Analytics.tap("how_is_it"); asking = true }
+            Button(sp.texts.howIsIt) { Analytics.tap("how_is_it"); asking = true }
                 .font(.body(14, .bold)).buttonStyle(.borderedProminent).tint(Color.brandBlue)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -239,7 +239,7 @@ struct HowIsItSheet: View {
         let sp = model.speech
         NavigationStack {
             VStack(alignment: .leading, spacing: 14) {
-                Text(sp.t(en: "Tell other skiers what it's like right now.", ro: "Spune-le celorlalți schiori cum e acum."))
+                Text(sp.texts.tellOtherSkiersWhatIts)
                     .font(.body(14)).foregroundStyle(.secondary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
                     ForEach(ReportKind.entries, id: \.wire) { k in
@@ -253,9 +253,9 @@ struct HowIsItSheet: View {
                 Spacer()
             }
             .padding()
-            .navigationTitle(sp.t(en: "How is it?", ro: "Cum e?"))
+            .navigationTitle(sp.texts.howIsIt)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button(sp.t(en: "Close", ro: "Închide")) { dismiss() } }
+            .toolbar { Button(sp.texts.close) { dismiss() } }
         }
     }
 
@@ -267,14 +267,14 @@ struct HowIsItSheet: View {
             do {
                 await model.friends.locateForReport()
                 try await model.server.reportCondition(k)
-                message = sp.t(en: "Thanks! Others see it now.", ro: "Mulțumim! Ceilalți văd acum.")
+                message = sp.texts.thanksOthersSeeItNow
                 await model.weather.load(model.conditionsQuery(info), force: true)
                 try? await Task.sleep(for: .seconds(1.2))
                 dismiss()
             } catch {
                 message = PistioServer.status(of: error) == 403
-                    ? sp.t(en: "Reports come from skiers on the slopes: start your ski day first.", ro: "Rapoartele vin de la schiorii de pe pârtie: pornește întâi ziua de schi.")
-                    : sp.t(en: "Couldn't send it. Try again when you have signal.", ro: "Nu s-a putut trimite. Încearcă din nou când ai semnal.")
+                    ? sp.texts.reportsComeFromSkiersOn
+                    : sp.texts.couldntSendItTryAgain
             }
         }
     }
@@ -350,13 +350,13 @@ struct WebcamCarousel: View {
                         Button { Analytics.tap("webcam_open", ["id": w.id]); if let u = w.openUrl.flatMap(URL.init(string:)) { open = IdentifiedURL(url: u) } } label: { card(w) }
                             .buttonStyle(.plain)
                             .contextMenu {
-                                Button(sp.t(en: "Report a problem", ro: "Raportează o problemă"), systemImage: "exclamationmark.bubble") { reporting = w }
+                                Button(sp.texts.reportAProblem, systemImage: "exclamationmark.bubble") { reporting = w }
                             }
                     }
                 }
             }
             .sheet(item: $open) { SafariView(url: $0.url).ignoresSafeArea() }
-            .confirmationDialog(sp.t(en: "What's wrong with this webcam?", ro: "Ce nu e în regulă cu această cameră?"),
+            .confirmationDialog(sp.texts.whatsWrongWithThisWebcam,
                                 isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
                 ForEach(WebcamProblem.entries, id: \.key) { p in
                     Button(p.label(s: sp)) {
@@ -365,7 +365,7 @@ struct WebcamCarousel: View {
                     }
                 }
             }
-            .alert(sp.t(en: "Thanks, we'll look at it.", ro: "Mulțumim, ne uităm."), isPresented: $reported) { Button("OK") {} }
+            .alert(sp.texts.thanksWellLookAtIt, isPresented: $reported) { Button("OK") {} }
         }
     }
 
@@ -383,7 +383,7 @@ struct WebcamCarousel: View {
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 2) {
                 if w.pending == true {
-                    Text(sp.t(en: "WAITING FOR REVIEW", ro: "ÎN AȘTEPTARE")).font(.body(10, .heavy)).tracking(1).foregroundStyle(Color.brandTeal)
+                    Text(sp.texts.waitingForReview).font(.body(10, .heavy)).tracking(1).foregroundStyle(Color.brandTeal)
                 } else {
                     Text("LIVE").font(.body(10, .heavy)).tracking(1).padding(.horizontal, 5).padding(.vertical, 1)
                         .background(Color.brandSignal, in: Capsule()).foregroundStyle(.white)
@@ -424,20 +424,19 @@ struct SuggestWebcamSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(sp.t(en: "Name, e.g. Cota 2000", ro: "Nume, de ex. Cota 2000"), text: $name)
+                    TextField(sp.texts.nameEGCota2000, text: $name)
                     TextField("https://…", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 } footer: {
-                    Text(sp.t(en: "A webcam page or picture near \(info.name). Others see it once we've checked it.",
-                              ro: "O pagină sau o imagine de cameră lângă \(info.name). Ceilalți o văd după ce o verificăm."))
+                    Text(sp.texts.aWebcamPageOrPicture(name: info.name))
                 }
                 if let message { Text(message) }
             }
-            .navigationTitle(sp.t(en: "Suggest a webcam", ro: "Sugerează o cameră"))
+            .navigationTitle(sp.texts.suggestAWebcam)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(sp.t(en: "Cancel", ro: "Renunță")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(sp.t(en: "Send", ro: "Trimite")) { send() }
+                    Button(sp.texts.send) { send() }
                         .disabled(sending || name.trimmingCharacters(in: .whitespaces).isEmpty || !link.lowercased().hasPrefix("https://"))
                 }
             }
@@ -457,7 +456,7 @@ struct SuggestWebcamSheet: View {
                 await model.weather.load(q, force: true)
                 dismiss()
             } catch {
-                message = sp.t(en: "Couldn't send it. Check the link and try again.", ro: "Nu s-a putut trimite. Verifică linkul și încearcă din nou.")
+                message = sp.texts.couldntSendItCheckThe
             }
         }
     }
@@ -481,12 +480,12 @@ struct ResortPageView: View {
         let atIt = model.resorts.currentInfo?.id == info.id && !model.autoResort.away && !model.autoResort.browsing
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HeroHeader(eyebrow: atIt ? sp.t(en: "You're here", ro: "Ești aici")
-                           : km.map { sp.t(en: "Exploring · \($0) km away", ro: "Explorezi · la \($0) km") } ?? sp.t(en: "Exploring", ro: "Explorezi"),
+                HeroHeader(eyebrow: atIt ? sp.texts.youreHere
+                           : km.map { sp.texts.exploringKmAway(n: $0) } ?? sp.texts.exploring,
                            title: info.name) { EmptyView() } content: {
                     if !atIt {
                         Button { Analytics.tap("open_slope_map", ["area": info.id]); model.visit(info) } label: {
-                            Label(sp.t(en: "Open slope map", ro: "Deschide harta pârtiilor"), systemImage: "map")
+                            Label(sp.texts.openSlopeMap, systemImage: "map")
                                 .font(.body(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10)
                                 .background(Color.brandTeal, in: Capsule()).foregroundStyle(Color.brandNavy)
                         }
@@ -498,17 +497,17 @@ struct ResortPageView: View {
                 stats(c)
                 if let c {
                     if let d = c.compare, d.isCurrent(now: Date().epoch) { DayCompareCard(c: d) }
-                    section(sp.t(en: "WEATHER NOW", ro: "VREMEA ACUM")) { WeatherTiles(c: c) }
+                    section(sp.texts.weatherNow) { WeatherTiles(c: c) }
                     ReportsBlock(c: c, info: info)
                     if !c.forecast.isEmpty { section(ConditionsWords.shared.forecastTitle(c: c, days: Int32(min(7, c.forecast.count)), s: sp)) { ForecastList(c: c) } }
-                    section(sp.t(en: "WEBCAMS", ro: "CAMERE WEB") + (c.webcams.isEmpty ? "" : " · " + ConditionsWords.shared.camCount(n: Int32(c.webcams.count), s: sp))) {
+                    section(sp.texts.webcams + (c.webcams.isEmpty ? "" : " · " + ConditionsWords.shared.camCount(n: Int32(c.webcams.count), s: sp))) {
                         WebcamCarousel(c: c, info: info)
                     }
                 } else {
                     ConditionsPlaceholder(loading: model.weather.loading.contains(q.key))
                 }
                 Button { suggesting = true } label: {
-                    Label(sp.t(en: "Suggest a webcam", ro: "Sugerează o cameră"), systemImage: "plus.circle").font(.body(15, .bold))
+                    Label(sp.texts.suggestAWebcam, systemImage: "plus.circle").font(.body(15, .bold))
                 }
                 .disabled(!model.server.hasSession)
             }
@@ -526,11 +525,11 @@ struct ResortPageView: View {
         let counts = model.resorts.loadedMap(info.id).map { AreaCounts.companion.of(map: $0) }
         HStack(spacing: 10) {
             if let counts {
-                stat(counts.slopesOpen.map { "\($0)/\(counts.slopes)" } ?? "\(counts.slopes)", sp.t(en: counts.slopesOpen != nil ? "slopes open" : "slopes", ro: counts.slopesOpen != nil ? "pârtii deschise" : "pârtii"))
-                stat(counts.liftsOpen.map { "\($0)/\(counts.lifts)" } ?? "\(counts.lifts)", sp.t(en: counts.liftsOpen != nil ? "lifts running" : "lifts", ro: counts.liftsOpen != nil ? "instalații merg" : "instalații"))
+                stat(counts.slopesOpen.map { "\($0)/\(counts.slopes)" } ?? "\(counts.slopes)", counts.slopesOpen != nil ? sp.texts.slopesOpen : sp.texts.slopes)
+                stat(counts.liftsOpen.map { "\($0)/\(counts.lifts)" } ?? "\(counts.lifts)", counts.liftsOpen != nil ? sp.texts.liftsRunning : sp.texts.liftsLower)
             }
             // A count only, and only when someone is there ("0 skiers" helps nobody).
-            if let c, c.skiersToday > 0 { stat("\(c.skiersToday)", sp.t(en: c.skiersToday == 1 ? "Pistio skier today" : "Pistio skiers today", ro: "schiori Pistio azi")) }
+            if let c, c.skiersToday > 0 { stat("\(c.skiersToday)", c.skiersToday == 1 ? sp.texts.pistioSkierToday : sp.texts.pistioSkiersToday) }
         }
     }
 
@@ -582,17 +581,17 @@ struct ExploreView: View {
                     }
                 }
                 if sections.allSatisfy({ $0.rows.isEmpty }) {
-                    Text(sp.t(en: "No ski area by that name.", ro: "Nicio zonă de schi cu acest nume.")).foregroundStyle(.secondary)
+                    Text(sp.texts.noSkiAreaByThat).foregroundStyle(.secondary)
                 }
             }
-            .searchable(text: $query, isPresented: $searching, prompt: sp.t(en: "Search any ski area", ro: "Caută orice zonă de schi"))
+            .searchable(text: $query, isPresented: $searching, prompt: sp.texts.searchAnySkiArea)
             .onAppear {
                 guard model.exploreSearch else { return }
                 model.exploreSearch = false
                 Task { try? await Task.sleep(for: .milliseconds(400)); searching = true }
             }
-            .navigationTitle(sp.t(en: "Explore", ro: "Explorează"))
-            .toolbar { Button(sp.t(en: "Done", ro: "Gata")) { dismiss() } }
+            .navigationTitle(sp.texts.explore)
+            .toolbar { Button(sp.texts.done) { dismiss() } }
         }
     }
 
@@ -625,8 +624,8 @@ struct FreshSnowRow: View {
             HStack(spacing: 12) {
                 Image(systemName: "snowflake").font(.title2).foregroundStyle(Color.brandBlue)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(sp.t(en: "FRESH SNOW NEAR YOU", ro: "ZĂPADĂ PROASPĂTĂ APROAPE")).font(.body(11, .heavy)).tracking(1).foregroundStyle(Color.brandBlue)
-                    Text(sp.t(en: "\(snow.areaName) · \(snow.cm) cm overnight", ro: "\(snow.areaName) · \(snow.cm) cm peste noapte"))
+                    Text(sp.texts.freshSnowNearYou).font(.body(11, .heavy)).tracking(1).foregroundStyle(Color.brandBlue)
+                    Text(sp.texts.cmOvernight(areaName: snow.areaName, cm: snow.cm))
                         .font(.body(15, .bold)).foregroundStyle(Color.brandInk)
                 }
                 Spacer(minLength: 0)

@@ -1,6 +1,6 @@
 package app.pistio.android.ui
 
-import app.pistio.android.data.tr
+import app.pistio.android.data.texts
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -155,7 +155,7 @@ fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(weatherIcon(c?.main?.code), null, Modifier.size(18.dp), tint = iconTint(c?.main?.code))
             Spacer(Modifier.width(6.dp))
-            Text(c?.let { ConditionsWords.line(it, sp) } ?: sp.t("Weather and webcams", "Vreme și webcams"),
+            Text(c?.let { ConditionsWords.line(it, sp) } ?: sp.texts.weatherAndWebcams,
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(Icons.Filled.ChevronRight, null, Modifier.size(18.dp), tint = Muted)
@@ -184,7 +184,7 @@ fun ConditionsPanel(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
         } else ConditionsPlaceholder(vm, q.key in loading, sp)
         Surface(onClick = { onClose(); vm.resortPage.value = info }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.10f)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(sp.t("All conditions, forecast and webcams", "Toate condițiile, prognoza și camerele"), color = Brand.Blue,
+                Text(sp.texts.allConditionsForecastAndWebcams, color = Brand.Blue,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Brand.Blue)
             }
@@ -199,9 +199,9 @@ private fun ConditionsPlaceholder(vm: AppViewModel, loading: Boolean, sp: Speech
         if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.CloudOff, null, tint = Muted)
         Spacer(Modifier.width(10.dp))
         Text(when {
-            loading -> sp.t("Getting the conditions…", "Se încarcă condițiile…")
-            vm.container.server.hasSession -> sp.t("No conditions yet. They load when you're online.", "Încă nu sunt condiții. Se încarcă atunci când ai internet.")
-            else -> sp.t("Sign in to see conditions.", "Conectează-te ca să vezi condițiile.")
+            loading -> sp.texts.gettingTheConditions
+            vm.container.server.hasSession -> sp.texts.noConditionsYetTheyLoad
+            else -> sp.texts.signInToSeeConditions
         }, color = Muted, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -276,12 +276,12 @@ fun ReportsBlock(vm: AppViewModel, c: ResortConditions, info: ResortInfo, sp: Sp
     var asking by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(16.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(ConditionsWords.reportsLine(c.reports, Time.now(), sp) ?: sp.t("What's it like up there?", "Cum e sus?"),
+            Text(ConditionsWords.reportsLine(c.reports, Time.now(), sp) ?: sp.texts.whatsItLikeUpThere,
                 fontWeight = FontWeight.SemiBold, color = Ink)
             Text(ConditionsWords.reportsDetail(c.reports, Time.now(), sp), style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Spacer(Modifier.width(10.dp))
-        Button(onClick = { asking = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.t("How is it?", "Cum e?")) }
+        Button(onClick = { asking = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.howIsIt) }
     }
     if (asking) HowIsItDialog(vm, info, sp) { asking = false }
 }
@@ -294,10 +294,10 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
     var message by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDone,
-        title = { Text(sp.t("How is it?", "Cum e?")) },
+        title = { Text(sp.texts.howIsIt) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(sp.t("Tell other skiers what it's like right now.", "Spune-le celorlalți schiori cum e acum."), color = Muted)
+                Text(sp.texts.tellOtherSkiersWhatIts, color = Muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ReportKind.entries.forEach { k ->
                         OutlinedButton(enabled = !sending, onClick = {
@@ -306,13 +306,13 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
                                 try {
                                     vm.container.friends.locateForReport()
                                     vm.container.server.reportCondition(k)
-                                    message = sp.t("Thanks! Others see it now.", "Mulțumim! Ceilalți văd acum.")
+                                    message = sp.texts.thanksOthersSeeItNow
                                     vm.container.weather.load(vm.conditionsQuery(info), force = true)
                                     delay(1200); onDone()
                                 } catch (e: Exception) {
                                     message = if (PistioServer.status(e) == 403)
-                                        sp.t("Reports come from skiers on the slopes: start your ski day first.", "Rapoartele vin de la schiorii de pe pârtie: pornește întâi ziua de schi.")
-                                    else sp.t("Couldn't send it. Try again when you have signal.", "Nu s-a putut trimite. Încearcă din nou când ai semnal.")
+                                        sp.texts.reportsComeFromSkiersOn
+                                    else sp.texts.couldntSendItTryAgain
                                 } finally { sending = false }
                             }
                         }) { Text(k.label(sp.lang).replaceFirstChar { it.uppercase() }) }
@@ -321,7 +321,7 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
                 message?.let { Text(it, fontWeight = FontWeight.SemiBold, color = Ink) }
             }
         },
-        confirmButton = { TextButton(onClick = onDone) { Text(sp.t("Close", "Închide")) } })
+        confirmButton = { TextButton(onClick = onDone) { Text(sp.texts.close) } })
 }
 
 /** The forecast at the top: a strip of [days] (the panel). */
@@ -382,7 +382,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
                     ?: Icon(Icons.Filled.Videocam, null, Modifier.align(Alignment.Center).size(36.dp), tint = Color.White.copy(alpha = 0.6f))
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.65f))))
                 Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-                    if (w.pending == true) Text(sp.t("WAITING FOR REVIEW", "ÎN AȘTEPTARE"), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Brand.Teal)
+                    if (w.pending == true) Text(sp.texts.waitingForReview, fontSize = 10.sp, fontWeight = FontWeight.Black, color = Brand.Teal)
                     else Text("LIVE", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.White,
                         modifier = Modifier.background(Brand.Signal, RoundedCornerShape(50)).padding(horizontal = 5.dp))
                     Text(w.name, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -393,7 +393,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
     open?.let { url -> InAppBrowser(url) { open = null } }
     reporting?.let { w ->
         AlertDialog(onDismissRequest = { reporting = null },
-            title = { Text(sp.t("What's wrong with this webcam?", "Ce nu e în regulă cu această cameră?")) },
+            title = { Text(sp.texts.whatsWrongWithThisWebcam) },
             text = {
                 Column {
                     WebcamProblem.entries.forEach { p ->
@@ -404,9 +404,9 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { reporting = null }) { Text(sp.t("Cancel", "Renunță")) } })
+            confirmButton = { TextButton(onClick = { reporting = null }) { Text(sp.texts.cancel) } })
     }
-    if (reported) AlertDialog(onDismissRequest = { reported = false }, title = { Text(sp.t("Thanks, we'll look at it.", "Mulțumim, ne uităm.")) },
+    if (reported) AlertDialog(onDismissRequest = { reported = false }, title = { Text(sp.texts.thanksWellLookAtIt) },
         confirmButton = { TextButton(onClick = { reported = false }) { Text("OK") } })
 }
 
@@ -418,7 +418,7 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tr("Close", "Închide")) }
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = texts.close) }
                     Text(android.net.Uri.parse(url).host.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 }
@@ -446,14 +446,13 @@ private fun SuggestWebcamDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, 
     var sending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     AlertDialog(onDismissRequest = onDone,
-        title = { Text(sp.t("Suggest a webcam", "Sugerează o cameră")) },
+        title = { Text(sp.texts.suggestAWebcam) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text(sp.t("Name, e.g. Cota 2000", "Nume, de ex. Cota 2000")) }, singleLine = true)
+                OutlinedTextField(name, { name = it }, label = { Text(sp.texts.nameEGCota2000) }, singleLine = true)
                 OutlinedTextField(link, { link = it.trim() }, label = { Text("https://…") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                Text(sp.t("A webcam page or picture near ${info.name}. Others see it once we've checked it.",
-                    "O pagină sau o imagine de cameră lângă ${info.name}. Ceilalți o văd după ce o verificăm."),
+                Text(sp.texts.aWebcamPageOrPicture(info.name),
                     style = MaterialTheme.typography.bodySmall, color = Muted)
                 message?.let { Text(it, color = Brand.Signal) }
             }
@@ -469,12 +468,12 @@ private fun SuggestWebcamDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, 
                         vm.container.weather.load(q, force = true)
                         onDone()
                     } catch (e: Exception) {
-                        message = sp.t("Couldn't send it. Check the link and try again.", "Nu s-a putut trimite. Verifică linkul și încearcă din nou.")
+                        message = sp.texts.couldntSendItCheckThe
                     } finally { sending = false }
                 }
-            }) { Text(sp.t("Send", "Trimite")) }
+            }) { Text(sp.texts.send) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text(sp.t("Cancel", "Renunță")) } })
+        dismissButton = { TextButton(onClick = onDone) { Text(sp.texts.cancel) } })
 }
 
 /** A ski area's page: open its slope map (a read-only visit), counts, weather now, what skiers say, 7 days, webcams. */
@@ -504,13 +503,13 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 HeroHeader(
-                    if (atIt) sp.t("You're here", "Ești aici") else km?.let { sp.t("You're $it km away", "Ești la $it km") } ?: sp.t("Exploring", "Explorezi"),
+                    if (atIt) sp.texts.youreHere else km?.let { sp.texts.youreKmAway(it) } ?: sp.texts.exploring,
                     info.name,
-                    trailing = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, sp.t("Close", "Închide"), tint = Color.White) } },
+                    trailing = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, sp.texts.close, tint = Color.White) } },
                 ) {
                     if (!atIt) Button(onClick = { app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "open_slope_map", "area" to info.id)); vm.visit(info) }, modifier = Modifier.padding(top = 12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-                        Icon(Icons.Filled.Map, null); Spacer(Modifier.width(8.dp)); Text(sp.t("Open slope map", "Deschide harta pârtiilor"), fontWeight = FontWeight.Bold)
+                        Icon(Icons.Filled.Map, null); Spacer(Modifier.width(8.dp)); Text(sp.texts.openSlopeMap, fontWeight = FontWeight.Bold)
                     }
                 }
                 Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -518,24 +517,24 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         counts?.let { n ->
                             Stat(n.slopesOpen?.let { "$it/${n.slopes}" } ?: "${n.slopes}",
-                                if (n.slopesOpen != null) sp.t("slopes open", "pârtii deschise") else sp.t("slopes", "pârtii"), Modifier.weight(1f))
+                                if (n.slopesOpen != null) sp.texts.slopesOpen else sp.texts.slopes, Modifier.weight(1f))
                             Stat(n.liftsOpen?.let { "$it/${n.lifts}" } ?: "${n.lifts}",
-                                if (n.liftsOpen != null) sp.t("lifts running", "instalații merg") else sp.t("lifts", "instalații"), Modifier.weight(1f))
+                                if (n.liftsOpen != null) sp.texts.liftsRunning else sp.texts.liftsLower, Modifier.weight(1f))
                         }
-                        c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.t("Pistio skiers today", "schiori Pistio azi"), Modifier.weight(1f)) }
+                        c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.texts.pistioSkiersToday, Modifier.weight(1f)) }
                     }
                     if (c != null) {
                         c.compare?.takeIf { it.isCurrent(Time.now()) }?.let { DayCompareCard(it, sp) }
-                        PageSection(sp.t("WEATHER NOW", "VREMEA ACUM")) { WeatherTiles(c, sp) }
+                        PageSection(sp.texts.weatherNow) { WeatherTiles(c, sp) }
                         ReportsBlock(vm, c, info, sp)
                         if (c.forecast.isNotEmpty()) PageSection(ConditionsWords.forecastTitle(c, minOf(7, c.forecast.size), sp)) { ForecastList(c, sp) }
-                        PageSection(sp.t("WEBCAMS", "CAMERE WEB") + if (c.webcams.isEmpty()) "" else " · " + ConditionsWords.camCount(c.webcams.size, sp)) {
+                        PageSection(sp.texts.webcams + if (c.webcams.isEmpty()) "" else " · " + ConditionsWords.camCount(c.webcams.size, sp)) {
                             WebcamCarousel(vm, c, sp)
                         }
                     } else ConditionsPlaceholder(vm, q.key in loading, sp)
                     TextButton(onClick = { suggesting = true }, enabled = vm.container.server.hasSession) {
                         Icon(Icons.Filled.AddCircleOutline, null); Spacer(Modifier.width(6.dp))
-                        Text(sp.t("Suggest a webcam", "Sugerează o cameră"), fontWeight = FontWeight.Bold)
+                        Text(sp.texts.suggestAWebcam, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -586,8 +585,8 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.t("Back", "Înapoi")) }
-                    Text(sp.t("Explore", "Explorează"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) }
+                    Text(sp.texts.explore, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
                 // Opened from the top "Search ski areas" pill: straight into typing.
                 val focus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -602,7 +601,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                 }
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                     .focusRequester(focus).testTag("explore_search"),
-                    placeholder = { Text(sp.t("Search any ski area", "Caută orice zonă de schi")) }, singleLine = true,
+                    placeholder = { Text(sp.texts.searchAnySkiArea) }, singleLine = true,
                     shape = RoundedCornerShape(50))
                 val list = sections
                 if (list == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -629,7 +628,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                         }
                     }
                     if (list.all { it.rows.isEmpty() }) item {
-                        Text(sp.t("No ski area by that name.", "Nicio zonă de schi cu acest nume."), color = Muted, modifier = Modifier.padding(16.dp))
+                        Text(sp.texts.noSkiAreaByThat, color = Muted, modifier = Modifier.padding(16.dp))
                     }
                 }
             }
@@ -645,9 +644,9 @@ fun FreshSnowRow(vm: AppViewModel, snow: FreshSnow, sp: Speech) {
             Icon(Icons.Filled.AcUnit, null, tint = Brand.Blue)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(sp.t("FRESH SNOW NEAR YOU", "ZĂPADĂ PROASPĂTĂ APROAPE"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black,
+                Text(sp.texts.freshSnowNearYou, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black,
                     letterSpacing = 1.sp, color = Brand.Blue)
-                Text(sp.t("${snow.areaName} · ${snow.cm} cm overnight", "${snow.areaName} · ${snow.cm} cm peste noapte"), fontWeight = FontWeight.Bold, color = Ink)
+                Text(sp.texts.cmOvernight(snow.areaName, snow.cm), fontWeight = FontWeight.Bold, color = Ink)
             }
             Icon(Icons.Filled.ChevronRight, null, tint = Muted)
         }
@@ -660,7 +659,7 @@ fun ExploreButton(vm: AppViewModel, sp: Speech) {
     Button(onClick = { app.pistio.android.Usage.tap("explore_open"); vm.showExplore.value = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue),
         modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Filled.Explore, null); Spacer(Modifier.width(8.dp))
-        Text(sp.t("EXPLORE RESORTS", "EXPLOREAZĂ STAȚIUNI"), fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(sp.texts.exploreResortsCaps, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     }
 }
 
@@ -677,11 +676,11 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
     LaunchedEffect(Unit) { store.refresh() }
     androidx.activity.compose.BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
-        HeroHeader(sp.t("More", "Mai mult"), sp.t("Notifications", "Notificări"),
-            trailing = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, sp.t("Back", "Înapoi"), tint = Color.White) } })
+        HeroHeader(sp.texts.moreTab, sp.texts.notifications,
+            trailing = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, sp.texts.back, tint = Color.White) } })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             AutoStartSetting(vm, sp)
-            SectionTitle(sp.t("Tell me about", "Anunță-mă despre"))
+            SectionTitle(sp.texts.tellMeAbout)
             NotifyType.entries.forEach { k ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -699,7 +698,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(NotifyType.needHelpNote(sp.lang),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (failed) Text(sp.t("Couldn't save that. Try again when you're online.", "Nu s-a putut salva. Încearcă din nou când ai internet."),
+            if (failed) Text(sp.texts.couldntSaveThatTryAgain,
                 style = MaterialTheme.typography.bodySmall, color = Brand.Signal)
             Spacer(Modifier.height(24.dp))
         }

@@ -33,10 +33,10 @@ object FriendCard {
     /** "Live · 1 min ago" / "Last seen 25 min ago". */
     fun kicker(updatedAt: Double, now: Double, stale: Boolean, sp: Speech): String {
         val ago = FriendLive.ago(max(0.0, now - updatedAt), sp)
-        return if (stale) sp.t("Last seen $ago", "Văzut ultima dată $ago") else "Live · $ago"
+        return if (stale) sp.texts.lastSeen(ago) else "Live · $ago"
     }
-    fun paused(sp: Speech) = sp.t("Location paused", "Locație pe pauză")
-    fun notSharing(sp: Speech) = sp.t("Not sharing location right now", "Nu își partajează locația acum")
+    fun paused(sp: Speech) = sp.texts.locationPaused
+    fun notSharing(sp: Speech) = sp.texts.notSharingLocationRightNow
 
     /**
      * Nothing live to show. A friend isn't sharing; someone I only share a group with may well be, but I see group
@@ -44,40 +44,40 @@ object FriendCard {
      */
     fun nothingLive(id: String, graph: SocialGraph, now: Double, sp: Speech): String =
         if (graph.isFriend(id)) notSharing(sp)
-        else graph.activeGroups(now).firstOrNull { id in it.memberIds }?.let { sp.t("In ${it.name}", "În ${it.name}") } ?: notSharing(sp)
+        else graph.activeGroups(now).firstOrNull { id in it.memberIds }?.let { sp.texts.inLabelWithName(it.name) } ?: notSharing(sp)
 
     fun distance(m: Double, sp: Speech): CardNumber = when {
         m >= 9_950 -> CardNumber((m / 1000).roundToInt().toString(), "KM")
-        m >= 950 -> CardNumber(((m / 100).roundToInt() / 10.0).toString().removeSuffix(".0").let { if (sp.lang == Lang.RO) it.replace('.', ',') else it }, "KM")
+        m >= 950 -> CardNumber(((m / 100).roundToInt() / 10.0).toString().removeSuffix(".0").replace(".", sp.texts.decimalSeparator), "KM")
         else -> CardNumber((max(1, (m / 10).roundToInt()) * 10).toString(), "M")
     }
-    fun away(sp: Speech) = sp.t("away", "distanță")
+    fun away(sp: Speech) = sp.texts.away
 
     /** The slope or lift they're on, or what they're doing. */
     fun place(way: String?, activity: ActivityKind, sp: Speech): String = placeWords(way, activity, sp).uppercase()
 
     /** The same, not in capitals: "Red 77", "On a lift". */
     fun placeWords(way: String?, activity: ActivityKind, sp: Speech): String = way?.takeIf { it.isNotBlank() } ?: when (activity) {
-        ActivityKind.SKIING -> sp.t("Skiing", "Schiază")
-        ActivityKind.LIFT -> sp.t("On a lift", "Pe teleschi")
-        else -> sp.t("Stopped", "Pe loc")
+        ActivityKind.SKIING -> sp.texts.friendIsSkiing
+        ActivityKind.LIFT -> sp.texts.onADragLift
+        else -> sp.texts.standingStill
     }
 
     /** Under [place]: "skiing now", "on the lift", "stopped here"; an old position says so. */
     fun placeLabel(way: String?, activity: ActivityKind, stale: Boolean, sp: Speech): String = when {
-        stale -> sp.t("last seen", "ultima dată")
-        way.isNullOrBlank() -> sp.t("right now", "chiar acum")
-        activity == ActivityKind.SKIING -> sp.t("skiing now", "schiază acum")
-        activity == ActivityKind.LIFT -> sp.t("on the lift", "pe instalație")
-        else -> sp.t("stopped here", "stă aici")
+        stale -> sp.texts.lastSeenLower
+        way.isNullOrBlank() -> sp.texts.rightNow
+        activity == ActivityKind.SKIING -> sp.texts.skiingNow
+        activity == ActivityKind.LIFT -> sp.texts.onTheLift
+        else -> sp.texts.stoppedHere
     }
 
     /** For screen readers: "Battery 64%". */
-    fun batteryName(sp: Speech) = sp.t("Battery", "Baterie")
+    fun batteryName(sp: Speech) = sp.texts.battery
 
     /** Under the battery: "battery", or its age when the reading is old. */
     fun batteryLabel(updatedAt: Double, now: Double, sp: Speech): String =
-        if (BatteryGauge.isStale(updatedAt, now)) FriendLive.ago(now - updatedAt, sp) else sp.t("battery", "baterie")
+        if (BatteryGauge.isStale(updatedAt, now)) FriendLive.ago(now - updatedAt, sp) else sp.texts.batteryLower
 
     // Someone from a group who isn't my friend (yet).
 
@@ -88,54 +88,48 @@ object FriendCard {
         requests.outgoing.any { it.to?.id == id } -> Bond.ASKED
         else -> Bond.NOT_YET
     }
-    fun addFriend(sp: Speech) = sp.t("Add friend", "Adaugă prieten")
-    fun requestSent(sp: Speech) = sp.t("Request sent", "Cerere trimisă")
-    fun acceptRequest(sp: Speech) = sp.t("Accept friend request", "Acceptă cererea de prietenie")
+    fun addFriend(sp: Speech) = sp.texts.addFriend
+    fun requestSent(sp: Speech) = sp.texts.requestSent
+    fun acceptRequest(sp: Speech) = sp.texts.acceptFriendRequest
 
     // The conversation.
 
-    fun earlier(sp: Speech) = sp.t("Earlier messages", "Mesaje mai vechi")
-    fun writeYourOwn(sp: Speech) = sp.t("Write your own", "Scrie tu ceva")
+    fun earlier(sp: Speech) = sp.texts.earlierMessages
+    fun writeYourOwn(sp: Speech) = sp.texts.writeYourOwn
     /** In the empty box: "Message Matei". */
-    fun placeholder(name: String, sp: Speech) = FriendsSkiing.firstName(name).let { sp.t("Message $it", "Mesaj pentru $it") }
-    fun send(sp: Speech) = sp.t("Send", "Trimite")
+    fun placeholder(name: String, sp: Speech) = FriendsSkiing.firstName(name).let { sp.texts.message(it) }
+    fun send(sp: Speech) = sp.texts.send
 
     /** Before the first typed message (the stores ask for it): the rules, agreed once per phone. */
-    fun rulesTitle(sp: Speech) = sp.t("Keep it friendly", "Hai să fim prietenoși")
-    fun rulesText(sp: Speech) = sp.t(
-        "By writing messages you agree to Pistio's Terms of use: no insults, threats or hate. If someone reports you, the Pistio team reads what you wrote to them and can stop your messages.",
-        "Scriind mesaje, ești de acord cu Termenii Pistio: fără jigniri, amenințări sau ură. Dacă te raportează cineva, echipa Pistio citește ce i-ai scris și îți poate opri mesajele.")
-    fun rulesAgree(sp: Speech) = sp.t("Agree", "De acord")
-    fun rulesRead(sp: Speech) = sp.t("Read the Terms", "Citește Termenii")
-    fun cancel(sp: Speech) = sp.t("Cancel", "Anulează")
+    fun rulesTitle(sp: Speech) = sp.texts.keepItFriendly
+    fun rulesText(sp: Speech) = sp.texts.byWritingMessagesYouAgree
+    fun rulesAgree(sp: Speech) = sp.texts.agree
+    fun rulesRead(sp: Speech) = sp.texts.readTheTerms
+    fun cancel(sp: Speech) = sp.texts.cancel
 
     // Get together.
 
-    fun getTogether(sp: Speech) = sp.t("Get together", "Vedeți-vă").uppercase()
-    fun takeMeThere(sp: Speech) = sp.t("Take me there", "Du-mă acolo")
+    fun getTogether(sp: Speech) = sp.texts.toGetTogether.uppercase()
+    fun takeMeThere(sp: Speech) = sp.texts.takeMeThere
     /** Under it: "≈ 9 min · 1 lift". */
     fun wayLine(route: Route, sp: Speech): String {
         val n = RouteAdvice.lifts(route)
-        return RouteAdvice.about(route.duration) + when (n) { 0 -> ""; 1 -> " · 1 lift"; else -> sp.t(" · $n lifts", " · $n lifturi") }
+        return RouteAdvice.about(route.duration) + when (n) { 0 -> ""; 1 -> " · 1 lift"; else -> sp.texts.liftsPart(n) }
     }
-    fun showOnMap(sp: Speech) = sp.t("Show on map", "Arată pe hartă")
+    fun showOnMap(sp: Speech) = sp.texts.showOnMap
 
     // Report or block.
 
-    fun reportOrBlock(sp: Speech) = sp.t("Report or block", "Raportează sau blochează")
-    fun report(sp: Speech) = sp.t("Report messages", "Raportează mesajele")
-    fun block(name: String, sp: Speech) = FriendsSkiing.firstName(name).let { sp.t("Block $it", "Blochează pe $it") }
-    fun blockText(sp: Speech) = sp.t(
-        "Blocking ends the friendship. Neither of you can see or message the other, even in a group. We don't tell them.",
-        "Dacă blochezi, nu mai sunteți prieteni. Nu vă mai vedeți și nu vă mai puteți scrie, nici într-un grup. Nu îi spunem.")
-    fun reportText(sp: Speech) = sp.t("Reporting sends us the last messages they typed to you.",
-        "Dacă raportezi, primim ultimele mesaje pe care ți le-a scris.")
-    fun reported(sp: Speech) = sp.t("Reported. Thanks, we'll read it.", "Raportat. Mulțumim, citim ce a scris.")
-    fun blockedTitle(sp: Speech) = sp.t("Blocked", "Blocați")
-    fun unblock(sp: Speech) = sp.t("Unblock", "Deblochează")
-    fun unblockNote(sp: Speech) = sp.t("Unblocking doesn't make you friends again: send a request or an invite.",
-        "Deblocarea nu vă face din nou prieteni: trimite o cerere sau o invitație.")
-    fun offline(sp: Speech) = sp.t("Couldn't reach Pistio. Try again when you have signal.", "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal.")
+    fun reportOrBlock(sp: Speech) = sp.texts.reportOrBlock
+    fun report(sp: Speech) = sp.texts.reportMessages
+    fun block(name: String, sp: Speech) = FriendsSkiing.firstName(name).let { sp.texts.block(it) }
+    fun blockText(sp: Speech) = sp.texts.blockingEndsTheFriendshipNeither
+    fun reportText(sp: Speech) = sp.texts.reportingSendsUsTheLast
+    fun reported(sp: Speech) = sp.texts.reportedThanksWellReadIt
+    fun blockedTitle(sp: Speech) = sp.texts.blocked
+    fun unblock(sp: Speech) = sp.texts.unblock
+    fun unblockNote(sp: Speech) = sp.texts.unblockingDoesntMakeYouFriends
+    fun offline(sp: Speech) = sp.texts.couldntReachPistioTryAgain
 
     /** Is there something typed by [fromId], to me or in a group, that could be reported? */
     fun canReport(messages: List<QuickMessage>, fromId: String): Boolean = messages.any { it.isTyped && it.fromId == fromId }

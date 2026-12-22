@@ -79,15 +79,15 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Header like Contribute: kicker, title, what it's about.
         Column {
-            Text(sp.t("Report a problem", "Raportează o problemă").uppercase(), style = MaterialTheme.typography.labelMedium,
+            Text(sp.texts.reportAProblem.uppercase(), style = MaterialTheme.typography.labelMedium,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Brand.Blue, letterSpacing = 1.5.sp)
-            Text(sp.t("What's wrong?", "Ce nu e bine?").uppercase(), style = MaterialTheme.typography.headlineMedium,
+            Text(sp.texts.whatsWrong.uppercase(), style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface)
             if (way != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Text(sp.t("About", "Despre"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(sp.texts.about, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)); WayBadge(way, sp)
             } else poi?.let {
-                Text(sp.t("About ", "Despre ") + sp.poiName(it, vm.map), style = MaterialTheme.typography.bodyMedium,
+                Text(sp.texts.aboutPart + sp.poiName(it, vm.map), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -98,20 +98,19 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
                 Icon(Icons.Filled.CheckCircle, null, Modifier.size(44.dp).graphicsLayer { scaleX = k.value; scaleY = k.value }, tint = Brand.Teal)
                 androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(sp.t("Thanks", "Mulțumim").uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                    Text(sp.t("Reports like this keep Pistio right for everyone. We read every one.",
-                        "Rapoartele ca acesta țin Pistio corect pentru toți. Le citim pe toate."),
+                    Text(sp.texts.thanks.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text(sp.texts.reportsLikeThisKeepPistio,
                         style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
                 }
             }
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.t("Done", "Gata"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.done, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
             androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
             return@Column
         }
         kinds.forEach { k -> ProblemChoice(k, kind == k, sp) { kind = k; haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) } }
         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = 3, shape = RoundedCornerShape(16.dp),
-            placeholder = { Text(sp.t("Tell us more (optional)", "Spune-ne mai multe (opțional)")) })
+            placeholder = { Text(sp.texts.tellUsMoreOptional) })
         Button(enabled = kind != null, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue), onClick = {
             val k = kind ?: return@Button
@@ -125,8 +124,8 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
             }
             haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
             sent = true
-        }) { Text(sp.t("Send report", "Trimite raportul"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
-        Text(sp.t("Your location is attached so we can find the spot.", "Locația ta e atașată ca să găsim locul."),
+        }) { Text(sp.texts.sendReport, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+        Text(sp.texts.yourLocationIsAttachedSo,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
     }

@@ -54,15 +54,15 @@ final class PresenceMonitor: NSObject {
             UNNotificationCategory(identifier: Self.welcomeCategory, actions: [], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.friendsCategory, actions: [], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.autoCategory, actions: [
-                UNNotificationAction(identifier: "undo", title: sp.t(en: "Undo", ro: "Anulează"), options: [.destructive]),
+                UNNotificationAction(identifier: "undo", title: sp.texts.undo, options: [.destructive]),
             ], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.startCategory, actions: [
-                UNNotificationAction(identifier: "start", title: sp.t(en: "Start", ro: "Pornește"), options: [.foreground]),
-                UNNotificationAction(identifier: "notToday", title: sp.t(en: "Not today", ro: "Nu azi")),
+                UNNotificationAction(identifier: "start", title: sp.texts.start, options: [.foreground]),
+                UNNotificationAction(identifier: "notToday", title: sp.texts.notToday),
             ], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.finishCategory, actions: [
-                UNNotificationAction(identifier: "finish", title: sp.t(en: "Finish", ro: "Închei"), options: [.foreground]),
-                UNNotificationAction(identifier: "keep", title: sp.t(en: "Keep going", ro: "Continui")),
+                UNNotificationAction(identifier: "finish", title: sp.texts.finish, options: [.foreground]),
+                UNNotificationAction(identifier: "keep", title: sp.texts.keepGoing),
             ], intentIdentifiers: []),
         ])
     }
@@ -397,9 +397,8 @@ final class PresenceMonitor: NSObject {
             Diag.log("presence", "auto_stop", ["reason": "left_area"])
             model.recorder.stopRecording()
             autoStartedDay = nil
-            notifyAuto(title: model.speech.t(en: "Saved your ski day", ro: "Ziua de schi a fost salvată"),
-                       body: model.speech.t(en: "You left the ski area, so Pistio stopped recording. It's in your Logbook.",
-                                            ro: "Ai plecat din zona de schi, așa că Pistio a oprit înregistrarea. E în Jurnal."), undo: false)
+            notifyAuto(title: model.speech.texts.savedYourSkiDay,
+                       body: model.speech.texts.youLeftTheSkiArea, undo: false)
             return
         }
         watchForSkiing(decision, hour: hour, day: day, at: sample.coordinate)
@@ -507,10 +506,9 @@ final class PresenceMonitor: NSObject {
         let area = policy(near: sample.coordinate).zoneOf(c: sample.coordinate).second
         Diag.log("presence", "auto_start", ["sign": "\(sign)", "area": area?.id ?? ""])
         let name = area?.name
-        notifyAuto(title: name.map { sp.t(en: "Started your ski day at \($0)", ro: "Ziua de schi a început la \($0)") }
-                       ?? sp.t(en: "Started your ski day", ro: "Ziua de schi a început"),
-                   body: sp.t(en: "You're on the slopes, so Pistio is recording your runs. Not skiing? Tap Undo.",
-                              ro: "Ești pe pârtie, așa că Pistio îți înregistrează coborârile. Nu schiezi? Atinge Anulează."), undo: true)
+        notifyAuto(title: name.map { sp.texts.startedYourSkiDayAt(name: $0) }
+                       ?? sp.texts.startedYourSkiDay,
+                   body: sp.texts.youreOnTheSlopesSo, undo: true)
     }
 
     private func notifyAuto(title: String, body: String, undo: Bool) {

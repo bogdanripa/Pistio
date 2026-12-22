@@ -43,7 +43,7 @@ struct WaySheet: View {
                         .accessibilityIdentifier("takeMeTo")
                     }
                     if model.canReport { reportGrid(sp) }
-                    NearbyReports(wayID: way.id, limit: 8, title: sp.t(en: "Skier reports", ro: "Raportări de la schiori"))
+                    NearbyReports(wayID: way.id, limit: 8, title: sp.texts.skierReports)
                     links(d.leadsToLabel, d.leadsTo)
                     links(d.reachedFromLabel, d.reachedFrom)
                     huts(d, sp: sp)
@@ -58,7 +58,7 @@ struct WaySheet: View {
         .sheet(isPresented: $correcting) {
             CorrectionForm(way: way) { kind, value in
                 model.submit(kind, way: way, value: value)
-                thanks = sp.t(en: "Thanks! We check it before the map changes for everyone.", ro: "Mulțumim! O verificăm înainte să schimbăm harta pentru toți.")
+                thanks = sp.texts.thanksWeCheckItBefore
             }
         }
     }
@@ -139,7 +139,7 @@ struct WaySheet: View {
     @ViewBuilder private func called(_ sp: Speech) -> some View {
         let names = sp.aliases?.forWay(wayId: way.id) ?? []
         if !names.isEmpty {
-            Text(sp.t(en: "You call it ", ro: "Îi zici ") + names.map { "“\($0.phrase)”" }.joined(separator: ", "))
+            Text(sp.texts.youCallIt + names.map { "“\($0.phrase)”" }.joined(separator: ", "))
                 .font(.body(13, .semibold)).foregroundStyle(.white.opacity(0.8)).fitLines(nil)
         }
     }
@@ -177,16 +177,16 @@ struct WaySheet: View {
                         HStack(spacing: 8) {
                             Circle().fill(Color(argb: LiveReportStyle.shared.queueColor(level: QueueLevel.companion.of(seconds: e.seconds))))
                                 .frame(width: 10, height: 10)
-                            Text(sp.t(en: "Queue now: ", ro: "Coada acum: ") + LiveReportStyle.shared.wait(seconds: e.seconds, sp: sp))
+                            Text(sp.texts.queueNow + LiveReportStyle.shared.wait(seconds: e.seconds, sp: sp))
                                 .font(.body(16, .bold))
                             Text(LiveReportStyle.shared.age(seconds: Date().epoch - e.latestAt, sp: sp)
-                                 + (e.samples > 1 ? sp.t(en: " · \(e.samples) skiers", ro: " · \(e.samples) schiori") : ""))
+                                 + (e.samples > 1 ? sp.texts.skiersPart(samples: e.samples) : ""))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     if !info.isEmpty {
                         LiftWaitRows(info: info, showExpected: !(queueNow != nil && info.source == "live"),
-                                     title: sp.t(en: "Your rides today", ro: "Urcările tale azi"))
+                                     title: sp.texts.yourRidesToday)
                     }
                     // "Busier than usual today (×1.4)", from today's waits against the usual ones.
                     if let busy {
@@ -247,7 +247,7 @@ struct WaySheet: View {
         }
         .buttonStyle(TilePress())
         .accessibilityLabel(LiveReportStyle.shared.title(kind: k, sp: sp))
-        .accessibilityValue(on ? sp.t(en: "sent", ro: "trimis") : "")
+        .accessibilityValue(on ? sp.texts.sent : "")
         .accessibilityIdentifier("slopeReport.\(k.name)")
     }
 
@@ -284,7 +284,7 @@ struct WaySheet: View {
     @ViewBuilder private func huts(_ d: WayDetails, sp: Speech) -> some View {
         if !d.huts.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                CardHeading(text: sp.t(en: "Huts and bars on the way", ro: "Cabane și baruri pe drum").uppercased())
+                CardHeading(text: sp.texts.hutsAndBarsOnThe.uppercased())
                 VStack(spacing: 0) {
                     ForEach(Array(d.huts.prefix(5).enumerated()), id: \.element.id) { i, p in
                         if i > 0 { Divider().padding(.leading, 14) }
@@ -292,8 +292,8 @@ struct WaySheet: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(sp.poiName(poi: p, map: model.map)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(2)
-                                    Text([p.servesFood ? sp.t(en: "food", ro: "mâncare") : (p.servesDrinks ? sp.t(en: "drinks", ro: "băuturi") : nil),
-                                          p.toiletsAtSlopeLevel ? sp.t(en: "WC at slope level", ro: "WC la nivelul pârtiei") : (p.hasToilets ? "WC" : nil)]
+                                    Text([p.servesFood ? sp.texts.foodLower : (p.servesDrinks ? sp.texts.drinks : nil),
+                                          p.toiletsAtSlopeLevel ? sp.texts.wcAtSlopeLevel : (p.hasToilets ? "WC" : nil)]
                                         .compactMap { $0 }.joined(separator: " · "))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
@@ -321,7 +321,7 @@ struct WaySheet: View {
             if let thanks {
                 Text(thanks).font(.caption).foregroundStyle(Color.brandLink)
             }
-            Text(sp.t(en: "Map: ", ro: "Hartă: ") + source(sp)).font(.body(12)).foregroundStyle(.secondary)
+            Text(sp.texts.map + source(sp)).font(.body(12)).foregroundStyle(.secondary)
         }
     }
 
@@ -335,9 +335,9 @@ struct WaySheet: View {
 
     private func source(_ sp: Speech) -> String {
         switch way.provenance {
-        case .official: return sp.t(en: "resort", ro: "stațiunea")
-        case .community: return sp.t(en: "Pistio community", ro: "comunitatea Pistio")
-        case .inferred: return sp.t(en: "inferred, not verified", ro: "dedus, neverificat")
+        case .official: return sp.texts.resort
+        case .community: return sp.texts.pistioCommunity
+        case .inferred: return sp.texts.inferredNotVerified
         default: return "OpenStreetMap"
         }
     }

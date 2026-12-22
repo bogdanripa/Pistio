@@ -1,6 +1,6 @@
 package app.pistio.android.ui
 
-import app.pistio.android.data.tr
+import app.pistio.android.data.texts
 import app.pistio.android.data.AppLanguage
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.CenterFocusStrong
@@ -224,7 +224,7 @@ val MapWay.icon: ImageVector
     }
 
 val ActivityKind.label: String get() = when (this) { 
-    ActivityKind.SKIING -> tr("Skiing", "Schiază"); ActivityKind.LIFT -> tr("On a lift", "Pe instalație"); ActivityKind.STOPPED -> tr("Stopped", "Stă pe loc")
+    ActivityKind.SKIING -> texts.friendIsSkiing; ActivityKind.LIFT -> texts.onALift; ActivityKind.STOPPED -> texts.friendIsStandingStill
 }
 val ActivityKind.color get() = when (this) { ActivityKind.SKIING -> Color(0xFF1565C0); ActivityKind.LIFT -> Color(0xFFEF6C00); ActivityKind.STOPPED -> Color.Gray }
 val ActivityKind.icon get() = when (this) {
@@ -245,7 +245,7 @@ fun WayRow(way: MapWay, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (way.status == app.pistio.core.map.OperatingStatus.CLOSED) {
-            Text(tr("Closed", "Închis"), color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+            Text(texts.closed, color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -302,7 +302,7 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Text(leg.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(leg.rideLine(sp) ?: if (leg.kind == app.pistio.core.routing.LegKind.RIDE) sp.t("Ride", "Urcare") + " · ${Format.duration(leg.duration)}"
+                        Text(leg.rideLine(sp) ?: if (leg.kind == app.pistio.core.routing.LegKind.RIDE) sp.texts.ride + " · ${Format.duration(leg.duration)}"
                              else "${Format.distance(leg.distance)} · ${Format.duration(leg.duration)}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

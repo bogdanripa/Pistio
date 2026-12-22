@@ -36,7 +36,7 @@ data class LiftWaitInfo(
         fun rideLine(boardedAt: Double, wait: Double, sp: Speech, zone: TimeZone): String {
             val w = LiveReportStyle.wait(wait, sp)
             return if (QueueLevel.of(wait) == QueueLevel.NONE) "${clock(boardedAt, zone)} · $w"
-            else "${clock(boardedAt, zone)} · " + sp.t("$w wait", "$w de așteptat")
+            else "${clock(boardedAt, zone)} · " + sp.texts.wait(w)
         }
 
         /** Today's measured queues at [liftId] (the recording's `liftQueues`), oldest first. */
@@ -68,9 +68,9 @@ data class LiftWaitInfo(
             val at = LiftWaits.slotClock(e.at, conditions.zone)
             val about = if (QueueLevel.of(queue) == QueueLevel.NONE) w else "~$w"
             val line = when (e.source) {
-                WaitSource.LIVE -> sp.t("Live: $about wait", "Acum: $about de așteptat")
-                WaitSource.USUAL -> sp.t("Usually $about at $at", "De obicei $about la $at")
-                WaitSource.OWN -> sp.t("You usually wait $about at $at", "De obicei aștepți $about la $at")
+                WaitSource.LIVE -> sp.texts.liveWait(about)
+                WaitSource.USUAL -> sp.texts.usuallyAt(about, at)
+                WaitSource.OWN -> sp.texts.youUsuallyWaitAt(about, at)
                 else -> null
             }
             return LiftWaitInfo(line, line?.let { QueueLevel.of(queue) }, if (line != null) e.source.key else "", rides)

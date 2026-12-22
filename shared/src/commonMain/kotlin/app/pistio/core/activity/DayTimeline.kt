@@ -120,19 +120,19 @@ object DayTimeline {
      */
     fun lastRun(runs: List<RunSummary>, skiing: Boolean, sp: Speech): String? {
         val r = (if (skiing) runs.dropLast(1) else runs).lastOrNull() ?: return null
-        return listOf(sp.t("Run ${r.number}", "Coborârea ${r.number}"), DayInsights.distance(r.distance, sp),
-            sp.t("${DayInsights.distance(r.vertical, sp)} down", "${DayInsights.distance(r.vertical, sp)} diferență"),
+        return listOf(sp.texts.run(r.number), DayInsights.distance(r.distance, sp),
+            sp.texts.down(DayInsights.distance(r.vertical, sp)),
             DayInsights.duration(r.duration)).joinToString(" · ")
     }
 
     /** The row's title: "Gondola 37 Spinale" / "Telegondola 37 Spinale"; "Lift" when it isn't on the map. */
-    fun title(ride: LiftRide, sp: Speech): String = ride.way?.let { sp.shortName(it) } ?: sp.t("Lift", "Instalație")
+    fun title(ride: LiftRide, sp: Speech): String = ride.way?.let { sp.shortName(it) } ?: sp.texts.lift
 
     /** "walk-on" / "queue 4 min" ("fără coadă" / "coadă 4 min"), as the queue line words it; null when not measured. */
     fun waitLabel(ride: LiftRide, sp: Speech): String? {
         val w = ride.wait ?: return null
         val words = app.pistio.core.community.LiveReportStyle.wait(w, sp)
-        return if (QueueLevel.of(w) == QueueLevel.NONE) words else sp.t("queue ", "coadă ") + words
+        return if (QueueLevel.of(w) == QueueLevel.NONE) words else sp.texts.queue + words
     }
 
     private fun indexAt(p: List<TrackPoint>, t: Double): Int {

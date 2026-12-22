@@ -1,6 +1,6 @@
 package app.pistio.android.ui
 
-import app.pistio.android.data.tr
+import app.pistio.android.data.texts
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +63,7 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 SlopeChoice.entries.forEachIndexed { i, c ->
-                    SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size)) { Text(sp.t(c.en, c.ro)) }
+                    SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size)) { Text(c.label(sp)) }
                 }
             }
         }
@@ -73,7 +73,7 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
     row(app.pistio.core.i18n.SettingsWords.black(sp), Color.Black, p.black) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(black = c)) } }
 }
 
-/** First run, after sign-in: tr("How do you ski?", "Cum schiezi?") so Pistio never sends a beginner down a black. */
+/** First run, after sign-in: "How do you ski?", so Pistio never sends a beginner down a black. */
 @Composable
 internal fun LevelScreen(vm: AppViewModel) {
     TrackScreen("onboarding_level")
@@ -82,8 +82,8 @@ internal fun LevelScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val name = rememberNameField(vm)
         NameField(vm, name)
-        Text(tr("How do you ski?", "Cum schiezi?"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
-        Text(tr("Pistio picks routes you'll enjoy. You can change this any time in Settings.", "Pistio îți alege trasee pe gustul tău. Schimbi oricând din Setări."), color = Color(0xFF5B6475))
+        Text(texts.howDoYouSki, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
+        Text(texts.pistioPicksRoutesYoullEnjoy, color = Color(0xFF5B6475))
         Ability.entries.forEach { a ->
             val on = s.ability == a
             Column(Modifier.fillMaxWidth().background(if (on) Brand.Blue.copy(alpha = 0.12f) else Brand.Powder, RoundedCornerShape(16.dp))
@@ -92,12 +92,12 @@ internal fun LevelScreen(vm: AppViewModel) {
                 Text(a.blurb, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475))
             }
         }
-        Text(tr("Slopes on my routes", "Pârtii pe traseele mele"), style = MaterialTheme.typography.titleMedium, color = Brand.Navy, modifier = Modifier.padding(top = 6.dp))
+        Text(texts.slopesOnMyRoutesTitle, style = MaterialTheme.typography.titleMedium, color = Brand.Navy, modifier = Modifier.padding(top = 6.dp))
         RoutePrefsRows(vm)
         Button({ if (name.save(vm)) vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth().height(50.dp),
             enabled = name.problem == null,
-            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(tr("Done", "Gata")) }
-        TextButton({ name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth()) { Text(tr("Skip", "Sari peste"), color = Color(0xFF5B6475)) }
+            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(texts.done) }
+        TextButton({ name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth()) { Text(texts.skip, color = Color(0xFF5B6475)) }
     }
 }
 
@@ -136,15 +136,15 @@ internal fun rememberNameField(vm: AppViewModel): NameFieldState {
 @Composable
 internal fun NameField(vm: AppViewModel, state: NameFieldState) {
     val sp = vm.container.speech()
-    Text(sp.t("Your name", "Numele tău"), style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
+    Text(sp.texts.yourName, style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
     OutlinedTextField(state.text, { state.text = it.take(DisplayName.MAX + 10) }, Modifier.fillMaxWidth(), singleLine = true,
         isError = state.text.isNotBlank() && state.problem != null,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
         supportingText = {
             Text(when (state.problem) {
-                null -> sp.t("Friends see this name", "Prietenii văd acest nume")
-                DisplayName.Problem.TOO_SHORT -> sp.t("At least 2 letters", "Cel puțin 2 litere")
-                DisplayName.Problem.NOT_A_NAME -> sp.t("Just your name, no email or link", "Doar numele, fără e-mail sau link")
+                null -> sp.texts.friendsSeeThisName
+                DisplayName.Problem.TOO_SHORT -> sp.texts.atLeast2Letters
+                DisplayName.Problem.NOT_A_NAME -> sp.texts.justYourNameNoEmail
             })
         })
 }
@@ -157,10 +157,10 @@ internal fun ConfirmNameScreen(vm: AppViewModel) {
     val name = rememberNameField(vm)
     Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(sp.t("Is this your name?", "Acesta e numele tău?"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
-        Text(sp.t("It's how friends find you on the map and in groups.", "Așa te găsesc prietenii pe hartă și în grupuri."), color = Color(0xFF5B6475))
+        Text(sp.texts.itIsThisYourName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
+        Text(sp.texts.itsHowFriendsFindYou, color = Color(0xFF5B6475))
         NameField(vm, name)
         Button({ name.save(vm) }, Modifier.fillMaxWidth().height(50.dp), enabled = name.problem == null,
-            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.t("Continue", "Continuă")) }
+            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.continueLabel) }
     }
 }

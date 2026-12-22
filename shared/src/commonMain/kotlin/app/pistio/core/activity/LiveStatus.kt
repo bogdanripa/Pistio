@@ -51,11 +51,11 @@ object LiveStatus {
 
     /** Short label for the Lock Screen, the notification and the watch: "Skiing", "On a lift", "Stopped", "Paused". */
     fun label(mode: LiveMode, sp: Speech): String = when (mode) {
-        LiveMode.STARTING -> sp.t("Starting…", "Pornesc…")
-        LiveMode.SKIING -> sp.t("Skiing", "Schiezi")
-        LiveMode.LIFT -> sp.t("On a lift", "Pe instalație")
-        LiveMode.STOPPED -> sp.t("Stopped", "Oprit")
-        LiveMode.PAUSED -> sp.t("Paused", "Pauză")
+        LiveMode.STARTING -> sp.texts.starting
+        LiveMode.SKIING -> sp.texts.youAreSkiing
+        LiveMode.LIFT -> sp.texts.onALift
+        LiveMode.STOPPED -> sp.texts.stopped
+        LiveMode.PAUSED -> sp.texts.paused
     }
 
     /** [label] of the current state. */
@@ -67,12 +67,12 @@ object LiveStatus {
 
     /** The status line while recording (not paused). */
     fun line(activity: ActivityKind?, map: ResortMap?, at: Coordinate?, sp: Speech): String =
-        sp.t("Recording", "Înregistrez") + " · " + what(activity, map, at, sp)
+        sp.texts.recording + " · " + what(activity, map, at, sp)
 
     /** The status line while the recording is paused: "Paused · resumes when you move" (auto) or "Paused" (by hand). */
     fun paused(reason: PauseReason?, sp: Speech): String =
-        if (reason == PauseReason.AUTO) sp.t("Paused · resumes when you move", "Pauză · repornește când te miști")
-        else sp.t("Paused", "Pauză")
+        if (reason == PauseReason.AUTO) sp.texts.pausedResumesWhenYouMove
+        else sp.texts.paused
 
     /**
      * The kind of lift you're riding, for the icon next to "On Chairlift 56": null unless recording on a lift
@@ -97,11 +97,11 @@ object LiveStatus {
         val near = if (map != null && at != null) map.nearestWay(at, 50.0) else null
         return when (activity) {
             null -> label(LiveMode.STARTING, sp)
-            ActivityKind.LIFT -> near?.takeIf { it.isLift }?.let { sp.t("On ", "Pe ") + sp.shortName(it) } ?: sp.t("On a lift", "Pe lift")
-            ActivityKind.SKIING -> near?.takeIf { !it.isLift && it.isNamed }?.let { sp.t("Skiing ", "Schiez pe ") + sp.shortName(it) }
-                ?: sp.t("Skiing", "Schiez")
+            ActivityKind.LIFT -> near?.takeIf { it.isLift }?.let { sp.texts.on + sp.shortName(it) } ?: sp.texts.onALift
+            ActivityKind.SKIING -> near?.takeIf { !it.isLift && it.isNamed }?.let { sp.texts.skiing + sp.shortName(it) }
+                ?: sp.texts.imSkiing
             // Standing still while recording is a stop; "Paused" is only ever a real pause.
-            ActivityKind.STOPPED -> if (map != null && at != null && map.nearestWay(at, 150.0) == null) sp.t("In the village", "În stațiune")
+            ActivityKind.STOPPED -> if (map != null && at != null && map.nearestWay(at, 150.0) == null) sp.texts.inTheVillage
                 else label(LiveMode.STOPPED, sp)
         }
     }

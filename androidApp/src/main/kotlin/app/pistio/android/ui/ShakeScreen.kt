@@ -138,24 +138,24 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                             colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 PersonAvatar(person.name, person.picture, 38)
-                                Text("  " + if (p.people.size == 1) sp.t("Add ${person.name}", "Adaugă pe ${person.name}") else person.name,
+                                Text("  " + if (p.people.size == 1) sp.texts.addWithName(person.name) else person.name,
                                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                 Icon(Icons.Filled.PersonAdd, null)
                             }
                         }
                     }
                     TextButton(onClick = { phase = ShakePhase.Ready }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text(sp.t("None of them, shake again", "Niciunul, scutură din nou"), color = Color.White)
+                        Text(sp.texts.noneOfThemShakeAgain, color = Color.White)
                     }
                 }
                 is ShakePhase.Friends -> Button(onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) { Text(sp.t("Done", "Gata")) }
+                    colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) { Text(sp.texts.done) }
                 ShakePhase.Nobody, ShakePhase.Failed, is ShakePhase.Declined -> Button(onClick = { phase = ShakePhase.Ready },
                     colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-                    Text(sp.t("Shake again", "Scutură din nou"))
+                    Text(sp.texts.shakeAgain)
                 }
                 ShakePhase.Ready -> TextButton(onClick = { shook() }) {
-                    Text(sp.t("Tap instead of shaking", "Atinge în loc să scuturi"), color = Color.White.copy(alpha = 0.85f))
+                    Text(sp.texts.tapInsteadOfShaking, color = Color.White.copy(alpha = 0.85f))
                 }
                 else -> CircularProgressIndicator(color = Color.White)
             }
@@ -164,11 +164,11 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                 // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
                 TextButton(onClick = { qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
                     Icon(Icons.Filled.QrCode, null, tint = Brand.Teal)
-                    Text("  " + sp.t("They don't have Pistio? Show a QR code", "N-are Pistio? Arată un cod QR"), color = Brand.Teal, fontWeight = FontWeight.Bold)
+                    Text("  " + sp.texts.theyDontHavePistioShow, color = Brand.Teal, fontWeight = FontWeight.Bold)
                 }
                 TextButton(onClick = { onDismiss(); sendLink() }) {
                     Icon(Icons.Filled.Link, null, tint = Color.White)
-                    Text("  " + sp.t("Not next to you? Send a link", "Nu e lângă tine? Trimite un link"), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("  " + sp.texts.notNextToYouSend, color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -181,17 +181,16 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
 internal fun InviteQrDialog(link: String, sp: Speech, onDismiss: () -> Unit) {
     val bitmap = remember(link) { qrBitmap(link) }
     androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss,
-        title = { Text(sp.t("Scan with the camera", "Scanează cu camera")) },
+        title = { Text(sp.texts.scanWithTheCamera) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 androidx.compose.foundation.Image(bitmap.asImageBitmap(), null,
                     filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
                     modifier = Modifier.size(260.dp).background(Color.White).padding(12.dp))
-                Text(sp.t("Your friend points their phone camera at this code. Without Pistio they get the download page; once it's installed, they open the link again (or scan again) and you're friends on both phones.",
-                    "Prietenul tău îndreaptă camera telefonului spre cod. Fără Pistio ajunge la pagina de descărcare; după instalare deschide din nou linkul (sau scanează iar) și sunteți prieteni pe ambele telefoane."))
+                Text(sp.texts.yourFriendPointsTheirPhone)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(sp.t("Done", "Gata")) } })
+        confirmButton = { TextButton(onClick = onDismiss) { Text(sp.texts.done) } })
 }
 
 private fun qrBitmap(text: String): android.graphics.Bitmap {
@@ -203,28 +202,27 @@ private fun qrBitmap(text: String): android.graphics.Bitmap {
 }
 
 private fun title(p: ShakePhase, sp: Speech): String = when (p) {
-    ShakePhase.Ready -> sp.t("Shake together", "Scuturați împreună")
-    ShakePhase.Searching -> sp.t("Looking…", "Căutăm…")
-    is ShakePhase.Found -> if (p.people.size == 1) sp.t("Found ${p.people[0].name}", "L-am găsit pe ${p.people[0].name}")
-        else sp.t("Who's your friend?", "Cine e prietenul tău?")
-    is ShakePhase.Confirming -> sp.t("Waiting for ${p.person.name}", "Așteptăm pe ${p.person.name}")
-    is ShakePhase.Friends -> sp.t("You and ${p.name} are friends", "Tu și ${p.name} sunteți prieteni")
-    ShakePhase.Nobody -> sp.t("Nobody found", "N-am găsit pe nimeni")
-    is ShakePhase.Declined -> sp.t("${p.name} didn't confirm", "${p.name} n-a confirmat")
-    ShakePhase.Failed -> sp.t("No connection", "Fără conexiune")
+    ShakePhase.Ready -> sp.texts.shakeTogether
+    ShakePhase.Searching -> sp.texts.looking
+    is ShakePhase.Found -> if (p.people.size == 1) sp.texts.found(p.people[0].name)
+        else sp.texts.whosYourFriend
+    is ShakePhase.Confirming -> sp.texts.waitingForWithName(p.person.name)
+    is ShakePhase.Friends -> sp.texts.youAndAreFriends(p.name)
+    ShakePhase.Nobody -> sp.texts.nobodyFound
+    is ShakePhase.Declined -> sp.texts.didntConfirm(p.name)
+    ShakePhase.Failed -> sp.texts.noConnection
 }
 
 private fun subtitle(p: ShakePhase, sp: Speech): String = when (p) {
-    ShakePhase.Ready -> sp.t("Both of you open this screen and shake your phones at the same time. Android or iPhone, it doesn't matter.",
-        "Deschideți amândoi ecranul acesta și scuturați telefoanele în același timp. Android sau iPhone, nu contează.")
-    ShakePhase.Searching -> sp.t("Keep this screen open for a few seconds.", "Ține ecranul deschis câteva secunde.")
-    is ShakePhase.Found -> if (p.people.size == 1) sp.t("Tap to confirm. They confirm on their phone too.", "Atinge ca să confirmi. Confirmă și el pe telefonul lui.")
-        else sp.t("Several people shook at the same time. Pick yours.", "Au scuturat mai mulți în același timp. Alege-l pe al tău.")
-    is ShakePhase.Confirming -> sp.t("They need to confirm you on their phone.", "Trebuie să te confirme și el pe telefonul lui.")
-    is ShakePhase.Friends -> sp.t("You can see each other on the map now.", "Acum vă vedeți pe hartă.")
-    ShakePhase.Nobody -> sp.t("Shake at the same moment, standing next to each other.", "Scuturați în același moment, unul lângă altul.")
-    is ShakePhase.Declined -> sp.t("Shake again, or send a link instead.", "Scuturați din nou sau trimite un link.")
-    ShakePhase.Failed -> sp.t("Check your internet and try again.", "Verifică internetul și încearcă din nou.")
+    ShakePhase.Ready -> sp.texts.bothOfYouOpenThis
+    ShakePhase.Searching -> sp.texts.keepThisScreenOpenFor
+    is ShakePhase.Found -> if (p.people.size == 1) sp.texts.tapToConfirmTheyConfirm
+        else sp.texts.severalPeopleShookAtThe
+    is ShakePhase.Confirming -> sp.texts.theyNeedToConfirmYou
+    is ShakePhase.Friends -> sp.texts.youCanSeeEachOther
+    ShakePhase.Nobody -> sp.texts.shakeAtTheSameMoment
+    is ShakePhase.Declined -> sp.texts.shakeAgainOrSendA
+    ShakePhase.Failed -> sp.texts.checkYourInternetAndTry
 }
 
 /** The freshest last-known position (no new fix needed), or null without permission. */

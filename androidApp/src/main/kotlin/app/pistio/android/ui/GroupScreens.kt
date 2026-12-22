@@ -81,8 +81,8 @@ fun GroupChatScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
     val g = graph.activeGroups(Time.now()).firstOrNull { it.id == groupId }
     if (g == null) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.t("Back", "Înapoi")) }
-            Text(sp.t("You're no longer in this group.", "Nu mai ești în grupul ăsta."), Modifier.padding(16.dp))
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) }
+            Text(sp.texts.youreNoLongerInThis, Modifier.padding(16.dp))
         }
         return
     }
@@ -173,7 +173,7 @@ private fun GroupMembersScreen(vm: AppViewModel, g: SkiGroup, onPerson: (String)
             val text = vm.social.groupLinkMessage(g, reset, sp.lang) ?: return@launch
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             app.pistio.android.Usage.tap("group_share")
-            context.startActivity(Intent.createChooser(send, sp.t("Share the group link", "Trimite linkul grupului")))
+            context.startActivity(Intent.createChooser(send, sp.texts.shareTheGroupLink))
         }
     }
     val now = Time.now()
@@ -209,23 +209,23 @@ private fun GroupMembersScreen(vm: AppViewModel, g: SkiGroup, onPerson: (String)
             linkOff = { vm.social.turnOffLink(g, sp.lang) }, leave = { leaving = true },
         ), Modifier.navigationBarsPadding(),
     )
-    if (adding) FriendPickerDialog(vm, sp, sp.t("Add to ${g.name}", "Adaugă în ${g.name}"), sp.t("Add", "Adaugă"), g.memberIds.toSet(),
+    if (adding) FriendPickerDialog(vm, sp, sp.texts.addTo(g.name), sp.texts.add, g.memberIds.toSet(),
         onDismiss = { adding = false }) { vm.social.addMembers(g, it, sp.lang); adding = false }
     if (renaming) {
         var name by remember { mutableStateOf(g.name) }
-        AlertDialog(onDismissRequest = { renaming = false }, title = { Text(sp.t("Rename the group", "Redenumește grupul")) },
+        AlertDialog(onDismissRequest = { renaming = false }, title = { Text(sp.texts.renameTheGroup) },
             text = { OutlinedTextField(name, { name = it }, singleLine = true) },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.social.rename(g, name.trim(), sp.lang); renaming = false }) { Text(sp.t("Save", "Salvează")) } },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text(sp.t("Cancel", "Anulează")) } })
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.social.rename(g, name.trim(), sp.lang); renaming = false }) { Text(sp.texts.save) } },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(sp.texts.cancel) } })
     }
     removing?.let { m ->
-        AlertDialog(onDismissRequest = { removing = null }, title = { Text(sp.t("Remove ${m.name} from the group?", "Scoți pe ${m.name} din grup?")) },
-            confirmButton = { TextButton(onClick = { removing = null; vm.social.removeMember(g, m.id, sp.lang) }) { Text(sp.t("Remove", "Scoate"), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(sp.t("Cancel", "Anulează")) } })
+        AlertDialog(onDismissRequest = { removing = null }, title = { Text(sp.texts.removeFromTheGroup(m.name)) },
+            confirmButton = { TextButton(onClick = { removing = null; vm.social.removeMember(g, m.id, sp.lang) }) { Text(sp.texts.removeFromGroup, color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(sp.texts.cancel) } })
     }
-    if (leaving) AlertDialog(onDismissRequest = { leaving = false }, title = { Text(sp.t("Leave ${g.name}?", "Ieși din ${g.name}?")) },
-        confirmButton = { TextButton(onClick = { leaving = false; vm.social.leaveGroup(g.id); onLeft() }) { Text(sp.t("Leave", "Ieși"), color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { leaving = false }) { Text(sp.t("Cancel", "Anulează")) } })
+    if (leaving) AlertDialog(onDismissRequest = { leaving = false }, title = { Text(sp.texts.leave(g.name)) },
+        confirmButton = { TextButton(onClick = { leaving = false; vm.social.leaveGroup(g.id); onLeft() }) { Text(sp.texts.leaveTitle, color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { leaving = false }) { Text(sp.texts.cancel) } })
     note?.let { n ->
         AlertDialog(onDismissRequest = { vm.social.groupNote.value = null }, text = { Text(n) },
             confirmButton = { TextButton(onClick = { vm.social.groupNote.value = null }) { Text("OK") } })
@@ -250,13 +250,13 @@ fun FriendPickerDialog(vm: AppViewModel, sp: Speech, title: String, action: Stri
         confirmButton = { TextButton(enabled = picked.isNotEmpty(), onClick = { onPick(picked.toList()) }) {
             Text(if (picked.isEmpty()) action else "$action (${picked.size})")
         } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(sp.t("Cancel", "Anulează")) } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text(sp.texts.cancel) } })
 }
 
 @Composable
 private fun FriendChecklist(sp: Speech, people: List<GroupMember>, picked: Set<String>, onChange: (Set<String>) -> Unit) {
     Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-        if (people.isEmpty()) Text(sp.t("No friends to add. Share the group link instead.", "Nu ai prieteni de adăugat. Trimite linkul grupului."),
+        if (people.isEmpty()) Text(sp.texts.noFriendsToAddShare,
             style = MaterialTheme.typography.bodySmall)
         people.forEach { p ->
             val on = p.id in picked
@@ -277,23 +277,22 @@ fun NewGroupDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, onCreate
     var name by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf(setOf<String>()) }
     AlertDialog(onDismissRequest = onDismiss,
-        title = { Text(sp.t("New group", "Grup nou")) },
+        title = { Text(sp.texts.aNewGroup) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(sp.t("Name, e.g. Madonna crew", "Nume, de ex. Gașca de la Sinaia")) })
-                Text(sp.t("Friends in it", "Prieteni în grup") + if (picked.isEmpty()) "" else " · ${picked.size}", style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(sp.texts.nameEGMadonnaCrew) })
+                Text(sp.texts.friendsInIt + if (picked.isEmpty()) "" else " · ${picked.size}", style = MaterialTheme.typography.labelMedium)
                 FriendChecklist(sp, graph.friends.sortedBy { it.name }.map { GroupMember(it.id, it.name, it.picture) }, picked) { picked = it }
-                Text(sp.t("Groups last: keep one for the yearly trip. Anyone in it can add friends or share its link.",
-                    "Grupurile rămân: păstrează unul pentru tura de fiecare an. Oricine din grup poate adăuga prieteni sau trimite linkul."),
+                Text(sp.texts.groupsLastKeepOneFor,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             TextButton(enabled = name.isNotBlank(), onClick = {
                 onCreated(vm.social.createGroup(name.trim(), picked.toList(), vm.userId, vm.settings.current.displayName))
-            }) { Text(sp.t("Create", "Creează")) }
+            }) { Text(sp.texts.create) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(sp.t("Cancel", "Anulează")) } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text(sp.texts.cancel) } })
 }
 
 /** On the Ski screen: "Friends nearby" or one group. Only when I'm in a group. */
@@ -312,11 +311,11 @@ fun SkiModeChip(vm: AppViewModel, modifier: Modifier = Modifier) {
                 containerColor = if (current != null) Brand.Navy else MaterialTheme.colorScheme.surface,
                 contentColor = if (current != null) Color.White else MaterialTheme.colorScheme.onSurface)) {
             Icon(if (current != null) Icons.Filled.Groups else Icons.Filled.People, null)
-            Text("  " + (current?.name ?: sp.t("Friends nearby", "Prietenii din jur")), fontWeight = if (current != null) FontWeight.Bold else FontWeight.Normal, maxLines = 2,
+            Text("  " + (current?.name ?: sp.texts.friendsNearbyFilter), fontWeight = if (current != null) FontWeight.Bold else FontWeight.Normal, maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text(sp.t("Friends nearby", "Prietenii din jur")) },
+            DropdownMenuItem(text = { Text(sp.texts.friendsNearbyFilter) },
                 leadingIcon = { if (current == null) Icon(Icons.Filled.Check, null) else Icon(Icons.Filled.People, null) },
                 onClick = { vm.social.choose(null); open = false })
             groups.forEach { g ->

@@ -42,7 +42,7 @@ final class VoiceInput {
         self.onResult = onResult
         self.onError = onError
         guard let recognizer, recognizer.isAvailable else {
-            onError(tr("Speech recognition isn't available right now.", "Recunoașterea vocală nu merge acum.")); return
+            onError(texts.speechRecognitionIsntAvailableRight); return
         }
         let session = AVAudioSession.sharedInstance()
         do {
@@ -50,7 +50,7 @@ final class VoiceInput {
                                     options: [.allowBluetooth, .duckOthers, .defaultToSpeaker])
             try session.setActive(true)
         } catch {
-            onError(tr("The microphone is busy.", "Microfonul e ocupat.")); return
+            onError(texts.theMicrophoneIsBusy); return
         }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
@@ -64,7 +64,7 @@ final class VoiceInput {
             request.append(buffer)
         }
         engine.prepare()
-        do { try engine.start() } catch { onError(tr("The microphone is busy.", "Microfonul e ocupat.")); return }
+        do { try engine.start() } catch { onError(texts.theMicrophoneIsBusy); return }
         heard = ""
         listening = true
         armSilence(after: 6) // nothing said at all
@@ -99,7 +99,7 @@ final class VoiceInput {
         let result = onResult, error = onError
         onResult = nil; onError = nil
         stopAudio()
-        if text.isEmpty { error?(tr("I didn't catch that.", "N-am prins. Mai zi o dată.")) } else { result?(text) }
+        if text.isEmpty { error?(texts.iDidntCatchThat) } else { result?(text) }
     }
 
     private func stopAudio() {

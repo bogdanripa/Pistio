@@ -17,22 +17,22 @@ enum class ProblemKind {
     MAP_WRONG, DANGER, HUT_INFO, BAD_REPORT, OFFENSIVE, APP_BUG, OTHER;
 
     fun label(sp: Speech): String = when (this) {
-        MAP_WRONG -> sp.t("The map is wrong here", "Harta e greșită aici")
-        DANGER -> sp.t("Something dangerous", "Ceva periculos")
-        HUT_INFO -> sp.t("Hut or toilet info is wrong", "Info greșite despre cabană sau toaletă")
-        BAD_REPORT -> sp.t("A report or name from others is wrong", "Un raport sau nume de la alții e greșit")
-        OFFENSIVE -> sp.t("Offensive or spam", "Ofensator sau spam")
-        APP_BUG -> sp.t("The app isn't working right", "Aplicația nu merge cum trebuie")
-        OTHER -> sp.t("Something else", "Altceva")
+        MAP_WRONG -> sp.texts.theMapIsWrongHere
+        DANGER -> sp.texts.somethingDangerous
+        HUT_INFO -> sp.texts.hutOrToiletInfoIs
+        BAD_REPORT -> sp.texts.aReportOrNameFrom
+        OFFENSIVE -> sp.texts.offensiveOrSpam
+        APP_BUG -> sp.texts.theAppIsntWorkingRight
+        OTHER -> sp.texts.somethingElse
     }
 
     fun hint(sp: Speech): String = when (this) {
-        MAP_WRONG -> sp.t("A slope or lift is missing, in the wrong place, or wrongly connected.", "O pârtie sau instalație lipsește, e greșit plasată sau legată.")
-        DANGER -> sp.t("For emergencies call 112 or the ski patrol first.", "Pentru urgențe sună întâi la 112 sau la salvamont.")
-        HUT_INFO -> sp.t("Closed for good, wrong name, toilets not where we say.", "Închisă definitiv, nume greșit, toaletele nu sunt unde spunem.")
-        BAD_REPORT -> sp.t("A closure, queue or name someone added that isn't true.", "O închidere, coadă sau nume adăugat de cineva care nu e adevărat.")
-        OFFENSIVE -> sp.t("We'll hide it for you now and review it.", "Îl ascundem pentru tine acum și îl verificăm.")
-        APP_BUG -> sp.t("What happened, and what you expected.", "Ce s-a întâmplat și ce te așteptai.")
+        MAP_WRONG -> sp.texts.aSlopeOrLiftIs
+        DANGER -> sp.texts.forEmergenciesCall112Or
+        HUT_INFO -> sp.texts.closedForGoodWrongName
+        BAD_REPORT -> sp.texts.aClosureQueueOrName
+        OFFENSIVE -> sp.texts.wellHideItForYou
+        APP_BUG -> sp.texts.whatHappenedAndWhatYou
         OTHER -> ""
     }
 }
@@ -65,7 +65,7 @@ data class ProblemReport(
          */
         fun correction(c: Contribution, client: String): ProblemReport? =
             if (c.kind.isTemporary) null
-            else create(ProblemKind.MAP_WRONG, "${c.kind.label}: ${c.value}", c.authorId, c.createdAt, c.resortId, c.wayId, c.poiId,
+            else create(ProblemKind.MAP_WRONG, "${c.kind.label(app.pistio.core.i18n.Speech.EN)}: ${c.value}", c.authorId, c.createdAt, c.resortId, c.wayId, c.poiId,
                 c.id, c.coordinate, client)
 
         /** Kinds that make sense for a slope or lift, a hut, or the app in general. */

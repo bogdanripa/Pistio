@@ -136,7 +136,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         fontSize = 12.sp, letterSpacing = 1.6.sp)
                 }
                 val called: @Composable () -> Unit = {
-                    if (names.isNotEmpty()) Text(sp.t("You call it ", "Îi zici ") + names.joinToString(", ") { "“${it.phrase}”" },
+                    if (names.isNotEmpty()) Text(sp.texts.youCallIt + names.joinToString(", ") { "“${it.phrase}”" },
                         color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 }
                 // Large text: the name gets the card's whole width, under the badge (and clear of Close), and comes first.
@@ -224,7 +224,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                 SentReport(vm, way, sp)
             }
 
-            NearbyReports(vm, sp, sp.t("Skier reports", "Raportări de la schiori"), way.id)
+            NearbyReports(vm, sp, sp.texts.skierReports, way.id)
 
             listOf(d.leadsToLabel to d.leadsTo, d.reachedFromLabel to d.reachedFrom).filter { it.second.isNotEmpty() }.forEach { (label, ways) ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -246,7 +246,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
             }
 
             if (d.huts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                CardHeading(sp.t("Huts and bars on the way", "Cabane și baruri pe drum").uppercase())
+                CardHeading(sp.texts.hutsAndBarsOnThe.uppercase())
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)) {
                     d.huts.take(5).forEachIndexed { i, p ->
                         if (i > 0) HorizontalDivider(Modifier.padding(start = 14.dp))
@@ -254,9 +254,9 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                             Column(Modifier.weight(1f)) {
                                 Text(sp.poiName(p, vm.map), style = MaterialTheme.typography.titleSmall)
                                 Text(listOfNotNull(
-                                    if (p.servesFood) sp.t("food", "mâncare") else if (p.servesDrinks) sp.t("drinks", "băuturi") else null,
+                                    if (p.servesFood) sp.texts.foodLower else if (p.servesDrinks) sp.texts.drinks else null,
                                     when {
-                                        p.toiletsAtSlopeLevel -> sp.t("WC at slope level", "WC la nivelul pârtiei")
+                                        p.toiletsAtSlopeLevel -> sp.texts.wcAtSlopeLevel
                                         p.hasToilets -> "WC"
                                         else -> null
                                     }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -276,9 +276,9 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     FooterLink(SlopeCard.problem(sp)) { problem = true }
                 }
                 thanks?.let { Text(it, color = Brand.Blue, style = MaterialTheme.typography.bodySmall) }
-                Text(sp.t("Map: ", "Hartă: ") + when (way.provenance) {
-                    Provenance.OPEN_STREET_MAP -> "OpenStreetMap"; Provenance.OFFICIAL -> sp.t("resort", "stațiunea")
-                    Provenance.COMMUNITY -> sp.t("Pistio community", "comunitatea Pistio"); Provenance.INFERRED -> sp.t("inferred, not verified", "dedus, neverificat")
+                Text(sp.texts.map + when (way.provenance) {
+                    Provenance.OPEN_STREET_MAP -> "OpenStreetMap"; Provenance.OFFICIAL -> sp.texts.resort
+                    Provenance.COMMUNITY -> sp.texts.pistioCommunity; Provenance.INFERRED -> sp.texts.inferredNotVerified
                 }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -287,10 +287,10 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
     if (problem) ModalBottomSheet(onDismissRequest = { problem = false }) { ReportProblemSheet(vm, way = way) { problem = false } }
     if (correcting) AlertDialog(
         onDismissRequest = { correcting = false },
-        title = { Text(sp.t("Correct ${sp.shortName(way)}", "Corectează ${sp.shortName(way)}")) },
+        title = { Text(sp.texts.correct(sp.shortName(way))) },
         text = { CorrectionForm(way) { kind, value -> vm.submit(kind, way, value); correcting = false
-            thanks = sp.t("Thanks! We check it before the map changes for everyone.", "Mulțumim! O verificăm înainte să schimbăm harta pentru toți.") } },
-        confirmButton = {}, dismissButton = { TextButton(onClick = { correcting = false }) { Text(sp.t("Cancel", "Anulează")) } },
+            thanks = sp.texts.thanksWeCheckItBefore } },
+        confirmButton = {}, dismissButton = { TextButton(onClick = { correcting = false }) { Text(sp.texts.cancel) } },
     )
 }
 
@@ -304,9 +304,9 @@ private fun LiftWaits(vm: AppViewModel, way: MapWay, sp: Speech, all: List<app.p
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(level.color, CircleShape))
                 Spacer(Modifier.width(8.dp))
-                Text(sp.t("Queue now: ", "Coada acum: ") + LiveReportStyle.wait(e.seconds, sp), style = MaterialTheme.typography.titleMedium)
+                Text(sp.texts.queueNow + LiveReportStyle.wait(e.seconds, sp), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.width(8.dp))
-                Text(LiveReportStyle.age(now - e.latestAt, sp) + if (e.samples > 1) sp.t(" · ${e.samples} skiers", " · ${e.samples} schiori") else "",
+                Text(LiveReportStyle.age(now - e.latestAt, sp) + if (e.samples > 1) sp.texts.skiersPart(e.samples) else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -327,7 +327,7 @@ private fun ReportLine(k: ContributionKind, sp: Speech, on: Boolean, modifier: M
         .background(if (on) k.reportColor else MaterialTheme.colorScheme.surface)
         .border(if (on) 3.dp else 0.dp, if (on) Brand.Night else Color.Transparent, shape)
         .clickable(onClick = onTap)
-        .semantics { contentDescription = title; if (on) stateDescription = sp.t("sent", "trimis") }
+        .semantics { contentDescription = title; if (on) stateDescription = sp.texts.sent }
         .testTag("slope_report_${k.name}")
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).background(if (on) Color.White.copy(alpha = 0.25f) else k.reportColor, RoundedCornerShape(10.dp)),

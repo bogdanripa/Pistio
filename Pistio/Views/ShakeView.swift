@@ -32,8 +32,7 @@ struct ShakeView: View {
             Text(subtitle(sp)).font(.body(16)).foregroundStyle(.white.opacity(0.8)).multilineTextAlignment(.center)
             if phase == .ready {
                 // Bump to add a friend (BumpToFriend): iPhone to iPhone, no shaking needed.
-                Label(sp.t(en: "Both on iPhone? Just touch the tops of your phones together.",
-                           ro: "Amândoi pe iPhone? Atingeți telefoanele cap la cap."), systemImage: "iphone.gen3.radiowaves.left.and.right")
+                Label(sp.texts.bothOnIphoneJustTouch, systemImage: "iphone.gen3.radiowaves.left.and.right")
                     .font(.body(14, .bold)).foregroundStyle(Color.brandTeal).multilineTextAlignment(.center)
             }
 
@@ -44,7 +43,7 @@ struct ShakeView: View {
                         Button { confirm(p) } label: {
                             HStack {
                                 Avatar(name: p.name, picture: p.picture, size: 42)
-                                Text(people.count == 1 ? sp.t(en: "Add \(p.name)", ro: "Adaugă pe \(p.name)") : p.name)
+                                Text(people.count == 1 ? sp.texts.addWithName(name: p.name) : p.name)
                                     .font(.body(18, .bold))
                                 Spacer()
                                 Image(systemName: "person.crop.circle.badge.plus")
@@ -55,18 +54,18 @@ struct ShakeView: View {
                             .foregroundStyle(Color.brandNavy)
                         }
                     }
-                    Button(sp.t(en: "None of them, shake again", ro: "Niciunul, scutură din nou")) { phase = .ready }
+                    Button(sp.texts.noneOfThemShakeAgain) { phase = .ready }
                         .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85)).padding(.top, 4)
                 }
             case .friends:
-                Button(sp.t(en: "Done", ro: "Gata")) { dismiss() }
+                Button(sp.texts.done) { dismiss() }
                     .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
             case .nobody, .declined, .failed:
-                Button(sp.t(en: "Shake again", ro: "Scutură din nou")) { phase = .ready }
+                Button(sp.texts.shakeAgain) { phase = .ready }
                     .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
             case .ready:
                 // For anyone who can't shake (or a phone in a mitten): same as a shake.
-                Button(sp.t(en: "Tap instead of shaking", ro: "Atinge în loc să scuturi")) { shook() }
+                Button(sp.texts.tapInsteadOfShaking) { shook() }
                     .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85))
             default:
                 ProgressView().tint(.white)
@@ -79,14 +78,14 @@ struct ShakeView: View {
                                                       resortId: model.map?.id)
                     qrLink = r.link
                 } label: {
-                    Label(sp.t(en: "They don't have Pistio? Show a QR code", ro: "N-are Pistio? Arată un cod QR"), systemImage: "qrcode")
+                    Label(sp.texts.theyDontHavePistioShow, systemImage: "qrcode")
                         .font(.body(15, .bold))
                 }
                 .foregroundStyle(Color.brandTeal)
             }
             if !isFriends {
                 Button { dismiss(); sendLink() } label: {
-                    Label(sp.t(en: "Not next to you? Send a link", ro: "Nu e lângă tine? Trimite un link"), systemImage: "link")
+                    Label(sp.texts.notNextToYouSend, systemImage: "link")
                         .font(.body(15, .bold))
                 }
                 .foregroundStyle(.white)
@@ -115,30 +114,29 @@ struct ShakeView: View {
 
     private func title(_ sp: Speech) -> String {
         switch phase {
-        case .ready: sp.t(en: "Shake together", ro: "Scuturați împreună")
-        case .searching: sp.t(en: "Looking…", ro: "Căutăm…")
-        case .found(let p): p.count == 1 ? sp.t(en: "Found \(p[0].name)", ro: "L-am găsit pe \(p[0].name)")
-                                         : sp.t(en: "Who's your friend?", ro: "Cine e prietenul tău?")
-        case .confirming(let p): sp.t(en: "Waiting for \(p.name)", ro: "Așteptăm pe \(p.name)")
-        case .friends(let n): sp.t(en: "You and \(n) are friends", ro: "Tu și \(n) sunteți prieteni")
-        case .nobody: sp.t(en: "Nobody found", ro: "N-am găsit pe nimeni")
-        case .declined(let n): sp.t(en: "\(n) didn't confirm", ro: "\(n) n-a confirmat")
-        case .failed: sp.t(en: "No connection", ro: "Fără conexiune")
+        case .ready: sp.texts.shakeTogether
+        case .searching: sp.texts.looking
+        case .found(let p): p.count == 1 ? sp.texts.found(p: p[0].name)
+                                         : sp.texts.whosYourFriend
+        case .confirming(let p): sp.texts.waitingForWithName(name: p.name)
+        case .friends(let n): sp.texts.youAndAreFriends(name: n)
+        case .nobody: sp.texts.nobodyFound
+        case .declined(let n): sp.texts.didntConfirm(name: n)
+        case .failed: sp.texts.noConnection
         }
     }
 
     private func subtitle(_ sp: Speech) -> String {
         switch phase {
-        case .ready: sp.t(en: "Both of you open this screen and shake your phones at the same time. iPhone or Android, it doesn't matter.",
-                          ro: "Deschideți amândoi ecranul acesta și scuturați telefoanele în același timp. iPhone sau Android, nu contează.")
-        case .searching: sp.t(en: "Keep this screen open for a few seconds.", ro: "Ține ecranul deschis câteva secunde.")
-        case .found(let p): p.count == 1 ? sp.t(en: "Tap to confirm. They confirm on their phone too.", ro: "Atinge ca să confirmi. Confirmă și el pe telefonul lui.")
-                                         : sp.t(en: "Several people shook at the same time. Pick yours.", ro: "Au scuturat mai mulți în același timp. Alege-l pe al tău.")
-        case .confirming: sp.t(en: "They need to confirm you on their phone.", ro: "Trebuie să te confirme și el pe telefonul lui.")
-        case .friends: sp.t(en: "You can see each other on the map now.", ro: "Acum vă vedeți pe hartă.")
-        case .nobody: sp.t(en: "Shake at the same moment, standing next to each other.", ro: "Scuturați în același moment, unul lângă altul.")
-        case .declined: sp.t(en: "Shake again, or send a link instead.", ro: "Scuturați din nou sau trimite un link.")
-        case .failed: sp.t(en: "Check your internet and try again.", ro: "Verifică internetul și încearcă din nou.")
+        case .ready: sp.texts.bothOfYouOpenThisScreen
+        case .searching: sp.texts.keepThisScreenOpenFor
+        case .found(let p): p.count == 1 ? sp.texts.tapToConfirmTheyConfirm
+                                         : sp.texts.severalPeopleShookAtThe
+        case .confirming: sp.texts.theyNeedToConfirmYou
+        case .friends: sp.texts.youCanSeeEachOther
+        case .nobody: sp.texts.shakeAtTheSameMoment
+        case .declined: sp.texts.shakeAgainOrSendA
+        case .failed: sp.texts.checkYourInternetAndTry
         }
     }
 
@@ -200,15 +198,14 @@ struct InviteQRView: View {
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         VStack(spacing: 20) {
-            Text(sp.t(en: "Scan with the camera", ro: "Scanează cu camera")).font(.display(28)).foregroundStyle(Color.brandInk)
+            Text(sp.texts.scanWithTheCamera).font(.display(28)).foregroundStyle(Color.brandInk)
             if let image = Self.qr(link) {
                 Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
                     .frame(maxWidth: 280).padding(16).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 16))
             }
-            Text(sp.t(en: "Your friend points their phone camera at this code. Without Pistio they get the download page; once it's installed, they open the link again (or scan again) and you're friends on both phones.",
-                      ro: "Prietenul tău îndreaptă camera telefonului spre cod. Fără Pistio ajunge la pagina de descărcare; după instalare deschide din nou linkul (sau scanează iar) și sunteți prieteni pe ambele telefoane."))
+            Text(sp.texts.yourFriendPointsTheirPhone)
                 .font(.body(15)).multilineTextAlignment(.center).foregroundStyle(.secondary)
-            Button(sp.t(en: "Done", ro: "Gata")) { dismiss() }.buttonStyle(.borderedProminent).tint(.brandBlue)
+            Button(sp.texts.done) { dismiss() }.buttonStyle(.borderedProminent).tint(.brandBlue)
         }
         .padding(24)
     }

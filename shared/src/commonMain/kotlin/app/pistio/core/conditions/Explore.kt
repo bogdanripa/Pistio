@@ -17,7 +17,7 @@ object Explore {
         fun subtitle(s: Speech): String = listOfNotNull(
             country?.let { countryName(it, s) },
             km?.let { "$it km" },
-            skiedDays.takeIf { it > 0 }?.let { if (it == 1) s.t("skied 1 day", "schiat 1 zi") else s.t("skied $it days", "schiat $it zile") },
+            skiedDays.takeIf { it > 0 }?.let { if (it == 1) s.texts.skied1Day else s.texts.skiedDays(it) },
         ).joinToString(" · ")
     }
 
@@ -67,21 +67,21 @@ object Explore {
             val hits = all.filter { fold(it.name).contains(q) }
                 .sortedWith(compareBy({ !fold(it.name).startsWith(q) }, { a -> here?.let { catalog.distance(a, it) } ?: 0.0 }, { it.name }))
                 .take(40).map(::row)
-            return listOf(Section(s.t("RESULTS", "REZULTATE"), hits))
+            return listOf(Section(s.texts.results, hits))
         }
         val out = ArrayList<Section>()
         val mine = visited.entries.sortedByDescending { it.value }.mapNotNull { (id, _) -> all.firstOrNull { it.id == id } ?: sameAs(id, all) }
             .distinctBy { it.id }.take(8).map(::row)
-        if (mine.isNotEmpty()) out += Section(s.t("YOUR SKI AREAS", "ZONELE TALE DE SCHI"), mine)
+        if (mine.isNotEmpty()) out += Section(s.texts.yourSkiAreas, mine)
         val taken = mine.map { it.area.id }.toMutableSet()
         if (here != null) {
             val near = catalog.near(here, 150_000.0).filter { it.id !in taken }.take(8).map(::row)
-            if (near.isNotEmpty()) out += Section(s.t("NEARBY", "ÎN APROPIERE"), near)
+            if (near.isNotEmpty()) out += Section(s.texts.nearby, near)
             taken += near.map { it.area.id }
         }
         val popular = popularNames.mapNotNull { n -> catalog.areas.firstOrNull { it.name == n } }.filter { it.id !in taken }
             .sortedBy { a -> here?.let { catalog.distance(a, it) } ?: 0.0 }.take(10).map(::row)
-        if (popular.isNotEmpty()) out += Section(s.t("POPULAR", "POPULARE"), popular)
+        if (popular.isNotEmpty()) out += Section(s.texts.popular, popular)
         return out
     }
 
@@ -95,19 +95,42 @@ object Explore {
     /** Logbook days per area: what "Your ski areas" lists. */
     fun visitedCounts(resortIds: List<String?>): Map<String, Int> = resortIds.filterNotNull().groupingBy { it }.eachCount()
 
-    private val countries = mapOf(
-        "RO" to ("Romania" to "România"), "IT" to ("Italy" to "Italia"), "AT" to ("Austria" to "Austria"),
-        "CH" to ("Switzerland" to "Elveția"), "FR" to ("France" to "Franța"), "DE" to ("Germany" to "Germania"),
-        "BG" to ("Bulgaria" to "Bulgaria"), "SK" to ("Slovakia" to "Slovacia"), "CZ" to ("Czechia" to "Cehia"),
-        "PL" to ("Poland" to "Polonia"), "SI" to ("Slovenia" to "Slovenia"), "ES" to ("Spain" to "Spania"),
-        "AD" to ("Andorra" to "Andorra"), "NO" to ("Norway" to "Norvegia"), "SE" to ("Sweden" to "Suedia"),
-        "FI" to ("Finland" to "Finlanda"), "US" to ("USA" to "SUA"), "CA" to ("Canada" to "Canada"), "JP" to ("Japan" to "Japonia"),
-        "GR" to ("Greece" to "Grecia"), "UA" to ("Ukraine" to "Ucraina"), "HU" to ("Hungary" to "Ungaria"),
-        "RS" to ("Serbia" to "Serbia"), "BA" to ("Bosnia" to "Bosnia"), "GB" to ("UK" to "Marea Britanie"),
-        "CN" to ("China" to "China"), "RU" to ("Russia" to "Rusia"), "TR" to ("Türkiye" to "Turcia"), "NZ" to ("New Zealand" to "Noua Zeelandă"),
-        "AU" to ("Australia" to "Australia"), "CL" to ("Chile" to "Chile"), "AR" to ("Argentina" to "Argentina"),
-        "KR" to ("South Korea" to "Coreea de Sud"), "HR" to ("Croatia" to "Croația"), "GE" to ("Georgia" to "Georgia"),
-    )
-
-    fun countryName(code: String, s: Speech): String = countries[code]?.let { s.t(it.first, it.second) } ?: code
+    fun countryName(code: String, s: Speech): String = when (code) {
+        "RO" -> s.texts.romania
+        "IT" -> s.texts.italy
+        "AT" -> s.texts.austria
+        "CH" -> s.texts.switzerland
+        "FR" -> s.texts.france
+        "DE" -> s.texts.germany
+        "BG" -> s.texts.bulgaria
+        "SK" -> s.texts.slovakia
+        "CZ" -> s.texts.czechia
+        "PL" -> s.texts.poland
+        "SI" -> s.texts.slovenia
+        "ES" -> s.texts.spain
+        "AD" -> s.texts.andorra
+        "NO" -> s.texts.norway
+        "SE" -> s.texts.sweden
+        "FI" -> s.texts.finland
+        "US" -> s.texts.usa
+        "CA" -> s.texts.canada
+        "JP" -> s.texts.japan
+        "GR" -> s.texts.greece
+        "UA" -> s.texts.ukraine
+        "HU" -> s.texts.hungary
+        "RS" -> s.texts.serbia
+        "BA" -> s.texts.bosnia
+        "GB" -> s.texts.uk
+        "CN" -> s.texts.china
+        "RU" -> s.texts.russia
+        "TR" -> s.texts.tRkiye
+        "NZ" -> s.texts.aNewZealand
+        "AU" -> s.texts.australia
+        "CL" -> s.texts.chile
+        "AR" -> s.texts.argentina
+        "KR" -> s.texts.southKorea
+        "HR" -> s.texts.croatia
+        "GE" -> s.texts.georgia
+        else -> code
+    }
 }

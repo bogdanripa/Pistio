@@ -51,7 +51,7 @@ struct ChatHeader<Trailing: View, Below: View>: View {
                     .padding(.horizontal, 14).frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(TilePress())
-                .accessibilityLabel(model.speech.t(en: "Back", ro: "Înapoi"))
+                .accessibilityLabel(model.speech.texts.back)
                 .accessibilityValue(elsewhere > 0 ? GroupChat.shared.unread(n: Int32(elsewhere), sp: model.speech) : "")
                 .accessibilityIdentifier("back")
                 VStack(alignment: .leading, spacing: 1) {
@@ -125,7 +125,7 @@ struct GroupChatView: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     ChatHeader(name: "", back: { dismiss() }, trailing: { EmptyView() }, below: { EmptyView() })
-                    Text(model.speech.t(en: "You're no longer in this group.", ro: "Nu mai ești în grupul ăsta."))
+                    Text(model.speech.texts.youreNoLongerInThis)
                         .font(.body(16, .semibold)).foregroundStyle(CardColor.ink).padding(20)
                     Spacer()
                 }
@@ -233,7 +233,7 @@ struct GroupChatView: View {
         let tiles = ForEach(Array(shown.enumerated()), id: \.offset) { _, s in
             Button { moreReplies = false; model.messages.send(s, toGroup: groupId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
                 .buttonStyle(TilePress())
-                .accessibilityHint(sp.t(en: "Sends it to the group", ro: "Îl trimite grupului"))
+                .accessibilityHint(sp.texts.sendsItToTheGroup)
                 .accessibilityIdentifier("quickSuggestion")
         }
         let write = Button {

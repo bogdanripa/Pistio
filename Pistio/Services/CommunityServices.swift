@@ -275,7 +275,7 @@ final class NearbyAnnouncer {
         if let first = alerts.first, !skiing, Date().timeIntervalSince(lastSpoken) >= 600 {
             lastSpoken = Date()
             speak(alerts.count == 1 ? first.spoken
-                  : speech.t(en: "\(alerts.count) friends are nearby.", ro: "\(alerts.count) prieteni sunt în apropiere."))
+                  : speech.texts.friendsAreNearby(count: alerts.count))
         }
         for a in alerts {
             last = a

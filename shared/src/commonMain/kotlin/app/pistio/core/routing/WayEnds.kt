@@ -23,18 +23,18 @@ object WayEnds {
 
     /** The button: "Top" / "Bottom station". The card's header names the slope already (long names got cut off). */
     fun label(way: MapWay, end: WayEnd, sp: Speech): String = when {
-        way.isLift && end == WayEnd.TOP -> sp.t("Top station", "Stația de sus")
-        way.isLift -> sp.t("Bottom station", "Stația de jos")
-        end == WayEnd.TOP -> sp.t("Top", "Sus")
-        else -> sp.t("Bottom", "Jos")
+        way.isLift && end == WayEnd.TOP -> sp.texts.topStation
+        way.isLift -> sp.texts.bottomStation
+        end == WayEnd.TOP -> sp.texts.top
+        else -> sp.texts.bottom
     }
 
     /** The destination's name in guidance and the route card. */
     fun name(way: MapWay, end: WayEnd, sp: Speech): String {
         val n = sp.nickname(way) ?: sp.shortName(way)
         return when (end) {
-            WayEnd.TOP -> sp.t("the top of $n", "$n, sus")
-            WayEnd.BOTTOM -> if (way.isLift) n else sp.t("the bottom of $n", "$n, jos")
+            WayEnd.TOP -> sp.texts.theTopOf(n)
+            WayEnd.BOTTOM -> if (way.isLift) n else sp.texts.theBottomOf(n)
         }
     }
 

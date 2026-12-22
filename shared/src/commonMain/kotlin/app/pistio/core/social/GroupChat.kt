@@ -60,24 +60,24 @@ object GroupChat {
             val mine = m.fromId == meId
             val starts = i == 0 || i == from || messages[i - 1].fromId != m.fromId
             val ends = i == messages.lastIndex || i + 1 == from || messages[i + 1].fromId != m.fromId
-            val who = known[m.fromId] ?: GroupMember(m.fromId, sp.t("Left the group", "A ieșit din grup"))
+            val who = known[m.fromId] ?: GroupMember(m.fromId, sp.texts.leftTheGroup)
             GroupLine(m, who, if (m.fromId in known) FriendsSkiing.firstName(who.name) else who.name, mine, showName = !mine && starts, showPhoto = !mine && ends, freshAbove = fresh.takeIf { i == from && it > 0 })
         }
     }
 
-    fun freshLine(n: Int, sp: Speech): String = if (n == 1) sp.t("1 new", "1 nou") else sp.t("$n new", "$n noi")
+    fun freshLine(n: Int, sp: Speech): String = sp.texts.unseenCount(n)
 
     /** The red number: 1 to 99, then "99+". */
     fun badge(n: Int): String = if (n > 99) "99+" else "$n"
 
     /** For screen readers. */
-    fun unread(n: Int, sp: Speech): String = if (n == 1) sp.t("1 unread message", "1 mesaj necitit") else sp.t("$n unread messages", "$n mesaje necitite")
+    fun unread(n: Int, sp: Speech): String = sp.texts.unreadMessagesCount(n)
 
     /** Under a group's or a friend's name in the list: "Ioana: Lunch at Baita Rosa?", "You: Yes". */
     fun preview(m: QuickMessage, meId: String, name: String?, sp: Speech): String {
         val said = QuickMessages.text(m, sp)
         return when {
-            m.fromId == meId -> sp.t("You: $said", "Tu: $said")
+            m.fromId == meId -> sp.texts.youWithSaid(said)
             m.groupId != null && !name.isNullOrBlank() -> "${FriendsSkiing.firstName(name)}: $said"
             else -> said
         }
@@ -93,8 +93,8 @@ object GroupChat {
             val visible = mode?.id == group.id || graph.isFriend(m.id)
             GroupPerson(m, l?.here == true, when {
                 !iAmHere || !visible -> null
-                l == null -> sp.t("Not here", "Nu e aici")
-                l.paused -> sp.t("Paused", "Pe pauză")
+                l == null -> sp.texts.notHere
+                l.paused -> sp.texts.paused
                 else -> l.place
             })
         }.sortedByDescending { it.here }
@@ -111,31 +111,31 @@ object GroupChat {
         val n = people.count { it.here }
         val all = group.memberIds.size
         return when {
-            !iAmHere || n == 0 -> if (all == 1) sp.t("1 member", "1 membru") else sp.t("$all members", "$all membri")
-            mode?.id == group.id -> sp.t("${n + 1} of $all here now", "${n + 1} din $all sunt aici")
-            mode == null -> if (n == 1) sp.t("1 friend here now", "1 prieten aici acum") else sp.t("$n friends here now", "$n prieteni aici acum")
-            else -> sp.t("$n here now", "$n aici acum")
+            !iAmHere || n == 0 -> sp.texts.membersCount(all)
+            mode?.id == group.id -> sp.texts.ofHereNow(n + 1, all)
+            mode == null -> sp.texts.friendsHereNowCount(n)
+            else -> sp.texts.hereNow(n)
         }
     }
 
     // Words.
 
-    fun placeholder(sp: Speech) = sp.t("Message the group", "Mesaj pentru grup")
+    fun placeholder(sp: Speech) = sp.texts.messageTheGroup
     /** The button in the chat's header, when the map doesn't show this group. */
-    fun showOnMap(sp: Speech) = sp.t("Show group on map", "Arată grupul pe hartă")
-    fun onTheMap(sp: Speech) = sp.t("On the map", "Pe hartă")
+    fun showOnMap(sp: Speech) = sp.texts.showGroupOnMap
+    fun onTheMap(sp: Speech) = sp.texts.onTheMap
     /** Large text: the two likeliest answers show whole, the rest behind this. */
     const val LIKELIEST = 2
-    fun moreReplies(sp: Speech) = sp.t("More replies", "Mai multe")
-    fun fewerReplies(sp: Speech) = sp.t("Fewer replies", "Mai puține")
-    fun membersButton(sp: Speech) = sp.t("Members", "Membri")
-    fun members(n: Int, sp: Speech) = if (n == 1) sp.t("1 member", "1 membru") else sp.t("$n members", "$n membri")
-    fun empty(sp: Speech) = sp.t("No messages yet", "Niciun mesaj încă")
-    fun skiWithGroup(sp: Speech) = sp.t("Ski with this group", "Schiez cu grupul ăsta")
-    fun meetUp(sp: Speech) = sp.t("Meet up", "Ne vedem")
-    fun addFriends(sp: Speech) = sp.t("Add friends", "Adaugă prieteni")
-    fun shareLink(sp: Speech) = sp.t("Share link", "Trimite linkul")
-    fun you(sp: Speech) = sp.t("You", "Tu")
-    fun madeIt(sp: Speech) = sp.t("Made the group", "A făcut grupul")
-    fun leave(sp: Speech) = sp.t("Leave group", "Ieși din grup")
+    fun moreReplies(sp: Speech) = sp.texts.moreReplies
+    fun fewerReplies(sp: Speech) = sp.texts.fewerReplies
+    fun membersButton(sp: Speech) = sp.texts.membersTitle
+    fun members(n: Int, sp: Speech) = sp.texts.membersCount(n)
+    fun empty(sp: Speech) = sp.texts.noMessagesYet
+    fun skiWithGroup(sp: Speech) = sp.texts.skiWithThisGroup
+    fun meetUp(sp: Speech) = sp.texts.meetUp
+    fun addFriends(sp: Speech) = sp.texts.addFriends
+    fun shareLink(sp: Speech) = sp.texts.shareLink
+    fun you(sp: Speech) = sp.texts.you
+    fun madeIt(sp: Speech) = sp.texts.madeTheGroup
+    fun leave(sp: Speech) = sp.texts.leaveGroup
 }

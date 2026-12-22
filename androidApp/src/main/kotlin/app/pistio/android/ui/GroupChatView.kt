@@ -196,7 +196,7 @@ private fun ChatHeader(name: String, line: String?, elsewhere: Int, sp: Speech, 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onBack).testTag("back").heightIn(min = 48.dp).padding(horizontal = 11.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.t("Back", "Înapoi"), Modifier.size(26.dp), tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back, Modifier.size(26.dp), tint = Color.White)
                 if (elsewhere > 0) RedBadge(elsewhere, sp, Modifier.padding(start = 6.dp))
             }
             Column(Modifier.weight(1f).padding(end = 10.dp)) {
@@ -337,10 +337,10 @@ fun GroupMembersView(s: GroupMembersState, sp: Speech, photo: PersonPhoto, on: G
                 }
             }
             if (s.owner) RowCard {
-                Plain(sp.t("Rename", "Redenumește"), Brand.Navy, on.rename)
+                Plain(sp.texts.rename, Brand.Navy, on.rename)
                 RowLine()
-                Plain(sp.t("New link (the old one stops working)", "Link nou (cel vechi nu mai merge)"), Brand.Navy, on.newLink)
-                if (s.hasLink) { RowLine(); Plain(sp.t("Turn off the link", "Oprește linkul"), NewInk, on.linkOff) }
+                Plain(sp.texts.aNewLinkTheOldOne, Brand.Navy, on.newLink)
+                if (s.hasLink) { RowLine(); Plain(sp.texts.turnOffTheLink, NewInk, on.linkOff) }
             }
             Text(GroupChat.leave(sp), color = NewInk, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp,
                 modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = on.leave)
@@ -368,13 +368,13 @@ private fun MemberRow(m: MemberLine, sp: Speech, photo: PersonPhoto, on: GroupMe
                 else -> Box(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(24.dp)).background(Brand.Ice)
                     .clickable(role = Role.Button) { on.befriend(m.member.id) }.testTag("member_add").heightIn(min = 48.dp).padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center) {
-                    Text(if (m.bond == Bond.THEY_ASKED) sp.t("Accept", "Acceptă") else FriendCard.addFriend(sp), color = Brand.Navy, fontFamily = PistioType.Body,
+                    Text(if (m.bond == Bond.THEY_ASKED) sp.texts.accept else FriendCard.addFriend(sp), color = Brand.Navy, fontFamily = PistioType.Body,
                         fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
                 }
             }
         }
         if (m.canRemove) Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { on.remove(m.member) }
-            .semantics { contentDescription = sp.t("Remove ${m.member.name}", "Scoate pe ${m.member.name}") }, contentAlignment = Alignment.Center) {
+            .semantics { contentDescription = sp.texts.removeWithName(m.member.name) }, contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Close, null, Modifier.size(20.dp), tint = Soft)
         }
     }

@@ -8,28 +8,27 @@ struct PoiSheet: View {
     let poi: PointOfInterest
     @State private var problem = false
 
-    private func t(_ en: String, _ ro: String) -> String { model.speech.t(en: en, ro: ro) }
 
     private var kind: String {
         switch poi.kind {
-        case .restaurant: return t("Mountain restaurant", "Restaurant pe munte")
-        case .bar: return t("Bar / café", "Bar / cafenea")
-        case .toilets: return t("Toilets", "Toalete")
+        case .restaurant: return texts.mountainRestaurant
+        case .bar: return texts.barCaf
+        case .toilets: return texts.toilets
         default: return sentence(model.speech.poiName(poi: poi, map: model.map))
         }
     }
 
     private var toiletLine: (String, Color) {
         let green = Color(argb: PisteMapStyle.shared.WC_SLOPE_LEVEL)
-        if poi.toilets?.boolValue == false { return (t("No toilets", "Fără toalete"), .secondary) }
-        if !poi.hasToilets { return (t("Toilets: nobody has said yet", "Toalete: încă nu știm"), .secondary) }
+        if poi.toilets?.boolValue == false { return (texts.noToilets, .secondary) }
+        if !poi.hasToilets { return (texts.toiletsNobodyHasSaidYet, .secondary) }
         if poi.toiletLevel == .slopeLevel {
             return poi.toiletSource == .inferred
-                ? (t("WC probably at slope level (step-free)", "WC probabil la nivelul pârtiei (fără trepte)"), green)
-                : (t("WC at slope level: no stairs", "WC la nivelul pârtiei: fără scări"), green)
+                ? (texts.wcProbablyAtSlopeLevel, green)
+                : (texts.wcAtSlopeLevelNo, green)
         }
-        if poi.toiletLevel == .stairs { return (t("WC up or down stairs", "WC pe scări"), .primary) }
-        return (t("WC: stairs or not? Nobody has said yet", "WC: cu scări sau nu? Încă nu știm"), .secondary)
+        if poi.toiletLevel == .stairs { return (texts.wcUpOrDownStairs, .primary) }
+        return (texts.wcStairsOrNotNobody, .secondary)
     }
 
     var body: some View { trackedBody.tracked("PoiSheet") }
@@ -45,19 +44,19 @@ struct PoiSheet: View {
                     model.navigator.navigate(to: poi.coordinate, name: model.speech.poiName(poi: poi, map: model.map), overview: true)
                     dismiss()
                 } label: {
-                    Text(t("Take me there", "Du-mă acolo")).frame(maxWidth: .infinity)
+                    Text(texts.takeMeThere).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("takeMeThere")
             }
-            Text(t("Been to the toilets here?", "Ai fost la toaleta de aici?")).font(.subheadline.weight(.semibold))
+            Text(texts.beenToTheToiletsHere).font(.subheadline.weight(.semibold))
             HStack {
-                Button(t("Slope level", "La nivel")) { model.reportToilets(at: poi, level: .slopeLevel) }
-                Button(t("Stairs", "Scări")) { model.reportToilets(at: poi, level: .stairs) }
-                Button(t("None", "Nu are")) { model.reportToilets(at: poi, level: nil) }
+                Button(texts.slopeLevel) { model.reportToilets(at: poi, level: .slopeLevel) }
+                Button(texts.toiletStairs) { model.reportToilets(at: poi, level: .stairs) }
+                Button(texts.toiletNone) { model.reportToilets(at: poi, level: nil) }
             }
             .buttonStyle(.bordered)
-            Button { problem = true } label: { Label(t("Report a problem", "Raportează o problemă"), systemImage: "flag") }
+            Button { problem = true } label: { Label(texts.reportAProblem, systemImage: "flag") }
             Spacer()
         }
         .padding()

@@ -115,17 +115,17 @@ struct RootView: View {
         let sp = model.speech
         TabView(selection: $model.selectedTab) {
             SkiView()
-                .tabItem { Label(sp.t(en: "Ski", ro: "Schi"), systemImage: "figure.skiing.downhill") }
+                .tabItem { Label(sp.texts.ski, systemImage: "figure.skiing.downhill") }
                 .tag(AppModel.Tab.ski)
             FriendsView()
-                .tabItem { Label(sp.t(en: "Friends", ro: "Prieteni"), systemImage: "person.2") }
+                .tabItem { Label(sp.texts.friends, systemImage: "person.2") }
                 .badge(model.waiting)
                 .tag(AppModel.Tab.friends)
             LogbookView()
-                .tabItem { Label(sp.t(en: "Logbook", ro: "Jurnal"), systemImage: "book.closed") }
+                .tabItem { Label(sp.texts.logbook, systemImage: "book.closed") }
                 .tag(AppModel.Tab.logbook)
             MoreView()
-                .tabItem { Label(sp.t(en: "More", ro: "Mai mult"), systemImage: "ellipsis.circle") }
+                .tabItem { Label(sp.texts.moreTab, systemImage: "ellipsis.circle") }
                 .tag(AppModel.Tab.more)
         }
         .onChange(of: model.waiting, initial: true) { _, n in UNUserNotificationCenter.current().setBadgeCount(n) }
@@ -137,7 +137,7 @@ struct RootView: View {
         .sheet(item: Binding(get: { model.showExplore ? nil : model.resortPage.map(ResortPageItem.init) },
                              set: { model.resortPage = $0?.info })) { item in
             NavigationStack {
-                ResortPageView(info: item.info).toolbar { Button(sp.t(en: "Done", ro: "Gata")) { model.resortPage = nil } }
+                ResortPageView(info: item.info).toolbar { Button(sp.texts.done) { model.resortPage = nil } }
             }
         }
         .modifier(FriendRequestPromptModifier())

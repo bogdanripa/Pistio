@@ -56,15 +56,15 @@ class RegroupController(
     /** Starts waiting here. Returns the opening summary, or why it can't start. */
     fun start(): String {
         val s = speech()
-        val (map, router) = mapState.value ?: return s.t("That works once you're at a ski area.", "Merge când ești într-o zonă de schi.")
-        val me = tracker.state.value.lastPoint?.coordinate ?: return s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde ești. Așteaptă semnalul GPS.")
+        val (map, router) = mapState.value ?: return s.texts.thatWorksOnceYoureAt
+        val me = tracker.state.value.lastPoint?.coordinate ?: return s.texts.iDontKnowWhereYou
         stop()
         val now = Time.now()
         val r = Regroup(router, me, placeName(map, me, s), now, s)
         regroup = r
         demo = if (friends.isDemo) DemoGroup(router, me, now, conditions()) else null
         tracker.setRegrouping(true)
-        val first = tick() ?: return s.t("Nobody is sharing their location with you.", "Niciun prieten nu își partajează locația cu tine.")
+        val first = tick() ?: return s.texts.nobodyIsSharingTheirLocation
         job = scope.launch {
             var togetherSince: Double? = null
             while (isActive && regroup != null) {
@@ -77,7 +77,7 @@ class RegroupController(
                 } else togetherSince = null
             }
         }
-        return s.t("Waiting for the group at ${r.meetingName}. ", "Așteptăm grupul la ${r.meetingName}. ") + first.spoken
+        return s.texts.waitingForTheGroupAt(r.meetingName) + first.spoken
     }
 
     fun stop() {
@@ -107,8 +107,8 @@ class RegroupController(
             ?.let { return s.poiName(it, map) }
         map.ways.values.filter { it.type == WayType.LIFT && it.geometry.first().distanceTo(p) < 100 }
             .minByOrNull { it.geometry.first().distanceTo(p) }
-            ?.let { return s.t("the bottom of ${s.nickname(it) ?: s.shortName(it)}", "baza ${s.nickname(it) ?: s.officialName(it)}") }
-        return s.t("your position", "poziția ta")
+            ?.let { return s.texts.theBottomOfLower(s.nickname(it) ?: s.shortName(it), s.nickname(it) ?: s.officialName(it)) }
+        return s.texts.yourPosition
     }
 
     private companion object {

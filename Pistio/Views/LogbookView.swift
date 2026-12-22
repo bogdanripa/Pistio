@@ -162,7 +162,7 @@ struct DayRow: View {
             .background(Brand.hero, in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.name ?? Format.day(day.start)).font(.body(16, .bold)).fitLines(3)
-                Text(LogbookWords.shared.day(d: day, sp: sp) + (compact ? " · " + sp.t(en: "top", ro: "max") + " \(top) km/h" : ""))
+                Text(LogbookWords.shared.day(d: day, sp: sp) + (compact ? " · " + sp.texts.topLower + " \(top) km/h" : ""))
                     .font(.body(13)).foregroundStyle(.secondary).fitLines(nil)
                 if day.source != TrackSource.recorded { Text(day.source.name).font(.body(11, .bold)).foregroundStyle(Color.brandLink) }
             }
@@ -170,7 +170,7 @@ struct DayRow: View {
             if !compact {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(top).font(.display(24)).foregroundStyle(Color.brandLink)
-                    Text(sp.t(en: "KM/H TOP", ro: "KM/H MAX")).font(.body(10, .bold)).foregroundStyle(.secondary).fixedSize()
+                    Text(sp.texts.kmHTop).font(.body(10, .bold)).foregroundStyle(.secondary).fixedSize()
                 }
             }
         }
@@ -227,7 +227,7 @@ struct DayDetailView: View {
                                 .frame(width: 48, height: 48).background(.white, in: Circle()).shadow(radius: 2)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(sp.t(en: "Full-screen map", ro: "Hartă pe tot ecranul"))
+                        .accessibilityLabel(sp.texts.fullScreenMap)
                         .padding(10)
                     }
                     .frame(height: 280)
@@ -251,14 +251,14 @@ struct DayDetailView: View {
                         .listRowInsets(EdgeInsets()).listRowBackground(Brand.hero)
                     }
                 }
-                Section(sp.t(en: "Stats", ro: "Statistici")) { StatsGrid(stats: ins.stats).padding(.vertical, 4) }
+                Section(sp.texts.stats) { StatsGrid(stats: ins.stats).padding(.vertical, 4) }
                 if !ins.entries.isEmpty {
-                    Section(sp.t(en: "Highlights", ro: "Repere")) {
+                    Section(sp.texts.highlights) {
                         DayHighlights(insights: ins) { i in withAnimation { selected = i } }
                             .listRowInsets(EdgeInsets())
                     }
                 }
-                Section(sp.t(en: "Timeline", ro: "Cronologie")) {
+                Section(sp.texts.timeline) {
                     ForEach(0..<ins.entries.count, id: \.self) { i in
                         EntryRow(insights: ins, index: i, selected: selected == i) {
                             withAnimation(.snappy) { selected = selected == i ? nil : i }
@@ -267,9 +267,9 @@ struct DayDetailView: View {
                     }
                 }
                 if let file = day.originalFileName {
-                    Section(sp.t(en: "Imported", ro: "Importat")) {
-                        LabeledContent(sp.t(en: "File", ro: "Fișier"), value: file)
-                        LabeledContent(sp.t(en: "Points", ro: "Puncte"), value: "\(day.points.count)")
+                    Section(sp.texts.imported) {
+                        LabeledContent(sp.texts.file, value: file)
+                        LabeledContent(sp.texts.pointsTitle, value: "\(day.points.count)")
                     }
                 }
             } else {
@@ -488,7 +488,7 @@ private struct FullScreenDayView: View {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)
                         .frame(width: 48, height: 48).background(.white, in: Circle()).shadow(radius: 2)
                 }
-                .accessibilityLabel(sp.t(en: "Close map", ro: "Închide harta"))
+                .accessibilityLabel(sp.texts.closeMap)
                 if let selected { SelectionChip(insights: insights, index: selected) }
             }
             .padding(12)
@@ -498,7 +498,7 @@ private struct FullScreenDayView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title.uppercased()).font(.display(24)).foregroundStyle(Color.brandInk)
-                        Text("\(insights.stats.runs) \(sp.t(en: "runs", ro: "coborâri")) · \(Format.distance(insights.stats.downhillDistance)) \(sp.t(en: "skied", ro: "schiat")) · \(Format.distance(insights.stats.verticalDescent)) \(sp.t(en: "vertical", ro: "diferență de nivel")) · \(insights.stats.liftRides) \(sp.t(en: "lifts", ro: "urcări"))")
+                        Text("\(insights.stats.runs) \(sp.texts.runsLower) · \(Format.distance(insights.stats.downhillDistance)) \(sp.texts.skied) · \(Format.distance(insights.stats.verticalDescent)) \(sp.texts.verticalLower) · \(insights.stats.liftRides) \(sp.texts.liftRidesLower)")
                             .font(.body(13)).foregroundStyle(.secondary)
                         if !insights.speedLines.isEmpty { SpeedLegend(scale: insights.speedScale).padding(.top, 4) }
                     }
@@ -573,7 +573,7 @@ private struct EntryRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier(e.isLift ? "timelineLift" : "timelineEntry")
-            .accessibilityHint(sp.t(en: "Shows it on the map", ro: "Arată pe hartă"))
+            .accessibilityHint(sp.texts.showsItOnTheMapTitle)
             if selected { EntryDetail(insights: insights, entry: e).padding(.leading, 46).padding(.top, 10) }
         }
     }
@@ -595,32 +595,32 @@ private struct EntryDetail: View {
                 }
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                     GridRow {
-                        MiniStat(value: Format.distance(e.distance), label: sp.t(en: "Distance", ro: "Distanță"))
-                        MiniStat(value: Format.distance(e.vertical), label: sp.t(en: "Vertical", ro: "Diferență"))
-                        MiniStat(value: Format.duration(e.movingTime), label: sp.t(en: "Skiing", ro: "Pe schiuri"))
+                        MiniStat(value: Format.distance(e.distance), label: sp.texts.distance)
+                        MiniStat(value: Format.distance(e.vertical), label: sp.texts.vertical)
+                        MiniStat(value: Format.duration(e.movingTime), label: sp.texts.timeOnSkis)
                     }
                     GridRow {
-                        MiniStat(value: Format.speed(e.topSpeed), label: sp.t(en: "Top", ro: "Maximă"), color: .brandLink)
-                        MiniStat(value: Format.speed(e.averageSpeed), label: sp.t(en: "Typical", ro: "Tipică"))
-                        MiniStat(value: e.pause >= 30 ? Format.duration(e.pause) : "–", label: sp.t(en: "Stopped", ro: "Oprit"))
+                        MiniStat(value: Format.speed(e.topSpeed), label: sp.texts.topSpeedShort, color: .brandLink)
+                        MiniStat(value: Format.speed(e.averageSpeed), label: sp.texts.typical)
+                        MiniStat(value: e.pause >= 30 ? Format.duration(e.pause) : "–", label: sp.texts.stopped)
                     }
                 }
                 let profile = insights.profile(entry: e, maxSamples: 120)
                 if profile.count > 2 {
                     ProfileChart(samples: profile, showSpeed: true).frame(height: 110)
                     HStack(spacing: 12) {
-                        Label(sp.t(en: "Speed", ro: "Viteză"), systemImage: "circle.fill").foregroundStyle(Color.brandBlue)
-                        Label(sp.t(en: "Altitude", ro: "Altitudine"), systemImage: "circle.fill").foregroundStyle(ProfileChart.altitude)
+                        Label(sp.texts.speed, systemImage: "circle.fill").foregroundStyle(Color.brandBlue)
+                        Label(sp.texts.altitudeTitle, systemImage: "circle.fill").foregroundStyle(ProfileChart.altitude)
                     }
                     .font(.caption2).labelStyle(DotLabel())
                 }
             } else if e.isLift {
                 Grid(alignment: .leading, horizontalSpacing: 12) {
                     GridRow {
-                        MiniStat(value: Format.duration(e.movingTime), label: sp.t(en: "Ride", ro: "Urcare"))
-                        MiniStat(value: e.wait >= 30 ? Format.duration(e.wait) : sp.t(en: "None", ro: "Deloc"), label: sp.t(en: "Queue", ro: "Coadă"),
+                        MiniStat(value: Format.duration(e.movingTime), label: sp.texts.ride)
+                        MiniStat(value: e.wait >= 30 ? Format.duration(e.wait) : sp.texts.none, label: sp.texts.queueTitle,
                                  color: e.wait >= 300 ? .brandSignal : .brandInk)
-                        MiniStat(value: "+" + Format.distance(e.vertical), label: sp.t(en: "Climb", ro: "Diferență"))
+                        MiniStat(value: "+" + Format.distance(e.vertical), label: sp.texts.climb)
                     }
                 }
                 // Every ride on this lift that day with its measured queue, this one in bold.
@@ -628,7 +628,7 @@ private struct EntryDetail: View {
                     let rides = LiftWaitInfo.companion.dayRides(entries: insights.entries, liftId: id, sp: sp)
                     if !rides.isEmpty {
                         LiftWaitRows(info: LiftWaitInfo(expected: nil, expectedLevel: nil, source: "", rides: rides),
-                                     title: sp.t(en: "Your rides on this lift", ro: "Urcările tale cu instalația"), highlightAt: e.start)
+                                     title: sp.texts.yourRidesOnThisLift, highlightAt: e.start)
                     }
                 }
             }
@@ -709,15 +709,15 @@ private struct DayHighlights: View {
         VStack(alignment: .leading, spacing: 0) {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
                 GridRow {
-                    tile(ins.longestRun.map { Format.distance($0.distance) } ?? "–", sp.t(en: "Longest run", ro: "Cea mai lungă"),
+                    tile(ins.longestRun.map { Format.distance($0.distance) } ?? "–", sp.texts.longestRun,
                          ins.longestRun.map { DayInsights.companion.title(e: $0, sp: sp) }, .white, label, ins.longestRun)
-                    tile(ins.fastestRun.map { Format.speed($0.topSpeed) } ?? "–", sp.t(en: "Fastest run", ro: "Cea mai rapidă"),
+                    tile(ins.fastestRun.map { Format.speed($0.topSpeed) } ?? "–", sp.texts.fastestRun,
                          ins.fastestRun.map { DayInsights.companion.title(e: $0, sp: sp) }, .brandTeal, label, ins.fastestRun)
                 }
                 GridRow {
-                    tile(ins.mostSkiedSlope.map { "\($0.times)×" } ?? "–", sp.t(en: "Most skied", ro: "Cea mai schiată"),
+                    tile(ins.mostSkiedSlope.map { "\($0.times)×" } ?? "–", sp.texts.mostSkied,
                          ins.mostSkiedSlope.map { sp.shortName(way: $0.way) }, .white, label, nil)
-                    tile(ins.favouriteLift.map { "\($0.rides)×" } ?? "–", sp.t(en: "Favourite lift", ro: "Liftul preferat"),
+                    tile(ins.favouriteLift.map { "\($0.rides)×" } ?? "–", sp.texts.favouriteLift,
                          ins.favouriteLift.map { sp.shortName(way: $0.way) }, .white, label, nil)
                 }
             }
@@ -727,12 +727,12 @@ private struct DayHighlights: View {
             VStack(alignment: .leading, spacing: 8) {
                 let split = ins.timeSplit
                 let parts: [(String, Double, Color)] = [
-                    (sp.t(en: "Skiing", ro: "Schi"), split.skiing, .brandBlue),
-                    (sp.t(en: "Lifts", ro: "Lifturi"), split.lifts, Color(argb: DayInsights.companion.LIFT)),
-                    (sp.t(en: "Queues", ro: "Cozi"), split.queues, .brandSignal),
-                    (sp.t(en: "Breaks", ro: "Pauze"), split.breaks, Color(white: 0.72)),
+                    (sp.texts.skiingActivity, split.skiing, .brandBlue),
+                    (sp.texts.lifts, split.lifts, Color(argb: DayInsights.companion.LIFT)),
+                    (sp.texts.queues, split.queues, .brandSignal),
+                    (sp.texts.breaks, split.breaks, Color(white: 0.72)),
                 ]
-                Text(sp.t(en: "Where the time went", ro: "Unde a mers timpul")).font(.body(14, .bold))
+                Text(sp.texts.whereTheTimeWent).font(.body(14, .bold))
                 GeometryReader { geo in
                     HStack(spacing: 0) {
                         ForEach(parts.indices, id: \.self) { i in
@@ -755,7 +755,7 @@ private struct DayHighlights: View {
                 }
                 let profile = ins.altitudeProfile(maxSamples: 240)
                 if profile.count > 2 {
-                    Text(sp.t(en: "Altitude through the day", ro: "Altitudinea de-a lungul zilei")).font(.body(14, .bold)).padding(.top, 8)
+                    Text(sp.texts.altitudeThroughTheDay).font(.body(14, .bold)).padding(.top, 8)
                     ProfileChart(samples: profile, showSpeed: false).frame(height: 90)
                     HStack {
                         Text(Format.time(ins.points.first?.time ?? 0))
@@ -846,7 +846,7 @@ struct ImportView: View {
         switch r.status {
         case .imported: Text(LogbookWords.shared.days(n: r.dayCount, sp: model.speech)).foregroundStyle(.green)
         case .duplicate: Text(LogbookWords.shared.already(sp: model.speech)).foregroundStyle(.secondary)
-        default: Text(model.speech.isRomanian ? LogbookWords.shared.unreadable(sp: model.speech) : r.message ?? LogbookWords.shared.unreadable(sp: model.speech)).foregroundStyle(.red).lineLimit(2).font(.caption)
+        default: Text(LogbookWords.shared.unreadable(sp: model.speech)).foregroundStyle(.red).lineLimit(2).font(.caption)
         }
     }
 }

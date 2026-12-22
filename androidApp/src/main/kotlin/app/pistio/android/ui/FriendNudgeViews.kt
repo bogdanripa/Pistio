@@ -101,18 +101,18 @@ fun FriendNudgeActions(vm: AppViewModel, sp: Speech, place: FriendNudgePlace, on
     val shareLink: () -> Unit = {
         val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Invites.message(r.invite, r.link, sp.lang))
-            .putExtra(Intent.EXTRA_SUBJECT, sp.t("Ski with me on Pistio", "Hai la schi cu Pistio"))
-        context.startActivity(Intent.createChooser(send, sp.t("Invite with…", "Invită prin…")))
+            .putExtra(Intent.EXTRA_SUBJECT, sp.texts.skiWithMeOnPistio)
+        context.startActivity(Intent.createChooser(send, sp.texts.inviteWith))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        NudgeAction(sp.t("Shake", "Scutură"), Icons.Filled.Vibration, primary = true, onDark, Modifier.weight(1f)) {
+        NudgeAction(sp.texts.shake, Icons.Filled.Vibration, primary = true, onDark, Modifier.weight(1f)) {
             nudge.tapped("shake", place); onTap(); shaking = true
         }
-        NudgeAction(sp.t("My QR", "Codul QR"), Icons.Filled.QrCode, primary = false, onDark, Modifier.weight(1f)) {
+        NudgeAction(sp.texts.myQr, Icons.Filled.QrCode, primary = false, onDark, Modifier.weight(1f)) {
             nudge.tapped("qr", place); onTap()
             qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link
         }
-        NudgeAction(sp.t("Send link", "Trimite link"), Icons.Filled.Share, primary = false, onDark, Modifier.weight(1f)) {
+        NudgeAction(sp.texts.sendLink, Icons.Filled.Share, primary = false, onDark, Modifier.weight(1f)) {
             nudge.tapped("link", place); onTap(); shareLink()
         }
     }
@@ -158,7 +158,7 @@ fun FriendNudgeCard(vm: AppViewModel, sp: Speech, friends: Int) {
         IconButton(onClick = { nudge.dismissed(FriendNudgePlace.HOME) },
             modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(36.dp)) {
             Box(Modifier.size(28.dp).background(Color.White.copy(alpha = 0.2f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, sp.t("Not now", "Nu acum"), Modifier.size(16.dp), tint = Color.White)
+                Icon(Icons.Filled.Close, sp.texts.notNow, Modifier.size(16.dp), tint = Color.White)
             }
         }
     }
@@ -176,8 +176,7 @@ fun FriendsEmptyState(vm: AppViewModel, sp: Speech) {
         Text(copy.title.uppercase(), fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 32.sp, color = Brand.Navy, textAlign = TextAlign.Center)
         Text(copy.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         FriendNudgeActions(vm, sp, FriendNudgePlace.FRIENDS, onDark = false)
-        Text(sp.t("Next to you? Shake. No Pistio yet? Show your QR. Far away? Send the link: you're friends as soon as they open it.",
-            "E lângă tine? Scuturați. N-are Pistio? Arată codul QR. E departe? Trimite linkul: sunteți prieteni când îl deschide."),
+        Text(sp.texts.nextToYouShakeNo,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
@@ -207,7 +206,7 @@ fun AfterDayFriendsSheet(vm: AppViewModel) {
             Text(copy.text, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
             FriendNudgeActions(vm, sp, FriendNudgePlace.AFTER_DAY) { answered = true }
             TextButton(onClick = { close(true) }) {
-                Text(sp.t("Not now", "Nu acum"), color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
+                Text(sp.texts.notNow, color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
             }
         }
     }

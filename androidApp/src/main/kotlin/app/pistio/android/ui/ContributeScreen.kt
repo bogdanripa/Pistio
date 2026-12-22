@@ -2,7 +2,7 @@
 
 package app.pistio.android.ui
 
-import app.pistio.android.data.tr
+import app.pistio.android.data.texts
 import app.pistio.android.data.AppLanguage
 import app.pistio.core.i18n.Speech
 import androidx.compose.foundation.border
@@ -85,7 +85,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
 
     fun submit(kind: ContributionKind, way: MapWay?, value: String) {
         vm.submit(kind, way, value)
-        thanks = sp.t("Thanks! Others nearby will be asked to confirm.", "Mulțumim! Alți schiori din zonă vor confirma.")
+        thanks = sp.texts.thanksOthersNearbyWillBe
     }
 
     Column(Modifier.fillMaxSize().background(Brand.Powder).systemBarsPadding().verticalScroll(rememberScrollState())
@@ -95,19 +95,19 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
         val pinned = remember(map, p?.coordinate) { if (map != null && p != null) app.pistio.core.community.LiveReports.pin(map, p.coordinate) else null }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(sp.t("Contribute", "Contribuie").uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                Text(sp.texts.contribute.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                     color = Brand.Blue, letterSpacing = 1.5.sp)
-                Text(sp.t("What's it like here?", "Cum e aici?").uppercase(), style = MaterialTheme.typography.headlineMedium, color = ink)
+                Text(sp.texts.whatsItLikeHere.uppercase(), style = MaterialTheme.typography.headlineMedium, color = ink)
                 if (map != null) NearLine(p != null, pinned, sp)
             }
             onBack?.let { b ->
                 androidx.compose.material3.IconButton(onClick = b, Modifier.background(Color.White, CircleShape)) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.t("Close", "Închide"), tint = ink)
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.texts.close, tint = ink)
                 }
             }
         }
         if (map == null) {
-            Text(sp.t("Opens when you're at a ski area.", "Se deschide când ești într-o zonă de schi."), color = muted)
+            Text(sp.texts.opensWhenYoureAtA, color = muted)
             return@Column
         }
         thanks?.let { Text(it, color = Brand.Blue, fontWeight = FontWeight.SemiBold) }
@@ -118,26 +118,26 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
             var value by remember(way.id) { mutableStateOf("") }
             Column(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(22.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(sp.t("You can help", "Poți ajuta").uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal,
+                Text(sp.texts.youCanHelp.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal,
                     fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text(if (way.isLift) sp.t("What is this lift called?", "Cum se numește instalația?") else sp.t("Which slope is this?", "Ce pârtie e asta?"),
+                Text(if (way.isLift) sp.texts.whatIsThisLiftCalled else sp.texts.whichSlopeIsThis,
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
                 OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text(if (way.isLift) sp.t("e.g. Fortini", "ex. Fortini") else sp.t("e.g. 53 or Canalone", "ex. 53 sau Canalone")) },
+                    placeholder = { Text(if (way.isLift) sp.texts.eGFortini else sp.texts.eG53OrCanalone) },
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White))
                 Button(onClick = { submit(ContributionKind.NAME, way, value.trim()); value = "" }, enabled = value.isNotBlank(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Night)) {
-                    Text(sp.t("Send", "Trimite"), fontWeight = FontWeight.Bold)
+                    Text(sp.texts.send, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
         ReportTiles(vm, pinned, sp)
-        NearbyReports(vm, sp, sp.t("Live on the mountain", "Live pe munte"))
+        NearbyReports(vm, sp, sp.texts.liveOnTheMountain)
 
         val pending = vm.contributions.pending(map.id)
         if (pending.isNotEmpty()) {
-            SectionTitle(sp.t("Needs a second look", "Mai trebuie verificat"))
+            SectionTitle(sp.texts.needsASecondLook)
             pending.forEach { c ->
                 val way = c.wayId?.let { map.ways[it] }
                 Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
@@ -145,19 +145,19 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("${c.kind.label(sp)}: ${c.value.ifEmpty { sp.t("reported", "raportat") }}", style = MaterialTheme.typography.titleMedium,
+                            Text("${c.kind.label(sp)}: ${c.value.ifEmpty { sp.texts.reported }}", style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold, color = ink)
-                            Text("${Format.time(c.createdAt)} · " + sp.t("${c.confirmations.size} confirmed", "${c.confirmations.size} confirmări"),
+                            Text("${Format.time(c.createdAt)} · " + sp.texts.confirmed(c.confirmations.size),
                                 style = MaterialTheme.typography.bodySmall, color = muted)
                         }
                         way?.let { WayBadge(it, sp) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, enabled = vm.userId !in c.confirmations) {
-                            Text(sp.t("Right", "Corect"))
+                            Text(sp.texts.right)
                         }
                         OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, enabled = vm.userId !in c.disputes) {
-                            Text(sp.t("Wrong", "Greșit"))
+                            Text(sp.texts.wrong)
                         }
                     }
                 }
@@ -174,14 +174,13 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(sp.t("Correct a slope or lift", "Corectează o pârtie sau instalație"), style = MaterialTheme.typography.titleMedium,
+                Text(sp.texts.correctASlopeOrLift, style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold, color = ink)
-                Text(sp.t("Name, number or colour", "Nume, număr sau culoare"), style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(sp.texts.nameNumberOrColour, style = MaterialTheme.typography.bodySmall, color = muted)
             }
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = muted)
         }
-        Text(sp.t("Reports expire on their own; we check map fixes before the map changes for everyone.",
-            "Rapoartele expiră singure; verificăm corecturile înainte să schimbăm harta pentru toți."),
+        Text(sp.texts.reportsExpireOnTheirOwn,
             style = MaterialTheme.typography.bodySmall, color = muted)
         Spacer(Modifier.height(24.dp))
     }
@@ -189,7 +188,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     if (picking) ModalBottomSheet(onDismissRequest = { picking = false }) {
         var q by remember { mutableStateOf("") }
         Column(Modifier.padding(horizontal = 16.dp)) {
-            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Search", "Caută")) }, singleLine = true)
+            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text(texts.search) }, singleLine = true)
             LazyColumn(Modifier.navigationBarsPadding()) {
                 items(map?.search(q).orEmpty(), key = { it.id }) { way ->
                     WayRow(way, Modifier.fillMaxWidth().clickable { picking = false; correcting = way })
@@ -211,7 +210,7 @@ internal fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) ->
     var difficulty by remember { mutableStateOf(PisteDifficulty.INTERMEDIATE) }
     Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         WayRow(way)
-        Text(tr("What's wrong?", "Ce e greșit?"))
+        Text(texts.whatsWrong)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val kinds = buildList {
                 add(ContributionKind.NAME); add(ContributionKind.NUMBER)
@@ -222,22 +221,22 @@ internal fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) ->
         }
         if (kind == ContributionKind.DIFFICULTY) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PisteDifficulty.entries.forEach { d -> FilterChip(difficulty == d, { difficulty = d }, { Text(tr(d.colorName, Speech.roColour(d))) }) }
+                PisteDifficulty.entries.forEach { d -> FilterChip(difficulty == d, { difficulty = d }, { Text(AppLanguage.speech.colour(d)) }) }
             }
         } else {
             OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(),
                 label = { Text(when (kind) {
-                    ContributionKind.NUMBER -> tr("Official number", "Numărul oficial")
-                    ContributionKind.LANDMARK -> if (way.isLift) tr("e.g. the blue bubble", "ex. cel cu cupolă albastră") else tr("e.g. the red hut at the start", "ex. cabana roșie de la start")
-                    else -> tr("Correct name", "Numele corect")
+                    ContributionKind.NUMBER -> texts.officialNumber
+                    ContributionKind.LANDMARK -> if (way.isLift) texts.eGTheBlueBubble else texts.eGTheRedHut
+                    else -> texts.correctName
                 }) },
                 supportingText = if (kind == ContributionKind.LANDMARK) {
-                    { Text(tr("Voice guidance says this, so skiers pick the right lift or slope.", "Vocea spune asta, ca toți să nimerească instalația sau pârtia.")) }
+                    { Text(texts.voiceGuidanceSaysThisSo) }
                 } else null)
         }
         Button(
             onClick = { onSubmit(kind, if (kind == ContributionKind.DIFFICULTY) difficulty.osmValue else value.trim()) },
             enabled = kind == ContributionKind.DIFFICULTY || value.isNotBlank(),
-        ) { Text(tr("Send", "Trimite")) }
+        ) { Text(texts.send) }
     }
 }

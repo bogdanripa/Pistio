@@ -17,7 +17,7 @@ struct RoutePrefsRows: View {
         VStack(alignment: .leading, spacing: 6) {
             Label { Text(title).foregroundStyle(Color.brandInk) } icon: { Circle().fill(colour).frame(width: 14, height: 14) }
             Picker(title, selection: Binding(get: { value }, set: set)) {
-                ForEach(SlopeChoice.entries, id: \.self) { c in Text(model.speech.t(en: c.en, ro: c.ro)).tag(c) }
+                ForEach(SlopeChoice.entries, id: \.self) { c in Text(c.label(s: model.speech)).tag(c) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -37,8 +37,8 @@ struct LevelView: View {
         let settings = model.settings
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(tr("How do you ski?", "Cum schiezi?")).font(.title.bold()).foregroundStyle(Color.brandInk)
-                Text(tr("Pistio picks routes you'll enjoy. You can change this any time in Settings.", "Pistio îți alege trasee pe gustul tău. Schimbi oricând din Setări."))
+                Text(texts.howDoYouSki).font(.title.bold()).foregroundStyle(Color.brandInk)
+                Text(texts.pistioPicksRoutesYoullEnjoy)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
                 ForEach(AppSettings.Ability.allCases) { a in
                     Button { settings.setLevel(a) } label: {
@@ -58,15 +58,15 @@ struct LevelView: View {
                     .buttonStyle(.plain)
                 }
                 NameField(name: $name).padding(.top, 6)
-                Text(tr("Slopes on my routes", "Pârtii pe traseele mele")).font(.headline).foregroundStyle(Color.brandInk).padding(.top, 6)
+                Text(texts.slopesOnMyRoutesTitle).font(.headline).foregroundStyle(Color.brandInk).padding(.top, 6)
                 RoutePrefsRows()
                 Button { model.confirmName(name); settings.askedLevel = true } label: {
-                    Text(tr("Done", "Gata")).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                    Text(texts.done).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Color.brandBlue)
                 .padding(.top, 8)
-                Button(tr("Skip", "Sari peste")) { model.confirmName(name); settings.askedLevel = true }
+                Button(texts.skip) { model.confirmName(name); settings.askedLevel = true }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
             }
@@ -77,9 +77,9 @@ struct LevelView: View {
 
     private func blurb(_ a: AppSettings.Ability) -> String {
         switch a {
-        case .beginner: return tr("Blue slopes. No blacks, reds only if there's no other way.", "Pârtii albastre. Fără negre, iar roșii doar dacă nu e altă cale.")
-        case .intermediate: return tr("Blues and reds. Blacks only when they save a lot of time.", "Albastre și roșii. Negre doar când scapi mult mai repede.")
-        case .advanced: return tr("Any colour. The quickest way.", "Orice culoare. Drumul cel mai rapid.")
+        case .beginner: return texts.blueSlopesNoBlacksReds
+        case .intermediate: return texts.bluesAndRedsBlacksOnly
+        case .advanced: return texts.anyColourTheQuickestWay
         }
     }
 }
@@ -92,11 +92,11 @@ struct NameField: View {
     var body: some View {
         let sp = model.speech
         VStack(alignment: .leading, spacing: 6) {
-            Text(sp.t(en: "Your name", ro: "Numele tău")).font(.headline).foregroundStyle(Color.brandInk)
-            TextField(sp.t(en: "First name", ro: "Prenume"), text: $name)
+            Text(sp.texts.yourName).font(.headline).foregroundStyle(Color.brandInk)
+            TextField(sp.texts.firstName, text: $name)
                 .textContentType(.name).textInputAutocapitalization(.words).autocorrectionDisabled()
                 .padding(14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-            Text(problemText(sp) ?? sp.t(en: "Friends see this name.", ro: "Prietenii văd acest nume."))
+            Text(problemText(sp) ?? sp.texts.friendsSeeThisNameSentence)
                 .font(.footnote).foregroundStyle(problemText(sp) == nil ? Color(uiColor: .secondaryLabel) : Color.brandSignal)
         }
         .onAppear { if name.isEmpty { name = model.suggestedName } }
@@ -105,8 +105,8 @@ struct NameField: View {
     private func problemText(_ sp: Speech) -> String? {
         guard !name.isEmpty else { return nil }
         switch DisplayName.shared.problem(raw: name) {
-        case .tooShort: return sp.t(en: "At least 2 letters.", ro: "Cel puțin 2 litere.")
-        case .notAName: return sp.t(en: "Just your name, please (no email or link).", ro: "Doar numele, te rog (fără email sau link).")
+        case .tooShort: return sp.texts.atLeast2LettersSentence
+        case .notAName: return sp.texts.justYourNamePleaseNo
         default: return nil
         }
     }
@@ -122,10 +122,10 @@ struct NameConfirmView: View {
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         VStack(alignment: .leading, spacing: 18) {
-            Text(sp.t(en: "Is this your name?", ro: "Acesta e numele tău?")).font(.title.bold()).foregroundStyle(Color.brandInk)
+            Text(sp.texts.itIsThisYourName).font(.title.bold()).foregroundStyle(Color.brandInk)
             NameField(name: $name)
             Button { model.confirmName(name) } label: {
-                Text(sp.t(en: "Done", ro: "Gata")).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                Text(sp.texts.done).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
             }
             .buttonStyle(.borderedProminent).tint(Color.brandBlue)
             .disabled(DisplayName.shared.problem(raw: name) != nil)

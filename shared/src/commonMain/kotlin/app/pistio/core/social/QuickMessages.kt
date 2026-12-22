@@ -230,39 +230,39 @@ object QuickMessages {
     private fun at(place: String?, kind: String?, sp: Speech): String {
         if (place == null) return ""
         return when (kind) {
-            QuickPlaceKind.LIFT_BOTTOM -> sp.t(" at the bottom of $place", " la baza $place")
-            QuickPlaceKind.LIFT_TOP -> sp.t(" at the top of $place", " sus la $place")
-            QuickPlaceKind.WAY -> sp.t(" on $place", " pe $place")
-            else -> sp.t(" at $place", " la $place")
+            QuickPlaceKind.LIFT_BOTTOM -> sp.texts.atTheBottomOf(place)
+            QuickPlaceKind.LIFT_TOP -> sp.texts.atTheTopOf(place)
+            QuickPlaceKind.WAY -> sp.texts.onPart(place)
+            else -> sp.texts.atPart(place)
         }
     }
 
     /** What a message says (same words as server/messages.js messageText, which the push uses). */
     fun text(code: QuickCode, place: String?, placeKind: String?, etaMin: Int?, sp: Speech): String = when (code) {
-        QuickCode.YOU_OK -> sp.t("You OK? 🙂", "Ești bine? 🙂")
-        QuickCode.LUNCH -> if (place != null) sp.t("Lunch${at(place, placeKind, sp)}?", "Mâncăm${at(place, placeKind, sp)}?") else sp.t("Lunch?", "Mâncăm?")
-        QuickCode.HAD_LUNCH -> sp.t("Had lunch?", "Ai mâncat?")
-        QuickCode.WHICH_LIFT -> sp.t("Which lift?", "Pe ce teleschi ești?")
-        QuickCode.ETA -> sp.t("ETA?", "În cât timp ajungi?")
-        QuickCode.ON_MY_WAY -> sp.t("On my way", "Vin spre tine") + (etaMin?.let { " · ~$it min" } ?: "")
-        QuickCode.APRES -> sp.t("Après?", "Après-ski?")
-        QuickCode.MEET_AT -> if (place != null) sp.t("Meet${at(place, placeKind, sp)}?", "Ne vedem${at(place, placeKind, sp)}?") else sp.t("Meet up?", "Ne vedem?")
-        QuickCode.WAIT_FOR_ME -> sp.t("Wait for me", "Așteaptă-mă") + at(place, placeKind, sp)
-        QuickCode.ILL_WAIT -> sp.t("I'll wait for you", "Te aștept") + at(place, placeKind, sp)
-        QuickCode.WHERE -> sp.t("Where are you?", "Unde ești?")
-        QuickCode.IM_OK -> sp.t("I'm OK 👍", "Sunt bine 👍")
-        QuickCode.NEED_HELP -> sp.t("Need help", "Am nevoie de ajutor")
-        QuickCode.YES -> sp.t("Yes", "Da")
-        QuickCode.NOT_YET -> sp.t("Not yet", "Încă nu")
-        QuickCode.NOT_NOW -> sp.t("Not now", "Nu acum")
-        QuickCode.ETA_MIN -> etaMin?.let { sp.t("In ~$it min", "În ~$it min") } ?: sp.t("Soon", "Imediat")
-        QuickCode.OK_WAITING -> sp.t("OK, waiting 👍", "OK, aștept 👍")
-        QuickCode.GO_AHEAD -> sp.t("Go ahead, don't wait", "Mergi, nu mă aștepta")
-        QuickCode.SEE_YOU -> sp.t("See you there 👍", "Ne vedem acolo 👍")
-        QuickCode.ON_LIFT -> if (place != null) sp.t("On $place", "Pe $place") else sp.t("On a lift", "Pe teleschi")
-        QuickCode.HERE -> if (place != null) sp.t("I'm${at(place, placeKind, sp)}", "Sunt${at(place, placeKind, sp)}") else sp.t("Here's where I am 📍", "Uite unde sunt 📍")
+        QuickCode.YOU_OK -> sp.texts.youOk
+        QuickCode.LUNCH -> if (place != null) sp.texts.lunch(at(place, placeKind, sp)) else sp.texts.lunchQuestion
+        QuickCode.HAD_LUNCH -> sp.texts.hadLunch
+        QuickCode.WHICH_LIFT -> sp.texts.whichLift
+        QuickCode.ETA -> sp.texts.eta
+        QuickCode.ON_MY_WAY -> sp.texts.onMyWay + (etaMin?.let { " · ~$it min" } ?: "")
+        QuickCode.APRES -> sp.texts.aprS
+        QuickCode.MEET_AT -> if (place != null) sp.texts.meet(at(place, placeKind, sp)) else sp.texts.meetUpQuestion
+        QuickCode.WAIT_FOR_ME -> sp.texts.waitForMe + at(place, placeKind, sp)
+        QuickCode.ILL_WAIT -> sp.texts.illWaitForYou + at(place, placeKind, sp)
+        QuickCode.WHERE -> sp.texts.whereAreYou
+        QuickCode.IM_OK -> sp.texts.imOk
+        QuickCode.NEED_HELP -> sp.texts.needHelp
+        QuickCode.YES -> sp.texts.yesLabel
+        QuickCode.NOT_YET -> sp.texts.notYet
+        QuickCode.NOT_NOW -> sp.texts.notNow
+        QuickCode.ETA_MIN -> etaMin?.let { sp.texts.inMin(it) } ?: sp.texts.soon
+        QuickCode.OK_WAITING -> sp.texts.okWaiting
+        QuickCode.GO_AHEAD -> sp.texts.goAheadDontWait
+        QuickCode.SEE_YOU -> sp.texts.seeYouThere
+        QuickCode.ON_LIFT -> if (place != null) sp.texts.onWithPlace(place) else sp.texts.onADragLift
+        QuickCode.HERE -> if (place != null) sp.texts.im(at(place, placeKind, sp)) else sp.texts.heresWhereIAm
         QuickCode.OK -> "OK 👍"
-        QuickCode.TEXT -> sp.t("Message", "Mesaj")
+        QuickCode.TEXT -> sp.texts.messageTitle
     }
 
     fun text(m: QuickMessage, sp: Speech): String = when {
@@ -274,34 +274,33 @@ object QuickMessages {
     /** The same words said to several people: Romanian has its own forms (server/messages.js groupText). */
     fun groupText(code: QuickCode, place: String?, placeKind: String?, etaMin: Int?, sp: Speech): String {
         val one = text(code, place, placeKind, etaMin, sp)
-        if (sp.lang != Lang.RO) return one
         return when (code) {
-            QuickCode.YOU_OK -> "Sunteți bine? 🙂"
-            QuickCode.HAD_LUNCH -> "Ați mâncat?"
-            QuickCode.WHICH_LIFT -> "Pe ce teleschi sunteți?"
-            QuickCode.ETA -> "În cât timp ajungeți?"
-            QuickCode.WHERE -> "Unde sunteți?"
-            QuickCode.GO_AHEAD -> "Mergeți, nu mă așteptați"
-            QuickCode.ON_MY_WAY -> one.replace("Vin spre tine", "Vin spre voi")
-            QuickCode.WAIT_FOR_ME -> one.replace("Așteaptă-mă", "Așteptați-mă")
-            QuickCode.ILL_WAIT -> one.replace("Te aștept", "Vă aștept")
+            QuickCode.YOU_OK -> sp.texts.youOkTitle
+            QuickCode.HAD_LUNCH -> sp.texts.hadLunchQuestion
+            QuickCode.WHICH_LIFT -> sp.texts.whichLiftQuestion
+            QuickCode.ETA -> sp.texts.etaCaps
+            QuickCode.WHERE -> sp.texts.whereAreYouQuestion
+            QuickCode.GO_AHEAD -> sp.texts.goAheadDontWaitTitle
+            QuickCode.ON_MY_WAY -> sp.texts.onMyWayTitle + (etaMin?.let { " · ~$it min" } ?: "")
+            QuickCode.WAIT_FOR_ME -> sp.texts.waitForMeTitle + at(place, placeKind, sp)
+            QuickCode.ILL_WAIT -> sp.texts.illWaitForYouTitle + at(place, placeKind, sp)
             else -> one
         }
     }
 
     /** Under a message of mine: "Waiting for signal" / "Not sent". Null once it's sent. */
     fun stateLine(m: QuickMessage, sp: Speech): String? = when (m.state) {
-        QuickMessage.PENDING -> sp.t("Sends when there's signal", "Pleacă când e semnal")
-        QuickMessage.FAILED -> sp.t("Not sent", "Netrimis")
-        QuickMessage.REFUSED -> sp.t("Not sent. Keep it friendly.", "Netrimis. Hai să fim prietenoși.")
+        QuickMessage.PENDING -> sp.texts.sendsWhenTheresSignal
+        QuickMessage.FAILED -> sp.texts.notSent
+        QuickMessage.REFUSED -> sp.texts.notSentKeepItFriendly
         else -> null
     }
 
-    fun sectionTitle(sp: Speech): String = sp.t("Quick message", "Mesaj rapid")
+    fun sectionTitle(sp: Speech): String = sp.texts.quickMessage
 
     /** The notification channel name (Android). */
     fun channelName(sp: Speech, urgent: Boolean): String =
-        if (urgent) sp.t("Friends asking for help", "Prieteni care cer ajutor") else sp.t("Messages from friends", "Mesaje de la prieteni")
+        if (urgent) sp.texts.friendsAskingForHelp else sp.texts.messagesFromFriends
 
     // The context.
 

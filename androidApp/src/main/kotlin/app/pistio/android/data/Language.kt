@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
+import app.pistio.core.i18n.Texts
 import java.util.Locale
 
 /** The app's language (Settings, or the phone's), for places without a [Speech] at hand. AppContainer keeps it current. */
@@ -15,5 +16,5 @@ object AppLanguage {
     val speech: Speech get() = Speech.of(lang)
 }
 
-/** Picks the text for the app's language. */
-fun tr(en: String, ro: String): String = if (AppLanguage.lang == Lang.RO) ro else en
+/** Every text, in the app's language (`shared/strings/<language>.json`). */
+val texts: Texts get() = AppLanguage.lang.texts

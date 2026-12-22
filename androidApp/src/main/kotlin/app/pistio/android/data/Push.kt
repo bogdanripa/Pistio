@@ -107,7 +107,7 @@ class PushRegistrar(
         val body = data["body"].orEmpty()
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(DAY_CHANNEL, sp.t("Friends skiing", "Prieteni pe pârtie"), NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(DAY_CHANNEL, sp.texts.friendsSkiing, NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(context, 32,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -173,7 +173,7 @@ class PushRegistrar(
             else data["url"] ?: return
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(UPDATE_CHANNEL, speech().t("App updates", "Actualizări"), NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(UPDATE_CHANNEL, speech().texts.appUpdates, NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(context, 33, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -191,7 +191,7 @@ class PushRegistrar(
         val title = data["title"] ?: return
         val body = data["body"].orEmpty()
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(BRIEFING_CHANNEL, speech().t("7 AM weather", "Vremea la ora 7"), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(BRIEFING_CHANNEL, speech().texts.n7AmWeather, NotificationManager.IMPORTANCE_DEFAULT))
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(FreshSnow.EXTRA_RESORT, true).putExtra(EXTRA_BRIEFING, true).putExtra(FreshSnow.EXTRA_AREA, data["areaName"])
             .apply {
@@ -214,7 +214,7 @@ class PushRegistrar(
         val sp = speech()
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(GROUP_CHANNEL, sp.t("Groups", "Grupuri"), NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(GROUP_CHANNEL, sp.texts.groups, NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(context, 33,
             Intent(context, MainActivity::class.java).putExtra(EXTRA_FRIENDS, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -277,12 +277,11 @@ class PushRegistrar(
         if (kind == "friend_day") { friendDay(data, sp); return }
         val name = data["name"].orEmpty()
         val title = FriendRequestPrompt.pushTitle(kind, name, sp.lang)
-        val body = if (kind == "friend_accepted") sp.t("You're friends on Pistio now: you'll see each other on the map.",
-            "Acum sunteți prieteni pe Pistio. Vă vedeți pe hartă.")
-        else sp.t("Open Pistio to accept. Skiing is better with friends.", "Deschide Pistio ca să accepți. Schiul e mai frumos cu prietenii.")
+        val body = if (kind == "friend_accepted") sp.texts.youreFriendsOnPistioNowYoull
+        else sp.texts.openPistioToAcceptSkiing
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, sp.t("Friend requests", "Cereri de prietenie"), NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, sp.texts.friendRequests, NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(context, 31,
             Intent(context, MainActivity::class.java).putExtra(EXTRA_FRIENDS, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

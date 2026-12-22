@@ -44,7 +44,7 @@ data class LiftQueue(
         val t = Instant.fromEpochMilliseconds((boardedAt * 1000).toLong()).toLocalDateTime(zone)
         val clock = "${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
         val w = LiveReportStyle.wait(wait, sp)
-        return sp.t("Last queue: $liftName, $w, $clock", "Ultima coadă: $liftName, $w, $clock")
+        return sp.texts.lastQueue(liftName, w, clock)
     }
 
     companion object {

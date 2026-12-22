@@ -27,15 +27,15 @@ struct ReportProblemSheet: View {
                 // Header like Contribute: kicker, title, what it's about, close.
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(sp.t(en: "REPORT A PROBLEM", ro: "RAPORTEAZĂ O PROBLEMĂ")).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandLink)
-                        Text(sp.t(en: "WHAT'S WRONG?", ro: "CE NU E BINE?")).font(.display(30)).foregroundStyle(Color.brandInk)
+                        Text(sp.texts.reportAProblemCaps).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandLink)
+                        Text(sp.texts.whatsWrongCaps).font(.display(30)).foregroundStyle(Color.brandInk)
                         if let way {
                             HStack(spacing: 6) {
-                                Text(sp.t(en: "About", ro: "Despre")).font(.body(15, .semibold)).foregroundStyle(.secondary)
+                                Text(sp.texts.about).font(.body(15, .semibold)).foregroundStyle(.secondary)
                                 WayBadge(way: way)
                             }
                         } else if let poi {
-                            Text(sp.t(en: "About ", ro: "Despre ") + sp.poiName(poi: poi, map: model.map)).font(.body(15, .semibold)).foregroundStyle(.secondary)
+                            Text(sp.texts.aboutPart + sp.poiName(poi: poi, map: model.map)).font(.body(15, .semibold)).foregroundStyle(.secondary)
                         }
                     }
                     Spacer()
@@ -43,7 +43,7 @@ struct ReportProblemSheet: View {
                         Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandInk)
                             .frame(width: 36, height: 36).background(Circle().fill(Color(.secondarySystemGroupedBackground)))
                     }
-                    .accessibilityLabel(sp.t(en: "Close", ro: "Închide"))
+                    .accessibilityLabel(sp.texts.close)
                 }
 
                 if sent {
@@ -51,9 +51,8 @@ struct ReportProblemSheet: View {
                         Image(systemName: "checkmark.circle.fill").font(.system(size: 40)).foregroundStyle(Color.brandTeal)
                             .symbolEffect(.bounce, value: sent)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(sp.t(en: "THANKS", ro: "MULȚUMIM")).font(.display(24)).foregroundStyle(.white)
-                            Text(sp.t(en: "Reports like this keep Pistio right for everyone. We read every one.",
-                                      ro: "Rapoartele ca acesta țin Pistio corect pentru toți. Le citim pe toate."))
+                            Text(sp.texts.thanksCaps).font(.display(24)).foregroundStyle(.white)
+                            Text(sp.texts.reportsLikeThisKeepPistio)
                                 .font(.body(14)).foregroundStyle(.white.opacity(0.85))
                         }
                     }
@@ -61,22 +60,22 @@ struct ReportProblemSheet: View {
                     .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Brand.hero))
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
                     Button { dismiss() } label: {
-                        Text(sp.t(en: "Done", ro: "Gata")).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        Text(sp.texts.done).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
                     }
                     .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
                 } else {
                     ForEach(kinds, id: \.self) { k in ProblemChoice(kind: k, selected: kind == k, sp: sp) { kind = k } }
-                    TextField(sp.t(en: "Tell us more (optional)", ro: "Spune-ne mai multe (opțional)"), text: $text, axis: .vertical)
+                    TextField(sp.texts.tellUsMoreOptional, text: $text, axis: .vertical)
                         .lineLimit(3...6).font(.body(16))
                         .padding(14)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
                     Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { send() } } label: {
-                        Text(sp.t(en: "Send report", ro: "Trimite raportul")).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        Text(sp.texts.sendReport).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
                     }
                     .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
                     .disabled(kind == nil)
                     .sensoryFeedback(.success, trigger: sent)
-                    Text(sp.t(en: "Your location is attached so we can find the spot.", ro: "Locația ta e atașată ca să găsim locul."))
+                    Text(sp.texts.yourLocationIsAttachedSo)
                         .font(.body(12)).foregroundStyle(.secondary)
                 }
             }

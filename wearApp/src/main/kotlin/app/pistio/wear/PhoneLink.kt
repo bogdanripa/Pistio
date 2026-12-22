@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import app.pistio.core.PistioJson
 import app.pistio.core.i18n.Lang
+import app.pistio.core.i18n.Texts
 import app.pistio.core.watch.WatchPaths
 import app.pistio.core.watch.WatchState
 import com.google.android.gms.wearable.DataMapItem
@@ -48,5 +49,4 @@ object PhoneLink {
 }
 
 /** The watch talks in the phone app's language; until the phone says which, in the watch's own. */
-internal fun WatchState.t(en: String, ro: String): String =
-    if (Lang.fromTag(lang ?: java.util.Locale.getDefault().toLanguageTag()) == Lang.RO) ro else en
+internal val WatchState.texts: Texts get() = Lang.fromTag(lang ?: java.util.Locale.getDefault().toLanguageTag()).texts

@@ -58,21 +58,20 @@ object FriendDayStart {
         else requests.skiing.filter { it.id !in seen }.sortedBy { it.at }
 
     private fun names(list: List<String>, lang: Lang): String =
-        if (list.size == 1) list[0] else list.dropLast(1).joinToString(", ") + (if (lang == Lang.RO) " și " else " and ") + list.last()
+        if (list.size == 1) list[0] else list.dropLast(1).joinToString(", ") + (lang.texts.listAnd) + list.last()
 
     /** Same words as the push: "Filip started skiing at X" / "Filip and Daniel are skiing at X". */
     fun title(starts: List<FriendSkiing>, lang: Lang): String {
         val who = names(starts.map { it.name }.distinct(), lang)
         val area = starts.firstNotNullOfOrNull { it.areaName }
-        val ro = lang == Lang.RO
-        val at = area?.let { if (ro) " la $it" else " at $it" } ?: ""
-        return if (starts.map { it.name }.distinct().size == 1) (if (ro) "$who a început ziua de schi$at" else "$who started skiing$at")
-        else (if (ro) "$who schiază$at" else "$who are skiing$at")
+        val at = area?.let { lang.texts.atPart(it) } ?: ""
+        return if (starts.map { it.name }.distinct().size == 1) (lang.texts.startedSkiing(who, at))
+        else (lang.texts.areSkiing(who, at))
     }
 
-    fun message(lang: Lang) = if (lang == Lang.RO) "Vezi unde sunt pe hartă." else "See where they are on the map."
+    fun message(lang: Lang) = lang.texts.seeWhereTheyAreOn
 
-    fun settingTitle(lang: Lang) = if (lang == Lang.RO) "Când prietenii încep ziua de schi" else "When friends start skiing"
+    fun settingTitle(lang: Lang) = lang.texts.whenFriendsStartSkiing
 }
 
 /** Someone from "people you skied near" (GET /api/friend-requests/people). */
@@ -113,39 +112,35 @@ object FriendRequestPrompt {
         if (!canInterrupt(recording, paused, activity)) null else requests.accepted.sortedBy { it.createdAt }.firstOrNull { it.to != null }
 
     fun acceptedTitle(name: String, lang: Lang) =
-        if (lang == Lang.RO) "$name a acceptat cererea ta de prietenie" else "$name accepted your friend request"
+        lang.texts.acceptedYourFriendRequest(name)
 
-    fun acceptedMessage(lang: Lang) = if (lang == Lang.RO) "Acum sunteți prieteni pe Pistio. Vă vedeți pe hartă când sunteți în aceeași zonă de schi."
-        else "You're friends on Pistio now: you'll see each other on the map when you're at the same ski area."
+    fun acceptedMessage(lang: Lang) = lang.texts.youreFriendsOnPistioNow
 
-    fun title(name: String, lang: Lang) = if (lang == Lang.RO) "$name vrea să fie prietenul tău" else "$name wants to be your friend"
+    fun title(name: String, lang: Lang) = lang.texts.wantsToBeYourFriend(name)
 
-    fun message(name: String, lang: Lang) = if (lang == Lang.RO)
-        "Dacă acceptați, vă vedeți pe hartă când sunteți în aceeași zonă de schi și vă regrupați ușor."
-    else "If you accept, you'll see each other on the map when you're at the same ski area, and regroup easily."
+    fun message(name: String, lang: Lang) = lang.texts.ifYouAcceptYoullSee
 
-    fun accept(lang: Lang) = if (lang == Lang.RO) "Acceptă" else "Accept"
-    fun decline(lang: Lang) = if (lang == Lang.RO) "Refuză" else "Decline"
-    fun later(lang: Lang) = if (lang == Lang.RO) "Mai târziu" else "Later"
+    fun accept(lang: Lang) = lang.texts.accept
+    fun decline(lang: Lang) = lang.texts.decline
+    fun later(lang: Lang) = lang.texts.later
 
     /** The sender's side: "Waiting for Sergiu". */
-    fun waiting(name: String, lang: Lang) = if (lang == Lang.RO) "Așteptăm răspunsul lui $name" else "Waiting for $name"
+    fun waiting(name: String, lang: Lang) = lang.texts.waitingFor(name)
 
-    fun cancel(lang: Lang) = if (lang == Lang.RO) "Anulează cererea" else "Cancel request"
+    fun cancel(lang: Lang) = lang.texts.cancelRequest
 
-    fun accepted(name: String, lang: Lang) = if (lang == Lang.RO) "Tu și $name sunteți acum prieteni." else "You and $name are now friends."
+    fun accepted(name: String, lang: Lang) = lang.texts.youAndAreNowFriends(name)
 
-    fun sectionTitle(lang: Lang) = if (lang == Lang.RO) "Cereri de prietenie" else "Friend requests"
+    fun sectionTitle(lang: Lang) = lang.texts.friendRequests
 
     /** What to tell the sender after POST /api/friend-requests. */
     fun sendResult(reply: SendRequestReply, typed: String, lang: Lang): String {
-        val ro = lang == Lang.RO
         val name = reply.request?.to?.name ?: reply.friend?.name ?: typed
         return when (reply.status) {
-            "sent" -> if (ro) "Cerere trimisă. $name o vede data viitoare când deschide Pistio." else "Request sent. $name will see it next time they open Pistio."
+            "sent" -> lang.texts.requestSentWillSeeIt(name)
             "accepted" -> accepted(name, lang)
-            "already_friends" -> if (ro) "Tu și $name sunteți deja prieteni." else "You and $name are already friends."
-            else -> if (ro) "Nu am găsit pe nimeni cu adresa asta. Trimite-i un link de invitație." else "No one found with that email. Send them an invite link instead."
+            "already_friends" -> lang.texts.youAndAreAlreadyFriends(name)
+            else -> lang.texts.noOneFoundWithThat
         }
     }
 

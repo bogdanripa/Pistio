@@ -198,9 +198,9 @@ extension MapWay {
 extension ActivityKind {
     @MainActor var label: String {
         switch self {
-        case .skiing: return tr("Skiing", "Schiază")
-        case .lift: return tr("On a lift", "Pe instalație")
-        default: return tr("Stopped", "Stă pe loc")
+        case .skiing: return texts.friendIsSkiing
+        case .lift: return texts.onALift
+        default: return texts.friendIsStandingStill
         }
     }
     var symbol: String {
@@ -444,8 +444,7 @@ struct SpeedLegend: View {
             Text(Format.speed(scale.fast)).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("Speed, slow \(Format.speed(scale.slow)) to fast \(Format.speed(scale.fast))",
-                               "Viteză, de la \(Format.speed(scale.slow)) la \(Format.speed(scale.fast))"))
+        .accessibilityLabel(texts.speedSlowToFast(speed: Format.speed(scale.slow), speed2: Format.speed(scale.fast)))
     }
 }
 
@@ -607,7 +606,7 @@ struct RouteStepsView: View {
                 Button { withAnimation { focus.wrappedValue = selected ? nil : i } } label: { LegRow(leg: leg, selected: selected) }
                     .buttonStyle(.plain)
                     .listRowBackground(selected ? Color.brandBlue.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground))
-                    .accessibilityHint(selected ? tr("Shows the whole route", "Arată tot traseul") : tr("Shows this part on the map", "Arată porțiunea asta pe hartă"))
+                    .accessibilityHint(selected ? texts.showsTheWholeRoute : texts.showsThisPartOnThe)
             } else {
                 LegRow(leg: leg, selected: false)
             }
@@ -627,7 +626,7 @@ struct LegRow: View {
                     Text("\(leg.title) \(Format.distance(leg.distance))").font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     Text(leg.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandNavy)
-                    Text(leg.rideLine(sp: AppModel.shared.speech) ?? (leg.kind == .ride ? tr("Ride", "Urcare") + " · \(Format.duration(leg.duration))"
+                    Text(leg.rideLine(sp: AppModel.shared.speech) ?? (leg.kind == .ride ? texts.ride + " · \(Format.duration(leg.duration))"
                          : "\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))"))
                         .font(.caption).foregroundStyle(.secondary)
                 }

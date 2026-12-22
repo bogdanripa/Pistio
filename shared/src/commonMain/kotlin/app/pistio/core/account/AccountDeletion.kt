@@ -25,18 +25,15 @@ object AccountDeletion {
     fun canRetry(r: Outcome): Boolean = r == Outcome.NO_ANSWER || r == Outcome.SERVER_ERROR
 
     /** Not "not deleted": when the answer got lost we can't know. */
-    fun title(sp: Speech): String = sp.t("Deletion not confirmed", "Ștergere neconfirmată")
+    fun title(sp: Speech): String = sp.texts.deletionNotConfirmed
 
     fun message(r: Outcome, sp: Speech): String = when (r) {
         Outcome.CONFIRMED -> ""
-        Outcome.NO_ANSWER -> sp.t("Couldn't reach Pistio. Nothing on this phone was erased. Try again when you have signal.",
-            "Nu am putut ajunge la Pistio. Nu s-a șters nimic de pe telefon. Încearcă din nou când ai semnal.")
-        Outcome.SERVER_ERROR -> sp.t("Pistio had a problem. Nothing on this phone was erased. Try again in a few minutes.",
-            "Pistio a avut o problemă. Nu s-a șters nimic de pe telefon. Încearcă din nou peste câteva minute.")
-        Outcome.SIGNED_OUT -> sp.t("Your sign-in expired. Nothing on this phone was erased. Sign out, sign in again, then delete your account.",
-            "Conectarea a expirat. Nu s-a șters nimic de pe telefon. Deconectează-te, conectează-te din nou, apoi șterge contul.")
+        Outcome.NO_ANSWER -> sp.texts.couldntReachPistioNothingOn
+        Outcome.SERVER_ERROR -> sp.texts.pistioHadAProblemNothing
+        Outcome.SIGNED_OUT -> sp.texts.yourSignInExpiredNothing
     }
 
-    fun retry(sp: Speech): String = sp.t("Try again", "Încearcă din nou")
-    fun deleting(sp: Speech): String = sp.t("Deleting…", "Se șterge…")
+    fun retry(sp: Speech): String = sp.texts.tryAgain
+    fun deleting(sp: Speech): String = sp.texts.deleting
 }

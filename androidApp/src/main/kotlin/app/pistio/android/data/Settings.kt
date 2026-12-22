@@ -10,17 +10,21 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.Calendar
 import java.util.UUID
 
-enum class Ability(private val en: String, private val ro: String, val profile: SkierProfile, val prefs: RoutePreferences,
-                   private val blurbEn: String, private val blurbRo: String) {
-    BEGINNER("Beginner", "Începător", SkierProfile.BEGINNER, RoutePreferences.BEGINNER,
-        "Blue slopes. No blacks, reds only if there's no other way.", "Pârtii albastre. Fără negre, iar roșii doar dacă nu e altă cale."),
-    INTERMEDIATE("Intermediate", "Mediu", SkierProfile.INTERMEDIATE, RoutePreferences.INTERMEDIATE,
-        "Blues and reds. Blacks only when they save a lot of time.", "Albastre și roșii. Negre doar când scapi mult mai repede."),
-    ADVANCED("Advanced", "Avansat", SkierProfile.ADVANCED, RoutePreferences.ADVANCED,
-        "Any colour. The quickest way.", "Orice culoare. Drumul cel mai rapid.");
+enum class Ability(val profile: SkierProfile, val prefs: RoutePreferences) {
+    BEGINNER(SkierProfile.BEGINNER, RoutePreferences.BEGINNER),
+    INTERMEDIATE(SkierProfile.INTERMEDIATE, RoutePreferences.INTERMEDIATE),
+    ADVANCED(SkierProfile.ADVANCED, RoutePreferences.ADVANCED);
 
-    val label: String get() = tr(en, ro)
-    val blurb: String get() = tr(blurbEn, blurbRo)
+    val label: String get() = when (this) {
+        BEGINNER -> texts.beginner
+        INTERMEDIATE -> texts.intermediate
+        ADVANCED -> texts.advanced
+    }
+    val blurb: String get() = when (this) {
+        BEGINNER -> texts.blueSlopesNoBlacksReds
+        INTERMEDIATE -> texts.bluesAndRedsBlacksOnly
+        ADVANCED -> texts.anyColourTheQuickestWay
+    }
 }
 
 data class SettingsState(

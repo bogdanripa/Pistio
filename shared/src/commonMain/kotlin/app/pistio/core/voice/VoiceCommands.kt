@@ -130,16 +130,16 @@ object VoiceCommands {
 
         when {
             has("start recording", "start tracking", "record my day", "pornește înregistrarea", "porneste inregistrarea", "începe înregistrarea") ->
-                return VoiceCommand(VoiceIntent.START_RECORDING, s.t("Recording your ski day.", "Înregistrez ziua de schi."))
+                return VoiceCommand(VoiceIntent.START_RECORDING, s.texts.recordingYourSkiDay)
             has("stop recording", "finish my day", "finish recording", "end my day", "oprește înregistrarea", "opreste inregistrarea") ->
-                return VoiceCommand(VoiceIntent.STOP_RECORDING, s.t("Ski day saved.", "Ziua de schi a fost salvată."))
+                return VoiceCommand(VoiceIntent.STOP_RECORDING, s.texts.skiDaySaved)
             has("stop navigation", "stop navigating", "cancel route", "cancel navigation", "end route", "stop route",
                 "oprește navigarea", "opreste navigarea", "oprește navigația", "opreste navigatia", "anulează traseul", "anuleaza traseul") || t == "stop" || t == "cancel" ->
-                return VoiceCommand(VoiceIntent.STOP_NAVIGATION, s.t("Navigation stopped.", "Navigarea s-a oprit."))
+                return VoiceCommand(VoiceIntent.STOP_NAVIGATION, s.texts.navigationStopped)
             has("unmute", "voice on", "speak again", "sound on", "pornește vocea") ->
-                return VoiceCommand(VoiceIntent.UNMUTE, s.t("Voice guidance on.", "Ghidarea vocală e pornită."))
+                return VoiceCommand(VoiceIntent.UNMUTE, s.texts.voiceGuidanceOn)
             has("mute", "be quiet", "silence", "quiet", "voice off", "taci", "liniște", "liniste") ->
-                return VoiceCommand(VoiceIntent.MUTE, s.t("Voice guidance muted.", "Ghidarea vocală e oprită."))
+                return VoiceCommand(VoiceIntent.MUTE, s.texts.voiceGuidanceMuted)
             has("repeat", "say again", "what's next", "whats next", "what is next", "next instruction", "repetă", "repeta", "ce urmează", "ce urmeaza") ->
                 return VoiceCommand(VoiceIntent.REPEAT, "")
             has("how long", "how far", "when do i arrive", "when will i get", "cât mai", "cat mai", "cât durează", "cat dureaza") ->
@@ -175,9 +175,9 @@ object VoiceCommands {
             t.split(' ').any { it in pisteWords || it in liftWords } -> t
             else -> null
         } ?: return VoiceCommand(VoiceIntent.UNKNOWN,
-            s.t("Sorry, I didn't catch that. Try \"let's go to slope 32\".", "Nu am înțeles. Zi „du-mă la pârtia 32”."))
+            s.texts.sorryIDidntCatchThat)
 
-        if (map == null) return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Choose a ski area first.", "Alege întâi o zonă de schi."), query = target)
+        if (map == null) return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.chooseASkiAreaFirst, query = target)
         return resolve(target, map, s)
     }
 
@@ -189,12 +189,12 @@ object VoiceCommands {
      */
     private fun endOf(way: MapWay, end: WayEnd?, target: String, s: Speech, said: String, alias: Alias? = null): VoiceCommand {
         val spoken = s.name(way)
-        if (end == null) return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Top or bottom?", "Sus sau jos?"), target, way,
+        if (end == null) return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.topOrBottom, target, way,
             null, said, alias = alias, askEnd = true)
-        val name = if (end == WayEnd.TOP) s.t("the top of $said", "$said, sus") else if (way.isLift) said else s.t("the bottom of $said", "$said, jos")
-        val reply = if (end == WayEnd.TOP) s.t("Navigating to the top of $spoken.", "Navighez spre capătul de sus: $spoken.")
-            else if (way.isLift) s.t("Navigating to $spoken.", "Navighez spre $spoken.")
-            else s.t("Navigating to the bottom of $spoken.", "Navighez spre capătul de jos: $spoken.")
+        val name = if (end == WayEnd.TOP) s.texts.theTopOf(said) else if (way.isLift) said else s.texts.theBottomOf(said)
+        val reply = if (end == WayEnd.TOP) s.texts.navigatingToTheTopOf(spoken)
+            else if (way.isLift) s.texts.navigatingTo(spoken)
+            else s.texts.navigatingToTheBottomOf(spoken)
         return VoiceCommand(VoiceIntent.NAVIGATE, reply, target, way, WayEnds.coordinate(way, end), name, alias = alias)
     }
 
@@ -237,16 +237,16 @@ object VoiceCommands {
             }
             val spoken = s.name(way)
             val reply = when {
-                place.isArea && top -> s.t("Navigating to ${place.name}, the top of $spoken.", "Navighez spre ${place.name}, sus la $spoken.")
-                top -> s.t("Navigating to the top of $spoken.", "Navighez spre capătul de sus: $spoken.")
-                else -> s.t("Navigating to $spoken.", "Navighez spre $spoken.")
+                place.isArea && top -> s.texts.navigatingToTheTopOfWithName(place.name, spoken)
+                top -> s.texts.navigatingToTheTopOf(spoken)
+                else -> s.texts.navigatingTo(spoken)
             }
             val called = if (top == place.toTop) place.name
                 else WayEnds.name(way, if (top) WayEnd.TOP else WayEnd.BOTTOM, s)
             return VoiceCommand(VoiceIntent.NAVIGATE, reply, target, way, dest, called, place = place)
         }
         val terms = words.filter { it !in pisteWords && it !in liftWords && it !in filler && it != "car" }
-        if (terms.isEmpty()) return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Which slope or lift?", "Care pârtie sau instalație?"), query = target)
+        if (terms.isEmpty()) return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.whichSlopeOrLift, query = target)
 
         val candidates = map.catalog.filter {
             when {
@@ -276,14 +276,14 @@ object VoiceCommands {
         if (way != null) return endOf(way, end, target, s, s.shortName(way))
         val poi = map.pointsOfInterest.firstOrNull { p -> p.name?.lowercase()?.let { n -> terms.all { n.contains(it) } } == true }
         if (poi != null) {
-            return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Navigating to ${s.poiName(poi, map)}.", "Navighez spre ${s.poiName(poi, map)}."), target, null, poi.coordinate, s.poiName(poi, map))
+            return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.navigatingTo(s.poiName(poi, map)), target, null, poi.coordinate, s.poiName(poi, map))
         }
         val what = when {
-            wantLift && !wantPiste -> s.t("lift", "instalația")
-            wantPiste -> s.t("slope", "pârtia")
-            else -> s.t("anything called", "nimic cu numele")
+            wantLift && !wantPiste -> s.texts.liftNounOther
+            wantPiste -> s.texts.slope
+            else -> s.texts.anythingCalled
         }
-        return VoiceCommand(VoiceIntent.NAVIGATE, s.t("I couldn't find $what ${terms.joinToString(" ")}.", "Nu am găsit $what ${terms.joinToString(" ")}."), target)
+        return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.iCouldntFind(what, terms.joinToString(" ")), target)
     }
 
     private val toiletWords = listOf("toilet", "bathroom", "restroom", "rest room", "loo", "wc", "pee", "toaletă", "toaleta", "toalete", "baie", "bagno", "gabinetto")
@@ -344,13 +344,13 @@ object VoiceCommands {
     }
 
     private fun prefsReply(c: Map<String, SlopeChoice>, s: Speech): String {
-        fun name(k: String) = when (k) { "blue" -> s.t("blue", "albastre"); "red" -> s.t("red", "roșii"); else -> s.t("black", "negre") }
+        fun name(k: String) = when (k) { "blue" -> s.texts.blue; "red" -> s.texts.red; else -> s.texts.black }
         fun list(choice: SlopeChoice) = c.filterValues { it == choice }.keys.map(::name).let { s.names(it) }
-        if (c.size == 3 && c.values.all { it == SlopeChoice.ALLOW }) return s.t("OK, every slope colour is fine.", "Bine, orice pârtie e bună.")
+        if (c.size == 3 && c.values.all { it == SlopeChoice.ALLOW }) return s.texts.okEverySlopeColourIs
         return listOfNotNull(
-            c.values.any { it == SlopeChoice.AVOID }.takeIf { it }?.let { s.t("OK, I'll keep you off ${list(SlopeChoice.AVOID)} slopes.", "Bine, evit pârtiile ${list(SlopeChoice.AVOID)}.") },
-            c.values.any { it == SlopeChoice.PREFER_AVOID }.takeIf { it }?.let { s.t("I'll use ${list(SlopeChoice.PREFER_AVOID)} slopes only when they save a lot of time.", "Folosesc pârtiile ${list(SlopeChoice.PREFER_AVOID)} doar când scurtează mult drumul.") },
-            c.values.any { it == SlopeChoice.ALLOW }.takeIf { it }?.let { s.t("${list(SlopeChoice.ALLOW).replaceFirstChar { it.uppercase() }} slopes are fine.", "Pârtiile ${list(SlopeChoice.ALLOW)} sunt în regulă.") },
+            c.values.any { it == SlopeChoice.AVOID }.takeIf { it }?.let { s.texts.okIllKeepYouOff(list(SlopeChoice.AVOID)) },
+            c.values.any { it == SlopeChoice.PREFER_AVOID }.takeIf { it }?.let { s.texts.illUseSlopesOnlyWhen(list(SlopeChoice.PREFER_AVOID)) },
+            c.values.any { it == SlopeChoice.ALLOW }.takeIf { it }?.let { s.texts.slopesAreFine(list(SlopeChoice.ALLOW).replaceFirstChar { it.uppercase() }, list(SlopeChoice.ALLOW)) },
         ).joinToString(" ")
     }
 
@@ -410,13 +410,10 @@ object VoiceCommands {
     /** The reply once the app has saved the nickname (or found nothing to attach it to). */
     fun taught(phrase: String, way: MapWay?, scope: AliasScope, speech: Speech): String {
         val s = speech
-        if (way == null) return s.t(
-            "I'm not sure which lift or slope you mean. Try \"$phrase is the Fortini chair\".",
-            "Nu știu la ce instalație sau pârtie te referi. Zi „$phrase este telescaunul Fortini”.",
-        )
+        if (way == null) return s.texts.imNotSureWhichLift(phrase)
         val official = s.officialName(way)
-        return s.t("Got it: $phrase is $official.", "Am reținut: $phrase este $official.") +
-            if (scope == AliasScope.GROUP) s.t(" I'll share it with your group.", " Îl împart cu grupul.") else ""
+        return s.texts.gotItIs(phrase, official) +
+            if (scope == AliasScope.GROUP) s.texts.illShareItWithYour else ""
     }
 
     /** "thirty two" → "32", "number twelve" → "12" (recognisers usually give digits already). */

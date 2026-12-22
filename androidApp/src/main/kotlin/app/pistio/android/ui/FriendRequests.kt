@@ -247,13 +247,13 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(topBar = {
-            TopAppBar(title = { Text(sp.t("Find a friend", "Găsește un prieten")) },
-                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, sp.t("Close", "Închide")) } })
+            TopAppBar(title = { Text(sp.texts.findAFriend) },
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, sp.texts.close) } })
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(sp.t("Name or email", "Nume sau email")) },
+                    label = { Text(sp.texts.nameOrEmail) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                 note?.let {
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Brand.Ice)) {
@@ -262,30 +262,27 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
                 }
                 if (email) {
                     Button(onClick = { send(null, query.trim(), query.trim()) }, enabled = !sending, modifier = Modifier.fillMaxWidth()) {
-                        Text(sp.t("Send a friend request to ${query.trim()}", "Trimite o cerere de prietenie la ${query.trim()}"))
+                        Text(sp.texts.sendAFriendRequestTo(query.trim()))
                     }
-                    Text(sp.t("Only an exact match with the email they signed in with. If it isn't on Pistio, send them a link.",
-                        "Doar dacă adresa e exact cea cu care s-a conectat. Dacă nu e pe Pistio, trimite-i un link."),
+                    Text(sp.texts.onlyAnExactMatchWith,
                         style = MaterialTheme.typography.bodySmall)
                 }
-                SectionTitle(sp.t("People you skied near", "Oameni lângă care ai schiat"))
+                SectionTitle(sp.texts.peopleYouSkiedNear)
                 if (loading && people.isEmpty()) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-                else if (people.isEmpty()) Text(sp.t("No one yet. People show up here after you've skied at the same ski area on the same day.",
-                    "Încă nimeni. Apar aici oamenii care au schiat în aceeași zi în aceeași zonă ca tine."), style = MaterialTheme.typography.bodyMedium)
+                else if (people.isEmpty()) Text(sp.texts.noOneYetPeopleShow, style = MaterialTheme.typography.bodyMedium)
                 people.forEach { p ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PersonAvatar(p.name, p.picture, 40)
                         Text(p.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                        if (p.requested || p.id in sentTo) Text(sp.t("Requested", "Cerere trimisă"), style = MaterialTheme.typography.bodySmall)
+                        if (p.requested || p.id in sentTo) Text(sp.texts.requested, style = MaterialTheme.typography.bodySmall)
                         else Button(onClick = { send(p.id, null, p.name) }, enabled = !sending,
-                            colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) { Text(sp.t("Add", "Adaugă")) }
+                            colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) { Text(sp.texts.add) }
                     }
                 }
-                Text(sp.t("From the last two weeks, by ski area and day. They see your request next time they open Pistio and choose whether to accept.",
-                    "Din ultimele două săptămâni, după zona de schi și zi. Văd cererea ta când deschid Pistio și aleg dacă o acceptă."),
+                Text(sp.texts.fromTheLastTwoWeeks,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = { onDismiss(); sendLink() }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                    Text(sp.t("Send an invite link instead", "Trimite un link de invitație"))
+                    Text(sp.texts.sendAnInviteLinkInstead)
                 }
             }
         }
@@ -298,7 +295,7 @@ fun ManageFriendsRow(vm: AppViewModel, sp: Speech) {
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }, Modifier.fillMaxWidth()) {
-        Text(sp.t("Manage friends", "Gestionează prietenii") + " · ${graph.friends.size}", Modifier.weight(1f))
+        Text(sp.texts.manageFriends + " · ${graph.friends.size}", Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
     }
     if (open) ManageFriendsDialog(vm, sp) { open = false }
@@ -318,8 +315,8 @@ private fun ManageFriendsDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> U
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(sp.t("Manage friends", "Gestionează prietenii"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text(sp.t("Done", "Gata")) }
+                    Text(sp.texts.manageFriends, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text(sp.texts.done) }
                 }
                 if (requests.outgoing.isNotEmpty()) {
                     SectionTitle(FriendRequestPrompt.sectionTitle(lang))
@@ -335,17 +332,16 @@ private fun ManageFriendsDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> U
                         }
                     }
                 }
-                SectionTitle(sp.t("Friends", "Prieteni") + " · ${graph.friends.size}")
-                if (graph.friends.isEmpty()) Text(sp.t("No friends yet.", "Încă nu ai prieteni."), style = MaterialTheme.typography.bodyMedium)
+                SectionTitle(sp.texts.friends + " · ${graph.friends.size}")
+                if (graph.friends.isEmpty()) Text(sp.texts.noFriendsYet, style = MaterialTheme.typography.bodyMedium)
                 graph.friends.sortedBy { it.name.lowercase() }.forEach { f ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         PersonAvatar(f.name, f.picture, 36, Brand.Teal, 2)
                         Text(f.name, Modifier.weight(1f).padding(start = 12.dp))
-                        TextButton(onClick = { removing = f }) { Text(sp.t("Remove", "Șterge"), color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { removing = f }) { Text(sp.texts.remove, color = MaterialTheme.colorScheme.error) }
                     }
                 }
-                Text(sp.t("Removing someone stops you seeing each other on the map. You can add each other again anytime.",
-                    "Dacă ștergi pe cineva, nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând."),
+                Text(sp.texts.removingSomeoneStopsYouSeeing,
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                 if (blocked.isNotEmpty()) {
                     SectionTitle(FriendCard.blockedTitle(sp) + " · ${blocked.size}")
@@ -364,10 +360,9 @@ private fun ManageFriendsDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> U
     }
     removing?.let { f ->
         AlertDialog(onDismissRequest = { removing = null },
-            title = { Text(sp.t("Remove ${f.name}?", "Ștergi pe ${f.name}?")) },
-            text = { Text(sp.t("You'll stop seeing each other on the map. You can add each other again anytime.",
-                "Nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând.")) },
-            confirmButton = { TextButton(onClick = { vm.social.removeFriend(f.id); removing = null }) { Text(sp.t("Remove", "Șterge")) } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(sp.t("Cancel", "Anulează")) } })
+            title = { Text(sp.texts.removeQuestion(f.name)) },
+            text = { Text(sp.texts.youllStopSeeingEachOther) },
+            confirmButton = { TextButton(onClick = { vm.social.removeFriend(f.id); removing = null }) { Text(sp.texts.remove) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(sp.texts.cancel) } })
     }
 }

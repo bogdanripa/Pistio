@@ -11,15 +11,15 @@ import app.pistio.core.routing.Route
 object LiveReportStyle {
     fun reportLabel(c: Contribution, now: Double, sp: Speech): String {
         val label = if (c.kind == ContributionKind.CLOSURE && !c.communityConfirmed(now))
-            sp.t("Possible closure", "Posibil închis") else title(c.kind, sp)
+            sp.texts.possibleClosure else title(c.kind, sp)
         return label + " · " + age(now - c.createdAt, sp)
     }
 
     fun confidence(c: Contribution, now: Double, sp: Speech): String = when {
-        c.wayId == null -> sp.t("Only on this device", "Doar pe acest dispozitiv")
-        c.queuedVote != null -> sp.t("Waiting to sync", "În așteptarea sincronizării")
-        c.communityConfirmed(now) -> sp.t("Community confirmed", "Confirmat de comunitate")
-        else -> sp.t("Community · Unconfirmed", "Comunitate · Neconfirmat")
+        c.wayId == null -> sp.texts.onlyOnThisDevice
+        c.queuedVote != null -> sp.texts.waitingToSync
+        c.communityConfirmed(now) -> sp.texts.communityConfirmed
+        else -> sp.texts.communityUnconfirmed
     }
 
     /** A new warning can arrive after guidance started. Keep confirmed closures prominent. */
@@ -38,28 +38,28 @@ object LiveReportStyle {
     }
 
     fun title(kind: ContributionKind, sp: Speech): String = when (kind) {
-        ContributionKind.CROWDING -> sp.t("Crowded", "Aglomerat")
-        ContributionKind.LONG_QUEUE -> sp.t("Long queue", "Coadă mare")
-        ContributionKind.ACCIDENT -> sp.t("Accident", "Accident")
-        ContributionKind.ICY -> sp.t("Icy", "Gheață")
-        ContributionKind.CLOSURE -> sp.t("Closed", "Închis")
-        ContributionKind.FOG -> sp.t("Fog", "Ceață")
-        ContributionKind.GREAT_SNOW -> sp.t("Great snow", "Zăpadă super")
-        ContributionKind.HAZARD -> sp.t("Hazard", "Pericol")
-        ContributionKind.QUEUE_TIME -> sp.t("Queue time", "Timp la coadă")
-        else -> kind.label
+        ContributionKind.CROWDING -> sp.texts.crowded
+        ContributionKind.LONG_QUEUE -> sp.texts.longQueue
+        ContributionKind.ACCIDENT -> sp.texts.accident
+        ContributionKind.ICY -> sp.texts.icy
+        ContributionKind.CLOSURE -> sp.texts.closed
+        ContributionKind.FOG -> sp.texts.fog
+        ContributionKind.GREAT_SNOW -> sp.texts.greatSnow
+        ContributionKind.HAZARD -> sp.texts.hazard
+        ContributionKind.QUEUE_TIME -> sp.texts.queueTime
+        else -> kind.label(sp)
     }
 
     /** The one-line explanation under a tile ("people down", "poor visibility"). */
     fun hint(kind: ContributionKind, sp: Speech): String = when (kind) {
-        ContributionKind.CROWDING -> sp.t("Busy slope", "Pârtie plină")
-        ContributionKind.LONG_QUEUE -> sp.t("Wait at the lift", "Așteptare la lift")
-        ContributionKind.ACCIDENT -> sp.t("Someone down", "Cineva căzut")
-        ContributionKind.ICY -> sp.t("Hard, slippery", "Dur, alunecos")
-        ContributionKind.CLOSURE -> sp.t("Lift or slope shut", "Lift sau pârtie oprită")
-        ContributionKind.FOG -> sp.t("Poor visibility", "Vizibilitate slabă")
-        ContributionKind.GREAT_SNOW -> sp.t("Fresh, soft, fun", "Proaspătă, moale")
-        ContributionKind.HAZARD -> sp.t("Rocks, holes, gear", "Pietre, gropi, obiecte")
+        ContributionKind.CROWDING -> sp.texts.busySlope
+        ContributionKind.LONG_QUEUE -> sp.texts.waitAtTheLift
+        ContributionKind.ACCIDENT -> sp.texts.someoneDown
+        ContributionKind.ICY -> sp.texts.hardSlippery
+        ContributionKind.CLOSURE -> sp.texts.liftOrSlopeShut
+        ContributionKind.FOG -> sp.texts.poorVisibility
+        ContributionKind.GREAT_SNOW -> sp.texts.freshSoftFun
+        ContributionKind.HAZARD -> sp.texts.rocksHolesGear
         else -> ""
     }
 
@@ -87,16 +87,16 @@ object LiveReportStyle {
 
     /** "8 min", "walk-on". */
     fun wait(seconds: Double, sp: Speech): String =
-        if (QueueLevel.of(seconds) == QueueLevel.NONE) sp.t("walk-on", "fără coadă")
+        if (QueueLevel.of(seconds) == QueueLevel.NONE) sp.texts.walkOn
         else "${kotlin.math.round(seconds / 60).toInt()} min"
 
     /** "4 min ago", "just now". */
     fun age(seconds: Double, sp: Speech): String {
         val m = (seconds / 60).toInt()
         return when {
-            m < 1 -> sp.t("just now", "acum")
-            m < 60 -> sp.t("$m min ago", "acum $m min")
-            else -> sp.t("${m / 60} h ago", "acum ${m / 60} h")
+            m < 1 -> sp.texts.justNow
+            m < 60 -> sp.texts.minAgo(m)
+            else -> sp.texts.hAgo(m / 60)
         }
     }
 }

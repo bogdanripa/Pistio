@@ -16,12 +16,12 @@ struct NotificationsView: View {
             Section {
                 Toggle(isOn: $settings.autoStartDay) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(sp.t(en: "Start my ski day automatically", ro: "Pornește ziua de schi automat"))
-                        Text(sp.t(en: "On your first lift, with Undo. Pauses and stops by itself.", ro: "La primul teleschi, cu Anulează. Se oprește singură pe pauză și la final."))
+                        Text(sp.texts.startMySkiDayAutomatically)
+                        Text(sp.texts.onYourFirstLiftWith)
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
-            } header: { Text(sp.t(en: "Ski day", ro: "Ziua de schi")) }
+            } header: { Text(sp.texts.skiDay) }
             Section {
                 ForEach(NotifyType.entries, id: \.key) { k in
                     Toggle(isOn: Binding(get: { store.prefs.isOn(t: k) }, set: { on in
@@ -40,15 +40,15 @@ struct NotificationsView: View {
                     .disabled(!model.server.hasSession)
                 }
             } header: {
-                Text(sp.t(en: "Tell me about", ro: "Anunță-mă despre"))
+                Text(sp.texts.tellMeAbout)
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(NotifyType.companion.needHelpNote(lang: sp.lang))
-                    if store.failed { Text(sp.t(en: "Couldn't save that. Try again when you're online.", ro: "Nu s-a putut salva. Încearcă din nou când ai internet.")).foregroundStyle(.red) }
+                    if store.failed { Text(sp.texts.couldntSaveThatTryAgain).foregroundStyle(.red) }
                 }
             }
         }
-        .navigationTitle(sp.t(en: "Notifications", ro: "Notificări"))
+        .navigationTitle(sp.texts.notifications)
         .task { await store.refresh() }
     }
 }

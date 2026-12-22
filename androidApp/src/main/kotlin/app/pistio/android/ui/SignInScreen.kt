@@ -1,6 +1,6 @@
 package app.pistio.android.ui
 
-import app.pistio.android.data.tr
+import app.pistio.android.data.texts
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.nativeCanvas
 
@@ -103,7 +103,7 @@ fun SplashScreen() {
             Image(painterResource(R.drawable.pistio_logo), "Pistio", Modifier.height(60.dp).graphicsLayer { alpha = a; scaleX = 0.85f + 0.15f * a; scaleY = scaleX },
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
             Spacer(Modifier.height(18.dp))
-            Text(tr("YOUR CREW. YOUR RUNS.", "GAȘCA TA. PÂRTIA TA."), fontFamily = PistioType.Display, fontSize = 22.sp,
+            Text(texts.yourCrewYourRuns, fontFamily = PistioType.Display, fontSize = 22.sp,
                 style = androidx.compose.ui.text.TextStyle(brush = Brand.glow), modifier = Modifier.graphicsLayer { alpha = a }.obliqueLikeTheSite())
             Spacer(Modifier.weight(1f))
             PoweredByLaMonitori(modifier = Modifier.graphicsLayer { alpha = a; translationY = (1 - a) * 30f })
@@ -131,19 +131,19 @@ fun SignInScreen(vm: AppViewModel) {
             Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(40.dp),
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
             Spacer(if (short) Modifier.height(24.dp) else Modifier.weight(1f))
-            Text(tr("SKI & SNOWBOARD COMPANION", "PENTRU SCHI ȘI SNOWBOARD"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+            Text(texts.skiSnowboardCompanion, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp, color = Brand.Teal)
             Spacer(Modifier.height(30.dp))
             val big = androidx.compose.ui.text.TextStyle(fontFamily = PistioType.Display, fontSize = if (short) 48.sp else 60.sp,
                 lineHeight = if (short) 50.sp else 62.sp)
             Column(Modifier.obliqueLikeTheSite()) {
-                Text(tr("YOUR CREW.", "GAȘCA TA."), style = big, color = Color.White, maxLines = 1)
-                Text(tr("YOUR RUNS.", "PÂRTIA TA."), style = big.copy(brush = Brand.glow), maxLines = 1)
-                Text(tr("THE WHOLE", "TOT"), style = big, color = Color.White, maxLines = 1)
-                Text(tr("MOUNTAIN.", "MUNTELE."), style = big, color = Color.White, maxLines = 1)
+                Text(texts.yourCrew, style = big, color = Color.White, maxLines = 1)
+                Text(texts.yourRuns, style = big.copy(brush = Brand.glow), maxLines = 1)
+                Text(texts.theWhole, style = big, color = Color.White, maxLines = 1)
+                Text(texts.mountain, style = big, color = Color.White, maxLines = 1)
             }
             Spacer(Modifier.height(14.dp))
-            Text(tr("Record your day, get voice directions to any slope, and always know where your friends are.", "Îți înregistrezi ziua, vocea te duce la orice pârtie și știi mereu pe unde-ți sunt prietenii."),
+            Text(texts.recordYourDayGetVoice,
                 style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f))
             Spacer(if (short) Modifier.height(24.dp) else Modifier.weight(1f))
             if (busy) {
@@ -167,7 +167,7 @@ fun SignInScreen(vm: AppViewModel) {
                 ) {
                     GoogleG()
                     Spacer(Modifier.width(10.dp))
-                    Text(tr("Sign in with Google", "Continuă cu Google"), fontWeight = FontWeight.Medium, fontSize = 17.sp)
+                    Text(texts.signInWithGoogle, fontWeight = FontWeight.Medium, fontSize = 17.sp)
                 }
             }
             val note by vm.account.signInNote.collectAsStateWithLifecycle()
@@ -175,16 +175,15 @@ fun SignInScreen(vm: AppViewModel) {
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
             // Store reviewers can't use Google sign-in: a quiet email/password way in for them.
             var reviewOpen by remember { mutableStateOf(false) }
-            val ro = vm.container.speech().lang == app.pistio.core.i18n.Lang.RO
             TextButton(onClick = { reviewOpen = true }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(if (ro) "Evaluator? Conectare cu email" else "App reviewer? Sign in with email",
+                Text(texts.appReviewerSignInWith,
                     style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.55f))
             }
-            if (reviewOpen) ReviewerSignInDialog(vm, ro) { reviewOpen = false }
+            if (reviewOpen) ReviewerSignInDialog(vm) { reviewOpen = false }
             if (BuildConfig.DEBUG || BuildConfig.TEST_HOOKS) TextButton(onClick = { vm.account.signInDeveloper() }, Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Developer sign-in (debug builds only)", color = Color.White.copy(alpha = 0.7f))
             }
-            Text(tr("While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.", "Cât schiezi, prietenii din aceeași zonă de schi văd unde ești. Oprești oricând din Setări."),
+            Text(texts.whileYouSkiFriendsAtTheSame,
                 style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
             PoweredByLaMonitori(modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 18.dp))
@@ -194,7 +193,7 @@ fun SignInScreen(vm: AppViewModel) {
 
 /** Email and password for the store reviewer account; errors show under the fields. */
 @Composable
-private fun ReviewerSignInDialog(vm: AppViewModel, ro: Boolean, onDismiss: () -> Unit) {
+private fun ReviewerSignInDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -205,7 +204,7 @@ private fun ReviewerSignInDialog(vm: AppViewModel, ro: Boolean, onDismiss: () ->
             busy = true
             error = null
             scope.launch {
-                vm.account.signInReview(email, password, ro)
+                vm.account.signInReview(email, password)
                     .onSuccess { onDismiss() }
                     .onFailure { error = it.message }
                 busy = false
@@ -214,7 +213,7 @@ private fun ReviewerSignInDialog(vm: AppViewModel, ro: Boolean, onDismiss: () ->
     }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(if (ro) "Conectare evaluator" else "Reviewer sign-in") },
+        title = { Text(texts.reviewerSignIn) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 androidx.compose.material3.OutlinedTextField(
@@ -225,7 +224,7 @@ private fun ReviewerSignInDialog(vm: AppViewModel, ro: Boolean, onDismiss: () ->
                 )
                 androidx.compose.material3.OutlinedTextField(
                     value = password, onValueChange = { password = it; error = null }, singleLine = true, enabled = !busy,
-                    label = { Text(if (ro) "Parolă" else "Password") }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(texts.password) }, modifier = Modifier.fillMaxWidth(),
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
@@ -238,10 +237,10 @@ private fun ReviewerSignInDialog(vm: AppViewModel, ro: Boolean, onDismiss: () ->
         confirmButton = {
             TextButton(onClick = { submit() }, enabled = !busy && email.isNotBlank() && password.isNotEmpty()) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text(if (ro) "Conectare" else "Sign in")
+                else Text(texts.signIn)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(if (ro) "Anulează" else "Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(texts.cancel) } },
     )
 }
 

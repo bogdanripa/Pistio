@@ -125,7 +125,7 @@ fun FriendsScreen(vm: AppViewModel) {
         modifier = Modifier.fillMaxSize(),
     ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        HeroHeader(null, sp.t("Ski together", "Schiați împreună")) {
+        HeroHeader(null, sp.texts.skiTogether) {
             FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 InviteButton(vm, sp, null, Modifier.heightIn(min = 48.dp), primary = true)
                 Button(onClick = { meetUp = true }, modifier = Modifier.heightIn(min = 48.dp),
@@ -148,18 +148,17 @@ fun FriendsScreen(vm: AppViewModel) {
                             if (crew != null) vm.social.addMembers(crew, s.friendIds, sp.lang)
                             else vm.social.createGroup(s.groupName, s.friendIds, vm.userId, vm.settings.current.displayName, activate = true)
                         }) {
-                            Text(if (crew == null) sp.t("Start a crew", "Faceți gașcă") else sp.t("Add to the crew", "Adaugă în gașcă"))
+                            Text(if (crew == null) sp.texts.startACrew else sp.texts.addToTheCrew)
                         }
                     }
                 }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { FriendCardHeading(sp.t("Groups", "Grupuri")) }
-                TextButton(onClick = { newGroup = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(sp.t("New group", "Grup nou")) }
+                Box(Modifier.weight(1f)) { FriendCardHeading(sp.texts.groups) }
+                TextButton(onClick = { newGroup = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(sp.texts.aNewGroup) }
             }
-            if (groups.isEmpty()) Text(sp.t("Your crew for the trip, or every year: pick friends, share the group's link, and on the slopes see only them.",
-                "Gașca de tură sau de fiecare an: alegi prieteni, trimiți linkul grupului și pe pârtie îi vezi doar pe ei."),
+            if (groups.isEmpty()) Text(sp.texts.yourCrewForTheTrip,
                 style = MaterialTheme.typography.bodySmall)
             else RowCard {
                 groups.sortedBy { it.name }.forEachIndexed { i, g ->
@@ -173,11 +172,9 @@ fun FriendsScreen(vm: AppViewModel) {
                 }
             }
 
-            if (graph.friends.isNotEmpty() || !emptyState) FriendCardHeading(sp.t("Friends", "Prieteni"))
-            if (graph.friends.isEmpty() && !emptyState) Text(sp.t("No friends yet. Send an invite: they're your friend as soon as they open it.",
-                "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid.") +
-                (if (live.isNotEmpty()) sp.t(" Until then, the skiers on the map (${live.joinToString { it.name }}) are demo friends so you can try regrouping.",
-                    " Până atunci, schiorii de pe hartă (${live.joinToString { it.name }}) sunt prieteni demo, ca să poți încerca regruparea.") else ""),
+            if (graph.friends.isNotEmpty() || !emptyState) FriendCardHeading(sp.texts.friends)
+            if (graph.friends.isEmpty() && !emptyState) Text(sp.texts.noFriendsYetSendAn +
+                (if (live.isNotEmpty()) sp.texts.untilThenTheSkiersOn(live.joinToString { it.name }) else ""),
                 style = MaterialTheme.typography.bodySmall)
             else if (graph.friends.isNotEmpty()) RowCard {
                 // Who wrote to me first, then by name.
@@ -188,7 +185,7 @@ fun FriendsScreen(vm: AppViewModel) {
                     val said = if (n > 0) remember(version, f.id) { store.thread(f.id).lastOrNull { it.fromId == f.id } } else null
                     FriendRow(GroupMember(f.id, f.name, f.picture), l != null && !l.sharingPaused && !l.isStale(now), when {
                         said != null -> GroupChat.preview(said, vm.userId, f.name, sp)
-                        l == null -> sp.t("Friends since ${Format.day(f.since)}", "Prieteni din ${Format.day(f.since)}")
+                        l == null -> sp.texts.friendsSince(Format.day(f.since))
                         l.sharingPaused -> FriendCard.paused(sp)
                         l.isStale(now) -> FriendCard.kicker(l.updatedAt, now, true, sp)
                         else -> "${FriendCard.placeWords(l.currentWay, l.activity, sp)} · ${FriendLive.ago(now - l.updatedAt, sp)}"
@@ -196,9 +193,8 @@ fun FriendsScreen(vm: AppViewModel) {
                 }
             }
 
-            SectionTitle(sp.t("Our names for lifts and slopes", "Cum le spunem noi"))
-            Text(sp.t("Say \"take me to N1\" or hear \"Take N1, the Fortini chairlift\". Teach a name by voice: \"call this lift N1\", or \"N1 is the Fortini chair for the group\".",
-                "Zi „du-mă la N1” și auzi „Ia N1, telescaunul Fortini”. Învață un nume vocal: „numește telescaunul ăsta N1” sau „N1 înseamnă telescaunul Fortini pentru grup”."),
+            SectionTitle(sp.texts.ourNamesForLiftsAnd)
+            Text(sp.texts.sayTakeMeToN1,
                 style = MaterialTheme.typography.bodySmall)
             val book = sp.aliases
             book?.aliases?.filter { it.resortId == map?.id }?.sortedBy { it.phrase.lowercase() }?.forEach { a ->
@@ -207,20 +203,19 @@ fun FriendsScreen(vm: AppViewModel) {
                     Column(Modifier.weight(1f)) {
                         Text("“${a.phrase}”", fontWeight = FontWeight.Medium)
                         Text(listOfNotNull(way?.let { sp.shortName(it) },
-                            if (a.scope == AliasScope.PERSONAL) sp.t("just me", "doar eu") else graph.groups.firstOrNull { it.id == a.groupId }?.name ?: sp.t("group", "grup"),
+                            if (a.scope == AliasScope.PERSONAL) sp.texts.justMe else graph.groups.firstOrNull { it.id == a.groupId }?.name ?: sp.texts.group,
                             a.ownerName?.takeIf { a.ownerId != vm.userId }).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (a.ownerId == vm.userId) IconButton(onClick = { vm.social.removeAlias(a.id) }) { Icon(Icons.Filled.Close, sp.t("Remove", "Șterge")) }
+                    if (a.ownerId == vm.userId) IconButton(onClick = { vm.social.removeAlias(a.id) }) { Icon(Icons.Filled.Close, sp.texts.remove) }
                 }
             }
-            if (map != null) OutlinedButton(onClick = { pickWay = true }) { Text(sp.t("Add a name", "Adaugă un nume")) }
+            if (map != null) OutlinedButton(onClick = { pickWay = true }) { Text(sp.texts.addAName) }
 
-            Text(sp.t("While you ski, friends at the same ski area as you see where you are. Off anytime: they'll see \"location paused\".",
-                "Cât schiezi, prietenii din aceeași zonă de schi văd unde ești. Oprește oricând: vor vedea „locație pe pauză”."),
+            Text(sp.texts.whileYouSkiFriendsAtThe,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp))
             if (!settings.shareLiveLocation) Button(onClick = { vm.settings.update { it.copy(shareLiveLocation = true) } }) {
-                Text(sp.t("Share my live location", "Partajează locația mea"))
+                Text(sp.texts.shareMyLiveLocation)
             }
             Spacer(Modifier.heightIn(min = 24.dp))
         }
@@ -244,29 +239,28 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
         val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, group, vm.map?.id)
         val text = Invites.message(r.invite, r.link, sp.lang)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-            .putExtra(Intent.EXTRA_SUBJECT, sp.t("Ski with me on Pistio", "Hai la schi cu Pistio"))
-        context.startActivity(Intent.createChooser(send, sp.t("Invite with…", "Invită prin…")))
+            .putExtra(Intent.EXTRA_SUBJECT, sp.texts.skiWithMeOnPistio)
+        context.startActivity(Intent.createChooser(send, sp.texts.inviteWith))
     }
     // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
     val onClick: () -> Unit = { if (group == null) { askNearby = true } else { shareLink() } }
     if (primary) {
         Button(onClick = onClick, modifier = modifier, colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-            Icon(Icons.Filled.PersonAdd, null); Text("  " + sp.t("Add a friend", "Adaugă un prieten"), fontWeight = FontWeight.Bold)
+            Icon(Icons.Filled.PersonAdd, null); Text("  " + sp.texts.addAFriend, fontWeight = FontWeight.Bold)
         }
     } else {
-        TextButton(onClick = onClick, modifier = modifier) { Icon(Icons.Filled.Share, null); Text("  " + sp.t("Invite", "Invită")) }
+        TextButton(onClick = onClick, modifier = modifier) { Icon(Icons.Filled.Share, null); Text("  " + sp.texts.invite) }
     }
     if (askNearby) AlertDialog(onDismissRequest = { askNearby = false },
-        title = { Text(sp.t("Is your friend next to you?", "Prietenul tău e lângă tine?")) },
+        title = { Text(sp.texts.itIsYourFriendNextTo) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(sp.t("If they are, you both shake your phones and you're friends. If not, find them on Pistio or send them a link.",
-                    "Dacă da, scuturați amândoi telefoanele și sunteți prieteni. Dacă nu, caută-l pe Pistio sau trimite-i un link."))
-                TextButton(onClick = { askNearby = false; finding = true }) { Text(sp.t("No, find them on Pistio", "Nu, îl caut pe Pistio")) }
+                Text(sp.texts.ifTheyAreYouBoth)
+                TextButton(onClick = { askNearby = false; finding = true }) { Text(sp.texts.noFindThemOnPistio) }
             }
         },
-        confirmButton = { TextButton(onClick = { askNearby = false; shaking = true }) { Text(sp.t("Yes, shake phones", "Da, scuturăm")) } },
-        dismissButton = { TextButton(onClick = { askNearby = false; shareLink() }) { Text(sp.t("No, send a link", "Nu, trimit un link")) } })
+        confirmButton = { TextButton(onClick = { askNearby = false; shaking = true }) { Text(sp.texts.yesShakePhones) } },
+        dismissButton = { TextButton(onClick = { askNearby = false; shareLink() }) { Text(sp.texts.noSendALink) } })
     if (shaking) ShakeDialog(vm, sp, onDismiss = { shaking = false }, sendLink = { shareLink() })
     if (finding) FindFriendDialog(vm, sp, onDismiss = { finding = false }, sendLink = { shareLink() })
 }
@@ -275,10 +269,10 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
 private fun WayPickerDialog(sp: Speech, ways: List<MapWay>, onDismiss: () -> Unit, onPick: (MapWay) -> Unit) {
     var q by remember { mutableStateOf("") }
     AlertDialog(onDismissRequest = onDismiss,
-        title = { Text(sp.t("Which lift or slope?", "Ce instalație sau pârtie?")) },
+        title = { Text(sp.texts.whichLiftOrSlope) },
         text = {
             Column {
-                OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text(sp.t("Name, number or colour", "Nume, număr sau culoare")) })
+                OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text(sp.texts.nameNumberOrColour) })
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                     ways.filter { q.isBlank() || "${it.displayName} ${sp.shortName(it)}".contains(q, ignoreCase = true) }.take(60).forEach { w ->
                         WayRow(w, Modifier.fillMaxWidth().clickable { onPick(w) })
@@ -286,7 +280,7 @@ private fun WayPickerDialog(sp: Speech, ways: List<MapWay>, onDismiss: () -> Uni
                 }
             }
         },
-        confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text(sp.t("Cancel", "Anulează")) } })
+        confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text(sp.texts.cancel) } })
 }
 
 /** Add what you (or your group) call this lift or slope. */
@@ -297,14 +291,14 @@ fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> U
     var phrase by remember { mutableStateOf("") }
     var groupId by remember { mutableStateOf(groups.maxByOrNull { it.createdAt }?.id) }
     AlertDialog(onDismissRequest = onDismiss,
-        title = { Text(sp.t("What do you call ${sp.shortName(way)}?", "Cum îi zici la ${sp.shortName(way)}?")) },
+        title = { Text(sp.texts.whatDoYouCall(sp.shortName(way))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(phrase, { phrase = it }, singleLine = true,
-                    placeholder = { Text(sp.t("N1, the yellow bubble…", "N1, bula galbenă…")) })
-                Text(sp.t("Who uses this name?", "Cine folosește numele?"), style = MaterialTheme.typography.labelMedium)
+                    placeholder = { Text(sp.texts.n1TheYellowBubble) })
+                Text(sp.texts.whoUsesThisName, style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(groupId == null, { groupId = null }, { Text(sp.t("Just me", "Doar eu")) })
+                    FilterChip(groupId == null, { groupId = null }, { Text(sp.texts.justMeTitle) })
                     groups.forEach { g -> FilterChip(groupId == g.id, { groupId = g.id }, { Text(g.name) }) }
                 }
             }
@@ -314,9 +308,9 @@ fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> U
                 val m = vm.map ?: return@TextButton
                 vm.social.addAlias(m.id, way.id, phrase, if (groupId == null) AliasScope.PERSONAL else AliasScope.GROUP, groupId, vm.userId, vm.settings.current.displayName)
                 onDismiss()
-            }) { Text(sp.t("Save", "Salvează")) }
+            }) { Text(sp.texts.save) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(sp.t("Cancel", "Anulează")) } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text(sp.texts.cancel) } })
 }
 
 /** Shown once after opening someone's invite link. */
@@ -328,23 +322,22 @@ fun InviteWelcomeDialog(vm: AppViewModel) {
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     val joined = welcome.connected && (welcome.result.outcome == AcceptOutcome.JOINED || welcome.result.outcome == AcceptOutcome.ALREADY_FRIENDS)
     AlertDialog(onDismissRequest = { vm.social.welcome.value = null },
-        title = { Text(if (joined) (if (welcome.invite.link) welcome.invite.groupName.orEmpty() else sp.t("You're skiing with ${welcome.invite.fromName}", "Schiezi cu ${welcome.invite.fromName}")) else sp.t("Invite", "Invitație")) },
+        title = { Text(if (joined) (if (welcome.invite.link) welcome.invite.groupName.orEmpty() else sp.texts.youreSkiingWith(welcome.invite.fromName)) else sp.texts.inviteTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(welcome.text)
-                val who = if (welcome.invite.link) sp.t("the group", "grupul") else welcome.invite.fromName
-                if (joined && !settings.shareLiveLocation) Text(sp.t("Share your location so $who can find you on the mountain?",
-                    "Îți partajezi locația ca $who să te găsească pe munte?"))
+                val who = if (welcome.invite.link) sp.texts.theGroup else welcome.invite.fromName
+                if (joined && !settings.shareLiveLocation) Text(sp.texts.shareYourLocationSoCan(who))
             }
         },
         confirmButton = {
             if (joined && !settings.shareLiveLocation) {
                 TextButton(onClick = { vm.settings.update { it.copy(shareLiveLocation = true) }; vm.social.welcome.value = null }) {
-                    Text(sp.t("Share my location", "Partajează locația"))
+                    Text(sp.texts.shareMyLocation)
                 }
             } else TextButton(onClick = { vm.social.welcome.value = null }) { Text("OK") }
         },
         dismissButton = if (joined && !settings.shareLiveLocation) {
-            { TextButton(onClick = { vm.social.welcome.value = null }) { Text(sp.t("Not now", "Nu acum")) } }
+            { TextButton(onClick = { vm.social.welcome.value = null }) { Text(sp.texts.notNow) } }
         } else null)
 }

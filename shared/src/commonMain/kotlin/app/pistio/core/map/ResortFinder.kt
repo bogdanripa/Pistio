@@ -21,7 +21,7 @@ data class NearestArea(val name: String, val distance: Double) {
     /** "Nearest ski area: Sinaia, about 120 km away." */
     fun label(s: app.pistio.core.i18n.Speech): String {
         val km = (distance / 1000).let { if (it >= 20) (it / 5).roundToInt() * 5 else max(1, it.roundToInt()) }
-        return s.t("Nearest ski area: $name, about $km km away.", "Cea mai apropiată zonă de schi: $name, la aproximativ $km km.")
+        return s.texts.nearestSkiAreaAboutKm(name, km)
     }
 }
 

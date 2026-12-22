@@ -70,21 +70,13 @@ object FriendsSkiing {
      */
     fun line(names: List<String>, sp: Speech): String {
         val n = names.map { firstName(it) }
-        val ro = sp.lang == Lang.RO
         return when (n.size) {
             0 -> ""
-            1 -> if (ro) "${n[0]} schiază deja. Hai!" else "${n[0]} is already skiing. Let's go!"
-            2 -> if (ro) "${n[0]} și ${n[1]} schiază deja. Hai!" else "${n[0]} and ${n[1]} are already skiing. Let's go!"
-            else -> {
-                val more = n.size - 2
-                if (ro) "${n[0]}, ${n[1]} și încă ${roMore(more)} schiază deja. Hai!"
-                else "${n[0]}, ${n[1]} and $more ${if (more == 1) "other" else "others"} are already skiing. Let's go!"
-            }
+            1 -> sp.texts.itIsAlreadySkiingLetsGo(n[0])
+            2 -> sp.texts.andAreAlreadySkiingLets(n[0], n[1])
+            else -> sp.texts.othersAlreadySkiing(n.size - 2, n[0], n[1])
         }
     }
-
-    /** "un prieten", "3 prieteni", "20 de prieteni". */
-    private fun roMore(n: Int): String = if (n == 1) "un prieten" else Speech.roCount(n, "prieten", "prieteni")
 
     /** "Sergiu Popescu" -> "Sergiu" (the demo marker goes too); the whole name if that's all there is. */
     fun firstName(name: String): String {

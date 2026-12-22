@@ -152,13 +152,13 @@ data class PaceBook(
             val s = slopes[k] ?: continue
             if (s.runs < MIN_RUNS_SHOWN) continue
             val f = effective(s, SLOPE_HALF_WEIGHT)
-            out += sp.t("${times(f)} on ${plural(k, sp)} (from ${s.runs} runs)", "${times(f)} pe ${plural(k, sp)} (din ${s.runs} coborâri)")
+            out += sp.texts.onFromRuns(times(f), plural(k, sp), s.runs)
         }
-        if (walk.runs >= MIN_RUNS_SHOWN) out += sp.t("${times(effective(walk, WALK_HALF_WEIGHT))} on the flat", "${times(effective(walk, WALK_HALF_WEIGHT))} pe porțiunile plane")
+        if (walk.runs >= MIN_RUNS_SHOWN) out += sp.texts.onTheFlat(times(effective(walk, WALK_HALF_WEIGHT)))
         val lifts = liftWaits.values.sumOf { it.size }
         if (lifts >= MIN_RUNS_SHOWN) {
             val m = median(liftWaits.values.flatten())
-            out += sp.t("About ${(m / 60).roundToInt()} min at a lift (from $lifts rides)", "Cam ${(m / 60).roundToInt()} min la o instalație (din $lifts urcări)")
+            out += sp.texts.aboutMinAtALift((m / 60).roundToInt(), lifts)
         }
         return out
     }
@@ -226,12 +226,12 @@ data class PaceBook(
         }
 
         private fun plural(k: String, sp: Speech): String = when (k) {
-            "novice" -> sp.t("greens", "verzi")
-            "easy" -> sp.t("blues", "albastre")
-            "intermediate" -> sp.t("reds", "roșii")
-            "advanced" -> sp.t("blacks", "negre")
-            "expert" -> sp.t("double blacks", "negre duble")
-            else -> sp.t("unmarked slopes", "pârtii nemarcate")
+            "novice" -> sp.texts.greens
+            "easy" -> sp.texts.blues
+            "intermediate" -> sp.texts.reds
+            "advanced" -> sp.texts.blacks
+            "expert" -> sp.texts.doubleBlacks
+            else -> sp.texts.unmarkedSlopes
         }
     }
 }
