@@ -108,7 +108,11 @@ object Diag {
         val prefs = app.getSharedPreferences("diag", android.content.Context.MODE_PRIVATE)
         val since = prefs.getLong("exitSeen", 0)
         val infos = am.getHistoricalProcessExitReasons(app.packageName, 0, 10).filter { it.timestamp > since }
-        if (infos.isEmpty()) return
+        if (infos.isEmpty()) {
+            // A fresh install has no history: count from now, so its very first crash is reported.
+            if (since == 0L) prefs.edit().putLong("exitSeen", System.currentTimeMillis()).apply()
+            return
+        }
         prefs.edit().putLong("exitSeen", infos.maxOf { it.timestamp }).apply()
         // The first launch with this code: remember where we are, don't dump history.
         if (since == 0L) return
