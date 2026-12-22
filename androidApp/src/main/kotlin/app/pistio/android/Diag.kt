@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Build
 import app.pistio.android.data.PistioServer
 import app.pistio.core.Time
+import app.pistio.core.telemetry.CrashTrace
 import app.pistio.core.telemetry.LogBuffer
 import app.pistio.core.telemetry.Telemetry
 import kotlinx.coroutines.CoroutineScope
@@ -44,12 +45,12 @@ object Diag {
         crashFile = File(app.filesDir, "diag-crash.txt")
         // Last run's crash, if any.
         crashFile?.takeIf { it.exists() }?.let { f ->
-            log("crash", "previous_run", mapOf("trace" to f.readText().take(3000)), "error")
+            log("crash", "previous_run", mapOf("trace" to f.readText()), "error")
             f.delete()
         }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            runCatching { crashFile?.writeText("${e.javaClass.name}: ${e.message}\n" + e.stackTraceToString().take(6000)) }
+            runCatching { crashFile?.writeText("build $build ($version)\n" + CrashTrace.clean(e.stackTraceToString())) }
             runCatching { synchronized(buffer) { file?.writeText(buffer.encode()) } }
             previous?.uncaughtException(t, e)
         }
@@ -98,7 +99,7 @@ object Diag {
 
     /**
      * Crashes and ANRs Android recorded since the last launch (ApplicationExitInfo, Android 11+): each reported once,
-     * an ANR with the start of its main-thread trace. Our own handler catches Kotlin crashes; this also sees ANRs,
+     * an ANR with its trace from the main thread on. Our own handler catches Kotlin crashes; this also sees ANRs,
      * native crashes and the system killing us.
      */
     private fun exitReasons(app: Application) {
@@ -121,7 +122,7 @@ object Diag {
                 android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "init_failure"
                 else -> continue
             }
-            val trace = if (kind == "anr") runCatching { i.traceInputStream?.bufferedReader()?.use { r -> r.readText().take(2500) } }.getOrNull() else null
+            val trace = if (kind == "anr") runCatching { i.traceInputStream?.bufferedReader()?.use { r -> CrashTrace.mainThread(r.readText()) } }.getOrNull() else null
             log("crash", "exit", mapOf("kind" to kind, "description" to i.description?.take(200), "importance" to i.importance,
                 "agoS" to ((System.currentTimeMillis() - i.timestamp) / 1000), "pss" to i.pss, "trace" to trace), if (kind == "low_memory") "warn" else "error")
         }

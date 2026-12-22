@@ -1,5 +1,6 @@
 import SwiftUI
 import MetricKit
+import Shared
 
 /// Product analytics on top of Diag (same batches, same ids, no positions): which screens people open and for how
 /// long, the controls they use, one summary per visit, and crash/hang reports from MetricKit.
@@ -60,14 +61,14 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
                 Task { @MainActor in
                     Diag.log("crash", "metrickit", ["exception": c.exceptionType?.intValue ?? -1, "signal": c.signal?.intValue ?? -1,
                                                     "reason": c.terminationReason ?? "", "build": c.metaData.applicationBuildVersion,
-                                                    "stack": String(tree.prefix(3000))], level: "error")
+                                                    "stack": CrashTrace.shared.metricKit(json: tree, max: CrashTrace.shared.MAX)], level: "error")
                 }
             }
             for h in p.hangDiagnostics ?? [] {
                 let tree = String(data: h.callStackTree.jsonRepresentation(), encoding: .utf8) ?? ""
                 Task { @MainActor in
                     Diag.log("crash", "hang", ["duration_s": h.hangDuration.converted(to: .seconds).value,
-                                               "build": h.metaData.applicationBuildVersion, "stack": String(tree.prefix(3000))], level: "error")
+                                               "build": h.metaData.applicationBuildVersion, "stack": CrashTrace.shared.metricKit(json: tree, max: CrashTrace.shared.MAX)], level: "error")
                 }
             }
         }

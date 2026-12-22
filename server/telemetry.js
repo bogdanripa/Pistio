@@ -322,7 +322,9 @@ export function cleanLogs(body, now) {
     let data = null;
     if (e?.data && typeof e.data === 'object' && !Array.isArray(e.data)) {
       const text = JSON.stringify(e.data);
-      data = text.length <= 4000 ? text : JSON.stringify({ truncated: text.slice(0, 3900) });
+      // A crash comes with its whole stack trace.
+      const max = category === 'crash' ? 24000 : 4000;
+      data = text.length <= max ? text : JSON.stringify({ truncated: text.slice(0, max - 100) });
     }
     const level = ['debug', 'info', 'warn', 'error'].includes(e?.level) ? e.level : 'info';
     return [{ ts, device, platform, appVersion, build, level, category, event, area: s(e?.area, 80), data, id }];

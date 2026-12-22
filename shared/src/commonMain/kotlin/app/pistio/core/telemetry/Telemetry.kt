@@ -60,7 +60,9 @@ class LogBuffer(private val max: Int = 5000) {
     /** The next batch to send, or empty when there's nothing to send or a batch is already out. */
     fun claim(n: Int = 100): List<LogEvent> {
         if (inFlight != null) return emptyList()
-        val b = events.take(n)
+        // By size too: a batch the server finds too large would never go, and hold up everything after it.
+        var size = 0
+        val b = events.take(n).takeWhile { e -> (size == 0 || size + weight(e) <= MAX_BATCH).also { size += weight(e) } }
         if (b.isNotEmpty()) inFlight = b.mapNotNull { it.id }.toSet()
         return b
     }
@@ -84,9 +86,14 @@ class LogBuffer(private val max: Int = 5000) {
         events.clear(); list.takeLast(max).forEach { events.addLast(withId(it)) }
     }
 
+    /** Roughly the event's length as JSON. */
+    private fun weight(e: LogEvent): Int = 200 + e.data.entries.sumOf { (k, v) -> k.length + 4 + ((v as? JsonPrimitive)?.content?.length ?: 200) }
+
     private fun withId(e: LogEvent): LogEvent = if (e.id != null) e else e.copy(id = newId())
 
     companion object {
+        /** Characters per batch, well under the server's 256 KB. */
+        private const val MAX_BATCH = 100_000
         private val json = Json { ignoreUnknownKeys = true }
 
         /** 16 random hex digits. */
@@ -103,11 +110,15 @@ object Telemetry {
     fun rounded(c: Coordinate?): String? = c?.let { "${round(it.latitude * 1000) / 1000},${round(it.longitude * 1000) / 1000}" }
 
     /** Strips anything that looks like an email address or a token from free text. */
-    fun scrub(s: String): String = s.replace(email, "<email>").replace(bearer, "$1<redacted>").take(500)
+    fun scrub(s: String): String = redact(s).take(500)
 
-    /** An event with [data] made safe: values become JSON, strings scrubbed. */
+    internal fun redact(s: String): String = s.replace(email, "<email>").replace(bearer, "$1<redacted>")
+
+    /** An event with [data] made safe: values become JSON, strings scrubbed. A crash keeps its whole `trace` or `stack`. */
     fun event(ts: Double, level: String, category: String, event: String, area: String?, data: Map<String, Any?>): LogEvent =
-        LogEvent(ts, level, category, event, area, data.mapValues { (_, v) -> element(v) }, LogBuffer.newId())
+        LogEvent(ts, level, category, event, area, data.mapValues { (k, v) ->
+            if (category == "crash" && v is String && (k == "trace" || k == "stack")) JsonPrimitive(CrashTrace.clean(v)) else element(v)
+        }, LogBuffer.newId())
 
     private fun element(v: Any?): JsonElement = when (v) {
         null -> JsonNull

@@ -26,24 +26,33 @@ enum Diag {
     private static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
     private static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?" }
 
+    /// The build that crashed, first line of the crash file: the next launch may be a newer one.
+    fileprivate static let runBuild = "build \(build) (\(version))"
+    fileprivate static var exceptionWritten = false
+
     static func start(server: PistioServer, deviceId: String) {
         self.server = server
         self.deviceId = deviceId
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         queue.sync { buffer.load(s: try? String(contentsOf: file, encoding: .utf8)) }
         if let crash = try? String(contentsOf: crashFile, encoding: .utf8) {
-            log("crash", "previous_run", ["trace": String(crash.prefix(3000))], level: "error")
+            log("crash", "previous_run", ["trace": crash], level: "error")
             try? FileManager.default.removeItem(at: crashFile)
         }
+        _ = runBuild // worked out now, not inside a crash
         NSSetUncaughtExceptionHandler { e in
-            let text = "\(e.name.rawValue): \(e.reason ?? "")\n" + e.callStackSymbols.prefix(40).joined(separator: "\n")
+            Diag.exceptionWritten = true
+            let text = "\(Diag.runBuild)\n\(e.name.rawValue): \(e.reason ?? "")\n" + e.callStackSymbols.joined(separator: "\n")
             try? text.write(to: Diag.crashFile, atomically: true, encoding: .utf8)
             Diag.save()
         }
         for sig in [SIGABRT, SIGILL, SIGSEGV, SIGFPE, SIGBUS, SIGTRAP] {
             signal(sig) { s in
-                let text = "signal \(s)\n" + Thread.callStackSymbols.prefix(40).joined(separator: "\n")
-                try? text.write(to: Diag.crashFile, atomically: true, encoding: .utf8)
+                // An uncaught exception ends in SIGABRT: what it wrote (its reason and stack) says more than this.
+                if !Diag.exceptionWritten {
+                    let text = "\(Diag.runBuild)\nsignal \(s)\n" + Thread.callStackSymbols.joined(separator: "\n")
+                    try? text.write(to: Diag.crashFile, atomically: true, encoding: .utf8)
+                }
                 signal(s, SIG_DFL); raise(s)
             }
         }

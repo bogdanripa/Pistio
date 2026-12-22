@@ -58,6 +58,13 @@ test('logs: fields are cleaned, sizes capped, bad timestamps replaced', () => {
   assert.equal(out[0].device, 'd1');
 });
 
+test('logs: a crash keeps its whole trace, up to a limit', () => {
+  const crash = (n) => cleanLogs({ deviceId: 'd1', events: [{ ts: now, level: 'error', category: 'crash', event: 'previous_run', data: { trace: 'at a.b\n'.repeat(n) } }] }, now)[0].data;
+  assert.equal(JSON.parse(crash(2000)).trace.length, 14000);
+  assert.ok(crash(9000).length > 20000 && crash(9000).length < 60000);
+  assert.ok(JSON.parse(crash(9000)).truncated);
+});
+
 test('logs: an event id repeated in one batch is kept once; no id or no device, no dedupe', () => {
   const ev = (id) => ({ id, ts: now, category: 'app', event: 'start' });
   const out = cleanLogs({ deviceId: 'd1', events: [ev('a1'), ev('a1'), ev('b2'), ev(undefined), ev(undefined)] }, now);
