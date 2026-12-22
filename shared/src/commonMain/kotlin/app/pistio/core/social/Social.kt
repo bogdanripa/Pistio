@@ -160,6 +160,22 @@ data class SocialGraph(
     }
 }
 
+/**
+ * How often an open app asks the server for friends and groups. Nobody gets a push when someone opens my
+ * invite, so right after I send one the app looks every [QUICK_S] to show the new friend within seconds.
+ * Otherwise every [CALM_S]: requests and messages come by push, and coming back to the app syncs too.
+ * (Build 41 found GET /api/social every 20 s all day, about 170 calls an hour with nothing waiting.)
+ */
+object SocialPoll {
+    const val QUICK_S = 20.0
+    const val CALM_S = 300.0
+    /** How long after sending a personal invite the quick checks last. */
+    const val AFTER_INVITE_S = 30 * 60.0
+
+    fun intervalS(graph: SocialGraph, now: Double): Double =
+        if (graph.sentInvites.any { !it.link && now - it.createdAt < AFTER_INVITE_S && now < it.expiresAt }) QUICK_S else CALM_S
+}
+
 object Invites {
     /** A week: long enough to plan a trip. Life360's invite codes last 72 hours. */
     const val VALID_FOR = 7 * 24 * 3600.0
