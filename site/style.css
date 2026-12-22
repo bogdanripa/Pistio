@@ -220,3 +220,18 @@ a.dl-tile{text-decoration:none;color:#fff}
 .dl-alt button{border:0;background:none;padding:0;color:var(--teal);font:800 14px Manrope,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .dl-step .dl-apk+.dl-alt{margin-top:14px!important}
 .dl h2{padding-right:44px}
+
+/* ---------- Romanian and the smallest phones ---------- */
+/* Accents above and commas below need room between title lines. */
+.display:lang(ro),.doc :is(h2):lang(ro){line-height:1.16}
+.nav nav{align-items:center}
+@media (max-width:520px){
+  .nav nav{gap:16px}
+  .nav nav a[href="./"],.nav nav a[href="index.ro.html"]:not([hreflang]){display:none} /* the logo goes home too */
+  .stat-row{gap:10px}
+  .stat{padding:16px 12px;min-width:0}
+  .stat b{font-size:34px}
+  .stat span{font-size:11px;letter-spacing:.02em;overflow-wrap:anywhere}
+  .doc table{font-size:14px;table-layout:fixed;overflow-wrap:break-word}
+}
+@media (max-width:359px){.stat-row{grid-template-columns:1fr}.dl-tile{padding:22px 14px 16px}.dl-tile .display{font-size:27px}}

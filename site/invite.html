@@ -40,7 +40,7 @@
       <span class="btn btn-ghost" id="android" aria-disabled="true" style="opacity:.7;cursor:default">Android: coming soon to Google Play</span>
     </div>
     <small id="hint">No app yet? Install Pistio, then come back here and tap <b>Open in Pistio</b>.</small>
-    <small><a href="/">What is Pistio?</a></small>
+    <small><a id="what" href="/">What is Pistio?</a></small>
   </div>
 </section>
 </main>
@@ -53,6 +53,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var ro = (navigator.language || '').toLowerCase().indexOf('ro') === 0;
   var inv = null;
+  if (ro) { $('what').textContent = 'Ce e Pistio?'; $('what').href = '/index.ro.html'; }
   try {
     var b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
     while (b64.length % 4) b64 += '=';

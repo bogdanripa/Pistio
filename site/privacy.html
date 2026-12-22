@@ -6,14 +6,22 @@
 <title>Privacy Policy · Pistio</title>
 <meta name="description" content="How Pistio handles your location, your ski days, your Google account and what you share with friends.">
 <meta name="theme-color" content="#020B22">
+<link rel="alternate" hreflang="en" href="https://pistioapp.com/privacy.html">
+<link rel="alternate" hreflang="ro" href="https://pistioapp.com/privacy.ro.html">
+<link rel="alternate" hreflang="x-default" href="https://pistioapp.com/privacy.html">
 <link rel="icon" href="assets/favicon.png">
+<script>
+// A Romanian browser gets the Romanian page, unless the visitor is already moving around the site.
+if(/^ro\b/i.test(navigator.language)&&!document.referrer.startsWith(location.origin+'/'))
+  location.replace('privacy.ro.html'+location.search+location.hash);
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="./"><img src="assets/icon.png" alt="">pistio</a>
-    <nav><a href="./">Home</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a></nav>
+    <nav><a href="./">Home</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="privacy.ro.html" lang="ro" hreflang="ro" title="Pistio în română">RO</a></nav>
   </div>
 </header>
 

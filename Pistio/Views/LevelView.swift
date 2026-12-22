@@ -26,7 +26,7 @@ struct RoutePrefsRows: View {
     }
 }
 
-/// First run, after sign-in: tr("How do you ski?", "Cum schiezi?") so Pistio never sends a beginner down a black.
+/// First run, after sign-in: "How do you ski?", so Pistio never sends a beginner down a black.
 struct LevelView: View {
     @Environment(AppModel.self) private var model
     @State private var name = ""
