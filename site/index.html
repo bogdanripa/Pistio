@@ -28,6 +28,7 @@ if(/^ro\b/i.test(navigator.language)&&!document.referrer.startsWith(location.ori
     <nav>
       <a class="hide-sm" href="#features">Features</a>
       <a class="hide-sm" href="#crew">Crew</a>
+      <a class="hide-sm" href="#founders">Founders</a>
       <a class="hide-xs" href="support.html">Support</a>
       <a class="hide-xs" href="privacy.html">Privacy</a>
       <a href="index.ro.html" lang="ro" hreflang="ro" title="Pistio în română">RO</a>
@@ -48,6 +49,7 @@ if(/^ro\b/i.test(navigator.language)&&!document.referrer.startsWith(location.ori
         <a class="btn btn-glow" href="#download" data-download>Download Pistio</a>
         <a class="btn btn-ghost" href="#features">See what it does ↓</a>
       </div>
+      <a class="founder-pill" href="#founders"><b>★</b>First 10,000 founders: free for life<span aria-hidden="true">→</span></a>
       <p class="store-note">Out now on the App Store. Android beta open, Google Play coming this season.</p>
     </div>
 
@@ -96,8 +98,8 @@ if(/^ro\b/i.test(navigator.language)&&!document.referrer.startsWith(location.ori
 </section>
 
 <div class="ticker" aria-hidden="true"><div>
-  <span>Record every run</span><span>Voice directions</span><span>Regroup in one tap</span><span>Huts &amp; slope-level toilets</span><span>Friends nearby</span><span>Built with OpenStreetMap</span>
-  <span>Record every run</span><span>Voice directions</span><span>Regroup in one tap</span><span>Huts &amp; slope-level toilets</span><span>Friends nearby</span><span>Built with OpenStreetMap</span>
+  <span>Record every run</span><span>Voice directions</span><span>Regroup in one tap</span><span>Huts &amp; slope-level toilets</span><span>Friends nearby</span><span>First 10,000 ride free for life</span><span>Built with OpenStreetMap</span>
+  <span>Record every run</span><span>Voice directions</span><span>Regroup in one tap</span><span>Huts &amp; slope-level toilets</span><span>Friends nearby</span><span>First 10,000 ride free for life</span><span>Built with OpenStreetMap</span>
 </div></div>
 
 <section id="features">
@@ -171,6 +173,35 @@ if(/^ro\b/i.test(navigator.language)&&!document.referrer.startsWith(location.ori
       <div class="person"><div class="avatar">G</div><div><b>George</b><br><small>red 53 · 2 min away</small></div><span class="st">Coming</span></div>
       <div class="person"><div class="avatar">M</div><div><b>Mihai</b><br><small>took another way · 4 min</small></div><span class="st warn">Wrong turn</span></div>
       <div class="person"><div class="avatar">I</div><div><b>Ioana</b><br><small>location paused</small></div><span class="st">Paused</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="founders" class="founders">
+  <div class="wrap">
+    <div class="founders-panel reveal">
+      <div>
+        <div class="kicker">Founding Skiers</div>
+        <h2 class="display">The first 10,000 ride <span class="glow-text">free for life.</span></h2>
+        <p class="founders-lead">Pistio is free today. Earn a Founding Skier badge and it stays free for you, for good. Each badge has its own number, and once 10,000 are taken, that’s it.</p>
+      </div>
+      <div class="founder-badge" role="img" aria-label="A Founding Skier badge with its number still blank">
+        <div aria-hidden="true">
+          <svg viewBox="0 0 120 44"><path d="M4 42 L34 12 L50 27 L70 4 L116 42 Z" fill="#fff"/><path d="M70 4 L84 16 L73 14 L66 21 L60 15 Z M34 12 L42 20 L34 18 L27 22 Z" fill="#00D8CC"/></svg>
+          <span class="display">Founding<br>Skier</span>
+          <span class="founder-no"><i>No.</i>Yours?</span>
+          <small>Free for life</small>
+        </div>
+      </div>
+      <ol class="founders-steps">
+        <li><div><h3>Ski 3 days</h3><p>Record them with Pistio. A day counts from 3 runs and 300 m of descent.</p></div></li>
+        <li><div><h3>Bring 3 friends</h3><p>Send your invite link. A friend counts once they join Pistio through it and ski a day of their own.</p></div></li>
+        <li><div><h3>Get your number</h3><p>The next free one is yours, from 1 to 10,000. Lower number, bigger bragging rights.</p></div></li>
+      </ol>
+      <div class="founders-end">
+        <div class="cta"><a class="btn btn-glow" href="#download" data-download>Start earning yours</a><a class="btn btn-ghost" href="support.html#founders">How it works in detail</a></div>
+        <p>Follow your progress under <b>My badges</b> in Settings. It arrives with the next app update, and days count from then on, so keep Pistio up to date.</p>
+      </div>
     </div>
   </div>
 </section>
