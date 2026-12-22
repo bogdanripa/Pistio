@@ -300,7 +300,7 @@ final class ExploreUITests: XCTestCase {
 
 /// Nothing asks for location at launch: on a phone that never answered, tap "Find me" on the away card and allow it.
 /// Once per test run (the answer stays), so the tests that need a position call this after every launch.
-@MainActor enum LocationForTests {
+enum LocationForTests {
     static var done = false
     static func allow(_ app: XCUIApplication) {
         if done { return }
