@@ -48,7 +48,7 @@ fun GroupCard(summary: RegroupSummary, speech: Speech, onStop: () -> Unit, onMee
             summary.alternative?.let { alt ->
                 if (onMeetElsewhere != null) {
                     OutlinedButton(onClick = onMeetElsewhere, modifier = Modifier.fillMaxWidth()) {
-                        Text(sp.texts.meetAtInsteadEveryoneIn(alt.meetingName, sp.minutes(alt.latestArrival)))
+                        Text(sp.texts.meetAtInsteadEveryoneIn(meetingName = alt.meetingName, minutes = sp.minutes(alt.latestArrival)))
                     }
                 }
             }
@@ -69,7 +69,7 @@ private fun MemberRow(m: MemberStatus, sp: Speech) {
 private fun headline(s: RegroupSummary, sp: Speech): String = when {
     s.everyoneHere -> sp.texts.everyonesHereTitle
     s.allTogetherIn != null -> sp.texts.allTogetherIn + (if (s.togetherIsMinimum) "≥ " else "~") + sp.minutes(s.allTogetherIn)
-    else -> sp.texts.ofHere(s.members.count { it.status == RegroupStatus.HERE }, s.members.size)
+    else -> sp.texts.ofHere(members = s.members.count { it.status == RegroupStatus.HERE }, count = s.members.size)
 }
 
 /** One line per friend, Life360-style: status, place, and how fresh the position is. */

@@ -211,7 +211,7 @@ object FriendLive {
         return when {
             left >= 60 -> {
                 val m = max(1, (left / 60).roundToInt())
-                if (m < 60) sp.texts.etaMin(m) else sp.texts.etaHMin(m / 60, m % 60)
+                if (m < 60) sp.texts.etaMin(m) else sp.texts.etaHMin(m = m / 60, m2 = m % 60)
             }
             left > -120 -> sp.texts.arrivingNow
             else -> sp.texts.wasDue(ago(-left, sp))

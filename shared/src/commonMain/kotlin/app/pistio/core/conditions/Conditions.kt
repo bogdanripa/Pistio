@@ -310,7 +310,7 @@ data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val
     fun label(s: Speech): String {
         val sl = if (slopesOpen != null) "$slopesOpen/$slopes" else "$slopes"
         val li = if (liftsOpen != null) "$liftsOpen/$lifts" else "$lifts"
-        return s.texts.slopesLifts(sl, li)
+        return s.texts.slopesLifts(sl = sl, li = li)
     }
 
     companion object {
@@ -370,7 +370,7 @@ object ConditionsWords {
     /** "NEXT 7 DAYS AT 2,000 m". */
     fun forecastTitle(c: ResortConditions, days: Int, s: Speech): String {
         val at = c.main?.alt?.let { ConditionsText.height(it, s.lang) + " m" }
-        return if (at != null) s.texts.nextDaysAt(days, at) else s.texts.nextDays(days)
+        return if (at != null) s.texts.nextDaysAt(days = days, at = at) else s.texts.nextDays(days)
     }
 
     /** "Today", "Mon" … from "2026-12-21". */

@@ -125,7 +125,7 @@ data class FreshSnow(val cm: Int, val areaName: String, val lat: Double, val lon
             context.getSharedPreferences("freshSnow", Context.MODE_PRIVATE).edit()
                 .putInt("cm", cm).putString("name", name).putString("lat", lat.toString()).putString("lon", lon.toString())
                 .putString("atS", Time.now().toString()).apply()
-            show(context, data["title"] ?: texts.cmOfFreshSnowAt(cm, name), data["body"].orEmpty(), lat, lon, 31)
+            show(context, data["title"] ?: texts.cmOfFreshSnowAt(cm = cm, name = name), data["body"].orEmpty(), lat, lon, 31)
             Diag.log("push", "snow_shown", mapOf("cm" to cm))
         }
 

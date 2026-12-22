@@ -80,8 +80,8 @@ object WatchGroup {
         val m = summary.members.filter { it.concern }.maxByOrNull { it.idleFor } ?: return null
         val mins = kotlin.math.max(1, (m.idleFor / 60).toInt())
         return when (m.status) {
-            app.pistio.core.group.RegroupStatus.STOPPED -> lang.texts.stoppedMin(m.name, mins)
-            app.pistio.core.group.RegroupStatus.LAST_SEEN -> lang.texts.lastSeenMinAgo(m.name, mins)
+            app.pistio.core.group.RegroupStatus.STOPPED -> lang.texts.stoppedMin(name = m.name, mins = mins)
+            app.pistio.core.group.RegroupStatus.LAST_SEEN -> lang.texts.lastSeenMinAgo(name = m.name, mins = mins)
             app.pistio.core.group.RegroupStatus.CANT_REACH -> lang.texts.cantGetHereWithName(m.name)
             else -> null
         }

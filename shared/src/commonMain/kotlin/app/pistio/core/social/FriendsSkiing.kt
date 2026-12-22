@@ -73,8 +73,8 @@ object FriendsSkiing {
         return when (n.size) {
             0 -> ""
             1 -> sp.texts.itIsAlreadySkiingLetsGo(n[0])
-            2 -> sp.texts.andAreAlreadySkiingLets(n[0], n[1])
-            else -> sp.texts.othersAlreadySkiing(n.size - 2, n[0], n[1])
+            2 -> sp.texts.andAreAlreadySkiingLets(n = n[0], n2 = n[1])
+            else -> sp.texts.othersAlreadySkiing(n = n.size - 2, first = n[0], second = n[1])
         }
     }
 

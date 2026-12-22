@@ -69,8 +69,8 @@ data class LiftWaitInfo(
             val about = if (QueueLevel.of(queue) == QueueLevel.NONE) w else "~$w"
             val line = when (e.source) {
                 WaitSource.LIVE -> sp.texts.liveWait(about)
-                WaitSource.USUAL -> sp.texts.usuallyAt(about, at)
-                WaitSource.OWN -> sp.texts.youUsuallyWaitAt(about, at)
+                WaitSource.USUAL -> sp.texts.usuallyAt(about = about, at = at)
+                WaitSource.OWN -> sp.texts.youUsuallyWaitAt(about = about, at = at)
                 else -> null
             }
             return LiftWaitInfo(line, line?.let { QueueLevel.of(queue) }, if (line != null) e.source.key else "", rides)

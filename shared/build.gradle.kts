@@ -19,7 +19,7 @@ val generateTexts by tasks.registering {
         @Suppress("UNCHECKED_CAST")
         val all = languages.associateWith { JsonSlurper().parse(source.file("$it.json").asFile, "UTF-8") as Map<String, Any> }
         val base = all.getValue("en")
-        val slot = Regex("""\{(\w+)\}""")
+        val slot = Regex("""\\{(\\w+)\\}""")
         fun forms(v: Any): List<String> = if (v is Map<*, *>) v.values.map { it.toString() } else listOf(v.toString())
         // The names in a text, in the order they appear in English (then any only another language uses).
         fun names(key: String) = languages.flatMap { l -> forms(all.getValue(l).getValue(key)) }

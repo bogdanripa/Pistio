@@ -116,7 +116,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                     }
                 }
                 new.unreachable.filter { it in old.routes }.forEach { 
-                    add(texts.canNoLongerReachConsider(nameOf(it), old.meetingName))
+                    add(texts.canNoLongerReachConsider(nameOf = nameOf(it), meetingName = old.meetingName))
                  }
                 p.staleParticipants(group).forEach { add(texts.sLocationIsOutOf(it.displayName)) }
             }

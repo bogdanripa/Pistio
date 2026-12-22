@@ -49,9 +49,9 @@ object LogbookWords {
     fun chooseFiles(sp: Speech) = sp.texts.chooseFiles
     fun chooseFolder(sp: Speech) = sp.texts.chooseAFolder
     fun importHelp(sp: Speech) = sp.texts.worksWithSkiTracksSkiz
-    fun importing(done: Int, total: Int, sp: Speech) = sp.texts.importingOf(done, total)
+    fun importing(done: Int, total: Int, sp: Speech) = sp.texts.importingOf(done = done, total = total)
     fun imported(days: Int, duplicates: Int, failed: Int, sp: Speech) =
-        sp.texts.importedAlreadyHereFailed(days(days, sp), duplicates, failed)
+        sp.texts.importedAlreadyHereFailed(days = days(days, sp), duplicates = duplicates, failed = failed)
     fun already(sp: Speech) = sp.texts.alreadyImported
     fun unreadable(sp: Speech) = sp.texts.couldNotReadFile
     fun retryFailed(sp: Speech) = sp.texts.retryFailedFiles

@@ -152,13 +152,13 @@ data class PaceBook(
             val s = slopes[k] ?: continue
             if (s.runs < MIN_RUNS_SHOWN) continue
             val f = effective(s, SLOPE_HALF_WEIGHT)
-            out += sp.texts.onFromRuns(times(f), plural(k, sp), s.runs)
+            out += sp.texts.onFromRuns(times = times(f), plural = plural(k, sp), runs = s.runs)
         }
         if (walk.runs >= MIN_RUNS_SHOWN) out += sp.texts.onTheFlat(times(effective(walk, WALK_HALF_WEIGHT)))
         val lifts = liftWaits.values.sumOf { it.size }
         if (lifts >= MIN_RUNS_SHOWN) {
             val m = median(liftWaits.values.flatten())
-            out += sp.texts.aboutMinAtALift((m / 60).roundToInt(), lifts)
+            out += sp.texts.aboutMinAtALift(m = (m / 60).roundToInt(), lifts = lifts)
         }
         return out
     }

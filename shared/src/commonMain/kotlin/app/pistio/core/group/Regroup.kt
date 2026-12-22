@@ -234,14 +234,14 @@ class Regroup(
         RegroupStatus.HERE -> if (before != null) speech.texts.itIsHere(m.name) else null
         RegroupStatus.COMING -> when (before) {
             RegroupStatus.STOPPED, RegroupStatus.LAST_SEEN, RegroupStatus.PAUSED ->
-                speech.texts.itIsMovingAgainAway(m.name, min(m.eta))
+                speech.texts.itIsMovingAgainAway(name = m.name, m = min(m.eta))
             else -> null
         }
-        RegroupStatus.OFF_COURSE -> speech.texts.tookADifferentWayAnd(m.name, min(m.eta))
-        RegroupStatus.STOPPED -> if (m.concern) speech.texts.hasntMovedFor(m.name, min(m.idleFor), on(m)) else null
+        RegroupStatus.OFF_COURSE -> speech.texts.tookADifferentWayAnd(name = m.name, m = min(m.eta))
+        RegroupStatus.STOPPED -> if (m.concern) speech.texts.hasntMovedFor(name = m.name, m = min(m.idleFor), on = on(m)) else null
         RegroupStatus.LAST_SEEN -> if (m.concern) lastSeen(m) else null
         RegroupStatus.PAUSED -> paused(m)
-        RegroupStatus.CANT_REACH -> speech.texts.cantGetHereWithThe(m.name, on(m))
+        RegroupStatus.CANT_REACH -> speech.texts.cantGetHereWithThe(name = m.name, on = on(m))
     }
 
     private fun speak(members: List<MemberStatus>, allTogether: Double?, minimum: Boolean, everyoneHere: Boolean): String {
@@ -257,16 +257,16 @@ class Regroup(
             .groupBy { min(it.eta) }
             .forEach { (mins, ms) ->
                 val who = speech.names(ms.map { it.name })
-                parts += if (ms.size == 1) speech.texts.itIsAboutAway(who, mins)
-                    else speech.texts.areAboutAway(who, mins)
+                parts += if (ms.size == 1) speech.texts.itIsAboutAway(who = who, mins = mins)
+                    else speech.texts.areAboutAway(who = who, mins = mins)
             }
         for (m in members) {
             when (m.status) {
-                RegroupStatus.OFF_COURSE -> parts += speech.texts.tookADifferentWayAway(m.name, min(m.eta))
-                RegroupStatus.STOPPED -> parts += speech.texts.stoppedAgo(m.name, min(m.idleFor), on(m))
+                RegroupStatus.OFF_COURSE -> parts += speech.texts.tookADifferentWayAway(name = m.name, m = min(m.eta))
+                RegroupStatus.STOPPED -> parts += speech.texts.stoppedAgo(name = m.name, m = min(m.idleFor), on = on(m))
                 RegroupStatus.LAST_SEEN -> parts += lastSeen(m)
                 RegroupStatus.PAUSED -> parts += paused(m)
-                RegroupStatus.CANT_REACH -> parts += speech.texts.cantGetHere(m.name, on(m))
+                RegroupStatus.CANT_REACH -> parts += speech.texts.cantGetHere(name = m.name, on = on(m))
                 else -> {}
             }
         }
@@ -281,8 +281,8 @@ class Regroup(
     private fun lastSeen(m: MemberStatus): String {
         val where = m.whereSpoken
         val battery = m.battery?.takeIf { it <= 15 }?.let { speech.texts.batteryWasAt(it) } ?: ""
-        val seen = if (where != null) speech.texts.wasLastSeenAgoOn(m.name, min(m.idleFor), where)
-            else speech.texts.wasLastSeenAgo(m.name, min(m.idleFor))
+        val seen = if (where != null) speech.texts.wasLastSeenAgoOn(name = m.name, m = min(m.idleFor), value = where)
+            else speech.texts.wasLastSeenAgo(name = m.name, m = min(m.idleFor))
         return seen + battery
     }
 

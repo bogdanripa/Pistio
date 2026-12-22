@@ -52,9 +52,9 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
             val lift = liftNoun(way.liftType)
             val ref = way.ref; val name = way.name
             when {
-                ref != null && name != null -> texts.liftWithRefAndName(lift, name, ref)
-                name != null -> texts.liftWithName(lift, name)
-                ref != null -> texts.liftWithRef(lift, ref)
+                ref != null && name != null -> texts.liftWithRefAndName(name = name, lift = lift, ref = ref)
+                name != null -> texts.liftWithName(name = name, lift = lift)
+                ref != null -> texts.liftWithRef(lift = lift, ref = ref)
                 else -> texts.liftUnnamed(lift)
             }
         }
@@ -62,8 +62,8 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
             val colour = way.signedDifficulty?.let { colour(it) }
             val ref = way.ref; val name = way.name
             when {
-                ref != null -> listOfNotNull(if (colour != null) texts.slopeWithColourAndRef(colour, ref) else texts.slopeWithRef(ref), name).joinToString(", ")
-                name != null -> if (colour != null) texts.slopeWithColourAndName(colour, name) else texts.slopeWithName(name)
+                ref != null -> listOfNotNull(if (colour != null) texts.slopeWithColourAndRef(colour = colour, ref = ref) else texts.slopeWithRef(ref), name).joinToString(", ")
+                name != null -> if (colour != null) texts.slopeWithColourAndName(colour = colour, name = name) else texts.slopeWithName(name)
                 else -> if (colour != null) texts.slopeWithColour(colour) else texts.slopeUnmarked
             }
         }

@@ -142,7 +142,7 @@ class Navigator(
         stop()
         pending = destination to name
         _active.value = ActiveRoute(route, name, previewArea = map.name)
-        reply(s.texts.directionsToStartOnceYoure(name, map.name))
+        reply(s.texts.directionsToStartOnceYoure(name = name, name2 = map.name))
         return true
     }
 

@@ -166,8 +166,8 @@ object ManeuverBuilder {
         val m = ((metres / 10).roundToInt() * 10)
         val fromSlope = before?.type == WayType.PISTE
         val lead = if (fromSlope) speech.texts.leaveTheSlopeAndWalk else speech.texts.walkThere
-        val text = if (lift != null) speech.texts.theLastMToThe(lead, m, speech.name(lift))
-            else speech.texts.theLastMToYour(lead, m)
+        val text = if (lift != null) speech.texts.theLastMToThe(lead = lead, m = m, name = speech.name(lift))
+            else speech.texts.theLastMToYour(lead = lead, m = m)
         val short = speech.texts.walkM(m) + (lift?.let { " · ${speech.texts.topStation} ${speech.nickname(it) ?: speech.shortName(it)}" } ?: "")
         val startIdx = tail.first().startIndex
         return Maneuver(0, route.geometry.getOrElse(startIdx) { at }, along.getOrElse(startIdx) { 0.0 }, Turn.STRAIGHT,
@@ -193,7 +193,7 @@ object ManeuverBuilder {
             }
             val look = hint?.removePrefix("the one with ")?.removePrefix("with ")?.let { sp.texts.itsTheOneWith(it) }
                 ?: if (neighbours && way != null) describe(way, sp) else null
-            return capitalize(prefix + sp.texts.take(name, where)) + (look ?: "")
+            return capitalize(prefix + sp.texts.take(name = name, value = where)) + (look ?: "")
         }
         val go = when (turn) {
             Turn.STRAIGHT -> sp.texts.continueOnto(name)
@@ -347,7 +347,7 @@ class VoiceGuide(val route: Route, val maneuvers: List<Maneuver>, val destinatio
             if (soon.distanceAlong < 60) acted += 0
         }
         val mins = speech.minutes(route.duration)
-        return Announcement(speech.texts.routeToAbout(destinationName, mins) + then,
+        return Announcement(speech.texts.routeToAbout(destinationName = destinationName, mins = mins) + then,
             Announcement.Kind.START, first?.turn, first?.short)
     }
 
@@ -389,7 +389,7 @@ class VoiceGuide(val route: Route, val maneuvers: List<Maneuver>, val destinatio
 
     fun eta(): Announcement {
         val mins = speech.minutes(remainingSeconds)
-        return Announcement(speech.texts.aboutTo(mins, destinationName), Announcement.Kind.INFO)
+        return Announcement(speech.texts.aboutTo(mins = mins, destinationName = destinationName), Announcement.Kind.INFO)
     }
 
     /** Nearest point on the route, searching forward from the last fix so switchbacks don't confuse it. */
@@ -443,14 +443,14 @@ object UnnamedSlopes {
         fun text(sp: Speech): String? {
             if (run != null || way == null || way.type != WayType.PISTE || way.isNamed) return null
             val bare = bare(sp, way)
-            return towards?.let { sp.texts.towards(bare, sp.officialName(it)) } ?: bare
+            return towards?.let { sp.texts.towards(bare = bare, officialName = sp.officialName(it)) } ?: bare
         }
 
         /** Card form: "Blue slope towards Chairlift 5 Vigo" / "Pârtie albastră către Telescaun 5 Vigo". */
         fun short(sp: Speech): String? {
             if (run != null || way == null || way.type != WayType.PISTE || way.isNamed) return null
             val bare = sp.shortName(way)
-            return towards?.let { sp.texts.towards(bare, sp.shortName(it)) } ?: bare
+            return towards?.let { sp.texts.towards(bare = bare, officialName = sp.shortName(it)) } ?: bare
         }
 
         private fun bare(sp: Speech, way: MapWay): String {

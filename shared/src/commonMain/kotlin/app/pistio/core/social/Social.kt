@@ -200,10 +200,10 @@ object Invites {
     fun message(invite: Invite, link: String, lang: Lang): String {
         val g = invite.groupName
         if (invite.link && g != null) {
-            return lang.texts.joinOurSkiCrewOn(g, link)
+            return lang.texts.joinOurSkiCrewOn(g = g, link = link)
         }
         val s = app.pistio.core.i18n.Speech.of(lang)
-        val invited = if (g != null) s.texts.invitedYouToOnPistio(invite.fromName, g)
+        val invited = if (g != null) s.texts.invitedYouToOnPistio(fromName = invite.fromName, g = g)
             else s.texts.invitedYouToSkiTogether(invite.fromName)
         return invited + s.texts.openTheLinkAndYoure(link)
     }

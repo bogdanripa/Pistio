@@ -56,7 +56,7 @@ object Nearby {
         val time = s.minutes(best.seconds)
         return when (need) {
             Need.TOILETS -> {
-                val head = s.texts.nearestToiletsAbout(name, time)
+                val head = s.texts.nearestToiletsAbout(name = name, time = time)
                 val level = when (best.poi.toiletLevel) {
                     ToiletLevel.SLOPE_LEVEL ->
                         if (best.poi.toiletSource == app.pistio.core.map.Provenance.INFERRED) s.texts.probablyAtSlopeLevel
@@ -66,11 +66,11 @@ object Nearby {
                 }
                 val stepFree = options.drop(1).firstOrNull { it.poi.toiletsAtSlopeLevel }
                     ?.takeIf { best.poi.toiletLevel != ToiletLevel.SLOPE_LEVEL }
-                    ?.let { s.texts.atSlopeLevelAbout(it.poi.displayName(s), s.minutes(it.seconds)) }
+                    ?.let { s.texts.atSlopeLevelAbout(poi = it.poi.displayName(s), minutes = s.minutes(it.seconds)) }
                 head + level + stepFree.orEmpty()
             }
-            Need.FOOD -> s.texts.nearestPlaceToEatAbout(name, time)
-            Need.DRINK -> s.texts.nearestBarAbout(name, time)
+            Need.FOOD -> s.texts.nearestPlaceToEatAbout(name = name, time = time)
+            Need.DRINK -> s.texts.nearestBarAbout(name = name, time = time)
         }
     }
 

@@ -646,7 +646,7 @@ fun FreshSnowRow(vm: AppViewModel, snow: FreshSnow, sp: Speech) {
             Column(Modifier.weight(1f)) {
                 Text(sp.texts.freshSnowNearYou, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black,
                     letterSpacing = 1.sp, color = Brand.Blue)
-                Text(sp.texts.cmOvernight(snow.areaName, snow.cm), fontWeight = FontWeight.Bold, color = Ink)
+                Text(sp.texts.cmOvernight(areaName = snow.areaName, cm = snow.cm), fontWeight = FontWeight.Bold, color = Ink)
             }
             Icon(Icons.Filled.ChevronRight, null, tint = Muted)
         }

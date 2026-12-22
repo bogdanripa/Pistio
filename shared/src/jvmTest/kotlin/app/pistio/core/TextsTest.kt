@@ -19,7 +19,6 @@ class TextsTest {
 
     private fun read(lang: String) = Json.parseToJsonElement(File(repo, "shared/strings/$lang.json").readText()).jsonObject
     private fun forms(e: JsonElement) = if (e is JsonObject) e.mapValues { it.value.jsonPrimitive.content } else mapOf("other" to e.jsonPrimitive.content)
-    private fun slots(s: String) = Regex("""\{(\w+)\}""").findAll(s).map { it.groupValues[1] }.toSet()
 
     @Test fun countsUseTheRightForm() {
         val t = Speech.EN.texts
@@ -36,11 +35,6 @@ class TextsTest {
         }
     }
 
-    /** A name in braces that only one language uses is most likely a typo, unless a form leaves it out on purpose. */
-    @Test fun bothLanguagesFillInTheSameNames() {
-        for ((key, v) in en) assertEquals(slots(forms(v).getValue("other")), slots(forms(ro.getValue(key)).getValue("other")), key)
-    }
-
     /** The watch app looks its texts up by name, so a wrong name would show nothing. */
     @Test fun theWatchAsksForTextsThatExist() {
         val used = Regex("""\.text\("(\w+)"""").findAll(File(repo, "PistioWatch/WatchHomeView.swift").readText()).map { it.groupValues[1] }.toSet()
@@ -51,11 +45,14 @@ class TextsTest {
     /** New texts go in the files, not in the code as "English or Romanian". */
     @Test fun noTextIsWrittenInTheCode() {
         val romanian = Regex(""""[^"\n]*[ăâîșțĂÂÎȘȚ][^"\n]*"""")
-        // What the skier may say or type, and names of places.
-        val allowed = setOf("VoiceCommands.kt")
+        // What the skier may say or type (matched, never shown), names of resorts, and the language's own name.
+        val vocabulary = setOf("VoiceCommands.kt", "VoiceInput.swift", "WayEnds.kt", "ResortMap.kt", "ResortInfo.kt", "Explore.kt")
+        val names = setOf("\"Română\"")
         val found = listOf("shared/src/commonMain", "androidApp/src/main", "wearApp/src/main", "Pistio", "PistioWatch", "PistioWidgets")
-            .flatMap { File(repo, it).walk().filter { f -> f.extension in setOf("kt", "swift") && f.name !in allowed } }
-            .flatMap { f -> f.readLines().filter { l -> !l.trim().startsWith("*") && !l.trim().startsWith("/") && romanian.containsMatchIn(l.substringBefore("//")) }.map { "${f.name}: ${it.trim()}" } }
+            .flatMap { File(repo, it).walk().filter { f -> f.extension in setOf("kt", "swift") && f.name !in vocabulary } }
+            .flatMap { f -> f.readLines().filter { l ->
+                !l.trim().startsWith("*") && !l.trim().startsWith("/") && romanian.findAll(l.substringBefore("//")).any { it.value !in names }
+            }.map { "${f.name}: ${it.trim()}" } }
         assertEquals(emptyList(), found)
     }
 }

@@ -237,7 +237,7 @@ object VoiceCommands {
             }
             val spoken = s.name(way)
             val reply = when {
-                place.isArea && top -> s.texts.navigatingToTheTopOfWithName(place.name, spoken)
+                place.isArea && top -> s.texts.navigatingToTheTopOfWithName(name = place.name, spoken = spoken)
                 top -> s.texts.navigatingToTheTopOf(spoken)
                 else -> s.texts.navigatingTo(spoken)
             }
@@ -283,7 +283,7 @@ object VoiceCommands {
             wantPiste -> s.texts.slope
             else -> s.texts.anythingCalled
         }
-        return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.iCouldntFind(what, terms.joinToString(" ")), target)
+        return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.iCouldntFind(what = what, terms = terms.joinToString(" ")), target)
     }
 
     private val toiletWords = listOf("toilet", "bathroom", "restroom", "rest room", "loo", "wc", "pee", "toaletă", "toaleta", "toalete", "baie", "bagno", "gabinetto")
@@ -350,7 +350,7 @@ object VoiceCommands {
         return listOfNotNull(
             c.values.any { it == SlopeChoice.AVOID }.takeIf { it }?.let { s.texts.okIllKeepYouOff(list(SlopeChoice.AVOID)) },
             c.values.any { it == SlopeChoice.PREFER_AVOID }.takeIf { it }?.let { s.texts.illUseSlopesOnlyWhen(list(SlopeChoice.PREFER_AVOID)) },
-            c.values.any { it == SlopeChoice.ALLOW }.takeIf { it }?.let { s.texts.slopesAreFine(list(SlopeChoice.ALLOW).replaceFirstChar { it.uppercase() }, list(SlopeChoice.ALLOW)) },
+            c.values.any { it == SlopeChoice.ALLOW }.takeIf { it }?.let { s.texts.slopesAreFine(list = list(SlopeChoice.ALLOW).replaceFirstChar { it.uppercase() }, list2 = list(SlopeChoice.ALLOW)) },
         ).joinToString(" ")
     }
 
@@ -412,7 +412,7 @@ object VoiceCommands {
         val s = speech
         if (way == null) return s.texts.imNotSureWhichLift(phrase)
         val official = s.officialName(way)
-        return s.texts.gotItIs(phrase, official) +
+        return s.texts.gotItIs(phrase = phrase, official = official) +
             if (scope == AliasScope.GROUP) s.texts.illShareItWithYour else ""
     }
 

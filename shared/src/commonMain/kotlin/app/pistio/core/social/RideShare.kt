@@ -116,15 +116,15 @@ object RideShares {
         !mine.isLive(now) || navigatingTo == null || arrived || navigatingTo != mine.destination.name
 
     /** "Bogdan is heading to Rifugio Graffer" */
-    fun offerLine(s: RideShare, sp: Speech): String = sp.texts.itIsHeadingTo(s.owner.firstName, s.destination.name)
+    fun offerLine(s: RideShare, sp: Speech): String = sp.texts.itIsHeadingTo(firstName = s.owner.firstName, name = s.destination.name)
 
     fun followQuestion(sp: Speech): String = sp.texts.follow
 
     /** On the nav card and the watch: "Following Bogdan → Rifugio Graffer". */
-    fun followingLine(s: RideShare, sp: Speech): String = sp.texts.following(s.owner.firstName, s.destination.name)
+    fun followingLine(s: RideShare, sp: Speech): String = sp.texts.following(firstName = s.owner.firstName, name = s.destination.name)
 
     /** Quiet, once the sharer arrived or stopped: "Bogdan's ride to Rifugio Graffer ended". */
-    fun endedLine(s: RideShare, sp: Speech): String = sp.texts.sRideToEnded(s.owner.firstName, s.destination.name)
+    fun endedLine(s: RideShare, sp: Speech): String = sp.texts.sRideToEnded(firstName = s.owner.firstName, name = s.destination.name)
 
     /** The sharer's line under the avatars: "Ana and Mihai follow you" / "2 following". */
     fun followersLine(mine: RideShare, sp: Speech): String {
@@ -132,7 +132,7 @@ object RideShares {
         return when (names.size) {
             0 -> sp.texts.sharedWithFriendsHere
             1 -> sp.texts.followsYou(names[0])
-            2 -> sp.texts.andFollowYou(names[0], names[1])
+            2 -> sp.texts.andFollowYou(names = names[0], names2 = names[1])
             else -> sp.texts.friendsFollowYou(names.size)
         }
     }

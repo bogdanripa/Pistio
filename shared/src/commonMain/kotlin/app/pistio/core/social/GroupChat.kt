@@ -112,7 +112,7 @@ object GroupChat {
         val all = group.memberIds.size
         return when {
             !iAmHere || n == 0 -> sp.texts.membersCount(all)
-            mode?.id == group.id -> sp.texts.ofHereNow(n + 1, all)
+            mode?.id == group.id -> sp.texts.ofHereNow(n = n + 1, all = all)
             mode == null -> sp.texts.friendsHereNowCount(n)
             else -> sp.texts.hereNow(n)
         }

@@ -56,16 +56,16 @@ data class ItineraryLeg(
         val w = kotlin.math.max(1, kotlin.math.round(wait / 60).toInt())
         val ride = kotlin.math.max(1, kotlin.math.round((duration - wait) / 60).toInt())
         return when {
-            liveWait -> sp.texts.minWaitLiveRideMin(w, ride)
+            liveWait -> sp.texts.minWaitLiveRideMin(w = w, ride = ride)
             waitSource == WaitSource.USUAL.key -> {
                 val at = LiftWaits.slotClock(waitAt, zone)
-                sp.texts.minWaitUsualAtRide(w, at, ride)
+                sp.texts.minWaitUsualAtRide(w = w, at = at, ride = ride)
             }
             waitSource == WaitSource.OWN.key -> {
                 val at = LiftWaits.slotClock(waitAt, zone)
-                sp.texts.minWaitYoursAtRide(w, at, ride)
+                sp.texts.minWaitYoursAtRide(w = w, at = at, ride = ride)
             }
-            else -> sp.texts.minWaitTypicalRideMin(w, ride)
+            else -> sp.texts.minWaitTypicalRideMin(w = w, ride = ride)
         }
     }
 }
@@ -169,7 +169,7 @@ object Itinerary {
 
     /** "drag lift 2 Baby", "red 12 Busa del Vigo": the next line's title without its verb. */
     private fun towards(leg: ItineraryLeg, sp: Speech): String =
-        leg.title.removePrefix(sp.texts.legSki("").trim()).removePrefix(sp.texts.legTake("", "").trim()).trim()
+        leg.title.removePrefix(sp.texts.legSki("").trim()).removePrefix(sp.texts.legTake(lift = "", name = "").trim()).trim()
 
     /** Closes the gap a missing name leaves in a sentence. */
     private fun tidy(s: String) = s.split(' ').filter { it.isNotEmpty() }.joinToString(" ")
@@ -202,7 +202,7 @@ object Itinerary {
             val type = way?.liftType?.displayName ?: "lift"
             val name = if (way != null) label(way.ref, way.name, drop = type) else step.title
             val noun = sp.liftNoun(way?.liftType)
-            return ItineraryLeg(LegKind.RIDE, tidy(if (step.riding) sp.texts.legRide(noun, name) else sp.texts.legTake(noun, name)),
+            return ItineraryLeg(LegKind.RIDE, tidy(if (step.riding) sp.texts.legRide(lift = noun, name = name) else sp.texts.legTake(lift = noun, name = name)),
                 emptyList(), distance, duration, start, end, null, way?.liftType, steps)
         }
         val pistes = steps.filter { it.type == WayType.PISTE }

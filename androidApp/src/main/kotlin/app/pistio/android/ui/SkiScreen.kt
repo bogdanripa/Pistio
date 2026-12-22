@@ -1170,7 +1170,7 @@ fun UpdateBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
     ) {
         Icon(Icons.Filled.CloudDownload, null, tint = Brand.Teal)
         Spacer(Modifier.width(10.dp))
-        Text(sp.texts.pistioIsOut(a.version, a.build),
+        Text(sp.texts.pistioIsOut(version = a.version, build = a.build),
             color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         androidx.compose.material3.Button(onClick = {

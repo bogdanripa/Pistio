@@ -107,7 +107,7 @@ class RegroupController(
             ?.let { return s.poiName(it, map) }
         map.ways.values.filter { it.type == WayType.LIFT && it.geometry.first().distanceTo(p) < 100 }
             .minByOrNull { it.geometry.first().distanceTo(p) }
-            ?.let { return s.texts.theBottomOfLower(s.nickname(it) ?: s.shortName(it), s.nickname(it) ?: s.officialName(it)) }
+            ?.let { return s.texts.theBottomOfLower(nickname = s.nickname(it) ?: s.shortName(it), nickname2 = s.nickname(it) ?: s.officialName(it)) }
         return s.texts.yourPosition
     }
 

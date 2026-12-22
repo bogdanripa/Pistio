@@ -65,8 +65,8 @@ object FriendDayStart {
         val who = names(starts.map { it.name }.distinct(), lang)
         val area = starts.firstNotNullOfOrNull { it.areaName }
         val at = area?.let { lang.texts.atPart(it) } ?: ""
-        return if (starts.map { it.name }.distinct().size == 1) (lang.texts.startedSkiing(who, at))
-        else (lang.texts.areSkiing(who, at))
+        return if (starts.map { it.name }.distinct().size == 1) (lang.texts.startedSkiing(who = who, at = at))
+        else (lang.texts.areSkiing(who = who, at = at))
     }
 
     fun message(lang: Lang) = lang.texts.seeWhereTheyAreOn

@@ -353,7 +353,7 @@ class DayInsights private constructor(
         fun subtitle(e: DayEntry, sp: Speech): String = when (e.kind) {
             DayEntryKind.RUN -> listOfNotNull(
                 distance(e.distance, sp), duration(e.movingTime),
-                if (e.topSpeed > 0) sp.texts.top + speed(e.topSpeed) else null,
+                if (e.topSpeed > 0) sp.texts.topPart + speed(e.topSpeed) else null,
             ).joinToString(" · ")
             DayEntryKind.LIFT -> listOfNotNull(
                 duration(e.movingTime),

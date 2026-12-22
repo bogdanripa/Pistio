@@ -171,7 +171,7 @@ private fun Navigating(s: WatchState) {
 @Composable
 private fun Group(s: WatchState) {
     Text(
-        if (s.groupHere == s.groupTotal) s.texts.everyoneHereWithYou else s.texts.ofHere(s.groupHere, s.groupTotal),
+        if (s.groupHere == s.groupTotal) s.texts.everyoneHereWithYou else s.texts.ofHere(members = s.groupHere, count = s.groupTotal),
         fontWeight = FontWeight.Bold, color = BrandTeal,
     )
     s.groupTogetherIn?.takeIf { it > 0 }?.let {
