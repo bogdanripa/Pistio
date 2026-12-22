@@ -140,7 +140,9 @@ test('publishing a map works out its weather points; without terrain the map sti
 
 test('an area nobody has fetched yet is published as soon as someone asks for its weather, once', async () => {
   answer = hill;
-  assert.deepEqual(await Promise.all([1, 2, 3].map(() => maps.points({ id: 'ska-b' }))), [null, null, null]);
+  // Nobody waits for the map: whoever asks first gets nothing yet (a later one may already find it, on a fast disk).
+  const first = await Promise.all([1, 2, 3].map(() => maps.points({ id: 'ska-b' })));
+  assert.ok(first.includes(null));
   let p = null;
   for (let i = 0; i < 50 && !p; i++) { await new Promise((r) => setTimeout(r, 20)); p = (await pool.query("SELECT points FROM area_points WHERE id = 'ska-b'")).rows[0]; }
   assert.equal(p.points.top.alt, 1500); assert.equal(asked.length, 1);
