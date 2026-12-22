@@ -56,7 +56,7 @@ class ScreenTourTest {
         step("explore") {
             vm { it.showExplore.value = true }
             rule.waitFor(hasTestTag("explore_search"))
-            Thread.sleep(8_000) // the whole world's list
+            rule.waitText("Sinaia") // the nearest one: the list is there
             shot("02-explore-resorts")
         }
         step("resort page") {
@@ -246,7 +246,7 @@ class ScreenTourTest {
 
     /** Back until the friend's card is gone: past its question, its keyboard, and the half-open sheet. */
     private fun closeCard() = repeat(4) {
-        if (rule.exists(hasTestTag("friendHeading"))) { T.device.pressBack(); Thread.sleep(1_500) }
+        if (rule.exists(hasTestTag("report_or_block"))) { T.device.pressBack(); Thread.sleep(1_500) }
     }
 
     private fun reopenMore() {

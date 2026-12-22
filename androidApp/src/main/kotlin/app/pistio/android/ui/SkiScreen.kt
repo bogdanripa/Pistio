@@ -186,8 +186,13 @@ fun PistioRoot(vm: AppViewModel) {
                             if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp, grows = false) }) { Icon(icon, null) }
                             else Icon(icon, null)
                         },
-                        // One line, always whole: at the largest text sizes it shrinks to its quarter of the bar.
-                        label = { FitText(label, maxLines = 1, minScale = 0.4f) })
+                        // One line, always whole.
+                        // All four the same size: past 1.3 they stop growing, or the short ones would outgrow the long ones.
+                        label = {
+                            val style = androidx.compose.material3.LocalTextStyle.current
+                            val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                            FitText(label, maxLines = 1, minScale = 0.4f, fontSize = style.fontSize * (minOf(scale, 1.3f) / scale))
+                        })
                 }
             }
         },
@@ -896,7 +901,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
                     Box(Modifier.size(9.dp).background(q.level.color, CircleShape))
                     Spacer(Modifier.width(8.dp))
                     Text(line,
-                        style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelLarge, color = Color.White,
                         modifier = Modifier.weight(1f))
                     Text(sp.texts.shared, style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
                 }

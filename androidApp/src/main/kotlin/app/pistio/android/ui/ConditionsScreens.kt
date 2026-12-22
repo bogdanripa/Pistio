@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.imePadding
 import app.pistio.android.data.texts
 import androidx.compose.ui.platform.LocalDensity
@@ -515,7 +516,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                         Icon(Icons.Filled.Map, null); Spacer(Modifier.width(8.dp)); Text(sp.texts.openSlopeMap, fontWeight = FontWeight.Bold)
                     }
                 }
-                Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.padding(16.dp).navigationBarsPadding().padding(bottom = DialogFoot), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     val counts = mapState?.first?.takeIf { openInfo?.id == info.id }?.let { AreaCounts.of(it) }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         counts?.let { n ->
@@ -610,7 +611,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                     shape = RoundedCornerShape(50))
                 val list = sections
                 if (list == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                else LazyColumn(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
+                else LazyColumn(Modifier.fillMaxSize().imePadding().navigationBarsPadding(), contentPadding = PaddingValues(bottom = DialogFoot)) {
                     list.forEach { s ->
                         item(key = "h" + s.title) {
                             Text(s.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp,

@@ -366,6 +366,9 @@ fun NightStatusBar(scroll: androidx.compose.foundation.ScrollState) {
     if (scroll.value > 0) androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().background(Brand.Night).statusBarsPadding())
 }
 
+/** Full-screen dialogs reach under the gesture bar and aren't told how tall it is: what's last in them stays this far up. */
+val DialogFoot = 48.dp
+
 /** A page with nothing to show here: a mountain, what's missing, and when it opens. */
 @Composable
 fun EmptyPage(title: String, text: String, modifier: Modifier = Modifier) {

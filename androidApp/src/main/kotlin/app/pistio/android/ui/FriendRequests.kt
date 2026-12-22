@@ -316,7 +316,7 @@ private fun ManageFriendsDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> U
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(vertical = 16.dp)) {
+            Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 16.dp, bottom = 16.dp + DialogFoot)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(sp.texts.manageFriends, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = onDismiss) { Text(sp.texts.done) }

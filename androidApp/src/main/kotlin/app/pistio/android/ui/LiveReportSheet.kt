@@ -312,8 +312,8 @@ private fun ReportTile(kind: ContributionKind, sp: Speech, on: Boolean, modifier
             if (on) Icon(Icons.Filled.CheckCircle, null, Modifier.size(28.dp), tint = fg)
         }
         Spacer(Modifier.height(8.dp))
-        Text(LiveReportStyle.title(kind, sp).uppercase(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-            color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FitText(LiveReportStyle.title(kind, sp).uppercase(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
+            color = fg, maxLines = 2, minScale = 0.6f)
         Text(LiveReportStyle.hint(kind, sp), style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.9f),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

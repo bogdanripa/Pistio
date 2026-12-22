@@ -128,7 +128,7 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
         onDone(false)
     }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = DialogFoot),
                 verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.size(96.dp).background(Brand.glow, CircleShape), contentAlignment = Alignment.Center) {
