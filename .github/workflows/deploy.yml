@@ -14,7 +14,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A server that fails its tests never reaches the Pi.
+  tests:
+    uses: ./.github/workflows/server-tests.yml
+
   deploy:
+    needs: tests
     # NATIVE arm64, matching the Pi, rather than an x86 runner emulating
     # it. Cross-building under QEMU runs every dependency install and
     # compile step emulated, which is the difference between a couple of
