@@ -1,0 +1,358 @@
+package app.pistio.android.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Landscape
+import androidx.compose.material.icons.filled.SouthEast
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pistio.android.AppViewModel
+import app.pistio.core.Time
+import app.pistio.core.community.ContributionKind
+import app.pistio.core.community.LiveReportStyle
+import app.pistio.core.community.SlopeCard
+import app.pistio.core.community.QueueTimes
+import app.pistio.core.i18n.Speech
+import app.pistio.core.map.MapWay
+import app.pistio.core.map.PointOfInterest
+import app.pistio.core.map.Provenance
+import app.pistio.core.map.WayDetails
+import app.pistio.core.routing.WayEnd
+
+/** The live-line box: dark navy glass, so the header stripe never sits behind white text. */
+private val LiveGlass = Color(0xD11A2338)
+
+/**
+ * A tapped slope or lift: the slope card (approved mockup, Dec 22). Dark header in the slope's colour with its
+ * name and a live line, TAKE ME TO (only on location), "How is it right now?" one-tap tiles (only on location),
+ * what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.core.map.ResortMap,
+                      onPick: (MapWay) -> Unit, onPoi: (PointOfInterest) -> Unit, onDone: () -> Unit) {
+    TrackScreen("way_sheet")
+    val d = remember(way.id, map) { WayDetails.of(way, map, sp) }
+    val rec by vm.tracker.state.collectAsStateWithLifecycle()
+    val aliases by vm.social.aliases.collectAsStateWithLifecycle()
+    val all by vm.contributions.all.collectAsStateWithLifecycle()
+    val here by vm.onLocation.collectAsStateWithLifecycle()
+    var naming by remember { mutableStateOf(false) }
+    var correcting by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf(false) }
+    var thanks by remember(way.id) { mutableStateOf<String?>(null) }
+    var sent by remember(way.id) { mutableStateOf<ContributionKind?>(null) }
+    val names = remember(aliases, way.id) { sp.aliases?.forWay(way.id).orEmpty() }
+    val canReport = remember(rec.lastPoint, map.id) { vm.canReport() }
+    val accent = if (way.isLift) Brand.Blue else way.color
+    val now = Time.now()
+
+    Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+        // Header: night navy, the slope's colour stripe and a thin white one, badge, name, live line.
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).background(Brand.Night)
+            .drawBehind {
+                // Snowboard-graphic stripes, drawn (not laid out) so they never change the header's height.
+                fun stripe(color: Color, right: Float, top: Float, width: Float) {
+                    val w = width.dp.toPx(); val h = 320.dp.toPx()
+                    val x = size.width - right.dp.toPx() - w; val y = top.dp.toPx()
+                    rotate(28f, pivot = Offset(x + w / 2, y + h / 2)) { drawRect(color, Offset(x, y), Size(w, h)) }
+                }
+                stripe(accent.copy(alpha = 0.9f), -110f, -40f, 160f)
+                stripe(Color.White.copy(alpha = 0.9f), 56f, -60f, 14f)
+            }) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Box(Modifier.size(72.dp).background(accent, RoundedCornerShape(18.dp)).border(3.dp, Color.White, RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center) {
+                        val ref = way.ref
+                        if (ref != null && !way.isLift) Text(ref, fontFamily = PistioType.Display, color = Color.White,
+                            fontSize = if (ref.length > 2) 26.sp else 40.sp, maxLines = 1, softWrap = false)
+                        else Icon(way.icon, null, tint = Color.White, modifier = Modifier.size(38.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f).padding(end = 36.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(SlopeCard.kicker(d.facts), color = Brand.Teal, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp, letterSpacing = 1.6.sp)
+                        Text(d.title.uppercase(), color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 32.sp,
+                            modifier = Modifier.semantics { heading() })
+                        if (names.isNotEmpty()) Text(sp.t("You call it ", "Îi spuneți ") + names.joinToString(", ") { "“${it.phrase}”" },
+                            color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                val live = SlopeCard.hasLive(way, all, now)
+                Row(Modifier.fillMaxWidth().background(LiveGlass, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp)
+                    .testTag("slope_live_line"), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).background(if (live) Brand.Teal else Color.White.copy(alpha = 0.4f), CircleShape))
+                    Spacer(Modifier.width(10.dp))
+                    Text(SlopeCard.liveLine(way, all, now, canReport, sp), color = Color.White, fontFamily = PistioType.Body,
+                        fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+            }
+            IconButton(onClick = onDone, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
+                .semantics { contentDescription = SlopeCard.close(sp) }.testTag("way_close")) {
+                Box(Modifier.size(32.dp).background(Brand.Night.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            if (way.isLift) LiftWaits(vm, way, sp, all, now)
+
+            // Top or bottom? Each with how long it takes from here. Only when I'm here (exploring from afar, there's no "from here").
+            if (here) Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("take_me_to")) {
+                CardHeading(SlopeCard.takeMeTo(sp))
+                val ends by produceState(emptyList<app.pistio.core.routing.EndOption>(), way.id) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.navigator.endOptions(way) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (end in listOf(WayEnd.TOP, WayEnd.BOTTOM)) {
+                        val o = ends.firstOrNull { it.end == end }
+                        val primary = if (way.isLift) end == WayEnd.BOTTOM else end == WayEnd.TOP
+                        val label = o?.label ?: app.pistio.core.routing.WayEnds.label(way, end, sp)
+                        val time = o?.route?.let { app.pistio.core.routing.RouteAdvice.about(it.duration) }
+                            ?: if (ends.isEmpty()) "…" else SlopeCard.fromTheLifts(sp)
+                        val fg = if (primary) Color.White else Brand.Blue
+                        Column(Modifier.weight(1f).heightIn(min = 104.dp).clip(RoundedCornerShape(20.dp))
+                            .background(if (primary) Brand.Blue else MaterialTheme.colorScheme.surface)
+                            .border(2.dp, if (primary) Color.Transparent else Brand.Blue, RoundedCornerShape(20.dp))
+                            .clickable { vm.navigateTo(way, end); onDone() }
+                            .padding(16.dp).testTag(if (end == WayEnd.TOP) "take_me_top" else "take_me_bottom"),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(if (end == WayEnd.TOP) Icons.Filled.Landscape else Icons.Filled.SouthEast, null, tint = fg, modifier = Modifier.size(26.dp))
+                            Text(label.uppercase(), color = fg, fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 30.sp)
+                            Text(time, color = fg.copy(alpha = 0.85f), fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+
+            if (canReport) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { CardHeading(SlopeCard.howIsIt(sp)) }
+                    Text(SlopeCard.oneTap(sp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val haptic = LocalHapticFeedback.current
+                SlopeCard.reportOrder.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { k ->
+                            ReportLine(k, sp, on = sent == k, modifier = Modifier.weight(1f)) {
+                                if (sent != k) {
+                                    vm.submit(k, way, if (k == ContributionKind.LONG_QUEUE) "15 min" else "")
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    sent = k
+                                    thanks = SlopeCard.thanks(way, sp)
+                                }
+                            }
+                        }
+                    }
+                }
+                AnimatedVisibility(sent != null && thanks != null) {
+                    Row(Modifier.fillMaxWidth().background(Brand.Navy, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp)
+                        .testTag("report_thanks"), verticalAlignment = Alignment.CenterVertically) {
+                        Text("+1", color = Brand.Teal, fontFamily = PistioType.Display, fontSize = 24.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(thanks.orEmpty(), color = Color.White, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
+                }
+            }
+
+            NearbyReports(vm, sp, sp.t("Skier reports", "Raportări de la schiori"), way.id)
+
+            listOf(d.leadsToLabel to d.leadsTo, d.reachedFromLabel to d.reachedFrom).filter { it.second.isNotEmpty() }.forEach { (label, ways) ->
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CardHeading(label.uppercase())
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Several unnamed blue slopes read as one chip ("Blue slope ×3").
+                        ways.groupBy { sp.shortName(it) }.forEach { (name, same) ->
+                            val w = same.first()
+                            Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface)
+                                .clickable { onPick(w) }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                MiniBadge(w)
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (same.size > 1) "$name ×${same.size}" else name, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (d.huts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CardHeading(sp.t("Huts and bars on the way", "Cabane și baruri pe drum").uppercase())
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)) {
+                    d.huts.take(5).forEachIndexed { i, p ->
+                        if (i > 0) HorizontalDivider(Modifier.padding(start = 14.dp))
+                        Row(Modifier.fillMaxWidth().clickable { onPoi(p) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(p.name ?: p.displayName, style = MaterialTheme.typography.titleSmall)
+                                Text(listOfNotNull(
+                                    if (p.servesFood) sp.t("food", "mâncare") else if (p.servesDrinks) sp.t("drinks", "băuturi") else null,
+                                    when {
+                                        p.toiletsAtSlopeLevel -> sp.t("WC at slope level", "WC la nivelul pârtiei")
+                                        p.hasToilets -> "WC"
+                                        else -> null
+                                    }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+
+            // Quiet footer: nickname, fix the map, report a problem, then the map's source.
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                HorizontalDivider()
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FooterLink(SlopeCard.nickname(sp)) { naming = true }
+                    FooterLink(SlopeCard.fixMap(sp)) { correcting = true }
+                    FooterLink(SlopeCard.problem(sp)) { problem = true }
+                }
+                if (sent == null) thanks?.let { Text(it, color = Brand.Blue, style = MaterialTheme.typography.bodySmall) }
+                Text(sp.t("Map: ", "Hartă: ") + when (way.provenance) {
+                    Provenance.OPEN_STREET_MAP -> "OpenStreetMap"; Provenance.OFFICIAL -> sp.t("resort", "stațiunea")
+                    Provenance.COMMUNITY -> sp.t("Pistio community", "comunitatea Pistio"); Provenance.INFERRED -> sp.t("inferred, not verified", "dedus, neverificat")
+                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (naming) NicknameDialog(vm, sp, way) { naming = false }
+    if (problem) ModalBottomSheet(onDismissRequest = { problem = false }) { ReportProblemSheet(vm, way = way) { problem = false } }
+    if (correcting) AlertDialog(
+        onDismissRequest = { correcting = false },
+        title = { Text(sp.t("Correct ${sp.shortName(way)}", "Corectează ${sp.shortName(way)}")) },
+        text = { CorrectionForm(way) { kind, value -> vm.submit(kind, way, value); correcting = false
+            thanks = sp.t("Thanks! It changes the map once others confirm.", "Mulțumim! Harta se schimbă după ce confirmă și alții.") } },
+        confirmButton = {}, dismissButton = { TextButton(onClick = { correcting = false }) { Text(sp.t("Cancel", "Anulează")) } },
+    )
+}
+
+/** A lift's queue now (skiers' waits in the last half hour), the waits the router counts on, and "busier than usual". */
+@Composable
+private fun LiftWaits(vm: AppViewModel, way: MapWay, sp: Speech, all: List<app.pistio.core.community.Contribution>, now: Double) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        QueueTimes.estimate(all, way.id, now)?.let { e ->
+            val level = app.pistio.core.activity.QueueLevel.of(e.seconds)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).background(level.color, CircleShape))
+                Spacer(Modifier.width(8.dp))
+                Text(sp.t("Queue now: ", "Coada acum: ") + LiveReportStyle.wait(e.seconds, sp), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(8.dp))
+                Text(LiveReportStyle.age(now - e.latestAt, sp) + if (e.samples > 1) sp.t(" · ${e.samples} skiers", " · ${e.samples} schiori") else "",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        LiftQueueInfo(vm, way, sp)
+        // "Busier than usual today (×1.4)", from today's waits against the usual ones.
+        vm.conditions().busyLine(way.id, sp)?.let {
+            Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** One line: colour icon square + name; once sent it fills with its colour and shows a ✓. */
+@Composable
+private fun ReportLine(k: ContributionKind, sp: Speech, on: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    val title = LiveReportStyle.title(k, sp)
+    val shape = RoundedCornerShape(20.dp)
+    Row(modifier.scale(if (on) 1.03f else 1f).heightIn(min = 60.dp).clip(shape)
+        .background(if (on) k.reportColor else MaterialTheme.colorScheme.surface)
+        .border(if (on) 3.dp else 0.dp, if (on) Brand.Night else Color.Transparent, shape)
+        .clickable(onClick = onTap)
+        .semantics { contentDescription = title; if (on) stateDescription = sp.t("sent", "trimis") }
+        .testTag("slope_report_${k.name}")
+        .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).background(if (on) Color.White.copy(alpha = 0.25f) else k.reportColor, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center) {
+            Icon(k.reportIcon, null, tint = k.onReportColor, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(title.uppercase(), color = if (on) k.onReportColor else MaterialTheme.colorScheme.onSurface,
+            fontFamily = PistioType.Display, fontSize = 18.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
+        if (on) Text("✓", color = k.onReportColor, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+    }
+}
+
+/** Section titles on the slope card: Anton. */
+@Composable
+private fun CardHeading(text: String) {
+    Text(text, fontFamily = PistioType.Display, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = 0.6.sp,
+        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
+}
+
+/** A way's small badge: its number on its colour, or a lift icon. */
+@Composable
+private fun MiniBadge(way: MapWay) {
+    // Grows with the text at large font sizes, so the number is never cut.
+    Box(Modifier.defaultMinSize(22.dp, 22.dp).background(if (way.isLift) Brand.Blue else way.color, RoundedCornerShape(6.dp))
+        .padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+        val ref = way.ref
+        if (ref != null && !way.isLift) Text(ref, color = Color.White, fontFamily = PistioType.Display, fontSize = if (ref.length > 2) 9.sp else 13.sp, maxLines = 1, softWrap = false)
+        else Icon(way.icon, null, tint = Color.White, modifier = Modifier.size(14.dp))
+    }
+}
+
+@Composable
+private fun FooterLink(text: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 44.dp)) {
+        Text(text, color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+}
