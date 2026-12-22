@@ -895,7 +895,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
             val now by androidx.compose.runtime.produceState(System.currentTimeMillis() / 1000.0) {
                 while (true) { kotlinx.coroutines.delay(30_000); value = System.currentTimeMillis() / 1000.0 }
             }
-            queue?.let { q -> q.drawerLine(now, sp)?.let { line -> q to line } }?.let { (q, line) ->
+            queue?.let { q -> q.drawerLine(now, sp, mapState?.first?.ways?.get(q.liftId))?.let { line -> q to line } }?.let { (q, line) ->
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(9.dp).background(q.level.color, CircleShape))

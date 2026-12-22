@@ -826,7 +826,7 @@ struct RecordingPanel: View {
                 if let q = model.lastQueue {
                     // Past tense, and gone 10 min after that ride: not "you're queueing" while you sit in a hut.
                     TimelineView(.periodic(from: .now, by: 30)) { tl in
-                        if let line = q.drawerLine(now: tl.date.timeIntervalSince1970, sp: sp) {
+                        if let line = q.drawerLine(now: tl.date.timeIntervalSince1970, sp: sp, lift: model.map?.ways[q.liftId]) {
                             HStack(spacing: 8) {
                                 Circle().fill(q.color).frame(width: 9, height: 9)
                                 Text(line).font(.body(14, .heavy)).foregroundStyle(.white).fitLines(2, scale: 0.85)
