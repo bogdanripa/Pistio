@@ -3,11 +3,18 @@ import Observation
 import UIKit
 import Shared
 
-/// Messages with friends, one-tap and typed (Shared `QuickMessages` / `QuickInbox`, server/messages.js).
+/// Where "3 new" goes in a chat, and the 3.
+struct FreshMessages: Hashable {
+    let first: String?
+    let count: Int
+}
+
+/// Messages with friends and in groups, one-tap and typed (Shared `QuickMessages` / `QuickInbox`, server/messages.js).
 ///
 /// Battery first: nothing polls. A message I tap goes through the offline `UploadStore` right away when there's
 /// signal (one POST), or waits there until there is. Theirs arrive by push (and the app adds them from the push
 /// itself, no fetch), and the conversation catches up with the `/api/social` sync the app already does when it opens.
+/// What I've read is one small POST when I open a chat with something new in it.
 @MainActor
 @Observable
 final class QuickMessageStore {
@@ -17,6 +24,9 @@ final class QuickMessageStore {
     @ObservationIgnored private let uploads: UploadStore
     @ObservationIgnored var meId: () -> String = { "" }
     @ObservationIgnored var friendIds: () -> Set<String> = { [] }
+    @ObservationIgnored var groupIds: () -> Set<String> = { [] }
+    /// Called after a sync and after I read a chat, with the chats that still have something unread.
+    @ObservationIgnored var onRead: (Set<String>) -> Void = { _ in }
     @ObservationIgnored private var file: URL { FileStore.directory("social").appendingPathComponent("messages.json") }
 
     init(uploads: UploadStore) {
@@ -24,7 +34,7 @@ final class QuickMessageStore {
         inbox.load(s: FileStore.readText(file))
         // The queue tells us when one of mine reached the server (or never will).
         uploads.onResult = { [weak self] u, status in
-            guard let self, u.kind == QuickInbox.companion.KIND, let id = QuickMessages.shared.idOf(body: u.body) else { return }
+            guard let self, u.kind == QuickInbox.companion.KIND || u.kind == QuickInbox.companion.GROUP_KIND, let id = QuickMessages.shared.idOf(body: u.body) else { return }
             switch UploadQueue.companion.outcome(status: Int32(status)) {
             case .sent: self.inbox.sent(id: id)
             case .dropped: self.inbox.failed(id: id, status: Int32(status))
@@ -42,6 +52,41 @@ final class QuickMessageStore {
         return inbox.thread(friendId: friendId, meId: meId(), limit: 30)
     }
 
+    /// What was written in the group.
+    func groupThread(_ groupId: String) -> [QuickMessage] {
+        _ = version
+        return inbox.groupThread(groupId: groupId, limit: 100)
+    }
+
+    /// `ChatKey` to how many messages I haven't seen.
+    var unread: [String: Int] {
+        _ = version
+        return inbox.unread(meId: meId()).mapValues { $0.intValue }
+    }
+
+    var unreadTotal: Int { unread.values.reduce(0, +) }
+
+    /// The first message of [chat] I haven't seen, and how many there are.
+    func fresh(_ chat: String) -> FreshMessages {
+        FreshMessages(first: inbox.firstUnread(chat: chat, meId: meId()), count: unread[chat] ?? 0)
+    }
+
+    /// I'm looking at [chat]: its red number goes, here and (through the server) on my other phones.
+    func read(_ chat: String) {
+        guard let upTo = inbox.read(chat: chat, meId: meId()) else { return }
+        changed()
+        onRead(Set(unread.keys))
+        if !chat.contains(":demo-") {
+            uploads.add(kind: QuickInbox.companion.READ_KIND, body: ChatKey.shared.readBody(chat: chat, at: upTo.doubleValue), urgent: true)
+        }
+    }
+
+    /// Did they type something, to me or in a group, that I could report?
+    func canReport(_ userId: String) -> Bool {
+        _ = version
+        return FriendCard.shared.canReport(messages: inbox.all, fromId: userId)
+    }
+
     /// One tap: shown at once (pending), sent now when online, otherwise when the connection is back.
     func send(_ s: QuickSuggestion, to friendId: String) {
         send(s.message(id: QuickMessages.shared.doNewId(), fromId: meId(), toId: friendId, now: Date().epoch), to: friendId)
@@ -55,16 +100,29 @@ final class QuickMessageStore {
         return true
     }
 
+    /// The same to everyone in a group.
+    func send(_ s: QuickSuggestion, toGroup groupId: String) {
+        send(s.message(id: QuickMessages.shared.doNewId(), fromId: meId(), toId: "", now: Date().epoch).toGroup(id: groupId), to: groupId)
+    }
+
+    func sendText(_ text: String, toGroup groupId: String) -> Bool {
+        guard let m = QuickMessages.shared.typed(text: text, id: QuickMessages.shared.doNewId(), fromId: meId(), toId: "",
+                                                 now: Date().epoch) else { return false }
+        send(m.toGroup(id: groupId), to: groupId)
+        return true
+    }
+
     private func send(_ m: QuickMessage, to friendId: String) {
         inbox.add(m: m)
         changed()
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        Diag.log("messages", "sent", ["code": m.code, "reply": m.replyTo != nil, "online": Connectivity.shared.online])
+        Diag.log("messages", "sent", ["code": m.code, "reply": m.replyTo != nil, "group": m.groupId != nil, "online": Connectivity.shared.online])
         if isDemo(friendId) { inbox.sent(id: m.id); changed(); return }
-        uploads.add(kind: QuickInbox.companion.KIND, body: QuickMessages.shared.body(m: m), urgent: true)
+        uploads.add(kind: m.groupId != nil ? QuickInbox.companion.GROUP_KIND : QuickInbox.companion.KIND,
+                    body: QuickMessages.shared.body(m: m), urgent: true)
     }
 
-    /// A `friend_message` push (shown or tapped): into the thread without asking the server.
+    /// A `friend_message` or `group_message` push (shown or tapped): into the thread without asking the server.
     @discardableResult
     func received(_ userInfo: [AnyHashable: Any]) -> QuickMessage? {
         var data: [String: String] = [:]
@@ -79,10 +137,10 @@ final class QuickMessageStore {
 
     /// The `messages` part of GET /api/social (the sync the app does when it opens).
     func merge(socialReply raw: String) {
-        let server = QuickMessages.shared.decodeServer(s: raw)
         guard raw.contains("\"messages\"") else { return }
-        inbox.merge(server: server, friendIds: friendIds(), meId: meId(), now: Date().epoch)
+        inbox.merge(raw: raw, friendIds: friendIds(), groupIds: groupIds(), meId: meId(), now: Date().epoch)
         changed()
+        onRead(Set(unread.keys))
     }
 
     /// I blocked them: the conversation goes from this phone too.
@@ -112,12 +170,28 @@ final class QuickMessageStore {
         let now = Date().epoch, mihai = "demo-1"
         inbox.load(s: "[]")
         _ = inbox.received(m: QuickMessage(id: "demo-q1", fromId: me, toId: mihai, code: QuickCode.lunch.wire, place: nil, placeKind: nil,
-                                           lat: nil, lon: nil, etaMin: nil, replyTo: nil, at: now - 1500, state: nil, text: nil))
+                                           lat: nil, lon: nil, etaMin: nil, replyTo: nil, at: now - 1500, state: nil, text: nil, groupId: nil, createdAt: nil))
         _ = inbox.received(m: QuickMessage(id: "demo-q2", fromId: mihai, toId: me, code: QuickCode.notYet.wire, place: nil, placeKind: nil,
-                                           lat: nil, lon: nil, etaMin: nil, replyTo: "demo-q1", at: now - 1440, state: nil, text: nil))
+                                           lat: nil, lon: nil, etaMin: nil, replyTo: "demo-q1", at: now - 1440, state: nil, text: nil, groupId: nil, createdAt: nil))
         _ = inbox.received(m: QuickMessage(id: "demo-q3", fromId: mihai, toId: me, code: QuickCode.waitForMe.wire, place: "Fortini",
                                            placeKind: QuickPlaceKind.shared.LIFT_BOTTOM, lat: nil, lon: nil, etaMin: nil, replyTo: nil,
-                                           at: now - 140, state: nil, text: nil))
+                                           at: now - 140, state: nil, text: nil, groupId: nil, createdAt: nil))
+    }
+
+    /// Screenshots and UI tests (`-demoGroup YES`): the demo group's conversation, 3 unread. Never sent anywhere.
+    func seedDemoGroup() {
+        guard groupThread("demo-group").isEmpty else { return }
+        let now = Date().epoch, me = meId()
+        func m(_ n: Int, _ from: String, _ code: String, _ ago: Double, place: String? = nil, kind: String? = nil, text: String? = nil) -> QuickMessage {
+            QuickMessage(id: "demo-g\(n)", fromId: from, toId: "", code: code, place: place, placeKind: kind, lat: nil, lon: nil, etaMin: nil,
+                         replyTo: nil, at: now - ago, state: QuickMessage.companion.SENT, text: text, groupId: "demo-group", createdAt: KotlinDouble(value: now - ago))
+        }
+        inbox.merge(raw: "{\"messages\":[],\"unreadFrom\":\(now - 500)}", friendIds: friendIds(), groupIds: ["demo-group"], meId: me, now: now)
+        for message in [m(1, me, "where", 900), m(2, "demo-mihai", "here", 840, place: "Fortini"),
+                        m(3, "demo-george", "wait_for_me", 300, place: "Fortini", kind: QuickPlaceKind.shared.LIFT_BOTTOM),
+                        m(4, "demo-george", "text", 240, text: "Lost a glove on the lift"),
+                        m(5, "demo-ana", "lunch", 60, place: "Baita Rosa", kind: "hut")] { _ = inbox.received(m: message) }
+        changed()
     }
     #endif
 }

@@ -11,7 +11,6 @@ struct FriendID: Identifiable, Hashable { let id: String }
 struct FriendSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var textSize
     let friendId: String
     @State private var detent = PresentationDetent.large
@@ -30,8 +29,7 @@ struct FriendSheet: View {
             // The card's header draws the grabber.
             .presentationDragIndicator(.hidden)
             .presentationBackground(CardColor.page)
-            .onAppear { model.visibleFriendSheet = friendId }
-            .onDisappear { if model.visibleFriendSheet == friendId { model.visibleFriendSheet = nil } }
+            .modifier(ChatOnScreen(chat: ChatKey.shared.person(id: friendId)))
             .onChange(of: writing) { _, now in if now { detent = .large } }
             .tracked("FriendSheet")
     }
@@ -70,7 +68,7 @@ struct FriendSheet: View {
                         if thread.isEmpty { FriendCardHeading(text: QuickMessages.shared.sectionTitle(sp: sp)) }
                         tiles(suggestions, name: name, sp: sp)
                         if writing {
-                            WriteBox(name: name) { text in
+                            WriteBox(placeholder: FriendCard.shared.placeholder(name: name, sp: sp)) { text in
                                 guard model.messages.sendText(text, to: friendId) else { return }
                                 writing = false
                             }
@@ -95,17 +93,9 @@ struct FriendSheet: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        // Before the first typed message on this phone (the App Store asks for it): what's not OK, and the Terms.
-        .alert(FriendCard.shared.rulesTitle(sp: sp), isPresented: $askRules) {
-            Button(FriendCard.shared.rulesAgree(sp: sp)) {
-                model.settings.messageRulesAgreed = true
-                writing = true
-            }
-            Button(FriendCard.shared.rulesRead(sp: sp)) { openURL(AppModel.termsURL) }
-            Button(FriendCard.shared.cancel(sp: sp), role: .cancel) {}
-        } message: { Text(FriendCard.shared.rulesText(sp: sp)) }
+        .messageRules($askRules) { writing = true }
         .confirmationDialog(FriendCard.shared.reportOrBlock(sp: sp), isPresented: $reporting, titleVisibility: .visible) {
-            if FriendCard.shared.canReport(thread: thread, meId: model.userId) {
+            if model.messages.canReport(friendId) {
                 Button(FriendCard.shared.report(sp: sp)) {
                     Task {
                         let ok = await model.social.reportMessages(friendId)
@@ -125,7 +115,7 @@ struct FriendSheet: View {
             }
             Button(FriendCard.shared.cancel(sp: sp), role: .cancel) {}
         } message: {
-            Text(FriendCard.shared.canReport(thread: thread, meId: model.userId)
+            Text(model.messages.canReport(friendId)
                  ? FriendCard.shared.reportText(sp: sp) + "\n" + FriendCard.shared.blockText(sp: sp) : FriendCard.shared.blockText(sp: sp))
         }
         .alert(notice ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
@@ -143,27 +133,11 @@ struct FriendSheet: View {
     private func tiles(_ list: [QuickSuggestion], name: String, sp: Speech) -> some View {
         LazyVGrid(columns: columns, spacing: 10) {
             ForEach(Array(list.enumerated()), id: \.offset) { _, s in
-                Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: Self.symbol(s.code), label: s.label, reply: s.isReply) }
+                Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
                     .buttonStyle(TilePress())
                     .accessibilityHint(sp.t(en: "Sends it to \(name)", ro: "I-l trimite lui \(name)"))
                     .accessibilityIdentifier("quickSuggestion")
             }
-        }
-    }
-
-    private static func symbol(_ c: QuickCode) -> String {
-        switch c {
-        case .youOk, .imOk: return "face.smiling"
-        case .lunch, .hadLunch: return "fork.knife"
-        case .apres: return "wineglass"
-        case .eta, .etaMin, .notYet, .onLift: return "clock"
-        case .onMyWay, .goAhead: return "arrow.right"
-        case .meetAt, .here: return "mappin.and.ellipse"
-        case .waitForMe, .illWait: return "hand.raised.fill"
-        case .needHelp: return "exclamationmark"
-        case .notNow: return "xmark"
-        case .yes, .ok, .okWaiting, .seeYou: return "checkmark"
-        default: return "eye"
         }
     }
 
@@ -260,8 +234,74 @@ struct FriendSheet: View {
     }
 }
 
+/// Before the first typed message on this phone (the App Store asks for it): what's not OK, and the Terms.
+private struct MessageRules: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @Binding var shown: Bool
+    let agreed: () -> Void
+
+    func body(content: Content) -> some View {
+        let sp = model.speech
+        content.alert(FriendCard.shared.rulesTitle(sp: sp), isPresented: $shown) {
+            Button(FriendCard.shared.rulesAgree(sp: sp)) {
+                model.settings.messageRulesAgreed = true
+                agreed()
+            }
+            Button(FriendCard.shared.rulesRead(sp: sp)) { openURL(AppModel.termsURL) }
+            Button(FriendCard.shared.cancel(sp: sp), role: .cancel) {}
+        } message: { Text(FriendCard.shared.rulesText(sp: sp)) }
+    }
+}
+
+extension View {
+    func messageRules(_ shown: Binding<Bool>, agreed: @escaping () -> Void) -> some View { modifier(MessageRules(shown: shown, agreed: agreed)) }
+}
+
+extension QuickCode {
+    /// On its tile.
+    var symbol: String {
+        switch self {
+        case .youOk, .imOk: return "face.smiling"
+        case .lunch, .hadLunch: return "fork.knife"
+        case .apres: return "wineglass"
+        case .eta, .etaMin, .notYet, .onLift: return "clock"
+        case .onMyWay, .goAhead: return "arrow.right"
+        case .meetAt, .here: return "mappin.and.ellipse"
+        case .waitForMe, .illWait: return "hand.raised.fill"
+        case .needHelp: return "exclamationmark"
+        case .notNow: return "xmark"
+        case .yes, .ok, .okWaiting, .seeYou: return "checkmark"
+        default: return "eye"
+        }
+    }
+}
+
+/// While [chat] is on screen (and the app in front) its messages are read: no red number, no banner. [covered]: a
+/// person's card is on top of it.
+struct ChatOnScreen: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    let chat: String
+    var covered = false
+    /// Before anything is marked as read: where "3 new" goes.
+    var before: () -> Void = {}
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { before(); model.visibleChat = chat; read() }
+            .onDisappear { if model.visibleChat == chat { model.visibleChat = nil } }
+            .onChange(of: model.messages.version) { read() }
+            .onChange(of: phase) { read() }
+            .onChange(of: covered) { _, now in if !now { model.visibleChat = chat; read() } }
+    }
+
+    /// (Still alive on another tab, but not `visibleChat` then.)
+    private func read() { if !covered, phase == .active, model.visibleChat == chat { model.messages.read(chat) } }
+}
+
 /// The card's colours, light and dark (Night / Navy, not grey).
-private enum CardColor {
+enum CardColor {
     static func rgb(_ hex: UInt32) -> UIColor {
         UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
     }
@@ -283,10 +323,14 @@ private enum CardColor {
     static let onHero = Color(uiColor: rgb(0xC5D0E6))
     static let glass = Color(uiColor: rgb(0x1A2338)).opacity(0.82)
     static let sent = Color(uiColor: rgb(0x22376B))
+    /// "3 new" and its line.
+    static let fresh = pair(0xC9230A, 0xFF8A73)
+    /// Behind white numbers: Signal, darkened.
+    static let badge = Color(uiColor: rgb(0xD3260C))
     static let batteryEmpty = Color(uiColor: rgb(0x8E9BB5))
 }
 
-private struct FriendCardHeading: View {
+struct FriendCardHeading: View {
     let text: String
     var body: some View {
         Text(text.uppercased()).font(.display(20)).tracking(0.6).foregroundStyle(CardColor.ink).accessibilityAddTraits(.isHeader)
@@ -496,7 +540,7 @@ private struct FriendConversation: View {
 }
 
 /// One message. Slide it to see when it was sent.
-private struct MessageBubble: View {
+struct MessageBubble: View {
     @Environment(AppModel.self) private var model
     let message: QuickMessage
     let mine: Bool
@@ -553,7 +597,7 @@ private struct MessageBubble: View {
 }
 
 /// One tap sends it: icon square and words. Replies to their question are teal.
-private struct TileLabel: View {
+struct TileLabel: View {
     let symbol: String
     let label: String
     let reply: Bool
@@ -601,9 +645,9 @@ private struct WayLabel: View {
 }
 
 /// "Write your own", open: a box (up to 140 characters) and a send button.
-private struct WriteBox: View {
+struct WriteBox: View {
     @Environment(AppModel.self) private var model
-    let name: String
+    let placeholder: String
     let send: (String) -> Void
     @State private var draft = ""
     @FocusState private var focused: Bool
@@ -612,8 +656,8 @@ private struct WriteBox: View {
         let sp = model.speech
         let ready = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         HStack(spacing: 8) {
-            TextField(FriendCard.shared.placeholder(name: name, sp: sp), text: $draft,
-                      prompt: Text(FriendCard.shared.placeholder(name: name, sp: sp)).foregroundStyle(CardColor.muted), axis: .vertical)
+            TextField(placeholder, text: $draft,
+                      prompt: Text(placeholder).foregroundStyle(CardColor.muted), axis: .vertical)
                 .font(.body(16, .semibold)).foregroundStyle(CardColor.ink).tint(CardColor.edge)
                 .lineLimit(1...5).submitLabel(.send).focused($focused)
                 .onChange(of: draft) { _, now in
