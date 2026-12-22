@@ -4,6 +4,7 @@ import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.WayType
 import app.pistio.core.routing.Itinerary
+import app.pistio.core.routing.RouteStep
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
@@ -30,7 +31,12 @@ class CampiglioRouteTest {
             val r = assertNotNull(router.route(village, map.nearestNode(black70.geometry.first())!!, p, cond))
             val legs = Itinerary.legs(r, map.ways)
             assertTrue(legs.first().title.startsWith("Take gondola 37"), legs.joinToString { it.title })
-            assertTrue(r.duration < 15 * 60, "${r.duration / 60} min")
+            // The walk to the gondola counts, in ski boots; without it no more than a direct way takes.
+            val walk = r.steps.first()
+            assertEquals(RouteStep.TO_START, walk.wayId)
+            assertTrue(walk.duration in walk.distance / 1.7..walk.distance * 1.3 / 1.1 + 1, "${walk.duration} s for ${walk.distance} m")
+            assertEquals(r.steps.sumOf { it.duration }, r.duration, 0.01)
+            assertTrue(r.duration - walk.duration < 15 * 60, "${r.duration / 60} min")
             // No run twice: 85 → 89 → 85 and 50 → 53 → 52 → 50 were a tour round 5 Laghi and Pradalago.
             val runs = legs.flatMap { it.via }
             assertEquals(runs.distinct(), runs, legs.joinToString { it.title })
