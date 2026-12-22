@@ -9,6 +9,7 @@
 
 import { createShakeMatcher } from './shake.js';
 import crypto from 'node:crypto';
+import { FOUNDER_SCHEMA, founderProgress } from './founders.js';
 import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { dashboard, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
 import pg from 'pg';
@@ -386,6 +387,7 @@ export function createApp({
     ...versions.routes,
     ...reengage.routes,
     ...conditions.routes,
+    'GET /api/founders/progress': async (_req, me) => founderProgress(pool, me),
     ...communityRoutes({ q, readJson, HttpError, now, env }),
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
@@ -1047,6 +1049,7 @@ export function createApp({
 
 export async function migrate(pool) {
   await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
+  await pool.query(FOUNDER_SCHEMA);
   await pool.query(COMMUNITY_SCHEMA);
   await pool.query(REACTIVATION_SCHEMA);
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
