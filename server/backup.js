@@ -76,7 +76,7 @@ export function createStore(env, fetchImpl = fetch) {
 
 const minutes = (rev) => { const [a, b] = rev.split('-').map(Number); return b - a; };
 
-export function backupRoutes({ q, HttpError, env, raw, store = createStore(env), limit = createRateLimiter({ max: 3000, windowMs: 3600 * 1000 }) }) {
+export function backupRoutes({ q, onRecording, HttpError, env, raw, store = createStore(env), limit = createRateLimiter({ max: 3000, windowMs: 3600 * 1000 }) }) {
   // Counts and codes only: no user id, no day id, no place.
   const log = (event, data) => console.log(JSON.stringify({ category: 'backup', event, ...data }));
 
@@ -160,6 +160,8 @@ export function backupRoutes({ q, HttpError, env, raw, store = createStore(env),
             if (gone === id || goneRev === rev) await store.del(key);
           }
           log('stored', { bytes: size });
+          // Older releases promised restoration only. Never inspect those backups for badges.
+          if (onRecording && req.headers['x-pistio-badges'] === '1') await onRecording(me, day);
           return { ok: true };
         });
       },

@@ -99,6 +99,9 @@ struct SettingsView: View {
                     Text("Quiet until a junction or lift is coming up. Try “take me to slope 32”.")
                 }
                 if let a = model.account.account {
+                    if !model.isGuest && !a.id.hasPrefix("review:") {
+                        FounderCard().id(a.id)
+                    }
                     Section {
                         LabeledContent("Signed in as", value: a.email ?? a.name ?? "You")
                         Button("Sign out", role: .destructive) {
@@ -156,5 +159,68 @@ struct AccountDeletedView: View {
             Link("Privacy policy", destination: AppModel.privacyURL)
         }
         .padding(32)
+    }
+}
+
+private struct FounderCard: View {
+    @Environment(AppModel.self) private var model
+    @State private var item: PistioServer.Badge?
+    @State private var attempt = 0
+    @State private var failed = false
+    @State private var sharing = false
+    @State private var shareError = false
+    @State private var message: String?
+
+    private func t(_ en: String, _ ro: String) -> String { model.speech.t(en: en, ro: ro) }
+
+    var body: some View {
+        Section(t("My badges", "Insignele mele")) {
+            if let b = item {
+                let title = b.title + (b.badge.map { " #\($0)" } ?? "")
+                Label(title, systemImage: "figure.skiing.downhill").font(.headline).foregroundStyle(Color.brandTeal)
+                if let date = b.earnedOn {
+                    Text(t("Free for life", "Gratuit pe viață") + " · " + date)
+                } else {
+                    LabeledContent(t("Recorded ski days", "Zile de schi înregistrate"), value: "\(b.days) / \(b.requiredDays)")
+                    LabeledContent(t("New skiers invited", "Schiori noi invitați"), value: "\(b.activated) / \(b.requiredFriends)")
+                    Text(t("Each must record one ski day. Only synced recordings count. No imports.",
+                           "Fiecare trebuie să schieze o zi. Contează doar înregistrările sincronizate, fără importuri.")).font(.footnote)
+                    Text(t("\(b.remaining) places left · Free for life", "\(b.remaining) locuri rămase · Gratuit pe viață"))
+                }
+                if b.badge != nil || b.remaining > 0 {
+                    Button(b.badge == nil ? t("Invite friends", "Invită prieteni") : t("Share badge & invite", "Trimite insigna și invitația")) {
+                        sharing = true
+                        Task { await share(b, title: title) }
+                    }.disabled(sharing)
+                }
+                if shareError { Text(t("Couldn't create the link. Try again.", "Link indisponibil. Încearcă din nou.")) }
+            } else if failed {
+                Button(t("Retry loading badges", "Reîncearcă încărcarea")) { attempt += 1 }
+            } else { ProgressView() }
+        }
+        .task(id: attempt) {
+            let start = Date()
+            failed = false
+            do { item = try await model.server.founderBadge() }
+            catch { if Task.isCancelled { return }; failed = true }
+            Diag.log("badges", "loaded", ["ok": !failed, "attempt": attempt, "earned": item?.badge != nil,
+                                          "ms": Int(Date().timeIntervalSince(start) * 1000)])
+        }
+        .sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            if let message { ShareSheet(items: [message]).presentationDetents([.medium, .large]) }
+        }
+    }
+
+    private func share(_ b: PistioServer.Badge, title: String) async {
+        defer { sharing = false }
+        let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: nil, resortId: model.map?.id)
+        shareError = false
+        do {
+            try await model.server.prepareBadgeShare(r.invite)
+            let prefix = b.earnedOn.map { "Pistio · \(title) · \($0)\n" } ?? ""
+            message = prefix + t("Ski with me on Pistio! Open this link again after installing.",
+                                 "Hai la schi cu Pistio! Redeschide linkul după instalare.") + "\n" + r.link
+        } catch { shareError = true }
+        Diag.log("badges", "share_sheet", ["ok": !shareError, "earned": b.badge != nil])
     }
 }

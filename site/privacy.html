@@ -88,7 +88,9 @@
   <ul>
     <li>A copy holds what the day in your logbook holds: the GPS track with times, speeds and altitude, your runs, lift rides and lift waits, and the name of an imported file.</li>
     <li>It is sent about <b>once a day</b> and after you sign in, never while you're recording. Signing in on another phone brings your days back there, and your phones stay in sync.</li>
-    <li>Copies are linked to your account and stored privately with Cloudflare (R2 storage), encrypted in transit and at rest. <b>Other users never see them</b>, and we don't use them for anything except giving them back to you.</li>
+    <li>Copies are linked to your account and stored privately with Cloudflare (R2 storage), encrypted in transit and at rest. <b>Other users never see them</b>. Older apps send backups solely for restoration.</li>
+    <li>In apps with <b>My badges</b>, we also check newly synced recordings for skiing activity during upload. We keep the qualifying calendar date and a one-way track fingerprint to prevent duplicates. Badge checks do not need live sharing and do not keep another copy of your route.</li>
+    <li>We link qualifying invitations to new accounts to count how many people start skiing. We keep badge progress, invitation attribution, awards and their dates with your account until you delete it, even if you delete individual recordings. Sharing your badge is optional and includes a friend invitation.</li>
     <li>Delete a day in the Logbook and its copy is deleted at the next sync. We keep a small marker (a random ID and the day's start and end time), so the day doesn't come back from another phone.</li>
     <li>Deleting your account deletes all the copies.</li>
   </ul>

@@ -79,6 +79,26 @@ final class PistioServer {
         token = nil
     }
 
+    struct Badge: Decodable {
+        let kind, title: String
+        let days, requiredDays, activated, requiredFriends, remaining: Int
+        let badge: Int?
+        let earnedOn: String?
+    }
+
+    func founderBadge() async throws -> Badge {
+        let response = try await call("GET", "/api/badges")
+        guard let list = response["badges"] as? [[String: Any]],
+              let entry = list.first(where: { $0["kind"] as? String == "founding_skier" })
+        else { throw ServerError(status: 0, code: "bad_response") }
+        return try JSONDecoder().decode(Badge.self, from: JSONSerialization.data(withJSONObject: entry))
+    }
+
+    func prepareBadgeShare(_ invite: Invite) async throws {
+        try await register(invite)
+        _ = try await call("POST", "/api/badges/share", ["id": invite.id])
+    }
+
     func register(_ i: Invite) async throws {
         var body: [String: Any] = ["id": i.id, "expiresAt": i.expiresAt]
         if let g = i.groupId { body["groupId"] = g }
@@ -464,6 +484,11 @@ final class PistioServer {
         req.httpMethod = method
         req.timeoutInterval = 60
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        #if !DEBUG
+        if method == "PUT", UserDefaults.standard.string(forKey: "replayTrack") == nil {
+            req.setValue("1", forHTTPHeaderField: "X-Pistio-Badges")
+        }
+        #endif
         if let body { req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type"); req.httpBody = body }
         guard let (data, resp) = try? await URLSession.shared.data(for: req) else { return (0, nil) }
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
