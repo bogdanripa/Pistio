@@ -73,9 +73,11 @@ class FriendCardTest {
     @Test
     fun reportAndBlock() {
         val typed = QuickMessage("a", "them", "me", "text", at = 1.0, text = "hi")
-        assertTrue(FriendCard.canReport(listOf(typed), "me"))
+        assertTrue(FriendCard.canReport(listOf(typed), "them"))
         // Mine, or a one-tap one of theirs: nothing to report.
-        assertFalse(FriendCard.canReport(listOf(typed.copy(fromId = "me", toId = "them"), typed.copy(code = "eta", text = null)), "me"))
+        assertFalse(FriendCard.canReport(listOf(typed.copy(fromId = "me", toId = "them"), typed.copy(code = "eta", text = null)), "them"))
+        // Typed in a group we're both in: that counts too.
+        assertTrue(FriendCard.canReport(listOf(typed.copy(toId = "", groupId = "g")), "them"))
         assertEquals(listOf("b"), PistioJson.decodeBlocked("""{"friends":[],"blocked":[{"id":"b","name":"Bob"}]}""")?.map { it.id })
         assertEquals(emptyList(), PistioJson.decodeBlocked("""{"blocked":[]}"""))
         // A reply that doesn't carry the list leaves it as it was.

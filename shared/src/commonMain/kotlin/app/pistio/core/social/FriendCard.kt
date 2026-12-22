@@ -134,6 +134,6 @@ object FriendCard {
         "Deblocarea nu vă face din nou prieteni: trimite o cerere sau o invitație.")
     fun offline(sp: Speech) = sp.t("Couldn't reach Pistio. Try again when you have signal.", "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal.")
 
-    /** Is there something typed by them that could be reported? */
-    fun canReport(thread: List<QuickMessage>, meId: String): Boolean = thread.any { it.isTyped && it.fromId != meId }
+    /** Is there something typed by [fromId], to me or in a group, that could be reported? */
+    fun canReport(messages: List<QuickMessage>, fromId: String): Boolean = messages.any { it.isTyped && it.fromId == fromId }
 }

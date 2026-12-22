@@ -111,6 +111,24 @@ export function messageText(m, lang) {
   }
 }
 
+/** The same words said to a group: Romanian has its own forms (keep in step with QuickMessages.groupText). */
+export function groupText(m, lang) {
+  const one = messageText(m, lang);
+  if (lang !== 'ro') return one;
+  switch (m.code) {
+    case 'you_ok': return 'Sunteți bine? 🙂';
+    case 'had_lunch': return 'Ați mâncat?';
+    case 'which_lift': return 'Pe ce teleschi sunteți?';
+    case 'eta': return 'În cât timp ajungeți?';
+    case 'where': return 'Unde sunteți?';
+    case 'go_ahead': return 'Mergeți, nu mă așteptați';
+    case 'on_my_way': return one.replace('Vin spre tine', 'Vin spre voi');
+    case 'wait_for_me': return one.replace('Așteaptă-mă', 'Așteptați-mă');
+    case 'ill_wait': return one.replace('Te aștept', 'Vă aștept');
+    default: return one;
+  }
+}
+
 /**
  * Since when a phone has stood still: the earlier still_since while it stays STOPPED within STILL_RADIUS_M of
  * where it stopped, the fix's own time when it has just stopped, null when it's moving (or paused).

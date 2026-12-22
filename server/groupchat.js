@@ -16,7 +16,7 @@ import { isSkiing, REQUEST_TTL_S } from './friendrequests.js';
 import { ACTIVE, LINKED } from './groups.js';
 import { NOT_BLOCKED, refused } from './moderation.js';
 import { allows } from './notifyprefs.js';
-import { CODES, ID_RE, MAX_QUEUED_S, MESSAGE_RETENTION_S, MESSAGE_SYNC_S, TEXT, URGENT, clean, cleanText, messageJson, messageText } from './messages.js';
+import { CODES, ID_RE, MAX_QUEUED_S, MESSAGE_RETENTION_S, MESSAGE_SYNC_S, TEXT, URGENT, clean, cleanText, groupText, messageJson } from './messages.js';
 
 export const GROUP_CHAT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS group_messages (
@@ -110,7 +110,7 @@ export function groupChatRoutes(ctx) {
         for (const p of phones) {
           const lang = p.lang || 'en';
           // Apps from before group chat show it as a group notice (they have no chat to open).
-          const out = await push.send([p], { title: groupName, body: `${fromName}: ${messageText(row, lang)}`, quiet: !urgent && isSkiing(p, t),
+          const out = await push.send([p], { title: groupName, body: `${fromName}: ${groupText(row, lang)}`, quiet: !urgent && isSkiing(p, t),
             data: p.chat ? data : { kind: 'group', groupId: row.group_id }, badge });
           gone = gone.concat(out.gone || []);
         }
