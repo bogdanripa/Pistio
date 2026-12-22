@@ -80,11 +80,11 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle("Share my live location with friends", isOn: $settings.shareLiveLocation)
-                    Toggle("Help improve the map with my tracks", isOn: $settings.contributeTraces)
+                    Toggle("Share my lift waits", isOn: $settings.contributeTraces)
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("While you ski, friends at the same ski area as you see where you are. Map tracks are anonymous.")
+                    Text("While you ski, friends at the same ski area as you see where you are. Lift waits help everyone avoid the queues and never show your name.")
                 }
                 Section {
                     Toggle("Spoken guidance", isOn: $settings.voiceGuidance)
@@ -115,9 +115,6 @@ struct SettingsView: View {
                     } footer: {
                         Text("Deleting erases everything Pistio keeps on this iPhone.")
                     }
-                }
-                Section("Pilot") {
-                    Toggle("Moderator mode", isOn: $settings.moderatorMode)
                 }
                 Section {
                     LabeledContent("Version", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")

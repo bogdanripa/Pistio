@@ -624,7 +624,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     }
 }
 
-/** Community contributions, stored locally until the sync backend exists. */
+/** Community reports and map corrections made or received on this phone. */
 class ContributionRepository(filesDir: File, private val scope: CoroutineScope) {
     private val file = File(filesDir, "community/contributions.json").apply { parentFile?.mkdirs() }
     private val book = ContributionBook(runCatching { PistioJson.decodeContributions(file.readText()) }.getOrDefault(emptyList()))
@@ -643,10 +643,13 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
     fun submit(c: Contribution) {
         app.pistio.android.Diag.log("contribute", "submit", mapOf("kind" to c.kind.name, "way" to c.wayId))
         change { submit(c, Time.now()) }
+        onSubmit(c)
     }
     fun confirm(id: String, user: String) = change { confirm(id, user, Time.now()) }
     fun dispute(id: String, user: String) = change { dispute(id, user, Time.now()) }
-    fun moderate(id: String, approve: Boolean) = change { moderate(id, approve, Time.now()) }
+
+    /** Every report or correction made on this phone. */
+    var onSubmit: (Contribution) -> Unit = {}
 
     private val pacer = app.pistio.core.community.ReportPacer()
     private var syncing = false
@@ -704,7 +707,7 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
         logEvents()
         _all.value = book.all
         val json = PistioJson.encodeContributions(book.all)
-        scope.launch(writer) { file.writeText(json) }
+        scope.launch(writer) { file.writeWhole(json) }
     }
 }
 

@@ -23,7 +23,6 @@ data class SettingsState(
     val shareLiveLocation: Boolean = true,
     /** Separate opt-in for de-identified traces used in map discovery. */
     val contributeTraces: Boolean = true,
-    val moderatorMode: Boolean = false,
     val liftsCloseHour: Int = 16,
     val lastResortId: String? = null,
     /** Spoken turn-by-turn guidance while following a route. */
@@ -78,7 +77,6 @@ class Settings(context: Context) {
             ability = runCatching { Ability.valueOf(prefs.getString("ability", "")!!) }.getOrDefault(Ability.INTERMEDIATE),
             shareLiveLocation = prefs.getBoolean("shareLiveLocation", true),
             contributeTraces = prefs.getBoolean("contributeTraces", true),
-            moderatorMode = prefs.getBoolean("moderatorMode", false),
             liftsCloseHour = prefs.getInt("liftsCloseHour", 16),
             lastResortId = prefs.getString("lastResort", null),
             voiceGuidance = prefs.getBoolean("voiceGuidance", true),
@@ -108,7 +106,6 @@ class Settings(context: Context) {
             .putString("ability", s.ability.name)
             .putBoolean("shareLiveLocation", s.shareLiveLocation)
             .putBoolean("contributeTraces", s.contributeTraces)
-            .putBoolean("moderatorMode", s.moderatorMode)
             .putInt("liftsCloseHour", s.liftsCloseHour)
             .putString("lastResort", s.lastResortId)
             .putBoolean("voiceGuidance", s.voiceGuidance)

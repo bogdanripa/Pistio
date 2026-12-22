@@ -189,7 +189,7 @@ class AppContainer(app: Application) {
     val tiles = TilePrefetch(app)
     val presence = PresenceManager(app)
     val autoResort = AutoResort(resorts, scope, app.filesDir, { SkiAreas.catalog(app) }, { tracker.state.value.isRecording })
-    val problems = ProblemRepository(app.filesDir, scope)
+    val problems = ProblemRepository(app.filesDir, server, scope)
     /** Remembers across launches which waits it already shared, so a relaunch mid-day doesn't send them again. */
     private val queuePrefs = app.getSharedPreferences("queues", android.content.Context.MODE_PRIVATE)
     private val queueWatcher = LiveQueueWatcher().apply { restore(queuePrefs.getString("sent", null)) }
@@ -308,6 +308,7 @@ class AppContainer(app: Application) {
             // Just signed in: this account's ski days come back (not waited for).
             scope.launch { backup.sync("sign_in") }
         }
+        problems.flush()
         social.sync(settings.current.displayName.takeIf { it != "Me" })
         push.register()
         syncFriendDaysSetting()
@@ -418,6 +419,10 @@ class AppContainer(app: Application) {
     }
 
     init {
+        // A map correction goes to the team, who check it before the map changes for everyone.
+        contributions.onSubmit = { c ->
+            app.pistio.core.community.ProblemReport.correction(c, "android ${BuildConfigShim.VERSION}")?.let(problems::submit)
+        }
         social.onNewFriends = ::announceNewFriends
         friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
         friends.checkFriends = { connectServer(null) }

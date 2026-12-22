@@ -10,6 +10,8 @@ final class ContributionStore {
     private(set) var all: [Contribution] = []
     @ObservationIgnored private var book = PistioCore.shared.contributionBook(initial: [])
     @ObservationIgnored var onChange: (() -> Void)?
+    /// Every report or correction made on this phone.
+    @ObservationIgnored var onSubmit: ((Contribution) -> Void)?
 
     private var url: URL { FileStore.directory("community").appendingPathComponent("contributions.json") }
 
@@ -34,10 +36,9 @@ final class ContributionStore {
         return book.activeReports(resortId: resortID)
     }
 
-    func submit(_ c: Contribution) { book.submit(c: c, now: Date().epoch); changed() }
+    func submit(_ c: Contribution) { book.submit(c: c, now: Date().epoch); changed(); onSubmit?(c) }
     func confirm(_ id: String, by user: String) { book.confirm(id: id, user: user, now: Date().epoch); changed() }
     func dispute(_ id: String, by user: String) { book.dispute(id: id, user: user, now: Date().epoch); changed() }
-    func moderate(_ id: String, approve: Bool) { book.moderate(id: id, approve: approve, now: Date().epoch); changed() }
 
     @ObservationIgnored private let pacer = ReportPacer()
     @ObservationIgnored private var syncing = false

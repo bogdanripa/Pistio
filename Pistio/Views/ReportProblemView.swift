@@ -91,7 +91,7 @@ struct ReportProblemSheet: View {
         let coord = model.recorder.lastPoint?.coordinate ?? poi?.coordinate ?? way?.geometry.first
         model.problems.submit(ProblemReport.companion.create(
             kind: kind, text: text, authorId: model.userId, now: Date().epoch, resortId: model.map?.id,
-            wayId: way?.id, poiId: poi?.id, contributionId: contributionId, coordinate: coord, client: "ios " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")))
+            wayId: way?.id, poiId: poi?.id, contributionId: contributionId, coordinate: coord, client: ProblemReport.client))
         // Something someone added is wrong or offensive: stop showing it to me right away.
         if let contributionId, kind == .offensive || kind == .badReport {
             model.contributions.dispute(contributionId, by: model.userId)
@@ -144,4 +144,9 @@ private struct ProblemChoice: View {
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: selected)
     }
+}
+
+extension ProblemReport {
+    /// "ios 1.0.7": which app a report came from.
+    static var client: String { "ios " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
 }
