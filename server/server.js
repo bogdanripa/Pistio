@@ -15,7 +15,8 @@ import pg from 'pg';
 import nodemailer from 'nodemailer';
 import zlib from 'node:zlib';
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
-import { createOverpass, OVERPASS_SCHEMA, mapQuery, validBox, parseCatalog } from './overpass.js';
+import { createOverpass, OVERPASS_SCHEMA, validBox } from './overpass.js';
+import { createMaps, createMapStore, mapAreas, MAPS_SCHEMA } from './maps.js';
 import { readFileSync } from 'node:fs';
 import { createApkResolver } from './apk.js';
 import { serve, exitOnSignals } from './lifecycle.js';
@@ -280,7 +281,7 @@ export const verifyAny = (idToken, provider) => (provider === 'apple' ? verifyAp
 // --- The app --------------------------------------------------------------------------------------
 
 export function createApp({
-  pool, verify = verifyAny, apple = { refreshToken: appleRefreshToken, revoke: appleRevoke }, overpass = createOverpass({ pool }),
+  pool, verify = verifyAny, apple = { refreshToken: appleRefreshToken, revoke: appleRevoke }, overpass = createOverpass({ pool }), maps = null,
   shakes = createShakeMatcher(), latestApk = createApkResolver(), notifyTestflight = createNotifier(),
   testflightLimit = createRateLimiter({ max: 5, windowMs: 3600 * 1000 }),
   queueLimit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }),
@@ -689,14 +690,17 @@ export function createApp({
     /**
      * A ski area's map data: { id, name, bbox: [minLat, minLon, maxLat, maxLon], query? } -> the raw
      * Overpass JSON the apps would get from a public mirror. The query is built here from bbox (the
-     * client's is ignored), cached 7 days, then served stale while it refreshes.
+     * client's is ignored), cached 7 days, then served stale while it refreshes. Catalog areas come from the
+     * published files (maps.js), which newer apps read directly.
      */
     'POST /api/area': async (req, _me, _params, res) => {
       const b = await readJson(req);
       const box = validBox(b.bbox);
       if (!box) throw new HttpError(400, 'bad_bbox');
       try {
-        const { body, cache } = await overpass.get(mapQuery(box));
+        const file = await maps?.get(box);
+        if (file) { sendRaw(req, res, file, { 'x-pistio-cache': 'file' }); return RAW; }
+        const { body, cache } = await overpass.area(box);
         sendRaw(req, res, body, { 'x-pistio-cache': cache });
         return RAW;
       } catch (e) {
@@ -1071,7 +1075,7 @@ export async function migrate(pool) {
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
-  await pool.query(BACKUP_SCHEMA);
+  await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -1084,18 +1088,22 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     pool.on('error', (e) => console.error('pg pool:', e.message));
     await migrate(pool);
     const overpass = createOverpass({ pool });
-    handle = createApp({ pool, overpass });
-    // Keep the preset ski areas warm: now and once a day.
-    overpass.warm().catch(() => {});
-    setInterval(() => overpass.warm().catch(() => {}), 24 * 3600 * 1000).unref();
-    // Every catalog ski area cached ahead of time (first pass takes a few days), then again daily.
+    // Every catalog ski area as a file in the public maps bucket: published once, then kept fresh (checked daily).
+    let maps = null;
     try {
-      const areas = parseCatalog(readFileSync(new URL('./skiareas.tsv', import.meta.url), 'utf8'));
-      let crawling = false;
-      const crawl = () => { if (crawling) return; crawling = true; overpass.crawl(areas).catch(() => {}).finally(() => { crawling = false; }); };
-      setTimeout(crawl, 60_000).unref();
-      setInterval(crawl, 24 * 3600 * 1000).unref();
-    } catch (e) { console.error('catalog:', e.message); }
+      const store = createMapStore(process.env);
+      if (store) maps = createMaps({ pool, overpass, store, areas: mapAreas(readFileSync(new URL('./skiareas.tsv', import.meta.url), 'utf8')) });
+      else console.log('maps: no bucket configured');
+    } catch (e) { console.error('maps:', e.message); }
+    handle = createApp({ pool, overpass, maps });
+    // Keep the areas outside the catalog that people open warm (and the presets, without the bucket): now and daily.
+    const warm = () => overpass.warm({ presets: !maps }).catch(() => {});
+    warm(); setInterval(warm, 24 * 3600 * 1000).unref();
+    if (maps) {
+      const publish = () => maps.run().catch((e) => console.error('maps:', e.message));
+      setTimeout(publish, 60_000).unref();
+      setInterval(publish, 24 * 3600 * 1000).unref();
+    }
     // Beta sign-ups are kept at most 12 months (privacy policy, section 12).
     const purge = () => pool.query(`DELETE FROM testflight_requests WHERE created_at < now() - interval '12 months'`).catch(() => {});
     purge(); setInterval(purge, 24 * 3600 * 1000).unref();
