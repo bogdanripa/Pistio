@@ -16,6 +16,10 @@ final class AccountStore {
     /// Set once the account was deleted on this launch: the app shows a final screen until relaunch,
     /// because the in-memory stores still hold data that is already gone from disk.
     private(set) var deleted = false
+    /// Waiting for the server to confirm the account's deletion.
+    private(set) var deleting = false
+    /// Why the last deletion wasn't confirmed (nothing was erased); shown in Settings until dismissed.
+    var deletionProblem: AccountDeletion.Outcome?
     /// The latest Google ID token, to send to the Pistio backend (which must verify it).
     @ObservationIgnored private(set) var idToken: String?
     /// The friends server, told about sign-out and account deletion.
@@ -164,10 +168,42 @@ final class AccountStore {
         UserDefaults.standard.removeObject(forKey: Self.key)
     }
 
-    /// Revokes Pistio's Google access and forgets the account. AppModel.deleteAccount() wipes the rest.
-    func deleteAccount() async {
-        // Friends, groups and shared location on the server go first, while there's still a session.
-        await server?.deleteAccount()
+    /// Friends, groups, shared location and backups on the server go first, while there's still a session.
+    /// True once the server confirmed; otherwise nothing changed and [deletionProblem] says why.
+    func deleteOnServer(name: String?) async -> Bool {
+        guard !deleting, let account, let server else { return false }
+        // Local profiles (simulator only) have nothing on the server.
+        if account.id.hasPrefix("dev-") { return true }
+        deleting = true
+        defer { deleting = false }
+        deletionProblem = nil
+        let result = await server.deleteAccount { await self.renewSession(name: name) }
+        if result != .confirmed {
+            // Offline fails at once: let the last alert close first, or the new one may not show.
+            try? await Task.sleep(for: .milliseconds(600))
+            deletionProblem = result
+        }
+        return result == .confirmed
+    }
+
+    /// A new server session without asking the skier anything: Google can, Apple only right after a sign-in.
+    private func renewSession(name: String?) async -> Bool {
+        guard let server else { return false }
+        if isApple {
+            guard let apple else { return false }
+            return await server.signInApple(identityToken: apple.identityToken, authorizationCode: apple.authorizationCode,
+                                            fullName: apple.fullName ?? name)
+        }
+        // The store reviewer has no Google account behind the session.
+        guard account?.id.hasPrefix("review:") == false else { return false }
+        await restore()
+        guard let idToken else { return false }
+        return await server.signIn(idToken: idToken, name: name)
+    }
+
+    /// After the server confirmed: revokes Pistio's Google access and forgets the account.
+    /// AppModel.deleteAccount() wipes the rest.
+    func finishDeletion() async {
         if isConfigured { try? await GIDSignIn.sharedInstance.disconnect() }
         signOut()
         deleted = true

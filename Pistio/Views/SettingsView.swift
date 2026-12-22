@@ -109,7 +109,18 @@ struct SettingsView: View {
                             model.account.signOut()
                             dismiss()
                         }
-                        Button("Delete account", role: .destructive) { confirmDelete = true }
+                        .disabled(model.account.deleting)
+                        Button(role: .destructive) { confirmDelete = true } label: {
+                            if model.account.deleting {
+                                HStack(spacing: 8) {
+                                    ProgressView()
+                                    Text(AccountDeletion.shared.deleting(sp: model.speech))
+                                }
+                            } else {
+                                Text("Delete account")
+                            }
+                        }
+                        .disabled(model.account.deleting)
                     } header: {
                         Text("Account")
                     } footer: {
@@ -140,6 +151,19 @@ struct SettingsView: View {
                 Text("This signs you out of Google and erases everything Pistio keeps on this iPhone: your logbook and ski days, "
                      + "friends, crew, unsent reports and settings. It can't be undone. Data you shared with others is handled "
                      + "as described in the privacy policy; email support@pistioapp.com to have it removed.")
+            }
+            .alert(AccountDeletion.shared.title(sp: model.speech),
+                   isPresented: Binding(get: { model.account.deletionProblem != nil },
+                                        set: { if !$0 { model.account.deletionProblem = nil } }),
+                   presenting: model.account.deletionProblem) { problem in
+                if AccountDeletion.shared.canRetry(r: problem) {
+                    Button(AccountDeletion.shared.retry(sp: model.speech)) { Task { await model.deleteAccount() } }
+                    Button(model.speech.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+                } else {
+                    Button("OK", role: .cancel) {}
+                }
+            } message: { problem in
+                Text(AccountDeletion.shared.message(r: problem, sp: model.speech))
             }
         }
     }

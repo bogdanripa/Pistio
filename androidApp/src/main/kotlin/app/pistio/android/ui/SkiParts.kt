@@ -94,6 +94,7 @@ import app.pistio.android.AppViewModel
 import app.pistio.android.Tab
 import app.pistio.android.data.Ability
 import app.pistio.core.BoundingBox
+import app.pistio.core.account.AccountDeletion
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.Provenance
@@ -325,7 +326,8 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         if (account != null && !vm.account.isGuest && !vm.account.isReview) {
             androidx.compose.runtime.key(vm.userId) { FounderCard(vm) }
         }
-        TextButton(onClick = { scope.launch { vm.account.signOut() } }) { Text("Sign out") }
+        val deleting by vm.account.deleting.collectAsStateWithLifecycle()
+        TextButton(onClick = { scope.launch { vm.account.signOut() } }, enabled = !deleting) { Text("Sign out") }
         DeleteAccountButton(vm)
         Spacer(Modifier.padding(12.dp))
     }
@@ -343,11 +345,40 @@ fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 fun DeleteAccountButton(vm: AppViewModel) {
     val sp = vm.container.speech()
-    val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     var confirm by remember { mutableStateOf(false) }
-    TextButton(onClick = { confirm = true }) {
-        Text(sp.t("Delete account", "Șterge contul"), color = MaterialTheme.colorScheme.error)
+    val deleting by vm.account.deleting.collectAsStateWithLifecycle()
+    val problem by vm.account.deletionProblem.collectAsStateWithLifecycle()
+    // In the app's scope: leaving Settings must not stop it between the server's yes and the wipe.
+    fun delete() {
+        vm.container.scope.launch {
+            val name = vm.settings.current.displayName.takeIf { it != "Me" } ?: vm.account.account.value?.firstName
+            vm.account.deleteAccount(context, name)
+        }
+    }
+    TextButton(onClick = { confirm = true }, enabled = !deleting) {
+        if (deleting) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(AccountDeletion.deleting(sp))
+        } else {
+            Text(sp.t("Delete account", "Șterge contul"), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    problem?.let { p ->
+        AlertDialog(
+            onDismissRequest = { vm.account.dismissDeletionProblem() },
+            title = { Text(AccountDeletion.title(sp)) },
+            text = { Text(AccountDeletion.message(p, sp)) },
+            confirmButton = {
+                if (AccountDeletion.canRetry(p)) TextButton(onClick = { delete() }) { Text(AccountDeletion.retry(sp)) }
+                else TextButton(onClick = { vm.account.dismissDeletionProblem() }) { Text("OK") }
+            },
+            dismissButton = {
+                if (AccountDeletion.canRetry(p)) TextButton(onClick = { vm.account.dismissDeletionProblem() }) { Text(sp.t("Cancel", "Anulează")) }
+            },
+        )
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
@@ -367,7 +398,7 @@ fun DeleteAccountButton(vm: AppViewModel) {
                 Text(sp.t("Privacy policy", "Politica de confidențialitate"))
             }
         } },
-        confirmButton = { TextButton(onClick = { confirm = false; scope.launch { vm.account.deleteAccount() } }) {
+        confirmButton = { TextButton(onClick = { confirm = false; delete() }) {
             Text(sp.t("Delete", "Șterge"), color = MaterialTheme.colorScheme.error)
         } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.t("Cancel", "Anulează")) } },

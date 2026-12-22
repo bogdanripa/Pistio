@@ -588,14 +588,17 @@ final class AppModel {
     /// "Delete account" (App Store 5.1.1(v)): the friends server forgets the account (friendships,
     /// groups, shared location), Google access is revoked, everything running stops, and all data on
     /// this iPhone is erased (logbook, friends, crew, outbox, contributions, settings, caches).
+    /// Nothing here stops or goes until the server confirmed (AccountStore.deletionProblem says why not).
     func deleteAccount() async {
+        guard await account.deleteOnServer(name: settings.displayName == "Me" ? account.account?.firstName : settings.displayName)
+        else { return }
         navigator.stop()
         messages.clear()
         // Everything on this phone goes, today's track too.
         if recorder.isRecording { recorder.discardRecording() }
         liveActivity.end()
         presence.clearNotifications()
-        await account.deleteAccount()
+        await account.finishDeletion()
         let fm = FileManager.default
         for dir in [FileManager.SearchPathDirectory.applicationSupportDirectory, .cachesDirectory, .documentDirectory] {
             for url in fm.urls(for: dir, in: .userDomainMask) {
