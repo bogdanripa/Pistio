@@ -26,6 +26,7 @@ import { TESTFLIGHT_SCHEMA, createBudget, createNotifier, createRateLimiter, val
 import { createPlaces } from './places.js';
 import { SESSIONS_SCHEMA, createSessions } from './sessions.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
+import { testConfig, testKeyMatches, testUser } from './testaccounts.js';
 import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, cleanHeading, fixTime, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
 import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
 import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
@@ -306,6 +307,7 @@ export function createApp({
   areaFetchTotal = createRateLimiter({ max: 40, windowMs: 3600 * 1000 }),
   places = createPlaces(),
   reviewLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  testLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
   friendRequestLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
   emailLookupLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
   messageLimit = createRateLimiter({ max: MESSAGE_RATE, windowMs: 3600 * 1000 }),
@@ -541,6 +543,27 @@ export function createApp({
       const session = await startSession(REVIEW_USER, REVIEW_USER.name);
       await seedReviewFriends(q, now());
       return session;
+    },
+
+    /**
+     * Test accounts for the build Mac (testaccounts.js): { key, slot } -> same answer as /api/session, for
+     * `google:pistio-test-<slot>`. 404 unless PISTIO_TEST_KEY is set; only debug app builds call it.
+     */
+    'POST /api/auth/test': async (req) => {
+      const cfg = testConfig(env);
+      if (!cfg) throw new HttpError(404, 'not_found');
+      const ip = clientIp(req);
+      if (!testLimit(ip)) {
+        console.log('test sign-in: rate limited', JSON.stringify({ ip }));
+        throw new HttpError(429, 'too_many_requests');
+      }
+      const body = await readJson(req, 4096);
+      const ok = testKeyMatches(cfg, typeof body.key === 'string' ? body.key : '');
+      const who = testUser(body.slot);
+      console.log('test sign-in:', ok && who ? 'ok' : 'failed', JSON.stringify({ ip, slot: who ? body.slot : null }));
+      if (!ok) throw new HttpError(401, 'bad_key');
+      if (!who) throw new HttpError(400, 'bad_slot');
+      return startSession(who, who.name);
     },
 
     /** The name friends see (the app lets people pick their own). */
@@ -1078,7 +1101,7 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
+    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/auth/test', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
       'GET /api/message-reports/:id', 'PUT /api/message-reports/:id'].includes(key) };
   });
 

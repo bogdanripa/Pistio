@@ -152,6 +152,25 @@ final class AccountStore {
         }
     }
 
+    #if DEBUG
+    /// Simulator tests on the build Mac (`-testAccount <slot> -testKey <key>`): signs in as the test user
+    /// `google:pistio-test-<slot>` with a real server session, so sign-out, account deletion and live
+    /// location can be tested. The key comes from ~/.pistio on the Mac, never from the repo.
+    func signInTest(key: String, slot: String) async {
+        guard let server else { return }
+        do {
+            let user = try await server.signInTest(key: key, slot: slot)
+            error = nil
+            // Account ids are stored without the "google:" prefix, like a Google sign-in.
+            let id = user.id.hasPrefix("google:") ? String(user.id.dropFirst("google:".count)) : user.id
+            save(Account(id: id, email: nil, name: user.name, pictureUrl: nil, signedInAt: Date().epoch))
+            Diag.log("account", "test_signin_ok")
+        } catch {
+            Diag.log("account", "test_signin_failed", ["status": PistioServer.status(of: error)], level: "warn")
+        }
+    }
+    #endif
+
     #if DEBUG || PISTIO_REPLAY
     /// Simulator testing only: a local profile (never in App Store builds).
     func continueAsDeveloper() {

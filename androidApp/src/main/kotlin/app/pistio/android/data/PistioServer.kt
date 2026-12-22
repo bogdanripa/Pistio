@@ -74,6 +74,18 @@ class PistioServer(context: Context) {
         return user.getString("id") to user.optString("name", "Play Reviewer")
     }
 
+    /**
+     * The build Mac's test accounts (server/testaccounts.js): a real session for `google:pistio-test-<slot>`.
+     * Debug builds only (the caller checks); the key comes from the Mac, never from the repo.
+     */
+    suspend fun signInTest(key: String, slot: String): Pair<String, String> {
+        sendSignOuts()
+        val r = call("POST", "/api/auth/test", JSONObject().put("key", key).put("slot", slot), auth = false)
+        val user = r.getJSONObject("user")
+        signedIn(r.getString("token"))
+        return user.getString("id") to user.optString("name", "Test")
+    }
+
     // Signing out (server/sessions.js)
 
     private var signOuts: List<PendingSignOut>

@@ -664,6 +664,11 @@ final class AppModel {
         // `-devSignIn YES -openLatestDay YES`: signed in as the developer, straight to the newest Logbook day.
         if UserDefaults.standard.bool(forKey: "devSignIn"), account.account == nil { account.continueAsDeveloper(); settings.askedLevel = true }
         #if DEBUG
+        // `-testAccount <slot> -testKey <key>`: the build Mac's server test account (server/testaccounts.js).
+        if let slot = UserDefaults.standard.string(forKey: "testAccount"), let key = UserDefaults.standard.string(forKey: "testKey"),
+           account.account?.id != "pistio-test-\(slot)" {
+            Task { await account.signInTest(key: key, slot: slot); settings.askedLevel = true }
+        }
         // `-discardDay YES` (UI tests): drop a day restored from the checkpoint, so tests start clean.
         if UserDefaults.standard.bool(forKey: "discardDay"), recorder.isRecording { recorder.discardRecording() }
         // `-demoBriefing YES`: Madonna di Campiglio's page as the 7 AM briefing opens it, with made-up weather.

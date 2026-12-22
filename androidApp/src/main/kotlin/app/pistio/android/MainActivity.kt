@@ -43,6 +43,12 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) intent?.let { i ->
             i.getIntExtra("debug.pistio.area_busy", -1).takeIf { it >= 0 }?.let { app.pistio.android.data.ResortRepository.forceBusyLoads = it }
             i.getLongExtra("debug.pistio.area_busy_retry_ms", -1L).takeIf { it > 0 }?.let { app.pistio.android.data.ResortRepository.busyRetryMs = it }
+            // The build Mac's server test account (server/testaccounts.js); the key comes from ~/.pistio on the Mac.
+            val slot = i.getStringExtra("debug.pistio.test_slot")
+            val key = i.getStringExtra("debug.pistio.test_key")
+            if (slot != null && key != null && vm.account.account.value?.id != "pistio-test-$slot") {
+                lifecycleScope.launch { vm.account.signInTest(key, slot) }
+            }
         }
         // Opened again (not a rotation) while exploring another area: home, or my own resort if I'm at one.
         if (savedInstanceState == null) vm.container.autoResort.takeIf { it.browsing.value }?.let { auto ->

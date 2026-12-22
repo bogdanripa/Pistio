@@ -141,6 +141,23 @@ class AccountRepository(private val context: Context) {
         }
     }
 
+    /**
+     * Emulator tests on the build Mac (`am start -e debug.pistio.test_slot a -e debug.pistio.test_key <key>`):
+     * signs in as `google:pistio-test-<slot>` with a real server session. Debug builds only.
+     */
+    suspend fun signInTest(key: String, slot: String) {
+        if (!app.pistio.android.BuildConfig.DEBUG) return
+        val srv = server ?: return
+        try {
+            val (id, name) = srv.signInTest(key, slot)
+            // Stored without "google:", like a Google sign-in (Account.userId adds it back).
+            save(Account(id.removePrefix("google:"), null, name, null, Time.now()))
+            app.pistio.android.Diag.log("account", "test_signin_ok")
+        } catch (e: Exception) {
+            app.pistio.android.Diag.log("account", "test_signin_failed", mapOf("status" to PistioServer.status(e)), "warn")
+        }
+    }
+
     /** Signed in with the store reviewer account (no Google session behind it). */
     val isReview: Boolean get() = account.value?.id?.startsWith("review:") == true
 

@@ -1,4 +1,4 @@
-import { isReview } from './rideshare.js';
+import { worldOf, worldSql } from './testaccounts.js';
 import { createRateLimiter } from './testflight.js';
 import { HERE_S } from './conditions.js';
 
@@ -28,10 +28,10 @@ export function communityRoutes({ q, readJson, HttpError, now, env }) {
 
   // One snapshot replaces the client's previous list for this resort. Never return individual votes.
   async function snapshot(area, me, t) {
-    const review = isReview(me);
+    const world = worldOf(me);
     const { rows: [traffic] } = await q(`SELECT count(*)::int AS active FROM locations
       WHERE area = $1 AND updated_at > $2 AND NOT paused AND day_start IS NOT NULL
-        AND (user_id LIKE 'review:%') = $3`, [area, t - window, review]);
+        AND ${worldSql('user_id')} = $3`, [area, t - window, world]);
     const required = 2 + Math.floor(traffic.active / step);
     const { rows } = await q(`SELECT way_id AS "wayId", kind,
       count(*) FILTER (WHERE vote = 'confirm')::int AS confirmations,
@@ -40,9 +40,9 @@ export function communityRoutes({ q, readJson, HttpError, now, env }) {
       min(expires) AS "refreshAt", max(expires) FILTER (WHERE vote = 'confirm') AS "expiresAt",
       max(vote) FILTER (WHERE user_id = $4) AS mine
       FROM way_votes WHERE area = $1 AND expires > $2 AND vote <> 'withdraw'
-        AND (user_id LIKE 'review:%') = $3
+        AND ${worldSql('user_id')} = $3
       GROUP BY way_id, kind HAVING bool_or(vote = 'confirm')
-      ORDER BY "observedAt" DESC, way_id, kind`, [area, t, review, me]);
+      ORDER BY "observedAt" DESC, way_id, kind`, [area, t, world, me]);
     return { area, asOf: t, required, reports: rows.map(r => {
       const confirmed = r.confirmations - r.disputes >= required;
       return { ...r, confirmed, avoid: confirmed && r.kind === 'CLOSURE' };
