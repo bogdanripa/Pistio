@@ -546,6 +546,7 @@ final class AppModel {
     @ObservationIgnored private var lastQueueCheck = Date.distantPast
 
     static let privacyURL = URL(string: "https://pistioapp.com/privacy.html")!
+    static let termsURL = URL(string: "https://pistioapp.com/terms.html")!
 
     /// "Delete account" (App Store 5.1.1(v)): the friends server forgets the account (friendships,
     /// groups, shared location), Google access is revoked, everything running stops, and all data on
@@ -943,6 +944,10 @@ final class AppSettings {
     var nameConfirmed: Bool {
         didSet { UserDefaults.standard.set(nameConfirmed, forKey: "nameConfirmed") }
     }
+    /// Agreed to the rules for typed messages (asked once, before the first one).
+    var messageRulesAgreed: Bool {
+        didSet { UserDefaults.standard.set(messageRulesAgreed, forKey: "messageRulesAgreed") }
+    }
     var displayName: String {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }
     }
@@ -996,6 +1001,7 @@ final class AppSettings {
         ability = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         displayName = d.string(forKey: "displayName") ?? "Me"
         nameConfirmed = d.bool(forKey: "nameConfirmed")
+        messageRulesAgreed = d.bool(forKey: "messageRulesAgreed")
         shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
         notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true

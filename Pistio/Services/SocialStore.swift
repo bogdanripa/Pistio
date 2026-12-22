@@ -32,6 +32,9 @@ final class SocialStore {
     /// A line to show after sending or answering a request ("Request sent…", "You and Bogdan are now friends.").
     var requestNote: String?
 
+    /// People I blocked, as the server last said (Manage friends lists them, to unblock).
+    private(set) var blocked: [RequestPerson] = []
+
     @ObservationIgnored let server: PistioServer
     /// Called with friends who appeared in a sync (someone opened my invite on their phone).
     @ObservationIgnored var onNewFriends: ([Shared.Friend]) -> Void = { _ in }
@@ -220,6 +223,7 @@ final class SocialStore {
             // The first sync after launch only catches up (no "new friend" for everyone already there).
             if synced, !fresh.isEmpty { onNewFriends(fresh) }
             synced = true
+            if let list = PistioJson.shared.decodeBlocked(s: reply.raw) { blocked = list }
             onSocialReply(reply.raw)
         }
     }
@@ -372,6 +376,47 @@ final class SocialStore {
         save(graph.removeFriend(id: id))
         let server = self.server
         Task { try? await server.removeFriend(id) }
+    }
+
+    /// Block [person] on the server, then here. False when the server couldn't be reached (nothing changes then).
+    func block(_ person: RequestPerson) async -> Bool {
+        // Demo friends live on this phone only.
+        if person.id.hasPrefix("demo-") { blocked = blocked.filter { $0.id != person.id } + [person]; return true }
+        do {
+            if let list = PistioJson.shared.decodeBlocked(s: try await server.block(person.id)) { blocked = list }
+            save(graph.removeFriend(id: person.id))
+            Diag.log("friends", "blocked")
+            return true
+        } catch {
+            Diag.log("friends", "block_failed", ["status": PistioServer.status(of: error)], level: "warn")
+            return false
+        }
+    }
+
+    /// Takes the block back. It doesn't make us friends again.
+    func unblock(_ person: RequestPerson) async -> Bool {
+        if person.id.hasPrefix("demo-") { blocked.removeAll { $0.id == person.id }; return true }
+        do {
+            if let list = PistioJson.shared.decodeBlocked(s: try await server.unblock(person.id)) { blocked = list }
+            Diag.log("friends", "unblocked")
+            return true
+        } catch {
+            Diag.log("friends", "unblock_failed", ["status": PistioServer.status(of: error)], level: "warn")
+            return false
+        }
+    }
+
+    /// Report what [userId] typed to me. False when the server couldn't be reached.
+    func reportMessages(_ userId: String) async -> Bool {
+        if userId.hasPrefix("demo-") { return true }
+        do {
+            try await server.reportMessages(id: QuickMessages.shared.doNewId(), userId: userId)
+            Diag.log("messages", "reported")
+            return true
+        } catch {
+            Diag.log("messages", "report_failed", ["status": PistioServer.status(of: error)], level: "warn")
+            return false
+        }
     }
 
     func leaveGroup(_ id: String) {

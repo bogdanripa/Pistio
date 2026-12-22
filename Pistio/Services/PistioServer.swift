@@ -135,7 +135,7 @@ final class PistioServer {
     /// channel (App Store or TestFlight), so a newer build is announced once.
     func putPushToken(_ token: String, sandbox: Bool, lang: String) async throws {
         var body: [String: Any] = ["token": token, "platform": "ios", "env": sandbox ? "sandbox" : "production", "lang": lang,
-                                   "build": AppUpdate.build]
+                                   "build": AppUpdate.build, "texts": true]
         if let c = AppUpdate.channel { body["channel"] = c }
         _ = try await call("PUT", "/api/push-token", body)
     }
@@ -158,6 +158,18 @@ final class PistioServer {
     }
 
     func removeFriend(_ id: String) async throws { _ = try await call("DELETE", "/api/friends/\(Self.escape(id))") }
+
+    // MARK: Blocking and reporting (server/moderation.js)
+
+    /// Block someone: no longer friends, neither sees nor messages the other. The raw reply lists who I blocked.
+    func block(_ userId: String) async throws -> String { try await text("POST", "/api/blocks", ["userId": userId]) }
+
+    func unblock(_ userId: String) async throws -> String { try await text("DELETE", "/api/blocks/\(Self.escape(userId))", nil) }
+
+    /// Report what they typed to me (the server keeps a copy of the last messages for us to read).
+    func reportMessages(id: String, userId: String) async throws {
+        _ = try await call("POST", "/api/message-reports", ["id": id, "userId": userId])
+    }
 
     func leaveGroup(_ id: String) async throws { _ = try await call("POST", "/api/groups/\(Self.escape(id))/leave") }
 

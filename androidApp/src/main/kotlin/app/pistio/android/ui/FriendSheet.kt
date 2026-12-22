@@ -138,7 +138,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
     val card = FriendCardState(
         name = name, picture = picture, live = fresh,
         kicker = when {
-            live == null -> FriendCard.notSharing(sp)
+            live == null -> FriendCard.nothingLive(friendId, graph, now, sp)
             live.sharingPaused -> FriendCard.paused(sp)
             else -> FriendCard.kicker(live.updatedAt, now, live.isStale(now), sp)
         },

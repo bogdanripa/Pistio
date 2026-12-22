@@ -39,9 +39,19 @@ No tracking, no ads, no third-party analytics, no data sold. Data is encrypted i
 | Precise location | Yes | App functionality | Live location shared with friends; ski days (GPS tracks) backed up to the user's account once a day |
 | Fitness (ski days: runs, speed, distance) | Yes | App functionality | Private backup of the Logbook, deleted with the day or the account |
 | Other user content (map contributions, problem reports) | Yes | App functionality | Shown to other users after moderation |
+| Messages (one-tap and typed, 1:1 with friends and group members) | Yes | App functionality | Apple: "Emails or Text Messages"; Play: Messages > "Other in-app messages". Kept 14 days; reported ones up to 12 months |
 | Audio (voice commands) | – | – | Processed on device, not collected |
 
 Account deletion: More > Delete account (in-app) and the privacy page (web).
+
+## Typed messages (user-generated content), from the build with the new friend card
+- App Store 1.2 and Play's UGC policy: rules agreed before the first typed message ("Keep it friendly"), a word filter on
+  the server, "Report or block" on every person's card, unblock in Manage friends, contact on the support page. Reports
+  reach us on Telegram; read and close them with `/api/message-reports/:id` (server/moderation.js).
+- App Store Connect: add the Messages row to App Privacy, and answer the age rating questionnaire again (Messaging and
+  Chat: yes). Play Console: Data safety (Other in-app messages) and the content rating questionnaire (users can interact).
+- Review notes: "Friends can send each other short typed messages. Open a friend (Friends tab > Elena), Write your own.
+  Report or block is at the bottom of the same card."
 
 ## Still needed before release
 - Screenshots: iPhone 6.9" (1320×2868) and 6.5", Play phone screenshots + 1024×500 feature graphic.

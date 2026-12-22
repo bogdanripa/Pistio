@@ -9,6 +9,7 @@ import app.pistio.core.social.Friend
 import app.pistio.core.social.FriendRequest
 import app.pistio.core.social.FriendRequests
 import app.pistio.core.social.RequestPerson
+import app.pistio.core.social.SkiGroup
 import app.pistio.core.social.SocialGraph
 import app.pistio.core.social.FriendCard
 import app.pistio.core.social.QuickMessage
@@ -58,6 +59,15 @@ class FriendCardTest {
         assertEquals(Bond.THEY_ASKED, FriendCard.bond("m", graph, asked))
         assertEquals(Bond.NOT_YET, FriendCard.bond("other", graph, asked))
         assertEquals(Bond.FRIENDS, FriendCard.bond("m", SocialGraph(friends = listOf(Friend("m", "Matei Dobre", 1.0))), asked))
+    }
+
+    @Test
+    fun someoneFromAGroupIsntSaidToBeHiding() {
+        val g = SkiGroup("g", "Dolomites crew", "me", listOf("me", "a", "m"), 1.0)
+        val graph = SocialGraph(friends = listOf(Friend("m", "Matei Dobre", 1.0)), groups = listOf(g))
+        assertEquals("In Dolomites crew", FriendCard.nothingLive("a", graph, 10.0, en))
+        assertEquals("Not sharing location right now", FriendCard.nothingLive("m", graph, 10.0, en))
+        assertEquals("Not sharing location right now", FriendCard.nothingLive("x", graph, 10.0, en))
     }
 
     @Test

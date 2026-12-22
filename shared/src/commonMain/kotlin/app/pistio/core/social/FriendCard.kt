@@ -38,6 +38,14 @@ object FriendCard {
     fun paused(sp: Speech) = sp.t("Location paused", "Locație pe pauză")
     fun notSharing(sp: Speech) = sp.t("Not sharing location right now", "Nu își partajează locația acum")
 
+    /**
+     * Nothing live to show. A friend isn't sharing; someone I only share a group with may well be, but I see group
+     * members' positions in group mode only, so the card says where I know them from instead.
+     */
+    fun nothingLive(id: String, graph: SocialGraph, now: Double, sp: Speech): String =
+        if (graph.isFriend(id)) notSharing(sp)
+        else graph.activeGroups(now).firstOrNull { id in it.memberIds }?.let { sp.t("In ${it.name}", "În ${it.name}") } ?: notSharing(sp)
+
     fun distance(m: Double, sp: Speech): CardNumber = when {
         m >= 9_950 -> CardNumber((m / 1000).roundToInt().toString(), "KM")
         m >= 950 -> CardNumber(((m / 100).roundToInt() / 10.0).toString().removeSuffix(".0").let { if (sp.lang == Lang.RO) it.replace('.', ',') else it }, "KM")
