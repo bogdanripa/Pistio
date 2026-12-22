@@ -163,9 +163,35 @@ final class AccountStore {
         if isConfigured { GIDSignIn.sharedInstance.signOut() }
         idToken = nil
         apple = nil
-        server?.signOut()
+        let push = UserDefaults.standard.string(forKey: "serverPushToken")
+        server?.signOut(pushToken: push)
+        // The server forgets this iPhone's notifications too: the next sign-in registers it again.
+        for k in ["serverPushToken", "pushTokenSent"] { UserDefaults.standard.removeObject(forKey: k) }
         account = nil
         UserDefaults.standard.removeObject(forKey: Self.key)
+    }
+
+    /// Waiting for the server to sign out every phone.
+    private(set) var signingOut = false
+    /// Why "On all my phones" failed (the HTTP status; everything stayed signed in); shown in Settings until dismissed.
+    var signOutProblem: Int?
+
+    /// Every phone of this account. Only once the server confirmed: otherwise a lost phone would still be signed in.
+    func signOutEverywhere() async -> Bool {
+        guard !signingOut, let server else { return false }
+        signingOut = true
+        defer { signingOut = false }
+        let status = await server.signOutEverywhere()
+        Diag.log("account", "sign_out_everywhere", ["status": status], level: status == 200 ? "info" : "warn")
+        guard status == 200 else { signOutProblem = status; return false }
+        signOut()
+        return true
+    }
+
+    /// The server ended this phone's session and only signing in again brings it back: the sign-in screen, and why.
+    func signInAgain(_ why: PistioServer.SignInNeeded, speech: Speech) {
+        signOut()
+        error = SignOut.shared.signInAgain(elsewhere: why == .elsewhere, sp: speech)
     }
 
     /// Friends, groups, shared location and backups on the server go first, while there's still a session.

@@ -96,6 +96,7 @@ import app.pistio.android.Tab
 import app.pistio.android.data.Ability
 import app.pistio.core.BoundingBox
 import app.pistio.core.account.AccountDeletion
+import app.pistio.core.account.SignOut
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.Provenance
@@ -325,13 +326,12 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         Text("While you ski, friends at the same ski area as you see where you are. Lift waits help everyone avoid the queues and never show your name.", style = MaterialTheme.typography.bodySmall)
         SectionTitle("Account")
         val account by vm.account.account.collectAsStateWithLifecycle()
-        val scope = rememberCoroutineScope()
         account?.let { a -> Text(listOfNotNull(a.name, a.email).joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
         if (account != null && !vm.account.isGuest && !vm.account.isReview) {
             androidx.compose.runtime.key(vm.userId) { FounderCard(vm) }
         }
         val deleting by vm.account.deleting.collectAsStateWithLifecycle()
-        TextButton(onClick = { scope.launch { vm.account.signOut() } }, enabled = !deleting) { Text("Sign out") }
+        SignOutButton(vm, enabled = !deleting)
         DeleteAccountButton(vm)
         Spacer(Modifier.padding(12.dp))
     }
@@ -342,6 +342,48 @@ fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         Switch(checked, onChange, Modifier.testTag("toggle:$label"))
+    }
+}
+
+/** Out of this phone (works without signal), or of all of them (a lost phone; needs the server's yes). */
+@Composable
+private fun SignOutButton(vm: AppViewModel, enabled: Boolean) {
+    val sp = vm.container.speech()
+    var ask by remember { mutableStateOf(false) }
+    val busy by vm.account.signingOut.collectAsStateWithLifecycle()
+    val problem by vm.account.signOutProblem.collectAsStateWithLifecycle()
+    TextButton(onClick = { ask = true }, enabled = enabled && !busy) {
+        if (busy) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text("Sign out")
+    }
+    // In the app's scope: signing out closes Settings, and the server must still hear about it.
+    if (ask) AlertDialog(
+        onDismissRequest = { ask = false },
+        title = { Text(SignOut.title(sp)) },
+        text = { Text(SignOut.message(sp)) },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = { ask = false; vm.container.scope.launch { vm.account.signOut() } }) { Text(SignOut.here(sp)) }
+                // Store reviewers share one account.
+                if (!vm.account.isReview && !vm.account.isGuest) {
+                    TextButton(onClick = { ask = false; vm.container.scope.launch { vm.account.signOutEverywhere() } }) {
+                        Text(SignOut.everywhere(sp), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = { ask = false }) { Text(sp.t("Cancel", "Anulează")) }
+            }
+        },
+    )
+    problem?.let { status ->
+        AlertDialog(
+            onDismissRequest = { vm.account.dismissSignOutProblem() },
+            title = { Text(SignOut.failedTitle(sp)) },
+            text = { Text(SignOut.failedMessage(status, sp)) },
+            confirmButton = { TextButton(onClick = { vm.account.dismissSignOutProblem() }) { Text("OK") } },
+        )
     }
 }
 

@@ -168,13 +168,17 @@ final class AppModel {
         backup.recording = { [weak self] in self?.recorder.isRecording ?? false }
         // The server forgot this phone's session (expired, or revoked by an account change elsewhere).
         // Polls have stopped already (no token). The store reviewer has no Google or Apple account behind
-        // the session, so they see the sign-in screen again; everyone else gets one quiet attempt to open
-        // a new session with the token at hand (the next launch tries again).
+        // the session, so they see the sign-in screen again; so does a phone signed out from another one, or
+        // with Apple (no quiet way back), once no day is being recorded. Everyone else gets one quiet attempt to
+        // open a new session with the token at hand (the next launch tries again).
         var retried = false
-        server.onSessionLost = { [weak self] in
+        server.onSessionLost = { [weak self] elsewhere in
             let review = account.account?.id.hasPrefix("review:") ?? false
-            Diag.log("auth", "session_lost", ["review": review], level: "warn")
-            if review { account.signOut() } else if !retried {
+            Diag.log("auth", "session_lost", ["review": review, "elsewhere": elsewhere], level: "warn")
+            if review { account.signOut() } else if elsewhere || account.isApple {
+                self?.server.needSignIn(elsewhere ? .elsewhere : .expired)
+                Task { await self?.connectServer() }
+            } else if !retried {
                 retried = true
                 Task { await self?.connectServer() }
             }
@@ -331,7 +335,12 @@ final class AppModel {
     /// Makes sure this phone has a friends-server session (trading the Google ID token from sign-in
     /// or the silent restore at launch for one), then syncs friends and groups.
     func connectServer() async {
-        guard let a = account.account, !isGuest else { return }
+        guard let a = account.account, !isGuest else { await server.sendSignOuts(); return }
+        // Never mid-day: the recording and the map go on without the server, and this is asked again after.
+        if let why = server.signInNeeded, !server.hasSession, account.apple == nil || why == .elsewhere {
+            if !recorder.isRecording { account.signInAgain(why, speech: speech) }
+            return
+        }
         let fresh = !server.hasSession
         if fresh {
             let name = settings.displayName == "Me" ? a.firstName : settings.displayName
@@ -345,7 +354,11 @@ final class AppModel {
             }
         }
         // Just signed in: this account's ski days come back (not waited for).
-        if fresh { Task { await backup.sync("sign_in") } }
+        if fresh {
+            askedForPushToken = false
+            Task { await backup.sync("sign_in") }
+        }
+        await server.sendSignOuts()
         problems.flush()
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
         // Friend requests reach this iPhone while Pistio is closed (when the server has an APNs key).
