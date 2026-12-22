@@ -87,10 +87,11 @@ class PresenceTest {
     private fun armLiftFences(): List<String> {
         runBlocking { T.c.presence.check("debug", T.location(T.POIANA, 10f, 1000.0)) }
         val end = System.currentTimeMillis() + 60_000
-        while (System.currentTimeMillis() < end && T.c.presence.liftFenceCount == 0) Thread.sleep(500)
+        // Logged once Play services has answered: they're up, or it refused them (lift_fences_failed, with its code).
+        while (System.currentTimeMillis() < end && pistioLog("presence/lift_fences").isEmpty()) Thread.sleep(500)
         val n = T.c.presence.liftFenceCount
-        assertTrue("lift fences armed at Poiana ($n)", n in 1..20)
-        assertTrue(pistioLog("presence/lift_fences").isNotEmpty())
+        assertTrue("lift fences armed at Poiana ($n): " + pistioLog("presence/(lift_fences|check|refresh|arm)").takeLast(8)
+            .joinToString(" | ") { it.substringAfter("Pistio  : ").take(200) }, n in 1..20)
         return T.c.presence.liftFenceIds
     }
 
