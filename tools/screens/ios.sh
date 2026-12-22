@@ -25,6 +25,8 @@ one() { # phone, language
   id=$(xcrun simctl create "tour-$slug" "$1") || return 2
   xcrun simctl boot "$id"
   xcrun simctl bootstatus "$id" > /dev/null
+  # The regular iPhone in Romanian is in dark mode: both looks are in every tour, at no extra time.
+  if [ "$1 $2" = "${DARK:-iPhone 17 ro}" ]; then xcrun simctl ui "$id" appearance dark; fi
   TEST_RUNNER_TOUR_LANG=$2 TEST_RUNNER_TOUR_SHOTS="$OUT/$slug" xcodebuild test-without-building -xctestrun "$RUN" \
     -destination "id=$id" -only-testing:"PistioUITests/ScreenTourUITests${ONLY:+/$ONLY}" -resultBundlePath "$OUT/$slug.xcresult" > "$OUT/$slug.log" 2>&1
   rc=$?

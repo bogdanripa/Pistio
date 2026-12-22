@@ -154,7 +154,7 @@ Every build that touches UI passes this before shipping. Open each changed scree
 
 ### Screen tour: every build, before upload
 
-Every build, whatever changed in it, gets the screen tour: pictures of every tab, main sheet, dialog and empty state, on a small and a regular iPhone and Android phone, in English and Romanian. No build is uploaded until someone has looked at every page and the tour passes.
+Every build, whatever changed in it, gets the screen tour: pictures of every tab, main sheet, dialog and empty state, on a small and a regular iPhone and Android phone, in English and Romanian; the regular iPhone in Romanian is in dark mode. No build is uploaded until someone has looked at every page and the tour passes.
 
 - On GitHub: the `screens` workflow, by itself on a pull request that changes what people see, or by hand on any branch. The pages are its artifacts.
 - On the Mac: `tools/screens/ios.sh` and, with an emulator running, `tools/screens/android.sh`.
