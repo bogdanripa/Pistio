@@ -83,8 +83,25 @@ object PistioJson {
     fun decodeContributions(s: String): List<Contribution> = json.decodeFromString(ListSerializer(Contribution.serializer()), s)
 
     fun encodePoints(list: List<TrackPoint>): String = json.encodeToString(ListSerializer(TrackPoint.serializer()), list)
+    /** A whole track ([encodePoints]), or a recording in progress ([app.pistio.core.activity.TrackLog]). */
     @Throws(Exception::class)
-    fun decodePoints(s: String): List<TrackPoint> = json.decodeFromString(ListSerializer(TrackPoint.serializer()), s)
+    fun decodePoints(s: String): List<TrackPoint> =
+        if (s.trimStart().startsWith("[")) json.decodeFromString(ListSerializer(TrackPoint.serializer()), s) else decodeLines(s)
+
+    /** Each fix on a line of its own, the line break first: what a cut-off write left behind spoils only itself. */
+    internal fun encodeLines(list: List<TrackPoint>): String =
+        buildString { for (p in list) append('\n').append(json.encodeToString(TrackPoint.serializer(), p)) }
+
+    private fun decodeLines(s: String): List<TrackPoint> {
+        val out = mutableListOf<TrackPoint>()
+        for (line in s.lineSequence()) {
+            if (!line.startsWith("{")) continue
+            val p = runCatching { json.decodeFromString(TrackPoint.serializer(), line) }.getOrNull() ?: continue
+            if (out.isEmpty() || p.time > out.last().time) out += p
+        }
+        if (out.isEmpty()) throw kotlinx.serialization.SerializationException("no fixes in the track")
+        return out
+    }
 
     fun encodeResorts(list: List<ResortInfo>): String = json.encodeToString(ListSerializer(ResortInfo.serializer()), list)
     @Throws(Exception::class)

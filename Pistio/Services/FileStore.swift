@@ -28,6 +28,22 @@ enum FileStore {
         }
     }
 
+    /// Adds to the end of a file that is there. False when it couldn't, or not all of it.
+    static func append(_ text: String, to url: URL) -> Bool {
+        do {
+            let file = try FileHandle(forWritingTo: url)
+            defer { try? file.close() }
+            try file.seekToEnd()
+            try file.write(contentsOf: Data(text.utf8))
+            try file.synchronize()
+            return true
+        } catch {
+            Task { @MainActor in Diag.log("storage", "append_failed", ["folder": url.deletingLastPathComponent().lastPathComponent,
+                "code": (error as NSError).code], level: "error") }
+            return false
+        }
+    }
+
     /// Reads and decodes; a missing or unreadable file gives nil.
     static func read<T>(_ url: URL, _ decode: (String) throws -> T) -> T? {
         guard let text = readText(url) else { return nil }

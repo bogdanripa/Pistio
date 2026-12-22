@@ -57,7 +57,7 @@ final class LocationRecorder: NSObject {
     @ObservationIgnored private var lastStatsUpdate = Date.distantPast
     @ObservationIgnored private var lastCheckpoint = Date.distantPast
     @ObservationIgnored private var analysing = false
-    @ObservationIgnored private var writingCheckpoint = false
+    @ObservationIgnored private let recording = RecordingFile(LocationRecorder.checkpointURL)
     /// Ticks while recording: standing still sends no fixes, yet auto-pause and the live state must move on.
     @ObservationIgnored private var clock: Timer?
     /// Keeps a recording alive in the background, and lets iOS resume it after relaunching the app (iOS 17).
@@ -105,7 +105,8 @@ final class LocationRecorder: NSObject {
         manager.pausesLocationUpdatesAutomatically = false
         authorization = manager.authorizationStatus
         // A recording interrupted by the app being killed (or relaunched by iOS): the same day goes on.
-        if let saved = FileStore.read(Self.checkpointURL, { try PistioJson.shared.decodePoints(s: $0) }), !saved.isEmpty {
+        let saved = recording.resume()
+        if !saved.isEmpty {
             points = saved
             lastPoint = saved.last
             isRecording = true
@@ -126,7 +127,7 @@ final class LocationRecorder: NSObject {
         // A replay starts the day afresh: a recording left over from an earlier replay is dropped, not resumed.
         if restoredFromCheckpoint {
             points = []; lastPoint = nil; isRecording = false; restoredFromCheckpoint = false
-            FileStore.remove(Self.checkpointURL)
+            recording.remove()
         }
         // Parsed off the main thread: a whole day is thousands of fixes, and launch shouldn't wait for them.
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -272,7 +273,7 @@ final class LocationRecorder: NSObject {
         appActive = false
         if isRecording {
             // The day so far, written now: iOS may end the app in the background before the next 30 s checkpoint.
-            if !isDemo, !points.isEmpty { FileStore.writeText(PistioJson.shared.encodePoints(list: points), to: Self.checkpointURL) }
+            if !isDemo { recording.save(points, wait: true) }
             return
         }
         stopGPS()
@@ -303,6 +304,7 @@ final class LocationRecorder: NSObject {
         // "Always" lets iOS relaunch us; when-in-use plus the background indicator also works.
         if manager.authorizationStatus == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
         points = []
+        recording.start()
         liveStats = .empty
         liveSegments = []
         liveRuns = []
@@ -333,6 +335,7 @@ final class LocationRecorder: NSObject {
         guard isRecording, demo.count > 10 else { return }
         self.isDemo = isDemo
         points = demo
+        recording.start()
         // With the map: the demo's lifts named and drawn by kind in the drawer's list.
         let analysis = PistioCore.shared.analyseLive(points: points, map: currentMap(), previous: nil, now: points.last?.time ?? 0)
         liveStats = analysis.stats
@@ -368,7 +371,7 @@ final class LocationRecorder: NSObject {
             let file = Self.unfiledDir.appendingPathComponent("\(UUID().uuidString).json")
             unfiled = FileStore.writeText(PistioJson.shared.encodePoints(list: recorded), to: file) ? file : Self.checkpointURL
         }
-        if unfiled != Self.checkpointURL { FileStore.remove(Self.checkpointURL) }
+        if unfiled != Self.checkpointURL { recording.remove() }
         isDemo = false
         points = []
         onStop?()
@@ -525,21 +528,10 @@ final class LocationRecorder: NSObject {
         let now = Date()
         if now.timeIntervalSince(lastStatsUpdate) > 10 { analyse() }
         // A demo morning is never written down: after a restart it would pass for a real one.
-        // Every 30 s, encoded and written off the main thread.
-        if now.timeIntervalSince(lastCheckpoint) > 30, !isDemo, !writingCheckpoint {
+        // Every 30 s the new fixes are added to the file, off the main thread.
+        if now.timeIntervalSince(lastCheckpoint) > 30, !isDemo {
             lastCheckpoint = now
-            writingCheckpoint = true
-            let snapshot = points
-            let url = Self.checkpointURL
-            Task.detached(priority: .utility) { [weak self] in
-                FileStore.writeText(PistioJson.shared.encodePoints(list: snapshot), to: url)
-                await MainActor.run {
-                    guard let self else { return }
-                    self.writingCheckpoint = false
-                    // Finished meanwhile: the day is filed, don't leave a stale checkpoint behind.
-                    if !self.isRecording { FileStore.remove(url) }
-                }
-            }
+            recording.save(points)
         }
     }
 
