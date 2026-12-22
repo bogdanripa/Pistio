@@ -103,8 +103,9 @@ struct SkiView: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         // Pinned to the bottom: cards that are too tall for a small screen grow under the search bar, never push it
-        // (and the whole screen) up under the status bar.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        // (and the whole screen) up under the status bar. minHeight 0 makes the frame take the space it's offered
+        // even when the cards want more (without it, a flexible frame grows to its content).
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
         .overlay(alignment: .topTrailing) { if !drawerFull, !largeText { locationButton } }
         #if DEBUG
         .overlay(alignment: .bottomLeading) {
@@ -122,7 +123,7 @@ struct SkiView: View {
         }
         #endif
         .safeAreaInset(edge: .top) {
-            if !drawerFull { topBar.dynamicTypeSize(...(compactHeight ? DynamicTypeSize.xxxLarge : .accessibility1)).transition(.move(edge: .top).combined(with: .opacity)) }
+            if !drawerFull { topBar.dynamicTypeSize(...(compactHeight ? DynamicTypeSize.xLarge : .accessibility1)).transition(.move(edge: .top).combined(with: .opacity)) }
         }
         .sheet(isPresented: $showSearch) {
             SlopeSearchView { way in
