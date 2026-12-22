@@ -352,7 +352,7 @@ object OsmImporter {
         for ((wayId, nodes) in lifts) {
             val bottom = nodes.first()
             if (pois.any { it.nodeId == bottom }) continue
-            pois += PointOfInterest("lift-bottom-$wayId", PointOfInterest.Kind.LIFT_STATION,
+            pois += PointOfInterest("${PointOfInterest.LIFT_BOTTOM}$wayId", PointOfInterest.Kind.LIFT_STATION,
                 "${ways.getValue(wayId).displayName} (bottom)", g.coords[bottom], bottom)
         }
 

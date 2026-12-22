@@ -1,0 +1,8 @@
+/* The questions iOS asks (microphone, location…). English also stands in project.yml; keep the two the same. */
+"NSMicrophoneUsageDescription" = "Vorbești cu Pistio fără mâini: spune unde vrei să mergi, de exemplu „du-mă la pârtia 32”.";
+"NSSpeechRecognitionUsageDescription" = "Pistio transformă ce spui în indicații. Când se poate, recunoașterea se face chiar pe iPhone.";
+"NSLocationWhenInUseUsageDescription" = "Pistio îți arată unde ești pe munte și îți înregistrează ziua de schi.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Pistio îți înregistrează ziua de schi și cu telefonul în buzunar și (dacă pornești mementourile) observă când ajungi la schi, ca să-ți amintească să pornești înregistrarea.";
+"NSMotionUsageDescription" = "Pistio folosește barometrul pentru o altitudine exactă cât schiezi.";
+"NSNearbyInteractionUsageDescription" = "Apropie partea de sus a iPhone-ului de cel al unui prieten și Pistio vă face prieteni.";
+"NSLocalNetworkUsageDescription" = "Pistio găsește iPhone-ul prietenului de lângă tine, ca să vă adăugați atingând telefoanele.";

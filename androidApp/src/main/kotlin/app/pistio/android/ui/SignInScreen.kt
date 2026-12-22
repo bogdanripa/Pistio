@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.nativeCanvas
 
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,7 +103,7 @@ fun SplashScreen() {
             Image(painterResource(R.drawable.pistio_logo), "Pistio", Modifier.height(60.dp).graphicsLayer { alpha = a; scaleX = 0.85f + 0.15f * a; scaleY = scaleX },
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
             Spacer(Modifier.height(18.dp))
-            Text("YOUR CREW. YOUR RUNS.", fontFamily = PistioType.Display, fontSize = 22.sp,
+            Text(tr("YOUR CREW. YOUR RUNS.", "GAȘCA TA. PÂRTIA TA."), fontFamily = PistioType.Display, fontSize = 22.sp,
                 style = androidx.compose.ui.text.TextStyle(brush = Brand.glow), modifier = Modifier.graphicsLayer { alpha = a }.obliqueLikeTheSite())
             Spacer(Modifier.weight(1f))
             PoweredByLaMonitori(modifier = Modifier.graphicsLayer { alpha = a; translationY = (1 - a) * 30f })
@@ -129,19 +131,19 @@ fun SignInScreen(vm: AppViewModel) {
             Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(40.dp),
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
             Spacer(if (short) Modifier.height(24.dp) else Modifier.weight(1f))
-            Text("SKI & SNOWBOARD COMPANION", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+            Text(tr("SKI & SNOWBOARD COMPANION", "PENTRU SCHI ȘI SNOWBOARD"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp, color = Brand.Teal)
             Spacer(Modifier.height(30.dp))
             val big = androidx.compose.ui.text.TextStyle(fontFamily = PistioType.Display, fontSize = if (short) 48.sp else 60.sp,
                 lineHeight = if (short) 50.sp else 62.sp)
             Column(Modifier.obliqueLikeTheSite()) {
-                Text("YOUR CREW.", style = big, color = Color.White, maxLines = 1)
-                Text("YOUR RUNS.", style = big.copy(brush = Brand.glow), maxLines = 1)
-                Text("THE WHOLE", style = big, color = Color.White, maxLines = 1)
-                Text("MOUNTAIN.", style = big, color = Color.White, maxLines = 1)
+                Text(tr("YOUR CREW.", "GAȘCA TA."), style = big, color = Color.White, maxLines = 1)
+                Text(tr("YOUR RUNS.", "PÂRTIA TA."), style = big.copy(brush = Brand.glow), maxLines = 1)
+                Text(tr("THE WHOLE", "TOT"), style = big, color = Color.White, maxLines = 1)
+                Text(tr("MOUNTAIN.", "MUNTELE."), style = big, color = Color.White, maxLines = 1)
             }
             Spacer(Modifier.height(14.dp))
-            Text("Record your day, get voice directions to any slope, and always know where your friends are.",
+            Text(tr("Record your day, get voice directions to any slope, and always know where your friends are.", "Îți înregistrezi ziua, vocea te duce la orice pârtie și știi mereu pe unde-ți sunt prietenii."),
                 style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f))
             Spacer(if (short) Modifier.height(24.dp) else Modifier.weight(1f))
             if (busy) {
@@ -165,10 +167,11 @@ fun SignInScreen(vm: AppViewModel) {
                 ) {
                     GoogleG()
                     Spacer(Modifier.width(10.dp))
-                    Text("Sign in with Google", fontWeight = FontWeight.Medium, fontSize = 17.sp)
+                    Text(tr("Sign in with Google", "Continuă cu Google"), fontWeight = FontWeight.Medium, fontSize = 17.sp)
                 }
             }
-            error?.let { Text(it, color = Color(0xFFFFB3A6), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+            val note by vm.account.signInNote.collectAsStateWithLifecycle()
+            (error ?: note)?.let { Text(it, color = Color(0xFFFFB3A6), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
             // Store reviewers can't use Google sign-in: a quiet email/password way in for them.
             var reviewOpen by remember { mutableStateOf(false) }
@@ -181,7 +184,7 @@ fun SignInScreen(vm: AppViewModel) {
             if (BuildConfig.DEBUG || BuildConfig.TEST_HOOKS) TextButton(onClick = { vm.account.signInDeveloper() }, Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Developer sign-in (debug builds only)", color = Color.White.copy(alpha = 0.7f))
             }
-            Text("While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.",
+            Text(tr("While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.", "Cât schiezi, prietenii din aceeași zonă de schi văd unde ești. Oprești oricând din Setări."),
                 style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
             PoweredByLaMonitori(modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 18.dp))

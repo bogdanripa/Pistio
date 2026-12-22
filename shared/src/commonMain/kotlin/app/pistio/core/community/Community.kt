@@ -1,6 +1,7 @@
 package app.pistio.core.community
 
 import app.pistio.core.Coordinate
+import app.pistio.core.i18n.Speech
 import app.pistio.core.map.LiftType
 import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.Provenance
@@ -36,6 +37,27 @@ enum class ContributionKind(val label: String, val isTemporary: Boolean, /** Sec
     GREAT_SNOW("Great snow", true, 4 * 3600.0),
     /** A wait measured automatically from a recorded track ([measuredSeconds]); see LiftQueueDetector. */
     QUEUE_TIME("Queue time", true, 30 * 60.0);
+
+    /** [label] in the skier's language. */
+    fun label(sp: Speech): String = sp.t(label, when (this) {
+        NAME -> "Nume"
+        NUMBER -> "Număr"
+        DIFFICULTY -> "Dificultate"
+        LIFT_TYPE -> "Tip de instalație"
+        MISSING_CONNECTOR -> "Legătură lipsă"
+        POINT_OF_INTEREST -> "Restaurant / punct de întâlnire"
+        LANDMARK -> "Cum o recunoști"
+        TOILETS -> "Toalete"
+        CLOSURE -> "Închis"
+        LONG_QUEUE -> "Coadă mare"
+        CROWDING -> "Aglomerat"
+        ICY -> "Gheață"
+        HAZARD -> "Pericol"
+        ACCIDENT -> "Accident"
+        FOG -> "Vizibilitate slabă"
+        GREAT_SNOW -> "Zăpadă super"
+        QUEUE_TIME -> "Timp la coadă"
+    })
 
     /** Low-stakes facts show after one report; a wrong one costs a walk, not a fall. */
     val appliesOnOneReport: Boolean get() = isTemporary || this == TOILETS

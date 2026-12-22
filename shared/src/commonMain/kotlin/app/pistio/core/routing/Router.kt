@@ -2,6 +2,7 @@ package app.pistio.core.routing
 
 import app.pistio.core.Coordinate
 import app.pistio.core.Geo
+import app.pistio.core.i18n.Speech
 import app.pistio.core.map.Elevation
 import app.pistio.core.map.MapEdge
 import app.pistio.core.map.OperatingStatus
@@ -205,6 +206,9 @@ class Router(val map: ResortMap) {
         const val CONNECTOR_SPEED = 1.7
     }
 
+    /** The skier's language for step titles ("Red 53 Lupului" / "Roșie 53 Lupului"); the apps set it when it changes. */
+    var speech: Speech = Speech.EN
+
     /** Walking / skating speed on connectors (m/s). */
     var connectorSpeed = CONNECTOR_SPEED
     private val outgoing: Array<MutableList<Int>> = Array(map.nodes.size) { mutableListOf() }
@@ -385,7 +389,7 @@ class Router(val map: ResortMap) {
             } else {
                 val board = e.boardsLift && way.liftType != null
                 val w = if (board) LiftWaits.estimate(way, way.liftType!!, profile, conditions, elapsed - dt) else null
-                steps += RouteStep(e.wayId, way.displayName, way.type, e.length, dt, map.nodes[e.to],
+                steps += RouteStep(e.wayId, speech.shortName(way), way.type, e.length, dt, map.nodes[e.to],
                     startIndex = geometry.size - 2, endIndex = geometry.size - 1, startNode = e.from, endNode = e.to,
                     wait = w?.seconds ?: 0.0,
                     liveWait = w?.source == WaitSource.LIVE,
@@ -490,7 +494,7 @@ class Router(val map: ResortMap) {
         val whole = rideTime(lift, type, MapEdge(top, top, lift.id, total, false), profile, conditions)
         val ride = whole * left + LiftWaits.UNLOAD
         val rideGeometry = listOf(at) + line.subList(seg, line.size).dropLast(1) + map.nodes[top]
-        val rideStep = RouteStep(lift.id, lift.displayName, WayType.LIFT, toTop, ride, map.nodes[top],
+        val rideStep = RouteStep(lift.id, speech.shortName(lift), WayType.LIFT, toTop, ride, map.nodes[top],
             startIndex = 0, endIndex = rideGeometry.lastIndex, startNode = -1, endNode = top, riding = true)
         fun plan(p: SkierProfile) = if (top == toNode) Route(emptyList(), 0.0, 0.0, emptyList(), toNode)
             else route(toNode, dijkstra(listOf(Triple(top, ride, null)), p, conditions), p, conditions, ride)

@@ -131,7 +131,7 @@ struct SkiView: View {
             guard let route = model.navigator.shownRoute else { return }
             var points = route.geometry
             if let leg, let map = model.map {
-                let legs = Itinerary.shared.legs(route: route, ways: map.ways)
+                let legs = Itinerary.shared.legs(route: route, ways: map.ways, sp: model.speech)
                 if leg < legs.count {
                     let l = legs[leg]
                     points = Array(route.geometry[Int(l.startIndex)...min(Int(l.endIndex), route.geometry.count - 1)])

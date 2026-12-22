@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
 import androidx.compose.ui.draw.clipToBounds
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -326,7 +327,8 @@ internal fun friendColor(name: String): Int {
 private fun friendBubble(density: Float, f: MapItem.Friend): android.graphics.Bitmap {
     val clean = f.name.removeSuffix(" (demo)")
     val first = clean.split(" ").firstOrNull().orEmpty().ifEmpty { clean }
-    val label = if (f.stale) (if (f.minutesAgo < 60) "$first · ${maxOf(1, f.minutesAgo)} min ago" else "$first · ${f.minutesAgo / 60} h ago") else first
+    val label = if (f.stale) (if (f.minutesAgo < 60) "$first · " + tr("${maxOf(1, f.minutesAgo)} min ago", "acum ${maxOf(1, f.minutesAgo)} min")
+        else "$first · " + tr("${f.minutesAgo / 60} h ago", "acum ${f.minutesAgo / 60} h")) else first
     val initials = clean.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
     val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f * density; typeface = android.graphics.Typeface.DEFAULT_BOLD; color = 0xFF0B1B3F.toInt() }
     val pillW = text.measureText(label) + 14f * density

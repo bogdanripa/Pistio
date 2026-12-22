@@ -80,7 +80,9 @@ class WatchBridge(
         skiedMetres = (rec.liveStats.downhillDistance / 100).roundToInt() * 100.0,
         topSpeed = rec.liveStats.topSpeed,
         lastAnnouncement = spoken?.announcement?.text,
+        arrived = spoken?.announcement?.kind == app.pistio.core.guidance.Announcement.Kind.ARRIVE,
         announcementId = spoken?.id ?: 0,
+        lang = speech().lang.tag,
     )
 
     private fun withGroup(s: WatchState, g: RegroupSummary?) = if (g == null) s else s.copy(

@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -96,6 +97,7 @@ import app.pistio.android.data.Ability
 import app.pistio.core.BoundingBox
 import app.pistio.core.account.AccountDeletion
 import app.pistio.core.i18n.SettingsWords
+import app.pistio.core.account.SignOut
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.Provenance
@@ -128,10 +130,10 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                     route.previewArea != null -> {
                         Text(route.title, style = MaterialTheme.typography.titleMedium)
-                        Text("Directions start once you're at ${route.previewArea}.", style = MaterialTheme.typography.bodyMedium)
+                        Text(sp.t("Directions start once you're at ${route.previewArea}.", "Indicațiile pornesc când ajungi la ${route.previewArea}."), style = MaterialTheme.typography.bodyMedium)
                     }
-                    route.state == RouteProgress.State.ARRIVED -> Text("Arrived: ${route.title}", style = MaterialTheme.typography.titleMedium)
-                    route.state == RouteProgress.State.OFF_ROUTE -> Text("Off route — no way back found", style = MaterialTheme.typography.titleMedium)
+                    route.state == RouteProgress.State.ARRIVED -> Text(sp.t("Arrived", "Ai ajuns") + ": ${route.title}", style = MaterialTheme.typography.titleMedium)
+                    route.state == RouteProgress.State.OFF_ROUTE -> Text(sp.t("Off route. No way back found", "Ai ieșit de pe traseu. Nu găsesc drum înapoi"), style = MaterialTheme.typography.titleMedium)
                     route.rerouting -> Text(sp.t("Rerouting…", "Recalculez…"), style = MaterialTheme.typography.titleMedium, color = Brand.Blue)
                     next != null -> {
                         route.distanceToNext?.let { Text(Format.distance(it), style = MaterialTheme.typography.labelLarge, color = Brand.Blue) }
@@ -143,7 +145,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                 if (route.awaitingStart) {
                     androidx.compose.material3.Button(onClick = { vm.startRoute() }, Modifier.padding(top = 6.dp),
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
-                        Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Go")
+                        Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.t("Go", "Pornim"))
                     }
                 } else androidx.compose.runtime.key(tick) {
                     Text("${route.title} · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
@@ -152,9 +154,9 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             }
             IconButton(onClick = { vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {
                 Icon(if (settings.voiceGuidance) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                    if (settings.voiceGuidance) "Mute voice guidance" else "Turn voice guidance on")
+                    if (settings.voiceGuidance) sp.t("Mute voice guidance", "Oprește vocea") else sp.t("Turn voice guidance on", "Pornește vocea"))
             }
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "End route") }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, sp.t("End route", "Oprește traseul")) }
         }
     }
     val reports by vm.contributions.all.collectAsStateWithLifecycle()
@@ -204,7 +206,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
     }
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val bubble = when {
-            listening -> heard ?: "Listening… try \"let's go to slope 32\""
+            listening -> heard ?: tr("Listening… try \"let's go to slope 32\"", "Te ascult… zi „du-mă la pârtia 32”")
             reply != null -> reply
             asked -> spoken?.announcement?.text
             else -> null
@@ -223,14 +225,18 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
             },
             containerColor = if (listening) Brand.Teal else Brand.Blue,
             contentColor = Color.White,
-        ) { Icon(Icons.Filled.Mic, if (listening) "Stop listening" else "Voice command") }
+        ) { Icon(Icons.Filled.Mic, if (listening) tr("Stop listening", "Oprește ascultarea") else tr("Voice command", "Vorbește cu Pistio")) }
     }
     LaunchedEffect(spoken?.id) {
         if (asked && !listening) { kotlinx.coroutines.delay(6000); asked = false }
     }
 }
 
-internal enum class SearchFilter(val label: String) { ALL("All"), SLOPES("Slopes"), LIFTS("Lifts") }
+internal enum class SearchFilter(private val en: String, private val ro: String) {
+    ALL("All", "Toate"), SLOPES("Slopes", "Pârtii"), LIFTS("Lifts", "Instalații");
+
+    val label: String get() = tr(en, ro)
+}
 
 /** Search slopes and lifts by name, number or colour; picking one opens its details. */
 @Composable
@@ -241,7 +247,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(SearchFilter.ALL) }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("Name, number or colour") }, singleLine = true)
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Name, number or colour", "Nume, număr sau culoare")) }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchFilter.entries.forEach { f -> FilterChip(filter == f, { filter = f }, { Text(f.label) }) }
         }
@@ -251,8 +257,9 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
         LazyColumn(Modifier.fillMaxWidth()) {
             items(results, key = { it.id }) { way -> WayRow(way, Modifier.fillMaxWidth().clickable { onShow(way) }); HorizontalDivider() }
             item {
-                Text("${(map.namedCoverage * 100).toInt()}% of slopes and lifts have a name or number. Coverage is incomplete — " +
-                    "tap a slope or lift to name or correct it.\n${map.attribution}",
+                Text(tr("${(map.namedCoverage * 100).toInt()}% of slopes and lifts have a name or number. Know a missing one? Tap it to add it.",
+                    "${(map.namedCoverage * 100).toInt()}% din pârtii și instalații au nume sau număr. Știi vreunul care lipsește? Atinge pârtia și adaugă-l.") +
+                    "\n${map.attribution}",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp).navigationBarsPadding())
             }
         }
@@ -319,13 +326,12 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         Text(SettingsWords.privacyHelp(sp), style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.account(sp))
         val account by vm.account.account.collectAsStateWithLifecycle()
-        val scope = rememberCoroutineScope()
         account?.let { a -> Text(listOfNotNull(a.name, a.email).joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
         if (account != null && !vm.account.isGuest && !vm.account.isReview) {
             androidx.compose.runtime.key(vm.userId) { FounderCard(vm) }
         }
         val deleting by vm.account.deleting.collectAsStateWithLifecycle()
-        TextButton(onClick = { scope.launch { vm.account.signOut() } }, enabled = !deleting) { Text(SettingsWords.signOut(sp)) }
+        SignOutButton(vm, enabled = !deleting)
         DeleteAccountButton(vm)
         Spacer(Modifier.padding(12.dp))
     }
@@ -336,6 +342,48 @@ fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         Switch(checked, onChange, Modifier.testTag("toggle:$label"))
+    }
+}
+
+/** Out of this phone (works without signal), or of all of them (a lost phone; needs the server's yes). */
+@Composable
+private fun SignOutButton(vm: AppViewModel, enabled: Boolean) {
+    val sp = vm.container.speech()
+    var ask by remember { mutableStateOf(false) }
+    val busy by vm.account.signingOut.collectAsStateWithLifecycle()
+    val problem by vm.account.signOutProblem.collectAsStateWithLifecycle()
+    TextButton(onClick = { ask = true }, enabled = enabled && !busy) {
+        if (busy) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(SettingsWords.signOut(sp))
+    }
+    // In the app's scope: signing out closes Settings, and the server must still hear about it.
+    if (ask) AlertDialog(
+        onDismissRequest = { ask = false },
+        title = { Text(SignOut.title(sp)) },
+        text = { Text(SignOut.message(sp)) },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = { ask = false; vm.container.scope.launch { vm.account.signOut() } }) { Text(SignOut.here(sp)) }
+                // Store reviewers share one account.
+                if (!vm.account.isReview && !vm.account.isGuest) {
+                    TextButton(onClick = { ask = false; vm.container.scope.launch { vm.account.signOutEverywhere() } }) {
+                        Text(SignOut.everywhere(sp), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = { ask = false }) { Text(sp.t("Cancel", "Anulează")) }
+            }
+        },
+    )
+    problem?.let { status ->
+        AlertDialog(
+            onDismissRequest = { vm.account.dismissSignOutProblem() },
+            title = { Text(SignOut.failedTitle(sp)) },
+            text = { Text(SignOut.failedMessage(status, sp)) },
+            confirmButton = { TextButton(onClick = { vm.account.dismissSignOutProblem() }) { Text("OK") } },
+        )
     }
 }
 

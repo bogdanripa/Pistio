@@ -38,7 +38,7 @@ internal fun NearbySheet(vm: AppViewModel, panel: Navigator.NearbyPanel) {
         Text(if (panel.need == Need.TOILETS) s.t("Nearest toilets", "Cele mai apropiate toalete") else s.t("Nearest places to eat", "Cele mai apropiate locuri de mâncat"),
             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Brand.Navy)
         if (panel.away) Text(s.t("You're not in ${panel.area} yet, so times are from the middle of the area.",
-            "Nu sunteți încă în ${panel.area}, așa că timpii sunt din mijlocul domeniului."),
+            "Încă nu ești în ${panel.area}, așa că timpii sunt din mijlocul domeniului."),
             style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
         if (panel.options.isEmpty()) Text(panel.summary, style = MaterialTheme.typography.bodyLarge, color = Brand.Navy)
         panel.options.forEachIndexed { i, o ->

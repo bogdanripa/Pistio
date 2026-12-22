@@ -130,7 +130,7 @@ struct FriendsView: View {
                     Text(sp.t(en: "Our names for lifts and slopes", ro: "Cum le spunem noi"))
                 } footer: {
                     Text(sp.t(en: "Say “take me to N1” and hear “Take N1, the Fortini chairlift”. Teach a name by voice: “call this lift N1”, or “N1 is the Fortini chair for the group”.",
-                              ro: "Spune „du-mă la N1” și auzi „Luați N1, telescaunul Fortini”. Învață un nume vocal: „numește telescaunul ăsta N1” sau „N1 înseamnă telescaunul Fortini pentru grup”."))
+                              ro: "Zi „du-mă la N1” și auzi „Ia N1, telescaunul Fortini”. Învață un nume vocal: „numește telescaunul ăsta N1” sau „N1 înseamnă telescaunul Fortini pentru grup”."))
                 }
 
                 Section {
@@ -421,7 +421,7 @@ struct NicknameSheet: View {
                     }
                 }
             }
-            .navigationTitle(sp.t(en: "What do you call \(sp.shortName(way: way))?", ro: "Cum îi spuneți la \(sp.shortName(way: way))?"))
+            .navigationTitle(sp.t(en: "What do you call \(sp.shortName(way: way))?", ro: "Cum îi zici la \(sp.shortName(way: way))?"))
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 if !chosen { groupId = groups.max { $0.createdAt < $1.createdAt }?.id; chosen = true }

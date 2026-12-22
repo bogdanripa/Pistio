@@ -25,7 +25,7 @@ class WatchListenerService : WearableListenerService() {
         val prefs = getSharedPreferences("watch", Context.MODE_PRIVATE)
         if (s.announcementId > prefs.getLong("lastAnnouncement", 0) && s.lastAnnouncement != null) {
             prefs.edit().putLong("lastAnnouncement", s.announcementId).apply()
-            Haptics.play(this, s.nextTurn, s.lastAnnouncement)
+            Haptics.play(this, s.nextTurn, s.arrived || s.lastAnnouncement?.startsWith("You've arrived") == true)
             notify(s)
         } else if (s.announcementId < prefs.getLong("lastAnnouncement", 0)) {
             // Phone app restarted; its counter starts again.
@@ -35,7 +35,7 @@ class WatchListenerService : WearableListenerService() {
 
     private fun notify(s: WatchState) {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("guidance", "Guidance", NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.createNotificationChannel(NotificationChannel("guidance", s.t("Guidance", "Indicații"), NotificationManager.IMPORTANCE_HIGH).apply {
             enableVibration(false) // our own patterns
         })
         val open = PendingIntent.getActivity(this, 0, Intent(this, WatchActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -52,14 +52,13 @@ class WatchListenerService : WearableListenerService() {
 }
 
 object Haptics {
-    fun play(context: Context, turn: Turn?, text: String?) {
+    fun play(context: Context, turn: Turn?, arrived: Boolean) {
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
             context.getSystemService(Vibrator::class.java)
         } ?: return
-        val arrived = text?.startsWith("You've arrived") == true
         val pattern = when {
             arrived -> longArrayOf(0, 400, 150, 400)
             turn == Turn.LEFT || turn == Turn.KEEP_LEFT -> longArrayOf(0, 90, 120, 90)

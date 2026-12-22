@@ -172,6 +172,11 @@ data class PointOfInterest(
     @Serializable
     enum class Kind { RESTAURANT, BAR, TOILETS, LIFT_STATION, MEETING_POINT, JUNCTION, OTHER }
 
+    companion object {
+        /** Ids of the bottom stations added for lifts OSM has no station for: this, then the lift's way id. */
+        const val LIFT_BOTTOM = "lift-bottom-"
+    }
+
     val displayName: String get() = name ?: when (kind) {
         Kind.RESTAURANT -> "mountain restaurant"
         Kind.BAR -> "bar"

@@ -43,13 +43,13 @@ extension LiftKind {
     static func of(_ type: LiftType?) -> LiftKind { LiftKind.companion.of(type: type) }
 
     /// For screen readers.
-    var spokenName: String {
+    @MainActor var spokenName: String {
         switch self {
-        case .gondola: return "Gondola"
-        case .chair: return "Chairlift"
-        case .cableCar: return "Cable car"
-        case .drag: return "Drag lift"
-        default: return "Lift"
+        case .gondola: return tr("Gondola", "Telegondolă")
+        case .chair: return tr("Chairlift", "Telescaun")
+        case .cableCar: return tr("Cable car", "Telecabină")
+        case .drag: return tr("Drag lift", "Teleschi")
+        default: return tr("Lift", "Instalație")
         }
     }
 }

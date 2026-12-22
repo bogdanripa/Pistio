@@ -1,5 +1,6 @@
 package app.pistio.core
 
+import app.pistio.core.i18n.Speech
 import app.pistio.core.map.LiftType
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.PisteDifficulty
@@ -167,5 +168,23 @@ class ItineraryTest {
         assertEquals(920.0, legs[0].distance)
         assertEquals(975.0, legs[1].distance)
         assertEquals(listOf("53"), legs[1].via)
+    }
+
+    @Test
+    fun readsInRomanian() {
+        daolasa()
+        assertEquals(listOf("Ia telegondola 37 Spinale", "Coboară pe albastră/roșie 73 Spinale", "Coboară pe roșie 77 Fortini",
+            "Ia telegondola 32 Fortini Express", "Coboară pe albastră 50 Pradalago facile"),
+            Itinerary.legs(route(), ways, Speech.RO).map { it.title })
+    }
+
+    @Test
+    fun inRomanianAnUnnamedRunSaysWhereItGoesAndUnknownColoursSayPartia() {
+        add("c1", WayType.LIFT, "Chairlift 1", 900.0, 300.0, lift = LiftType.CHAIR_LIFT, ref = "1", name = null)
+        add("u1", WayType.PISTE, "Red slope", 400.0, 60.0, PisteDifficulty.INTERMEDIATE, named = false)
+        add("d2", WayType.LIFT, "Drag lift 2 Baby", 300.0, 200.0, lift = LiftType.DRAG_LIFT, ref = "2", name = "Baby")
+        add("p9", WayType.PISTE, "Slope 9", 700.0, 90.0, null, ref = "9", name = null)
+        assertEquals(listOf("Ia telescaunul 1", "Coboară pe roșie spre teleschiul 2 Baby", "Ia teleschiul 2 Baby", "Coboară pe pârtia 9"),
+            Itinerary.legs(route(), ways, Speech.RO).map { it.title })
     }
 }

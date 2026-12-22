@@ -48,7 +48,7 @@ class AccountRepository(private val context: Context) {
 
     /** Shows Google's account picker. [activityContext] must be an Activity. */
     suspend fun signIn(activityContext: Context): Result<Account> {
-        if (!isConfigured) return Result.failure(IllegalStateException("Google sign-in isn't configured in this build (see docs/google-sign-in.md)."))
+        if (!isConfigured) return Result.failure(IllegalStateException(tr("Google sign-in isn't configured in this build (see docs/google-sign-in.md).", "Conectarea cu Google nu e configurată în versiunea asta.")))
         return try {
             val request = GetCredentialRequest.Builder()
                 .addCredentialOption(GetSignInWithGoogleOption.Builder(webClientId).build())
@@ -62,7 +62,7 @@ class AccountRepository(private val context: Context) {
             idToken = google.idToken
             val account = GoogleIdToken.account(google.idToken, Time.now())
                 ?.let { it.copy(name = it.name ?: google.displayName, pictureUrl = it.pictureUrl ?: google.profilePictureUri?.toString()) }
-                ?: return Result.failure(IllegalStateException("Couldn't read the Google account"))
+                ?: return Result.failure(IllegalStateException(tr("Couldn't read the Google account", "N-am putut citi contul Google")))
             save(account)
             app.pistio.android.Diag.log("auth", "google_ok")
             Result.success(account)
@@ -71,7 +71,7 @@ class AccountRepository(private val context: Context) {
             Result.failure(e)
         } catch (e: GetCredentialException) {
             app.pistio.android.Diag.error("auth", "google_failed", e)
-            Result.failure(IllegalStateException(e.message ?: "Google sign-in failed", e))
+            Result.failure(IllegalStateException(e.message ?: tr("Google sign-in failed", "N-a mers conectarea cu Google"), e))
         }
     }
 
@@ -162,12 +162,44 @@ class AccountRepository(private val context: Context) {
     /** Guests get demo friends to try regrouping; signed-in users never do. */
     val isGuest: Boolean get() = account.value?.id?.let { it.startsWith("guest-") || it.startsWith("dev-") } ?: false
 
+    /** This phone's notifications: told about a sign-out, so the next sign-in registers them again. Returns the old token. */
+    var forgetPush: () -> String? = { null }
+    /** Shown on the sign-in screen when something other than "Sign out" here led to it. */
+    val signInNote = MutableStateFlow<String?>(null)
+
     suspend fun signOut() {
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
         idToken = null
-        server?.signOut()
+        val push = forgetPush()
+        server?.signOut(push)
         prefs.edit().remove("account").apply()
         _account.value = null
+        signInNote.value = null
+        server?.sendSignOuts()
+    }
+
+    private val _signingOut = MutableStateFlow(false)
+    /** Waiting for the server to sign out every phone. */
+    val signingOut: StateFlow<Boolean> = _signingOut.asStateFlow()
+
+    private val _signOutProblem = MutableStateFlow<Int?>(null)
+    /** Why "On all my phones" failed (the HTTP status; everything stayed signed in); shown until dismissed. */
+    val signOutProblem: StateFlow<Int?> = _signOutProblem.asStateFlow()
+
+    fun dismissSignOutProblem() { _signOutProblem.value = null }
+
+    /** Every phone of this account. Only once the server confirmed: otherwise a lost phone would still be signed in. */
+    suspend fun signOutEverywhere() {
+        val srv = server ?: return
+        if (!_signingOut.compareAndSet(expect = false, update = true)) return
+        try {
+            _signOutProblem.value = null
+            val status = srv.signOutEverywhere()
+            app.pistio.android.Diag.log("account", "sign_out_everywhere", mapOf("status" to status), if (status == 200) "info" else "warn")
+            if (status == 200) signOut() else _signOutProblem.value = status
+        } finally {
+            _signingOut.value = false
+        }
     }
 
     private val _deleting = MutableStateFlow(false)
@@ -217,6 +249,7 @@ class AccountRepository(private val context: Context) {
     }
 
     private fun save(account: Account) {
+        signInNote.value = null
         prefs.edit().putString("account", PistioJson.encodeAccount(account)).apply()
         _account.value = account
     }

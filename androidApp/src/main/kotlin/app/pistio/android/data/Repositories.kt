@@ -412,7 +412,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             refreshIfOld(info)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            error.value = "Couldn't load ${info.name}. ${describe(e)}"
+            error.value = tr("Couldn't load", "Nu s-a încărcat") + " ${info.name}. ${describe(e)}"
             failed.value = info
             if (seq == loadSeq && isBusy(e)) scheduleBusyRetry(info, onLoaded) else busy.value = null
             app.pistio.android.Diag.error("area", "load_failed", e, mapOf("id" to info.id, "name" to info.name, "source" to source,
@@ -626,12 +626,12 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
 
         /** Words for people, not exception class names. */
         fun describe(e: Exception): String = when (e) {
-            is OverpassBusy -> "The map server is busy. Try again in a minute."
-            is java.net.UnknownHostException, is java.net.ConnectException -> "You're offline. Connect to the internet to download this ski area."
-            is java.net.SocketTimeoutException -> "The map server took too long. Try again in a minute."
-            is IllegalStateException -> "No slopes or lifts were found here."
-            is java.io.IOException -> "The map server didn't answer. Try again in a minute."
-            else -> "Something went wrong reading the map data. Try again."
+            is OverpassBusy -> tr("The map server is busy. Try again in a minute.", "Serverul de hărți e ocupat. Mai încearcă într-un minut.")
+            is java.net.UnknownHostException, is java.net.ConnectException -> tr("You're offline. Connect to the internet to download this ski area.", "Ești offline. Conectează-te la net ca să descarci zona asta.")
+            is java.net.SocketTimeoutException -> tr("The map server took too long. Try again in a minute.", "Serverul de hărți răspunde greu. Mai încearcă într-un minut.")
+            is IllegalStateException -> tr("No slopes or lifts were found here.", "N-am găsit pârtii sau instalații aici.")
+            is java.io.IOException -> tr("The map server didn't answer. Try again in a minute.", "Serverul de hărți nu răspunde. Mai încearcă într-un minut.")
+            else -> tr("Something went wrong reading the map data. Try again.", "Ceva n-a mers la citirea hărții. Mai încearcă.")
         }
     }
 }

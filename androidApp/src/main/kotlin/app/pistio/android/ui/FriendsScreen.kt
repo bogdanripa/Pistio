@@ -198,7 +198,7 @@ fun FriendsScreen(vm: AppViewModel) {
 
             SectionTitle(sp.t("Our names for lifts and slopes", "Cum le spunem noi"))
             Text(sp.t("Say \"take me to N1\" or hear \"Take N1, the Fortini chairlift\". Teach a name by voice: \"call this lift N1\", or \"N1 is the Fortini chair for the group\".",
-                "Spune „du-mă la N1” și auzi „Luați N1, telescaunul Fortini”. Învață un nume vocal: „numește telescaunul ăsta N1” sau „N1 înseamnă telescaunul Fortini pentru grup”."),
+                "Zi „du-mă la N1” și auzi „Ia N1, telescaunul Fortini”. Învață un nume vocal: „numește telescaunul ăsta N1” sau „N1 înseamnă telescaunul Fortini pentru grup”."),
                 style = MaterialTheme.typography.bodySmall)
             val book = sp.aliases
             book?.aliases?.filter { it.resortId == map?.id }?.sortedBy { it.phrase.lowercase() }?.forEach { a ->
@@ -297,7 +297,7 @@ fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> U
     var phrase by remember { mutableStateOf("") }
     var groupId by remember { mutableStateOf(groups.maxByOrNull { it.createdAt }?.id) }
     AlertDialog(onDismissRequest = onDismiss,
-        title = { Text(sp.t("What do you call ${sp.shortName(way)}?", "Cum îi spuneți la ${sp.shortName(way)}?")) },
+        title = { Text(sp.t("What do you call ${sp.shortName(way)}?", "Cum îi zici la ${sp.shortName(way)}?")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(phrase, { phrase = it }, singleLine = true,

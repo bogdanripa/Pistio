@@ -44,7 +44,7 @@ final class PhoneLink: NSObject {
         if s.announcementId < lastAnnouncement { lastAnnouncement = 0 } // iPhone app restarted
         if s.announcementId > lastAnnouncement, s.lastAnnouncement != nil {
             lastAnnouncement = s.announcementId
-            Haptics.play(turn: s.nextTurn, arrived: s.lastAnnouncement?.hasPrefix("You've arrived") == true)
+            Haptics.play(turn: s.nextTurn, arrived: s.arrived ?? (s.lastAnnouncement?.hasPrefix("You've arrived") == true))
         }
     }
 

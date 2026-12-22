@@ -35,7 +35,7 @@ struct ReportProblemSheet: View {
                                 WayBadge(way: way)
                             }
                         } else if let poi {
-                            Text(sp.t(en: "About ", ro: "Despre ") + (poi.name ?? poi.displayName)).font(.body(15, .semibold)).foregroundStyle(.secondary)
+                            Text(sp.t(en: "About ", ro: "Despre ") + sp.poiName(poi: poi, map: model.map)).font(.body(15, .semibold)).foregroundStyle(.secondary)
                         }
                     }
                     Spacer()

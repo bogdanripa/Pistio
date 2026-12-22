@@ -196,8 +196,12 @@ extension MapWay {
 }
 
 extension ActivityKind {
-    var label: String {
-        switch self { case .skiing: return "Skiing"; case .lift: return "On a lift"; default: return "Stopped" }
+    @MainActor var label: String {
+        switch self {
+        case .skiing: return tr("Skiing", "Schiază")
+        case .lift: return tr("On a lift", "Pe instalație")
+        default: return tr("Stopped", "Stă pe loc")
+        }
     }
     var symbol: String {
         switch self { case .skiing: return "figure.skiing.downhill"; case .lift: return "cablecar"; default: return "pause.circle" }
@@ -440,7 +444,8 @@ struct SpeedLegend: View {
             Text(Format.speed(scale.fast)).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Speed, slow \(Format.speed(scale.slow)) to fast \(Format.speed(scale.fast))")
+        .accessibilityLabel(tr("Speed, slow \(Format.speed(scale.slow)) to fast \(Format.speed(scale.fast))",
+                               "Viteză, de la \(Format.speed(scale.slow)) la \(Format.speed(scale.fast))"))
     }
 }
 
@@ -595,14 +600,14 @@ struct RouteStepsView: View {
     var body: some View { trackedBody.tracked("RouteStepsView") }
 
     @ViewBuilder private var trackedBody: some View {
-        let legs = Itinerary.shared.legs(route: route, ways: model.map?.ways ?? [:])
+        let legs = Itinerary.shared.legs(route: route, ways: model.map?.ways ?? [:], sp: model.speech)
         ForEach(Array(legs.enumerated()), id: \.offset) { i, leg in
             let selected = focus?.wrappedValue == i
             if let focus {
                 Button { withAnimation { focus.wrappedValue = selected ? nil : i } } label: { LegRow(leg: leg, selected: selected) }
                     .buttonStyle(.plain)
                     .listRowBackground(selected ? Color.brandBlue.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground))
-                    .accessibilityHint(selected ? "Shows the whole route" : "Shows this part on the map")
+                    .accessibilityHint(selected ? tr("Shows the whole route", "Arată tot traseul") : tr("Shows this part on the map", "Arată porțiunea asta pe hartă"))
             } else {
                 LegRow(leg: leg, selected: false)
             }
@@ -622,7 +627,7 @@ struct LegRow: View {
                     Text("\(leg.title) \(Format.distance(leg.distance))").font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     Text(leg.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandNavy)
-                    Text(leg.rideLine(sp: AppModel.shared.speech) ?? (leg.kind == .ride ? "Ride · \(Format.duration(leg.duration))"
+                    Text(leg.rideLine(sp: AppModel.shared.speech) ?? (leg.kind == .ride ? tr("Ride", "Urcare") + " · \(Format.duration(leg.duration))"
                          : "\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))"))
                         .font(.caption).foregroundStyle(.secondary)
                 }

@@ -57,7 +57,7 @@ final class AccountStore {
 
     func signIn() async {
         guard isConfigured else {
-            error = "Google sign-in isn't configured for this build."; return
+            error = tr("Google sign-in isn't configured for this build.", "Conectarea cu Google nu e configurată în versiunea asta."); return
         }
         guard let root = UIApplication.shared.connectedScenes
             .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController }).first else { return }
@@ -69,7 +69,7 @@ final class AccountStore {
         } catch GIDSignInError.canceled {
             // User closed the sheet.
         } catch {
-            self.error = "Couldn't sign in with Google. Check your connection and try again."
+            self.error = tr("Couldn't sign in with Google. Check your connection and try again.", "N-a mers conectarea cu Google. Verifică netul și mai încearcă.")
         }
     }
 
@@ -89,12 +89,12 @@ final class AccountStore {
         switch result {
         case .failure(let e):
             if (e as? ASAuthorizationError)?.code != .canceled {
-                error = "Couldn't sign in with Apple. Check your connection and try again."
+                error = tr("Couldn't sign in with Apple. Check your connection and try again.", "N-a mers conectarea cu Apple. Verifică netul și mai încearcă.")
             }
         case .success(let auth):
             guard let c = auth.credential as? ASAuthorizationAppleIDCredential,
                   let tokenData = c.identityToken, let token = String(data: tokenData, encoding: .utf8) else {
-                error = "Apple didn't return an account."; return
+                error = tr("Apple didn't return an account.", "Apple n-a trimis niciun cont."); return
             }
             // Apple gives the name only the first time; keep the one we had otherwise.
             let given = [c.fullName?.givenName, c.fullName?.familyName].compactMap { $0 }.joined(separator: " ")
@@ -163,9 +163,35 @@ final class AccountStore {
         if isConfigured { GIDSignIn.sharedInstance.signOut() }
         idToken = nil
         apple = nil
-        server?.signOut()
+        let push = UserDefaults.standard.string(forKey: "serverPushToken")
+        server?.signOut(pushToken: push)
+        // The server forgets this iPhone's notifications too: the next sign-in registers it again.
+        for k in ["serverPushToken", "pushTokenSent"] { UserDefaults.standard.removeObject(forKey: k) }
         account = nil
         UserDefaults.standard.removeObject(forKey: Self.key)
+    }
+
+    /// Waiting for the server to sign out every phone.
+    private(set) var signingOut = false
+    /// Why "On all my phones" failed (the HTTP status; everything stayed signed in); shown in Settings until dismissed.
+    var signOutProblem: Int?
+
+    /// Every phone of this account. Only once the server confirmed: otherwise a lost phone would still be signed in.
+    func signOutEverywhere() async -> Bool {
+        guard !signingOut, let server else { return false }
+        signingOut = true
+        defer { signingOut = false }
+        let status = await server.signOutEverywhere()
+        Diag.log("account", "sign_out_everywhere", ["status": status], level: status == 200 ? "info" : "warn")
+        guard status == 200 else { signOutProblem = status; return false }
+        signOut()
+        return true
+    }
+
+    /// The server ended this phone's session and only signing in again brings it back: the sign-in screen, and why.
+    func signInAgain(_ why: PistioServer.SignInNeeded, speech: Speech) {
+        signOut()
+        error = SignOut.shared.signInAgain(elsewhere: why == .elsewhere, sp: speech)
     }
 
     /// Friends, groups, shared location and backups on the server go first, while there's still a session.
@@ -212,7 +238,7 @@ final class AccountStore {
     private func accept(_ user: GIDGoogleUser) {
         guard let token = user.idToken?.tokenString,
               let a = PistioCore.shared.account(idToken: token, now: Date().epoch) else {
-            error = "Google didn't return an account."; return
+            error = tr("Google didn't return an account.", "Google n-a trimis niciun cont."); return
         }
         idToken = token
         error = nil

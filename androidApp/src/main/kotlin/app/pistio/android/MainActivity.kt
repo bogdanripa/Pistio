@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        vm.container.languageChanged() // the phone's language may have changed since the app started
         // Debug-only test hooks: the next N area loads fail as "busy", and a shorter quiet retry.
         if (BuildConfig.DEBUG) intent?.let { i ->
             i.getIntExtra("debug.pistio.area_busy", -1).takeIf { it >= 0 }?.let { app.pistio.android.data.ResortRepository.forceBusyLoads = it }

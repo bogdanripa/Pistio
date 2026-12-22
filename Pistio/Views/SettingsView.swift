@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
+    @State private var confirmSignOut = false
 
     var body: some View { trackedBody.tracked("SettingsView") }
 
@@ -105,12 +106,33 @@ struct SettingsView: View {
                     }
                     Section {
                         LabeledContent(SettingsWords.shared.signedInAs(sp: sp), value: a.email ?? a.name ?? SettingsWords.shared.you(sp: sp))
-                        Button(SettingsWords.shared.signOut(sp: sp), role: .destructive) {
-                            model.navigator.stop()
-                            model.account.signOut()
-                            dismiss()
+                        Button(role: .destructive) { confirmSignOut = true } label: {
+                            HStack(spacing: 8) {
+                                if model.account.signingOut { ProgressView() }
+                                Text(SettingsWords.shared.signOut(sp: sp))
+                            }
                         }
-                        .disabled(model.account.deleting)
+                        .disabled(model.account.deleting || model.account.signingOut)
+                        .confirmationDialog(SignOut.shared.title(sp: model.speech), isPresented: $confirmSignOut, titleVisibility: .visible) {
+                            Button(SignOut.shared.here(sp: model.speech), role: .destructive) {
+                                model.navigator.stop()
+                                model.account.signOut()
+                                dismiss()
+                            }
+                            // Store reviewers share one account.
+                            if !a.id.hasPrefix("review:") && !model.isGuest {
+                                Button(SignOut.shared.everywhere(sp: model.speech), role: .destructive) {
+                                    Task {
+                                        guard await model.account.signOutEverywhere() else { return }
+                                        model.navigator.stop()
+                                        dismiss()
+                                    }
+                                }
+                            }
+                            Button(model.speech.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+                        } message: {
+                            Text(SignOut.shared.message(sp: model.speech))
+                        }
                         Button(role: .destructive) { confirmDelete = true } label: {
                             if model.account.deleting {
                                 HStack(spacing: 8) {
@@ -121,7 +143,7 @@ struct SettingsView: View {
                                 Text(SettingsWords.shared.deleteAccount(sp: sp))
                             }
                         }
-                        .disabled(model.account.deleting)
+                        .disabled(model.account.deleting || model.account.signingOut)
                     } header: {
                         Text(SettingsWords.shared.account(sp: sp))
                     } footer: {
@@ -147,6 +169,14 @@ struct SettingsView: View {
                 Button(SettingsWords.shared.cancel(sp: sp), role: .cancel) {}
             } message: {
                 Text(SettingsWords.shared.deleteText(sp: sp))
+            }
+            .alert(SignOut.shared.failedTitle(sp: model.speech),
+                   isPresented: Binding(get: { model.account.signOutProblem != nil },
+                                        set: { if !$0 { model.account.signOutProblem = nil } }),
+                   presenting: model.account.signOutProblem) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { status in
+                Text(SignOut.shared.failedMessage(status: Int32(status), sp: model.speech))
             }
             .alert(AccountDeletion.shared.title(sp: model.speech),
                    isPresented: Binding(get: { model.account.deletionProblem != nil },

@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +73,7 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
     row(app.pistio.core.i18n.SettingsWords.black(sp), Color.Black, p.black) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(black = c)) } }
 }
 
-/** First run, after sign-in: "How do you ski?" so Pistio never sends a beginner down a black. */
+/** First run, after sign-in: tr("How do you ski?", "Cum schiezi?") so Pistio never sends a beginner down a black. */
 @Composable
 internal fun LevelScreen(vm: AppViewModel) {
     TrackScreen("onboarding_level")
@@ -81,8 +82,8 @@ internal fun LevelScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val name = rememberNameField(vm)
         NameField(vm, name)
-        Text("How do you ski?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
-        Text("Pistio picks routes you'll enjoy. You can change this any time in Settings.", color = Color(0xFF5B6475))
+        Text(tr("How do you ski?", "Cum schiezi?"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
+        Text(tr("Pistio picks routes you'll enjoy. You can change this any time in Settings.", "Pistio îți alege trasee pe gustul tău. Schimbi oricând din Setări."), color = Color(0xFF5B6475))
         Ability.entries.forEach { a ->
             val on = s.ability == a
             Column(Modifier.fillMaxWidth().background(if (on) Brand.Blue.copy(alpha = 0.12f) else Brand.Powder, RoundedCornerShape(16.dp))
@@ -91,12 +92,12 @@ internal fun LevelScreen(vm: AppViewModel) {
                 Text(a.blurb, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475))
             }
         }
-        Text("Slopes on my routes", style = MaterialTheme.typography.titleMedium, color = Brand.Navy, modifier = Modifier.padding(top = 6.dp))
+        Text(tr("Slopes on my routes", "Pârtii pe traseele mele"), style = MaterialTheme.typography.titleMedium, color = Brand.Navy, modifier = Modifier.padding(top = 6.dp))
         RoutePrefsRows(vm)
         Button({ if (name.save(vm)) vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth().height(50.dp),
             enabled = name.problem == null,
-            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text("Done") }
-        TextButton({ name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth()) { Text("Skip", color = Color(0xFF5B6475)) }
+            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(tr("Done", "Gata")) }
+        TextButton({ name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth()) { Text(tr("Skip", "Sari peste"), color = Color(0xFF5B6475)) }
     }
 }
 

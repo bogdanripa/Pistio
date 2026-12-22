@@ -1,0 +1,20 @@
+/* Siri, Shortcuts and the Action button (Intents/). Everything on screen is translated in the code: tr(en, ro). */
+"Navigate with Pistio" = "Navighează cu Pistio";
+"Get spoken directions to a slope, lift or restaurant." = "Vocea te duce la o pârtie, o instalație sau un restaurant.";
+"Destination" = "Destinație";
+"Where to?" = "Unde mergem?";
+"Ask Pistio" = "Întreabă Pistio";
+"Ask anything Pistio understands: “how long”, “repeat”, “where am I”, “stop recording”." = "Întreabă orice știe Pistio: „cât mai e”, „repetă”, „unde sunt”, „oprește înregistrarea”.";
+"Request" = "Întrebare";
+"What would you like?" = "Cu ce te ajut?";
+"Stop Pistio navigation" = "Oprește navigația Pistio";
+"Navigation stopped." = "Am oprit navigația.";
+"Start recording my ski day" = "Înregistrează-mi ziua de schi";
+"Recording your ski day." = "Îți înregistrez ziua de schi.";
+"Where is my group?" = "Unde e gașca mea?";
+"Wait for your friends here: who's coming, who stopped, how long until you're all together." = "Așteaptă-ți prietenii aici: cine vine, cine s-a oprit, în cât timp sunteți toți împreună.";
+"Navigate" = "Navighează";
+"Where is my group" = "Unde e gașca";
+"Stop navigation" = "Oprește navigația";
+"Start recording" = "Înregistrează";
+"Finish ski day" = "Încheie ziua de schi";

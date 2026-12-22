@@ -3,11 +3,15 @@ package app.pistio.android.data
 import android.content.Context
 import app.pistio.core.Coordinate
 import app.pistio.core.account.AccountDeletion
+import app.pistio.core.account.PendingSignOut
+import app.pistio.core.account.SignOut
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.social.Friend as SocialFriend
 import app.pistio.core.social.Invite
 import app.pistio.core.social.SkiGroup
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,14 +37,27 @@ class PistioServer(context: Context) {
     /**
      * The server said this phone's session is no longer valid (401 on a call that sent one). The token
      * is already forgotten, so every poll stops on its own; the app re-establishes the session once or
-     * shows signed-out.
+     * shows signed-out. True when it was signed out from another phone.
      */
-    @Volatile var onSessionLost: (() -> Unit)? = null
+    @Volatile var onSessionLost: ((Boolean) -> Unit)? = null
+    /**
+     * Signed out from another phone: only signing in again brings the session back. Kept across launches; the app
+     * shows the sign-in screen as soon as no ski day is being recorded.
+     */
+    var signedOutElsewhere: Boolean
+        get() = prefs.getBoolean("signedOutElsewhere", false)
+        set(v) { prefs.edit().apply { if (v) putBoolean("signedOutElsewhere", true) else remove("signedOutElsewhere") }.apply() }
     @Volatile private var deletingAccount = false
 
+    private fun signedIn(t: String) {
+        token = t
+        signedOutElsewhere = false
+    }
+
     suspend fun signIn(idToken: String, name: String?): Boolean = runCatching {
+        sendSignOuts()
         val r = call("POST", "/api/session", JSONObject().put("idToken", idToken).apply { if (name != null) put("name", name) }, auth = false)
-        token = r.getString("token")
+        signedIn(r.getString("token"))
         true
     }.getOrDefault(false)
 
@@ -50,13 +67,55 @@ class PistioServer(context: Context) {
      * Fails with [Error] (401 bad_credentials, 429 too_many_requests, 404 not configured) or an IO error.
      */
     suspend fun signInReview(email: String, password: String): Pair<String, String> {
+        sendSignOuts()
         val r = call("POST", "/api/auth/review", JSONObject().put("email", email).put("password", password), auth = false)
         val user = r.getJSONObject("user")
-        token = r.getString("token")
+        signedIn(r.getString("token"))
         return user.getString("id") to user.optString("name", "Play Reviewer")
     }
 
-    fun signOut() { token = null }
+    // Signing out (server/sessions.js)
+
+    private var signOuts: List<PendingSignOut>
+        get() = SignOut.decode(prefs.getString("pendingSignOuts", null))
+        set(v) { prefs.edit().apply { if (v.isEmpty()) remove("pendingSignOuts") else putString("pendingSignOuts", SignOut.encode(v)) }.apply() }
+    private val signOutsLock = Any()
+    private val sendingSignOuts = Mutex()
+
+    /** At once on this phone, signal or not; the server hears it with the next [sendSignOuts]. */
+    fun signOut(pushToken: String?) {
+        signedOutElsewhere = false
+        val t = token ?: return
+        token = null
+        synchronized(signOutsLock) { signOuts = SignOut.add(signOuts, t, pushToken) }
+    }
+
+    /** Tells the server about sign-outs it hasn't confirmed. Nothing waiting: no call. */
+    suspend fun sendSignOuts() {
+        if (signOuts.isEmpty()) return
+        sendingSignOuts.withLock {
+            for (p in signOuts) {
+                if (!SignOut.done(endSession(p.token, p.push))) break
+                synchronized(signOutsLock) { signOuts = SignOut.remove(signOuts, p.token) }
+            }
+        }
+    }
+
+    /** Every phone of this account, this one included. The HTTP status (0: no answer); only a 200 signed anything out. */
+    suspend fun signOutEverywhere(): Int {
+        val t = token ?: return 401
+        val status = endSession(t, everywhere = true)
+        if (status == 200 && token == t) token = null
+        return status
+    }
+
+    private suspend fun endSession(t: String, push: String? = null, everywhere: Boolean = false): Int {
+        val body = JSONObject().apply { if (push != null) put("pushToken", push); if (everywhere) put("everywhere", true) }
+        val (status, reply) = raw("POST", "/api/session/end", body.toString(), t) ?: return 0
+        // A success that isn't the server's (a Wi-Fi login page) signed nothing out.
+        if (status == 200 && runCatching { JSONObject(reply).optBoolean("ok") }.getOrDefault(false).not()) return -1
+        return status
+    }
 
     suspend fun setName(name: String) { call("PUT", "/api/me", JSONObject().put("name", name)) }
 
@@ -163,6 +222,7 @@ class PistioServer(context: Context) {
             // And has group chat (older ones get a group's message as a plain notification).
             .put("chat", true)
             .put("build", build).apply { if (channel != null) put("channel", channel) })
+        synchronized(signOutsLock) { if (signOuts.isNotEmpty()) signOuts = SignOut.keepPush(signOuts) }
     }
 
     suspend fun deletePushToken(token: String) { runCatching { call("DELETE", "/api/push-token", JSONObject().put("token", token)) } }
@@ -394,8 +454,8 @@ class PistioServer(context: Context) {
     /** A JSON body to [path]: the HTTP status, 0 when there was no answer (offline, timeout), 401 without a session. */
     suspend fun post(path: String, body: String, method: String = "POST"): Int {
         val t = token ?: return 401
-        val status = raw(method, path, body, t)?.first ?: 0
-        if (status == 401) sessionLost()
+        val (status, reply) = raw(method, path, body, t) ?: return 0
+        if (status == 401) sessionLost(t, reply)
         return status
     }
 
@@ -411,7 +471,7 @@ class PistioServer(context: Context) {
      */
     suspend fun liveQueues(area: String): Pair<Int, String>? = token?.let { t ->
         val r = raw("GET", "/api/queues?area=${enc(area)}", null, t) ?: return@let 0 to ""
-        if (r.first == 401) sessionLost()
+        if (r.first == 401) sessionLost(t, r.second)
         r
     }
 
@@ -431,6 +491,7 @@ class PistioServer(context: Context) {
     private suspend fun bytes(method: String, path: String, body: ByteArray? = null): Pair<Int, ByteArray?> {
         val t = token ?: return 401 to null
         if (Connectivity.forcedOffline) return 0 to null
+        var refused: String? = null
         val r = withContext(Dispatchers.IO) {
             runCatching {
                 val c = URL(BASE + path).openConnection() as HttpURLConnection
@@ -447,11 +508,12 @@ class PistioServer(context: Context) {
                         c.outputStream.use { it.write(body) }
                     }
                     val code = c.responseCode
+                    if (code == 401) refused = c.errorStream?.bufferedReader()?.use { it.readText() }
                     code to (if (code in 200..299) c.inputStream.use { it.readBytes() } else null)
                 } finally { c.disconnect() }
             }.getOrDefault(0 to null)
         }
-        if (r.first == 401) sessionLost()
+        if (r.first == 401) sessionLost(t, refused)
         return r
     }
 
@@ -497,7 +559,7 @@ class PistioServer(context: Context) {
                 }
                 val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
-                if (code == 401 && auth) sessionLost()
+                if (code == 401 && auth) sessionLost(t, text)
                 if (code >= 400) {
                     val err = json.optString("error", "http_$code")
                     report(method, path, code, err)
@@ -521,11 +583,13 @@ class PistioServer(context: Context) {
             if (status == 0) "warn" else "error")
     }
 
-    private fun sessionLost() {
-        if (token == null) return
+    /** [used]: the token the failed call went out with; a late answer about an older one changes nothing. */
+    private fun sessionLost(used: String?, reply: String?) {
+        if (used == null || token != used) return
         token = null
+        val code = reply?.let { runCatching { JSONObject(it).optString("error") }.getOrNull() }
         // While the account is being deleted, a new session would only bring it back.
-        if (!deletingAccount) onSessionLost?.invoke()
+        if (!deletingAccount) onSessionLost?.invoke(code == SignOut.SIGNED_OUT)
     }
 
     companion object {

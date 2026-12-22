@@ -27,8 +27,8 @@ struct MeetUpView: View {
         NavigationStack {
             List {
                 if model.map == nil {
-                    ContentUnavailableView("No ski area loaded", systemImage: "mountain.2",
-                                           description: Text("Opens when you're at a ski area."))
+                    ContentUnavailableView(tr("No ski area loaded", "Nicio zonă de schi deschisă"), systemImage: "mountain.2",
+                                           description: Text(tr("Opens when you're at a ski area.", "Se deschide când ajungi la schi.")))
                 } else if let plan {
                     activePlan(plan)
                 } else {
@@ -49,9 +49,9 @@ struct MeetUpView: View {
     // MARK: Setup
 
     @ViewBuilder private var setup: some View {
-        Section("Who's meeting") {
+        Section(tr("Who's meeting", "Cine vine")) {
             HStack {
-                Label("\(model.settings.displayName) (you)", systemImage: "person.fill")
+                Label("\(model.settings.displayName) " + tr("(you)", "(tu)"), systemImage: "person.fill")
                 Spacer()
                 Text(model.settings.ability.label).foregroundStyle(.secondary)
             }
@@ -70,31 +70,31 @@ struct MeetUpView: View {
                 .buttonStyle(.plain)
             }
             if model.friends.isDemo {
-                Text("Demo friends — live sharing needs the Pistio backend.").font(.caption).foregroundStyle(.secondary)
+                Text(tr("Demo friends — live sharing needs the Pistio backend.", "Prieteni demo. Pentru locația live e nevoie de serverul Pistio.")).font(.caption).foregroundStyle(.secondary)
             }
         }
-        Section("Where") {
-            Picker("Meeting point", selection: $destination) {
-                Text("Recommend the best spot").tag(Self.recommend)
+        Section(tr("Where", "Unde")) {
+            Picker(tr("Meeting point", "Punct de întâlnire"), selection: $destination) {
+                Text(tr("Recommend the best spot", "Alege tu cel mai bun loc")).tag(Self.recommend)
                 ForEach(model.map?.pointsOfInterest ?? []) { poi in
-                    Text(poi.displayName).tag(poi.id)
+                    Text(model.speech.poiName(poi: poi, map: model.map)).tag(poi.id)
                 }
             }
             .pickerStyle(.navigationLink)
         }
         Section {
-            Button("Plan meet-up") { makePlan() }
+            Button(tr("Plan meet-up", "Planifică întâlnirea")) { makePlan() }
                 .disabled(selected.isEmpty || model.recorder.lastPoint == nil)
         } footer: {
-            if model.recorder.lastPoint == nil { Text("Waiting for your GPS position…") }
+            if model.recorder.lastPoint == nil { Text(tr("Waiting for your GPS position…", "Aștept semnalul GPS…")) }
         }
         if !options.isEmpty {
-            Section("Suggested meeting points") {
+            Section(tr("Suggested meeting points", "Locuri bune de întâlnire")) {
                 ForEach(options, id: \.meetingNode) { o in
                     Button { adopt(o) } label: {
                         VStack(alignment: .leading) {
                             Text(o.meetingName).font(.headline)
-                            Text("Everyone there in \(Format.duration(o.latestArrival))")
+                            Text(tr("Everyone there in", "Toți acolo în") + " \(Format.duration(o.latestArrival))")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -109,7 +109,7 @@ struct MeetUpView: View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
                 Text(plan.meetingName).font(.title3.bold())
-                Text("Everyone there by \(Format.time(Date().addingTimeInterval(plan.latestArrival)))")
+                Text(tr("Everyone there by", "Toți acolo până la") + " \(Format.time(Date().addingTimeInterval(plan.latestArrival)))")
                     .foregroundStyle(.secondary)
             }
             GeometryReader { geo in
@@ -133,7 +133,7 @@ struct MeetUpView: View {
         ForEach(alerts, id: \.self) { a in
             Label(a, systemImage: "bell.badge").foregroundStyle(.orange)
         }
-        Section("Routes") {
+        Section(tr("Routes", "Trasee")) {
             ForEach(participants, id: \.id) { p in
                 if let route = plan.routes[p.id] {
                     DisclosureGroup(isExpanded: Binding(get: { expanded == p.id },
@@ -147,26 +147,27 @@ struct MeetUpView: View {
                                 Spacer()
                                 Text("ETA \(Format.time(Date().addingTimeInterval(route.duration)))").monospacedDigit()
                             }
-                            Text(route.summary.isEmpty ? "Already there" : route.summary)
+                            Text(route.summary.isEmpty ? tr("Already there", "Deja acolo") : route.summary)
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
             }
             ForEach(plan.unreachable, id: \.self) { id in
-                Label("\(name(id)) can't reach this point with open lifts and slopes at their level",
+                Label(tr("\(name(id)) can't reach this point with open lifts and slopes at their level",
+                         "\(name(id)): niciun drum până aici pe pârtiile și instalațiile deschise, la nivelul ales"),
                       systemImage: "exclamationmark.triangle").foregroundStyle(.red)
             }
         }
         Section {
             if let mine = plan.routes[Self.meID] {
-                Button("Navigate me there") {
+                Button(tr("Navigate me there", "Du-mă acolo")) {
                     model.navigator.follow(mine, title: plan.meetingName)
                     model.selectedTab = .ski
                 }
             }
-            Button("Suggest a different meeting point") { proposeNewPoint() }
-            Button("End meet-up", role: .destructive) { self.plan = nil; alerts = [] }
+            Button(tr("Suggest a different meeting point", "Alt punct de întâlnire")) { proposeNewPoint() }
+            Button(tr("End meet-up", "Încheie întâlnirea"), role: .destructive) { self.plan = nil; alerts = [] }
         }
     }
 
@@ -184,6 +185,7 @@ struct MeetUpView: View {
 
     private var planner: MeetUpPlanner? {
         guard let router = model.router else { return nil }
+        router.speech = model.speech
         return MeetUpPlanner(router: router, conditions: model.conditions)
     }
 
@@ -192,9 +194,9 @@ struct MeetUpView: View {
         alerts = []
         if destination == Self.recommend {
             options = PistioCore.shared.recommend(planner: planner, group: participants)
-            if options.isEmpty { alerts = ["No meeting point is reachable for everyone right now."] }
+            if options.isEmpty { alerts = [tr("No meeting point is reachable for everyone right now.", "Acum nu există un loc la care să ajungă toată lumea.")] }
         } else if let poi = model.map?.pointsOfInterest.first(where: { $0.id == destination }) {
-            adopt(planner.plan(group: participants, node: poi.nodeId, name: poi.displayName))
+            adopt(planner.plan(group: participants, node: poi.nodeId, name: model.speech.poiName(poi: poi, map: model.map)))
         }
     }
 
@@ -212,7 +214,7 @@ struct MeetUpView: View {
             plan = nil
             alerts = []
         } else {
-            alerts.insert("\(current.meetingName) is still the quickest place for everyone.", at: 0)
+            alerts.insert(tr("\(current.meetingName) is still the quickest place for everyone.", "\(current.meetingName) e tot cel mai rapid loc pentru toți."), at: 0)
         }
     }
 
@@ -233,10 +235,11 @@ struct MeetUpView: View {
                 }
             }
             for id in new.unreachable where old.routes[id] != nil {
-                notes.append("\(name(id)) can no longer reach \(old.meetingName). Consider a new meeting point.")
+                notes.append(tr("\(name(id)) can no longer reach \(old.meetingName). Consider a new meeting point.",
+                                "\(name(id)): nu mai e drum până la \(old.meetingName). Mai bine alegeți alt loc."))
             }
             for p in planner.staleParticipants(group: participants) {
-                notes.append("\(p.displayName)'s location is out of date (no reception?)")
+                notes.append(tr("\(p.displayName)'s location is out of date (no reception?)", "\(p.displayName): locație veche (n-are semnal?)"))
             }
             plan = new
             alerts = notes
@@ -248,12 +251,12 @@ struct MeetUpView: View {
     }
 
     private func name(_ id: String) -> String {
-        id == Self.meID ? "You" : model.friends.friends.first { $0.id == id }?.name ?? id
+        id == Self.meID ? tr("You", "Tu") : model.friends.friends.first { $0.id == id }?.name ?? id
     }
 
     private func friendStatus(_ f: Friend) -> String {
         let place = f.currentWay.map { " · \($0)" } ?? ""
-        let age = f.isStale() ? "last seen \(Format.time(f.updatedAt))" : f.activity.label
+        let age = f.isStale() ? tr("last seen", "ultima dată la") + " \(Format.time(f.updatedAt))" : f.activity.label
         return age + place
     }
 

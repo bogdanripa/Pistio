@@ -71,7 +71,9 @@ final class WatchBridge: NSObject {
             s.groupConcern = WatchGroup.shared.concern(summary: g, lang: model.speech.lang)
         }
         s.lastAnnouncement = nav.lastSpoken?.text
+        s.arrived = nav.lastSpoken?.kind == .arrive
         s.announcementId = nav.spokenId
+        s.lang = model.speech.lang.tag
         if let f = model.rideSharesIfReady?.following {
             s.following = f.ended ? RideShares.shared.endedLine(s: f, sp: model.speech) : RideShares.shared.followingLine(s: f, sp: model.speech)
         }

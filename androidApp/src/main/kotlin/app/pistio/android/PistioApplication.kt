@@ -1,5 +1,7 @@
 package app.pistio.android
 
+import app.pistio.android.data.AppLanguage
+import app.pistio.core.i18n.Lang
 import app.pistio.core.social.LiveSharing
 
 import app.pistio.android.data.StayReporter
@@ -138,7 +140,7 @@ class PistioApplication : Application() {
 
 class AppContainer(app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val settings = Settings(app)
+    val settings = Settings(app).also { AppLanguage.lang = Lang.fromTag(it.current.languageTag()) }
     val tracker = LocationTracker(app, scope)
     val logbook = LogbookRepository(app.filesDir, scope)
     val resorts = ResortRepository(app, scope)
@@ -146,17 +148,20 @@ class AppContainer(app: Application) {
     val importer = ImportRepository(app, logbook, scope)
     val account = AccountRepository(app)
     /** The friends server: invites, friendships and live locations. */
-    val server = PistioServer(app).also { account.server = it }.also { srv ->
+    val server: PistioServer = PistioServer(app).also { account.server = it }.also { srv ->
         // The server forgot this phone's session (expired, or revoked by an account change elsewhere).
         // Polls have stopped already (no token). The store reviewer has no Google account behind the
-        // session, so they see the sign-in screen again; everyone else gets one quiet attempt to open a
-        // new session with the Google token at hand (the next launch tries again with a silent one).
+        // session, so they see the sign-in screen again; so does a phone signed out from another one, once
+        // no day is being recorded. Everyone else gets one quiet attempt to open a new session with the
+        // Google token at hand (the next launch tries again with a silent one).
         var retried = false
-        srv.onSessionLost = {
+        srv.onSessionLost = { elsewhere ->
+            if (elsewhere) srv.signedOutElsewhere = true
             scope.launch {
-                Diag.log("auth", "session_lost", mapOf("review" to account.isReview), "warn")
+                Diag.log("auth", "session_lost", mapOf("review" to account.isReview, "elsewhere" to elsewhere), "warn")
                 when {
                     account.isReview -> account.signOut()
+                    elsewhere -> connectServer(null)
                     !retried -> { retried = true; connectServer(null) }
                 }
             }
@@ -204,7 +209,7 @@ class AppContainer(app: Application) {
         combine(resorts.current, contributions.all.map { list -> list.filterNot { it.kind.isTemporary } }.distinctUntilChanged()) { base, all ->
             base?.let {
                 val m = it.applying(all.filter { c -> c.resortId == it.id }, Time.now())
-                m to Router(m)
+                m to Router(m).also { r -> r.speech = AppLanguage.speech }
             }
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -270,7 +275,7 @@ class AppContainer(app: Application) {
     /** A newer build on this install's channel (asked when the app comes to the front). */
     val update = AppUpdate(app)
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
-    val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
+    val push: PushRegistrar = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
         onMessage = { messages.received(it) }, visibleChat = { visibleChat }, unread = { messages.unread()[it] ?: 0 },
         lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() },
@@ -310,8 +315,16 @@ class AppContainer(app: Application) {
      * syncs friends. Without [activity] it only uses a token from a sign-in that just happened.
      */
     suspend fun connectServer(activity: android.app.Activity?) {
-        val a = account.account.value ?: return
+        val a = account.account.value ?: return server.sendSignOuts()
         if (account.isGuest) return
+        if (server.signedOutElsewhere && !server.hasSession) {
+            // Never mid-day: the recording and the map go on without the server, and this is asked again after.
+            if (tracker.state.value.isRecording) return
+            val sp = speech()
+            account.signOut()
+            account.signInNote.value = app.pistio.core.account.SignOut.signInAgain(elsewhere = true, sp)
+            return
+        }
         if (!server.hasSession) {
             val token = account.idToken ?: activity?.let { account.silentIdToken(it) } ?: return
             val ok = server.signIn(token, settings.current.displayName.takeIf { it != "Me" } ?: a.firstName)
@@ -320,6 +333,7 @@ class AppContainer(app: Application) {
             // Just signed in: this account's ski days come back (not waited for).
             scope.launch { backup.sync("sign_in") }
         }
+        server.sendSignOuts()
         problems.flush()
         social.sync(settings.current.displayName.takeIf { it != "Me" })
         push.register()
@@ -335,6 +349,12 @@ class AppContainer(app: Application) {
         val want = settings.current.notifyFriendDays
         if (!server.hasSession || (prefs.contains("synced") && prefs.getBoolean("synced", true) == want)) return
         runCatching { server.setNotifications(want) }.onSuccess { prefs.edit().putBoolean("synced", want).apply() }
+    }
+
+    /** After the language setting, or the phone's language, changed. */
+    fun languageChanged() {
+        AppLanguage.lang = Lang.fromTag(settings.current.languageTag())
+        mapState.value?.second?.speech = AppLanguage.speech
     }
 
     /** How Pistio talks to this skier: their language and their (and their groups') nicknames. */
@@ -437,6 +457,7 @@ class AppContainer(app: Application) {
         }
         social.onNewFriends = ::announceNewFriends
         friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
+        account.forgetPush = { push.forget() }
         friends.checkFriends = { connectServer(null) }
         friends.afterPoll = { rideShares.poll() }
         friends.everyRound = {
@@ -456,7 +477,12 @@ class AppContainer(app: Application) {
         }
         voiceInput.languageTag = { settings.current.languageTag() }
         voiceOutput.languageTag = settings.current.languageTag()
-        scope.launch { settings.state.collect { voiceOutput.languageTag = it.languageTag() } }
+        scope.launch {
+            settings.state.collect {
+                voiceOutput.languageTag = it.languageTag()
+                languageChanged()
+            }
+        }
         navigator.onTeach = { cmd ->
             // A group nickname goes to the group I'm skiing with (the most recent active one).
             val group = social.skiGroup() ?: social.graph.value.activeGroups(Time.now()).maxByOrNull { it.createdAt }

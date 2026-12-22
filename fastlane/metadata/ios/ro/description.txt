@@ -1,0 +1,29 @@
+Pistio e partenerul tău de schi. Îți înregistrezi ziua, te descurci pe munte și te aduni cu prietenii la baza pârtiei.
+
+ÎNREGISTREAZĂ ZIUA
+• Pornești ziua de schi și bagi telefonul în buzunar. Pistio știe singur ce e coborâre, ce e lift și ce e pauză.
+• Coborâri, diferență de nivel, distanță, viteză maximă și timp pe zăpadă: pe zi, pe sezon și de când schiezi.
+• Ziua ta pe ecranul blocat, cât schiezi.
+• Importă istoricul din Ski Tracks (.skiz) și fișiere GPX. Duplicatele sunt găsite automat.
+
+DESCURCĂ-TE PE MUNTE
+• Harta cu pârtii, lifturi, cabane și toalete, din OpenStreetMap.
+• Trasee pe nivelul tău: zici „du-mă la pârtia 32” și primești indicații vocale la fiecare viraj.
+• Vocea tace până se apropie o bifurcație sau un lift, apoi îți spune ce lift și pe ce parte.
+• Merge în română și engleză.
+
+SCHIAZĂ CU GAȘCA
+• „Unde sunt toți?” îți arată cine a ajuns, cine mai are câteva minute și cine a luat-o pe altă parte.
+• Meet Up alege locul unde vă adunați cel mai repede cu toții.
+• Îți împarți locația doar cu prietenii și grupurile tale și o pui pe pauză oricând.
+
+FACEM HARTA ÎMPREUNĂ
+• Raportează o pârtie închisă, gheață sau un lift oprit. Rapoartele expiră singure.
+• Adaugă repere („liftul cu cupola albastră”) ca vocea să fie mai de ajutor pentru toți.
+
+PE CEAS
+• Statisticile și indicațiile tale pe Apple Watch.
+
+Pistio e susținut de La Monitori.
+
+Pistio îți folosește locația cât înregistrezi o zi de schi sau urmezi un traseu, și cu ecranul stins, ca să poată înregistra și ghida în continuare. Nu îți vinde niciodată locația.

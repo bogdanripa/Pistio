@@ -178,13 +178,17 @@ final class AppModel {
         backup.recording = { [weak self] in self?.recorder.isRecording ?? false }
         // The server forgot this phone's session (expired, or revoked by an account change elsewhere).
         // Polls have stopped already (no token). The store reviewer has no Google or Apple account behind
-        // the session, so they see the sign-in screen again; everyone else gets one quiet attempt to open
-        // a new session with the token at hand (the next launch tries again).
+        // the session, so they see the sign-in screen again; so does a phone signed out from another one, or
+        // with Apple (no quiet way back), once no day is being recorded. Everyone else gets one quiet attempt to
+        // open a new session with the token at hand (the next launch tries again).
         var retried = false
-        server.onSessionLost = { [weak self] in
+        server.onSessionLost = { [weak self] elsewhere in
             let review = account.account?.id.hasPrefix("review:") ?? false
-            Diag.log("auth", "session_lost", ["review": review], level: "warn")
-            if review { account.signOut() } else if !retried {
+            Diag.log("auth", "session_lost", ["review": review, "elsewhere": elsewhere], level: "warn")
+            if review { account.signOut() } else if elsewhere || account.isApple {
+                self?.server.needSignIn(elsewhere ? .elsewhere : .expired)
+                Task { await self?.connectServer() }
+            } else if !retried {
                 retried = true
                 Task { await self?.connectServer() }
             }
@@ -349,7 +353,12 @@ final class AppModel {
     /// Makes sure this phone has a friends-server session (trading the Google ID token from sign-in
     /// or the silent restore at launch for one), then syncs friends and groups.
     func connectServer() async {
-        guard let a = account.account, !isGuest else { return }
+        guard let a = account.account, !isGuest else { await server.sendSignOuts(); return }
+        // Never mid-day: the recording and the map go on without the server, and this is asked again after.
+        if let why = server.signInNeeded, !server.hasSession, account.apple == nil || why == .elsewhere {
+            if !recorder.isRecording { account.signInAgain(why, speech: speech) }
+            return
+        }
         let fresh = !server.hasSession
         if fresh {
             let name = settings.displayName == "Me" ? a.firstName : settings.displayName
@@ -363,7 +372,11 @@ final class AppModel {
             }
         }
         // Just signed in: this account's ski days come back (not waited for).
-        if fresh { Task { await backup.sync("sign_in") } }
+        if fresh {
+            askedForPushToken = false
+            Task { await backup.sync("sign_in") }
+        }
+        await server.sendSignOuts()
         problems.flush()
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
         // Friend requests reach this iPhone while Pistio is closed (when the server has an APNs key).
@@ -756,15 +769,15 @@ final class AppModel {
         let sp = speech
         guard let map else {
             Diag.log("report", "no_area", ["kind": kind.name], level: "warn")
-            return (false, nil, sp.t(en: "Reports work once you're at a ski area.", ro: "Raportările merg când sunteți într-o zonă de schi."))
+            return (false, nil, sp.t(en: "Reports work once you're at a ski area.", ro: "Raportările merg când ești într-o zonă de schi."))
         }
         guard let p = recorder.lastPoint else {
             Diag.log("report", "no_position", ["kind": kind.name], level: "warn")
-            return (false, nil, sp.t(en: "Waiting for your position. Try again in a few seconds.", ro: "Aștept poziția. Încercați din nou în câteva secunde."))
+            return (false, nil, sp.t(en: "Waiting for your position. Try again in a few seconds.", ro: "Aștept poziția. Încearcă din nou în câteva secunde."))
         }
         guard canReport else {
             Diag.log("report", "not_on_site", ["kind": kind.name], level: "warn")
-            return (false, nil, sp.t(en: "You can report once you're at this ski area.", ro: "Puteți raporta când sunteți în această zonă de schi."))
+            return (false, nil, sp.t(en: "You can report once you're at this ski area.", ro: "Poți raporta când ești în această zonă de schi."))
         }
         // The same report twice in ten minutes is a double tap, not news.
         if LiveReports.shared.mine(contributions: contributions.all, user: userId, resortId: map.id, wayId: way?.id, kind: kind, now: Date().epoch) != nil {
@@ -847,6 +860,7 @@ final class AppModel {
         }
         map = m
         router = Perf.time("area.router") { Router(map: m) }
+        router?.speech = speech
         mapLabels = Perf.time("area.labels") { PisteMapStyle.shared.labels(map: m) }
         // Slopes, lifts and labels pre-built for the map, off the main thread.
         MapLayerCache.shared.prepare(m, labels: mapLabels)
@@ -967,7 +981,13 @@ final class AppSettings {
     enum Ability: String, CaseIterable, Identifiable {
         case beginner, intermediate, advanced
         var id: String { rawValue }
-        var label: String { rawValue.capitalized }
+        @MainActor var label: String {
+            switch self {
+            case .beginner: return tr("Beginner", "Începător")
+            case .intermediate: return tr("Intermediate", "Mediu")
+            case .advanced: return tr("Advanced", "Avansat")
+            }
+        }
         var profile: SkierProfile {
             switch self {
             case .beginner: return SkierProfile.companion.BEGINNER
@@ -1052,7 +1072,7 @@ final class AppSettings {
     }
     /// Language for speech: the chosen one, or the phone's.
     var languageTag: String {
-        language == "system" ? (Locale.current.language.languageCode?.identifier ?? "en") : language
+        language == "system" ? phoneLanguageTag : language
     }
     var isRomanian: Bool { languageTag.hasPrefix("ro") }
     /// Install id, used only before sign-in.

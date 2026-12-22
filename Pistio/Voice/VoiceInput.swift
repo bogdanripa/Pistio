@@ -20,7 +20,7 @@ final class VoiceInput {
     @ObservationIgnored private var onError: ((String) -> Void)?
 
     /// Language setting ("en", "ro"); set by the navigator. Commands are understood in both.
-    @ObservationIgnored var languageTag: () -> String = { Locale.current.language.languageCode?.identifier ?? "en" }
+    @ObservationIgnored var languageTag: () -> String = { phoneLanguageTag }
 
     /// English or Romanian, following the language setting.
     private var recognizer: SFSpeechRecognizer? {
@@ -42,7 +42,7 @@ final class VoiceInput {
         self.onResult = onResult
         self.onError = onError
         guard let recognizer, recognizer.isAvailable else {
-            onError("Speech recognition isn't available right now."); return
+            onError(tr("Speech recognition isn't available right now.", "Recunoașterea vocală nu merge acum.")); return
         }
         let session = AVAudioSession.sharedInstance()
         do {
@@ -50,7 +50,7 @@ final class VoiceInput {
                                     options: [.allowBluetooth, .duckOthers, .defaultToSpeaker])
             try session.setActive(true)
         } catch {
-            onError("The microphone is busy."); return
+            onError(tr("The microphone is busy.", "Microfonul e ocupat.")); return
         }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
@@ -64,7 +64,7 @@ final class VoiceInput {
             request.append(buffer)
         }
         engine.prepare()
-        do { try engine.start() } catch { onError("The microphone is busy."); return }
+        do { try engine.start() } catch { onError(tr("The microphone is busy.", "Microfonul e ocupat.")); return }
         heard = ""
         listening = true
         armSilence(after: 6) // nothing said at all
@@ -99,7 +99,7 @@ final class VoiceInput {
         let result = onResult, error = onError
         onResult = nil; onError = nil
         stopAudio()
-        if text.isEmpty { error?("I didn't catch that.") } else { result?(text) }
+        if text.isEmpty { error?(tr("I didn't catch that.", "N-am prins. Mai zi o dată.")) } else { result?(text) }
     }
 
     private func stopAudio() {
