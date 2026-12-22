@@ -98,7 +98,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     private val stateHold = app.pistio.core.PistioCore.liveStateHold()
     private var lastStats = 0L
     private var lastCheckpoint = 0L
-    private val checkpoint = File(context.filesDir, "recording/in-progress.json")
+    private val checkpoint = RecordingFile(File(context.filesDir, "recording/in-progress.json"))
     /** Finished days' tracks, kept until the Logbook has them: the process can die in between. */
     private val unfiledDir = File(context.filesDir, "unfiled")
 
@@ -124,12 +124,10 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
 
     init {
         // Resume a recording interrupted by the process being killed.
-        if (checkpoint.exists()) {
-            runCatching { PistioJson.decodePoints(checkpoint.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
-                points += it
-                _state.value = RecordingState(isRecording = true, pointCount = it.size, lastPoint = it.last(), startedAt = it.first().time)
-                restored = true
-            }
+        checkpoint.resume().takeIf { it.isNotEmpty() }?.let {
+            points += it
+            _state.value = RecordingState(isRecording = true, pointCount = it.size, lastPoint = it.last(), startedAt = it.first().time)
+            restored = true
         }
         startReplayIfAsked()
     }
@@ -226,6 +224,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     fun startRecording() {
         app.pistio.android.Diag.log("recording", "start")
         points.clear()
+        checkpoint.start()
         barometer(true)
         restored = false
         autoPause.reset()
@@ -342,6 +341,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     fun loadDemo(demo: List<TrackPoint>, isDemo: Boolean = true) {
         if (!_state.value.isRecording || demo.size <= 10) return
         points.clear(); points += demo
+        checkpoint.start()
         // With the map: the demo's lifts named and drawn by kind in the drawer's list.
         val a = app.pistio.core.PistioCore.analyseLive(demo, currentMap(), null, demo.last().time)
         stateHold.reset()
@@ -395,7 +395,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         points.clear()
         // Its last checkpoint goes under another name at once; the whole track follows below. A new day may start any moment.
         val unfiled = File(unfiledDir, "${java.util.UUID.randomUUID()}.json")
-        if (keep) { unfiledDir.mkdirs(); checkpoint.renameTo(unfiled) }
+        if (keep) { unfiledDir.mkdirs(); checkpoint.moveTo(unfiled) }
         checkpoint.delete()
         _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null,
             track = emptyList(), segments = emptyList(), runs = emptyList(), timeline = emptyList(), demo = false, state = null, activity = ActivityKind.STOPPED, pause = null) }
@@ -458,11 +458,8 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         if (now - lastCheckpoint > 60_000 && !_state.value.demo) {
             lastCheckpoint = now
             val snapshot = points.toList()
-            scope.launch(Dispatchers.IO) {
-                checkpoint.writeWhole(PistioJson.encodePoints(snapshot))
-                // Finished meanwhile: the day is filed, don't leave a stale checkpoint behind.
-                withContext(Dispatchers.Main) { if (!_state.value.isRecording) checkpoint.delete() }
-            }
+            val recording = checkpoint.recording
+            scope.launch(Dispatchers.IO) { checkpoint.save(snapshot, recording) }
         }
     }
 }
