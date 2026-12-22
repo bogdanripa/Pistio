@@ -393,19 +393,15 @@ class AppContainer(app: Application) {
 
     init {
         social.onNewFriends = ::announceNewFriends
-        friends.afterPoll = { rideShares.poll() }
+        friends.afterPoll = {
+            rideShares.poll()
+            resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
+        }
         // Friends mode or group mode: what the map shows of who the server sent.
         friends.shows = { f -> SkiMode.shows(f.id, f.isFriend, social.skiGroup()) }
         scope.launch { combine(social.mode, social.graph) { m, g -> m to g }.collect { friends.refilter() } }
         // The debug fake share (debug builds only) shows up as soon as a map is open.
         if (DebugShare.on(app)) scope.launch { mapState.collect { rideShares.refreshLocal() } }
-        scope.launch {
-            while (true) {
-                val map = resorts.current.value
-                if (friends.foreground && map != null) contributions.syncReports(map, { userId }, server)
-                kotlinx.coroutines.delay(15_000)
-            }
-        }
         // While the app is open, pick up friends who just accepted an invite.
         scope.launch {
             while (true) {

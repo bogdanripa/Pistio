@@ -92,7 +92,7 @@ struct WaySheet: View {
                         }
                     }
                 }
-                Section {
+                if model.canReport { Section {
                     ForEach(ContributionKind.companion.quickReports, id: \.self) { k in
                         Button(LiveReportStyle.shared.title(kind: k, sp: sp)) {
                             model.submit(k, way: way, value: k == .longQueue ? "15 min" : "")
@@ -102,7 +102,7 @@ struct WaySheet: View {
                     if let thanks { Text(thanks).font(.caption).foregroundStyle(Color.brandLink) }
                 } header: {
                     Text(sp.t(en: "Report", ro: "Raportează"))
-                }
+                } }
                 Section {
                     Button(sp.t(en: "Something wrong? Correct it", ro: "Ceva greșit? Corectează")) { correcting = true }
                     Button { problem = true } label: {

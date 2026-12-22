@@ -39,7 +39,15 @@ final class ContributionStore {
     func dispute(_ id: String, by user: String) { book.dispute(id: id, user: user, now: Date().epoch); changed() }
     func moderate(_ id: String, approve: Bool) { book.moderate(id: id, approve: approve, now: Date().epoch); changed() }
 
-    func syncReports(map: ResortMap, currentUser: () -> String, server: PistioServer) async {
+    @ObservationIgnored private let pacer = ReportPacer()
+    @ObservationIgnored private var syncing = false
+
+    /// Runs right after each friends poll (see ReportPacer): waiting votes go at once, the resort's reports come
+    /// down at most once a minute and only while the app is on screen.
+    func syncReports(map: ResortMap, currentUser: () -> String, server: PistioServer, foreground: Bool) async {
+        guard !syncing else { return }
+        syncing = true
+        defer { syncing = false }
         let user = currentUser()
         book.refresh(now: Date().epoch)
         if book.all != all { changed() }
@@ -50,7 +58,11 @@ final class ContributionStore {
             guard currentUser() == user else { return }
             if await exchange(map, user, server, vote) { received = true }
         }
-        if !received && currentUser() == user { _ = await exchange(map, user, server, nil) }
+        // A vote's answer is the whole list, so it counts as a fetch.
+        if received { pacer.asked(area: map.id, now: Date().epoch); return }
+        guard currentUser() == user, pacer.fetchDue(area: map.id, foreground: foreground, now: Date().epoch) else { return }
+        pacer.asked(area: map.id, now: Date().epoch)
+        _ = await exchange(map, user, server, nil)
     }
 
     private func exchange(_ map: ResortMap, _ user: String, _ server: PistioServer, _ vote: WayVote?) async -> Bool {

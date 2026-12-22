@@ -192,7 +192,7 @@ class Navigator(
         if (announce) guide?.start()?.let { guidance(it) }
     }
 
-    private var lastFasterCheck = 0.0
+    private val offers = app.pistio.core.routing.RouteOffers()
 
     /** Recorded days, newest first: route times follow how fast you actually ski (see PersonalPace). */
     var recentDays: () -> List<app.pistio.core.activity.SkiDayStats> = { emptyList() }
@@ -211,24 +211,26 @@ class Navigator(
     fun dismissFaster() {
         Diag.log("routing", "faster_dismissed", mapOf("line" to _active.value?.fasterLine))
         _active.value = _active.value?.copy(faster = null, fasterLine = null)
-        lastFasterCheck = app.pistio.core.Time.now() + 600
+        offers.dismissed(app.pistio.core.Time.now())
     }
 
     /** "≈ 18 min · arrive 14:32": now + what's left, so standing still pushes it back by itself. */
     fun arrivalLine(seconds: Double): String =
         app.pistio.core.routing.RouteAdvice.etaLine(seconds, app.pistio.android.ui.Format.time(app.pistio.core.Time.now() + seconds), speech())
 
-    /** Once a minute while guiding: would another way now be clearly faster (live queues, closures, where you are)? */
+    /** Once a minute while guiding: is another way now clearly faster, or needed because a slope ahead was closed? */
     private fun checkForFasterRoute(here: Coordinate, current: ActiveRoute) {
         val now = app.pistio.core.Time.now()
-        if (current.faster != null || now - lastFasterCheck < 60) return
-        lastFasterCheck = now
+        if (!offers.due(now)) return
         val router = mapState.value?.second ?: return
-        val alt = router.route(here, ridingLift(here), current.route.destinationNode, profile(), conditions()) ?: return
-        val A = app.pistio.core.routing.RouteAdvice
-        val saved = A.savings(current.remainingSeconds, current.route, alt) ?: return
-        _active.value = _active.value?.copy(faster = alt, fasterLine = A.fasterLine(saved, A.via(current.route, alt), speech()))
-        Diag.log("routing", "faster_offered", mapOf("saved" to saved, "remaining" to current.remainingSeconds, "alt" to alt.duration, "via" to A.via(current.route, alt)))
+        val conditions = conditions()
+        val closed = conditions.closedWays
+        if (!offers.wanted(now, current.route, current.remaining, current.faster, closed)) return
+        val alt = router.route(here, ridingLift(here), current.route.destinationNode, profile(), conditions) ?: return
+        val offer = offers.offer(now, current.remainingSeconds, current.route, current.remaining, alt, closed, speech()) ?: return
+        _active.value = _active.value?.copy(faster = alt, fasterLine = offer.line)
+        Diag.log("routing", "faster_offered", mapOf("reason" to offer.reason, "saved" to offer.saved, "remaining" to current.remainingSeconds,
+            "alt" to alt.duration, "via" to app.pistio.core.routing.RouteAdvice.via(current.route, alt)))
     }
 
     fun stop() {

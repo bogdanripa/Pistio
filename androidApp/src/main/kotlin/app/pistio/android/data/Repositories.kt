@@ -505,7 +505,20 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
     fun dispute(id: String, user: String) = change { dispute(id, user, Time.now()) }
     fun moderate(id: String, approve: Boolean) = change { moderate(id, approve, Time.now()) }
 
-    suspend fun syncReports(map: ResortMap, currentUser: () -> String, server: PistioServer) {
+    private val pacer = app.pistio.core.community.ReportPacer()
+    private var syncing = false
+
+    /**
+     * Runs right after each friends poll (see ReportPacer): waiting votes go at once, the resort's reports come down
+     * at most once a minute and only while the app is on screen.
+     */
+    suspend fun syncReports(map: ResortMap, currentUser: () -> String, server: PistioServer, foreground: Boolean) {
+        if (syncing) return
+        syncing = true
+        try { exchangeReports(map, currentUser, server, foreground) } finally { syncing = false }
+    }
+
+    private suspend fun exchangeReports(map: ResortMap, currentUser: () -> String, server: PistioServer, foreground: Boolean) {
         val user = currentUser()
         book.refresh(Time.now())
         if (book.all != _all.value) change {}
@@ -530,7 +543,11 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
             if (user != currentUser()) return
             if (exchange(vote)) received = true
         }
-        if (!received && user == currentUser()) exchange(null)
+        // A vote's answer is the whole list, so it counts as a fetch.
+        if (received) { pacer.asked(map.id, Time.now()); return }
+        if (user != currentUser() || !pacer.fetchDue(map.id, foreground, Time.now())) return
+        pacer.asked(map.id, Time.now())
+        exchange(null)
     }
 
     private fun logEvents() {

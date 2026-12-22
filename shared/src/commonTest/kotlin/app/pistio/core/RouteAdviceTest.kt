@@ -2,12 +2,15 @@ package app.pistio.core
 
 import app.pistio.core.i18n.Speech
 import app.pistio.core.routing.RouteAdvice
+import app.pistio.core.routing.RouteOffers
+import app.pistio.core.routing.Route
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -78,5 +81,54 @@ class RouteAdviceTest {
         guide.update(SampleResort.top, 0.0)
         assertEquals(left, guide.remainingSeconds, 0.5)
         assertTrue(now + 120 + guide.remainingSeconds > now + left + 100)
+    }
+
+    private fun intermediate(closed: Set<String> = emptySet()): Route =
+        assertNotNull(router.route(SampleResort.top, bottom, SkierProfile.INTERMEDIATE, RoutingConditions(now, closedWays = closed)))
+
+    @Test
+    fun aClosureAheadOffersAnotherWayEvenIfSlower() {
+        val r = intermediate()
+        val red = map.search("53").first().id
+        assertTrue(r.steps.any { it.wayId == red })
+        val closed = setOf(red)
+        val alt = intermediate(closed)
+        assertTrue(alt.duration > r.duration)
+        val offers = RouteOffers()
+        assertFalse(offers.wanted(now, r, r, offered = r.copy(steps = alt.steps), closed = closed)) // a good offer stays
+        assertTrue(offers.wanted(now, r, r, offered = r, closed = closed))    // one into the closure doesn't
+        val o = assertNotNull(offers.offer(now, r.duration, r, r, alt, closed, Speech.EN))
+        assertEquals("closure", o.reason)
+        assertTrue(o.line.startsWith("Red 53 Lupului reported closed. New route via "), o.line)
+        assertNull(offers.offer(now, r.duration, r, r, r, closed, Speech.EN)) // no way around it: only the warning
+        assertNull(offers.offer(now, r.duration, r, r, alt, emptySet(), Speech.EN)) // slower and nothing closed
+        offers.dismissed(now)
+        assertFalse(offers.wanted(now + 60, r, r, null, closed))
+        assertFalse(offers.wanted(now + 599, r, r, null, emptySet()))
+        assertTrue(offers.wanted(now + 600, r, r, null, closed)) // faster ways may be offered again
+        assertNull(offers.offer(now + 600, r.duration, r, r, alt, closed, Speech.EN)) // but not that closure
+    }
+
+    @Test
+    fun dismissingAFasterWayDoesNotHideALaterClosure() {
+        val r = intermediate()
+        val offers = RouteOffers().apply { dismissed(now) }
+        assertFalse(offers.wanted(now + 60, r, r, null, emptySet()))
+        assertTrue(offers.wanted(now + 60, r, r, null, setOf(r.steps.last { it.type != app.pistio.core.map.WayType.CONNECTOR }.wayId)))
+        assertTrue(offers.due(now))
+        assertFalse(offers.due(now + 59))
+        assertTrue(offers.due(now + 60))
+    }
+
+    @Test
+    fun aClosureBehindOrAlreadyBeingSkiedIsNotAhead() {
+        val r = intermediate()
+        val first = r.steps.first()
+        val closed = setOf(first.wayId)
+        assertEquals(first.wayId, RouteOffers.closedAhead(r, null, closed)?.wayId)
+        val begun = r.copy(steps = listOf(first.copy(distance = first.distance - 80)) + r.steps.drop(1))
+        assertNull(RouteOffers.closedAhead(r, begun, closed))
+        if (r.steps.size > 1) assertNull(RouteOffers.closedAhead(r, r.copy(steps = r.steps.drop(1)), closed - r.steps.drop(1).map { it.wayId }.toSet()))
+        assertNull(RouteOffers.closedAhead(r, r, emptySet()))
     }
 }

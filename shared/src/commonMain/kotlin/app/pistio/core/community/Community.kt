@@ -253,6 +253,17 @@ object LiveReports {
     /** Further than this from every lift and slope, a report is about the place, not a way. */
     const val PIN_DISTANCE = 60.0
 
+    /** How old a fix may be, and how far from the nearest lift or slope (m), to still count as being at the resort. */
+    const val ON_SITE_FIX_AGE = 30 * 60.0
+    const val ON_SITE_DISTANCE = 1_500.0
+
+    /**
+     * My own GPS puts me at [map]'s resort: only then may I report, confirm or dispute there. Checked on the phone
+     * when tapped, so it works offline and with location sharing off, and no position has to leave the phone.
+     */
+    fun onSite(map: ResortMap?, at: Coordinate?, fixTime: Double, now: Double): Boolean =
+        map != null && at != null && now - fixTime <= ON_SITE_FIX_AGE && map.nearestWay(at, ON_SITE_DISTANCE) != null
+
     fun pin(map: ResortMap, at: Coordinate): app.pistio.core.map.MapWay? = map.nearestWay(at, PIN_DISTANCE)
 
     /** Active warnings near [at], nearest first, including reports awaiting confirmation. */
