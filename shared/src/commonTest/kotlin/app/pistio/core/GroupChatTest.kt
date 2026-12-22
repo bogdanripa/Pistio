@@ -1,5 +1,6 @@
 package app.pistio.core
 
+import app.pistio.core.activity.ActivityKind
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.ChatKey
@@ -97,12 +98,13 @@ class GroupChatTest {
 
     @Test
     fun namesOnceAndPhotoByTheLast() {
-        val l = GroupChat.lines(listOf(said("1", "radu", 1.0), said("2", "andrei", 2.0), said("3", "andrei", 3.0), said("4", "andrei", 4.0), said("5", me, 5.0)), me, "3")
+        val l = GroupChat.lines(listOf(said("1", "radu", 1.0), said("2", "andrei", 2.0), said("3", "andrei", 3.0), said("4", "andrei", 4.0), said("5", me, 5.0)), me, "3", 2, listOf(GroupMember("radu", "Radu Stan")), en)
+        assertEquals(listOf("Radu", "Left the group"), l.take(2).map { it.name })
         assertEquals(listOf(true, true, true, false, false), l.map { it.showName })
         assertEquals(listOf(true, true, false, true, false), l.map { it.showPhoto })
-        assertEquals(listOf(null, null, 2, null, null), l.map { it.newAbove })
-        assertEquals("2 new", GroupChat.new(2, en))
-        assertTrue(GroupChat.lines(listOf(said("1", "radu", 1.0)), me, null).none { it.newAbove != null })
+        assertEquals(listOf(null, null, 2, null, null), l.map { it.freshAbove })
+        assertEquals("2 new", GroupChat.freshLine(2, en))
+        assertTrue(GroupChat.lines(listOf(said("1", "radu", 1.0)), me, null, 0, emptyList(), en).none { it.freshAbove != null })
     }
 
     @Test
@@ -159,6 +161,8 @@ class GroupChatTest {
         val home = GroupChat.people(g, emptyList(), graph, g, false, me, en)
         assertTrue(home.all { it.place == null })
         assertEquals("4 members", GroupChat.hereLine(home, g, g, false, en))
+        assertEquals(GroupChat.Seen("a", false, false, "12 min ago"), GroupChat.seen("a", "Red 77", ActivityKind.SKIING, now - 720, true, false, now, en))
+        assertEquals("On a lift", GroupChat.seen("a", null, ActivityKind.LIFT, now, false, false, now, en).place)
         assertEquals(listOf("1", "99", "99+"), listOf(1, 99, 100).map { GroupChat.badge(it) })
     }
 }

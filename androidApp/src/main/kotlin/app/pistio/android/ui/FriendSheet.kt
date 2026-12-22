@@ -68,7 +68,7 @@ fun PersonAvatar(name: String, picture: String?, size: Int = 38, ring: Color? = 
     ) {
         if (photo != null) Image(photo, null, Modifier.size(size.dp).clip(CircleShape), contentScale = ContentScale.Crop)
         else Text(clean.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" },
-            color = Color.White, fontFamily = PistioType.Display, fontSize = (size * 0.4).sp)
+            color = Color.White, fontFamily = PistioType.Display, fontSize = (size * 0.4 / androidx.compose.ui.platform.LocalDensity.current.fontScale).sp)
     }
 }
 
@@ -126,10 +126,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         )
         QuickMessages.suggest(vm.map, me, friend, thread, vm.userId, now, sp)
     }
-    androidx.compose.runtime.DisposableEffect(friendId) {
-        vm.container.visibleFriendSheet = friendId
-        onDispose { if (vm.container.visibleFriendSheet == friendId) vm.container.visibleFriendSheet = null }
-    }
+    ChatOnScreen(vm, app.pistio.core.social.ChatKey.person(friendId), msgVersion)
 
     val requests by vm.social.requests.collectAsStateWithLifecycle()
     var bondNote by remember { mutableStateOf<String?>(null) }
@@ -207,13 +204,28 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         askRules = false
         writing = true
     }, onCancel = { askRules = false })
-    if (reporting) ReportOrBlockDialog(vm, RequestPerson(friendId, name, picture), FriendCard.canReport(thread, vm.userId), sp,
+    if (reporting) ReportOrBlockDialog(vm, RequestPerson(friendId, name, picture), vm.container.messages.canReport(friendId), sp,
         onBlocked = { reporting = false; onDismiss() }, onClose = { reporting = false })
+}
+
+/** While [chat] is on screen (and the app in front) its messages are read: no red number, no notification. */
+@Composable
+internal fun ChatOnScreen(vm: AppViewModel, chat: String, version: Int) {
+    var inFront by remember(chat) { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(chat) {
+        vm.container.visibleChat = chat
+        inFront = true
+        onPauseOrDispose {
+            if (vm.container.visibleChat == chat) vm.container.visibleChat = null
+            inFront = false
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(chat, version, inFront) { if (inFront) vm.container.messages.read(chat) }
 }
 
 /** Before the first typed message on this phone (both stores ask for it): what's not OK, and the Terms. */
 @Composable
-private fun MessageRulesDialog(sp: Speech, onAgree: () -> Unit, onCancel: () -> Unit) {
+internal fun MessageRulesDialog(sp: Speech, onAgree: () -> Unit, onCancel: () -> Unit) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     AlertDialog(onDismissRequest = onCancel,
         title = { Text(FriendCard.rulesTitle(sp)) },

@@ -54,11 +54,14 @@ object FriendCard {
     fun away(sp: Speech) = sp.t("away", "distanță")
 
     /** The slope or lift they're on, or what they're doing. */
-    fun place(way: String?, activity: ActivityKind, sp: Speech): String = (way?.takeIf { it.isNotBlank() } ?: when (activity) {
+    fun place(way: String?, activity: ActivityKind, sp: Speech): String = placeWords(way, activity, sp).uppercase()
+
+    /** The same, not in capitals: "Red 77", "On a lift". */
+    fun placeWords(way: String?, activity: ActivityKind, sp: Speech): String = way?.takeIf { it.isNotBlank() } ?: when (activity) {
         ActivityKind.SKIING -> sp.t("Skiing", "Schiază")
         ActivityKind.LIFT -> sp.t("On a lift", "Pe teleschi")
         else -> sp.t("Stopped", "Pe loc")
-    }).uppercase()
+    }
 
     /** Under [place]: "skiing now", "on the lift", "stopped here"; an old position says so. */
     fun placeLabel(way: String?, activity: ActivityKind, stale: Boolean, sp: Speech): String = when {

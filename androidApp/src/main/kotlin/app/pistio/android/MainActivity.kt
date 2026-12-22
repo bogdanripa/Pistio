@@ -194,6 +194,13 @@ class MainActivity : ComponentActivity() {
             vm.openFriendSheet.value = id
             return
         }
+        // A message in a group: its chat.
+        intent?.getStringExtra(app.pistio.android.data.PushRegistrar.EXTRA_GROUP_ID)?.let { id ->
+            intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_GROUP_ID)
+            vm.groupChat.value = id
+            vm.tab.value = Tab.FRIENDS
+            return
+        }
         // A friend-request notification: Friends, where the prompt and the requests are.
         if (intent?.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS, false) == true) {
             intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS)

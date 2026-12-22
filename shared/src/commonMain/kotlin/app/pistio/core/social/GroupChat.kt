@@ -1,6 +1,7 @@
 package app.pistio.core.social
 
 import app.pistio.core.i18n.Speech
+import app.pistio.core.activity.ActivityKind
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -18,13 +19,17 @@ object ChatKey {
 /** One line of the group's conversation: a message, and what's drawn around it. */
 data class GroupLine(
     val message: QuickMessage,
+    /** Who wrote it. */
+    val person: GroupMember,
+    /** Their first name. */
+    val name: String,
     val mine: Boolean,
     /** Above the first of someone's messages in a row. */
     val showName: Boolean,
     /** Beside the last of them. */
     val showPhoto: Boolean,
     /** "3 new" goes above this one. */
-    val newAbove: Int? = null,
+    val freshAbove: Int? = null,
 )
 
 /** Someone in the strip on top of the chat. */
@@ -44,19 +49,23 @@ object GroupChat {
     /** Messages shown before "Earlier messages". */
     const val SHOWN = 30
 
-    /** The lines, oldest first. [newFrom] is the first message I hadn't seen when I opened the chat. */
-    fun lines(messages: List<QuickMessage>, meId: String, newFrom: String?): List<GroupLine> {
+    /**
+     * The lines, oldest first. [people] are those whose names I know (the group's and my friends); someone who left has
+     * none. [newFrom] is the first of the [fresh] messages I hadn't seen when I opened the chat.
+     */
+    fun lines(messages: List<QuickMessage>, meId: String, newFrom: String?, fresh: Int, people: List<GroupMember>, sp: Speech): List<GroupLine> {
+        val known = people.associateBy { it.id }
         val from = messages.indexOfFirst { it.id == newFrom }
-        val fresh = if (from < 0) 0 else messages.drop(from).count { it.fromId != meId }
         return messages.mapIndexed { i, m ->
             val mine = m.fromId == meId
             val starts = i == 0 || i == from || messages[i - 1].fromId != m.fromId
             val ends = i == messages.lastIndex || i + 1 == from || messages[i + 1].fromId != m.fromId
-            GroupLine(m, mine, showName = !mine && starts, showPhoto = !mine && ends, newAbove = fresh.takeIf { i == from && it > 0 })
+            val who = known[m.fromId] ?: GroupMember(m.fromId, sp.t("Left the group", "A ieșit din grup"))
+            GroupLine(m, who, if (m.fromId in known) FriendsSkiing.firstName(who.name) else who.name, mine, showName = !mine && starts, showPhoto = !mine && ends, freshAbove = fresh.takeIf { i == from && it > 0 })
         }
     }
 
-    fun new(n: Int, sp: Speech): String = if (n == 1) sp.t("1 new", "1 nou") else sp.t("$n new", "$n noi")
+    fun freshLine(n: Int, sp: Speech): String = if (n == 1) sp.t("1 new", "1 nou") else sp.t("$n new", "$n noi")
 
     /** The red number: 1 to 99, then "99+". */
     fun badge(n: Int): String = if (n > 99) "99+" else "$n"
@@ -92,6 +101,10 @@ object GroupChat {
 
     /** Someone the map shows right now. */
     data class Seen(val id: String, val here: Boolean, val paused: Boolean, val place: String?)
+
+    fun seen(id: String, way: String?, activity: ActivityKind, updatedAt: Double, stale: Boolean, paused: Boolean, now: Double, sp: Speech): Seen =
+        Seen(id, here = !stale && !paused, paused = paused,
+            place = if (stale) FriendLive.ago(now - updatedAt, sp) else FriendCard.placeWords(way, activity, sp))
 
     /** Under the group's name: "4 of 5 here now", in friends mode "2 friends here now", away "5 members". */
     fun hereLine(people: List<GroupPerson>, group: SkiGroup, mode: SkiGroup?, iAmHere: Boolean, sp: Speech): String {

@@ -100,6 +100,9 @@ data class QuickMessage(
     val isTyped: Boolean get() = code == QuickCode.TEXT.wire
     fun other(meId: String): String = if (fromId == meId) toId else fromId
 
+    /** The same, written to a group instead of one person. */
+    fun toGroup(id: String): QuickMessage = copy(toId = "", groupId = id)
+
     /** The conversation it belongs to ([ChatKey]). */
     fun chat(meId: String): String = groupId?.let { ChatKey.group(it) } ?: ChatKey.person(other(meId))
 

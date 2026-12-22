@@ -71,7 +71,8 @@ class SocialAndSettingsTest {
         rule.waitText("Friends in it")
         rule.onNode(hasSetTextAction()).performTextInput("Sinaia crew")
         rule.tapText("Create")
-        rule.waitText("Sinaia crew")
+        // Straight into its chat.
+        rule.waitText("SINAIA CREW")
         T.shot("group")
         rule.waitUntil(10_000) { T.c.social.graph.value.groups.any { it.name == "Sinaia crew" } }
     }
@@ -114,6 +115,50 @@ class SocialAndSettingsTest {
         rule.onNode(hasTestTag("block_person")).performClick()
         rule.waitGone(hasTestTag("report_or_block"), 10_000)
         rule.waitUntil(5_000) { T.c.messages.thread("demo-1").isEmpty() && T.c.social.blocked.value.any { it.id == "demo-1" } }
+    }
+
+    /** The demo group (3 unseen messages): red numbers, the chat, a reply, the members page, and the numbers gone after. */
+    @Test fun groupChat_unreadReplyAndMembers() {
+        T.shell("setprop debug.pistio.demogroup 1")
+        try {
+            T.ready(at = T.POIANA)
+            T.launch()
+            T.at(T.POIANA)
+            rule.tapText("Friends")
+            rule.waitFor(hasTestTag("group_row"), 20_000)
+            Thread.sleep(7_000) // the demo group is set again after the launch sync
+            val chat = app.pistio.core.social.ChatKey.group("demo-group")
+            assertEquals(3, T.c.messages.unread()[chat])
+            rule.waitFor(hasContentDescription("3 unread messages"))
+            T.shot("friends-unread")
+            rule.onAllNodes(hasTestTag("group_row")).onFirst().performClick()
+            rule.waitText("3 new")
+            rule.waitText("MADONNA CREW")
+            T.shot("group-chat")
+            // Seen, so nothing is unread; the line stays while the chat is open.
+            rule.waitUntil(5_000) { T.c.messages.unread()[chat] == null }
+            rule.waitText("3 new")
+            rule.onAllNodes(hasTestTag("quick_suggestion"), useUnmergedTree = true).onFirst().performClick()
+            rule.waitUntil(10_000) { T.c.messages.groupThread("demo-group").last().fromId == T.c.userId }
+            // A new one while I'm looking: shown, and not counted.
+            T.inst.runOnMainSync {
+                T.c.messages.received(mapOf("kind" to "group_message", "id" to "typed-by-george", "fromId" to "demo-george", "groupId" to "demo-group",
+                    "code" to "text", "text" to "See you there", "at" to "${System.currentTimeMillis() / 1000.0}"))
+            }
+            rule.waitFor(hasContentDescription("See you there", substring = true))
+            rule.waitUntil(5_000) { T.c.messages.unread()[chat] == null }
+            T.shot("group-chat-reply")
+            // Someone who isn't a friend: their card has "Add friend".
+            rule.onNode(hasTestTag("group_members")).performClick()
+            rule.waitText("4 MEMBERS")
+            T.shot("group-members")
+            rule.waitFor(hasTestTag("member_add"))
+            T.device.pressBack()
+            rule.waitText("MADONNA CREW")
+            rule.onNode(hasTestTag("back")).performClick()
+            rule.waitFor(hasTestTag("group_row"))
+            rule.waitGone(hasTestTag("unread"))
+        } finally { T.shell("setprop debug.pistio.demogroup 0") }
     }
 
     @Test fun settings_switches() {
