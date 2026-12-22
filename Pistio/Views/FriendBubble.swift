@@ -70,7 +70,7 @@ struct FriendBubble: View {
     private var label: String {
         guard stale, let updatedAt else { return shortName }
         let mins = max(1, Int(Date().timeIntervalSince(updatedAt) / 60))
-        return mins < 60 ? "\(shortName) · " + tr("\(mins) min ago", "acum \(mins) min") : "\(shortName) · " + tr("\(mins / 60) h ago", "acum \(mins / 60) h")
+        return mins < 60 ? "\(shortName) · " + texts.minAgo(m: mins) : "\(shortName) · " + texts.hAgo(m: mins / 60)
     }
 
     private var initials: String {

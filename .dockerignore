@@ -3,4 +3,5 @@
 !server/package-lock.json
 !server/*.js
 !server/reports/*.sql
+!server/strings/*.json
 !shared/catalog/skiareas.tsv

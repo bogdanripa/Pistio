@@ -179,35 +179,27 @@ class FriendNudge(private val config: Config, private val zone: TimeZone) {
     // The words.
 
     fun cardCopy(friendCount: Int, sp: Speech): FriendNudgeCopy = FriendNudgeCopy(
-        sp.t("Skiing is better with friends", "Schiatul e mai frumos cu prietenii"),
-        if (friendCount == 0) sp.t(
-            "See each other on the map, regroup in one tap, meet for lunch without a single call.",
-            "Vă vedeți pe hartă, vă regrupați dintr-o atingere și vă găsiți la masă fără niciun telefon.")
-        else sp.t(
-            "One friend so far. Add the rest of your crew and see everyone on the map.",
-            "Ai un prieten până acum. Adaugă-ți toată gașca și vedeți-vă toți pe hartă."),
+        sp.texts.skiingIsBetterWithFriends,
+        if (friendCount == 0) sp.texts.seeEachOtherOnThe
+        else sp.texts.oneFriendSoFarAdd,
     )
 
     fun afterDayCopy(sp: Speech): FriendNudgeCopy = FriendNudgeCopy(
-        sp.t("Who did you ski with today?", "Cu cine ai schiat azi?"),
-        sp.t("Add them now and next time you'll see each other on the map. Skiing is better with friends!",
-            "Adaugă-i acum și data viitoare vă vedeți pe hartă. Schiatul e mai frumos cu prietenii!"),
+        sp.texts.whoDidYouSkiWith,
+        sp.texts.addThemNowAndNext,
     )
 
     /** The [n]th notification (0-based): a different line each time. */
     fun notificationCopy(n: Int, sp: Speech): FriendNudgeCopy = when (n % 3) {
         0 -> FriendNudgeCopy(
-            sp.t("Skiing is better with friends", "Schiatul e mai frumos cu prietenii"),
-            sp.t("Add your ski buddies and see each other on the map. Shake phones, show a QR code or send a link.",
-                "Adaugă-ți prietenii de schi și vă vedeți pe hartă. Scuturați telefoanele, arată un cod QR sau trimite un link."))
+            sp.texts.skiingIsBetterWithFriends,
+            sp.texts.addYourSkiBuddiesAnd)
         1 -> FriendNudgeCopy(
-            sp.t("Who's on the slopes with you?", "Cine e pe pârtie cu tine?"),
-            sp.t("Add a friend and regroup in one tap: no more \"where are you?\" calls.",
-                "Adaugă un prieten și vă regrupați dintr-o atingere: gata cu „unde ești?” la telefon."))
+            sp.texts.whosOnTheSlopesWith,
+            sp.texts.addAFriendAndRegroup)
         else -> FriendNudgeCopy(
-            sp.t("Lunch at the hut?", "Masa la cabană?"),
-            sp.t("With friends on Pistio you'll find a place you all reach at the same time.",
-                "Cu prietenii pe Pistio găsiți un loc la care ajungeți toți în același timp."))
+            sp.texts.lunchAtTheHut,
+            sp.texts.withFriendsOnPistioYoull)
     }
 
     companion object {

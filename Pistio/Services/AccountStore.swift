@@ -57,7 +57,7 @@ final class AccountStore {
 
     func signIn() async {
         guard isConfigured else {
-            error = tr("Google sign-in isn't configured for this build.", "Conectarea cu Google nu e configurată în versiunea asta."); return
+            error = texts.googleSignInIsntConfiguredFor; return
         }
         guard let root = UIApplication.shared.connectedScenes
             .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController }).first else { return }
@@ -69,7 +69,7 @@ final class AccountStore {
         } catch GIDSignInError.canceled {
             // User closed the sheet.
         } catch {
-            self.error = tr("Couldn't sign in with Google. Check your connection and try again.", "N-a mers conectarea cu Google. Verifică netul și mai încearcă.")
+            self.error = texts.couldntSignInWithGoogle
         }
     }
 
@@ -89,12 +89,12 @@ final class AccountStore {
         switch result {
         case .failure(let e):
             if (e as? ASAuthorizationError)?.code != .canceled {
-                error = tr("Couldn't sign in with Apple. Check your connection and try again.", "N-a mers conectarea cu Apple. Verifică netul și mai încearcă.")
+                error = texts.couldntSignInWithApple
             }
         case .success(let auth):
             guard let c = auth.credential as? ASAuthorizationAppleIDCredential,
                   let tokenData = c.identityToken, let token = String(data: tokenData, encoding: .utf8) else {
-                error = tr("Apple didn't return an account.", "Apple n-a trimis niciun cont."); return
+                error = texts.appleDidntReturnAnAccount; return
             }
             // Apple gives the name only the first time; keep the one we had otherwise.
             let given = [c.fullName?.givenName, c.fullName?.familyName].compactMap { $0 }.joined(separator: " ")
@@ -110,7 +110,7 @@ final class AccountStore {
     /// signs in like Google does. The password is never stored or logged. Returns an error to show under
     /// the fields, or nil on success.
     func signInReview(email: String, password: String, speech sp: Speech) async -> String? {
-        guard let server else { return sp.t(en: "Couldn't sign in. Try again.", ro: "Nu s-a putut face conectarea. Încearcă din nou.") }
+        guard let server else { return sp.texts.couldntSignInTryAgain }
         busy = true
         defer { busy = false }
         let mail = email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -123,14 +123,14 @@ final class AccountStore {
         } catch let e as PistioServer.ServerError {
             Diag.log("account", "review_signin_failed", ["status": e.status, "code": e.code], level: "warn")
             switch e.status {
-            case 401: return sp.t(en: "Wrong email or password.", ro: "Email sau parolă greșită.")
-            case 429: return sp.t(en: "Too many attempts. Try again later.", ro: "Prea multe încercări. Încearcă mai târziu.")
-            case 404: return sp.t(en: "Reviewer sign-in isn't available.", ro: "Conectarea pentru evaluatori nu e disponibilă.")
-            default: return sp.t(en: "Couldn't sign in. Try again.", ro: "Nu s-a putut face conectarea. Încearcă din nou.")
+            case 401: return sp.texts.wrongEmailOrPassword
+            case 429: return sp.texts.tooManyAttemptsTryAgain
+            case 404: return sp.texts.reviewerSignInIsntAvailable
+            default: return sp.texts.couldntSignInTryAgain
             }
         } catch {
             Diag.log("account", "review_signin_failed", ["error": "network"], level: "warn")
-            return sp.t(en: "Couldn't sign in. Check your connection.", ro: "Nu s-a putut face conectarea. Verifică internetul.")
+            return sp.texts.couldntSignInCheckYour
         }
     }
 
@@ -238,7 +238,7 @@ final class AccountStore {
     private func accept(_ user: GIDGoogleUser) {
         guard let token = user.idToken?.tokenString,
               let a = PistioCore.shared.account(idToken: token, now: Date().epoch) else {
-            error = tr("Google didn't return an account.", "Google n-a trimis niciun cont."); return
+            error = texts.googleDidntReturnAnAccount; return
         }
         idToken = token
         error = nil

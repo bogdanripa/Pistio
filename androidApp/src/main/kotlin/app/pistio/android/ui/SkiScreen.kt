@@ -2,7 +2,7 @@
 
 package app.pistio.android.ui
 
-import app.pistio.android.data.tr
+import app.pistio.android.data.texts
 import kotlinx.coroutines.tasks.await
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -173,10 +173,10 @@ fun PistioRoot(vm: AppViewModel) {
             // A group's chat has the whole screen.
             if (tab != Tab.FRIENDS || groupChat == null) NavigationBar {
                 listOf(
-                    Triple(Tab.SKI, sp.t("Ski", "Schi"), Icons.Filled.DownhillSkiing),
-                    Triple(Tab.FRIENDS, sp.t("Friends", "Prieteni"), Icons.Filled.Groups),
-                    Triple(Tab.LOGBOOK, sp.t("Logbook", "Jurnal"), Icons.Filled.Book),
-                    Triple(Tab.MORE, sp.t("More", "Mai mult"), Icons.Filled.Menu),
+                    Triple(Tab.SKI, sp.texts.ski, Icons.Filled.DownhillSkiing),
+                    Triple(Tab.FRIENDS, sp.texts.friends, Icons.Filled.Groups),
+                    Triple(Tab.LOGBOOK, sp.texts.logbook, Icons.Filled.Book),
+                    Triple(Tab.MORE, sp.texts.moreTab, Icons.Filled.Menu),
                 ).forEach { (t, label, icon) ->
                     val badge = if (t == Tab.FRIENDS) requests.incoming.size + unread else 0
                     NavigationBarItem(selected = tab == t, onClick = { vm.tab.value = t },
@@ -382,7 +382,7 @@ fun SkiScreen(vm: AppViewModel) {
                     id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId || f.id == spotlight,
                     liftKind = app.pistio.core.activity.LiveStatus.friendLiftKind(f.activity, mapState?.first, f.position))) }
         }
-        rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, tr("You", "Tu"), 5.0)) }
+        rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, texts.you, 5.0)) }
         if (contributions.isNotEmpty()) {
             val now = app.pistio.core.Time.now()
             vm.contributions.activeReports(map?.id).forEach {
@@ -415,7 +415,7 @@ fun SkiScreen(vm: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchPill(
                 // No area open: the pill searches ski areas (Explore, typing).
-                title = map?.name ?: sp.t("Search ski areas", "Caută zone de schi"),
+                title = map?.name ?: sp.texts.searchSkiAreas,
                 placeholder = map == null,
                 status = { SearchStatus(vm, sp) },
                 hint = if (map != null) remember(map.id) { app.pistio.core.conditions.AreaCounts.of(map) }.label(sp) else null,
@@ -441,11 +441,11 @@ fun SkiScreen(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SkiModeChip(vm)
                 // Things to do here: only when I'm here (not exploring another area, not away).
-                if (onLocation) ReportChip(sp.t("Report", "Raportează")) { reporting = true }
-                if (onLocation) MapChip(sp.t("Toilets", "Toalete"), Icons.Filled.Wc) { vm.findNearby(Need.TOILETS) }
-                if (onLocation) MapChip(sp.t("Food", "Mâncare"), Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }
+                if (onLocation) ReportChip(sp.texts.report) { reporting = true }
+                if (onLocation) MapChip(sp.texts.toilets, Icons.Filled.Wc) { vm.findNearby(Need.TOILETS) }
+                if (onLocation) MapChip(sp.texts.food, Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }
                 if (onLocation && group == null && route == null && friends.isNotEmpty() && rec.lastPoint != null) {
-                    MapChip(sp.t("Wait for group", "Așteaptă grupul"), Icons.Filled.Groups) { vm.waitForGroup() }
+                    MapChip(sp.texts.waitForGroup, Icons.Filled.Groups) { vm.waitForGroup() }
                 }
             }
             if (map != null || browsing) AreaLoadingChip(vm, sp)
@@ -528,7 +528,7 @@ fun SkiScreen(vm: AppViewModel) {
     selectedPoi?.let { poi ->
         val current = map?.pointsOfInterest?.firstOrNull { it.id == poi.id } ?: poi
         ModalBottomSheet(onDismissRequest = { vm.selectedPoi.value = null }) {
-            PoiSheet(current, sp.isRomanian, map,
+            PoiSheet(current, map,
                 onGo = if (onLocation) ({ vm.navigateTo(current); vm.selectedPoi.value = null }) else null,
                 onReport = { level -> vm.reportToilets(current, level) },
                 onProblem = { problemPoi = current; vm.selectedPoi.value = null })
@@ -558,14 +558,14 @@ fun SkiScreen(vm: AppViewModel) {
                     style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
                 val prefs = vm.settings.current.routePrefs.summary(sp)
                 if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
-                if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ " + sp.t("Only way there includes ${r.route.avoidedSlopes.joinToString()}.", "Singura cale trece pe ${r.route.avoidedSlopes.joinToString()}."),
+                if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ " + sp.texts.onlyWayThereIncludes(r.route.avoidedSlopes.joinToString()),
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
-                if (r.route.liftsClosed) Text(sp.t("The lifts have closed for today: this is the way for when they open.", "Instalațiile s-au închis azi: acesta e drumul pentru când se deschid."),
+                if (r.route.liftsClosed) Text(sp.texts.theLiftsHaveClosedForToday,
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
                 if (r.awaitingStart) androidx.compose.material3.Button(onClick = { vm.startRoute(); showRoute = false },
                     Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.t("Go", "Pornim"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
-                r.previewArea?.let { Text(sp.t("Directions start once you're at $it.", "Indicațiile încep când ajungi în $it."), style = MaterialTheme.typography.bodyMedium) }
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                r.previewArea?.let { Text(sp.texts.directionsStartOnceYoureAt(it), style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
                 RouteSteps(r.shown, map?.ways.orEmpty(), focusedLeg, sp) { leg ->
                     focusedLeg = leg
@@ -597,7 +597,7 @@ private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLoca
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 status()
             }
-            IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, tr("Show where I am", "Arată unde sunt"), tint = Brand.Blue) }
+            IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, texts.showWhereIAm, tint = Brand.Blue) }
         }
     }
 }
@@ -666,20 +666,20 @@ private fun StartPanel(
     val words: @Composable (Modifier) -> Unit = { mod ->
             Column(mod, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val name = welcome ?: resortName
-                Text((if (welcome != null) sp.t("Welcome to", "Bun venit la") else if (name != null) sp.t("Today at", "Azi la")
-                    else sp.t("Ready to ride?", "Gata de pârtie?")).uppercase(),
+                Text((if (welcome != null) sp.texts.welcomeToTitle else if (name != null) sp.texts.todayAt
+                    else sp.texts.readyToRide).uppercase(),
                     style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
-                FitText((name ?: sp.t("Let's go", "Hai pe pârtie")).uppercase(), style = MaterialTheme.typography.headlineMedium,
+                FitText((name ?: sp.texts.letsGo).uppercase(), style = MaterialTheme.typography.headlineMedium,
                     color = Color.White, maxLines = 2, minScale = 0.6f)
-                if (skiing.isEmpty()) Text(sp.t("Runs, lifts, speed, and where your crew is.", "Coborâri, instalații, viteză și unde e gașca."),
+                if (skiing.isEmpty()) Text(sp.texts.runsLiftsSpeedAndWhere,
                     style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
                 else FriendsSkiingRow(skiing, sp, pictureOf) { onSkiingTap(skiing) }
                 if (settings.autoStartDay && vm.container.presence.hasBackgroundPermission) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp), tint = Brand.Teal)
                     Spacer(Modifier.width(4.dp))
-                    Text(sp.t("Starts by itself on your first lift", "Pornește singură la primul teleschi"), style = MaterialTheme.typography.labelMedium, color = Brand.Teal)
+                    Text(sp.texts.startsByItselfOnYour, style = MaterialTheme.typography.labelMedium, color = Brand.Teal)
                 }
-                if (denied) Text(sp.t("Location is off. Allow it in system settings to record.", "Locația e oprită. Permite-o din setări ca să înregistrezi."),
+                if (denied) Text(sp.texts.locationIsOffAllowIt,
                     color = Brand.Signal, style = MaterialTheme.typography.bodySmall)
             }
     }
@@ -721,17 +721,17 @@ private fun ExploringBar(vm: AppViewModel, sp: Speech, name: String, toSlopes: (
     NightPanel {
         Row(Modifier.testTag("exploring_bar"), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).testTag("exploring_card")) {
-                Text(sp.t("Exploring", "Explorezi").uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
+                Text(sp.texts.exploring.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
                 FitText(name.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 3, minScale = 0.5f)
-                km?.let { Text(sp.t("You're $it km away", "Ești la $it km"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f)) }
+                km?.let { Text(sp.texts.youreKmAway(it), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f)) }
             }
             Spacer(Modifier.width(10.dp))
-            ExploringRoundButton(Icons.Filled.Terrain, sp.t("Show the slopes", "Arată pârtiile"), "exploring_slopes") {
+            ExploringRoundButton(Icons.Filled.Terrain, sp.texts.showTheSlopes, "exploring_slopes") {
                 app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "exploring_slopes", "area" to info?.id))
                 toSlopes()
             }
             Spacer(Modifier.width(8.dp))
-            ExploringRoundButton(Icons.Filled.Info, sp.t("Conditions", "Condiții"), "exploring_info") {
+            ExploringRoundButton(Icons.Filled.Info, sp.texts.conditions, "exploring_info") {
                 app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "exploring_info", "area" to info?.id))
                 vm.resorts.info.value?.let { vm.resortPage.value = it }
             }
@@ -820,7 +820,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
     NightPanel(fill = stop == 2) {
         Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).clickable(
             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-            onClickLabel = sp.t("Show more or less", "Arată mai mult sau mai puțin")) { onStop((stop + 1) % 3) },
+            onClickLabel = sp.texts.showMoreOrLess) { onStop((stop + 1) % 3) },
             contentAlignment = Alignment.Center) {
             Box(Modifier.size(44.dp, 5.dp).background(Color.White.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
         }
@@ -844,7 +844,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
             Text(s.startedAt?.let { Format.clock(now - it) } ?: "0:00",
                 style = if (stop == 1) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineLarge, color = Color.White)
             Spacer(Modifier.width(10.dp))
-            s.startedAt?.let { Text(sp.t("SINCE ", "DIN ") + Format.time(it), style = MaterialTheme.typography.labelSmall, color = label,
+            s.startedAt?.let { Text(sp.texts.since + Format.time(it), style = MaterialTheme.typography.labelSmall, color = label,
                 letterSpacing = 0.8.sp, modifier = Modifier.padding(bottom = 6.dp)) }
         }
         Spacer(Modifier.height(10.dp))
@@ -852,13 +852,13 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
                 Icon(Icons.Filled.DownhillSkiing, null, tint = Brand.Teal)
                 Spacer(Modifier.width(10.dp))
-                Text(sp.t("Your stats show up after your first run.", "Statisticile apar după prima coborâre."),
+                Text(sp.texts.yourStatsShowUpAfter,
                     style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f))
             }
         } else Row {
-            LiveStat("${st.runs}", "", sp.t("Runs", "Coborâri"), Modifier.weight(1f))
-            LiveStat(Format.speedNumber(st.topSpeed), "km/h", sp.t("Top speed", "Viteză max"), Modifier.weight(1f), Brand.Teal)
-            LiveStat(Format.distanceNumber(st.downhillDistance), Format.distanceUnit(st.downhillDistance), sp.t("Skied", "Schiat"), Modifier.weight(1f))
+            LiveStat("${st.runs}", "", sp.texts.runs, Modifier.weight(1f))
+            LiveStat(Format.speedNumber(st.topSpeed), "km/h", sp.texts.topSpeed, Modifier.weight(1f), Brand.Teal)
+            LiveStat(Format.distanceNumber(st.downhillDistance), Format.distanceUnit(st.downhillDistance), sp.texts.skiedTitle, Modifier.weight(1f))
         }
         // The run just finished, readable at a glance on the lift, whatever the drawer's height.
         if (stop < 2) app.pistio.core.activity.DayTimeline.lastRun(s.runs, s.state == app.pistio.core.activity.ActivityKind.SKIING, sp)?.let {
@@ -869,9 +869,9 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
         if (stop >= 1) {
             Spacer(Modifier.height(10.dp))
             if (st.runs > 0) Row {
-                LiveStat(Format.speedNumber(st.averageSpeed), "km/h", sp.t("Typical speed", "Viteză tipică"), Modifier.weight(1f))
-                LiveStat(Format.distanceNumber(st.verticalDescent), Format.distanceUnit(st.verticalDescent), sp.t("Vertical", "Diferență"), Modifier.weight(1f))
-                LiveStat("${st.liftRides}", "", sp.t("Lifts", "Instalații"), Modifier.weight(1f))
+                LiveStat(Format.speedNumber(st.averageSpeed), "km/h", sp.texts.typicalSpeed, Modifier.weight(1f))
+                LiveStat(Format.distanceNumber(st.verticalDescent), Format.distanceUnit(st.verticalDescent), sp.texts.vertical, Modifier.weight(1f))
+                LiveStat("${st.liftRides}", "", sp.texts.lifts, Modifier.weight(1f))
             }
             val queue by vm.container.lastQueue.collectAsStateWithLifecycle()
             // Past tense, and gone 10 min after that ride: not "you're queueing" while you sit in a hut.
@@ -886,16 +886,16 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
                     Text(line,
                         style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f))
-                    Text(sp.t("SHARED", "TRIMIS"), style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
+                    Text(sp.texts.shared, style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
                 }
             }
         }
         if (stop == 2) {
             // Runs and lift rides as they happened, newest on top; the list takes the rest of the screen and scrolls.
             Spacer(Modifier.height(12.dp))
-            Text(sp.t("TODAY", "AZI"), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.2.sp)
+            Text(sp.texts.todayCaps, style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.2.sp)
             if (s.timeline.isEmpty()) {
-                Text(sp.t("Your runs and lifts show up here as you ski.", "Coborârile și urcările apar aici pe măsură ce schiezi."),
+                Text(sp.texts.yourRunsAndLiftsShow,
                     style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
                 Spacer(Modifier.weight(1f))
             } else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)) {
@@ -915,12 +915,12 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Teal)) {
                     Icon(if (s.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (s.isPaused) sp.t("Resume", "Reia") else sp.t("Pause", "Pauză"))
+                    Text(if (s.isPaused) sp.texts.resume else sp.texts.pause)
                 }
                 // Once a day, and never by accident: plain words beside Pause, not a second loud button.
                 TextButton(onClick = { confirm = true }, Modifier.weight(1f).heightIn(min = 52.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = Color.White.copy(alpha = 0.85f))) {
-                    FitText(sp.t("Finish ski day", "Încheie ziua"), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    FitText(sp.texts.finishSkiDay, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
@@ -928,10 +928,10 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text(sp.t("Finish your ski day?", "Închei ziua de schi?")) },
-        text = { Text(sp.t("It's saved to your logbook.", "Se salvează în jurnal.")) },
-        confirmButton = { TextButton(onClick = { app.pistio.android.Usage.tap("finish", mapOf("points" to vm.tracker.state.value.pointCount)); confirm = false; vm.container.finishByHand() }) { Text(sp.t("Finish", "Închei")) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.t("Keep recording", "Continui")) } },
+        title = { Text(sp.texts.finishYourSkiDay) },
+        text = { Text(sp.texts.itsSavedToYourLogbook) },
+        confirmButton = { TextButton(onClick = { app.pistio.android.Usage.tap("finish", mapOf("points" to vm.tracker.state.value.pointCount)); confirm = false; vm.container.finishByHand() }) { Text(sp.texts.finish) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.texts.keepRecording) } },
     )
 }
 
@@ -1009,7 +1009,7 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
     Card(Modifier.fillMaxWidth().testTag("away_card")) { Box {
         onClose?.let { close ->
             IconButton(onClick = close, Modifier.align(Alignment.TopEnd)) {
-                Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = sp.t("Close", "Închide"), tint = Color(0xFF5B6475))
+                Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = sp.texts.close, tint = Color(0xFF5B6475))
             }
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1021,10 +1021,9 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
             Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(36.dp))
             // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
             val location = rememberLocationAsk(vm, "away_card")
-            Text(if (location.granted) sp.t("You're not at a ski area.", "Nu ești într-o zonă de schi.") else LocationWords.title(sp),
+            Text(if (location.granted) sp.texts.youreNotAtASki else LocationWords.title(sp),
                 style = MaterialTheme.typography.titleMedium, color = Brand.Navy, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Text(if (location.granted) sp.t("Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
-                "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure.") else LocationWords.why(sp),
+            Text(if (location.granted) sp.texts.pistioWakesUpWhenYou else LocationWords.why(sp),
                 style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             val nearest by vm.container.autoResort.nearest.collectAsStateWithLifecycle()
             nearest?.let { Text(it.label(sp), style = MaterialTheme.typography.titleSmall, color = Brand.Navy,
@@ -1040,7 +1039,7 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
                     Spacer(Modifier.width(8.dp))
                     Text(if (location.blocked) LocationWords.openSettings(sp) else LocationWords.findMe(sp), color = Brand.Blue, fontWeight = FontWeight.ExtraBold)
                 }
-            } else if (rec.lastPoint == null) Text(sp.t("Waiting for your location…", "Se așteaptă locația…"),
+            } else if (rec.lastPoint == null) Text(sp.texts.waitingForYourLocation,
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
             val context = androidx.compose.ui.platform.LocalContext.current
             remember { app.pistio.android.data.FreshSnow.latest(context) }?.let { FreshSnowRow(vm, it, sp) }
@@ -1061,21 +1060,20 @@ fun MoreScreen(vm: AppViewModel) {
     var notifications by remember { mutableStateOf(false) }
     if (notifications) { NotificationsScreen(vm, onBack = { notifications = false }); return }
     Column(Modifier.fillMaxSize()) {
-        HeroHeader(sp.t("Pistio", "Pistio"), sp.t("Settings & community", "Setări și comunitate"))
+        HeroHeader(sp.texts.pistio, sp.texts.settingsCommunity)
         SettingsSheet(vm) {
-            ListItem(headlineContent = { Text(sp.t("Notifications", "Notificări")) },
-                supportingContent = { Text(sp.t("Choose what Pistio tells you about", "Alege despre ce te anunță Pistio")) },
+            ListItem(headlineContent = { Text(sp.texts.notifications) },
+                supportingContent = { Text(sp.texts.chooseWhatPistioTellsYou) },
                 leadingContent = { Icon(Icons.Filled.Notifications, null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
                 modifier = Modifier.clickable { notifications = true })
-            ListItem(headlineContent = { Text(sp.t("Improve the map", "Îmbunătățește harta")) },
-                supportingContent = { Text(sp.t("Report closures and queues, name slopes, fix mistakes", "Închideri, cozi, nume de pârtii, greșeli")) },
+            ListItem(headlineContent = { Text(sp.texts.improveTheMap) },
+                supportingContent = { Text(sp.texts.reportClosuresAndQueuesName) },
                 leadingContent = { Icon(Icons.Filled.Map, null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
                 modifier = Modifier.clickable { contributing = true })
-            ListItem(headlineContent = { Text(sp.t("Report a problem", "Raportează o problemă")) },
-                supportingContent = { Text(sp.t("Wrong map, danger, offensive content, or the app misbehaving",
-                    "Hartă greșită, pericol, conținut ofensator sau o problemă în aplicație")) },
+            ListItem(headlineContent = { Text(sp.texts.reportAProblem) },
+                supportingContent = { Text(sp.texts.wrongMapDangerOffensiveContent) },
                 leadingContent = { Icon(Icons.Filled.Flag, null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
                 modifier = Modifier.clickable { problem = true })
@@ -1128,7 +1126,7 @@ internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
     busy?.takeIf { name == null }?.let { b ->
         Row(Modifier.testTag("area_busy").background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(50))
             .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(sp.t("Map servers are busy. We'll keep trying ${b.name}.", "Serverele de hărți sunt ocupate. Mai încercăm ${b.name}."),
+            Text(sp.texts.mapServersAreBusyWell(b.name),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
         return
@@ -1142,18 +1140,18 @@ internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
         if (n != null) {
             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
-            Text(if (slow) sp.t("Still loading $n… first time can take a minute", "Încă se încarcă $n… prima dată poate dura un minut")
-                 else sp.t("Loading $n…", "Se încarcă $n…"),
+            Text(if (slow) sp.texts.stillLoadingFirstTimeCan(n)
+                 else sp.texts.loadingWithN(n),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 2,
                 modifier = Modifier.weight(1f, fill = false))
         } else failed?.let {
-            Text(sp.t("Couldn't load ${it.name}", "Nu s-a putut încărca ${it.name}"), style = MaterialTheme.typography.labelLarge,
+            Text(sp.texts.couldntLoadWithName(it.name), style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
         }
         if (slow || failed != null) {
             Spacer(Modifier.width(8.dp))
             Button(onClick = { vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                modifier = Modifier.height(32.dp)) { Text(sp.t("Try again", "Reîncearcă")) }
+                modifier = Modifier.height(32.dp)) { Text(sp.texts.tryAgain) }
         }
     }
 }
@@ -1172,7 +1170,7 @@ fun UpdateBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
     ) {
         Icon(Icons.Filled.CloudDownload, null, tint = Brand.Teal)
         Spacer(Modifier.width(10.dp))
-        Text(sp.t("Pistio ${a.version} (${a.build}) is out", "A apărut Pistio ${a.version} (${a.build})"),
+        Text(sp.texts.pistioIsOut(version = a.version, build = a.build),
             color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         androidx.compose.material3.Button(onClick = {
@@ -1180,9 +1178,9 @@ fun UpdateBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
             val url = if (app.pistio.android.data.AppUpdate.channel(context) == "play") "https://play.google.com/store/apps/details?id=app.pistio.android" else a.url
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
         }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-            Text(sp.t("Update", "Actualizează"))
+            Text(sp.texts.update)
         }
-        IconButton(onClick = { vm.container.update.dismiss() }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.t("Not now", "Nu acum"), tint = Color.White.copy(alpha = 0.7f)) }
+        IconButton(onClick = { vm.container.update.dismiss() }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.texts.notNow, tint = Color.White.copy(alpha = 0.7f)) }
     }
 }
 

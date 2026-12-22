@@ -271,10 +271,24 @@ Romanian talks like a friend: always "tu", short, and with the English words ski
 Text-to-speech uses a Romanian voice (`ro-RO`), and recognition listens in the chosen language. Commands are
 understood in both languages either way. Siri has no Romanian, so its phrases are English only.
 
-Every text on screen is written in both languages where it is used, as `tr("Close", "Închide")`
-(iOS `Services/Language.swift`, Android `data/Language.kt`), or `t(en, ro)` where a language is passed in (shared
-code, watches). iOS only reports a phone's language if the app declares it, so a new language also goes in
-`CFBundleLocalizations` in `project.yml`, with its permission prompts in `Resources/<lang>.lproj/InfoPlist.strings`.
+Every text lives in **`shared/strings/en.json`** and **`ro.json`**, used by both apps and the watches:
+
+```json
+"hAgo": "{m} h ago",
+"runsCount": { "one": "1 coborâre", "few": "{n} coborâri", "other": "{n} de coborâri" }
+```
+
+The build (`generateTexts` in `shared/build.gradle.kts`) turns the files into typed names, so the code says
+`texts.close`, `texts.runsCount(3)` or, where a language is passed in, `sp.texts.close`. A text missing in one
+language stops the build.
+
+- **New or changed text:** edit both files. Keep the names in `{braces}`; they can move. In Kotlin, pass two or more by
+  name (`texts.liftWithName(name = …, lift = …)`), as their order follows the English text.
+- **New language:** add its file, its name in `generateTexts` and `Lang`, and its plural rule in `Plural.kt`. iOS only
+  reports a phone's language if the app declares it, so it also goes in `CFBundleLocalizations` in `project.yml`, with
+  its permission prompts in `Resources/<lang>.lproj/InfoPlist.strings`.
+
+The server's notifications work the same way, from `server/strings/en.json` and `ro.json` (`server/texts.js`).
 
 ## Watches
 

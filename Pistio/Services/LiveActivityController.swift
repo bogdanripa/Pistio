@@ -29,9 +29,9 @@ final class LiveActivityController {
             dayTitle: dayTitle(now, sp),
             resortName: model.map?.name,
             startedAt: model.recorder.points.first.map { Date(timeIntervalSince1970: $0.time) } ?? now,
-            labels: .init(altitude: sp.t(en: "Altitude", ro: "Altitudine"), duration: sp.t(en: "Duration", ro: "Durată"),
-                          distance: sp.t(en: "Distance", ro: "Distanță"), runs: sp.t(en: "Runs", ro: "Coborâri"),
-                          top: sp.t(en: "Top", ro: "Maxim"), finish: "STOP"))
+            labels: .init(altitude: sp.texts.altitudeTitle, duration: sp.texts.duration,
+                          distance: sp.texts.distance, runs: sp.texts.runs,
+                          top: sp.texts.highestPoint, finish: "STOP"))
         let state = currentState()
         activity = try? Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil))
         lastState = state
@@ -87,6 +87,6 @@ final class LiveActivityController {
         }
         let season = seasonStart(now)
         let n = model.logbook.days.filter { seasonStart(Date(timeIntervalSince1970: $0.start)) == season }.count + 1
-        return sp.t(en: "Day \(n)", ro: "Ziua \(n)") + " · \(season)/\(String(format: "%02d", (season + 1) % 100))"
+        return sp.texts.day(n: n) + " · \(season)/\(String(format: "%02d", (season + 1) % 100))"
     }
 }

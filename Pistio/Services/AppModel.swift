@@ -338,12 +338,10 @@ final class AppModel {
         guard let first = fresh.first else { return }
         let content = UNMutableNotificationContent()
         let sp = speech
-        content.title = sp.t(en: "New friend on Pistio", ro: "Prieten nou pe Pistio")
+        content.title = sp.texts.aNewFriendOnPistio
         content.body = fresh.count == 1
-            ? sp.t(en: "\(first.name) accepted your invite. You'll see each other on the map.",
-                   ro: "\(first.name) ți-a acceptat invitația. Vă vedeți pe hartă.")
-            : sp.t(en: "\(first.name) and \(fresh.count - 1) more accepted your invites.",
-                   ro: "\(first.name) și încă \(fresh.count - 1) v-ați conectat.")
+            ? sp.texts.acceptedYourInviteYoullSee(name: first.name)
+            : sp.texts.andMoreAcceptedYourInvites(name: first.name, fresh: fresh.count - 1)
         // Quiet while skiing: it lands silently in the list, no sound, no voice.
         content.sound = recorder.isRecording ? nil : .default
         content.interruptionLevel = recorder.isRecording ? .passive : .active
@@ -532,7 +530,7 @@ final class AppModel {
         #else
         let sandbox = false
         #endif
-        let server = self.server, lang = speech.lang == .ro ? "ro" : "en"
+        let server = self.server, lang = speech.lang.texts.en
         // Battery: sent once per token, account and language, not every time the app comes to the front.
         let key = "\(userId)|\(lang)|\(token)|\(AppUpdate.build)"
         guard UserDefaults.standard.string(forKey: "pushTokenSent") != key else { return }
@@ -769,20 +767,20 @@ final class AppModel {
         let sp = speech
         guard let map else {
             Diag.log("report", "no_area", ["kind": kind.name], level: "warn")
-            return (false, nil, sp.t(en: "Reports work once you're at a ski area.", ro: "Raportările merg când ești într-o zonă de schi."))
+            return (false, nil, sp.texts.reportsWorkOnceYoureAt)
         }
         guard let p = recorder.lastPoint else {
             Diag.log("report", "no_position", ["kind": kind.name], level: "warn")
-            return (false, nil, sp.t(en: "Waiting for your position. Try again in a few seconds.", ro: "Aștept poziția. Încearcă din nou în câteva secunde."))
+            return (false, nil, sp.texts.waitingForYourPositionTry)
         }
         guard canReport else {
             Diag.log("report", "not_on_site", ["kind": kind.name], level: "warn")
-            return (false, nil, sp.t(en: "You can report once you're at this ski area.", ro: "Poți raporta când ești în această zonă de schi."))
+            return (false, nil, sp.texts.youCanReportOnceYoure)
         }
         // The same report twice in ten minutes is a double tap, not news.
         if LiveReports.shared.mine(contributions: contributions.all, user: userId, resortId: map.id, wayId: way?.id, kind: kind, now: Date().epoch) != nil {
             Diag.log("report", "duplicate", ["kind": kind.name, "way": way?.id])
-            return (false, way, sp.t(en: "Already reported. Thanks!", ro: "Deja raportat. Mulțumim!"))
+            return (false, way, sp.texts.alreadyReportedThanks)
         }
         contributions.submit(Contribution.companion.create(
             kind: kind, resortId: map.id, wayId: way?.id, coordinate: p.coordinate, value: "",
@@ -983,9 +981,9 @@ final class AppSettings {
         var id: String { rawValue }
         @MainActor var label: String {
             switch self {
-            case .beginner: return tr("Beginner", "Începător")
-            case .intermediate: return tr("Intermediate", "Mediu")
-            case .advanced: return tr("Advanced", "Avansat")
+            case .beginner: return texts.beginner
+            case .intermediate: return texts.intermediate
+            case .advanced: return texts.advanced
             }
         }
         var profile: SkierProfile {
@@ -1074,7 +1072,6 @@ final class AppSettings {
     var languageTag: String {
         language == "system" ? phoneLanguageTag : language
     }
-    var isRomanian: Bool { languageTag.hasPrefix("ro") }
     /// Install id, used only before sign-in.
     let deviceID: String
 

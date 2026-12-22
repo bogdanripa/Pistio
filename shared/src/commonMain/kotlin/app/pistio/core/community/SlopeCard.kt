@@ -28,19 +28,19 @@ object SlopeCard {
     fun liveLine(way: MapWay, reports: List<Contribution>, now: Double, canReport: Boolean, sp: Speech): String {
         val mine = reports.filter { it.wayId == way.id && it.visibleReport(now) }.sortedByDescending { it.createdAt }
         val first = mine.firstOrNull()
-            ?: return if (canReport) sp.t("No reports right now. Be the first.", "Nicio raportare acum. Fii primul.")
-                else sp.t("No reports right now.", "Nicio raportare acum.")
+            ?: return if (canReport) sp.texts.noReportsRightNowBe
+                else sp.texts.noReportsRightNow
         val more = mine.size - 1
-        return LiveReportStyle.reportLabel(first, now, sp) + if (more > 0) sp.t(" · +$more more", " · încă $more") else ""
+        return LiveReportStyle.reportLabel(first, now, sp) + if (more > 0) sp.texts.more(more) else ""
     }
 
     /** Whether the live line shows a report (teal dot) or nothing yet (grey dot). */
     fun hasLive(way: MapWay, reports: List<Contribution>, now: Double): Boolean =
         reports.any { it.wayId == way.id && it.visibleReport(now) }
 
-    fun takeMeTo(sp: Speech) = sp.t("Take me to", "Du-mă la").uppercase()
-    fun howIsIt(sp: Speech) = sp.t("How is it right now?", "Cum e acum?").uppercase()
-    fun oneTap(sp: Speech) = sp.t("one tap", "o atingere")
+    fun takeMeTo(sp: Speech) = sp.texts.takeMeTo.uppercase()
+    fun howIsIt(sp: Speech) = sp.texts.howIsItRightNow.uppercase()
+    fun oneTap(sp: Speech) = sp.texts.oneTap
 
     /**
      * Where my report [c] is now: with the others, or still on this phone. Never says someone sees it before the
@@ -49,25 +49,24 @@ object SlopeCard {
     fun sentLine(c: Contribution, way: MapWay?, online: Boolean, sp: Speech): String {
         val what = LiveReportStyle.title(c.kind, sp) + " · "
         return what + when {
-            c.wayId == null -> sp.t("Saved on this phone only: no lift or slope here on the map.",
-                "Salvat doar pe telefon: aici nu e niciun lift sau pârtie pe hartă.")
-            c.queuedVote == null -> if (way?.isLift == true) sp.t("Thanks! Skiers at this lift see it now.", "Mulțumim! Schiorii de la acest lift o văd acum.")
-                else sp.t("Thanks! Skiers on this slope see it now.", "Mulțumim! Schiorii de pe această pârtie o văd acum.")
-            !online -> sp.t("Saved offline. We'll send it when you have signal.", "Salvat offline. O trimitem când ai semnal.")
-            else -> sp.t("Saved. Others see it once it's sent.", "Salvat. Ceilalți o văd după ce se trimite.")
+            c.wayId == null -> sp.texts.savedOnThisPhoneOnly
+            c.queuedVote == null -> if (way?.isLift == true) sp.texts.thanksSkiersAtThisLift
+                else sp.texts.thanksSkiersOnThisSlope
+            !online -> sp.texts.savedOfflineWellSendIt
+            else -> sp.texts.savedOthersSeeItOnce
         }
     }
 
-    fun undo(sp: Speech) = sp.t("Undo", "Anulează")
-    fun reportAt(sp: Speech) = sp.t("Report at", "Raportează la").uppercase()
-    fun yourSpot(sp: Speech) = sp.t("Your spot", "Locul tău")
-    fun notThere(sp: Speech) = sp.t("Somewhere else?", "Altundeva?")
+    fun undo(sp: Speech) = sp.texts.undo
+    fun reportAt(sp: Speech) = sp.texts.reportAt.uppercase()
+    fun yourSpot(sp: Speech) = sp.texts.yourSpot
+    fun notThere(sp: Speech) = sp.texts.somewhereElse
 
     /** Under an end button when there's no route yet (no fix, or not reachable). */
-    fun fromTheLifts(sp: Speech) = sp.t("from the lifts", "de la instalații")
+    fun fromTheLifts(sp: Speech) = sp.texts.fromTheLifts
 
-    fun nickname(sp: Speech) = sp.t("Nickname it", "Dă-i o poreclă")
-    fun fixMap(sp: Speech) = sp.t("Fix the map", "Corectează harta")
-    fun problem(sp: Speech) = sp.t("Report a problem", "Raportează o problemă")
-    fun close(sp: Speech) = sp.t("Close", "Închide")
+    fun nickname(sp: Speech) = sp.texts.nicknameIt
+    fun fixMap(sp: Speech) = sp.texts.fixTheMap
+    fun problem(sp: Speech) = sp.texts.reportAProblem
+    fun close(sp: Speech) = sp.texts.close
 }

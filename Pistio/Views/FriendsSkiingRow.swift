@@ -57,6 +57,6 @@ struct FriendsSkiingRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(line)
-        .accessibilityHint(model.speech.t(en: "Shows them on the map", ro: "Îi arată pe hartă"))
+        .accessibilityHint(model.speech.texts.showsThemOnTheMap)
     }
 }

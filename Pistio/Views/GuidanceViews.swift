@@ -24,35 +24,35 @@ struct GuidanceBanner: View {
                     .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     if nav.awaitingStart {
-                        Text(nav.title ?? tr("Route", "Traseu")).font(.title3.bold()).fitLines(2, scale: 0.85)
+                        Text(nav.title ?? texts.route).font(.title3.bold()).fitLines(2, scale: 0.85)
                         Text(nav.arrivalLine).font(.body(16, .heavy)).foregroundStyle(Color.brandBlue)
                         if let r = nav.route { Text(RouteAdvice.shared.detailLine(route: r, sp: model.speech)).font(.caption).foregroundStyle(.secondary) }
                     } else if let area = nav.previewArea {
-                        Text(nav.title ?? tr("Route", "Traseu")).font(.title3.bold()).fitLines(2, scale: 0.85)
-                        Text(tr("Directions start once you're at \(area).", "Indicațiile pornesc când ajungi la \(area).")).font(.caption)
+                        Text(nav.title ?? texts.route).font(.title3.bold()).fitLines(2, scale: 0.85)
+                        Text(texts.directionsStartOnceYoureAt(previewArea: area)).font(.caption)
                     } else if nav.state == .arrived {
-                        Text(tr("You've arrived", "Ai ajuns")).font(.title3.bold())
+                        Text(texts.youveArrived).font(.title3.bold())
                     } else if nav.rerouting {
-                        Text(model.speech.t(en: "Rerouting…", ro: "Recalculez…")).font(.title3.bold()).foregroundStyle(Color.brandBlue)
+                        Text(model.speech.texts.rerouting).font(.title3.bold()).foregroundStyle(Color.brandBlue)
                     } else if nav.state == .offRoute {
-                        Text(tr("Off route", "Ai ieșit de pe traseu")).font(.title3.bold()).foregroundStyle(.orange)
-                        Text(tr("No open way back from here. Head towards the route.", "De aici nu e nicio cale deschisă înapoi. Ia-o spre traseu.")).font(.caption)
+                        Text(texts.offRoute).font(.title3.bold()).foregroundStyle(.orange)
+                        Text(texts.noOpenWayBackFrom).font(.caption)
                     } else {
                         if let d = nav.distanceToNext {
                             Text(d < 1000 ? "\(Int((d / 10).rounded() * 10)) m" : Format.distance(d)).font(.title2.bold().monospacedDigit())
                         }
-                        Text(nav.next?.short_ ?? tr("Follow the route to", "Urmează traseul spre") + " " + (nav.title ?? tr("your destination", "destinație")))
+                        Text(nav.next?.short_ ?? texts.followTheRouteTo + " " + (nav.title ?? texts.yourDestination))
                             .font(.subheadline.weight(.medium)).lineLimit(2)
                     }
                 }
                 Spacer(minLength: 0)
                 VStack(spacing: 10) {
                     Button { model.navigator.stop() } label: { Image(systemName: "xmark.circle.fill").font(.title2) }
-                        .accessibilityLabel(tr("End route", "Oprește traseul"))
+                        .accessibilityLabel(texts.endRoute)
                     Button { settings.voiceGuidance.toggle() } label: {
                         Image(systemName: settings.voiceGuidance ? "speaker.wave.2.fill" : "speaker.slash.fill")
                     }
-                    .accessibilityLabel(settings.voiceGuidance ? tr("Mute guidance", "Oprește vocea") : tr("Unmute guidance", "Pornește vocea"))
+                    .accessibilityLabel(settings.voiceGuidance ? texts.muteGuidance : texts.unmuteGuidance)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
@@ -60,16 +60,16 @@ struct GuidanceBanner: View {
             if nav.awaitingStart {
                 HStack(spacing: 10) {
                     Button { model.navigator.start() } label: {
-                        Label(tr("Go", "Pornim"), systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+                        Label(texts.go, systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
                     }
                     .buttonStyle(.borderedProminent)
-                    Button { showSteps = true } label: { Text(tr("Steps", "Pași")).frame(minHeight: 34) }
+                    Button { showSteps = true } label: { Text(texts.steps).frame(minHeight: 34) }
                         .buttonStyle(.bordered)
                 }
             } else {
             Button { showSteps = true } label: {
                 HStack {
-                    Text(nav.title ?? tr("Route", "Traseu")).font(.caption.bold())
+                    Text(nav.title ?? texts.route).font(.caption.bold())
                     // The clock keeps moving, so "arrive 14:32" slides later while you stand still or queue.
                     TimelineView(.periodic(from: .now, by: 30)) { _ in Text("· " + nav.arrivalLine).font(.caption) }
                     Spacer()
@@ -96,10 +96,10 @@ struct GuidanceBanner: View {
                     Image(systemName: "bolt.fill").foregroundStyle(Color.brandTeal)
                     Text(f.line).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(2)
                     Spacer(minLength: 0)
-                    Button(model.speech.t(en: "Take it", ro: "Da")) { model.navigator.takeFaster() }
+                    Button(model.speech.texts.takeIt) { model.navigator.takeFaster() }
                         .font(.body(14, .heavy)).buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
                     Button { model.navigator.dismissFaster() } label: { Image(systemName: "xmark") }
-                        .foregroundStyle(.white.opacity(0.7)).accessibilityLabel(model.speech.t(en: "No thanks", ro: "Nu, mersi"))
+                        .foregroundStyle(.white.opacity(0.7)).accessibilityLabel(model.speech.texts.noThanks)
                 }
                 .padding(12)
                 .background(Brand.hero, in: RoundedRectangle(cornerRadius: 14))
@@ -163,7 +163,7 @@ struct VoiceButton: View {
                     .background(input.listening ? Color.brandTeal : Color.brandBlue, in: Circle())
                     .shadow(radius: 3)
             }
-            .accessibilityLabel(input.listening ? tr("Stop listening", "Oprește ascultarea") : tr("Speak to Pistio", "Vorbește cu Pistio"))
+            .accessibilityLabel(input.listening ? texts.stopListening : texts.speakToPistio)
             .disabled(model.map == nil)
         }
         .animation(.easeInOut, value: input.listening)
@@ -171,8 +171,8 @@ struct VoiceButton: View {
 
     private var bubble: String {
         let input = model.navigator.voiceInput
-        if denied { return tr("Allow microphone and speech recognition in Settings to talk to Pistio.", "Ca să vorbești cu Pistio, dă-i voie la microfon și la recunoaștere vocală din Setări.") }
-        if input.listening { return input.heard.isEmpty ? tr("Listening… try “take me to slope 32”", "Te ascult… zi „du-mă la pârtia 32”") : input.heard }
+        if denied { return texts.allowMicrophoneAndSpeechRecognition }
+        if input.listening { return input.heard.isEmpty ? texts.listeningTryTakeMeTo : input.heard }
         return model.navigator.lastReply ?? ""
     }
 }
@@ -208,11 +208,11 @@ struct RideShareRow: View {
                 Spacer(minLength: 0)
                 Button { shares.endMine() } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .accessibilityLabel(sp.t(en: "Stop sharing", ro: "Nu mai partaja"))
+                    .accessibilityLabel(sp.texts.stopSharing)
             }
         } else if shares.canShare, nav.previewArea == nil, nav.state != .arrived {
             Button { shares.share() } label: {
-                Label(sp.t(en: "Share ride", ro: "Partajează drumul"), systemImage: "square.and.arrow.up").font(.caption.bold())
+                Label(sp.texts.shareRide, systemImage: "square.and.arrow.up").font(.caption.bold())
             }
             .buttonStyle(.bordered)
         }
@@ -233,10 +233,10 @@ struct RideShareOfferCard: View {
                 Text(RideShares.shared.followQuestion(sp: sp)).font(.caption).foregroundStyle(Color.brandTeal)
             }
             Spacer(minLength: 0)
-            Button(sp.t(en: "Follow", ro: "Urmează")) { model.rideShares.follow(share) }
+            Button(sp.texts.followTitle) { model.rideShares.follow(share) }
                 .font(.body(14, .heavy)).buttonStyle(.borderedProminent).tint(.white).foregroundStyle(Color.brandNavy)
             Button { model.rideShares.dismiss(share) } label: { Image(systemName: "xmark") }
-                .foregroundStyle(.white.opacity(0.7)).accessibilityLabel(sp.t(en: "Not now", ro: "Nu acum"))
+                .foregroundStyle(.white.opacity(0.7)).accessibilityLabel(sp.texts.notNow)
         }
         .padding(12)
         .background(Brand.hero, in: RoundedRectangle(cornerRadius: 16))

@@ -47,7 +47,7 @@ fun LiftQueueInfo(vm: AppViewModel, way: MapWay, sp: Speech, modifier: Modifier 
     }
     if (info.isEmpty) return
     val queueNow = remember(all, way.id) { QueueTimes.estimate(all, way.id, app.pistio.core.Time.now()) != null }
-    LiftWaitRows(info, sp.t("Your rides today", "Urcările tale azi"), modifier,
+    LiftWaitRows(info, sp.texts.yourRidesToday, modifier,
         showExpected = !(queueNow && info.source == WaitSource.LIVE.key))
 }
 

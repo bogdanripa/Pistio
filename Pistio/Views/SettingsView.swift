@@ -73,12 +73,12 @@ struct SettingsView: View {
                 }
                 Section {
                     NavigationLink { ManageFriendsView() } label: {
-                        LabeledContent(model.speech.t(en: "Manage friends", ro: "Gestionează prietenii"), value: "\(model.social.graph.friends.count)")
+                        LabeledContent(model.speech.texts.manageFriends, value: "\(model.social.graph.friends.count)")
                     }
                     Toggle(FriendDayStart.shared.settingTitle(lang: model.speech.lang), isOn: $settings.notifyFriendDays)
                         .onChange(of: settings.notifyFriendDays) { _, _ in Task { await model.syncFriendDaysSetting() } }
                 } header: {
-                    Text(model.speech.t(en: "Friends", ro: "Prieteni"))
+                    Text(model.speech.texts.friends)
                 }
                 Section {
                     Toggle(SettingsWords.shared.shareLocation(sp: sp), isOn: $settings.shareLiveLocation)
@@ -129,7 +129,7 @@ struct SettingsView: View {
                                     }
                                 }
                             }
-                            Button(model.speech.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+                            Button(model.speech.texts.cancel, role: .cancel) {}
                         } message: {
                             Text(SignOut.shared.message(sp: model.speech))
                         }
@@ -184,7 +184,7 @@ struct SettingsView: View {
                    presenting: model.account.deletionProblem) { problem in
                 if AccountDeletion.shared.canRetry(r: problem) {
                     Button(AccountDeletion.shared.retry(sp: model.speech)) { Task { await model.deleteAccount() } }
-                    Button(model.speech.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+                    Button(model.speech.texts.cancel, role: .cancel) {}
                 } else {
                     Button("OK", role: .cancel) {}
                 }
@@ -222,8 +222,6 @@ private struct FounderCard: View {
     @State private var shareError = false
     @State private var message: String?
 
-    private func t(_ en: String, _ ro: String) -> String { model.speech.t(en: en, ro: ro) }
-
     var body: some View {
         let sp = model.speech
         Section(SettingsWords.shared.badges(sp: sp)) {
@@ -245,9 +243,9 @@ private struct FounderCard: View {
                 if b.badge != nil || b.remaining > 0 {
                     Button(SettingsWords.shared.inviteFriends(sp: sp)) { sharing = true; Task { await share(b, badge: nil) } }.disabled(sharing)
                 }
-                if shareError { Text(t("Couldn't create the link. Try again.", "Link indisponibil. Încearcă din nou.")) }
+                if shareError { Text(texts.couldntCreateTheLinkTry) }
             } else if failed {
-                Button(t("Retry loading badges", "Reîncearcă încărcarea")) { attempt += 1 }
+                Button(texts.retryLoadingBadges) { attempt += 1 }
             } else { ProgressView() }
         }
         .task(id: attempt) {
@@ -270,8 +268,7 @@ private struct FounderCard: View {
         do {
             try await model.server.prepareBadgeShare(r.invite)
             let prefix = badge.map { "Pistio · \($0)" + (b.earnedOn.map { " · \($0)" } ?? "") + "\n" } ?? ""
-            message = prefix + t("Ski with me on Pistio! Open this link again after installing.",
-                                 "Hai la schi cu Pistio! Redeschide linkul după instalare.") + "\n" + r.link
+            message = prefix + texts.skiWithMeOnPistioOpen + "\n" + r.link
         } catch { shareError = true }
         Diag.log("badges", "share_sheet", ["ok": !shareError, "earned": b.badge != nil, "badge": badge != nil])
     }

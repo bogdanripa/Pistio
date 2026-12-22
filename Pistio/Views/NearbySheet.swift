@@ -47,11 +47,10 @@ struct NearbySheet: View {
                 Button { model.navigator.nearbyPanel = nil } label: {
                     Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary)
                 }
-                .accessibilityLabel(tr("Close", "Închide"))
+                .accessibilityLabel(texts.close)
             }
             if panel.away {
-                Text(sp.t(en: "You're not in \(panel.area) yet, so times are from the middle of the area.",
-                          ro: "Încă nu ești în \(panel.area), așa că timpii sunt din mijlocul domeniului."))
+                Text(sp.texts.youreNotInYetSo(area: panel.area))
                     .font(.footnote)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
             }
@@ -72,8 +71,8 @@ struct NearbySheet: View {
 
     private var title: String {
         let sp = model.speech
-        return panel.need == .toilets ? sp.t(en: "Nearest toilets", ro: "Cele mai apropiate toalete")
-            : sp.t(en: "Nearest places to eat", ro: "Cele mai apropiate locuri de mâncat")
+        return panel.need == .toilets ? sp.texts.nearestToilets
+            : sp.texts.nearestPlacesToEat
     }
 
     private func row(_ n: Int, _ o: NearbyOption) -> some View {
@@ -92,7 +91,7 @@ struct NearbySheet: View {
             Spacer(minLength: 8)
             do {
                 // Away it shows the way from the middle of the area; guidance starts on arrival.
-                Button(panel.away ? sp.t(en: "Show the way", ro: "Arată drumul") : sp.t(en: "Take me there", ro: "Du-mă acolo")) { model.navigator.go(to: o) }
+                Button(panel.away ? sp.texts.showTheWay : sp.texts.takeMeThere) { model.navigator.go(to: o) }
                     .buttonStyle(.borderedProminent)
                     .tint(Color.brandBlue)
                     .font(.subheadline.weight(.semibold))

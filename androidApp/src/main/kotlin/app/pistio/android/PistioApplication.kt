@@ -431,18 +431,17 @@ class AppContainer(app: Application) {
         val nm = context.getSystemService(android.app.NotificationManager::class.java)
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(android.app.NotificationChannel("new-friends",
-                sp.t("New friends", "Prieteni noi"), android.app.NotificationManager.IMPORTANCE_DEFAULT))
+                sp.texts.aNewFriends, android.app.NotificationManager.IMPORTANCE_DEFAULT))
         }
         val names = fresh.map { it.name.substringBefore(' ') }
-        val text = if (names.size == 1) sp.t("${names[0]} accepted your invite. You can see each other on the map.",
-                "${names[0]} ți-a acceptat invitația. Vă vedeți acum pe hartă.")
-            else sp.t("${names.joinToString(", ")} accepted your invites.", "${names.joinToString(", ")} ți-au acceptat invitațiile.")
+        val text = if (names.size == 1) sp.texts.acceptedYourInviteYouCan(names[0])
+            else sp.texts.acceptedYourInvites(names.joinToString(", "))
         val open = android.app.PendingIntent.getActivity(context, 21,
             android.content.Intent(context, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
         nm.notify(("new-friend-" + fresh.joinToString { it.id }).hashCode(),
             androidx.core.app.NotificationCompat.Builder(context, "new-friends")
                 .setSmallIcon(R.drawable.ic_stat_ski)
-                .setContentTitle(sp.t("New friend on Pistio", "Prieten nou pe Pistio")).setContentText(text)
+                .setContentTitle(sp.texts.aNewFriendOnPistio).setContentText(text)
                 .setContentIntent(open).setAutoCancel(true)
                 .setCategory(androidx.core.app.NotificationCompat.CATEGORY_SOCIAL)
                 // Quiet while skiing: it lands silently, no sound, no voice.

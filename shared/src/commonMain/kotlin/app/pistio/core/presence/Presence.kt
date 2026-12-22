@@ -170,9 +170,8 @@ class PresencePolicy(
                 (left || (since != null && sample.time - since >= config.stillForFinish))
             ) {
                 nudge = Nudge(NudgeKind.FINISH, resort?.id,
-                    speech.t("Still recording your ski day", "Încă se înregistrează ziua de schi"),
-                    speech.t("Looks like you've stopped for the day. Finish and save it?",
-                        "Se pare că ai terminat pe azi. Închei și salvezi ziua?"))
+                    speech.texts.stillRecordingYourSkiDay,
+                    speech.texts.looksLikeYouveStoppedFor)
                 mem = mem.copy(finishNudgedDay = localDay)
             }
         } else {
@@ -184,15 +183,11 @@ class PresencePolicy(
         if (remindersOn && !isRecording && mem.quietDay != localDay && zone == PresenceZone.AT_RESORT && resort != null && newTrip &&
             localHour in config.dayStartsHour..config.lastWelcomeHour) {
             val canStart = localHour < config.lastStartReminderHour
-            val title = speech.t("Welcome to ${resort.name}", "Bun venit la ${resort.name}")
+            val title = speech.texts.welcomeTo(resort.name)
             nudge = if (canStart) {
-                Nudge(NudgeKind.START, resort.id, title, speech.t(
-                    "Have a great day on the slopes. Start recording your runs?",
-                    "Să ai o zi grozavă pe pârtie. Pornești înregistrarea?"))
+                Nudge(NudgeKind.START, resort.id, title, speech.texts.haveAGreatDayOn)
             } else {
-                Nudge(NudgeKind.WELCOME, resort.id, title, speech.t(
-                    "Tap to get the piste map, huts and your crew ready for the trip.",
-                    "Atinge ca să pregătești harta pârtiilor, cabanele și gașca pentru tură."))
+                Nudge(NudgeKind.WELCOME, resort.id, title, speech.texts.tapToGetThePiste)
             }
             mem = mem.copy(welcomedResort = resort.id, welcomedDay = localDay, nudgedDay = if (canStart) localDay else mem.nudgedDay)
         }
@@ -209,9 +204,8 @@ class PresencePolicy(
             val arrived = prev != null && zoneOf(prev.coordinate).first != PresenceZone.AT_RESORT
             if (leftBase || moving || climbed || arrived) {
                 nudge = Nudge(NudgeKind.START, resort.id,
-                    speech.t("Skiing at ${resort.name}?", "Schiezi la ${resort.name}?"),
-                    speech.t("Start recording your day so your runs, friends and directions work.",
-                        "Pornește înregistrarea zilei, ca să ai coborârile, prietenii și indicațiile."))
+                    speech.texts.skiingAt(resort.name),
+                    speech.texts.startRecordingYourDaySo)
                 mem = mem.copy(nudgedDay = localDay)
             }
         }

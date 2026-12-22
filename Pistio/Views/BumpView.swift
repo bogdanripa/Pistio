@@ -50,18 +50,18 @@ struct BumpView: View {
         case .ask:
             VStack(spacing: 10) {
                 Button { bump.confirm() } label: {
-                    Label(sp.t(en: "Add friend", ro: "Adaugă prieten"), systemImage: "person.crop.circle.badge.plus")
+                    Label(sp.texts.addFriend, systemImage: "person.crop.circle.badge.plus")
                         .font(.body(18, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
                         .background(RoundedRectangle(cornerRadius: 14).fill(Color.brandTeal))
                         .foregroundStyle(Color.brandNavy)
                 }
-                Button(sp.t(en: "Not now", ro: "Nu acum")) { bump.decline() }
+                Button(sp.texts.notNow) { bump.decline() }
                     .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85))
             }
         case .waiting, .joining:
             ProgressView().tint(.white).padding(.vertical, 8)
         case .friends, .declined, .failed:
-            Button(sp.t(en: "Done", ro: "Gata")) { bump.dismiss() }
+            Button(sp.texts.done) { bump.dismiss() }
                 .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
         }
     }
@@ -72,24 +72,23 @@ struct BumpView: View {
 
     private func title(_ c: BumpToFriend.Card, _ sp: Speech) -> String {
         switch c.phase {
-        case .ask: sp.t(en: "Add \(c.name) as a friend?", ro: "Devii prieten cu \(c.name)?")
-        case .waiting: sp.t(en: "Waiting for \(c.name)", ro: "Așteptăm pe \(c.name)")
-        case .joining: sp.t(en: "Connecting…", ro: "Vă conectăm…")
-        case .friends: sp.t(en: "You and \(c.name) are now friends", ro: "Tu și \(c.name) sunteți acum prieteni")
-        case .declined: sp.t(en: "\(c.name) didn't add you", ro: "\(c.name) n-a confirmat")
-        case .failed: sp.t(en: "No connection", ro: "Fără conexiune")
+        case .ask: sp.texts.addAsAFriend(name: c.name)
+        case .waiting: sp.texts.waitingForWithName(name: c.name)
+        case .joining: sp.texts.connecting
+        case .friends: sp.texts.youAndAreNowFriendsWithName(name: c.name)
+        case .declined: sp.texts.didntAddYou(name: c.name)
+        case .failed: sp.texts.noConnection
         }
     }
 
     private func subtitle(_ c: BumpToFriend.Card, _ sp: Speech) -> String {
         switch c.phase {
-        case .ask: sp.t(en: "You bumped phones. \(c.name) confirms on their phone too.",
-                        ro: "Ați atins telefoanele. Confirmă și \(c.name) pe telefonul lui.")
-        case .waiting: sp.t(en: "They need to tap Add on their phone.", ro: "Trebuie să atingă Adaugă pe telefonul lui.")
-        case .joining: sp.t(en: "Hold on a second.", ro: "O secundă.")
-        case .friends: sp.t(en: "You can see each other on the map now.", ro: "Acum vă vedeți pe hartă.")
-        case .declined: sp.t(en: "Bump again, or send a link instead.", ro: "Atingeți telefoanele din nou sau trimite un link.")
-        case .failed: sp.t(en: "Check your internet and bump again.", ro: "Verifică internetul și atingeți telefoanele din nou.")
+        case .ask: sp.texts.youBumpedPhonesConfirmsOn(name: c.name)
+        case .waiting: sp.texts.theyNeedToTapAdd
+        case .joining: sp.texts.holdOnASecond
+        case .friends: sp.texts.youCanSeeEachOther
+        case .declined: sp.texts.bumpAgainOrSendA
+        case .failed: sp.texts.checkYourInternetAndBump
         }
     }
 }

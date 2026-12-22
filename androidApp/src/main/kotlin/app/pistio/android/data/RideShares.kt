@@ -107,11 +107,11 @@ class RideShareController(
                 .onSuccess { s ->
                     Diag.log("share", "create", mapOf("id" to s.id))
                     _view.value = _view.value.copy(mine = s)
-                    navigator.reply(speech().t("Shared with friends here. They can follow you.", "Trimis prietenilor de aici. Te pot urma."))
+                    navigator.reply(speech().texts.sharedWithFriendsHereThey)
                 }
                 .onFailure {
                     Diag.error("share", "create_failed", it)
-                    navigator.reply(speech().t("Couldn't share the ride. Check your connection.", "Nu am putut partaja drumul. Verifică netul."))
+                    navigator.reply(speech().texts.couldntShareTheRideCheck)
                 }
         }
     }
@@ -169,7 +169,7 @@ class RideShareController(
         val nm = context.getSystemService(android.app.NotificationManager::class.java)
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(android.app.NotificationChannel("ride-shares",
-                sp.t("Shared rides", "Drumuri partajate"), android.app.NotificationManager.IMPORTANCE_DEFAULT))
+                sp.texts.sharedRides, android.app.NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = android.app.PendingIntent.getActivity(context, 22,
             android.content.Intent(context, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),

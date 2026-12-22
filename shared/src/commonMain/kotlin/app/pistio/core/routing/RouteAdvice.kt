@@ -17,13 +17,13 @@ object RouteAdvice {
     }
 
     /** "≈ 18 min · arrive 14:32" ([clock] is the arrival time, formatted by the app). */
-    fun etaLine(seconds: Double, clock: String, sp: Speech): String = about(seconds) + " · " + sp.t("arrive ", "ajungi la ") + clock
+    fun etaLine(seconds: Double, clock: String, sp: Speech): String = about(seconds) + " · " + sp.texts.arrive + clock
 
     /** "3.2 km · 2 lifts". */
     fun detailLine(route: Route, sp: Speech): String {
         val km = if (route.distance >= 1000) "${(route.distance / 100).roundToInt() / 10.0} km" else "${route.distance.roundToInt()} m"
         val n = lifts(route)
-        val l = when (n) { 0 -> sp.t("no lifts", "fără lift"); 1 -> sp.t("1 lift", "1 lift"); else -> sp.t("$n lifts", "$n lifturi") }
+        val l = when (n) { 0 -> sp.texts.noLifts; 1 -> sp.texts.n1Lift; else -> sp.texts.liftsWithN(n) }
         return "$km · $l"
     }
 
@@ -48,7 +48,7 @@ object RouteAdvice {
     /** "Faster route via Chairlift 38, saves 6 min". */
     fun fasterLine(saved: Double, via: String?, sp: Speech): String {
         val m = max(1, (saved / 60).roundToInt())
-        return sp.t("Faster route", "Traseu mai rapid") + (via?.let { sp.t(" via ", " prin ") + it } ?: "") + sp.t(", saves $m min", ", câștigi $m min")
+        return sp.texts.fasterRoute + (via?.let { sp.texts.via + it } ?: "") + sp.texts.savesMin(m)
     }
 }
 
@@ -89,8 +89,8 @@ class RouteOffers {
         val closure = newClosure(current, remaining, closed)
         if (closure != null && alternative.steps.none { it.wayId in closed }) {
             offeredFor = closure.wayId
-            val line = sp.t("${closure.title} reported closed. New route", "${closure.title}: raportat închis. Traseu nou") +
-                (via?.let { sp.t(" via ", " prin ") + it } ?: "")
+            val line = sp.texts.reportedClosedNewRoute(closure.title) +
+                (via?.let { sp.texts.via + it } ?: "")
             return RouteOffer(line, "closure", saved)
         }
         if (now < mutedUntil || RouteAdvice.savings(remainingSeconds, current, alternative) == null) return null

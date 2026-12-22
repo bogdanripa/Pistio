@@ -267,7 +267,7 @@ private fun ReportOrBlockDialog(vm: AppViewModel, person: RequestPerson, canRepo
                 TextButton(enabled = !busy, modifier = Modifier.testTag("block_person"), onClick = {
                     run({ vm.social.block(person) }) { vm.container.messages.forget(person.id); onBlocked() }
                 }) { Text(FriendCard.block(person.name, sp), color = Color(0xFFC22F14)) }
-                TextButton(onClick = onClose) { Text(if (reported) sp.t("Done", "Gata") else FriendCard.cancel(sp)) }
+                TextButton(onClick = onClose) { Text(if (reported) sp.texts.done else FriendCard.cancel(sp)) }
             }
         })
 }

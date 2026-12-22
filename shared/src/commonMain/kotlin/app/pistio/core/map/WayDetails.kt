@@ -50,9 +50,9 @@ data class WayDetails(
                 leadsTo = leads,
                 reachedFrom = from,
                 huts = huts,
-                leadsToLabel = if (way.isLift) speech.t("At the top", "Sus") else speech.t("At the bottom", "Jos"),
-                reachedFromLabel = if (way.isLift) speech.t("Slopes ending here", "Pârtii care ajung aici")
-                    else speech.t("Lifts to its start", "Teleferice până la start"),
+                leadsToLabel = if (way.isLift) speech.texts.atTheTopTitle else speech.texts.atTheBottom,
+                reachedFromLabel = if (way.isLift) speech.texts.slopesEndingHere
+                    else speech.texts.liftsToItsStart,
             )
         }
 
@@ -62,23 +62,23 @@ data class WayDetails(
             val parts = mutableListOf<String>()
             when (way.type) {
                 WayType.PISTE -> {
-                    parts += way.signedDifficulty?.let { s.t("${it.colorName.replaceFirstChar(Char::uppercaseChar)} slope", "Pârtie ${Speech.roColour(it)}") }
-                        ?: s.t("Slope, difficulty unknown", "Pârtie, dificultate necunoscută")
+                    parts += way.signedDifficulty?.let { s.kindLabel(way).capitalizeFirst() }
+                        ?: s.texts.slopeDifficultyUnknown
                     parts += length
                 }
                 WayType.LIFT -> {
-                    parts += s.t(way.liftType?.displayName ?: "lift", Speech.roLiftKind(way.liftType)).replaceFirstChar(Char::uppercaseChar)
-                    way.occupancy?.let { parts += s.t("$it seats", "$it locuri") }
-                    if (way.bubble == true) parts += s.t("bubble", "cu cupolă")
+                    parts += s.liftKind(way.liftType).capitalizeFirst()
+                    way.occupancy?.let { parts += s.texts.seats(it) }
+                    if (way.bubble == true) parts += s.texts.bubble
                     parts += length
                     way.liftType?.let { t ->
                         val min = ((way.length / t.lineSpeed) / 60).roundToInt().coerceAtLeast(1)
-                        parts += s.t("about $min min", "cam $min min")
+                        parts += s.texts.aboutMin(min)
                     }
                 }
-                WayType.CONNECTOR -> { parts += s.t("Link path", "Legătură"); parts += length }
+                WayType.CONNECTOR -> { parts += s.texts.linkPath; parts += length }
             }
-            if (way.status == OperatingStatus.CLOSED) parts += s.t("closed", "închis")
+            if (way.status == OperatingStatus.CLOSED) parts += s.texts.closedLower
             return parts.joinToString(" · ")
         }
     }

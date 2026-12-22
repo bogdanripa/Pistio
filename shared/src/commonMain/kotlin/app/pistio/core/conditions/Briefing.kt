@@ -44,7 +44,7 @@ object BriefingWords {
 
     private fun deg(c: Double, f: Boolean) = (if (f) c * 1.8 + 32 else c).roundToInt()
     private fun num(v: Int) = if (v < 0) "\u2212${abs(v)}" else "$v"
-    private fun diff(v: Int, unit: String, s: Speech) = if (v == 0) s.t("same", "la fel") else (if (v > 0) "+" else "\u2212") + "${abs(v)}$unit"
+    private fun diff(v: Int, unit: String, s: Speech) = if (v == 0) s.texts.same else (if (v > 0) "+" else "\u2212") + "${abs(v)}$unit"
 
     /** "Warmer and sunnier"; "Much like yesterday"; null when there is nothing to compare with. */
     fun headline(c: DayCompare, f: Boolean, s: Speech): String? {
@@ -52,11 +52,11 @@ object BriefingWords {
         val dt = if (c.today.tempC != null && y.tempC != null) deg(c.today.tempC, f) - deg(y.tempC, f) else null
         val ds = if (c.today.sunH != null && y.sunH != null) c.today.sunH.roundToInt() - y.sunH.roundToInt() else null
         val words = listOfNotNull(
-            dt?.takeIf { it != 0 }?.let { if (it > 0) s.t("warmer", "mai cald") else s.t("colder", "mai frig") },
-            ds?.takeIf { it != 0 }?.let { if (it > 0) s.t("sunnier", "mai mult soare") else s.t("cloudier", "mai mulți nori") },
+            dt?.takeIf { it != 0 }?.let { if (it > 0) s.texts.warmer else s.texts.colder },
+            ds?.takeIf { it != 0 }?.let { if (it > 0) s.texts.sunnier else s.texts.cloudier },
         )
-        if (words.isEmpty()) return if (dt == 0 && ds == 0) s.t("Much like yesterday", "Cam ca ieri") else null
-        return words.joinToString(s.t(" and ", " și ")).replaceFirstChar { it.uppercase() }
+        if (words.isEmpty()) return if (dt == 0 && ds == 0) s.texts.muchLikeYesterday else null
+        return words.joinToString(s.texts.listAnd).replaceFirstChar { it.uppercase() }
     }
 
     fun rows(c: DayCompare, f: Boolean, s: Speech): List<CompareRow> {
@@ -68,26 +68,26 @@ object BriefingWords {
             CompareRow(key, label, num(deg(a, f)) + unit, b?.let { num(deg(it, f)) + unit }, d?.let { diff(it, "°", s) }, (d ?: 0) > 0)
         }
         return listOfNotNull(
-            temp("temp", s.t("Temperature", "Temperatură"), t.tempC, y?.tempC),
-            temp("feels", s.t("Feels like", "Se simte ca"), t.feelsC, y?.feelsC),
-            t.code?.let { CompareRow("sky", s.t("Sky", "Cer"), ConditionsWords.weather(it, s), y?.code?.let { b -> ConditionsWords.weather(b, s) }, null, false) },
+            temp("temp", s.texts.temperature, t.tempC, y?.tempC),
+            temp("feels", s.texts.feelsLike, t.feelsC, y?.feelsC),
+            t.code?.let { CompareRow("sky", s.texts.sky, ConditionsWords.weather(it, s), y?.code?.let { b -> ConditionsWords.weather(b, s) }, null, false) },
             t.sunH?.let { a ->
                 val d = y?.sunH?.let { a.roundToInt() - it.roundToInt() }
-                CompareRow("sun", s.t("Sunshine", "Soare"), "${a.roundToInt()}\u00A0h", y?.sunH?.let { "${it.roundToInt()}\u00A0h" }, d?.let { diff(it, "\u00A0h", s) }, (d ?: 0) > 0)
+                CompareRow("sun", s.texts.sunshine, "${a.roundToInt()}\u00A0h", y?.sunH?.let { "${it.roundToInt()}\u00A0h" }, d?.let { diff(it, "\u00A0h", s) }, (d ?: 0) > 0)
             },
         )
     }
 
     /** "TODAY VS YESTERDAY · 2,500 m". */
     fun title(c: DayCompare, s: Speech): String = listOfNotNull(
-        if (c.yesterday != null) s.t("TODAY VS YESTERDAY", "AZI FAȚĂ DE IERI") else s.t("TODAY ON THE SLOPES", "AZI PE PÂRTIE"),
+        if (c.yesterday != null) s.texts.todayVsYesterday else s.texts.todayOnTheSlopes,
         c.alt?.let { ConditionsText.height(it, s.lang) + "\u00A0m" },
     ).joinToString(" · ")
 
-    fun todayTitle(s: Speech) = s.t("Today, forecast", "Azi, prognoză")
-    fun yesterdayTitle(s: Speech) = s.t("Yesterday, estimated", "Ieri, estimat")
+    fun todayTitle(s: Speech) = s.texts.todayForecast
+    fun yesterdayTitle(s: Speech) = s.texts.yesterdayEstimated
 
     fun note(c: DayCompare, s: Speech): String = if (c.yesterday != null)
-        s.t("Average for 9:00 to 16:00. Yesterday is estimated from weather models.", "Media între 9:00 și 16:00. Ziua de ieri e estimată din modele meteo.")
-    else s.t("Average for 9:00 to 16:00. Yesterday's weather isn't available.", "Media între 9:00 și 16:00. Vremea de ieri nu e disponibilă.")
+        s.texts.averageFor900To
+    else s.texts.averageFor900To16
 }

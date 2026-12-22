@@ -132,7 +132,7 @@ struct FreshSnow: Codable {
         let name = data["areaName"].flatMap { $0.isEmpty ? nil : $0 } ?? ""
         FreshSnow(cm: cm, areaName: name, lat: lat, lon: lon, at: Date()).save()
         let content = UNMutableNotificationContent()
-        content.title = data["title"] ?? tr("\(cm) cm of fresh snow at \(name)", "\(cm) cm de zăpadă proaspătă la \(name)")
+        content.title = data["title"] ?? texts.cmOfFreshSnowAt(cm: cm, name: name)
         content.body = data["body"] ?? ""
         content.sound = .default
         content.userInfo = ["kind": "snow", "lat": lat, "lon": lon, "areaName": name]

@@ -152,7 +152,7 @@ class Regroup(
             t.last = m.status
             t.lastConcern = m.concern
         }
-        if (everyoneHere && !everyoneWasHere && updates > 0) { news.clear(); news += speech.t("Everyone's here.", "Toată lumea e aici.") }
+        if (everyoneHere && !everyoneWasHere && updates > 0) { news.clear(); news += speech.texts.everyonesHere }
         updates++
         everyoneWasHere = everyoneHere
 
@@ -231,52 +231,48 @@ class Regroup(
     }
 
     private fun newsFor(m: MemberStatus, before: RegroupStatus?): String? = when (m.status) {
-        RegroupStatus.HERE -> if (before != null) speech.t("${m.name} is here.", "${m.name} a ajuns.") else null
+        RegroupStatus.HERE -> if (before != null) speech.texts.itIsHere(m.name) else null
         RegroupStatus.COMING -> when (before) {
             RegroupStatus.STOPPED, RegroupStatus.LAST_SEEN, RegroupStatus.PAUSED ->
-                speech.t("${m.name} is moving again, ${min(m.eta)} away.", "${m.name} merge din nou, mai are ${min(m.eta)}.")
+                speech.texts.itIsMovingAgainAway(name = m.name, m = min(m.eta))
             else -> null
         }
-        RegroupStatus.OFF_COURSE -> speech.t("${m.name} took a different way and is now ${min(m.eta)} away.",
-            "${m.name} a luat-o pe alt drum și mai are ${min(m.eta)}.")
-        RegroupStatus.STOPPED -> if (m.concern) speech.t("${m.name} hasn't moved for ${min(m.idleFor)}${on(m)}.",
-            "${m.name} nu s-a mai mișcat de ${min(m.idleFor)}${on(m)}.") else null
+        RegroupStatus.OFF_COURSE -> speech.texts.tookADifferentWayAnd(name = m.name, m = min(m.eta))
+        RegroupStatus.STOPPED -> if (m.concern) speech.texts.hasntMovedFor(name = m.name, m = min(m.idleFor), on = on(m)) else null
         RegroupStatus.LAST_SEEN -> if (m.concern) lastSeen(m) else null
         RegroupStatus.PAUSED -> paused(m)
-        RegroupStatus.CANT_REACH -> speech.t("${m.name} can't get here with the open lifts and slopes${on(m)}.",
-            "${m.name} nu poate ajunge aici cu instalațiile și pârtiile deschise${on(m)}.")
+        RegroupStatus.CANT_REACH -> speech.texts.cantGetHereWithThe(name = m.name, on = on(m))
     }
 
     private fun speak(members: List<MemberStatus>, allTogether: Double?, minimum: Boolean, everyoneHere: Boolean): String {
-        if (members.isEmpty()) return speech.t("Nobody is sharing their location with you.", "Niciun prieten nu își partajează locația cu tine.")
-        if (everyoneHere) return speech.t("Everyone's here.", "Toată lumea e aici.")
+        if (members.isEmpty()) return speech.texts.nobodyIsSharingTheirLocation
+        if (everyoneHere) return speech.texts.everyonesHere
         val parts = mutableListOf<String>()
         val here = members.filter { it.status == RegroupStatus.HERE }.map { it.name }
-        if (here.isNotEmpty()) parts += speech.t("${speech.names(here)} ${if (here.size == 1) "is" else "are"} here.",
-            "${speech.names(here)} ${if (here.size == 1) "e" else "sunt"} aici.")
+        if (here.isNotEmpty()) parts += speech.names(here).let { who ->
+            if (here.size == 1) speech.texts.itIsHere(who) else speech.texts.areHere(who)
+        }
         // Group those coming normally by rounded minutes: "Ana and Mihai are about 2 minutes away."
         members.filter { it.status == RegroupStatus.COMING }
             .groupBy { min(it.eta) }
             .forEach { (mins, ms) ->
                 val who = speech.names(ms.map { it.name })
-                parts += speech.t("$who ${if (ms.size == 1) "is" else "are"} about $mins away.",
-                    "$who ${if (ms.size == 1) "mai are" else "mai au"} aproximativ $mins.")
+                parts += if (ms.size == 1) speech.texts.itIsAboutAway(who = who, mins = mins)
+                    else speech.texts.areAboutAway(who = who, mins = mins)
             }
         for (m in members) {
             when (m.status) {
-                RegroupStatus.OFF_COURSE -> parts += speech.t("${m.name} took a different way, ${min(m.eta)} away.",
-                    "${m.name} a luat-o pe alt drum, mai are ${min(m.eta)}.")
-                RegroupStatus.STOPPED -> parts += speech.t("${m.name} stopped ${min(m.idleFor)} ago${on(m)}.",
-                    "${m.name} s-a oprit acum ${min(m.idleFor)}${on(m)}.")
+                RegroupStatus.OFF_COURSE -> parts += speech.texts.tookADifferentWayAway(name = m.name, m = min(m.eta))
+                RegroupStatus.STOPPED -> parts += speech.texts.stoppedAgo(name = m.name, m = min(m.idleFor), on = on(m))
                 RegroupStatus.LAST_SEEN -> parts += lastSeen(m)
                 RegroupStatus.PAUSED -> parts += paused(m)
-                RegroupStatus.CANT_REACH -> parts += speech.t("${m.name} can't get here${on(m)}.", "${m.name} nu poate ajunge aici${on(m)}.")
+                RegroupStatus.CANT_REACH -> parts += speech.texts.cantGetHere(name = m.name, on = on(m))
                 else -> {}
             }
         }
         if (allTogether != null && allTogether > 0) {
-            parts += speech.t("You'll all be together in ${if (minimum) "at least" else "about"} ${min(allTogether)}.",
-                "Veți fi toți împreună în ${if (minimum) "cel puțin" else "aproximativ"} ${min(allTogether)}.")
+            parts += if (minimum) speech.texts.youllAllBeTogetherIn(min(allTogether))
+                else speech.texts.youllAllBeTogetherInAbout(min(allTogether))
         }
         return parts.joinToString(" ")
     }
@@ -284,19 +280,18 @@ class Regroup(
     /** "Dan was last seen 11 minutes ago on red 53, Lupului. Battery was at 6%." */
     private fun lastSeen(m: MemberStatus): String {
         val where = m.whereSpoken
-        val battery = m.battery?.takeIf { it <= 15 }?.let { speech.t(" Battery was at $it%.", " Bateria era la $it%.") } ?: ""
-        return speech.t(
-            "${m.name} was last seen ${min(m.idleFor)} ago${where?.let { " on $it" } ?: ""}.",
-            "Ultima locație de la ${m.name}: acum ${min(m.idleFor)}${where?.let { ", pe $it" } ?: ""}.",
-        ) + battery
+        val battery = m.battery?.takeIf { it <= 15 }?.let { speech.texts.batteryWasAt(it) } ?: ""
+        val seen = if (where != null) speech.texts.wasLastSeenAgoOn(name = m.name, m = min(m.idleFor), value = where)
+            else speech.texts.wasLastSeenAgo(name = m.name, m = min(m.idleFor))
+        return seen + battery
     }
 
     private fun paused(m: MemberStatus) =
-        speech.t("${m.name} paused location sharing.", "${m.name} a pus pe pauză partajarea locației.")
+        speech.texts.pausedLocationSharing(m.name)
 
     private fun min(seconds: Double?) = speech.minutes(seconds)
 
-    private fun on(m: MemberStatus) = m.whereSpoken?.let { speech.t(" on $it", " pe $it") } ?: ""
+    private fun on(m: MemberStatus) = m.whereSpoken?.let { speech.texts.onPart(it) } ?: ""
 
     companion object {
         fun minutes(seconds: Double?): String {

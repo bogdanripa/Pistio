@@ -70,14 +70,14 @@ struct GroupMembersView: View {
                     }
                     if owner {
                         RowCard {
-                            plain(sp.t(en: "Rename", ro: "Redenumește"), CardColor.ink) { newName = g.name; renaming = true }
+                            plain(sp.texts.rename, CardColor.ink) { newName = g.name; renaming = true }
                             line
-                            plain(sp.t(en: "New link (the old one stops working)", ro: "Link nou (cel vechi nu mai merge)"), CardColor.ink) {
+                            plain(sp.texts.aNewLinkTheOldOne, CardColor.ink) {
                                 Task { shareText = await model.social.groupLinkMessage(g, reset: true, lang: sp.lang) }
                             }
                             if g.hasLink {
                                 line
-                                plain(sp.t(en: "Turn off the link", ro: "Oprește linkul"), CardColor.fresh) { model.social.turnOffLink(g, lang: sp.lang) }
+                                plain(sp.texts.turnOffTheLink, CardColor.fresh) { model.social.turnOffLink(g, lang: sp.lang) }
                             }
                         }
                     }
@@ -87,8 +87,8 @@ struct GroupMembersView: View {
                     }
                     .buttonStyle(.plain)
                     .frame(maxWidth: .infinity)
-                    .confirmationDialog(sp.t(en: "Leave \(g.name)?", ro: "Ieși din \(g.name)?"), isPresented: $confirmLeave, titleVisibility: .visible) {
-                        Button(sp.t(en: "Leave", ro: "Ieși"), role: .destructive) { left(); model.social.leaveGroup(g.id) }
+                    .confirmationDialog(sp.texts.leave(name: g.name), isPresented: $confirmLeave, titleVisibility: .visible) {
+                        Button(sp.texts.leaveTitle, role: .destructive) { left(); model.social.leaveGroup(g.id) }
                     }
                 }
                 .padding(16)
@@ -97,24 +97,24 @@ struct GroupMembersView: View {
         .sheet(item: $card) { FriendSheet(friendId: $0.id) }
         .sheet(isPresented: $meeting) { MeetUpView(crew: g.memberIds) }
         .sheet(isPresented: $adding) {
-            FriendPickerSheet(title: sp.t(en: "Add to \(g.name)", ro: "Adaugă în \(g.name)"), action: sp.t(en: "Add", ro: "Adaugă"),
+            FriendPickerSheet(title: sp.texts.addTo(name: g.name), action: sp.texts.add,
                               exclude: Set(g.memberIds)) { ids in model.social.addMembers(g, friendIds: ids, lang: sp.lang) }
         }
         .sheet(isPresented: Binding(get: { shareText != nil }, set: { if !$0 { shareText = nil } })) {
             if let shareText { ShareSheet(items: [shareText]).presentationDetents([.medium, .large]) }
         }
-        .alert(sp.t(en: "Rename the group", ro: "Redenumește grupul"), isPresented: $renaming) {
-            TextField(sp.t(en: "Name", ro: "Nume"), text: $newName)
-            Button(sp.t(en: "Save", ro: "Salvează")) {
+        .alert(sp.texts.renameTheGroup, isPresented: $renaming) {
+            TextField(sp.texts.nameLabel, text: $newName)
+            Button(sp.texts.save) {
                 let n = newName.trimmingCharacters(in: .whitespaces)
                 if !n.isEmpty { model.social.rename(g, to: n, lang: sp.lang) }
             }
-            Button(sp.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+            Button(sp.texts.cancel, role: .cancel) {}
         }
-        .alert(removing.map { sp.t(en: "Remove \($0.name) from the group?", ro: "Scoți pe \($0.name) din grup?") } ?? "",
+        .alert(removing.map { sp.texts.removeFromTheGroup(name: $0.name) } ?? "",
                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { m in
-            Button(sp.t(en: "Remove", ro: "Scoate"), role: .destructive) { model.social.removeMember(g, userId: m.id, lang: sp.lang) }
-            Button(sp.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+            Button(sp.texts.removeFromGroup, role: .destructive) { model.social.removeMember(g, userId: m.id, lang: sp.lang) }
+            Button(sp.texts.cancel, role: .cancel) {}
         }
         .alert(model.social.groupNote ?? "", isPresented: Binding(get: { model.social.groupNote != nil },
                                                                  set: { if !$0 { model.social.groupNote = nil } })) {
@@ -166,7 +166,7 @@ struct GroupMembersView: View {
                         .frame(width: 48, height: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(sp.t(en: "Remove \(m.name)", ro: "Scoate pe \(m.name)"))
+                .accessibilityLabel(sp.texts.removeWithName(name: m.name))
             }
         }
         .padding(.leading, 12).padding(.trailing, owner && !me ? 4 : 12).padding(.vertical, 8)
@@ -191,7 +191,7 @@ struct GroupMembersView: View {
                     if !r.ok { requested.remove(m.id); model.social.groupNote = r.text }
                 }
             } label: {
-                Text(b == .theyAsked ? sp.t(en: "Accept", ro: "Acceptă") : FriendCard.shared.addFriend(sp: sp))
+                Text(b == .theyAsked ? sp.texts.accept : FriendCard.shared.addFriend(sp: sp))
                     .font(.body(14, .heavy)).foregroundStyle(Color.brandNavy).fitLines(2)
                     .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 48)
                     .background(Color.brandIce, in: Capsule())
@@ -223,7 +223,7 @@ struct FriendPickerSheet: View {
         NavigationStack {
             List {
                 if friends.isEmpty {
-                    Text(sp.t(en: "No friends to add. Share the group link instead.", ro: "Nu ai prieteni de adăugat. Trimite linkul grupului."))
+                    Text(sp.texts.noFriendsToAddShare)
                         .foregroundStyle(.secondary)
                 }
                 ForEach(friends, id: \.id) { f in
@@ -238,11 +238,11 @@ struct FriendPickerSheet: View {
                     }
                 }
             }
-            .searchable(text: $query, prompt: sp.t(en: "Search friends", ro: "Caută prieteni"))
+            .searchable(text: $query, prompt: sp.texts.searchFriends)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(sp.t(en: "Cancel", ro: "Anulează")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(picked.isEmpty ? action : "\(action) (\(picked.count))") { onPick(Array(picked)); dismiss() }
                         .disabled(picked.isEmpty)
@@ -267,10 +267,10 @@ struct NewGroupSheet: View {
         let friends = model.social.graph.friends.sorted { $0.name < $1.name }
         NavigationStack {
             Form {
-                TextField(sp.t(en: "Name, e.g. Madonna crew", ro: "Nume, de ex. Gașca de la Sinaia"), text: $name)
+                TextField(sp.texts.nameEGMadonnaCrew, text: $name)
                 Section {
                     if friends.isEmpty {
-                        Text(sp.t(en: "No friends yet: create the group and share its link.", ro: "Încă nu ai prieteni: fă grupul și trimite linkul lui."))
+                        Text(sp.texts.noFriendsYetCreateThe)
                             .foregroundStyle(.secondary)
                     }
                     ForEach(friends, id: \.id) { f in
@@ -285,18 +285,17 @@ struct NewGroupSheet: View {
                         }
                     }
                 } header: {
-                    Text(sp.t(en: "Friends in it", ro: "Prieteni în grup") + (picked.isEmpty ? "" : " · \(picked.count)"))
+                    Text(sp.texts.friendsInIt + (picked.isEmpty ? "" : " · \(picked.count)"))
                 } footer: {
-                    Text(sp.t(en: "Groups last: keep one for the yearly trip. Anyone in it can add friends or share its link.",
-                              ro: "Grupurile rămân: păstrează unul pentru tura de fiecare an. Oricine din grup poate adăuga prieteni sau trimite linkul."))
+                    Text(sp.texts.groupsLastKeepOneFor)
                 }
             }
-            .navigationTitle(sp.t(en: "New group", ro: "Grup nou"))
+            .navigationTitle(sp.texts.aNewGroup)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(sp.t(en: "Cancel", ro: "Anulează")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(sp.t(en: "Create", ro: "Creează")) {
+                    Button(sp.texts.create) {
                         let id = model.social.createGroup(name: name.trimmingCharacters(in: .whitespaces), friendIds: Array(picked),
                                                           meId: model.userId, meName: model.settings.displayName)
                         dismiss()
@@ -320,7 +319,7 @@ struct SkiModeChip: View {
         if !groups.isEmpty {
             Menu {
                 Button { model.social.choose(groupId: nil) } label: {
-                    Label(sp.t(en: "Friends nearby", ro: "Prietenii din jur"), systemImage: current == nil ? "checkmark" : "person.2")
+                    Label(sp.texts.friendsNearbyFilter, systemImage: current == nil ? "checkmark" : "person.2")
                 }
                 ForEach(groups, id: \.id) { g in
                     Button { model.social.choose(groupId: g.id) } label: {
@@ -328,12 +327,12 @@ struct SkiModeChip: View {
                     }
                 }
             } label: {
-                Label(current?.name ?? sp.t(en: "Friends nearby", ro: "Prietenii din jur"),
+                Label(current?.name ?? sp.texts.friendsNearbyFilter,
                       systemImage: current == nil ? "person.2.fill" : "person.3.fill")
                     .fontWeight(current == nil ? .regular : .bold)
             }
             .tint(current == nil ? nil : Color.brandBlue)
-            .accessibilityLabel(sp.t(en: "Who to show on the map", ro: "Pe cine arată harta"))
+            .accessibilityLabel(sp.texts.whoToShowOnThe)
         }
     }
 }

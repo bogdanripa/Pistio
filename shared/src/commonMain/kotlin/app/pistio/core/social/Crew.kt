@@ -67,11 +67,11 @@ class NearbyFriends(private val config: Config = Config()) {
             if (active && wasAway && quiet) {
                 val where = f.place
                 alerts += NearbyAlert(f.id, f.name,
-                    title = speech.t("${f.name} is nearby", "${f.name} e prin apropiere"),
-                    text = where?.let { speech.t("${f.name} is ${metres(d)} away, on $it.", "${f.name} e la ${metres(d)}, pe $it.") }
-                        ?: speech.t("${f.name} is ${metres(d)} away.", "${f.name} e la ${metres(d)}."),
-                    spoken = where?.let { speech.t("${f.name} is nearby, on $it.", "${f.name} e prin apropiere, pe $it.") }
-                        ?: speech.t("${f.name} is nearby.", "${f.name} e prin apropiere."))
+                    title = speech.texts.itIsNearby(f.name),
+                    text = where?.let { speech.texts.itIsAwayOn(name = f.name, metres = metres(d), n = it) }
+                        ?: speech.texts.itIsAway(name = f.name, metres = metres(d)),
+                    spoken = where?.let { speech.texts.itIsNearbyOn(name = f.name, n = it) }
+                        ?: speech.texts.itIsNearbyWithName(f.name))
                 announced[f.id] = now
             }
             near[f.id] = now
@@ -103,16 +103,15 @@ object Crew {
         val list = candidates.map { names.getValue(it) }
         val who = when (list.size) {
             1 -> list[0]
-            2 -> speech.t("${list[0]} and ${list[1]}", "${list[0]} și ${list[1]}")
-            else -> speech.t("${list[0]}, ${list[1]} and ${list.size - 2} more", "${list[0]}, ${list[1]} și încă ${list.size - 2}")
+            2 -> speech.texts.and(list = list[0], list2 = list[1])
+            else -> speech.texts.andMore(list = list[0], list2 = list[1], list3 = list.size - 2)
         }
         val one = list.size == 1
         return TripSuggestion(candidates,
-            title = speech.t(if (one) "$who is at $resortName too" else "$who are at $resortName too",
-                "$who ${if (one) "e" else "sunt"} și la $resortName"),
-            text = speech.t("Ski together as a crew: see each other on the map and regroup.",
-                "Schiați împreună ca gașcă: vă vedeți pe hartă și vă regrupați ușor."),
-            groupName = speech.t("$resortName crew", "Gașca de la $resortName"))
+            title = if (one) speech.texts.itIsAtToo(who = who, resortName = resortName)
+                else speech.texts.areAtToo(who = who, resortName = resortName),
+            text = speech.texts.skiTogetherAsACrew,
+            groupName = speech.texts.crew(resortName))
     }
 }
 

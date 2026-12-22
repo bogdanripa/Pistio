@@ -200,16 +200,12 @@ object Invites {
     fun message(invite: Invite, link: String, lang: Lang): String {
         val g = invite.groupName
         if (invite.link && g != null) {
-            return if (lang == Lang.RO) "Intră în gașca noastră de schi „$g” pe Pistio: ne vedem pe hartă când suntem pe aceeași pârtie și ne regăsim ușor.\n$link"
-            else "Join our ski crew \"$g\" on Pistio: we'll see each other on the map at the same ski area and regroup easily.\n$link"
+            return lang.texts.joinOurSkiCrewOn(g = g, link = link)
         }
-        return if (lang == Lang.RO) {
-            (if (g != null) "${invite.fromName} te-a invitat în grupul „$g” pe Pistio." else "${invite.fromName} te-a invitat să schiați împreună pe Pistio.") +
-                " Deschide linkul și sunteți prieteni pe loc: vă vedeți pe hartă și vă regăsiți ușor pe munte.\n$link"
-        } else {
-            (if (g != null) "${invite.fromName} invited you to \"$g\" on Pistio." else "${invite.fromName} invited you to ski together on Pistio.") +
-                " Open the link and you're friends straight away: see each other on the map and regroup easily.\n$link"
-        }
+        val s = app.pistio.core.i18n.Speech.of(lang)
+        val invited = if (g != null) s.texts.invitedYouToOnPistio(fromName = invite.fromName, g = g)
+            else s.texts.invitedYouToSkiTogether(invite.fromName)
+        return invited + s.texts.openTheLinkAndYoure(link)
     }
 
     /**
@@ -217,34 +213,30 @@ object Invites {
      * app, expired, or the server is unreachable): what to tell the person instead.
      */
     fun notConnected(invite: Invite, error: String, lang: Lang): String {
-        val ro = lang == Lang.RO
         val name = invite.fromName
         return when (error) {
-            "expired", "unknown_invite" -> if (invite.link) (if (ro) "Linkul grupului nu mai funcționează. Cere unul nou." else "This group link no longer works. Ask for a new one.")
-                else if (error == "expired") (if (ro) "Invitația a expirat. Cere o invitație nouă de la $name." else "This invite has expired. Ask $name for a new one.")
-                else if (ro) "Invitația nu a putut fi confirmată. Roagă-l pe $name să actualizeze Pistio și să-ți trimită un link nou."
-                else "Couldn't confirm this invite. Ask $name to update Pistio and send you a new link."
-            else -> if (ro) "Nu am putut ajunge la server. Deschide linkul din nou când ai semnal." else "Couldn't reach Pistio. Open the link again when you have signal."
+            "expired", "unknown_invite" -> if (invite.link) (lang.texts.thisGroupLinkNoLonger)
+                else if (error == "expired") (lang.texts.thisInviteHasExpiredAsk(name))
+                else lang.texts.couldntConfirmThisInviteAsk(name)
+            else -> lang.texts.couldntReachPistioOpenThe
         }
     }
 
     /** What to show the person who just opened an invite. */
     fun welcome(result: AcceptResult, invite: Invite, lang: Lang): String {
-        val ro = lang == Lang.RO
         val name = invite.fromName
         if (invite.link && result.group != null && result.outcome != AcceptOutcome.EXPIRED) {
             val g = result.group.name
             return if (result.outcome == AcceptOutcome.ALREADY_FRIENDS || result.outcome == AcceptOutcome.OWN_INVITE) {
-                if (ro) "Ești deja în grupul „$g”." else "You're already in \"$g\"."
-            } else if (ro) "Ai intrat în grupul „$g”. Vă vedeți pe hartă când sunteți la aceeași stațiune."
-            else "You've joined \"$g\". You'll see each other on the map at the same ski area."
+                lang.texts.youreAlreadyIn(g)
+            } else lang.texts.youveJoinedYoullSeeEach(g)
         }
         return when (result.outcome) {
-            AcceptOutcome.JOINED -> if (ro) "Tu și $name sunteți acum prieteni." else "You and $name are now friends."
-            AcceptOutcome.ALREADY_FRIENDS -> if (ro) "Tu și $name erați deja prieteni." else "You and $name are already friends."
-            AcceptOutcome.OWN_INVITE -> if (ro) "Acesta e linkul tău de invitație. Trimite-l unui prieten." else "That's your own invite link. Send it to a friend."
-            AcceptOutcome.EXPIRED -> if (ro) "Invitația a expirat. Cere o invitație nouă de la $name." else "This invite has expired. Ask $name for a new one."
+            AcceptOutcome.JOINED -> lang.texts.youAndAreNowFriends(name)
+            AcceptOutcome.ALREADY_FRIENDS -> lang.texts.youAndAreAlreadyFriends(name)
+            AcceptOutcome.OWN_INVITE -> lang.texts.thatsYourOwnInviteLink
+            AcceptOutcome.EXPIRED -> lang.texts.thisInviteHasExpiredAsk(name)
         } + (result.group?.takeIf { result.outcome == AcceptOutcome.JOINED || result.outcome == AcceptOutcome.ALREADY_FRIENDS }
-            ?.let { if (ro) " Ai intrat în grupul „${it.name}”." else " You've joined \"${it.name}\"." } ?: "")
+            ?.let { lang.texts.youveJoined(it.name) } ?: "")
     }
 }

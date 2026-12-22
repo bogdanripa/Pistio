@@ -40,16 +40,15 @@ fun GroupCard(summary: RegroupSummary, speech: Speech, onStop: () -> Unit, onMee
                 Icon(Icons.Filled.Groups, null, tint = Brand.Blue)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(headline(summary, sp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(sp.t("Waiting at ", "Așteptăm la ") + summary.meetingName, style = MaterialTheme.typography.bodySmall)
+                    Text(sp.texts.waitingAt + summary.meetingName, style = MaterialTheme.typography.bodySmall)
                 }
-                IconButton(onClick = onStop) { Icon(Icons.Filled.Close, sp.t("Stop waiting", "Nu mai aștepta")) }
+                IconButton(onClick = onStop) { Icon(Icons.Filled.Close, sp.texts.stopWaiting) }
             }
             summary.members.sortedBy { order(it.status) }.forEach { MemberRow(it, sp) }
             summary.alternative?.let { alt ->
                 if (onMeetElsewhere != null) {
                     OutlinedButton(onClick = onMeetElsewhere, modifier = Modifier.fillMaxWidth()) {
-                        Text(sp.t("Meet at ${alt.meetingName} instead · everyone in ${sp.minutes(alt.latestArrival)}",
-                            "Ne vedem la ${alt.meetingName} · toți în ${sp.minutes(alt.latestArrival)}"))
+                        Text(sp.texts.meetAtInsteadEveryoneIn(meetingName = alt.meetingName, minutes = sp.minutes(alt.latestArrival)))
                     }
                 }
             }
@@ -68,10 +67,9 @@ private fun MemberRow(m: MemberStatus, sp: Speech) {
 }
 
 private fun headline(s: RegroupSummary, sp: Speech): String = when {
-    s.everyoneHere -> sp.t("Everyone's here", "Toată lumea e aici")
-    s.allTogetherIn != null -> sp.t("All together in ", "Toți împreună în ") + (if (s.togetherIsMinimum) "≥ " else "~") + sp.minutes(s.allTogetherIn)
-    else -> sp.t("${s.members.count { it.status == RegroupStatus.HERE }} of ${s.members.size} here",
-        "${s.members.count { it.status == RegroupStatus.HERE }} din ${s.members.size} au ajuns")
+    s.everyoneHere -> sp.texts.everyonesHereTitle
+    s.allTogetherIn != null -> sp.texts.allTogetherIn + (if (s.togetherIsMinimum) "≥ " else "~") + sp.minutes(s.allTogetherIn)
+    else -> sp.texts.ofHere(members = s.members.count { it.status == RegroupStatus.HERE }, count = s.members.size)
 }
 
 /** One line per friend, Life360-style: status, place, and how fresh the position is. */
@@ -79,13 +77,13 @@ private fun detail(m: MemberStatus, sp: Speech): String {
     val where = m.whereShort?.let { " · $it" } ?: ""
     val battery = m.battery?.takeIf { it <= 20 }?.let { " · 🔋$it%" } ?: ""
     return when (m.status) {
-        RegroupStatus.HERE -> sp.t("Here", "A ajuns")
-        RegroupStatus.COMING -> sp.t("${sp.minutes(m.eta)} away", "mai are ${sp.minutes(m.eta)}") + where
-        RegroupStatus.OFF_COURSE -> sp.t("Took another way · ", "Alt drum · ") + sp.minutes(m.eta) + where
-        RegroupStatus.STOPPED -> sp.t("Stopped ", "Oprit de ") + sp.minutes(m.idleFor) + where
-        RegroupStatus.LAST_SEEN -> sp.t("Last seen ${sp.minutes(m.idleFor)} ago", "Ultima dată acum ${sp.minutes(m.idleFor)}") + where + battery
-        RegroupStatus.PAUSED -> sp.t("Location paused", "Locație pe pauză")
-        RegroupStatus.CANT_REACH -> sp.t("Can't get here", "Nu poate ajunge") + where
+        RegroupStatus.HERE -> sp.texts.hereTitle
+        RegroupStatus.COMING -> sp.texts.awayWithMinutes(sp.minutes(m.eta)) + where
+        RegroupStatus.OFF_COURSE -> sp.texts.tookAnotherWay + sp.minutes(m.eta) + where
+        RegroupStatus.STOPPED -> sp.texts.stoppedPart + sp.minutes(m.idleFor) + where
+        RegroupStatus.LAST_SEEN -> sp.texts.lastSeenAgo(sp.minutes(m.idleFor)) + where + battery
+        RegroupStatus.PAUSED -> sp.texts.locationPaused
+        RegroupStatus.CANT_REACH -> sp.texts.cantGetHereTitle + where
     }
 }
 

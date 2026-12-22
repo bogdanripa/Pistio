@@ -311,7 +311,7 @@ struct SkiView: View {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInk)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(model.map?.name ?? model.speech.t(en: "Search ski areas", ro: "Caută zone de schi"))
+                    Text(model.map?.name ?? model.speech.texts.searchSkiAreas)
                         .font(.body(17, model.map == nil ? .regular : .bold))
                         .foregroundStyle(model.map == nil ? Color.secondary : Color.brandInk).fitLines(2, scale: 0.85)
                     if let m = model.map {
@@ -344,19 +344,19 @@ struct SkiView: View {
                     if model.onLocation {
                     // Waze-style live report: warm and loud against the cold map, easy to hit with gloves on.
                     Button { reporting = true } label: {
-                        Label(model.speech.t(en: "Report", ro: "Raportează"), systemImage: "megaphone.fill").fontWeight(.heavy)
+                        Label(model.speech.texts.report, systemImage: "megaphone.fill").fontWeight(.heavy)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Color(argb: LiveReportStyle.shared.color(kind: .crowding)))
                     Button { model.navigator.reply(model.navigator.findNearby(.toilets, list: true)) } label: {
-                        Label(model.speech.t(en: "Toilets", ro: "Toalete"), systemImage: "toilet")
+                        Label(model.speech.texts.toilets, systemImage: "toilet")
                     }
                     Button { model.navigator.reply(model.navigator.findNearby(.food, list: true)) } label: {
-                        Label(model.speech.t(en: "Food", ro: "Mâncare"), systemImage: "fork.knife")
+                        Label(model.speech.texts.food, systemImage: "fork.knife")
                     }
                     if model.regroup.summary == nil, model.navigator.route == nil, !model.friends.friends.isEmpty, model.recorder.lastPoint != nil {
                         Button { model.navigator.reply(model.regroup.start()) } label: {
-                            Label(model.speech.t(en: "Wait for group", ro: "Așteaptă grupul"), systemImage: "person.3")
+                            Label(model.speech.texts.waitForGroup, systemImage: "person.3")
                         }
                     }
                     }
@@ -398,7 +398,7 @@ struct SkiView: View {
             Image(systemName: "location.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.brandBlue)
                 .frame(width: 48, height: 48).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         }
-        .accessibilityLabel(model.speech.t(en: "My location", ro: "Locația mea"))
+        .accessibilityLabel(model.speech.texts.myLocation)
         .accessibilityIdentifier("mapLocate")
         .padding(.trailing, 10).padding(.top, 6)
     }
@@ -578,32 +578,32 @@ struct SkiView: View {
                             Label(prefs, systemImage: "slider.horizontal.3").font(.subheadline)
                         }
                         if !route.avoidedSlopes.isEmpty {
-                            Label(model.speech.t(en: "Only way there includes \(route.avoidedSlopes.joined(separator: ", ")).", ro: "Singura cale trece pe \(route.avoidedSlopes.joined(separator: ", "))."), systemImage: "exclamationmark.triangle.fill")
+                            Label(model.speech.texts.onlyWayThereIncludes(route: route.avoidedSlopes.joined(separator: ", ")), systemImage: "exclamationmark.triangle.fill")
                                 .font(.subheadline).foregroundStyle(.orange)
                         }
                         if route.liftsClosed {
-                            Label(model.speech.t(en: "The lifts have closed for today: this is the way for when they open.", ro: "Instalațiile s-au închis azi: acesta e drumul pentru când se deschid."), systemImage: "moon.zzz")
+                            Label(model.speech.texts.theLiftsHaveClosedForToday, systemImage: "moon.zzz")
                                 .font(.subheadline).foregroundStyle(.orange)
                         }
                         if let area = model.navigator.previewArea {
-                            Label(model.speech.t(en: "Directions start once you're at \(area).", ro: "Indicațiile încep când ajungi în \(area)."), systemImage: "location").font(.subheadline)
+                            Label(model.speech.texts.directionsStartOnceYoureAt(previewArea: area), systemImage: "location").font(.subheadline)
                         }
                         if model.navigator.awaitingStart {
                             Button { model.navigator.start(); showRoute = false } label: {
-                                Label(model.speech.t(en: "Go", ro: "Pornim"), systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
+                                Label(model.speech.texts.go, systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
                             }
                             .buttonStyle(.borderedProminent)
                             .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                         }
                     }
-                    Section(model.speech.t(en: "Steps", ro: "Pași")) {
+                    Section(model.speech.texts.steps) {
                         @Bindable var nav = model.navigator
                         RouteStepsView(route: model.navigator.shownRoute ?? route, focus: $nav.focusedLeg)
                     }
                 }
             }
-            .navigationTitle(model.navigator.title ?? model.speech.t(en: "Route", ro: "Traseu"))
-            .toolbar { Button(model.speech.t(en: "Done", ro: "Gata")) { showRoute = false } }
+            .navigationTitle(model.navigator.title ?? model.speech.texts.route)
+            .toolbar { Button(model.speech.texts.done) { showRoute = false } }
         }
         .presentationDetents([.medium, .large])
                 .presentationBackground(Color(uiColor: .systemBackground))
@@ -630,25 +630,25 @@ struct StartPanel: View {
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
         layout {
             VStack(alignment: .leading, spacing: 3) {
-                Text((exploring ? sp.t(en: "Exploring", ro: "Explorezi") : welcome != nil ? sp.t(en: "Welcome to", ro: "Bun venit la") : name != nil ? sp.t(en: "Today at", ro: "Azi la")
-                      : sp.t(en: "Ready to ride?", ro: "Gata de pârtie?")).uppercased())
+                Text((exploring ? sp.texts.exploring : welcome != nil ? sp.texts.welcomeToTitle : name != nil ? sp.texts.todayAt
+                      : sp.texts.readyToRide).uppercased())
                     .font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
-                Text((name ?? sp.t(en: "Let's go", ro: "Hai pe pârtie")).uppercased())
+                Text((name ?? sp.texts.letsGo).uppercased())
                     .font(.display(32)).foregroundStyle(.white).fitLines(2, scale: 0.6)
                 if skiing.isEmpty {
-                    Text(sp.t(en: "Runs, lifts, speed, and where your crew is.", ro: "Coborâri, instalații, viteză și unde e gașca."))
+                    Text(sp.texts.runsLiftsSpeedAndWhere)
                         .font(.body(15)).foregroundStyle(.white.opacity(0.72))
                 } else {
                     FriendsSkiingRow(skiing: skiing, onTap: onSkiingTap).padding(.vertical, 2)
                 }
                 // Only what will really happen: both need location "Always".
                 if model.presence.monitoring {
-                    Label(model.settings.autoStartDay ? sp.t(en: "Starts by itself on your first lift", ro: "Pornește singură la primul teleschi")
-                            : sp.t(en: "We'll remind you if you forget", ro: "Îți amintim dacă uiți"), systemImage: "bell.fill")
+                    Label(model.settings.autoStartDay ? sp.texts.startsByItselfOnYour
+                            : sp.texts.wellRemindYouIfYou, systemImage: "bell.fill")
                         .font(.body(13, .bold)).foregroundStyle(Color.brandTeal)
                 }
                 if model.recorder.authorization == .denied {
-                    Text(sp.t(en: "Location is off. Allow it in Settings to record.", ro: "Locația e oprită. Permite-o din Setări ca să înregistrezi."))
+                    Text(sp.texts.locationIsOffAllowItIn)
                         .font(.body(12)).foregroundStyle(Color.brandSignal)
                 }
             }
@@ -674,7 +674,7 @@ struct StartPanel: View {
                     .background(Circle().fill(Color.brandTeal.opacity(0.16)))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(sp.t(en: "Start recording", ro: "Pornește înregistrarea"))
+            .accessibilityLabel(sp.texts.startRecording)
             .accessibilityIdentifier("startButton")
             .frame(maxWidth: stacked ? .infinity : nil)
         }
@@ -747,7 +747,7 @@ struct RecordingPanel: View {
                 .frame(maxWidth: .infinity).padding(.top, -8).padding(.bottom, -2)
                 .contentShape(Rectangle().inset(by: -14))
                 .onTapGesture { withAnimation(.snappy) { stop = stop == .peek ? .half : stop == .half ? .full : .peek } }
-                .accessibilityLabel(sp.t(en: "Show more or less", ro: "Arată mai mult sau mai puțin"))
+                .accessibilityLabel(sp.texts.showMoreOrLess)
             // One status line: pulsing dot, "Recording · Skiing" / "· On Chairlift 56" / "· Paused"; altitude on the right.
             HStack(spacing: 8) {
                 if recorder.isPaused {
@@ -771,22 +771,22 @@ struct RecordingPanel: View {
             if let start = recorder.points.first?.time {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(stop == .half ? 52 : 40).monospacedDigit()).foregroundStyle(.white)
-                    Text(sp.t(en: "SINCE ", ro: "DIN ") + Format.time(start)).font(.body(11, .bold)).tracking(0.8).foregroundStyle(label)
+                    Text(sp.texts.since + Format.time(start)).font(.body(11, .bold)).tracking(0.8).foregroundStyle(label)
                     Spacer(minLength: 0)
                 }
             }
             if stats.runs == 0 {
                 HStack(spacing: 10) {
                     Image(systemName: "figure.skiing.downhill").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.brandTeal)
-                    Text(sp.t(en: "Your stats show up after your first run.", ro: "Statisticile apar după prima coborâre."))
+                    Text(sp.texts.yourStatsShowUpAfter)
                         .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85))
                 }
                 .padding(.vertical, 6)
             } else {
                 HStack(alignment: .top, spacing: 8) {
-                    LiveStat(value: "\(stats.runs)", unit: "", label: sp.t(en: "Runs", ro: "Coborâri"))
-                    LiveStat(value: Format.speedNumber(stats.topSpeed), unit: "km/h", label: sp.t(en: "Top speed", ro: "Viteză max"), color: .brandTeal)
-                    LiveStat(value: Format.distanceNumber(stats.downhillDistance), unit: Format.distanceUnit(stats.downhillDistance), label: sp.t(en: "Skied", ro: "Schiat"))
+                    LiveStat(value: "\(stats.runs)", unit: "", label: sp.texts.runs)
+                    LiveStat(value: Format.speedNumber(stats.topSpeed), unit: "km/h", label: sp.texts.topSpeed, color: .brandTeal)
+                    LiveStat(value: Format.distanceNumber(stats.downhillDistance), unit: Format.distanceUnit(stats.downhillDistance), label: sp.texts.skiedTitle)
                 }
             }
             // The run just finished, readable at a glance on the lift, whatever the drawer's height.
@@ -796,9 +796,9 @@ struct RecordingPanel: View {
             if stop != .peek {
                 if stats.runs > 0 {
                     HStack(alignment: .top, spacing: 8) {
-                        LiveStat(value: Format.speedNumber(stats.averageSpeed), unit: "km/h", label: sp.t(en: "Typical speed", ro: "Viteză tipică"))
-                        LiveStat(value: Format.distanceNumber(stats.verticalDescent), unit: Format.distanceUnit(stats.verticalDescent), label: sp.t(en: "Vertical", ro: "Diferență"))
-                        LiveStat(value: "\(stats.liftRides)", unit: "", label: sp.t(en: "Lifts", ro: "Instalații"))
+                        LiveStat(value: Format.speedNumber(stats.averageSpeed), unit: "km/h", label: sp.texts.typicalSpeed)
+                        LiveStat(value: Format.distanceNumber(stats.verticalDescent), unit: Format.distanceUnit(stats.verticalDescent), label: sp.texts.vertical)
+                        LiveStat(value: "\(stats.liftRides)", unit: "", label: sp.texts.lifts)
                     }
                 }
                 if let q = model.lastQueue {
@@ -809,7 +809,7 @@ struct RecordingPanel: View {
                                 Circle().fill(q.color).frame(width: 9, height: 9)
                                 Text(line).font(.body(14, .heavy)).foregroundStyle(.white).fitLines(2, scale: 0.85)
                                 Spacer(minLength: 0)
-                                Text(sp.t(en: "SHARED", ro: "TRIMIS")).font(.body(11, .bold)).tracking(0.8).foregroundStyle(Color.brandTeal)
+                                Text(sp.texts.shared).font(.body(11, .bold)).tracking(0.8).foregroundStyle(Color.brandTeal)
                             }
                         }
                     }
@@ -817,9 +817,9 @@ struct RecordingPanel: View {
             }
             if stop == .full {
                 // Runs and lift rides as they happened, newest on top; the list fills the screen and scrolls.
-                Text(sp.t(en: "TODAY", ro: "AZI")).font(.body(12, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
+                Text(sp.texts.todayCaps).font(.body(12, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
                 if recorder.liveTimeline.isEmpty {
-                    Text(sp.t(en: "Your runs and lifts show up here as you ski.", ro: "Coborârile și urcările apar aici pe măsură ce schiezi."))
+                    Text(sp.texts.yourRunsAndLiftsShow)
                         .font(.body(15)).foregroundStyle(.white.opacity(0.75))
                     Spacer(minLength: 0)
                 } else {
@@ -840,7 +840,7 @@ struct RecordingPanel: View {
                     // Pause saves battery (low-power location, nothing recorded); an automatic pause resumes on its own.
                     if !recorder.isDemo {
                         Button { recorder.isPaused ? recorder.resumeRecording() : recorder.pause() } label: {
-                            Label(recorder.isPaused ? sp.t(en: "Resume", ro: "Reia") : sp.t(en: "Pause", ro: "Pauză"),
+                            Label(recorder.isPaused ? sp.texts.resume : sp.texts.pause,
                                   systemImage: recorder.isPaused ? "play.fill" : "pause.fill")
                                 .font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
                                 .overlay(Capsule().stroke(Color.brandTeal, lineWidth: 1))
@@ -850,7 +850,7 @@ struct RecordingPanel: View {
                     }
                     Button { confirm = true } label: {
                         // Once a day, and never by accident: plain words beside Pause, not a second loud button.
-                        Text(sp.t(en: "Finish ski day", ro: "Încheie ziua")).font(.body(16, .bold)).multilineTextAlignment(.center)
+                        Text(sp.texts.finishSkiDay).font(.body(16, .bold)).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
                             .foregroundStyle(.white.opacity(0.85))
                     }
@@ -871,9 +871,9 @@ struct RecordingPanel: View {
                     drag = 0
                 }
             })
-        .confirmationDialog(sp.t(en: "Finish your ski day?", ro: "Închei ziua de schi?"), isPresented: $confirm, titleVisibility: .visible) {
-            Button(sp.t(en: "Finish and save", ro: "Închei și salvezi")) { model.finishByHand() }
-            Button(sp.t(en: "Keep recording", ro: "Continui"), role: .cancel) {}
+        .confirmationDialog(sp.texts.finishYourSkiDay, isPresented: $confirm, titleVisibility: .visible) {
+            Button(sp.texts.finishAndSave) { model.finishByHand() }
+            Button(sp.texts.keepRecording, role: .cancel) {}
         }
     }
 }
@@ -968,7 +968,7 @@ struct ResortPickerPrompt: View {
                     Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
                 }
                 .padding(10)
-                .accessibilityLabel(model.speech.t(en: "Close", ro: "Închide"))
+                .accessibilityLabel(model.speech.texts.close)
                 .accessibilityIdentifier("awayClose")
             }
         }
@@ -983,10 +983,9 @@ struct ResortPickerPrompt: View {
                 Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
                 // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
                 let allowed = model.recorder.allowed
-                Text(allowed ? model.speech.t(en: "You're not at a ski area.", ro: "Nu ești într-o zonă de schi.") : LocationWords.shared.title(sp: model.speech))
+                Text(allowed ? model.speech.texts.youreNotAtASki : LocationWords.shared.title(sp: model.speech))
                     .font(.body(17, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
-                Text(allowed ? model.speech.t(en: "Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
-                                              ro: "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure.")
+                Text(allowed ? model.speech.texts.pistioWakesUpWhenYou
                      : LocationWords.shared.why(sp: model.speech))
                     .font(.body(14)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
                 if let n = model.autoResort.nearest {
@@ -996,8 +995,8 @@ struct ResortPickerPrompt: View {
                 // Any ski area in the world: weather, slopes, lifts and webcams (a read-only visit).
                 Button { model.showExplore = true } label: {
                     VStack(spacing: 2) {
-                        Text(model.speech.t(en: "EXPLORE RESORTS", ro: "EXPLOREAZĂ STAȚIUNI")).font(.display(20)).tracking(1)
-                        Text(model.speech.t(en: "Weather, slopes, lifts and webcams for any ski area", ro: "Vremea, pârtiile, instalațiile și camerele oricărei zone"))
+                        Text(model.speech.texts.exploreResortsCaps).font(.display(20)).tracking(1)
+                        Text(model.speech.texts.weatherSlopesLiftsAndWebcams)
                             .font(.body(12)).opacity(0.85)
                     }
                     .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -1025,7 +1024,7 @@ struct ResortPickerPrompt: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("findMe")
                 } else if model.recorder.lastPoint == nil {
-                    Text(model.speech.t(en: "Waiting for your location…", ro: "Se așteaptă locația…"))
+                    Text(model.speech.texts.waitingForYourLocation)
                         .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
                 if let e = model.resorts.lastError { Text(e).font(.caption).foregroundStyle(.red) }
@@ -1044,11 +1043,11 @@ struct ExploringBar: View {
         let sp = model.speech
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(sp.t(en: "EXPLORING", ro: "EXPLOREZI")).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
+                Text(sp.texts.exploringCaps).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                 Text((model.map?.name ?? "").uppercased()).font(.display(24)).foregroundStyle(.white).fitLines(3, scale: 0.5)
                     .fixedSize(horizontal: false, vertical: true)
                 if let km = model.kmFromShownArea, km >= 1 {
-                    Text(sp.t(en: "You're \(km) km away", ro: "Ești la \(km) km")).font(.body(13, .semibold)).foregroundStyle(.white.opacity(0.8))
+                    Text(sp.texts.youreKmAway(n: km)).font(.body(13, .semibold)).foregroundStyle(.white.opacity(0.8))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1071,7 +1070,7 @@ struct ExploringBar: View {
                     Image(systemName: "mountain.2.fill").font(.title3).frame(width: 48, height: 48)
                         .background(Color.white.opacity(0.15), in: Circle())
                 }
-                .foregroundStyle(.white).accessibilityLabel(sp.t(en: "Show the slopes", ro: "Arată pârtiile"))
+                .foregroundStyle(.white).accessibilityLabel(sp.texts.showTheSlopes)
                 .accessibilityIdentifier("exploreSlopes")
                 Button {
                     Diag.log("ui", "tap", ["control": "explore_info", "area": model.resorts.currentInfo?.id ?? ""])
@@ -1080,7 +1079,7 @@ struct ExploringBar: View {
                     Image(systemName: "info").font(.title3.weight(.bold)).frame(width: 48, height: 48)
                         .background(Color.white.opacity(0.15), in: Circle())
                 }
-                .foregroundStyle(.white).accessibilityLabel(sp.t(en: "Conditions", ro: "Condiții"))
+                .foregroundStyle(.white).accessibilityLabel(sp.texts.conditions)
                 .accessibilityIdentifier("exploreInfo")
             }
         }
@@ -1120,22 +1119,22 @@ struct AreaLoadingChip: View {
             stack {
                 if let name = r.loadingName {
                     ProgressView().controlSize(.small)
-                    Text(slow ? sp.t(en: "Still loading \(name)… first time can take a minute", ro: "Încă se încarcă \(name)… prima dată poate dura un minut")
-                              : sp.t(en: "Loading \(name)…", ro: "Se încarcă \(name)…"))
+                    Text(slow ? sp.texts.stillLoadingFirstTimeCan(n: name)
+                              : sp.texts.loadingWithN(n: name))
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
                 } else if let f = r.failed, r.lastError == ResortStore.describe(OverpassError.busy) {
                     // Busy map servers: calm, and it keeps trying by itself.
                     Image(systemName: "hourglass").foregroundStyle(Color.brandInk)
-                    Text(sp.t(en: "Map servers are busy. We'll keep trying \(f.name).", ro: "Serverele de hărți sunt ocupate. Mai încercăm \(f.name)."))
+                    Text(sp.texts.mapServersAreBusyWell(name: f.name))
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
                         .accessibilityIdentifier("areaBusy")
                 } else if let f = r.failed {
                     Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
-                    Text(sp.t(en: "Couldn't load \(f.name)", ro: "Nu s-a putut încărca \(f.name)"))
+                    Text(sp.texts.couldntLoadWithName(name: f.name))
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
                 }
                 if slow || r.failed != nil {
-                    Button(sp.t(en: "Try again", ro: "Reîncearcă")) { r.retry() }
+                    Button(sp.texts.tryAgain) { r.retry() }
                         .font(.subheadline.weight(.bold)).buttonStyle(.borderedProminent).controlSize(.small)
                 }
             }

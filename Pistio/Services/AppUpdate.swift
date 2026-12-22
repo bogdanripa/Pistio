@@ -50,10 +50,10 @@ struct UpdateBanner: View {
             let sp = model.speech
             HStack(spacing: 10) {
                 Image(systemName: "arrow.down.circle.fill").font(.system(size: 20)).foregroundStyle(Color.brandTeal)
-                Text(sp.t(en: "Pistio \(a.version) (\(a.build)) is out", ro: "A apărut Pistio \(a.version) (\(a.build))"))
+                Text(sp.texts.pistioIsOut(version: a.version, build: a.build))
                     .font(.body(14, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
-                Button(sp.t(en: "Update", ro: "Actualizează")) {
+                Button(sp.texts.update) {
                     Diag.log("update", "open", ["build": a.build])
                     openURL(a.url)
                 }
@@ -61,7 +61,7 @@ struct UpdateBanner: View {
                 Button { model.update.dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.7))
                 }
-                .accessibilityLabel(sp.t(en: "Not now", ro: "Nu acum"))
+                .accessibilityLabel(sp.texts.notNow)
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))

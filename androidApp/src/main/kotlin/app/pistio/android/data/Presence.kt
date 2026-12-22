@@ -515,8 +515,8 @@ class PresenceManager(private val context: Context) {
             memory = memory.copy(nudgedDay = day)
             val sp = container.speech()
             val r = burstArea()
-            notify(NudgeKind.START, r?.let { sp.t("Skiing at ${it.name}?", "Schiezi la ${it.name}?") } ?: sp.t("Skiing?", "Schiezi?"),
-                sp.t("Looks like you're at the lifts. Tap Start to record your day.", "Se pare că ești la teleschi. Atinge Pornește ca să înregistrezi ziua."))
+            notify(NudgeKind.START, r?.let { sp.texts.skiingAt(it.name) } ?: sp.texts.skiingQuestion,
+                sp.texts.looksLikeYoureAtThe)
         }
         setMode(if (liftArea != null) "fences" else "away", "burst_refused")
     }
@@ -634,16 +634,15 @@ class PresenceManager(private val context: Context) {
         disarmLiftFences("auto_started")
         if (!ok) {
             memory = memory.copy(nudgedDay = day)
-            notify(NudgeKind.START, resort?.let { sp.t("Skiing at ${it.name}?", "Schiezi la ${it.name}?") } ?: sp.t("Skiing?", "Schiezi?"),
-                sp.t("Looks like you're on the slopes. Tap Start to record your day.", "Se pare că ești pe pârtie. Atinge Pornește ca să înregistrezi ziua."))
+            notify(NudgeKind.START, resort?.let { sp.texts.skiingAt(it.name) } ?: sp.texts.skiingQuestion,
+                sp.texts.looksLikeYoureOnThe)
             return
         }
         setMode("recording", "auto_start")
         resort?.let { container.autoResort.open(it) }
         cancelNotification()
-        notifyAuto(resort?.let { sp.t("Started your ski day at ${it.name}", "Ziua de schi a început la ${it.name}") } ?: sp.t("Started your ski day", "Ziua de schi a început"),
-            sp.t("You're on the slopes, so Pistio is recording your runs. Not skiing? Tap Undo.",
-                "Ești pe pârtie, așa că Pistio îți înregistrează coborârile. Nu schiezi? Atinge Anulează."), undo = true)
+        notifyAuto(resort?.let { sp.texts.startedYourSkiDayAt(it.name) } ?: sp.texts.startedYourSkiDay,
+            sp.texts.youreOnTheSlopesSo, undo = true)
     }
 
     private fun autoStop(reason: String) {
@@ -651,9 +650,8 @@ class PresenceManager(private val context: Context) {
         container.tracker.stopRecording()
         autoStartedDay = null
         val sp = container.speech()
-        notifyAuto(sp.t("Saved your ski day", "Ziua de schi a fost salvată"),
-            sp.t("You left the ski area, so Pistio stopped recording. It's in your Logbook.",
-                "Ai plecat din zona de schi, așa că Pistio a oprit înregistrarea. E în Jurnal."), undo = false)
+        notifyAuto(sp.texts.savedYourSkiDay,
+            sp.texts.youLeftTheSkiArea, undo = false)
     }
 
     /** "Undo" on "Started your ski day": not skiing after all. The recording goes, and nothing more starts today. */
@@ -745,15 +743,15 @@ class PresenceManager(private val context: Context) {
     /** Started from the watch while the phone app is in the background: one tap opens the app and starts. */
     fun askToStart() {
         val sp = container.speech()
-        notify(NudgeKind.START, sp.t("Start your ski day?", "Pornești ziua de schi?"),
-            sp.t("Tap to start recording on your phone.", "Atinge ca să pornești înregistrarea pe telefon."))
+        notify(NudgeKind.START, sp.texts.startYourSkiDay,
+            sp.texts.tapToStartRecordingOn)
     }
 
     private fun channel() {
         val sp = container.speech()
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL,
             // High: arriving, the day starting by itself (with Undo) and it being saved are worth a banner (once a day at most).
-            sp.t("Ski day", "Ziua de schi"), NotificationManager.IMPORTANCE_HIGH))
+            sp.texts.skiDay, NotificationManager.IMPORTANCE_HIGH))
     }
 
     private fun open(extra: String, code: Int, friendId: String? = null, notice: String? = null) = PendingIntent.getActivity(context, code,
@@ -777,7 +775,7 @@ class PresenceManager(private val context: Context) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open(EXTRA_AUTO, 9))
             .setAutoCancel(true)
-        if (undo) b.addAction(0, sp.t("Undo", "Anulează"), broadcast(ACTION_UNDO, 12))
+        if (undo) b.addAction(0, sp.texts.undo, broadcast(ACTION_UNDO, 12))
         context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION + 2, b.build())
     }
 
@@ -793,13 +791,13 @@ class PresenceManager(private val context: Context) {
         val notice = if (kind == NudgeKind.FINISH) null else java.util.UUID.randomUUID().toString()
         when (kind) {
             NudgeKind.START -> b.setContentIntent(open(EXTRA_START, 1, notice = notice))
-                .addAction(0, sp.t("Start", "Pornește"), open(EXTRA_START, 2, notice = notice))
-                .addAction(0, sp.t("Not today", "Nu azi"), broadcast(ACTION_NOT_TODAY, 3, notice))
+                .addAction(0, sp.texts.start, open(EXTRA_START, 2, notice = notice))
+                .addAction(0, sp.texts.notToday, broadcast(ACTION_NOT_TODAY, 3, notice))
             NudgeKind.WELCOME -> b.setContentIntent(open(EXTRA_WELCOME, 7, notice = notice))
             NudgeKind.FRIENDS -> b.setContentIntent(open(EXTRA_WELCOME, 8, friendId, notice))
             NudgeKind.FINISH -> b.setContentIntent(open(EXTRA_FINISH, 4))
-                .addAction(0, sp.t("Finish", "Închei"), open(EXTRA_FINISH, 5))
-                .addAction(0, sp.t("Keep going", "Continui"), broadcast(ACTION_DISMISS, 6))
+                .addAction(0, sp.texts.finish, open(EXTRA_FINISH, 5))
+                .addAction(0, sp.texts.keepGoing, broadcast(ACTION_DISMISS, 6))
         }
         try {
             context.getSystemService(NotificationManager::class.java).notify(if (kind == NudgeKind.FRIENDS) NOTIFICATION + 1 else NOTIFICATION, b.build())
@@ -974,12 +972,11 @@ class BurstService : android.app.Service() {
     private fun notification(): android.app.Notification {
         val sp = container.speech()
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL,
-            sp.t("Ski day start", "Începutul zilei de schi"), NotificationManager.IMPORTANCE_MIN))
+            sp.texts.skiDayStart, NotificationManager.IMPORTANCE_MIN))
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_ski)
-            .setContentTitle(sp.t("At the lifts", "La teleschi"))
-            .setContentText(sp.t("Checking for a few minutes whether your ski day has started.",
-                "Verific câteva minute dacă a început ziua de schi."))
+            .setContentTitle(sp.texts.atTheLifts)
+            .setContentText(sp.texts.checkingForAFewMinutes)
             .setOngoing(true)
             .setSilent(true)
             .build()

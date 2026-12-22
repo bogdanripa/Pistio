@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { isSkiing } from './friendrequests.js';
 import { allows } from './notifyprefs.js';
 import { NOT_BLOCKED } from './moderation.js';
+import { texts } from './texts.js';
 
 export const GROUP_SCHEMA = `
 ALTER TABLE ski_groups ADD COLUMN IF NOT EXISTS link_id text;
@@ -54,37 +55,40 @@ export const LINKED = (a, b, t) => `(${NOT_BLOCKED(a, b)} AND (EXISTS (SELECT 1 
                JOIN ski_groups gg ON gg.id = ga.group_id
               WHERE ga.user_id = ${a} AND gb.user_id = ${b} AND ${ACTIVE('gg', t)})))`;
 
-function groupPhrase(name, ro) {
-  const n = (name || '').trim() || (ro ? 'gașcă' : 'crew');
-  if (ro) return /\b(grup|grupul|gașca|gasca)\b/i.test(n) ? `„${n}”` : `grupul „${n}”`;
-  return /\b(group|crew)$/i.test(n) ? `the ${n}` : `the ${n} group`;
+/** Names that already say "group", so the sentence doesn't say it twice. */
+const SAYS_GROUP = { en: /\b(group|crew)$/i, ro: /\b(grup|grupul|gașca|gasca)\b/i };
+
+function groupPhrase(groupName, lang) {
+  const t = texts(lang);
+  const name = (groupName || '').trim() || t('crew');
+  return t(SAYS_GROUP[t.lang].test(name) ? 'groupNamedAlready' : 'groupNamed', { name });
 }
 
 /** One notice as a sentence, in the recipient's language. */
 export function noticeText(n, lang) {
-  const ro = lang === 'ro';
-  const g = groupPhrase(n.group_name, ro);
-  const who = n.who || (ro ? 'Cineva' : 'Someone');
+  const t = texts(lang);
+  const group = groupPhrase(n.group_name, lang);
+  const who = n.who || t('someone');
   switch (n.kind) {
-    case 'joined_link': return ro ? `${who} a intrat în ${g} folosind linkul grupului` : `${who} joined ${g} using the group link`;
-    case 'joined_by': return ro ? `${who} a intrat în ${g} (invitație de la ${n.by_name})` : `${who} joined ${g} following ${n.by_name}'s invitation`;
-    case 'added_you': return ro ? `${n.by_name} te-a adăugat în ${g}` : `${n.by_name} added you to ${g}`;
-    case 'left': return ro ? `${who} a ieșit din ${g}` : `${who} left ${g}`;
-    case 'removed_you': return ro ? `Nu mai faci parte din ${g}` : `You're no longer in ${g}`;
+    case 'joined_link': return t('joinedByLink', { who, group });
+    case 'joined_by': return t('joinedByInvite', { who, group, by: n.by_name });
+    case 'added_you': return t('addedYou', { group, by: n.by_name });
+    case 'left': return t('leftGroup', { who, group });
+    case 'removed_you': return t('removedYou', { group });
     default: return '';
   }
 }
 
 /** The push for a batch of notices (oldest first): one sentence, or the first few and "N more". */
 export function noticePush(list, lang) {
-  const ro = lang === 'ro';
+  const t = texts(lang);
   const lines = list.map((n) => noticeText(n, lang)).filter(Boolean);
   const names = [...new Set(list.map((n) => n.group_name))];
-  const title = names.length === 1 ? names[0] : (ro ? 'Grupurile tale' : 'Your groups');
+  const title = names.length === 1 ? names[0] : t('yourGroups');
   const shown = lines.slice(0, 3);
   const more = lines.length - shown.length;
-  const body = shown.join('\n') + (more > 0 ? (ro ? `\nși încă ${more}` : `\nand ${more} more`) : '');
-  return { title, body };
+  if (more > 0) shown.push(t('andMore', { n: more }));
+  return { title, body: shown.join('\n') };
 }
 
 export function groupRoutes(ctx) {

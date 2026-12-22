@@ -95,7 +95,7 @@ struct BatteryGlyph: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(tr("Battery", "Baterie") + " \(percent)%" + (charging == true ? tr(", charging", ", la încărcat") : ""))
+            .accessibilityLabel(texts.battery + " \(percent)%" + (charging == true ? texts.charging : ""))
         }
     }
 

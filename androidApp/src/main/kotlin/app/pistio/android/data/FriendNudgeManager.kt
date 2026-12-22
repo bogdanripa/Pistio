@@ -156,7 +156,7 @@ class FriendNudgeManager(
     private fun notify(copy: FriendNudgeCopy) {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, speech().t("Friends", "Prieteni"), NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, speech().texts.friends, NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(context, 31,
             Intent(context, MainActivity::class.java).putExtra(EXTRA_OPEN, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

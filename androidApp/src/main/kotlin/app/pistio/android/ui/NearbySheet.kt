@@ -35,10 +35,9 @@ internal fun NearbySheet(vm: AppViewModel, panel: Navigator.NearbyPanel) {
     val s = vm.container.speech()
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(if (panel.need == Need.TOILETS) s.t("Nearest toilets", "Cele mai apropiate toalete") else s.t("Nearest places to eat", "Cele mai apropiate locuri de mâncat"),
+        Text(if (panel.need == Need.TOILETS) s.texts.nearestToilets else s.texts.nearestPlacesToEat,
             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Brand.Navy)
-        if (panel.away) Text(s.t("You're not in ${panel.area} yet, so times are from the middle of the area.",
-            "Încă nu ești în ${panel.area}, așa că timpii sunt din mijlocul domeniului."),
+        if (panel.away) Text(s.texts.youreNotInYetSo(panel.area),
             style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
         if (panel.options.isEmpty()) Text(panel.summary, style = MaterialTheme.typography.bodyLarge, color = Brand.Navy)
         panel.options.forEachIndexed { i, o ->
@@ -54,7 +53,7 @@ internal fun NearbySheet(vm: AppViewModel, panel: Navigator.NearbyPanel) {
                 }
                 // Away it shows the way from the middle of the area; guidance starts on arrival.
                 Button(onClick = { vm.navigator.go(o) }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
-                    Text(if (panel.away) s.t("Show the way", "Arată drumul") else s.t("Take me there", "Du-mă acolo"))
+                    Text(if (panel.away) s.texts.showTheWay else s.texts.takeMeThere)
                 }
             }
         }

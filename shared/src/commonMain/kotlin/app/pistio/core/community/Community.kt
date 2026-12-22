@@ -14,50 +14,50 @@ import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
 @Serializable
-enum class ContributionKind(val label: String, val isTemporary: Boolean, /** Seconds without re-confirmation. */ val lifetime: Double) {
+enum class ContributionKind(val isTemporary: Boolean, /** Seconds without re-confirmation. */ val lifetime: Double) {
     // Permanent map facts
-    NAME("Name", false, Double.POSITIVE_INFINITY),
-    NUMBER("Number", false, Double.POSITIVE_INFINITY),
-    DIFFICULTY("Difficulty", false, Double.POSITIVE_INFINITY),
-    LIFT_TYPE("Lift type", false, Double.POSITIVE_INFINITY),
-    MISSING_CONNECTOR("Missing connection", false, Double.POSITIVE_INFINITY),
-    POINT_OF_INTEREST("Restaurant / meeting point", false, Double.POSITIVE_INFINITY),
+    NAME(false, Double.POSITIVE_INFINITY),
+    NUMBER(false, Double.POSITIVE_INFINITY),
+    DIFFICULTY(false, Double.POSITIVE_INFINITY),
+    LIFT_TYPE(false, Double.POSITIVE_INFINITY),
+    MISSING_CONNECTOR(false, Double.POSITIVE_INFINITY),
+    POINT_OF_INTEREST(false, Double.POSITIVE_INFINITY),
     /** How to recognise a lift or slope ("blue bubble"), spoken by voice guidance. */
-    LANDMARK("How to recognise it", false, Double.POSITIVE_INFINITY),
+    LANDMARK(false, Double.POSITIVE_INFINITY),
     /** At a hut: "slope level", "stairs" or "none". */
-    TOILETS("Toilets", false, Double.POSITIVE_INFINITY),
+    TOILETS(false, Double.POSITIVE_INFINITY),
     // Temporary conditions
-    CLOSURE("Closed", true, 3 * 3600.0),
-    LONG_QUEUE("Long queue", true, 45 * 60.0),
-    CROWDING("Crowded", true, 45 * 60.0),
-    ICY("Icy", true, 4 * 3600.0),
-    HAZARD("Hazard", true, 4 * 3600.0),
-    ACCIDENT("Accident", true, 60 * 60.0),
-    FOG("Poor visibility", true, 2 * 3600.0),
-    GREAT_SNOW("Great snow", true, 4 * 3600.0),
+    CLOSURE(true, 3 * 3600.0),
+    LONG_QUEUE(true, 45 * 60.0),
+    CROWDING(true, 45 * 60.0),
+    ICY(true, 4 * 3600.0),
+    HAZARD(true, 4 * 3600.0),
+    ACCIDENT(true, 60 * 60.0),
+    FOG(true, 2 * 3600.0),
+    GREAT_SNOW(true, 4 * 3600.0),
     /** A wait measured automatically from a recorded track ([measuredSeconds]); see LiftQueueDetector. */
-    QUEUE_TIME("Queue time", true, 30 * 60.0);
+    QUEUE_TIME(true, 30 * 60.0);
 
-    /** [label] in the skier's language. */
-    fun label(sp: Speech): String = sp.t(label, when (this) {
-        NAME -> "Nume"
-        NUMBER -> "Număr"
-        DIFFICULTY -> "Dificultate"
-        LIFT_TYPE -> "Tip de instalație"
-        MISSING_CONNECTOR -> "Legătură lipsă"
-        POINT_OF_INTEREST -> "Restaurant / punct de întâlnire"
-        LANDMARK -> "Cum o recunoști"
-        TOILETS -> "Toalete"
-        CLOSURE -> "Închis"
-        LONG_QUEUE -> "Coadă mare"
-        CROWDING -> "Aglomerat"
-        ICY -> "Gheață"
-        HAZARD -> "Pericol"
-        ACCIDENT -> "Accident"
-        FOG -> "Vizibilitate slabă"
-        GREAT_SNOW -> "Zăpadă super"
-        QUEUE_TIME -> "Timp la coadă"
-    })
+    /** What it is, in the skier's language. */
+    fun label(sp: Speech): String = when (this) {
+        NAME -> sp.texts.nameLabel
+        NUMBER -> sp.texts.number
+        DIFFICULTY -> sp.texts.difficulty
+        LIFT_TYPE -> sp.texts.liftType
+        MISSING_CONNECTOR -> sp.texts.missingConnection
+        POINT_OF_INTEREST -> sp.texts.restaurantMeetingPoint
+        LANDMARK -> sp.texts.howToRecogniseIt
+        TOILETS -> sp.texts.toilets
+        CLOSURE -> sp.texts.closed
+        LONG_QUEUE -> sp.texts.longQueue
+        CROWDING -> sp.texts.crowded
+        ICY -> sp.texts.icy
+        HAZARD -> sp.texts.hazard
+        ACCIDENT -> sp.texts.accident
+        FOG -> sp.texts.poorVisibility
+        GREAT_SNOW -> sp.texts.greatSnow
+        QUEUE_TIME -> sp.texts.queueTime
+    }
 
     /** Low-stakes facts show after one report; a wrong one costs a walk, not a fall. */
     val appliesOnOneReport: Boolean get() = isTemporary || this == TOILETS

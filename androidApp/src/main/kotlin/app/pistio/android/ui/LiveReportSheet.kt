@@ -115,7 +115,7 @@ fun LiveReportSheet(vm: AppViewModel, sp: Speech) {
         Column {
             Text(SlopeCard.reportAt(sp), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary, letterSpacing = 1.5.sp)
-            Text((if (here == null) sp.t("Waiting for GPS…", "Se caută GPS…") else way?.let { sp.shortName(it) } ?: SlopeCard.yourSpot(sp)).uppercase(),
+            Text((if (here == null) sp.texts.waitingForGps else way?.let { sp.shortName(it) } ?: SlopeCard.yourSpot(sp)).uppercase(),
                 style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag("report_destination").semantics { heading() })
         }
@@ -131,9 +131,8 @@ fun LiveReportSheet(vm: AppViewModel, sp: Speech) {
             }
         }
         ReportTiles(vm, way, sp)
-        NearbyReports(vm, sp, sp.t("Reported near you", "Raportat lângă tine"))
-        Text(sp.t("Shared with skiers at this resort, without your name or position. Reports fade by themselves.",
-            "Se văd de schiorii din stațiune, fără numele sau poziția ta. Raportările dispar singure."),
+        NearbyReports(vm, sp, sp.texts.reportedNearYou)
+        Text(sp.texts.sharedWithSkiersAtThis,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
     }
@@ -144,17 +143,17 @@ fun LiveReportSheet(vm: AppViewModel, sp: Speech) {
 internal fun NearLine(hasFix: Boolean, way: MapWay?, sp: Speech) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         when {
-            !hasFix -> Text(sp.t("Waiting for GPS…", "Se caută GPS…"), style = MaterialTheme.typography.bodyMedium,
+            !hasFix -> Text(sp.texts.waitingForGps, style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             way != null -> {
-                Text(sp.t("Near", "Lângă"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                Text(sp.texts.near, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(6.dp)); WayBadge(way, sp)
             }
             else -> {
                 Icon(Icons.Filled.Place, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(4.dp))
-                Text(sp.t("At your spot", "Unde ești acum"), style = MaterialTheme.typography.bodyMedium,
+                Text(sp.texts.atYourSpot, style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -268,26 +267,26 @@ internal fun NearbyReports(vm: AppViewModel, sp: Speech, title: String, wayId: S
                             Text(LiveReportStyle.reportLabel(c, now, sp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface)
                             Text(listOfNotNull(LiveReportStyle.confidence(c, now, sp),
-                                c.evidence?.takeIf { c.queuedVote == null && it.confirmations > 1 }?.let { sp.t("${it.confirmations} skiers", "${it.confirmations} schiori") })
+                                c.evidence?.takeIf { c.queuedVote == null && it.confirmations > 1 }?.let { sp.texts.skiers(it.confirmations) })
                                 .joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (wayId == null) way?.let { WayBadge(it, sp) }
                     }
                     if (mine || canReport) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (mine) {
-                            Text(sp.t("Your report", "Raportul tău"), style = MaterialTheme.typography.labelLarge,
+                            Text(sp.texts.yourReport, style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                             OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp)) {
-                                Text(sp.t("Remove", "Șterge"))
+                                Text(sp.texts.remove)
                             }
                         } else {
-                            Text(sp.t("Still true?", "Încă e așa?"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                            Text(sp.texts.stillTrue, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                             FilledTonalButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp),
-                                enabled = vm.userId !in c.confirmations) { Text(sp.t("Yes", "Da")) }
+                                enabled = vm.userId !in c.confirmations) { Text(sp.texts.yesLabel) }
                             Spacer(Modifier.width(8.dp))
                             OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp),
-                                enabled = vm.userId !in c.disputes) { Text(sp.t("Gone", "Nu mai e")) }
+                                enabled = vm.userId !in c.disputes) { Text(sp.texts.gone) }
                         }
                     }
                 }
@@ -306,7 +305,7 @@ private fun ReportTile(kind: ContributionKind, sp: Speech, on: Boolean, modifier
     Column(modifier.graphicsLayer { scaleX = scale; scaleY = scale }.heightIn(min = 104.dp).background(bg, RoundedCornerShape(22.dp))
         .border(if (on) 4.dp else 0.dp, if (on) Brand.Teal else Color.Transparent, RoundedCornerShape(22.dp))
         .clickable(press, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
-        .semantics { if (on) stateDescription = sp.t("sent", "trimis") }.testTag("report_${kind.name}").padding(14.dp),
+        .semantics { if (on) stateDescription = sp.texts.sent }.testTag("report_${kind.name}").padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Icon(kind.reportIcon, null, Modifier.size(32.dp), tint = fg)

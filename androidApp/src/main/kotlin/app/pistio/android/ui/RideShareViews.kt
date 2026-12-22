@@ -74,12 +74,12 @@ internal fun RideShareRow(vm: AppViewModel, route: ActiveRoute) {
             Spacer(Modifier.width(8.dp))
             Text(RideShares.followersLine(mine, sp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
                 color = Brand.Navy, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            IconButton(onClick = { shares.endMine() }) { Icon(Icons.Filled.Close, sp.t("Stop sharing", "Nu mai partaja")) }
+            IconButton(onClick = { shares.endMine() }) { Icon(Icons.Filled.Close, sp.texts.stopSharing) }
         }
         shares.canShare && route.previewArea == null && route.state != RouteProgress.State.ARRIVED ->
             OutlinedButton(onClick = { shares.share() }, colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text(sp.t("Share ride", "Partajează drumul"), fontWeight = FontWeight.Bold)
+                Text(sp.texts.shareRide, fontWeight = FontWeight.Bold)
             }
     }
 }
@@ -101,10 +101,10 @@ internal fun RideShareOfferCard(vm: AppViewModel, share: RideShare) {
             Button(onClick = { vm.container.rideShares.follow(share) },
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Night)) {
                 Icon(Icons.Filled.Navigation, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
-                Text(sp.t("Follow", "Urmează"), fontWeight = FontWeight.Bold)
+                Text(sp.texts.followTitle, fontWeight = FontWeight.Bold)
             }
             IconButton(onClick = { vm.container.rideShares.dismiss(share) }) {
-                Icon(Icons.Filled.Close, sp.t("Not now", "Nu acum"), tint = Color.White.copy(alpha = 0.8f))
+                Icon(Icons.Filled.Close, sp.texts.notNow, tint = Color.White.copy(alpha = 0.8f))
             }
         }
     }

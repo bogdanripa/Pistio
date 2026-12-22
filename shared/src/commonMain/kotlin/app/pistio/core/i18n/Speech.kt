@@ -15,6 +15,12 @@ import kotlin.math.roundToInt
 enum class Lang(val tag: String) {
     EN("en"), RO("ro");
 
+    /** Every text, in this language (`shared/strings/<language>.json`). */
+    val texts: Texts get() = when (this) {
+        EN -> TextsEn
+        RO -> TextsRo
+    }
+
     companion object {
         /** "ro", "ro-RO", "ro_RO" → RO; anything else → EN. */
         fun fromTag(tag: String?): Lang = if (tag?.lowercase()?.startsWith("ro") == true) RO else EN
@@ -27,10 +33,8 @@ enum class Lang(val tag: String) {
  * replies so every sentence uses the same words.
  */
 class Speech(val lang: Lang, val aliases: AliasBook?) {
-    val isRomanian: Boolean get() = lang == Lang.RO
-
-    /** Picks the sentence for this language. */
-    fun t(en: String, ro: String): String = if (lang == Lang.RO) ro else en
+    /** Every text, in this language (`shared/strings/<language>.json`). */
+    val texts: Texts get() = lang.texts
 
     /** The nickname this skier (or their group) uses for a lift or slope, if any. */
     fun nickname(way: MapWay): String? = aliases?.preferred(way.id)?.phrase
@@ -43,37 +47,87 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
     }
 
     /** "the Fortini chairlift", "red 53, Lupului" / "telescaunul Fortini", "pârtia roșie 53, Lupului". */
-    fun officialName(way: MapWay): String = if (lang == Lang.RO) roName(way) else enName(way)
+    fun officialName(way: MapWay): String = when (way.type) {
+        WayType.LIFT -> {
+            val lift = liftNoun(way.liftType)
+            val ref = way.ref; val name = way.name
+            when {
+                ref != null && name != null -> texts.liftWithRefAndName(name = name, lift = lift, ref = ref)
+                name != null -> texts.liftWithName(name = name, lift = lift)
+                ref != null -> texts.liftWithRef(lift = lift, ref = ref)
+                else -> texts.liftUnnamed(lift)
+            }
+        }
+        WayType.PISTE -> {
+            val colour = way.signedDifficulty?.let { colour(it) }
+            val ref = way.ref; val name = way.name
+            when {
+                ref != null -> listOfNotNull(if (colour != null) texts.slopeWithColourAndRef(colour = colour, ref = ref) else texts.slopeWithRef(ref), name).joinToString(", ")
+                name != null -> if (colour != null) texts.slopeWithColourAndName(colour = colour, name = name) else texts.slopeWithName(name)
+                else -> if (colour != null) texts.slopeWithColour(colour) else texts.slopeUnmarked
+            }
+        }
+        WayType.CONNECTOR -> way.name ?: texts.pathSpoken
+    }
+
+    /** "red" / "roșie", agreeing with the word for slope. */
+    fun colour(d: PisteDifficulty): String = when (d) {
+        PisteDifficulty.NOVICE -> texts.colourGreen
+        PisteDifficulty.EASY -> texts.colourBlue
+        PisteDifficulty.INTERMEDIATE -> texts.colourRed
+        PisteDifficulty.ADVANCED -> texts.colourBlack
+        PisteDifficulty.EXPERT -> texts.colourDoubleBlack
+        PisteDifficulty.FREERIDE -> texts.colourFreeride
+    }
+
+    /** The lift as said in a sentence: "chairlift" / "telescaunul" (Romanian adds the article). */
+    fun liftNoun(t: LiftType?): String = when (t) {
+        LiftType.CHAIR_LIFT -> texts.liftNounChairlift
+        LiftType.GONDOLA -> texts.liftNounGondola
+        LiftType.CABLE_CAR -> texts.liftNounCableCar
+        LiftType.MIXED_LIFT -> texts.liftNounMixed
+        LiftType.DRAG_LIFT, LiftType.T_BAR, LiftType.J_BAR, LiftType.PLATTER -> texts.liftNounDrag
+        LiftType.ROPE_TOW -> texts.liftNounRopeTow
+        LiftType.MAGIC_CARPET -> texts.liftNounMagicCarpet
+        LiftType.FUNICULAR -> texts.liftNounFunicular
+        null -> texts.liftNounOther
+    }
+
+    /** The lift as a label: "chairlift" / "telescaun". */
+    fun liftKind(t: LiftType?): String = when (t) {
+        LiftType.CHAIR_LIFT -> texts.liftKindChairlift
+        LiftType.GONDOLA -> texts.liftKindGondola
+        LiftType.CABLE_CAR -> texts.liftKindCableCar
+        LiftType.MIXED_LIFT -> texts.liftKindMixed
+        LiftType.DRAG_LIFT, LiftType.T_BAR, LiftType.J_BAR, LiftType.PLATTER -> texts.liftKindDrag
+        LiftType.ROPE_TOW -> texts.liftKindRopeTow
+        LiftType.MAGIC_CARPET -> texts.liftKindMagicCarpet
+        LiftType.FUNICULAR -> texts.liftKindFunicular
+        null -> texts.liftKindOther
+    }
 
     /** Compact label for a screen or watch: "Red 53 Lupului" / "Roșie 53 Lupului". */
     fun shortName(way: MapWay): String {
-        if (lang == Lang.EN) return way.displayName
         val label = listOfNotNull(way.ref, way.name).joinToString(" ")
         return when (way.type) {
             WayType.PISTE -> {
-                val colour = way.signedDifficulty?.let { roColour(it) }
+                val colour = way.signedDifficulty?.let { colour(it) }
                 when {
-                    label.isEmpty() -> "Pârtie ${colour ?: "nemarcată"}"
-                    colour == null -> "Pârtia $label"
+                    label.isEmpty() -> if (colour != null) texts.slopeKind(colour).capitalizeFirst() else texts.slopeShortUnmarked
+                    colour == null -> texts.slopeShort(label)
                     else -> "${colour.capitalizeFirst()} $label"
                 }
             }
-            WayType.LIFT -> {
-                val noun = roLiftKind(way.liftType).capitalizeFirst()
-                if (label.isEmpty()) noun else "$noun $label"
-            }
-            WayType.CONNECTOR -> way.name ?: "Potecă"
+            WayType.LIFT -> listOf(liftKind(way.liftType).capitalizeFirst(), label).filter { it.isNotEmpty() }.joinToString(" ")
+            WayType.CONNECTOR -> way.name ?: texts.pathShort
         }
     }
 
     /** What it is, in lower case: "red slope", "chairlift" / "pârtie roșie", "telescaun". */
-    fun kindLabel(way: MapWay): String {
-        if (lang == Lang.EN) return way.kindLabel
-        return when (way.type) {
-            WayType.PISTE -> way.signedDifficulty?.let { "pârtie ${roColour(it)}" } ?: "pârtie (dificultate necunoscută)"
-            WayType.LIFT -> roLiftKind(way.liftType)
-            WayType.CONNECTOR -> "potecă"
-        }
+    fun kindLabel(way: MapWay): String = when (way.type) {
+        WayType.PISTE -> way.signedDifficulty?.let { texts.slopeKind(colour(it)) } ?: texts.slopeKindUnknown
+        WayType.LIFT -> liftKind(way.liftType)
+        WayType.CONNECTOR -> texts.pathKind
     }
 
     /**
@@ -81,82 +135,41 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
      * the lift stations Pistio names itself ("Chairlift 5 Vigo (bottom)") in the skier's language.
      */
     fun poiName(poi: PointOfInterest, map: ResortMap?): String {
-        if (lang == Lang.EN) return poi.displayName
         val lift = if (poi.id.startsWith(PointOfInterest.LIFT_BOTTOM)) map?.ways?.get(poi.id.removePrefix(PointOfInterest.LIFT_BOTTOM)) else null
-        if (lift != null) return "${shortName(lift)} (jos)"
+        if (lift != null) return texts.liftBottom(shortName(lift))
         return poi.name ?: when (poi.kind) {
-            PointOfInterest.Kind.RESTAURANT -> "restaurant"
-            PointOfInterest.Kind.BAR -> "bar"
-            PointOfInterest.Kind.TOILETS -> "toalete"
-            PointOfInterest.Kind.LIFT_STATION -> "stație"
-            PointOfInterest.Kind.MEETING_POINT -> "punct de întâlnire"
-            PointOfInterest.Kind.JUNCTION -> "intersecție"
-            PointOfInterest.Kind.OTHER -> "loc"
+            PointOfInterest.Kind.RESTAURANT -> texts.poiRestaurant
+            PointOfInterest.Kind.BAR -> texts.poiBar
+            PointOfInterest.Kind.TOILETS -> texts.poiToilets
+            PointOfInterest.Kind.LIFT_STATION -> texts.poiLiftStation
+            PointOfInterest.Kind.MEETING_POINT -> texts.poiMeetingPoint
+            PointOfInterest.Kind.JUNCTION -> texts.poiJunction
+            PointOfInterest.Kind.OTHER -> texts.poiOther
         }
     }
 
     /** "1 minute", "20 minutes" / "1 minut", "20 de minute". */
     fun minutes(seconds: Double?): String {
-        val m = max(1, ((seconds ?: 0.0) / 60).roundToInt())
-        return if (lang == Lang.RO) roCount(m, "minut", "minute") else if (m == 1) "1 minute" else "$m minutes"
+        return texts.minutes(max(1, ((seconds ?: 0.0) / 60).roundToInt()))
     }
 
     /** "Ana, Mihai and Ioana" / "Ana, Mihai și Ioana". */
     fun names(list: List<String>): String = when (list.size) {
         0 -> ""
         1 -> list[0]
-        else -> list.dropLast(1).joinToString(", ") + t(" and ", " și ") + list.last()
+        else -> list.dropLast(1).joinToString(", ") + texts.listAnd + list.last()
     }
 
     /** "150 metres", "1.5 kilometres" / "150 de metri", "1,5 kilometri". */
     fun distance(m: Double): String = when {
         m >= 950 -> {
             val km = ((m / 100).roundToInt() / 10.0).toString().removeSuffix(".0")
-            if (lang == Lang.RO) "${km.replace('.', ',')} ${if (km == "1") "kilometru" else "kilometri"}" else "$km kilometres"
+            if (km == "1") texts.oneKilometre else texts.kilometres(km.replace(".", texts.decimalSeparator))
         }
         else -> {
             val r = if (m >= 100) (m / 50).roundToInt() * 50 else max(10, (m / 10).roundToInt() * 10)
-            if (lang == Lang.RO) roCount(r, "metru", "metri") else "$r metres"
+            texts.metres(r)
         }
-    }
-
-    private fun enName(way: MapWay): String = when (way.type) {
-        WayType.LIFT -> {
-            val kind = way.liftType?.displayName ?: "lift"
-            when {
-                way.name != null -> "the ${way.name} $kind"
-                way.ref != null -> "$kind ${way.ref}"
-                else -> "the $kind"
-            }
-        }
-        WayType.PISTE -> {
-            val colour = way.signedDifficulty?.colorName
-            when {
-                way.ref != null -> listOfNotNull("${colour ?: "slope"} ${way.ref}", way.name).joinToString(", ")
-                way.name != null -> "the ${colour?.let { "$it " } ?: ""}${way.name} slope"
-                else -> "the ${colour ?: "unmarked"} slope"
-            }
-        }
-        WayType.CONNECTOR -> way.name ?: "the path"
-    }
-
-    private fun roName(way: MapWay): String = when (way.type) {
-        WayType.LIFT -> {
-            val noun = roLiftNoun(way.liftType)
-            val label = listOfNotNull(way.ref, way.name).joinToString(" ")
-            if (label.isEmpty()) noun else "$noun $label"
-        }
-        WayType.PISTE -> {
-            val colour = way.signedDifficulty?.let { roColour(it) }
-            val head = if (colour != null) "pârtia $colour" else "pârtia"
-            when {
-                way.ref != null -> listOfNotNull("$head ${way.ref}", way.name).joinToString(", ")
-                way.name != null -> "$head ${way.name}"
-                colour == null -> "pârtia nemarcată"
-                else -> head
-            }
-        }
-        WayType.CONNECTOR -> way.name ?: "poteca"
     }
 
     companion object {
@@ -164,46 +177,5 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
         val RO = Speech(Lang.RO, null)
 
         fun of(lang: Lang): Speech = if (lang == Lang.RO) RO else EN
-
-        /** Feminine colour, agreeing with "pârtia". */
-        fun roColour(d: PisteDifficulty): String = when (d) {
-            PisteDifficulty.NOVICE -> "verde"
-            PisteDifficulty.EASY -> "albastră"
-            PisteDifficulty.INTERMEDIATE -> "roșie"
-            PisteDifficulty.ADVANCED -> "neagră"
-            PisteDifficulty.EXPERT -> "dublu neagră"
-            PisteDifficulty.FREERIDE -> "de freeride"
-        }
-
-        /** Lift noun with the definite article, as said on a Romanian mountain. */
-        fun roLiftNoun(t: LiftType?): String = when (t) {
-            LiftType.CHAIR_LIFT -> "telescaunul"
-            LiftType.GONDOLA -> "telegondola"
-            LiftType.CABLE_CAR -> "telecabina"
-            LiftType.MIXED_LIFT -> "telemixul"
-            LiftType.DRAG_LIFT, LiftType.T_BAR, LiftType.J_BAR, LiftType.PLATTER, LiftType.ROPE_TOW -> "teleschiul"
-            LiftType.MAGIC_CARPET -> "banda rulantă"
-            LiftType.FUNICULAR -> "funicularul"
-            null -> "instalația"
-        }
-
-        /** Lift noun without the article, for labels: "Telescaun Fortini". */
-        fun roLiftKind(t: LiftType?): String = when (t) {
-            LiftType.CHAIR_LIFT -> "telescaun"
-            LiftType.GONDOLA -> "telegondolă"
-            LiftType.CABLE_CAR -> "telecabină"
-            LiftType.MIXED_LIFT -> "telemix"
-            LiftType.DRAG_LIFT, LiftType.T_BAR, LiftType.J_BAR, LiftType.PLATTER, LiftType.ROPE_TOW -> "teleschi"
-            LiftType.MAGIC_CARPET -> "bandă rulantă"
-            LiftType.FUNICULAR -> "funicular"
-            null -> "instalație"
-        }
-
-        /** Romanian counts take "de" from 20 on: "5 minute", "20 de minute", "101 minute". */
-        fun roCount(n: Int, one: String, many: String): String = when {
-            n == 1 -> "1 $one"
-            n < 20 || n % 100 in 1..19 -> "$n $many"
-            else -> "$n de $many"
-        }
     }
 }

@@ -9,6 +9,7 @@
 
 import { sameArea, sameWorld } from './rideshare.js';
 import { isSkiing } from './friendrequests.js';
+import { texts } from './texts.js';
 
 export const DAY_START_SCHEMA = `
 ALTER TABLE locations ADD COLUMN IF NOT EXISTS day_start double precision;
@@ -45,27 +46,16 @@ export const ACTIVE_S = 15 * 60;
 const SAME_AREA_M = 25000;
 const SAME_DAY_S = 4 * 3600;
 
-function names(list, lang) {
-  if (list.length === 1) return list[0];
-  const and = lang === 'ro' ? 'și' : 'and';
-  return `${list.slice(0, -1).join(', ')} ${and} ${list[list.length - 1]}`;
+function names(list, t) {
+  return list.length === 1 ? list[0] : t('and', { first: list.slice(0, -1).join(', '), last: list[list.length - 1] });
 }
 
 /** The push words: one friend "started skiing at X", several "are skiing at X". */
 export function dayStartText(friendNames, areaName, lang) {
-  const who = names(friendNames, lang);
-  const ro = lang === 'ro';
-  const at = areaName ? (ro ? ` la ${areaName}` : ` at ${areaName}`) : '';
-  if (friendNames.length === 1) {
-    return {
-      title: ro ? `${who} a început ziua de schi${at}` : `${who} started skiing${at}`,
-      body: ro ? 'Vezi unde e pe hartă.' : 'See where on the map.',
-    };
-  }
-  return {
-    title: ro ? `${who} schiază${at}` : `${who} are skiing${at}`,
-    body: ro ? 'Vezi unde sunt pe hartă.' : 'See where they are on the map.',
-  };
+  const t = texts(lang);
+  const who = names(friendNames, t);
+  const key = friendNames.length === 1 ? 'friendStarted' : 'friendsSkiing';
+  return { title: areaName ? t(`${key}At`, { who, place: areaName }) : t(key, { who }), body: t(`${key}Body`) };
 }
 
 export function dayStartRoutes(ctx) {

@@ -180,6 +180,8 @@ targets:
       - path: PistioWatch
       - path: WatchShared
       - path: LiftIconAssets
+      - path: shared/strings
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pistio.ios.watchkitapp

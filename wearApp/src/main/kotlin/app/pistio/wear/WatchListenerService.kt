@@ -35,7 +35,7 @@ class WatchListenerService : WearableListenerService() {
 
     private fun notify(s: WatchState) {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("guidance", s.t("Guidance", "Indicații"), NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.createNotificationChannel(NotificationChannel("guidance", s.texts.guidance, NotificationManager.IMPORTANCE_HIGH).apply {
             enableVibration(false) // our own patterns
         })
         val open = PendingIntent.getActivity(this, 0, Intent(this, WatchActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

@@ -200,7 +200,7 @@ private fun DayRow(d: DaySummary, sp: Speech, modifier: Modifier) {
             Column(Modifier.width(54.dp).background(Brand.hero, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${date.dayOfMonth}", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                Text(date.month.getDisplayName(java.time.format.TextStyle.SHORT, if (sp.isRomanian) java.util.Locale.forLanguageTag("ro") else java.util.Locale.getDefault()).uppercase(),
+                Text(date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.forLanguageTag(sp.lang.tag)).uppercase(),
                     style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
             }
             Spacer(Modifier.width(14.dp))
@@ -213,7 +213,7 @@ private fun DayRow(d: DaySummary, sp: Speech, modifier: Modifier) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(Format.speed(d.stats.topSpeed).substringBefore(' '), style = MaterialTheme.typography.headlineSmall, color = Brand.Blue)
-                Text(sp.t("KM/H TOP", "KM/H MAX"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(sp.texts.kmHTop, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -247,8 +247,8 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = {},
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.t("Back", "Înapoi")) } },
-            actions = { IconButton(onClick = { vm.logbook.delete(summary.id); onBack() }) { Icon(Icons.Filled.Delete, sp.t("Delete day", "Șterge ziua")) } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) } },
+            actions = { IconButton(onClick = { vm.logbook.delete(summary.id); onBack() }) { Icon(Icons.Filled.Delete, sp.texts.deleteDay) } },
         )
         val d = day ?: return@Column
         val ins = insights
@@ -269,23 +269,23 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
                 selected?.let { i -> SelectionChip(ins, i, sp, Modifier.align(Alignment.TopStart).padding(10.dp)) }
                 FilledTonalIconButton(onClick = { fullscreen = true }, Modifier.align(Alignment.BottomEnd).padding(10.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.White, contentColor = Brand.Navy)) {
-                    Icon(Icons.Filled.Fullscreen, sp.t("Full-screen map", "Hartă pe tot ecranul"))
+                    Icon(Icons.Filled.Fullscreen, sp.texts.fullScreenMap)
                 }
             }
             if (ins.speedLines.isNotEmpty()) SpeedLegend(ins.speedScale, sp, Modifier.padding(top = 8.dp, start = 4.dp))
             ins.longestRun?.let { best -> BestRun(best, sp) { selected = ins.entries.indexOf(best) } }
-            SectionTitle(sp.t("Stats", "Statistici"), Modifier.padding(top = 16.dp))
+            SectionTitle(sp.texts.stats, Modifier.padding(top = 16.dp))
             StatsGrid(ins.stats, sp)
             HighlightsCard(ins, sp, onOpen = { selected = it })
-            SectionTitle(sp.t("Timeline", "Cronologie"), Modifier.padding(top = 16.dp))
+            SectionTitle(sp.texts.timeline, Modifier.padding(top = 16.dp))
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(22.dp)).padding(vertical = 6.dp)) {
                 ins.entries.forEachIndexed { i, e ->
                     EntryRow(ins, i, e, sp, selected == i) { selected = if (selected == i) null else i }
                 }
             }
             d.originalFileName?.let {
-                SectionTitle(sp.t("Imported", "Importat"), Modifier.padding(top = 16.dp))
-                Text("$it · ${d.points.size} ${sp.t("points", "puncte")}", style = MaterialTheme.typography.bodySmall)
+                SectionTitle(sp.texts.imported, Modifier.padding(top = 16.dp))
+                Text("$it · ${d.points.size} ${sp.texts.points}", style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -374,7 +374,7 @@ private fun dayItems(ins: DayInsights, picked: Int?, density: Float): List<MapIt
 @Composable
 private fun SpeedLegend(scale: SpeedBands.Scale, sp: Speech, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(sp.t("Speed", "Viteză"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(sp.texts.speed, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
         Text(Format.speed(scale.slow), style = MaterialTheme.typography.labelSmall)
         Box(Modifier.padding(horizontal = 6.dp).width(84.dp).height(6.dp)
@@ -413,8 +413,8 @@ private fun FullScreenDay(resort: app.pistio.core.map.ResortMap?, ins: DayInsigh
                 Column(Modifier.fillMaxWidth().height(screen * 0.72f).navigationBarsPadding()) {
                     Column(Modifier.padding(horizontal = 20.dp)) {
                         Text(Format.day(summary.start).uppercase(), fontFamily = PistioType.Display, style = MaterialTheme.typography.titleLarge, color = Brand.Navy)
-                        Text("${ins.stats.runs} ${sp.t("runs", "coborâri")} · ${Format.distance(ins.stats.downhillDistance)} ${sp.t("skied", "schiat")} · ${Format.distance(ins.stats.verticalDescent)} ${sp.t("vertical", "diferență de nivel")} · " +
-                            "${ins.stats.liftRides} ${sp.t("lifts", "urcări")}", style = MaterialTheme.typography.bodySmall,
+                        Text("${ins.stats.runs} ${sp.texts.runsLower} · ${Format.distance(ins.stats.downhillDistance)} ${sp.texts.skied} · ${Format.distance(ins.stats.verticalDescent)} ${sp.texts.verticalLower} · " +
+                            "${ins.stats.liftRides} ${sp.texts.liftRidesLower}", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (ins.speedLines.isNotEmpty()) SpeedLegend(ins.speedScale, sp, Modifier.padding(top = 6.dp))
                     }
@@ -433,7 +433,7 @@ private fun FullScreenDay(resort: app.pistio.core.map.ResortMap?, ins: DayInsigh
                 Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     FilledTonalIconButton(onClick = onClose,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.White, contentColor = Brand.Navy)) {
-                        Icon(Icons.Filled.Close, sp.t("Close map", "Închide harta"))
+                        Icon(Icons.Filled.Close, sp.texts.closeMap)
                     }
                     Spacer(Modifier.width(8.dp))
                     selected?.let { SelectionChip(ins, it, sp, Modifier.weight(1f, fill = false)) }
@@ -487,37 +487,37 @@ private fun EntryDetail(ins: DayInsights, e: DayEntry, sp: Speech) {
                 if (e.slopes.size > 1) Text(DayInsights.route(e, sp), style = MaterialTheme.typography.bodySmall, color = Brand.Blue,
                     modifier = Modifier.padding(bottom = 8.dp))
                 Row {
-                    MiniStat(Format.distance(e.distance), sp.t("Distance", "Distanță"), Modifier.weight(1f))
-                    MiniStat(Format.distance(e.vertical), sp.t("Vertical", "Diferență"), Modifier.weight(1f))
-                    MiniStat(Format.duration(e.movingTime), sp.t("Skiing", "Pe schiuri"), Modifier.weight(1f))
+                    MiniStat(Format.distance(e.distance), sp.texts.distance, Modifier.weight(1f))
+                    MiniStat(Format.distance(e.vertical), sp.texts.vertical, Modifier.weight(1f))
+                    MiniStat(Format.duration(e.movingTime), sp.texts.timeOnSkis, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Row {
-                    MiniStat(Format.speed(e.topSpeed), sp.t("Top", "Maximă"), Modifier.weight(1f), Brand.Blue)
-                    MiniStat(Format.speed(e.averageSpeed), sp.t("Typical", "Tipică"), Modifier.weight(1f))
-                    MiniStat(if (e.pause >= 30) Format.duration(e.pause) else "–", sp.t("Stopped", "Oprit"), Modifier.weight(1f))
+                    MiniStat(Format.speed(e.topSpeed), sp.texts.topSpeedShort, Modifier.weight(1f), Brand.Blue)
+                    MiniStat(Format.speed(e.averageSpeed), sp.texts.typical, Modifier.weight(1f))
+                    MiniStat(if (e.pause >= 30) Format.duration(e.pause) else "–", sp.texts.stopped, Modifier.weight(1f))
                 }
                 val profile = remember(e) { ins.profile(e) }
                 if (profile.size > 2) {
                     Spacer(Modifier.height(10.dp))
                     ProfileChart(profile, showSpeed = true, Modifier.fillMaxWidth().height(110.dp))
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LegendDot(Brand.Blue); Text(sp.t(" Speed  ", " Viteză  "), style = MaterialTheme.typography.labelSmall)
-                        LegendDot(Color(0xFF9AA8B8)); Text(sp.t(" Altitude", " Altitudine"), style = MaterialTheme.typography.labelSmall)
+                        LegendDot(Brand.Blue); Text(sp.texts.speedPart, style = MaterialTheme.typography.labelSmall)
+                        LegendDot(Color(0xFF9AA8B8)); Text(sp.texts.altitude, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
             DayEntryKind.LIFT -> {
                 Row {
-                    MiniStat(Format.duration(e.movingTime), sp.t("Ride", "Urcare"), Modifier.weight(1f))
-                    MiniStat(if (e.wait >= 30) Format.duration(e.wait) else sp.t("None", "Deloc"), sp.t("Queue", "Coadă"), Modifier.weight(1f),
+                    MiniStat(Format.duration(e.movingTime), sp.texts.ride, Modifier.weight(1f))
+                    MiniStat(if (e.wait >= 30) Format.duration(e.wait) else sp.texts.none, sp.texts.queueTitle, Modifier.weight(1f),
                         if (e.wait >= 300) Brand.Signal else Color.Unspecified)
-                    MiniStat("+" + Format.distance(e.vertical), sp.t("Climb", "Diferență"), Modifier.weight(1f))
+                    MiniStat("+" + Format.distance(e.vertical), sp.texts.climb, Modifier.weight(1f))
                 }
                 // Every ride on this lift that day with its measured queue, this one in bold.
                 val rides = remember(ins, e) { e.way?.let { app.pistio.core.routing.LiftWaitInfo.dayRides(ins.entries, it.id, sp) }.orEmpty() }
                 if (rides.isNotEmpty()) LiftWaitRows(app.pistio.core.routing.LiftWaitInfo(null, null, "", rides),
-                    sp.t("Your rides on this lift", "Urcările tale cu instalația"), Modifier.padding(top = 10.dp), highlightAt = e.start)
+                    sp.texts.yourRidesOnThisLift, Modifier.padding(top = 10.dp), highlightAt = e.start)
             }
             DayEntryKind.BREAK -> {}
         }
@@ -570,39 +570,39 @@ private fun ProfileChart(samples: List<ProfileSample>, showSpeed: Boolean, modif
 @Composable
 private fun HighlightsCard(ins: DayInsights, sp: Speech, onOpen: (Int) -> Unit) {
     if (ins.entries.isEmpty()) return
-    SectionTitle(sp.t("Highlights", "Repere"), Modifier.padding(top = 16.dp))
+    SectionTitle(sp.texts.highlights, Modifier.padding(top = 16.dp))
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(22.dp))) {
         Column(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val label = Color.White.copy(alpha = 0.65f)
             Row {
-                HighlightTile(ins.longestRun?.let { Format.distance(it.distance) } ?: "–", sp.t("Longest run", "Cea mai lungă"),
+                HighlightTile(ins.longestRun?.let { Format.distance(it.distance) } ?: "–", sp.texts.longestRun,
                     ins.longestRun?.let { DayInsights.title(it, sp) }, Color.White, label, Modifier.weight(1f)) {
                     ins.longestRun?.let { onOpen(ins.entries.indexOf(it)) }
                 }
-                HighlightTile(ins.fastestRun?.let { Format.speed(it.topSpeed) } ?: "–", sp.t("Fastest run", "Cea mai rapidă"),
+                HighlightTile(ins.fastestRun?.let { Format.speed(it.topSpeed) } ?: "–", sp.texts.fastestRun,
                     ins.fastestRun?.let { DayInsights.title(it, sp) }, Brand.Teal, label, Modifier.weight(1f)) {
                     ins.fastestRun?.let { onOpen(ins.entries.indexOf(it)) }
                 }
             }
             Row {
                 val slope = ins.mostSkiedSlope
-                HighlightTile(slope?.let { "${it.times}×" } ?: "–", sp.t("Most skied", "Cea mai schiată"),
+                HighlightTile(slope?.let { "${it.times}×" } ?: "–", sp.texts.mostSkied,
                     slope?.let { sp.shortName(it.way) }, Color.White, label, Modifier.weight(1f)) {}
                 val lift = ins.favouriteLift
-                HighlightTile(lift?.let { "${it.rides}×" } ?: "–", sp.t("Favourite lift", "Liftul preferat"),
+                HighlightTile(lift?.let { "${it.rides}×" } ?: "–", sp.texts.favouriteLift,
                     lift?.let { sp.shortName(it.way) }, Color.White, label, Modifier.weight(1f)) {}
             }
         }
         Column(Modifier.padding(16.dp)) {
             val split = ins.timeSplit
             val parts = listOf(
-                Triple(sp.t("Skiing", "Schi"), split.skiing, Brand.Blue),
-                Triple(sp.t("Lifts", "Lifturi"), split.lifts, Color(DayInsights.LIFT)),
-                Triple(sp.t("Queues", "Cozi"), split.queues, Brand.Signal),
-                Triple(sp.t("Breaks", "Pauze"), split.breaks, Color(0xFFB0BEC5)),
+                Triple(sp.texts.skiingActivity, split.skiing, Brand.Blue),
+                Triple(sp.texts.lifts, split.lifts, Color(DayInsights.LIFT)),
+                Triple(sp.texts.queues, split.queues, Brand.Signal),
+                Triple(sp.texts.breaks, split.breaks, Color(0xFFB0BEC5)),
             )
-            Text(sp.t("Where the time went", "Unde a mers timpul"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(sp.texts.whereTheTimeWent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape)) {
                 parts.filter { it.second > 0 }.forEach { (_, v, c) -> Box(Modifier.weight(v.toFloat()).fillMaxHeight().background(c)) }
@@ -622,7 +622,7 @@ private fun HighlightsCard(ins: DayInsights, sp: Speech, onOpen: (Int) -> Unit) 
             val profile = remember(ins) { ins.altitudeProfile() }
             if (profile.size > 2) {
                 Spacer(Modifier.height(14.dp))
-                Text(sp.t("Altitude through the day", "Altitudinea de-a lungul zilei"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(sp.texts.altitudeThroughTheDay, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 ProfileChart(profile, showSpeed = false, Modifier.fillMaxWidth().height(90.dp))
                 Row(Modifier.fillMaxWidth()) {
@@ -678,7 +678,7 @@ private fun ImportSheet(vm: AppViewModel, sp: Speech) {
                         when (r.status) {
                             ImportStatus.IMPORTED -> Text(LogbookWords.days(r.dayCount, sp), color = Color(0xFF2E7D32))
                             ImportStatus.DUPLICATE -> Text(LogbookWords.already(sp), color = Color.Gray)
-                            ImportStatus.FAILED -> Text(if (sp.isRomanian) LogbookWords.unreadable(sp) else r.message ?: LogbookWords.unreadable(sp), color = Color(0xFFD32F2F), maxLines = 2,
+                            ImportStatus.FAILED -> Text(LogbookWords.unreadable(sp), color = Color(0xFFD32F2F), maxLines = 2,
                                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         }
                     }

@@ -44,7 +44,7 @@ struct FriendsView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(s.title).font(.body(17, .bold)).foregroundStyle(Color.brandInk)
                             Text(s.text).font(.body(13)).foregroundStyle(.secondary)
-                            Button(crew == nil ? sp.t(en: "Start a crew", ro: "Faceți gașcă") : sp.t(en: "Add to the crew", ro: "Adaugă în gașcă")) {
+                            Button(crew == nil ? sp.texts.startACrew : sp.texts.addToTheCrew) {
                                 if let crew { model.social.addMembers(crew, friendIds: s.friendIds, lang: sp.lang) }
                                 else { model.social.createGroup(name: s.groupName, friendIds: s.friendIds, meId: model.userId,
                                                                 meName: model.settings.displayName, activate: true) }
@@ -59,8 +59,7 @@ struct FriendsView: View {
                 Section {
                     let groups = model.social.activeGroups.sorted { $0.name < $1.name }
                     if groups.isEmpty {
-                        Text(sp.t(en: "Your crew for the trip, or every year: pick friends, share the group's link, and on the slopes see only them.",
-                                  ro: "Gașca de tură sau de fiecare an: alegi prieteni, trimiți linkul grupului și pe pârtie îi vezi doar pe ei."))
+                        Text(sp.texts.yourCrewForTheTrip)
                             .font(.body(14)).foregroundStyle(CardColor.muted)
                     }
                     ForEach(groups, id: \.id) { g in
@@ -69,10 +68,10 @@ struct FriendsView: View {
                     .listRowInsets(EdgeInsets()).listRowBackground(CardColor.tile)
                 } header: {
                     HStack {
-                        FriendCardHeading(text: sp.t(en: "Groups", ro: "Grupuri"))
+                        FriendCardHeading(text: sp.texts.groups)
                         Spacer()
                         Button { newGroup = true } label: {
-                            Text(sp.t(en: "New group", ro: "Grup nou")).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
+                            Text(sp.texts.aNewGroup).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
                                 .frame(minHeight: 48).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -83,10 +82,8 @@ struct FriendsView: View {
                 Section {
                     if model.social.graph.friends.isEmpty, !model.friendNudge.shows(.friends) {
                         let demo = model.friends.friends.map(\.name).joined(separator: ", ")
-                        Text(sp.t(en: "No friends yet. Send an invite: they're your friend as soon as they open it.",
-                                  ro: "Încă nu ai prieteni aici. Trimite o invitație: devin prietenii tăi imediat ce o deschid.")
-                             + (demo.isEmpty ? "" : sp.t(en: " Until then, the skiers on the map (\(demo)) are demo friends so you can try regrouping.",
-                                                        ro: " Până atunci, schiorii de pe hartă (\(demo)) sunt prieteni demo, ca să poți încerca regruparea.")))
+                        Text(sp.texts.noFriendsYetSendAn
+                             + (demo.isEmpty ? "" : sp.texts.untilThenTheSkiersOn(live: demo)))
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     ForEach(friendsInOrder, id: \.id) { f in
@@ -99,7 +96,7 @@ struct FriendsView: View {
                     .listRowInsets(EdgeInsets()).listRowBackground(CardColor.tile)
                 } header: {
                     if !model.social.graph.friends.isEmpty || !model.friendNudge.shows(.friends) {
-                        FriendCardHeading(text: sp.t(en: "Friends", ro: "Prieteni")).textCase(nil)
+                        FriendCardHeading(text: sp.texts.friends).textCase(nil)
                     }
                 }
 
@@ -116,29 +113,27 @@ struct FriendsView: View {
                                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.borderless)
-                                .accessibilityLabel(sp.t(en: "Remove", ro: "Șterge"))
+                                .accessibilityLabel(sp.texts.remove)
                             }
                         }
                         .swipeActions {
                             if a.ownerId == model.userId {
-                                Button(sp.t(en: "Remove", ro: "Șterge"), role: .destructive) { model.social.removeAlias(a.id) }
+                                Button(sp.texts.remove, role: .destructive) { model.social.removeAlias(a.id) }
                             }
                         }
                     }
-                    if model.map != nil { Button(sp.t(en: "Add a name", ro: "Adaugă un nume")) { picking = true } }
+                    if model.map != nil { Button(sp.texts.addAName) { picking = true } }
                 } header: {
-                    Text(sp.t(en: "Our names for lifts and slopes", ro: "Cum le spunem noi"))
+                    Text(sp.texts.ourNamesForLiftsAnd)
                 } footer: {
-                    Text(sp.t(en: "Say “take me to N1” and hear “Take N1, the Fortini chairlift”. Teach a name by voice: “call this lift N1”, or “N1 is the Fortini chair for the group”.",
-                              ro: "Zi „du-mă la N1” și auzi „Ia N1, telescaunul Fortini”. Învață un nume vocal: „numește telescaunul ăsta N1” sau „N1 înseamnă telescaunul Fortini pentru grup”."))
+                    Text(sp.texts.sayTakeMeToN1And)
                 }
 
                 Section {
                     @Bindable var settings = model.settings
-                    Toggle(sp.t(en: "Share my live location", ro: "Partajează locația mea"), isOn: $settings.shareLiveLocation)
+                    Toggle(sp.texts.shareMyLiveLocation, isOn: $settings.shareLiveLocation)
                 } footer: {
-                    Text(sp.t(en: "While you ski, friends at the same ski area as you see where you are. Off anytime: they'll see “location paused”.",
-                              ro: "Cât schiezi, prietenii din aceeași zonă de schi văd unde ești. Oprește oricând: vor vedea „locație pe pauză”."))
+                    Text(sp.texts.whileYouSkiFriendsAtTheSameSki)
                 }
             }
             .scrollContentBackground(.hidden).background(CardColor.page)
@@ -178,8 +173,8 @@ struct FriendsView: View {
 
     private func aliasDetail(_ a: Alias) -> String {
         let way = model.map?.ways[a.wayId].map { sp.shortName(way: $0) }
-        let who = a.scope == .personal ? sp.t(en: "just me", ro: "doar eu")
-            : model.social.graph.groups.first { $0.id == a.groupId }?.name ?? sp.t(en: "group", ro: "grup")
+        let who = a.scope == .personal ? sp.texts.justMe
+            : model.social.graph.groups.first { $0.id == a.groupId }?.name ?? sp.texts.group
         let by = a.ownerId == model.userId ? nil : a.ownerName
         return [way, who, by].compactMap { $0 }.joined(separator: " · ")
     }
@@ -197,7 +192,7 @@ private struct FriendsHero: View {
 
     var body: some View {
         let sp = model.speech
-        HeroHeader(eyebrow: nil, title: sp.t(en: "Ski together", ro: "Schiați împreună")) {
+        HeroHeader(eyebrow: nil, title: sp.texts.skiTogether) {
             // Side by side, or one under the other when the words don't fit.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) { buttons(sp) }
@@ -232,19 +227,19 @@ struct InviteButton: View {
             // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
             if group == nil { askNearby = true } else { shareLink() }
         } label: {
-            Label(prominent ? sp.t(en: "Add a friend", ro: "Adaugă un prieten") : sp.t(en: "Invite", ro: "Invită"),
+            Label(prominent ? sp.texts.addAFriend : sp.texts.invite,
                   systemImage: prominent ? "person.crop.circle.badge.plus" : "square.and.arrow.up")
                 .fontWeight(prominent ? .bold : .regular)
         }
         .buttonStyle(.borderedProminent)
         .tint(prominent ? .brandTeal : .brandBlue)
         .foregroundStyle(prominent ? Color.brandNavy : .white)
-        .confirmationDialog(sp.t(en: "Is your friend next to you?", ro: "Prietenul tău e lângă tine?"),
+        .confirmationDialog(sp.texts.itIsYourFriendNextTo,
                             isPresented: $askNearby, titleVisibility: .visible) {
-            Button(sp.t(en: "Yes, shake phones together", ro: "Da, scuturăm telefoanele")) { shaking = true }
-            Button(sp.t(en: "No, find them on Pistio", ro: "Nu, îl caut pe Pistio")) { finding = true }
-            Button(sp.t(en: "No, send a link", ro: "Nu, trimit un link")) { shareLink() }
-            Button(sp.t(en: "Cancel", ro: "Anulează"), role: .cancel) {}
+            Button(sp.texts.yesShakePhonesTogether) { shaking = true }
+            Button(sp.texts.noFindThemOnPistio) { finding = true }
+            Button(sp.texts.noSendALink) { shareLink() }
+            Button(sp.texts.cancel, role: .cancel) {}
         }
         .sheet(isPresented: $finding) {
             FindFriendSheet { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
@@ -366,7 +361,7 @@ private struct FriendRow: View {
     private func status(_ sp: Speech, _ now: Date) -> String {
         guard let l = live else {
             let since = Format.day(friend.since)
-            return sp.t(en: "Friends since \(since)", ro: "Prieteni din \(since)")
+            return sp.texts.friendsSince(day: since)
         }
         if l.sharingPaused { return FriendCard.shared.paused(sp: sp) }
         if l.isStale(now: now) { return FriendCard.shared.kicker(updatedAt: l.updatedAt.epoch, now: now.epoch, stale: true, sp: sp) }
@@ -387,8 +382,8 @@ private struct GroupWayPicker: View {
                  id: \.id) { w in
                 Button { onPick(w) } label: { SlopeRow(way: w) }.buttonStyle(.plain)
             }
-            .searchable(text: $query, prompt: sp.t(en: "Name, number or colour", ro: "Nume, număr sau culoare"))
-            .navigationTitle(sp.t(en: "Which lift or slope?", ro: "Ce instalație sau pârtie?"))
+            .searchable(text: $query, prompt: sp.texts.nameNumberOrColour)
+            .navigationTitle(sp.texts.whichLiftOrSlope)
         }
     }
 }
@@ -409,27 +404,27 @@ struct NicknameSheet: View {
         let groups = model.social.activeGroups
         NavigationStack {
             Form {
-                TextField(sp.t(en: "N1, the yellow bubble…", ro: "N1, bula galbenă…"), text: $phrase)
-                Picker(sp.t(en: "Who uses this name?", ro: "Cine folosește numele?"), selection: $groupId) {
-                    Text(sp.t(en: "Just me", ro: "Doar eu")).tag(String?.none)
+                TextField(sp.texts.n1TheYellowBubble, text: $phrase)
+                Picker(sp.texts.whoUsesThisName, selection: $groupId) {
+                    Text(sp.texts.justMeTitle).tag(String?.none)
                     ForEach(groups, id: \.id) { g in Text(g.name).tag(Optional(g.id)) }
                 }
                 let existing = sp.aliases?.forWay(wayId: way.id) ?? []
                 if !existing.isEmpty {
-                    Section(sp.t(en: "Already called", ro: "I se mai spune")) {
+                    Section(sp.texts.alreadyCalled) {
                         ForEach(existing, id: \.id) { Text("“\($0.phrase)”") }
                     }
                 }
             }
-            .navigationTitle(sp.t(en: "What do you call \(sp.shortName(way: way))?", ro: "Cum îi zici la \(sp.shortName(way: way))?"))
+            .navigationTitle(sp.texts.whatDoYouCall(shortName: sp.shortName(way: way)))
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 if !chosen { groupId = groups.max { $0.createdAt < $1.createdAt }?.id; chosen = true }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(sp.t(en: "Cancel", ro: "Anulează")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(sp.t(en: "Save", ro: "Salvează")) {
+                    Button(sp.texts.save) {
                         if let map = model.map {
                             model.social.addAlias(resortId: map.id, wayId: way.id, phrase: phrase,
                                                   scope: groupId == nil ? .personal : .group, groupId: groupId,
@@ -453,20 +448,19 @@ struct InviteWelcomeModifier: ViewModifier {
         let sp = model.speech
         let w = model.social.welcome
         let ask = (w?.joined ?? false) && !model.settings.shareLiveLocation
-        content.alert(w.map { $0.joined ? ($0.invite.link ? ($0.invite.groupName ?? "") : sp.t(en: "You're skiing with \($0.invite.fromName)", ro: "Schiezi cu \($0.invite.fromName)"))
-                                        : sp.t(en: "Invite", ro: "Invitație") } ?? "",
+        content.alert(w.map { $0.joined ? ($0.invite.link ? ($0.invite.groupName ?? "") : sp.texts.youreSkiingWith(fromName: $0.invite.fromName))
+                                        : sp.texts.inviteTitle } ?? "",
                       isPresented: Binding(get: { model.social.welcome != nil }, set: { if !$0 { model.social.welcome = nil } })) {
             if ask {
-                Button(sp.t(en: "Share my location", ro: "Partajează locația")) { model.settings.shareLiveLocation = true }
-                Button(sp.t(en: "Not now", ro: "Nu acum"), role: .cancel) {}
+                Button(sp.texts.shareMyLocation) { model.settings.shareLiveLocation = true }
+                Button(sp.texts.notNow, role: .cancel) {}
             } else {
                 Button("OK", role: .cancel) {}
             }
         } message: {
             if let w {
-                let who = w.invite.link ? sp.t(en: "the group", ro: "grupul") : w.invite.fromName
-                Text(w.text + (ask ? "\n\n" + sp.t(en: "Share your location so \(who) can find you on the mountain?",
-                                                   ro: "Îți partajezi locația ca \(who) să te găsească pe munte?") : ""))
+                let who = w.invite.link ? sp.texts.theGroup : w.invite.fromName
+                Text(w.text + (ask ? "\n\n" + sp.texts.shareYourLocationSoCan(who: who) : ""))
             }
         }
     }

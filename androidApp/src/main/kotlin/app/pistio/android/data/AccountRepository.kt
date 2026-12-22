@@ -48,7 +48,7 @@ class AccountRepository(private val context: Context) {
 
     /** Shows Google's account picker. [activityContext] must be an Activity. */
     suspend fun signIn(activityContext: Context): Result<Account> {
-        if (!isConfigured) return Result.failure(IllegalStateException(tr("Google sign-in isn't configured in this build (see docs/google-sign-in.md).", "Conectarea cu Google nu e configurată în versiunea asta.")))
+        if (!isConfigured) return Result.failure(IllegalStateException(texts.googleSignInIsntConfigured))
         return try {
             val request = GetCredentialRequest.Builder()
                 .addCredentialOption(GetSignInWithGoogleOption.Builder(webClientId).build())
@@ -62,7 +62,7 @@ class AccountRepository(private val context: Context) {
             idToken = google.idToken
             val account = GoogleIdToken.account(google.idToken, Time.now())
                 ?.let { it.copy(name = it.name ?: google.displayName, pictureUrl = it.pictureUrl ?: google.profilePictureUri?.toString()) }
-                ?: return Result.failure(IllegalStateException(tr("Couldn't read the Google account", "N-am putut citi contul Google")))
+                ?: return Result.failure(IllegalStateException(texts.couldntReadTheGoogleAccount))
             save(account)
             app.pistio.android.Diag.log("auth", "google_ok")
             Result.success(account)
@@ -71,7 +71,7 @@ class AccountRepository(private val context: Context) {
             Result.failure(e)
         } catch (e: GetCredentialException) {
             app.pistio.android.Diag.error("auth", "google_failed", e)
-            Result.failure(IllegalStateException(e.message ?: tr("Google sign-in failed", "N-a mers conectarea cu Google"), e))
+            Result.failure(IllegalStateException(e.message ?: texts.googleSignInFailed, e))
         }
     }
 
@@ -98,7 +98,7 @@ class AccountRepository(private val context: Context) {
      * account's email and password for a server session, then signs in like Google does. The
      * password is never stored or logged. Failures carry a message to show under the fields.
      */
-    suspend fun signInReview(email: String, password: String, ro: Boolean): Result<Account> {
+    suspend fun signInReview(email: String, password: String): Result<Account> {
         val srv = server ?: return Result.failure(IllegalStateException("No server"))
         return try {
             val (id, name) = reviewWithRetry(srv, email.trim(), password)
@@ -108,16 +108,15 @@ class AccountRepository(private val context: Context) {
             Result.success(account)
         } catch (e: PistioServer.Error) {
             app.pistio.android.Diag.log("account", "review_signin_failed", mapOf("status" to e.status, "code" to e.code), "warn")
-            val t = { en: String, roText: String -> if (ro) roText else en }
             Result.failure(IllegalStateException(when (e.status) {
-                401 -> t("Wrong email or password.", "Email sau parolă greșită.")
-                429 -> t("Too many attempts. Try again later.", "Prea multe încercări. Încearcă mai târziu.")
-                404 -> t("Reviewer sign-in isn't available.", "Conectarea pentru evaluatori nu e disponibilă.")
-                else -> t("Couldn't sign in. Try again.", "Nu s-a putut face conectarea. Încearcă din nou.")
+                401 -> texts.wrongEmailOrPassword
+                429 -> texts.tooManyAttemptsTryAgain
+                404 -> texts.reviewerSignInIsntAvailable
+                else -> texts.couldntSignInTryAgain
             }))
         } catch (e: Exception) {
             app.pistio.android.Diag.log("account", "review_signin_failed", mapOf("error" to (e::class.simpleName ?: "io")), "warn")
-            Result.failure(IllegalStateException(if (ro) "Nu s-a putut face conectarea. Verifică internetul." else "Couldn't sign in. Check your connection."))
+            Result.failure(IllegalStateException(texts.couldntSignInCheckYour))
         }
     }
 

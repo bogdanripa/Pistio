@@ -34,27 +34,21 @@ object SignOut {
     /** The server has it: it said so, or the token doesn't work there any more. */
     fun done(status: Int): Boolean = status in 200..299 || status == 401
 
-    fun title(sp: Speech): String = sp.t("Sign out?", "Te deconectezi?")
-    fun message(sp: Speech): String = sp.t("Your ski days stay on this phone. Lost a phone? Sign out on all of them.",
-        "Zilele tale de schi rămân pe acest telefon. Ai pierdut un telefon? Deconectează-te de pe toate.")
-    fun here(sp: Speech): String = sp.t("On this phone", "De pe acest telefon")
-    fun everywhere(sp: Speech): String = sp.t("On all my phones", "De pe toate telefoanele")
+    fun title(sp: Speech): String = sp.texts.signOut
+    fun message(sp: Speech): String = sp.texts.yourSkiDaysStayOn
+    fun here(sp: Speech): String = sp.texts.onThisPhone
+    fun everywhere(sp: Speech): String = sp.texts.onAllMyPhones
 
-    fun failedTitle(sp: Speech): String = sp.t("You're still signed in", "Ești încă conectat")
+    fun failedTitle(sp: Speech): String = sp.texts.youreStillSignedIn
     /** Signing out everywhere needs the server's yes; [status] as in [AccountDeletion.result]. */
     fun failedMessage(status: Int, sp: Speech): String = when (status) {
-        0 -> sp.t("Couldn't reach Pistio, so no phone was signed out. Try again when you have signal.",
-            "Nu am putut ajunge la Pistio, deci niciun telefon nu a fost deconectat. Încearcă din nou când ai semnal.")
-        401 -> sp.t("Your sign-in expired, so your other phones weren't signed out. Sign out on this phone, sign in again, then try once more.",
-            "Conectarea a expirat, deci celelalte telefoane nu au fost deconectate. Deconectează-te de pe acest telefon, conectează-te din nou și mai încearcă o dată.")
-        else -> sp.t("Pistio had a problem, so no phone was signed out. Try again in a few minutes.",
-            "Pistio a avut o problemă, deci niciun telefon nu a fost deconectat. Încearcă din nou peste câteva minute.")
+        0 -> sp.texts.couldntReachPistioSoNo
+        401 -> sp.texts.yourSignInExpiredSo
+        else -> sp.texts.pistioHadAProblemSo
     }
 
     /** On the sign-in screen, when it wasn't this phone's own "Sign out" that led there. */
     fun signInAgain(elsewhere: Boolean, sp: Speech): String =
-        if (elsewhere) sp.t("You signed out on all your phones. Sign in again to use Pistio here.",
-            "Te-ai deconectat de pe toate telefoanele. Conectează-te din nou ca să folosești Pistio aici.")
-        else sp.t("Your sign-in expired. Sign in again; your ski days are still on this phone.",
-            "Conectarea a expirat. Conectează-te din nou; zilele tale de schi sunt încă pe telefon.")
+        if (elsewhere) sp.texts.youSignedOutOnAll
+        else sp.texts.yourSignInExpiredSign
 }

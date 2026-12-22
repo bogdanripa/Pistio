@@ -125,14 +125,14 @@ data class FreshSnow(val cm: Int, val areaName: String, val lat: Double, val lon
             context.getSharedPreferences("freshSnow", Context.MODE_PRIVATE).edit()
                 .putInt("cm", cm).putString("name", name).putString("lat", lat.toString()).putString("lon", lon.toString())
                 .putString("atS", Time.now().toString()).apply()
-            show(context, data["title"] ?: tr("$cm cm of fresh snow at $name", "$cm cm de zăpadă proaspătă la $name"), data["body"].orEmpty(), lat, lon, 31)
+            show(context, data["title"] ?: texts.cmOfFreshSnowAt(cm = cm, name = name), data["body"].orEmpty(), lat, lon, 31)
             Diag.log("push", "snow_shown", mapOf("cm" to cm))
         }
 
         /** Fresh snow or a season opening: tapping opens that resort's page. */
         fun show(context: Context, title: String, body: String, lat: Double?, lon: Double?, id: Int, areaName: String? = null) {
             val nm = context.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Snow and season", "Zăpadă și sezon"), NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, texts.snowAndSeason, NotificationManager.IMPORTANCE_DEFAULT))
             val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(EXTRA_RESORT, true)
                 .apply { if (lat != null && lon != null) putExtra(EXTRA_LAT, lat).putExtra(EXTRA_LON, lon); areaName?.let { putExtra(EXTRA_AREA, it) } }

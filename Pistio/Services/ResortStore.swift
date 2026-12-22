@@ -129,7 +129,7 @@ final class ResortStore {
                 lastError = Self.describe(OverpassError.busy)
                 busyRetry(info)
             } else {
-                lastError = tr("Couldn't load", "Nu s-a încărcat") + " \(info.name). \(Self.describe(error))"
+                lastError = texts.couldntLoad + " \(info.name). \(Self.describe(error))"
             }
         }
     }
@@ -371,17 +371,17 @@ final class ResortStore {
 
     /// Words for people, not NSError codes.
     static func describe(_ error: Error) -> String {
-        if error is OverpassError { return tr("Map servers are busy. We'll keep trying.", "Serverele de hărți sunt ocupate. Mai încercăm.") }
+        if error is OverpassError { return texts.mapServersAreBusyWellKeep }
         if let u = error as? URLError {
             switch u.code {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
-                return tr("You're offline. Connect to the internet to download this ski area.", "Ești offline. Conectează-te la net ca să descarci zona asta.")
-            case .timedOut: return tr("The map server took too long. Try again in a minute.", "Serverul de hărți răspunde greu. Mai încearcă într-un minut.")
-            case .zeroByteResource: return tr("No slopes or lifts were found here.", "N-am găsit pârtii sau instalații aici.")
-            default: return tr("The map server didn't answer. Try again in a minute.", "Serverul de hărți nu răspunde. Mai încearcă într-un minut.")
+                return texts.youreOfflineConnectToThe
+            case .timedOut: return texts.theMapServerTookToo
+            case .zeroByteResource: return texts.noSlopesOrLiftsWere
+            default: return texts.theMapServerDidntAnswer
             }
         }
-        return tr("Something went wrong reading the map data. Try again.", "Ceva n-a mers la citirea hărții. Mai încearcă.")
+        return texts.somethingWentWrongReadingThe
     }
 }
 

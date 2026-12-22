@@ -107,7 +107,7 @@ struct ReportTiles: View {
         }
         .buttonStyle(TilePress())
         .accessibilityLabel(LiveReportStyle.shared.title(kind: k, sp: sp))
-        .accessibilityValue(on ? sp.t(en: "sent", ro: "trimis") : "")
+        .accessibilityValue(on ? sp.texts.sent : "")
         .accessibilityIdentifier("report.\(k.name)")
     }
 }
@@ -171,7 +171,7 @@ struct NearbyReports: View {
         if !reports.isEmpty {
             let canVote = model.canReport
             VStack(alignment: .leading, spacing: 10) {
-                SectionLabel(text: title ?? sp.t(en: "Reported near you", ro: "Raportat lângă tine"))
+                SectionLabel(text: title ?? sp.texts.reportedNearYou)
                 ForEach(reports) { c in card(c, sp: sp, now: now, canVote: canVote) }
             }
         }
@@ -198,12 +198,12 @@ struct NearbyReports: View {
                 }
             }
             if mine || canVote { HStack(spacing: 8) {
-                Text(mine ? sp.t(en: "Your report", ro: "Raportul tău") : sp.t(en: "Still true?", ro: "Încă e așa?"))
+                Text(mine ? sp.texts.yourReport : sp.texts.stillTrue)
                     .font(.body(13, .bold)).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 if !mine {
                     Button { model.contributions.confirm(c.id, by: model.userId) } label: {
-                        Label(sp.t(en: "Yes", ro: "Da"), systemImage: "hand.thumbsup.fill").font(.body(14, .bold))
+                        Label(sp.texts.yesLabel, systemImage: "hand.thumbsup.fill").font(.body(14, .bold))
                             .padding(.horizontal, 14).frame(minHeight: 48)
                             .background(Capsule().fill(Color.brandBlue)).foregroundStyle(.white)
                     }
@@ -211,7 +211,7 @@ struct NearbyReports: View {
                     .disabled(c.confirmations.contains(model.userId))
                 }
                 Button { model.contributions.dispute(c.id, by: model.userId) } label: {
-                    Label(mine ? sp.t(en: "Remove", ro: "Șterge") : sp.t(en: "Gone", ro: "Nu mai e"), systemImage: "xmark")
+                    Label(mine ? sp.texts.remove : sp.texts.gone, systemImage: "xmark")
                         .font(.body(14, .bold)).padding(.horizontal, 14).frame(minHeight: 48)
                         .background(Capsule().stroke(Color.brandNavy.opacity(0.25), lineWidth: 1.5)).foregroundStyle(Color.brandNavy)
                 }
@@ -251,7 +251,7 @@ struct LiveReportSheet: View {
                     Text(SlopeCard.shared.reportAt(sp: sp))
                         .font(.body(13, .bold)).tracking(1.5)
                         .foregroundStyle(scheme == .dark ? Color.brandTeal : Color.brandBlue)
-                    Text((here == nil ? sp.t(en: "Waiting for GPS…", ro: "Se caută GPS…")
+                    Text((here == nil ? sp.texts.waitingForGps
                           : way.map { sp.shortName(way: $0) } ?? SlopeCard.shared.yourSpot(sp: sp)).uppercased())
                         .font(.display(30)).fitLines(nil)
                         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("reportDestination")
@@ -273,8 +273,7 @@ struct LiveReportSheet: View {
                 }
                 ReportTiles(way: way)
                 NearbyReports()
-                Text(sp.t(en: "Shared with skiers at this resort, without your name or position. Reports fade by themselves.",
-                          ro: "Se văd de schiorii din stațiune, fără numele sau poziția ta. Raportările dispar singure."))
+                Text(sp.texts.sharedWithSkiersAtThis)
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(20)

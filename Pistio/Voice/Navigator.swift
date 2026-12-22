@@ -84,7 +84,7 @@ final class Navigator {
     func navigate(to destination: Coordinate, name: String, announce: Bool = true, overview: Bool = false) -> Bool {
         let sp = model.speech
         guard let map = model.map, let router = model.router, let node = map.nearestNode(to: destination) else {
-            reply(sp.t(en: "That works once you're at a ski area.", ro: "Merge când ești într-o zonă de schi.")); return false
+            reply(sp.texts.thatWorksOnceYoureAt); return false
         }
         let here = model.recorder.lastPoint?.coordinate
         if inArea(here), let me = here {
@@ -92,7 +92,7 @@ final class Navigator {
             let riding = ridingLift(at: me)
             guard let r = router.directions(from: me, riding: riding, toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions) else {
                 Diag.log("routing", "no_route", ["to": name, "toNode": node.intValue, "from": me, "profile": profileTag], level: "warn")
-                reply(sp.t(en: "I can't find a way to \(name) from here.", ro: "Nu găsesc o cale spre \(name) de aici.")); return false
+                reply(sp.texts.iCantFindAWay(name: name)); return false
             }
             Diag.log("routing", "route", ["to": name, "toNode": node.intValue, "from": me, "eta": r.duration, "distance": r.distance,
                 "steps": r.steps.map(\.wayId).joined(separator: ","),
@@ -103,23 +103,20 @@ final class Navigator {
             rerouteGate.reset()
             if overview { showOverview(r, title: name) } else { follow(r, title: name, announce: announce && !r.liftsClosed) }
             if r.liftsClosed {
-                reply(sp.t(en: "The lifts have closed for today. Here's the way to \(name) for when they open.",
-                           ro: "Instalațiile s-au închis azi. Iată drumul spre \(name) pentru când se redeschid."))
+                reply(sp.texts.theLiftsHaveClosedFor(name: name))
             } else if !r.avoidedSlopes.isEmpty {
-                reply(sp.t(en: "Only way there includes \(r.avoidedSlopes.joined(separator: ", ")).",
-                           ro: "Singurul drum include \(r.avoidedSlopes.joined(separator: ", ")).")) }
+                reply(sp.texts.onlyWayThereIncludes(route: r.avoidedSlopes.joined(separator: ", "))) }
             return true
         }
         let area = model.resorts.currentInfo?.name ?? map.name
         guard let r = router.routeFromBase(toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions) else {
-            reply(sp.t(en: "I can't find a way to \(name) on the map.", ro: "Nu găsesc o cale spre \(name) pe hartă.")); return false
+            reply(sp.texts.iCantFindAWayTo(name: name)); return false
         }
         stop()
         route = r; title = name; state = .onRoute
         pending = (destination, name); previewArea = area
         model.watchIfReady?.push()
-        reply(sp.t(en: "Directions to \(name) start once you're at \(area). Here's the way from the main lifts.",
-                   ro: "Indicațiile spre \(name) încep când ajungi în \(area). Iată drumul de la telescaunele principale."))
+        reply(sp.texts.directionsToStartOnceYoure(name: name, name2: area))
         return true
     }
 
@@ -139,21 +136,21 @@ final class Navigator {
     /// "Where are the toilets?" By voice it starts guiding to the best; from a chip ([list]) it opens the list instead.
     func findNearby(_ need: Need, stepFree: Bool = false, list: Bool = false) -> String {
         let sp = model.speech
-        guard let router = model.router else { return sp.t(en: "That works once you're at a ski area.", ro: "Merge când ești într-o zonă de schi.") }
+        guard let router = model.router else { return sp.texts.thatWorksOnceYoureAt }
         // Away from the ski area (or no GPS yet): answer from the middle of the area, without guiding.
         let here = model.recorder.lastPoint?.coordinate
         let inside = here.map { model.map?.boundingBox?.contains(c: $0) ?? false } ?? false
         guard let me = inside ? here : model.map?.boundingBox?.center else {
-            return sp.t(en: "I don't know where you are yet. Wait for GPS.", ro: "Încă nu știu unde ești. Așteaptă semnalul GPS.")
+            return sp.texts.iDontKnowWhereYou
         }
         let result = Nearby.shared.find(router: router, from: me, need: need, profile: model.routingProfile,
                                         conditions: model.conditions, speech: sp, stepFreeOnly: stepFree, limit: list ? 5 : 3)
-        let area = model.resorts.currentInfo?.name ?? model.map?.name ?? sp.t(en: "the ski area", ro: "domeniu")
+        let area = model.resorts.currentInfo?.name ?? model.map?.name ?? sp.texts.theSkiArea
         var spoken = result.spoken
         if !inside {
             spoken = result.best == nil
-                ? sp.t(en: "Nothing like that is mapped in \(area).", ro: "Nu e nimic de acest fel pe harta \(area).")
-                : sp.t(en: "You're not in \(area) yet. From the middle of it: ", ro: "Încă nu ești în \(area). Din mijlocul domeniului: ") + result.spoken
+                ? sp.texts.nothingLikeThatIsMapped(area: area)
+                : sp.texts.youreNotInYetFrom(area: area) + result.spoken
         }
         if list {
             nearbyPanel = NearbyPanel(need: need, options: result.options, away: !inside, area: area, summary: spoken)
@@ -417,7 +414,7 @@ final class Navigator {
     /// Says "Yes?" and listens (headset button).
     func promptAndListen() {
         guard !voiceInput.listening else { return }
-        speaker.speak(model.speech.t(en: "Yes?", ro: "Da?")) { [weak self] in self?.listen() }
+        speaker.speak(model.speech.texts.yesLabelQuestion) { [weak self] in self?.listen() }
     }
 
     func listen() {
@@ -436,20 +433,19 @@ final class Navigator {
         let cmd = asked.flatMap { VoiceCommands.shared.answerEnd(text: text, way: $0, s: sp) }
             ?? PistioCore.shared.parseVoice(text: text, map: model.map, speech: sp)
         Diag.log("voice", "command", ["text": text, "intent": cmd.intent.name, "way": cmd.way?.id, "askEnd": cmd.askEnd, "dest": cmd.destinationName])
-        let notFollowing = sp.t(en: "You're not following a route.", ro: "Nu urmezi niciun traseu.")
+        let notFollowing = sp.texts.youreNotFollowingARoute
         let reply: String
         // Kotlin enums arrive as classes; the entry name is the stable thing to switch on.
         switch cmd.intent.name {
         case "NAVIGATE":
             if let dest = cmd.destination {
                 if model.recorder.lastPoint == nil {
-                    reply = sp.t(en: "I don't know where you are yet. Wait for GPS.", ro: "Încă nu știu unde ești. Așteaptă semnalul GPS.")
-                } else if navigate(to: dest, name: cmd.destinationName ?? sp.t(en: "your destination", ro: "destinație"), announce: false) {
+                    reply = sp.texts.iDontKnowWhereYou
+                } else if navigate(to: dest, name: cmd.destinationName ?? sp.texts.yourDestination, announce: false) {
                     reply = guide?.start().text ?? cmd.reply
                 } else {
-                    let dest = cmd.destinationName ?? sp.t(en: "there", ro: "acolo")
-                    reply = sp.t(en: "There's no open way to \(dest) at your level right now.",
-                                 ro: "Acum nu există un drum deschis spre \(dest) pe nivelul tău.")
+                    let dest = cmd.destinationName ?? sp.texts.there
+                    reply = sp.texts.theresNoOpenWayTo(destinationName: dest)
                 }
             } else {
                 if cmd.askEnd, let w = cmd.way { askedEnd = w }
@@ -462,7 +458,7 @@ final class Navigator {
             if !model.recorder.isRecording { model.recorder.startRecording() }
             reply = cmd.reply
         case "STOP_RECORDING":
-            if model.recorder.isRecording { model.recorder.stopRecording(); reply = cmd.reply } else { reply = sp.t(en: "You're not recording.", ro: "Nu înregistrezi acum.") }
+            if model.recorder.isRecording { model.recorder.stopRecording(); reply = cmd.reply } else { reply = sp.texts.youreNotRecording }
         case "REPEAT":
             reply = guide?.repeat().text ?? notFollowing
         case "ETA":
@@ -483,7 +479,7 @@ final class Navigator {
             // Already on the way somewhere: plan it again with the new colours.
             if progress != nil, let r = route, let name = title, let map = model.map, Int(r.destinationNode) < map.nodes.count {
                 navigate(to: map.nodes[Int(r.destinationNode)], name: name, announce: false)
-                reply = cmd.reply + " " + model.speech.t(en: "Route updated.", ro: "Traseu actualizat.")
+                reply = cmd.reply + " " + model.speech.texts.routeUpdated
             } else {
                 reply = cmd.reply
             }
@@ -508,13 +504,13 @@ final class Navigator {
     }
 
     private func whereAmI(_ sp: Speech) -> String {
-        guard let p = model.recorder.lastPoint else { return sp.t(en: "I don't have a GPS position yet.", ro: "Încă nu am o poziție GPS.") }
-        guard let map = model.map else { return sp.t(en: "That works once you're at a ski area.", ro: "Merge când ești într-o zonă de schi.") }
+        guard let p = model.recorder.lastPoint else { return sp.texts.iDontHaveAGps }
+        guard let map = model.map else { return sp.texts.thatWorksOnceYoureAt }
         guard let way = map.nearestWay(to: p.coordinate, maxDistance: 60) else {
-            return sp.t(en: "You're not on a mapped slope or lift.", ro: "Nu ești pe o pârtie sau instalație din hartă.")
+            return sp.texts.youreNotOnAMapped
         }
         let name = sp.name(way: way)
-        return sp.t(en: "You're on \(name).", ro: "Ești pe \(name).")
+        return sp.texts.youreOn(name: name)
     }
 
     // MARK: Headset button
@@ -538,7 +534,7 @@ final class Navigator {
         center.playCommand.isEnabled = on
         center.pauseCommand.isEnabled = on
         MPNowPlayingInfoCenter.default().nowPlayingInfo = on
-            ? [MPMediaItemPropertyTitle: title ?? tr("Route", "Traseu"), MPMediaItemPropertyArtist: tr("Pistio guidance", "Indicații Pistio")]
+            ? [MPMediaItemPropertyTitle: title ?? texts.route, MPMediaItemPropertyArtist: texts.pistioGuidance]
             : nil
     }
 }

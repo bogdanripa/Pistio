@@ -192,14 +192,14 @@ object FriendLive {
     fun ago(seconds: Double, sp: Speech): String {
         val m = (seconds / 60).toInt()
         return when {
-            m < 1 -> sp.t("just now", "acum")
-            m < 60 -> sp.t("$m min ago", "acum $m min")
-            else -> sp.t("${m / 60} h ago", "acum ${m / 60} h")
+            m < 1 -> sp.texts.justNow
+            m < 60 -> sp.texts.minAgo(m)
+            else -> sp.texts.hAgo(m / 60)
         }
     }
 
     /** "Heading to Rifugio Graffer" / "Merge spre Rifugio Graffer". */
-    fun headingTitle(h: HeadingTo, sp: Speech): String = sp.t("Heading to ${h.name}", "Merge spre ${h.name}")
+    fun headingTitle(h: HeadingTo, sp: Speech): String = sp.texts.headingTo(h.name)
 
     /**
      * "ETA ~6 min", "arriving now", or "was due 10 min ago" (their phone hasn't said more since) / Romanian.
@@ -211,10 +211,10 @@ object FriendLive {
         return when {
             left >= 60 -> {
                 val m = max(1, (left / 60).roundToInt())
-                if (m < 60) sp.t("ETA ~$m min", "ajunge în ~$m min") else sp.t("ETA ~${m / 60} h ${m % 60} min", "ajunge în ~${m / 60} h ${m % 60} min")
+                if (m < 60) sp.texts.etaMin(m) else sp.texts.etaHMin(m = m / 60, m2 = m % 60)
             }
-            left > -120 -> sp.t("arriving now", "ajunge acum")
-            else -> sp.t("was due ${ago(-left, sp).removeSuffix(" ago")} ago", "trebuia să ajungă ${ago(-left, sp)}")
+            left > -120 -> sp.texts.arrivingNow
+            else -> sp.texts.wasDue(ago(-left, sp))
         }
     }
 
@@ -252,10 +252,10 @@ enum class OfflineState {
 
     /** Badge text. [pending]: uploads waiting for a connection. */
     fun label(sp: Speech, pending: Int = 0): String = when (this) {
-        AVAILABLE_OFFLINE -> sp.t("Available offline", "Disponibil offline")
-        OFFLINE_READY -> sp.t("Offline · map on phone", "Offline · hartă pe telefon") +
-            (if (pending > 0) sp.t(" · $pending to sync", " · $pending de trimis") else "")
-        OFFLINE_MISSING -> sp.t("Offline · map not saved", "Offline · harta nu e salvată")
-        DOWNLOADING -> sp.t("Saving for offline…", "Se salvează pentru offline…")
+        AVAILABLE_OFFLINE -> sp.texts.availableOffline
+        OFFLINE_READY -> sp.texts.offlineMapOnPhone +
+            (if (pending > 0) sp.texts.toSync(pending) else "")
+        OFFLINE_MISSING -> sp.texts.offlineMapNotSaved
+        DOWNLOADING -> sp.texts.savingForOffline
     }
 }

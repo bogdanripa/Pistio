@@ -133,32 +133,26 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
                 Box(Modifier.size(96.dp).background(Brand.glow, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.LocationOn, null, Modifier.size(52.dp), tint = Color.White)
                 }
-                Text(sp.t("Background location", "Locația în fundal"), style = MaterialTheme.typography.labelLarge,
+                Text(sp.texts.backgroundLocation, style = MaterialTheme.typography.labelLarge,
                     color = Brand.Blue, fontWeight = FontWeight.Black)
-                Text(sp.t("Start your ski day automatically", "Pornește ziua de schi automat"), style = MaterialTheme.typography.headlineSmall,
+                Text(sp.texts.startYourSkiDayAutomatically, style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold, color = Brand.Navy, textAlign = TextAlign.Center)
                 // Google Play's prominent-disclosure wording: what, why, and "even when the app is closed or not in use".
-                Text(sp.t(
-                    "Pistio collects location data to detect when you arrive at a ski area and to auto-start your ski day, even when the app is closed or not in use.",
-                    "Pistio colectează date despre locație ca să detecteze când ajungi într-o zonă de schi și să pornească automat ziua de schi, chiar și când aplicația este închisă sau nu este folosită."),
+                Text(sp.texts.pistioCollectsLocationDataTo,
                     style = MaterialTheme.typography.bodyLarge, color = Brand.Navy, textAlign = TextAlign.Center)
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Point(Icons.Filled.DownhillSkiing, sp.t("\"Welcome to Sinaia\" when you arrive, and your day starts on your first lift.",
-                        "„Bun venit la Sinaia” când ajungi, iar ziua pornește la primul teleschi."))
-                    Point(Icons.Filled.BatteryChargingFull, sp.t("Battery first: no GPS away from ski areas, a rough check a few times a day.",
-                        "Bateria contează: fără GPS departe de pârtii, o verificare aproximativă de câteva ori pe zi."))
-                    Point(Icons.Filled.Undo, sp.t("Not skiing? Undo from the notification. Turn it off any time in More > Notifications.",
-                        "Nu schiezi? Anulează din notificare. Oprești oricând din Mai mult > Notificări."))
+                    Point(Icons.Filled.DownhillSkiing, sp.texts.welcomeToSinaiaWhenYou)
+                    Point(Icons.Filled.BatteryChargingFull, sp.texts.batteryFirstNoGpsAway)
+                    Point(Icons.Filled.Undo, sp.texts.notSkiingUndoFromThe)
                 }
                 if (refused) {
-                    Text(sp.t("To turn it on, choose \"Allow all the time\" for Location in Pistio's settings.",
-                        "Ca s-o pornești, alege „Permite tot timpul” la Locație în setările Pistio."),
+                    Text(sp.texts.toTurnItOnChoose,
                         color = Brand.Signal, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     Button(onClick = {
                         Diag.log("permission", "background_settings_opened", mapOf("from" to from))
                         openAppSettings(context)
                     }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
-                        Icon(Icons.Filled.Settings, null); Spacer(Modifier.width(8.dp)); Text(sp.t("Open settings", "Deschide setările"), fontWeight = FontWeight.Bold)
+                        Icon(Icons.Filled.Settings, null); Spacer(Modifier.width(8.dp)); Text(sp.texts.openSettings, fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Button(onClick = {
@@ -170,13 +164,13 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
                             else -> finish()
                         }
                     }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
-                        Text(sp.t("Continue", "Continuă"), fontWeight = FontWeight.Bold)
+                        Text(sp.texts.continueLabel, fontWeight = FontWeight.Bold)
                     }
                 }
                 TextButton(onClick = {
                     Diag.log("permission", "background_disclosure", mapOf("event" to "declined", "from" to from))
                     onDone(false)
-                }) { Text(sp.t("No thanks", "Nu, mulțumesc")) }
+                }) { Text(sp.texts.noThanks) }
             }
         }
     }
@@ -227,11 +221,11 @@ fun AutoStartSetting(vm: AppViewModel, sp: Speech) {
     val s by vm.settings.state.collectAsStateWithLifecycle()
     val granted = rememberBackgroundGranted(vm)
     var disclose by remember { mutableStateOf(false) }
-    SectionTitle(sp.t("Ski day", "Ziua de schi"))
+    SectionTitle(sp.texts.skiDay)
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(sp.t("Start my ski day automatically", "Pornește ziua de schi automat"), fontWeight = FontWeight.SemiBold)
-            Text(sp.t("On your first lift, with Undo. Pauses and stops by itself.", "La primul teleschi, cu Anulează. Se oprește singură pe pauză și la final."),
+            Text(sp.texts.startMySkiDayAutomatically, fontWeight = FontWeight.SemiBold)
+            Text(sp.texts.onYourFirstLiftWith,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.material3.Switch(s.autoStartDay, { on ->
@@ -243,7 +237,7 @@ fun AutoStartSetting(vm: AppViewModel, sp: Speech) {
     }
     if (s.autoStartDay && !granted) {
         TextButton(onClick = { Diag.log("ui", "tap", mapOf("control" to "allow_all_the_time")); disclose = true }) {
-            Text(sp.t("Needs location \"Allow all the time\"", "Are nevoie de locație „Permite tot timpul”"))
+            Text(sp.texts.needsLocationAllowAllThe)
         }
     }
     if (disclose) BackgroundLocationDisclosure(vm, "settings") { disclose = false }

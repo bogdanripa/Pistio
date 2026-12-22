@@ -15,38 +15,35 @@ enum class NotifyType(val key: String) {
     ARRIVAL("arrival"), BRIEFING("briefing"), SEASON("season"), SNOW("snow"), UPDATES("updates");
 
     fun title(lang: Lang): String {
-        val ro = lang == Lang.RO
         return when (this) {
-            REQUESTS -> if (ro) "Cereri de prietenie" else "Friend requests"
-            FRIEND_DAYS -> if (ro) "Prieteni pe pârtie" else "Friends skiing"
-            MESSAGES -> if (ro) "Mesaje rapide" else "Quick messages"
-            GROUPS -> if (ro) "Grupuri" else "Groups"
-            ARRIVAL -> if (ro) "Sosirea într-o zonă de schi" else "Arriving at a ski area"
-            BRIEFING -> if (ro) "Vremea la ora 7" else "7 AM weather"
-            SEASON -> if (ro) "Deschiderea sezonului" else "Season opening"
-            SNOW -> if (ro) "Zăpadă proaspătă" else "Fresh snow"
-            UPDATES -> if (ro) "Versiune nouă" else "New app version"
+            REQUESTS -> lang.texts.friendRequests
+            FRIEND_DAYS -> lang.texts.friendsSkiing
+            MESSAGES -> lang.texts.quickMessages
+            GROUPS -> lang.texts.groups
+            ARRIVAL -> lang.texts.arrivingAtASkiArea
+            BRIEFING -> lang.texts.n7AmWeather
+            SEASON -> lang.texts.seasonOpening
+            SNOW -> lang.texts.freshSnow
+            UPDATES -> lang.texts.aNewAppVersion
         }
     }
 
     fun detail(lang: Lang): String {
-        val ro = lang == Lang.RO
         return when (this) {
-            REQUESTS -> if (ro) "Cineva vrea să fiți prieteni" else "Someone wants to be friends"
-            FRIEND_DAYS -> if (ro) "Un prieten începe ziua de schi unde ești și tu" else "A friend starts skiing where you are"
-            MESSAGES -> if (ro) "„Așteaptă-mă”, „Ești OK?” și celelalte" else "“Wait for me”, “You OK?” and the rest"
-            GROUPS -> if (ro) "Cineva intră în grup sau te invită" else "Someone joins or invites you"
-            ARRIVAL -> if (ro) "Bun venit, și cine schiază deja acolo" else "Welcome, and who is already skiing there"
-            BRIEFING -> if (ro) "Azi față de ieri, în diminețile când ești într-o stațiune" else "Today vs yesterday, on mornings you're at a resort"
-            SEASON -> if (ro) "Stațiunile unde ai schiat, o dată pe sezon" else "Resorts you've skied, once a season"
-            SNOW -> if (ro) "Stațiuni din ultimele 30 de zile, la cel mult 250 km" else "Resorts from the last 30 days, within 250 km"
-            UPDATES -> if (ro) "O notificare pentru fiecare versiune nouă" else "One notice per new build"
+            REQUESTS -> lang.texts.someoneWantsToBeFriends
+            FRIEND_DAYS -> lang.texts.aFriendStartsSkiingWhere
+            MESSAGES -> lang.texts.waitForMeYouOk
+            GROUPS -> lang.texts.someoneJoinsOrInvitesYou
+            ARRIVAL -> lang.texts.welcomeAndWhoIsAlready
+            BRIEFING -> lang.texts.todayVsYesterdayOnMornings
+            SEASON -> lang.texts.resortsYouveSkiedOnceA
+            SNOW -> lang.texts.resortsFromTheLast30
+            UPDATES -> lang.texts.oneNoticePerNewBuild
         }
     }
 
     companion object {
-        fun needHelpNote(lang: Lang) = if (lang == Lang.RO) "Alertele „Am nevoie de ajutor” de la prieteni vin mereu."
-            else "“Need help” alerts from friends always come through."
+        fun needHelpNote(lang: Lang) = lang.texts.needHelpAlertsFromFriends
     }
 }
 
@@ -90,21 +87,19 @@ data class ArrivalAnswer(val skiing: List<ArrivalFriend> = emptyList())
 object AlsoSkiing {
     /** "Bogdan is also skiing here" / "Bogdan and Filip are also skiing here" / "Bogdan, Filip and 2 more are…"; null if nobody. */
     fun title(names: List<String>, lang: Lang): String? {
-        val ro = lang == Lang.RO
         val n = names.distinct()
         if (n.isEmpty()) return null
-        val and = if (ro) " și " else " and "
+        val and = lang.texts.listAnd
         val who = when (n.size) {
             1 -> n[0]
             2 -> n[0] + and + n[1]
-            else -> n[0] + ", " + n[1] + and + (if (ro) "încă ${n.size - 2}" else "${n.size - 2} more")
+            else -> n[0] + ", " + n[1] + and + (lang.texts.moreWithN(n.size - 2))
         }
-        return if (n.size == 1) (if (ro) "$who schiază și el aici" else "$who is also skiing here")
-        else (if (ro) "$who schiază și ei aici" else "$who are also skiing here")
+        return if (n.size == 1) (lang.texts.itIsAlsoSkiingHere(who))
+        else (lang.texts.areAlsoSkiingHere(who))
     }
 
-    fun body(count: Int, lang: Lang): String = if (lang == Lang.RO) (if (count == 1) "Atinge ca să-l vezi pe hartă." else "Atinge ca să-i vezi pe hartă.")
-        else "Tap to see where on the map."
+    fun body(count: Int, lang: Lang): String = lang.texts.tapToSeeThemOnTheMap(count)
 }
 
 /**

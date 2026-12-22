@@ -13,9 +13,9 @@ struct SlopeSearchView: View {
         var id: String { rawValue }
         @MainActor var label: String {
             switch self {
-            case .all: return tr("All", "Toate")
-            case .slopes: return tr("Slopes", "Pârtii")
-            case .lifts: return tr("Lifts", "Instalații")
+            case .all: return texts.all
+            case .slopes: return texts.slopesTitle
+            case .lifts: return texts.lifts
             }
         }
     }
@@ -31,21 +31,20 @@ struct SlopeSearchView: View {
                             NavigationLink { SlopeDetailView(way: way, onShow: onShow) } label: { SlopeRow(way: way) }
                         }
                     } footer: {
-                        Text(tr("\(Int(map.namedCoverage * 100))% of slopes and lifts have a name or number. Know a missing one? Add it from the Contribute tab.",
-                                "\(Int(map.namedCoverage * 100))% din pârtii și instalații au nume sau număr. Știi vreunul care lipsește? Adaugă-l din Contribuie.")
+                        Text(texts.ofSlopesAndLiftsHaveA(map: Int(map.namedCoverage * 100))
                              + "\n\(map.attribution)")
                     }
                 }
             }
-            .searchable(text: $query, prompt: tr("Name, number or colour", "Nume, număr sau culoare"))
+            .searchable(text: $query, prompt: texts.nameNumberOrColour)
             .safeAreaInset(edge: .top) {
-                Picker(tr("Type", "Tip"), selection: $filter) {
+                Picker(texts.type, selection: $filter) {
                     ForEach(Filter.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
             }
-            .navigationTitle(tr("Slopes & lifts", "Pârtii și instalații"))
+            .navigationTitle(texts.slopesLiftsTitle)
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -80,7 +79,7 @@ struct SlopeRow: View {
             }
             Spacer()
             if way.status == OperatingStatus.closed {
-                Text(tr("Closed", "Închis")).font(.caption.bold()).foregroundStyle(.red)
+                Text(texts.closed).font(.caption.bold()).foregroundStyle(.red)
             }
         }
     }
@@ -99,23 +98,22 @@ struct SlopeDetailView: View {
         List {
             Section {
                 SlopeRow(way: way)
-                LabeledContent(tr("Status", "Stare"), value: statusLabel)
-                LabeledContent(tr("Source", "Sursă"), value: sourceLabel)
-                if let ref = way.ref { LabeledContent(tr("Number", "Număr"), value: ref) }
+                LabeledContent(texts.status, value: statusLabel)
+                LabeledContent(texts.source, value: sourceLabel)
+                if let ref = way.ref { LabeledContent(texts.number, value: ref) }
             }
             Section {
                 let sp = model.speech
                 let names = sp.aliases?.forWay(wayId: way.id) ?? []
                 if !names.isEmpty {
-                    LabeledContent(sp.t(en: "You call it", ro: "Îi zici"), value: names.map { "“\($0.phrase)”" }.joined(separator: ", "))
+                    LabeledContent(sp.texts.youCallItTitle, value: names.map { "“\($0.phrase)”" }.joined(separator: ", "))
                 }
-                Button(sp.t(en: "Add a name", ro: "Adaugă un nume")) { naming = true }
+                Button(sp.texts.addAName) { naming = true }
             } footer: {
-                Text(model.speech.t(en: "Then say “take me to N1” and guidance says “Take N1, the Fortini chairlift”.",
-                                    ro: "Apoi zi „du-mă la N1” și ghidarea spune „Ia N1, telescaunul Fortini”."))
+                Text(model.speech.texts.thenSayTakeMeTo)
             }
             Section {
-                Button(tr("Show on map", "Arată pe hartă")) { onShow(way) }
+                Button(texts.showOnMap) { onShow(way) }
                 if model.onLocation {
                     EndChoice(way: way) { end in
                         model.navigator.navigate(to: way, end: end)
@@ -123,10 +121,7 @@ struct SlopeDetailView: View {
                     }
                 }
             } footer: {
-                Text(tr("Routes respect your ability (\(model.settings.ability.label)) and avoid closed slopes and lifts. "
-                        + "Always follow on-mountain signage and closures.",
-                        "Traseele țin cont de nivelul tău (\(model.settings.ability.label)) și ocolesc ce e închis. "
-                        + "Pe munte, semnele și închiderile au mereu ultimul cuvânt."))
+                Text(texts.routesRespectYourAbilityAnd(label: model.settings.ability.label))
             }
         }
         .navigationTitle(model.speech.shortName(way: way))
@@ -135,17 +130,17 @@ struct SlopeDetailView: View {
 
     private var statusLabel: String {
         switch way.status {
-        case OperatingStatus.open: return tr("Open", "Deschis")
-        case OperatingStatus.closed: return tr("Closed", "Închis")
-        default: return tr("Unknown", "Nu știm")
+        case OperatingStatus.open: return texts.openLabel
+        case OperatingStatus.closed: return texts.closed
+        default: return texts.unknown
         }
     }
 
     private var sourceLabel: String {
         switch way.provenance {
-        case .official: return tr("Resort", "Stațiune")
-        case .community: return tr("Pistio community (verified)", "Comunitatea Pistio (verificat)")
-        case .inferred: return tr("Inferred — not verified", "Dedus, neverificat")
+        case .official: return texts.resortTitle
+        case .community: return texts.pistioCommunityVerified
+        case .inferred: return texts.inferredNotVerifiedTitle
         default: return "OpenStreetMap"
         }
     }

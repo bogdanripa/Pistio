@@ -68,7 +68,7 @@ struct SplashView: View {
                 Spacer()
                 Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 60).foregroundStyle(.white)
                     .scaleEffect(shown ? 1 : 0.85).opacity(shown ? 1 : 0)
-                Text(tr("YOUR CREW. YOUR RUNS.", "GAȘCA TA. PÂRTIA TA.")).font(.display(22)).foregroundStyle(Brand.glow).obliqueLikeTheSite().padding(.top, 18)
+                Text(texts.yourCrewYourRuns).font(.display(22)).foregroundStyle(Brand.glow).obliqueLikeTheSite().padding(.top, 18)
                     .opacity(shown ? 1 : 0)
                 Spacer()
                 PoweredByLaMonitori().opacity(shown ? 1 : 0).offset(y: shown ? 0 : 12).padding(.bottom, 40)
@@ -94,17 +94,17 @@ struct SignInView: View {
                 Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 40).foregroundStyle(.white)
                     .accessibilityLabel("Pistio")
                 Spacer(minLength: 24)
-                Text(tr("SKI & SNOWBOARD COMPANION", "PENTRU SCHI ȘI SNOWBOARD")).font(.body(13, .bold)).tracking(2).foregroundStyle(Color.brandTeal)
+                Text(texts.skiSnowboardCompanion).font(.body(13, .bold)).tracking(2).foregroundStyle(Color.brandTeal)
                 VStack(alignment: .leading, spacing: -6) {
-                    Text(tr("YOUR CREW.", "GAȘCA TA.")).foregroundStyle(.white)
-                    Text(tr("YOUR RUNS.", "PÂRTIA TA.")).foregroundStyle(Brand.glow)
-                    Text(tr("THE WHOLE", "TOT")).foregroundStyle(.white)
-                    Text(tr("MOUNTAIN.", "MUNTELE.")).foregroundStyle(.white)
+                    Text(texts.yourCrew).foregroundStyle(.white)
+                    Text(texts.yourRuns).foregroundStyle(Brand.glow)
+                    Text(texts.theWhole).foregroundStyle(.white)
+                    Text(texts.mountain).foregroundStyle(.white)
                 }
                 .font(.display(64)).minimumScaleFactor(0.6).lineLimit(1)
                 .obliqueLikeTheSite()
                 .padding(.top, 30)
-                Text(tr("Record your day, get voice directions to any slope, and always know where your friends are.", "Îți înregistrezi ziua, vocea te duce la orice pârtie și știi mereu pe unde-ți sunt prietenii."))
+                Text(texts.recordYourDayGetVoice)
                     .font(.body(16)).foregroundStyle(.white.opacity(0.8)).padding(.top, 14)
                 Spacer(minLength: 24)
                 VStack(spacing: 12) {
@@ -121,7 +121,7 @@ struct SignInView: View {
                     } label: {
                         HStack(spacing: 10) {
                             GoogleMark().frame(width: 18, height: 18)
-                            Text(tr("Sign in with Google", "Continuă cu Google")).font(.system(size: 19, weight: .medium))
+                            Text(texts.signInWithGoogle).font(.system(size: 19, weight: .medium))
                         }
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 26))
@@ -133,7 +133,7 @@ struct SignInView: View {
                         Text(e).font(.footnote).foregroundStyle(Color(red: 1, green: 0.7, blue: 0.65)).multilineTextAlignment(.center)
                     }
                     // Store reviewers can't use Google sign-in: a quiet email/password way in for them.
-                    Button(model.speech.t(en: "App reviewer? Sign in with email", ro: "Evaluator? Conectare cu email")) {
+                    Button(model.speech.texts.appReviewerSignInWith) {
                         reviewOpen = true
                     }
                     .font(.caption).foregroundStyle(.white.opacity(0.55))
@@ -142,7 +142,7 @@ struct SignInView: View {
                     Button("Developer sign-in (test builds only)") { account.continueAsDeveloper() }
                         .font(.caption).foregroundStyle(.white.opacity(0.7))
                     #endif
-                    Text(tr("While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.", "Cât schiezi, prietenii din aceeași zonă de schi văd unde ești. Oprești oricând din Setări."))
+                    Text(texts.whileYouSkiFriendsAtTheSame)
                         .font(.body(12)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                 }
@@ -177,7 +177,7 @@ struct ReviewerSignInSheet: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($focus, equals: .email).submitLabel(.next)
                         .onSubmit { focus = .password }
-                    SecureField(sp.t(en: "Password", ro: "Parolă"), text: $password)
+                    SecureField(sp.texts.password, text: $password)
                         .textContentType(.password)
                         .focused($focus, equals: .password).submitLabel(.go)
                         .onSubmit { if ready { submit() } }
@@ -188,18 +188,18 @@ struct ReviewerSignInSheet: View {
                 Section {
                     Button { submit() } label: {
                         HStack {
-                            Text(sp.t(en: "Sign in", ro: "Conectare"))
+                            Text(sp.texts.signIn)
                             if busy { Spacer(); ProgressView() }
                         }
                     }
                     .disabled(!ready)
                 }
             }
-            .navigationTitle(sp.t(en: "Reviewer sign-in", ro: "Conectare evaluator"))
+            .navigationTitle(sp.texts.reviewerSignIn)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(sp.t(en: "Cancel", ro: "Anulează")) { dismiss() }.disabled(busy)
+                    Button(sp.texts.cancel) { dismiss() }.disabled(busy)
                 }
             }
             .onChange(of: email) { error = nil }

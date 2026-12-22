@@ -112,8 +112,8 @@ data class RoutingConditions(
         if (kotlin.math.abs(f - 1) < 0.15) return null
         val r = kotlin.math.round(f * 10).toInt()
         val x = "×${r / 10}.${r % 10}"
-        return if (f > 1) sp.t("Busier than usual today ($x)", "Mai aglomerat ca de obicei azi ($x)")
-        else sp.t("Quieter than usual today ($x)", "Mai liniștit ca de obicei azi ($x)")
+        return if (f > 1) sp.texts.busierThanUsualToday(x)
+        else sp.texts.quieterThanUsualToday(x)
     }
 
     val zone: kotlinx.datetime.TimeZone
@@ -564,8 +564,14 @@ internal class MinHeap {
 }
 
 /** What a skier thinks of a slope colour: "avoid black slopes", "prefer red over black". */
-enum class SlopeChoice(val en: String, val ro: String) {
-    ALLOW("Fine", "Da"), PREFER_AVOID("Rather not", "Mai bine nu"), AVOID("Avoid", "Evită");
+enum class SlopeChoice {
+    ALLOW, PREFER_AVOID, AVOID;
+
+    fun label(s: app.pistio.core.i18n.Speech): String = when (this) {
+        ALLOW -> s.texts.fine
+        PREFER_AVOID -> s.texts.ratherNot
+        AVOID -> s.texts.avoid
+    }
 }
 
 /** Route preferences per colour, set at onboarding from the skier's level and editable in Settings. */
@@ -590,13 +596,13 @@ data class RoutePreferences(
 
     /** "Avoid black slopes · Rather not red". Empty when everything is fine. */
     fun summary(s: app.pistio.core.i18n.Speech): String = listOfNotNull(
-        line(blue, s.t("blue", "albastre"), s), line(red, s.t("red", "roșii"), s), line(black, s.t("black", "negre"), s),
+        line(blue, s.texts.blue, s), line(red, s.texts.red, s), line(black, s.texts.black, s),
     ).joinToString(" · ")
 
     private fun line(c: SlopeChoice, colour: String, s: app.pistio.core.i18n.Speech) = when (c) {
         SlopeChoice.ALLOW -> null
-        SlopeChoice.PREFER_AVOID -> s.t("Rather not $colour", "Mai bine fără $colour")
-        SlopeChoice.AVOID -> s.t("Avoid $colour", "Fără pârtii $colour")
+        SlopeChoice.PREFER_AVOID -> s.texts.ratherNotWithColour(colour)
+        SlopeChoice.AVOID -> s.texts.avoidWithColour(colour)
     }
 
     companion object {

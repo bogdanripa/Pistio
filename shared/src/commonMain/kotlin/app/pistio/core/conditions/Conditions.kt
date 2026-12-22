@@ -93,16 +93,15 @@ enum class Sky {
     CLEAR, PARTLY_CLOUDY, CLOUDY, FOG, DRIZZLE, RAIN, SNOW, STORM;
 
     fun label(lang: Lang): String {
-        val ro = lang == Lang.RO
         return when (this) {
-            CLEAR -> if (ro) "Senin" else "Sunny"
-            PARTLY_CLOUDY -> if (ro) "Parțial noros" else "Partly cloudy"
-            CLOUDY -> if (ro) "Noros" else "Cloudy"
-            FOG -> if (ro) "Ceață" else "Fog"
-            DRIZZLE -> if (ro) "Burniță" else "Drizzle"
-            RAIN -> if (ro) "Ploaie" else "Rain"
-            SNOW -> if (ro) "Ninge" else "Snow"
-            STORM -> if (ro) "Furtună" else "Thunderstorm"
+            CLEAR -> lang.texts.sunny
+            PARTLY_CLOUDY -> lang.texts.partlyCloudy
+            CLOUDY -> lang.texts.cloudy
+            FOG -> lang.texts.fog
+            DRIZZLE -> lang.texts.drizzle
+            RAIN -> lang.texts.rain
+            SNOW -> lang.texts.snow
+            STORM -> lang.texts.thunderstorm
         }
     }
 
@@ -128,18 +127,17 @@ enum class ReportKind(val wire: String) {
     ICY("icy"), POWDER("powder"), SLUSHY("slushy"), HARD_PACKED("hard_packed");
 
     fun label(lang: Lang): String {
-        val ro = lang == Lang.RO
         return when (this) {
-            SUNNY -> if (ro) "soare" else "sunny"
-            CLOUDY -> if (ro) "înnorat" else "cloudy"
-            FOG -> if (ro) "ceață" else "foggy"
-            SNOWING -> if (ro) "ninge" else "snowing"
-            RAINING -> if (ro) "plouă" else "raining"
-            WINDY -> if (ro) "vânt" else "windy"
-            ICY -> if (ro) "gheață" else "icy"
-            POWDER -> if (ro) "zăpadă pufoasă" else "powder"
-            SLUSHY -> if (ro) "zăpadă umedă" else "slushy"
-            HARD_PACKED -> if (ro) "zăpadă tare" else "hard-packed"
+            SUNNY -> lang.texts.sunnyLower
+            CLOUDY -> lang.texts.cloudyLower
+            FOG -> lang.texts.foggy
+            SNOWING -> lang.texts.snowing
+            RAINING -> lang.texts.raining
+            WINDY -> lang.texts.windy
+            ICY -> lang.texts.icyLower
+            POWDER -> lang.texts.powder
+            SLUSHY -> lang.texts.slushy
+            HARD_PACKED -> lang.texts.hardPacked
         }
     }
 
@@ -162,63 +160,56 @@ object ConditionsText {
     /** 1980 -> "2,000" (EN) / "2.000" (RO): reference heights read better rounded to 100 m. */
     fun height(m: Int, lang: Lang): String {
         val h = ((m / 100.0).roundToLong() * 100).toString()
-        val sep = if (lang == Lang.RO) "." else ","
-        return if (h.length > 3) h.dropLast(3) + sep + h.takeLast(3) else h
+        return if (h.length > 3) h.dropLast(3) + lang.texts.thousandsSeparator + h.takeLast(3) else h
     }
 
     /** "−6° at 2,000 m · 12 cm new · 4 cams" (parts with no data are left out); null when there's nothing. */
     fun line(c: ResortConditions, lang: Lang): String? {
-        val ro = lang == Lang.RO
         val parts = mutableListOf<String>()
         val w = c.main
         w?.tempC?.let { t ->
-            parts += temp(t) + (w.alt?.let { (if (ro) " la " else " at ") + height(it, lang) + " m" } ?: "")
+            parts += temp(t) + (w.alt?.let { (lang.texts.at) + height(it, lang) + " m" } ?: "")
         }
         val snow = w?.snowCm ?: c.forecast.firstOrNull()?.snowCm
-        if (snow != null && snow >= 1.0) parts += "${snow.roundToInt()} cm " + (if (ro) "noi" else "new")
+        if (snow != null && snow >= 1.0) parts += "${snow.roundToInt()} cm " + (lang.texts.aNew)
         val cams = c.webcams.size
-        if (cams > 0) parts += "$cams " + when {
-            ro -> if (cams == 1) "cameră" else "camere"
-            else -> if (cams == 1) "cam" else "cams"
-        }
+        if (cams > 0) parts += ConditionsWords.camCount(cams, Speech.of(lang))
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
     /** "Sunny · wind 25 km/h". */
     fun detail(w: WeatherNow, lang: Lang): String? {
-        val parts = listOfNotNull(Sky.of(w.code)?.label(lang), w.windKmh?.let { (if (lang == Lang.RO) "vânt " else "wind ") + "${it.roundToInt()}\u00A0km/h" })
+        val parts = listOfNotNull(Sky.of(w.code)?.label(lang), w.windKmh?.let { (lang.texts.wind) + "${it.roundToInt()}\u00A0km/h" })
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
     /** "Skiers say: sunny, icy." + "3 reports, last 12 min ago"; null with no reports. */
     fun reports(r: SkierReports, now: Double, lang: Lang): Pair<String, String>? {
         if (r.count == 0) return null
-        val ro = lang == Lang.RO
         val kinds = r.kinds.take(2).mapNotNull { ReportKind.of(it.kind)?.label(lang) }
-        val head = (if (ro) "Schiorii spun: " else "Skiers say: ") + kinds.joinToString(", ") + "."
-        val n = if (ro) (if (r.count == 1) "1 părere" else "${r.count} păreri") else (if (r.count == 1) "1 report" else "${r.count} reports")
+        val head = (lang.texts.skiersSay) + kinds.joinToString(", ") + "."
+        val s = Speech.of(lang)
+        val n = if (r.count == 1) s.texts.n1Report else s.texts.reports(r.count)
         val ago = r.lastAt?.let { ago(now - it, lang) }
-        return head to (if (ago != null) "$n, " + (if (ro) "ultima $ago" else "last $ago") else n)
+        return head to (if (ago != null) "$n, " + (lang.texts.last(ago)) else n)
     }
 
     /** "just now", "12 min ago", "2 h ago". */
     fun ago(seconds: Double, lang: Lang): String {
-        val ro = lang == Lang.RO
         val m = (seconds / 60).toInt()
         return when {
-            m < 1 -> if (ro) "acum" else "just now"
-            m < 60 -> if (ro) "acum $m min" else "$m min ago"
-            else -> if (ro) "acum ${m / 60} h" else "${m / 60} h ago"
+            m < 1 -> lang.texts.justNow
+            m < 60 -> lang.texts.minAgo(m)
+            else -> lang.texts.hAgo(m / 60)
         }
     }
 
     /** "Today", "Mon"… for the forecast strip ([weekday] 1 = Monday … 7 = Sunday). */
     fun dayName(index: Int, weekday: Int, lang: Lang): String {
-        val ro = lang == Lang.RO
-        if (index == 0) return if (ro) "Azi" else "Today"
-        val en = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-        val r = listOf("Lun", "Mar", "Mie", "Joi", "Vin", "Sâm", "Dum")
-        return (if (ro) r else en)[(weekday - 1).coerceIn(0, 6)]
+        val s = Speech.of(lang)
+        if (index == 0) return s.texts.today
+        return listOf(s.texts.mon, s.texts.tue, s.texts.wed, s.texts.thu, s.texts.fri, s.texts.sat,
+            s.texts.sun)[(weekday - 1).coerceIn(0, 6)]
     }
 }
 
@@ -319,7 +310,7 @@ data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val
     fun label(s: Speech): String {
         val sl = if (slopesOpen != null) "$slopesOpen/$slopes" else "$slopes"
         val li = if (liftsOpen != null) "$liftsOpen/$lifts" else "$lifts"
-        return s.t("$sl slopes · $li lifts", "$sl pârtii · $li instalații")
+        return s.texts.slopesLifts(sl = sl, li = li)
     }
 
     companion object {
@@ -339,13 +330,18 @@ data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val
 }
 
 /** Webcam problems people can report (POST /api/webcams/:id/report). */
-enum class WebcamProblem(val key: String, val en: String, val ro: String) {
-    BROKEN("broken", "It doesn't work", "Nu merge"),
-    WRONG_PLACE("wrong_place", "Wrong place", "Alt loc"),
-    PRIVATE("private", "Shows private property", "Arată o proprietate privată"),
-    OTHER("other", "Something else", "Altceva");
+enum class WebcamProblem(val key: String) {
+    BROKEN("broken"),
+    WRONG_PLACE("wrong_place"),
+    PRIVATE("private"),
+    OTHER("other");
 
-    fun label(s: Speech): String = s.t(en, ro)
+    fun label(s: Speech): String = when (this) {
+        BROKEN -> s.texts.itDoesntWork
+        WRONG_PLACE -> s.texts.wrongPlace
+        PRIVATE -> s.texts.showsPrivateProperty
+        OTHER -> s.texts.somethingElse
+    }
 }
 
 /** The panel's and resort page's words, built on [ConditionsText] and [Sky]. */
@@ -362,19 +358,19 @@ object ConditionsWords {
 
     fun tileDetail(w: WeatherNow, s: Speech): String = ConditionsText.detail(w, s.lang) ?: ""
     /** Tile headings with the exact height: "TOP · 1,980 m". */
-    fun topTitle(w: WeatherNow, s: Speech): String = listOfNotNull(s.t("TOP", "SUS"), w.alt?.let { exact(it, s) }).joinToString(" · ")
-    fun baseTitle(w: WeatherNow, s: Speech): String = listOfNotNull(s.t("BASE", "JOS"), w.alt?.let { exact(it, s) }).joinToString(" · ")
+    fun topTitle(w: WeatherNow, s: Speech): String = listOfNotNull(s.texts.topCaps, w.alt?.let { exact(it, s) }).joinToString(" · ")
+    fun baseTitle(w: WeatherNow, s: Speech): String = listOfNotNull(s.texts.base, w.alt?.let { exact(it, s) }).joinToString(" · ")
 
     private fun exact(m: Int, s: Speech): String {
         val h = m.toString()
-        val sep = if (s.lang == app.pistio.core.i18n.Lang.RO) "." else ","
+        val sep = s.texts.thousandsSeparator
         return (if (h.length > 3) h.dropLast(3) + sep + h.takeLast(3) else h) + " m"
     }
 
     /** "NEXT 7 DAYS AT 2,000 m". */
     fun forecastTitle(c: ResortConditions, days: Int, s: Speech): String {
         val at = c.main?.alt?.let { ConditionsText.height(it, s.lang) + " m" }
-        return if (at != null) s.t("NEXT $days DAYS AT $at", "URMĂTOARELE $days ZILE LA $at") else s.t("NEXT $days DAYS", "URMĂTOARELE $days ZILE")
+        return if (at != null) s.texts.nextDaysAt(days = days, at = at) else s.texts.nextDays(days)
     }
 
     /** "Today", "Mon" … from "2026-12-21". */
@@ -389,11 +385,11 @@ object ConditionsWords {
 
     fun reportsLine(r: SkierReports, now: Double, s: Speech): String? = ConditionsText.reports(r, now, s.lang)?.first
     fun reportsDetail(r: SkierReports, now: Double, s: Speech): String = ConditionsText.reports(r, now, s.lang)?.second
-        ?: s.t("No reports from the mountain in the last 3 hours", "Niciun raport de pe munte în ultimele 3 ore")
+        ?: s.texts.noReportsFromTheMountain
 
-    fun camCount(n: Int, s: Speech): String = if (n == 1) s.t("1 cam", "1 cameră") else s.t("$n cams", "$n camere")
+    fun camCount(n: Int, s: Speech): String = s.texts.camsCount(n)
 
     /** "23 Pistio skiers today" (a count only, never names). */
     fun skiersToday(n: Int, s: Speech): String =
-        if (n == 1) s.t("1 Pistio skier today", "1 schior Pistio azi") else s.t("$n Pistio skiers today", "$n schiori Pistio azi")
+        s.texts.pistioSkiersTodayCount(n)
 }

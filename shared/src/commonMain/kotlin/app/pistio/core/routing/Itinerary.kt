@@ -51,21 +51,21 @@ data class ItineraryLeg(
         if (kind != LegKind.RIDE) return null
         if (steps.any { it.riding }) {
             val left = kotlin.math.max(1, kotlin.math.round(duration / 60).toInt())
-            return sp.t("$left min to the top", "$left min până sus")
+            return sp.texts.minToTheTop(left)
         }
         val w = kotlin.math.max(1, kotlin.math.round(wait / 60).toInt())
         val ride = kotlin.math.max(1, kotlin.math.round((duration - wait) / 60).toInt())
         return when {
-            liveWait -> sp.t("~$w min wait · live · ride $ride min", "~$w min de așteptat · acum · urcare $ride min")
+            liveWait -> sp.texts.minWaitLiveRideMin(w = w, ride = ride)
             waitSource == WaitSource.USUAL.key -> {
                 val at = LiftWaits.slotClock(waitAt, zone)
-                sp.t("~$w min wait · usual at $at · ride $ride min", "~$w min de așteptat · de obicei la $at · urcare $ride min")
+                sp.texts.minWaitUsualAtRide(w = w, at = at, ride = ride)
             }
             waitSource == WaitSource.OWN.key -> {
                 val at = LiftWaits.slotClock(waitAt, zone)
-                sp.t("~$w min wait · yours at $at · ride $ride min", "~$w min de așteptat · ale tale la $at · urcare $ride min")
+                sp.texts.minWaitYoursAtRide(w = w, at = at, ride = ride)
             }
-            else -> sp.t("~$w min wait · typical · ride $ride min", "~$w min de așteptat · de obicei · urcare $ride min")
+            else -> sp.texts.minWaitTypicalRideMin(w = w, ride = ride)
         }
     }
 }
@@ -163,17 +163,16 @@ object Itinerary {
         return legs.mapIndexed { k, leg ->
             val next = legs.getOrNull(k + 1)
             if (leg.kind != LegKind.SKI || leg.via.isNotEmpty() || next == null || next.kind == LegKind.WALK) leg
-            else leg.copy(title = "${leg.title} ${sp.t("towards", "spre")} ${towards(next, sp)}")
+            else leg.copy(title = "${leg.title} ${sp.texts.towardsLower} ${towards(next, sp)}")
         }
     }
 
     /** "drag lift 2 Baby", "red 12 Busa del Vigo": the next line's title without its verb. */
     private fun towards(leg: ItineraryLeg, sp: Speech): String =
-        if (sp.isRomanian) leg.title.removePrefix(RO_SKI).removePrefix(RO_TAKE).trim() else leg.title.substringAfter(' ')
+        leg.title.removePrefix(sp.texts.legSki("").trim()).removePrefix(sp.texts.legTake(lift = "", name = "").trim()).trim()
 
-    private const val RO_SKI = "Coboară pe"
-    private const val RO_TAKE = "Ia"
-    private const val RO_RIDE = "Urcă cu"
+    /** Closes the gap a missing name leaves in a sentence. */
+    private fun tidy(s: String) = s.split(' ').filter { it.isNotEmpty() }.joinToString(" ")
 
     /** Runs shorter than this are folded into the step next to them (m). */
     const val SHORT_RUN = 80.0
@@ -202,27 +201,25 @@ object Itinerary {
             val way = ways[step.wayId]
             val type = way?.liftType?.displayName ?: "lift"
             val name = if (way != null) label(way.ref, way.name, drop = type) else step.title
-            val verb = if (step.riding) sp.t("Ride", RO_RIDE) else sp.t("Take", RO_TAKE)
-            val noun = sp.t(type, Speech.roLiftNoun(way?.liftType))
-            return ItineraryLeg(LegKind.RIDE, listOf("$verb $noun", name, if (step.riding) sp.t("to the top", "până sus") else "").filter { it.isNotBlank() }.joinToString(" "),
+            val noun = sp.liftNoun(way?.liftType)
+            return ItineraryLeg(LegKind.RIDE, tidy(if (step.riding) sp.texts.legRide(lift = noun, name = name) else sp.texts.legTake(lift = noun, name = name)),
                 emptyList(), distance, duration, start, end, null, way?.liftType, steps)
         }
         val pistes = steps.filter { it.type == WayType.PISTE }
         if (d.kind == LegKind.WALK || pistes.isEmpty()) {
-            return ItineraryLeg(LegKind.WALK, sp.t("Walk", "Pe jos"), emptyList(), distance, duration, start, end, null, null, steps)
+            return ItineraryLeg(LegKind.WALK, sp.texts.walk, emptyList(), distance, duration, start, end, null, null, steps)
         }
         // The run's own pieces give its colours, in order ("blue/red"); unnamed bits only when that's all there is.
         val own = pistes.filter { runKey(ways[it.wayId]) == d.key }.ifEmpty { pistes }
         val colours = mutableListOf<PisteDifficulty>()
         own.mapNotNull { ways[it.wayId]?.signedDifficulty }.forEach { if (colours.lastOrNull() != it) colours += it }
-        val colourText = colours.map { it.colorName }.distinct().joinToString("/")
         val main = own.maxBy { it.distance }
         val way = ways[main.wayId]
         val name = if (d.key != null && way != null) label(way.ref, way.name) else ""
-        val roColour = colours.map { Speech.roColour(it) }.distinct().joinToString("/")
+        val colourText = colours.map { sp.colour(it) }.distinct().joinToString("/")
         // "Coboară pe roșie 73", but "Coboară pe pârtia 73" when the colour is unknown or is not one ("de freeride").
-        val ro = if (roColour.isEmpty() || roColour.startsWith("de ")) "pârtia $roColour".trim() else roColour
-        val title = (if (sp.isRomanian) listOf(RO_SKI, ro, name) else listOf("Ski", colourText, name)).filter { it.isNotBlank() }.joinToString(" ")
+        val run = if (colours.isEmpty() || colours.first() == PisteDifficulty.FREERIDE) sp.texts.legRunPlain(colourText) else colourText
+        val title = tidy(sp.texts.legSki("$run $name"))
         val hardest = own.mapNotNull { ways[it.wayId]?.signedDifficulty }.maxByOrNull { it.ordinal }
         return ItineraryLeg(LegKind.SKI, title, listOfNotNull(name.ifBlank { null }), distance, duration, start, end, hardest, null, steps)
     }

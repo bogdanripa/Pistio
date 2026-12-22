@@ -12,12 +12,12 @@ struct GroupCard: View {
                 Image(systemName: "person.3.fill").foregroundStyle(Color.brandBlue)
                 VStack(alignment: .leading) {
                     Text(headline).font(.headline)
-                    Text(sp.t(en: "Waiting at ", ro: "Așteptăm la ") + summary.meetingName).font(.caption).foregroundStyle(.secondary)
+                    Text(sp.texts.waitingAt + summary.meetingName).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button { model.regroup.stop() } label: { Image(systemName: "xmark.circle.fill").font(.title2) }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .accessibilityLabel(sp.t(en: "Stop waiting", ro: "Nu mai aștepta"))
+                    .accessibilityLabel(sp.texts.stopWaiting)
             }
             ForEach(sorted, id: \.id) { m in
                 HStack {
@@ -32,7 +32,7 @@ struct GroupCard: View {
                     model.regroup.stop()
                     if let mine = alt.routes["me"] { model.navigator.follow(mine, title: alt.meetingName) }
                 } label: {
-                    Text(sp.t(en: "Meet at \(alt.meetingName) instead · everyone in \(mins(alt.latestArrival))", ro: "Ne vedem la \(alt.meetingName) · toți în \(mins(alt.latestArrival))"))
+                    Text(sp.texts.meetAtInsteadEveryoneIn(meetingName: alt.meetingName, minutes: mins(alt.latestArrival)))
                         .font(.subheadline).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
@@ -47,12 +47,12 @@ struct GroupCard: View {
     private func mins(_ s: Double?) -> String { sp.minutes(seconds: s.map { KotlinDouble(value: $0) }) }
 
     private var headline: String {
-        if summary.everyoneHere { return sp.t(en: "Everyone's here", ro: "Toată lumea e aici") }
+        if summary.everyoneHere { return sp.texts.everyonesHereTitle }
         if let t = summary.allTogetherIn {
-            return sp.t(en: "All together in ", ro: "Toți împreună în ") + (summary.togetherIsMinimum ? "≥ " : "~") + mins(t.doubleValue)
+            return sp.texts.allTogetherIn + (summary.togetherIsMinimum ? "≥ " : "~") + mins(t.doubleValue)
         }
         let here = summary.members.filter { $0.status == .here }.count
-        return sp.t(en: "\(here) of \(summary.members.count) here", ro: "\(here) din \(summary.members.count) au ajuns")
+        return sp.texts.ofHere(members: here, count: summary.members.count)
     }
 
     private var sorted: [MemberStatus] {
@@ -75,13 +75,13 @@ struct GroupCard: View {
         let where_ = m.whereShort.map { " · \($0)" } ?? ""
         let battery = m.battery.map { $0.intValue <= 20 ? " · 🔋\($0.intValue)%" : "" } ?? ""
         switch m.status {
-        case .here: return sp.t(en: "Here", ro: "A ajuns")
-        case .coming: return sp.t(en: "\(mins(m.eta?.doubleValue)) away", ro: "mai are \(mins(m.eta?.doubleValue))") + where_
-        case .offCourse: return sp.t(en: "Took another way · ", ro: "Alt drum · ") + mins(m.eta?.doubleValue) + where_
-        case .stopped: return sp.t(en: "Stopped ", ro: "Oprit de ") + mins(m.idleFor) + where_
-        case .lastSeen: return sp.t(en: "Last seen \(mins(m.idleFor)) ago", ro: "Ultima dată acum \(mins(m.idleFor))") + where_ + battery
-        case .paused: return sp.t(en: "Location paused", ro: "Locație pe pauză")
-        default: return sp.t(en: "Can't get here", ro: "Nu poate ajunge") + where_
+        case .here: return sp.texts.hereTitle
+        case .coming: return sp.texts.awayWithMinutes(minutes: mins(m.eta?.doubleValue)) + where_
+        case .offCourse: return sp.texts.tookAnotherWay + mins(m.eta?.doubleValue) + where_
+        case .stopped: return sp.texts.stoppedPart + mins(m.idleFor) + where_
+        case .lastSeen: return sp.texts.lastSeenAgo(minutes: mins(m.idleFor)) + where_ + battery
+        case .paused: return sp.texts.locationPaused
+        default: return sp.texts.cantGetHereTitle + where_
         }
     }
 

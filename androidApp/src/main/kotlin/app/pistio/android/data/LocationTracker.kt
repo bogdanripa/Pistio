@@ -559,7 +559,7 @@ class RecordingService : LifecycleService() {
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Ski day recording", "Înregistrarea zilei de schi"), NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, texts.skiDayRecording, NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val st = tracker.state.value
@@ -571,7 +571,7 @@ class RecordingService : LifecycleService() {
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         if (!st.isRecording) {
-            return b.setContentTitle(if (tracker.isNavigating) tr("Guiding you down the mountain", "Te duc pe munte") else tr("Waiting for your group", "Îți aștept grupul")).build()
+            return b.setContentTitle(if (tracker.isNavigating) texts.guidingYouDownTheMountain else texts.waitingForYourGroup).build()
         }
         val sp = container.speech()
         val stats = st.liveStats
@@ -583,8 +583,8 @@ class RecordingService : LifecycleService() {
         val altitude = (st.altitude ?: st.lastPoint?.altitude)?.takeIf { kotlin.math.abs(it) >= 0.5 }?.let { "${it.roundToInt()} m" }
         // Ski distance (runs only), the same value as the drawer's "Skied" and the watch.
         val distance = app.pistio.android.ui.Format.distance(stats.downhillDistance)
-        val line = listOfNotNull(altitude, distance, sp.t("${stats.runs} runs", "${stats.runs} coborâri"),
-            sp.t("top ${(stats.topSpeed * 3.6).roundToInt()} km/h", "maxim ${(stats.topSpeed * 3.6).roundToInt()} km/h")).joinToString(" · ")
+        val line = listOfNotNull(altitude, distance, sp.texts.runsWithRuns(stats.runs),
+            sp.texts.topKmH((stats.topSpeed * 3.6).roundToInt())).joinToString(" · ")
         val finish = PendingIntent.getService(this, 1, Intent(this, RecordingService::class.java).setAction(ACTION_FINISH),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val pauseOrResume = PendingIntent.getService(this, 2,
@@ -598,8 +598,8 @@ class RecordingService : LifecycleService() {
             .setUsesChronometer(true)
             .setShowWhen(true)
             .setWhen(((st.startedAt ?: (System.currentTimeMillis() / 1000.0)) * 1000).toLong())
-            .addAction(0, if (st.isPaused) sp.t("Resume", "Reia") else sp.t("Pause", "Pauză"), pauseOrResume)
-            .addAction(0, sp.t("Finish", "Închei"), finish)
+            .addAction(0, if (st.isPaused) sp.texts.resume else sp.texts.pause, pauseOrResume)
+            .addAction(0, sp.texts.finish, finish)
             .build()
     }
 

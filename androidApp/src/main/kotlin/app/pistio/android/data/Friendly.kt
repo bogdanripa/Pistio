@@ -57,7 +57,7 @@ class NearbyAnnouncer(private val context: Context, private val speak: (String) 
         if (alerts.isNotEmpty() && !skiing && now - lastSpoken >= 600) {
             lastSpoken = now
             speak(if (alerts.size == 1) alerts[0].spoken
-                  else speech.t("${alerts.size} friends are nearby.", "${alerts.size} prieteni sunt în apropiere."))
+                  else speech.texts.friendsAreNearby(alerts.size))
         }
         alerts.forEach { a ->
             _last.value = a
@@ -70,7 +70,7 @@ class NearbyAnnouncer(private val context: Context, private val speak: (String) 
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel("friends", sp.t("Friends nearby", "Prieteni în apropiere"), NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel("friends", sp.texts.friendsNearby, NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(context, 20, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         nm.notify(("nearby-" + a.friendId).hashCode(), NotificationCompat.Builder(context, "friends")

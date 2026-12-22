@@ -1,6 +1,6 @@
 package app.pistio.android.voice
 
-import app.pistio.android.data.tr
+import app.pistio.android.data.texts
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -40,8 +40,8 @@ class VoiceInput(private val context: Context) {
         get() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     fun listen(onResult: (String) -> Unit, onError: (String) -> Unit, preferOffline: Boolean = true) {
-        if (!hasPermission) { onError(tr("Allow microphone access to use voice commands.", "Dă-i voie la microfon ca să vorbești cu Pistio.")); return }
-        if (!isAvailable) { onError(tr("Speech recognition isn't available on this phone.", "Telefonul ăsta nu are recunoaștere vocală.")); return }
+        if (!hasPermission) { onError(texts.allowMicrophoneAccessToUse); return }
+        if (!isAvailable) { onError(texts.speechRecognitionIsntAvailableOn); return }
         cancel()
         useHeadsetMic(true)
         val r = SpeechRecognizer.createSpeechRecognizer(context)
@@ -61,7 +61,7 @@ class VoiceInput(private val context: Context) {
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 done()
-                if (text.isNullOrBlank()) onError(tr("Sorry, I didn't catch that.", "N-am prins. Mai zi o dată.")) else { _heard.value = text; onResult(text) }
+                if (text.isNullOrBlank()) onError(texts.sorryIDidntCatchThatSentence) else { _heard.value = text; onResult(text) }
             }
             override fun onError(error: Int) {
                 done()
@@ -69,10 +69,10 @@ class VoiceInput(private val context: Context) {
                     error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE || error == SpeechRecognizer.ERROR_SERVER
                 if (preferOffline && offlineMissing) { listen(onResult, onError, preferOffline = false); return }
                 onError(when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> tr("Sorry, I didn't catch that.", "N-am prins. Mai zi o dată.")
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> tr("No reception for voice recognition here.", "Aici n-ai semnal pentru recunoașterea vocală.")
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> tr("Allow microphone access to use voice commands.", "Dă-i voie la microfon ca să vorbești cu Pistio.")
-                    else -> tr("Voice recognition failed.", "Recunoașterea vocală n-a mers.")
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> texts.sorryIDidntCatchThatSentence
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> texts.noReceptionForVoiceRecognition
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> texts.allowMicrophoneAccessToUse
+                    else -> texts.voiceRecognitionFailed
                 })
             }
         })

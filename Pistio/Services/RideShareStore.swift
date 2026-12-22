@@ -78,10 +78,10 @@ final class RideShareStore {
                 let s = try await model.server.createShare(dest, area: area)
                 Diag.log("share", "create", ["id": s.id])
                 setView(offer: view.offer, following: view.following, mine: s)
-                model.navigator.reply(model.speech.t(en: "Shared with friends here. They can follow you.", ro: "Trimis prietenilor de aici. Te pot urma."))
+                model.navigator.reply(model.speech.texts.sharedWithFriendsHereThey)
             } catch {
                 Diag.error("share", "create_failed", error)
-                model.navigator.reply(model.speech.t(en: "Couldn't share the ride. Check your connection.", ro: "Nu am putut partaja drumul. Verifică netul."))
+                model.navigator.reply(model.speech.texts.couldntShareTheRideCheck)
             }
         }
     }

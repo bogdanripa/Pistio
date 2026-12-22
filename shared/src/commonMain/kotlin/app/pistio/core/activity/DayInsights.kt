@@ -331,9 +331,9 @@ class DayInsights private constructor(
         /** "Red 77 Fortini", "Blue 72 → Red 73", "Gondola 37 Spinale", "Run 4", "Break". */
         fun title(e: DayEntry, sp: Speech): String = when (e.kind) {
             DayEntryKind.RUN -> runName(e, sp)
-                ?: if (e.number > 0) sp.t("Run ${e.number}", "Coborârea ${e.number}") else sp.t("Skiing", "Schi")
-            DayEntryKind.LIFT -> e.way?.let { sp.shortName(it) } ?: sp.t("Lift", "Instalație")
-            DayEntryKind.BREAK -> sp.t("Break", "Pauză")
+                ?: if (e.number > 0) sp.texts.run(e.number) else sp.texts.skiingActivity
+            DayEntryKind.LIFT -> e.way?.let { sp.shortName(it) } ?: sp.texts.lift
+            DayEntryKind.BREAK -> sp.texts.breakLabel
         }
 
         /**
@@ -353,11 +353,11 @@ class DayInsights private constructor(
         fun subtitle(e: DayEntry, sp: Speech): String = when (e.kind) {
             DayEntryKind.RUN -> listOfNotNull(
                 distance(e.distance, sp), duration(e.movingTime),
-                if (e.topSpeed > 0) sp.t("top ", "max ") + speed(e.topSpeed) else null,
+                if (e.topSpeed > 0) sp.texts.topPart + speed(e.topSpeed) else null,
             ).joinToString(" · ")
             DayEntryKind.LIFT -> listOfNotNull(
                 duration(e.movingTime),
-                if (e.wait >= 30) sp.t("waited ", "așteptare ") + duration(e.wait) else null,
+                if (e.wait >= 30) sp.texts.waited + duration(e.wait) else null,
             ).joinToString(" · ")
             DayEntryKind.BREAK -> duration(e.pause)
         }
@@ -380,8 +380,7 @@ class DayInsights private constructor(
 
         private fun decimal(x: Double, sp: Speech): String {
             val r = (x * 10).roundToInt()
-            val s = "${r / 10}.${r % 10}"
-            return if (sp.isRomanian) s.replace('.', ',') else s
+            return "${r / 10}${sp.texts.decimalSeparator}${r % 10}"
         }
     }
 }

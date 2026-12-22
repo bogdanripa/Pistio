@@ -176,20 +176,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val sp = container.speech()
         val map = map ?: run {
             Diag.log("report", "no_area", mapOf("kind" to kind.name), "warn")
-            return ReportResult(false, null, sp.t("Reports work once you're at a ski area.", "Raportările merg când ești într-o zonă de schi."))
+            return ReportResult(false, null, sp.texts.reportsWorkOnceYoureAt)
         }
         val p = tracker.state.value.lastPoint ?: run {
             Diag.log("report", "no_position", mapOf("kind" to kind.name), "warn")
-            return ReportResult(false, null, sp.t("Waiting for your position. Try again in a few seconds.", "Aștept poziția. Încearcă din nou în câteva secunde."))
+            return ReportResult(false, null, sp.texts.waitingForYourPositionTry)
         }
         if (!canReport()) {
             Diag.log("report", "not_on_site", mapOf("kind" to kind.name), "warn")
-            return ReportResult(false, null, sp.t("You can report once you're at this ski area.", "Poți raporta când ești în această zonă de schi."))
+            return ReportResult(false, null, sp.texts.youCanReportOnceYoure)
         }
         val now = Time.now()
         if (app.pistio.core.community.LiveReports.mine(contributions.all.value, userId, map.id, way?.id, kind, now) != null) {
             Diag.log("report", "duplicate", mapOf("kind" to kind.name, "way" to way?.id))
-            return ReportResult(false, way, sp.t("Already reported. Thanks!", "Deja raportat. Mulțumim!"))
+            return ReportResult(false, way, sp.texts.alreadyReportedThanks)
         }
         contributions.submit(Contribution.create(kind, map.id, way?.id, p.coordinate, "", userId, now, p.horizontalAccuracy))
         Diag.log("report", "saved", mapOf("kind" to kind.name, "way" to way?.id))

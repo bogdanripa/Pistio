@@ -156,8 +156,8 @@ final class SocialStore {
             let status = PistioServer.status(of: error)
             Diag.log("friends", "request_send_failed", ["status": status], level: "warn")
             let busy = status == 429
-            return (false, busy ? (lang == .ro ? "Prea multe cereri. Încearcă din nou mai târziu." : "Too many requests. Try again later.")
-                               : (lang == .ro ? "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal." : "Couldn't reach Pistio. Try again when you have signal."))
+            return (false, busy ? (lang.texts.tooManyRequestsTryAgain)
+                               : (lang.texts.couldntReachPistioTryAgain))
         }
     }
 
@@ -344,7 +344,7 @@ final class SocialStore {
 
     func turnOffLink(_ group: SkiGroup, lang: Lang) {
         Task {
-            do { try await server.turnOffGroupLink(group.id); groupNote = lang == .ro ? "Linkul grupului e oprit." : "The group link is off." }
+            do { try await server.turnOffGroupLink(group.id); groupNote = lang.texts.theGroupLinkIsOff }
             catch { groupNote = Self.offline(lang) }
         }
     }
@@ -369,7 +369,7 @@ final class SocialStore {
     #endif
 
     private static func offline(_ lang: Lang) -> String {
-        lang == .ro ? "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal." : "Couldn't reach Pistio. Try again when you have signal."
+        lang.texts.couldntReachPistioTryAgain
     }
 
     func removeFriend(_ id: String) {

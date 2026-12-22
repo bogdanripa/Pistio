@@ -145,9 +145,8 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     } catch (e: Exception) {
         val status = PistioServer.status(e)
         app.pistio.android.Diag.log("friends", "request_send_failed", mapOf("status" to status), "warn")
-        val ro = lang == Lang.RO
-        false to if (status == 429) (if (ro) "Prea multe cereri. Încearcă din nou mai târziu." else "Too many requests. Try again later.")
-            else (if (ro) "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal." else "Couldn't reach Pistio. Try again when you have signal.")
+        false to if (status == 429) (lang.texts.tooManyRequestsTryAgain)
+            else (lang.texts.couldntReachPistioTryAgain)
     }
 
     fun activeGroupIds(): List<String> = _graph.value.activeGroups(Time.now()).map { it.id }
@@ -312,7 +311,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     fun turnOffLink(group: SkiGroup, lang: Lang) {
         scope.launch {
             groupNote.value = runCatching { server.turnOffGroupLink(group.id) }
-                .fold({ if (lang == Lang.RO) "Linkul grupului e oprit." else "The group link is off." }, { offline(lang) })
+                .fold({ lang.texts.theGroupLinkIsOff }, { offline(lang) })
         }
     }
 
@@ -336,7 +335,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     }
 
     private fun offline(lang: Lang) =
-        if (lang == Lang.RO) "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal." else "Couldn't reach Pistio. Try again when you have signal."
+        lang.texts.couldntReachPistioTryAgain
 
     fun removeFriend(id: String) {
         app.pistio.android.Usage.tap("friend_remove", emptyMap())

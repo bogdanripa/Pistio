@@ -20,6 +20,7 @@ import { sameWorld } from './rideshare.js';
 import { NOT_BLOCKED } from './moderation.js';
 import { allows } from './notifyprefs.js';
 import { badgeCount } from './groupchat.js';
+import { texts } from './texts.js';
 
 export const FRIEND_REQUEST_SCHEMA = `
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_hash text;
@@ -62,13 +63,9 @@ export function emailHash(email, salt = '') {
 
 /** The push a request (or an answer) sends, in the recipient's language. */
 export function pushText(kind, name, lang) {
-  const ro = lang === 'ro';
-  if (kind === 'accepted') {
-    return ro ? { title: `${name} a acceptat cererea ta de prietenie`, body: 'Acum sunteți prieteni pe Pistio. Vă vedeți pe hartă.' }
-      : { title: `${name} accepted your friend request`, body: "You're friends on Pistio now: you'll see each other on the map." };
-  }
-  return ro ? { title: `${name} vrea să fie prietenul tău`, body: 'Deschide Pistio ca să accepți. Schiul e mai frumos cu prietenii.' }
-    : { title: `${name} wants to be your friend`, body: 'Open Pistio to accept. Skiing is better with friends.' };
+  const t = texts(lang);
+  return kind === 'accepted' ? { title: t('friendAcceptedTitle', { name }), body: t('friendAcceptedBody') }
+    : { title: t('friendRequestTitle', { name }), body: t('friendRequestBody') };
 }
 
 /** Recently on a run or a lift (fresh position): a push lands quietly, no sound. */
