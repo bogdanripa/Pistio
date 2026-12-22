@@ -693,7 +693,22 @@ extension PresenceMonitor: CLLocationManagerDelegate {
 }
 
 extension PresenceMonitor: UNUserNotificationCenterDelegate {
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    // With completion handlers, not `async`: those answer iOS from a background thread, and iOS then crashes the app
+    // (it takes its app-switcher picture there, which needs the main thread).
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        Task { @MainActor in
+            await self.opened(response)
+            completionHandler()
+        }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        Task { @MainActor in completionHandler(await self.presentation(of: notification)) }
+    }
+
+    nonisolated private func opened(_ response: UNNotificationResponse) async {
         let action = response.actionIdentifier
         let category = response.notification.request.content.categoryIdentifier
         let info = response.notification.request.content.userInfo
@@ -737,7 +752,7 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
         }
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    nonisolated private func presentation(of notification: UNNotification) async -> UNNotificationPresentationOptions {
         // Pistio is open: a friend request shows as the in-app prompt instead of a banner.
         let info = notification.request.content.userInfo
         let kind = info["kind"] as? String ?? ""
