@@ -7,7 +7,8 @@
 //   after it was last seen there; one that can't, only if it was there the evening before (18:00 or later).
 // - When: 7:00 to 7:59 in the ski area's own time zone (Open-Meteo knows it), once per person and day. No weather by
 //   8:00: no briefing that day. The push expires after 3 hours, so a phone that was off doesn't get it at lunch.
-// - What: Open-Meteo at the ski area's top, averaged over the skiing hours (9 to 16) of both days. Yesterday is a
+// - What: Open-Meteo where most of the area's slopes and lifts are (areapoints.js; the phone's top station for an
+//   area we have no map of), averaged over the skiing hours (9 to 16) of both days. Yesterday is a
 //   weather-model estimate, not a station reading; whatever is missing is left out, never guessed.
 
 import { allows } from './notifyprefs.js';
@@ -165,7 +166,7 @@ export function briefingText(c, areaName, lang, fahrenheit) {
   };
 }
 
-export function briefingRoutes({ q, HttpError, readJson, str, now, push, weather, log = console }) {
+export function briefingRoutes({ q, HttpError, readJson, str, now, push, weather, areaPoints = async () => null, log = console }) {
   const place = (lat, lon) => (finite(lat) && finite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180);
 
   const routes = {
@@ -218,7 +219,8 @@ export function briefingRoutes({ q, HttpError, readJson, str, now, push, weather
         const day = localTime(t, s.tz).day;
         if (!reliable(s, t)) continue;
         if ((await q('SELECT 1 FROM briefings_sent WHERE user_id = $1 AND day = $2', [s.user_id, day])).rowCount) continue;
-        const w = await weather({ lat: s.top_lat, lon: s.top_lon, alt: s.top_alt ?? undefined });
+        const known = await areaPoints({ id: s.area }).catch(() => null);
+        const w = await weather(known?.mid || { lat: s.top_lat, lon: s.top_lon, alt: s.top_alt ?? undefined });
         const c = w?.compare;
         // The phone's clock can be in another zone than the ski area: the area's own counts.
         if (c?.tz && c.tz !== s.tz && localTime(t, c.tz)) {
