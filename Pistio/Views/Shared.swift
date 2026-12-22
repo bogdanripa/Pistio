@@ -177,7 +177,7 @@ extension MapWay {
         switch type {
         case .lift: return .gray
         case .connector: return .secondary
-        default: return difficulty?.color ?? .purple
+        default: return signedDifficulty?.color ?? .purple // the colour its name and signs say
         }
     }
 

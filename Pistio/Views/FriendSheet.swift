@@ -131,12 +131,20 @@ struct FriendSheet: View {
     }
 
     private func tiles(_ list: [QuickSuggestion], name: String, sp: Speech) -> some View {
-        LazyVGrid(columns: columns, spacing: 10) {
-            ForEach(Array(list.enumerated()), id: \.offset) { _, s in
-                Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
-                    .buttonStyle(TilePress())
-                    .accessibilityHint(sp.texts.sendsItTo(name: name))
-                    .accessibilityIdentifier("quickSuggestion")
+        let rows = textSize.isAccessibilitySize ? list.indices.map { [$0] }
+            : FriendCard.shared.tileRows(labels: list.map(\.label)).map { $0.map(\.intValue) }
+        return VStack(spacing: 10) {
+            ForEach(rows, id: \.self) { row in
+                HStack(spacing: 10) {
+                    ForEach(row, id: \.self) { i in
+                        let s = list[i]
+                        Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
+                            .buttonStyle(TilePress())
+                            .accessibilityHint(sp.texts.sendsItTo(name: name))
+                            .accessibilityIdentifier("quickSuggestion")
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

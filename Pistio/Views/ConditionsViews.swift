@@ -598,8 +598,10 @@ struct ExploreView: View {
     private func row(_ r: Explore.Row) -> some View {
         let c = model.weather.cached(ConditionsAsk.companion.of(info: r.area))
         return HStack(spacing: 12) {
-            Text(String(r.area.name.prefix(1)).uppercased()).font(.display(18)).foregroundStyle(.white)
-                .frame(width: 40, height: 40).background(Brand.glow, in: RoundedRectangle(cornerRadius: 10))
+            // An overlay: a List starts the line under a row at the row's first text, which has to be the name.
+            RoundedRectangle(cornerRadius: 10).fill(Brand.glow).frame(width: 40, height: 40)
+                .overlay { Text(String(r.area.name.prefix(1)).uppercased()).font(.display(18)).foregroundStyle(.white) }
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(r.area.name).font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(2)
                 Text(r.subtitle(s: model.speech)).font(.body(13)).foregroundStyle(.secondary).fitLines(2)

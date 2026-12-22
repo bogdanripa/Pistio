@@ -83,4 +83,10 @@ class FriendCardTest {
         // A reply that doesn't carry the list leaves it as it was.
         assertNull(PistioJson.decodeBlocked("""{"incoming":[]}"""))
     }
+
+    @Test fun aTileWithALongWordGetsARowToItself() {
+        assertEquals(listOf(listOf(0, 2), listOf(1)), FriendCard.tileRows(listOf("Where are you?", "Meet at Gschößwandhaus?", "On my way")))
+        assertEquals(listOf(listOf(0, 1), listOf(2)), FriendCard.tileRows(listOf("Yes", "Not now", "On my way")))
+        assertEquals(emptyList(), FriendCard.tileRows(emptyList()))
+    }
 }

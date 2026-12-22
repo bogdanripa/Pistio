@@ -28,6 +28,26 @@ object FriendCard {
     /** Messages shown before "Earlier messages". */
     const val SHOWN = 5
 
+    /**
+     * The message tiles, row by row (their places in [labels]): two side by side. A tile with a long word ("Meet at
+     * Gschößwandhaus?") gets a row to itself, so the word isn't broken in the middle, and so does one left over.
+     */
+    fun tileRows(labels: List<String>): List<List<Int>> {
+        val rows = mutableListOf<List<Int>>()
+        val long = mutableListOf<Int>()
+        var waiting: Int? = null
+        labels.forEachIndexed { i, label ->
+            if (label.split(' ').any { it.length > LONG_WORD }) { long += i; return@forEachIndexed }
+            val first = waiting
+            if (first == null) waiting = i else { rows += listOf(first, i); waiting = null }
+        }
+        waiting?.let { rows += listOf(it) }
+        return (rows + long.map { listOf(it) })
+    }
+
+    /** Letters that fit on one line of half a small phone, next to the tile's icon. */
+    private const val LONG_WORD = 11
+
     // The header.
 
     /** "Live · 1 min ago" / "Last seen 25 min ago". */

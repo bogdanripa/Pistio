@@ -214,7 +214,7 @@ val PisteDifficulty?.color: Color
         null -> Color(0xFF7B1FA2)
     }
 
-val MapWay.color: Color get() = if (type == WayType.PISTE) difficulty.color else Color(0xFF616161)
+val MapWay.color: Color get() = if (type == WayType.PISTE) signedDifficulty.color else Color(0xFF616161)
 
 val MapWay.icon: ImageVector
     get() = when (type) {

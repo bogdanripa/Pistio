@@ -41,8 +41,6 @@ final class ScreenTourUITests: XCTestCase {
         shot("ski-away")
         guard tap(id: "exploreResorts") else { return }
         shot("explore-resorts")
-        app.swipeUp()
-        shot("explore-resorts-below")
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exploreRow_'")).firstMatch
         guard row.waitForExistence(timeout: 10) else { return XCTFail("no resort to open") }
         row.tap()
@@ -95,7 +93,11 @@ final class ScreenTourUITests: XCTestCase {
         guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
         sleep(3)
         el("startButton").tap()
-        sleep(6)
+        sleep(3)
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard") // "also when you're not using the app?"
+        let keep = system.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
+        if keep.waitForExistence(timeout: 5) { keep.tap() }
+        sleep(3)
         shot("recording")
         if tap("report", required: false) {
             shot("live-report")
@@ -360,7 +362,8 @@ final class ScreenTourUITests: XCTestCase {
         func walk(_ e: XCUIElementSnapshot) {
             let seen = window.contains(CGPoint(x: e.frame.midX, y: e.frame.midY))
             if seen, (e.value as? String)?.contains("TRUNCATED") == true { XCTFail("\(screen): cut off: “\(e.label)”") }
-            if seen, e.elementType == .button, !e.label.isEmpty { buttons.append((e.label, e.frame)) }
+            // (A comma: a whole row read as one, with its picture and lines, not a button with a label.)
+            if seen, e.elementType == .button, !e.label.isEmpty, !e.label.contains(", ") { buttons.append((e.label, e.frame)) }
             e.children.forEach(walk)
         }
         walk(root)

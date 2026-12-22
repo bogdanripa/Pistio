@@ -208,7 +208,7 @@ struct SkiView: View {
             FriendSheet(friendId: f.id)
         }
         .sheet(isPresented: $showConditions) {
-            if let info = model.resorts.currentInfo { ConditionsPanel(info: info).presentationDetents([.medium, .large]) }
+            if let info = model.resorts.currentInfo { ConditionsPanel(info: info).presentationDetents([.medium, .large]).presentationBackground(Color(uiColor: .systemGroupedBackground)) }
         }
         // Explore's "Open slope map": the whole area in view once.
         .onChange(of: model.frameArea) { _, box in
@@ -1015,9 +1015,9 @@ struct ResortPickerPrompt: View {
                     VStack(spacing: 2) {
                         Text(model.speech.texts.exploreResortsCaps).font(.display(20)).tracking(1)
                         Text(model.speech.texts.weatherSlopesLiftsAndWebcams)
-                            .font(.body(12)).opacity(0.85)
+                            .font(.body(12)).opacity(0.85).multilineTextAlignment(.center).fitLines(2)
                     }
-                    .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12)
+                    .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 16)
                     .background(Brand.glow, in: RoundedRectangle(cornerRadius: 16))
                 }
                 .buttonStyle(.plain)

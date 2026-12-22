@@ -352,13 +352,12 @@ private val FailedInk = Color(0xFFC22F14)
 
 @Composable
 internal fun Tiles(list: List<QuickSuggestion>, onSend: (QuickSuggestion) -> Unit) {
-    val columns = if (LocalDensity.current.fontScale > BIG_TEXT) 1 else 2
-    list.chunked(columns).forEach { pair ->
+    val rows = if (LocalDensity.current.fontScale > BIG_TEXT) list.indices.map { listOf(it) } else FriendCard.tileRows(list.map { it.label })
+    rows.forEach { row ->
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            pair.forEach { q ->
+            row.map { list[it] }.forEach { q ->
                 QuickTile(q, Modifier.weight(1f).fillMaxHeight().testTag("quick_suggestion")) { onSend(q) }
             }
-            if (pair.size < columns) Spacer(Modifier.weight(1f))
         }
     }
 }
