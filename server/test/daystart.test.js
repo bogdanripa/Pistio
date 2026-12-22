@@ -50,9 +50,9 @@ const age = (s) => pool.query('UPDATE day_start_notices SET sent_at = sent_at - 
 
 test('push words, both languages, one and several friends', () => {
   assert.equal(dayStartText(['Filip'], 'Madonna di Campiglio', 'en').title, 'Filip started skiing at Madonna di Campiglio');
-  assert.equal(dayStartText(['Filip'], 'Madonna di Campiglio', 'ro').title, 'Filip a început ziua de schi la Madonna di Campiglio');
+  assert.equal(dayStartText(['Filip'], 'Madonna di Campiglio', 'ro').title, 'Filip a ieșit la schi la Madonna di Campiglio');
   assert.equal(dayStartText(['Filip', 'Daniel'], null, 'en').title, 'Filip and Daniel are skiing');
-  assert.equal(dayStartText(['Filip', 'Daniel', 'Ana'], 'Madonna', 'ro').title, 'Filip, Daniel și Ana schiază la Madonna');
+  assert.equal(dayStartText(['Filip', 'Daniel', 'Ana'], 'Madonna', 'ro').title, 'Filip, Daniel și Ana sunt la schi la Madonna');
 });
 
 test('a friend starting at my area: pushed once, batched, quiet while I ski, capped, toggle', async () => {

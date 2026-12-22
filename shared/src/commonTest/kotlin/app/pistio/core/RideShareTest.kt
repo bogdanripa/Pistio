@@ -78,11 +78,11 @@ class RideShareTest {
         assertEquals("Bogdan is heading to Rifugio Graffer", RideShares.offerLine(s, Speech.EN))
         assertEquals("Bogdan merge spre Rifugio Graffer", RideShares.offerLine(s, Speech.RO))
         assertEquals("Following Bogdan → Rifugio Graffer", RideShares.followingLine(s, Speech.EN))
-        assertEquals("Îl urmezi pe Bogdan → Rifugio Graffer", RideShares.followingLine(s, Speech.RO))
+        assertEquals("Urmărești: Bogdan → Rifugio Graffer", RideShares.followingLine(s, Speech.RO))
         assertEquals("Bogdan's ride to Rifugio Graffer ended", RideShares.endedLine(s, Speech.EN))
         val mine = s.copy(followers = listOf(SharePerson("a", "Ana"), SharePerson("m", "Mihai Pop")))
         assertEquals("Ana and Mihai follow you", RideShares.followersLine(mine, Speech.EN))
-        assertEquals("Ana și Mihai te urmează", RideShares.followersLine(mine, Speech.RO))
+        assertEquals("Ana și Mihai te urmăresc", RideShares.followersLine(mine, Speech.RO))
     }
 
     @Test

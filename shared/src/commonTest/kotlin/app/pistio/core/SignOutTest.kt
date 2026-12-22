@@ -32,7 +32,7 @@ class SignOutTest {
     fun aFailedSignOutEverywhereNeverSoundsDone() {
         for (s in listOf(0, 401, 500, -1)) {
             assertTrue("signed out" in SignOut.failedMessage(s, Speech(Lang.EN, null)), "$s")
-            assertTrue("deconectat" in SignOut.failedMessage(s, Speech(Lang.RO, null)), "$s")
+            assertTrue("ieșit din cont" in SignOut.failedMessage(s, Speech(Lang.RO, null)), "$s")
         }
     }
 }

@@ -90,7 +90,7 @@ test('one push per phone on an older build, none while recording, sent after the
   await app.versions.flush();
   assert.deepEqual(pushes.map((p) => p.tokens[0]).sort(), ['tok-old', 'tok-store']);
   const ro = pushes.find((p) => p.tokens[0] === 'tok-old').msg;
-  assert.match(ro.title, /Versiune nouă/);
+  assert.match(ro.title, /versiune nouă/);
   assert.equal(ro.data.url, CHANNEL_URLS.play);
   assert.equal(pushes.find((p) => p.tokens[0] === 'tok-store').msg.data.url, CHANNEL_URLS.appstore);
   // Once per build.

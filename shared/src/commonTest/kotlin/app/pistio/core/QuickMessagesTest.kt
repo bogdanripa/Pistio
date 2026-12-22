@@ -62,7 +62,7 @@ class QuickMessagesTest {
         val s = suggest(friend(activity = ActivityKind.STOPPED, still = 150.0))
         assertEquals(QuickCode.YOU_OK, s.first().code)
         assertEquals("You OK? 🙂", s.first().label)
-        assertEquals("Ești bine? 🙂", suggest(friend(activity = ActivityKind.STOPPED, still = 150.0), sp = ro).first().label)
+        assertEquals("Ești OK? 🙂", suggest(friend(activity = ActivityKind.STOPPED, still = 150.0), sp = ro).first().label)
         // A minute isn't long enough; nor is a stop we can't see (old position).
         assertTrue(suggest(friend(activity = ActivityKind.STOPPED, still = 60.0)).none { it.code == QuickCode.YOU_OK })
         assertTrue(suggest(friend(activity = ActivityKind.STOPPED, still = 600.0, fresh = false)).none { it.code == QuickCode.YOU_OK })
@@ -139,7 +139,7 @@ class QuickMessagesTest {
         val s = suggest(friend(pos = SampleResort.top), m = m)
         val w = s.first { it.code == QuickCode.ILL_WAIT }
         assertEquals("I'll wait for you at the bottom of Fortini", w.label)
-        assertEquals("Te aștept la baza Fortini", suggest(friend(pos = SampleResort.top), m = m, sp = ro).first { it.code == QuickCode.ILL_WAIT }.label)
+        assertEquals("Te aștept jos la Fortini", suggest(friend(pos = SampleResort.top), m = m, sp = ro).first { it.code == QuickCode.ILL_WAIT }.label)
         // They're below me: nothing to wait for. Still moving: not yet.
         assertTrue(suggest(friend(pos = SampleResort.bottom), m = meNow(pos = SampleResort.top, activity = ActivityKind.STOPPED, still = 90.0)).none { it.code == QuickCode.ILL_WAIT })
         assertTrue(suggest(friend(pos = SampleResort.top), m = meNow(pos = SampleResort.bottom)).none { it.code == QuickCode.ILL_WAIT })
@@ -173,7 +173,7 @@ class QuickMessagesTest {
         assertEquals(listOf(QuickCode.IM_OK, QuickCode.NEED_HELP, QuickCode.HERE), s.take(3).map { it.code })
         assertTrue(s.take(3).all { it.isReply && it.replyTo == "q1" })
         assertEquals("I'm OK 👍", s[0].label)
-        assertEquals("Sunt bine 👍", suggest(thread = listOf(q), sp = ro)[0].label)
+        assertEquals("Sunt OK 👍", suggest(thread = listOf(q), sp = ro)[0].label)
         // "Need help" carries where I am.
         val help = s[1].message("h1", me, sergiu, at(10))
         assertEquals(SampleResort.bottom.latitude, help.lat!!, 1e-9)

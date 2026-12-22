@@ -28,7 +28,7 @@ class FriendCardTest {
         assertEquals("Live · 1 min ago", FriendCard.kicker(1000.0, 1080.0, false, en))
         assertEquals("Live · just now", FriendCard.kicker(1000.0, 990.0, false, en))
         assertEquals("Last seen 25 min ago", FriendCard.kicker(1000.0, 2500.0, true, en))
-        assertEquals("Văzut ultima dată acum 25 min", FriendCard.kicker(1000.0, 2500.0, true, ro))
+        assertEquals("Ultima dată acum 25 min", FriendCard.kicker(1000.0, 2500.0, true, ro))
         assertEquals("RED 77", FriendCard.place("Red 77", ActivityKind.SKIING, en))
         assertEquals("skiing now", FriendCard.placeLabel("Red 77", ActivityKind.SKIING, false, en))
         assertEquals("on the lift", FriendCard.placeLabel("Fortini", ActivityKind.LIFT, false, en))

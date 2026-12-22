@@ -56,7 +56,7 @@ class ConditionsAppTest {
     @Test fun serverReplyReadsAndSaysTheLine() {
         val c = assertNotNull(PistioJson.decodeConditions(reply))
         assertEquals("−6°C at 2,000 m · 12 cm new · 4 cams", ConditionsWords.line(c, en))
-        assertEquals("−6°C la 2.000 m · 12 cm noi · 4 camere", ConditionsWords.line(c, ro))
+        assertEquals("−6°C la 2.000 m · 12 cm noi · 4 webcamuri", ConditionsWords.line(c, ro))
         assertEquals("TOP · 1,980 m", ConditionsWords.topTitle(c.top!!, en))
         assertEquals("Sunny · wind 25\u00A0km/h", ConditionsWords.tileDetail(c.top!!, en))
         assertEquals("Fog · wind 6\u00A0km/h", ConditionsWords.tileDetail(c.base!!, en))

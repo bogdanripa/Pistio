@@ -94,7 +94,7 @@ class PresenceTest {
         val later = PresenceSample(at(hotel, 16).time + 30 * 60, hotel)
         val d = policy.decide(later, mem, true, 16, day, Speech.RO)
         assertEquals(NudgeKind.FINISH, d.nudge?.kind)
-        assertTrue(d.nudge!!.text.contains("Salvezi ziua?"))
+        assertTrue(d.nudge!!.text.contains("salvăm ziua"))
     }
 
     @Test

@@ -1,4 +1,4 @@
-/* Siri, Shortcuts and the Action button (Intents/). Everything on screen is translated in the code: tr(en, ro). */
+/* Siri, Shortcuts and the Action button (Intents/). Everything on screen is in shared/strings. */
 "Navigate with Pistio" = "Navighează cu Pistio";
 "Get spoken directions to a slope, lift or restaurant." = "Vocea te duce la o pârtie, o instalație sau un restaurant.";
 "Destination" = "Destinație";

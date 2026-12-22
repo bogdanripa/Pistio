@@ -136,9 +136,9 @@ class GroupChatTest {
     @Test
     fun wordsForSeveralPeople() {
         val m = QuickMessage("a", me, "", "wait_for_me", "Fortini", "lift_bottom", at = 1.0, groupId = "g1")
-        assertEquals("Așteptați-mă la baza Fortini", QuickMessages.text(m, ro))
+        assertEquals("Așteptați-mă jos la Fortini", QuickMessages.text(m, ro))
         assertEquals("Wait for me at the bottom of Fortini", QuickMessages.text(m, en))
-        assertEquals("Așteaptă-mă la baza Fortini", QuickMessages.text(m.copy(groupId = null, toId = "ioana"), ro))
+        assertEquals("Așteaptă-mă jos la Fortini", QuickMessages.text(m.copy(groupId = null, toId = "ioana"), ro))
         assertEquals("Radu: Hi", GroupChat.preview(said("a", "radu", 1.0, text = "Hi"), me, "Radu Stan", en))
         assertEquals("Tu: Hi", GroupChat.preview(said("a", me, 1.0, text = "Hi"), me, "Bogdan", ro))
     }

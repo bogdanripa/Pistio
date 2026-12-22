@@ -173,7 +173,7 @@ class UnnamedSlopeGuidanceTest {
         assertEquals("Straight on · Blue 7 Panoramica", m.short)
         // The join itself is no new instruction: it's the same run.
         assertEquals(1, ManeuverBuilder.build(route(Coordinate(45.030, 25.000), Coordinate(45.018, 25.000)), map).size)
-        assertEquals("Ia-o pe pârtia albastră 7, Panoramica.", first(Coordinate(45.030, 25.000), Coordinate(45.018, 25.000), app.pistio.core.i18n.Speech.RO).text)
+        assertEquals("Dă-i pe pârtia albastră 7, Panoramica.", first(Coordinate(45.030, 25.000), Coordinate(45.018, 25.000), app.pistio.core.i18n.Speech.RO).text)
     }
 
     @Test
@@ -182,8 +182,8 @@ class UnnamedSlopeGuidanceTest {
         assertEquals("Start down the red slope towards the Vigo chairlift.", m.text)
         assertEquals("Straight on · Red slope towards Chairlift Vigo", m.short)
         val ro = first(Coordinate(45.030, 25.050), Coordinate(45.036, 25.050), app.pistio.core.i18n.Speech.RO)
-        assertEquals("Ia-o pe pârtia roșie către telescaunul Vigo.", ro.text)
-        assertEquals("Înainte · Pârtie roșie către Telescaun Vigo", ro.short)
+        assertEquals("Dă-i pe pârtia roșie spre telescaunul Vigo.", ro.text)
+        assertEquals("Înainte · Pârtie roșie spre Telescaun Vigo", ro.short)
     }
 
     @Test

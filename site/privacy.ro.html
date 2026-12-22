@@ -65,7 +65,7 @@
   <p>Pistio cere locația în fundal din tabul Mai mult, cu o explicație, și niciodată la prima pornire. O poți schimba oricând din setările telefonului. Dacă zici nu, înregistrarea și navigația merg în continuare cât folosești aplicația.</p>
 
   <h3>3. Locația ta și prietenii</h3>
-  <p>Pistio îți trimite locația live prietenilor tăi din Pistio și grupurilor („găștilor”) în care intri. <b>E pornită din start</b> după ce intri în cont, iar Pistio îți spune asta la început. Cât e pornită, trimitem prin serverele noastre <b>poziția ta, pârtia sau liftul pe care ești, nivelul bateriei telefonului și ora ultimei actualizări</b> către acei prieteni <b>care sunt în aceeași stațiune cu tine în momentul ăla</b>, ca să te vadă pe hartă, să vă regrupați („unde sunt toți?”) și să primească alerte când ești aproape.</p>
+  <p>Pistio îți trimite locația live prietenilor tăi din Pistio și grupurilor („găștilor”) în care intri. <b>E pornită din start</b> după ce intri în cont, iar Pistio îți spune asta la început. Cât e pornită, trimitem prin serverele noastre <b>poziția ta, pârtia sau instalația pe care ești, nivelul bateriei telefonului și ora ultimei actualizări</b> către acei prieteni <b>care sunt în aceeași stațiune cu tine în momentul ăla</b>, ca să te vadă pe hartă, să vă regrupați („unde sunt toți?”) și să primească alerte când ești aproape.</p>
   <ul>
     <li><b>Începând cu build-ul 40 al aplicației</b> (pe iPhone, numărul din paranteză de lângă versiune, în Setări), se trimite <b>doar cât ești într-o stațiune de schi</b>. Acasă, la birou sau pe drum nu se trimite nimic, iar când Pistio vede că ai plecat din stațiune, serverele noastre îți șterg ultima poziție. <b>Versiunile mai vechi</b> îți trimit ultima poziție și când deschizi aplicația în altă parte, și când nu ai prieteni pe Pistio; niciun prieten din alt loc nu o vede. Ca să oprești asta, actualizează aplicația sau oprește partajarea.</li>
     <li>Tot de la build-ul 40: dacă <b>nu ai prieteni pe Pistio și nici pe altcineva în grupurile tale</b>, locația ta live nu se trimite deloc. Cât partajarea e pornită, primim atunci <b>o singură poziție pe zi de schi</b>, ca să știm în ce stațiune ai schiat în ziua aia. O folosim ca să îți sugerăm oameni lângă care ai schiat și pentru notificările despre zăpadă proaspătă și deschiderea sezonului. Doar dacă trimiți un raport „Cum e?” aflăm și unde erai în momentul ăla.</li>
@@ -89,7 +89,7 @@
   <h3 id="backup">4. Zilele tale de schi (jurnalul) și backupul lor</h3>
   <p>Zilele înregistrate și fișierele pe care le imporți (Ski Tracks <code>.skiz</code> și <code>.gpx</code>) stau <b>pe telefonul tău</b>. Când ești în cont, Pistio păstrează și o <b>copie de backup a fiecărei zile</b>, ca un telefon pierdut sau nou să nu te coste jurnalul:</p>
   <ul>
-    <li>Copia conține ce conține ziua din jurnal: traseul GPS cu ore, viteze și altitudine, coborârile, urcările cu liftul și așteptările la lift, și numele unui fișier importat.</li>
+    <li>Copia conține ce conține ziua din jurnal: traseul GPS cu ore, viteze și altitudine, coborârile, urcările cu instalația și așteptările la instalații, și numele unui fișier importat.</li>
     <li>Se trimite cam <b>o dată pe zi</b> și după ce intri în cont, niciodată cât înregistrezi. Când intri în cont pe alt telefon, zilele tale revin acolo, iar telefoanele rămân sincronizate.</li>
     <li>Copiile sunt legate de contul tău și stau private la Cloudflare (stocare R2), criptate la transfer și la stocare. <b>Alți utilizatori nu le văd niciodată</b>. Aplicațiile mai vechi trimit backupul doar pentru restaurare.</li>
     <li>În aplicațiile cu <b>Insignele mele</b>, verificăm la încărcare și dacă înregistrările nou sincronizate conțin schi. Păstrăm data din calendar care contează și o amprentă ireversibilă a traseului, ca să evităm duplicatele. Verificările pentru insigne nu au nevoie de locația live și nu păstrează altă copie a traseului tău.</li>
@@ -99,14 +99,14 @@
   </ul>
   <p>Dacă exporți o zi ca GPX sau o trimiți cuiva, ajunge unde o trimiți tu.</p>
 
-  <h3>5. Așteptările la lift</h3>
-  <p>Comutatorul <b>Trimite cât aștept la lift</b> din Mai mult (în versiunile mai vechi, <b>Help improve the map with my tracks</b>) decide dacă așteptările la lift măsurate de telefonul tău ajung la serverele noastre (vezi secțiunea 8). E pornit din start și îl poți opri oricând. Pistio nu trimite pentru asta copii ale traseelor tale.</p>
+  <h3>5. Așteptările la instalații</h3>
+  <p>Comutatorul <b>Trimite cât stau la coadă</b> din Mai mult (în versiunile mai vechi, <b>Help improve the map with my tracks</b>) decide dacă așteptările la instalații măsurate de telefonul tău ajung la serverele noastre (vezi secțiunea 8). E pornit din start și îl poți opri oricând. Pistio nu trimite pentru asta copii ale traseelor tale.</p>
 
   <h3>6. Vocea</h3>
   <p>Dacă permiți microfonul, poți vorbi cu Pistio („du-mă la pârtia 32”). Vorbele devin text <b>pe telefonul tău</b>, dacă telefonul știe asta. Dacă nu, serviciul de recunoaștere vocală al telefonului (Apple sau Google) poate procesa sunetul după propriile reguli de confidențialitate. Pistio nu îți înregistrează și nu îți păstrează vocea și nu ne-o trimite. Cererile către Siri sunt procesate de Apple.</p>
 
   <h3>7. Contribuții la hartă și rapoarte</h3>
-  <p>Poți face harta mai bună: dai nume unei pârtii, anunți o închidere, spui dacă toaletele unei cabane sunt la nivelul pârtiei, adaugi un reper sau porecle pentru lifturi și pârtii. Poți raporta și o problemă cu harta, cu contribuția altcuiva sau cu aplicația.</p>
+  <p>Poți face harta mai bună: dai nume unei pârtii, anunți o închidere, spui dacă toaletele unei cabane sunt la nivelul pârtiei, adaugi un reper sau porecle pentru instalații și pârtii. Poți raporta și o problemă cu harta, cu contribuția altcuiva sau cu aplicația.</p>
   <ul>
     <li>Contribuțiile ajung și la ceilalți utilizatori Pistio, ca harta să fie mai bună pentru toți. Poreclele ajung doar la grupul la care le adaugi sau rămân doar la tine.</li>
     <li>Păstrăm fiecare contribuție legată de contul tău, ca să o putem modera și să prevenim abuzurile.</li>
@@ -115,11 +115,11 @@
 
   <p><b>Rapoartele live</b> (închis, gheață, aglomerat, accident și așa mai departe) și răspunsurile tale la „mai e valabil?” le văd toți din stațiunea aia, fără numele sau poziția ta. Telefonul tău verifică singur că ești acolo; poziția nu se trimite cu raportul. Păstrăm raportul cu ID-ul contului tău, ca fiecare om să conteze o singură dată, și îl ștergem cam la o zi după ce expiră (rapoartele țin între 45 de minute și 4 ore).</p>
 
-  <h3>8. Timpii de așteptare la lift</h3>
-  <p>Când urci cu un lift în timp ce înregistrezi, Pistio calculează din traseu cât ai stat la coadă și trimite așteptarea la serverele noastre, împreună cu durata urcării (ce lift, câte secunde, când, în ce jumătate de oră a zilei și dacă e zi lucrătoare sau weekend). Toți din aceeași stațiune văd atunci o așteptare live pentru fiecare lift, calculată din măsurătorile din ultima jumătate de oră, plus așteptarea obișnuită la ora aia și duratele reale ale urcărilor, ca traseele să ocolească cozile. Măsurătorile se păstrează cu ID-ul contului tău ca să oprim abuzurile, nu apar niciodată cu numele tău și se șterg după 120 de zile (un sezon). Ca să nu le mai trimiți, oprește <b>Trimite cât aștept la lift</b> din Mai mult.</p>
+  <h3>8. Timpii de așteptare la instalații</h3>
+  <p>Când urci cu o instalație în timp ce înregistrezi, Pistio calculează din traseu cât ai stat la coadă și trimite așteptarea la serverele noastre, împreună cu durata urcării (ce instalație, câte secunde, când, în ce jumătate de oră a zilei și dacă e zi lucrătoare sau weekend). Toți din aceeași stațiune văd atunci o așteptare live pentru fiecare instalație, calculată din măsurătorile din ultima jumătate de oră, plus așteptarea obișnuită la ora aia și duratele reale ale urcărilor, ca traseele să ocolească cozile. Măsurătorile se păstrează cu ID-ul contului tău ca să oprim abuzurile, nu apar niciodată cu numele tău și se șterg după 120 de zile (un sezon). Ca să nu le mai trimiți, oprește <b>Trimite cât stau la coadă</b> din Mai mult.</p>
 
   <h3>9. Jurnale de diagnostic</h3>
-  <p>Ca să reparăm buguri și să facem traseele și orele de sosire mai precise, aplicațiile ne trimit jurnale tehnice și de utilizare: ce s-a întâmplat (de exemplu „traseu calculat”, „stațiune încărcată”, „autentificare eșuată”), ce ecrane și funcții folosești, erori și rapoarte de crash, când, versiunea aplicației și tipul de telefon, un ID aleatoriu al instalării și ID-ul contului tău, dacă ești în cont. Jurnalele despre trasee includ pârtiile și lifturile de pe traseu și timpii estimați și reali. <b>Nu conțin traseul tău GPS</b>; unde e nevoie de o poziție, o rotunjim la aproximativ 100 de metri. Nu conțin niciodată parole, tokenuri de autentificare sau adresa ta de email. Jurnalele se păstrează <b>14 zile</b>, apoi se șterg, și le vede doar echipa Pistio.</p>
+  <p>Ca să reparăm buguri și să facem traseele și orele de sosire mai precise, aplicațiile ne trimit jurnale tehnice și de utilizare: ce s-a întâmplat (de exemplu „traseu calculat”, „stațiune încărcată”, „autentificare eșuată”), ce ecrane și funcții folosești, erori și rapoarte de crash, când, versiunea aplicației și tipul de telefon, un ID aleatoriu al instalării și ID-ul contului tău, dacă ești în cont. Jurnalele despre trasee includ pârtiile și instalațiile de pe traseu și timpii estimați și reali. <b>Nu conțin traseul tău GPS</b>; unde e nevoie de o poziție, o rotunjim la aproximativ 100 de metri. Nu conțin niciodată parole, tokenuri de autentificare sau adresa ta de email. Jurnalele se păstrează <b>14 zile</b>, apoi se șterg, și le vede doar echipa Pistio.</p>
 
   <h3>10. Notificări</h3>
   <p>Dacă permiți notificările, Pistio le folosește pentru memento-uri de start și de final, mesaje de bun venit, alerte despre prieteni și înregistrarea live. Pe astea le creează aplicația, pe telefonul tău. Notificarea meteo de la 7 dimineața și cele despre prieteni, mesaje, grupuri, zăpadă și sezon vin de la serverele noastre, prin Apple sau Google.</p>
@@ -134,7 +134,7 @@
   <p>Ca să meargă, Pistio vorbește cu câteva servicii din afară. Fiecare primește doar ce îi trebuie:</p>
   <ul>
     <li><b>Google</b> (Google Sign-In): se ocupă de autentificare. <a href="https://policies.google.com/privacy">Politica de confidențialitate Google</a>.</li>
-    <li><b>OpenStreetMap și serverele lui de hărți</b> (Overpass API, hărțile OpenStreetMap și OpenTopoMap): dau datele despre pârtii, lifturi și cabane și imaginile hărții. Primesc adresa IP a telefonului și zona de hartă care se încarcă, din care se poate ghici aproximativ la ce stațiune te uiți. Date de hartă © contribuitorii OpenStreetMap, sub ODbL.</li>
+    <li><b>OpenStreetMap și serverele lui de hărți</b> (Overpass API, hărțile OpenStreetMap și OpenTopoMap): dau datele despre pârtii, instalații și cabane și imaginile hărții. Primesc adresa IP a telefonului și zona de hartă care se încarcă, din care se poate ghici aproximativ la ce stațiune te uiți. Date de hartă © contribuitorii OpenStreetMap, sub ODbL.</li>
     <li><b>Serviciile Apple și Google ale telefonului</b>: hărțile pe iPhone (Apple Maps), recunoașterea vocală unde nu se face pe telefon, notificările și legătura cu ceasul.</li>
     <li><b>Apple TestFlight</b>: dacă ai intrat în vechiul beta pentru iPhone, am pus emailul contului tău Apple în App Store Connect, ca Apple să îți trimită invitația. <a href="https://www.apple.com/legal/privacy/">Politica de confidențialitate Apple</a>.</li>
     <li><b>Google Play</b>: dacă intri în beta pe Android, punem emailul contului tău Google în Google Play Console, ca să poți instala versiunea de test. <a href="https://policies.google.com/privacy">Politica de confidențialitate Google</a>.</li>
@@ -150,7 +150,7 @@
     <li><b>Contract</b>: ca să îți oferim funcțiile pe care le folosești (contul, înregistrarea, backupul zilelor de schi, navigația și partajarea locației cu prietenii din Pistio cât schiezi, pe care o poți opri).</li>
     <li><b>Consimțământ</b>: locația în fundal, microfonul și notificările, pe care telefonul îți cere să le permiți. Îl poți retrage oricând din aplicație sau din setările telefonului.</li>
     <li><b>Cererea ta</b>: înscrierea în beta, pe care o folosim doar ca să te invităm.</li>
-    <li><b>Interese legitime</b>: timpii live de așteptare la lift (îi poți opri), jurnalele de diagnostic, moderarea contribuțiilor și a mesajelor raportate, prevenirea abuzurilor și repararea problemelor pe care le raportezi.</li>
+    <li><b>Interese legitime</b>: timpii live de așteptare la instalații (îi poți opri), jurnalele de diagnostic, moderarea contribuțiilor și a mesajelor raportate, prevenirea abuzurilor și repararea problemelor pe care le raportezi.</li>
   </ul>
 
   <h2>Cât timp le păstrăm</h2>
@@ -162,14 +162,14 @@
     <li>Copiile de backup ale zilelor de schi rămân până ștergi ziua sau contul. Dacă nu putem ajunge la stocare în momentul ăla, încercăm din nou în fiecare zi până dispar.</li>
     <li>Contribuțiile la hartă pot rămâne pe hartă după ce pleci, pentru că alții se bazează pe ele, dar nu mai sunt legate de tine.</li>
     <li>Rapoartele live se șterg cam la o zi după ce expiră.</li>
-    <li>Jurnalele de diagnostic se șterg după 14 zile, iar măsurătorile de la lifturi după 120 de zile.</li>
+    <li>Jurnalele de diagnostic se șterg după 14 zile, iar măsurătorile de la instalații după 120 de zile.</li>
     <li>Dacă nu folosești Pistio pe un telefon timp de 400 de zile, autentificarea de pe telefonul ăla nu mai merge și o ștergem.</li>
     <li>Înscrierile în beta se șterg în cel mult 12 luni sau mai devreme, dacă ne ceri.</li>
     <li>Rapoartele de probleme se șterg după ce le rezolvăm și în cel mult 12 luni.</li>
   </ul>
 
   <h2>Drepturile și alegerile tale</h2>
-  <p>Ne poți cere să îți <b>arătăm, corectăm, exportăm sau ștergem</b> datele personale sau te poți opune felului în care le folosim, cu un email la <a href="mailto:support@pistioapp.com">support@pistioapp.com</a>. Răspundem în 30 de zile. Ca să îți ștergi contul, scrie-ne de pe adresa Google cu care intri în cont și îți ștergem contul împreună cu prietenii, grupurile, locația partajată, jurnalele de diagnostic, așteptările la lift și zilele de schi din backup. Poți și să oprești partajarea locației, să oprești locația în fundal, să retragi accesul Pistio din <a href="https://myaccount.google.com/permissions">setările contului Google</a> sau să dezinstalezi aplicația. Dacă ești în UE sau în Marea Britanie, poți depune și o plângere la autoritatea pentru protecția datelor.</p>
+  <p>Ne poți cere să îți <b>arătăm, corectăm, exportăm sau ștergem</b> datele personale sau te poți opune felului în care le folosim, cu un email la <a href="mailto:support@pistioapp.com">support@pistioapp.com</a>. Răspundem în 30 de zile. Ca să îți ștergi contul, scrie-ne de pe adresa Google cu care intri în cont și îți ștergem contul împreună cu prietenii, grupurile, locația partajată, jurnalele de diagnostic, așteptările la instalații și zilele de schi din backup. Poți și să oprești partajarea locației, să oprești locația în fundal, să retragi accesul Pistio din <a href="https://myaccount.google.com/permissions">setările contului Google</a> sau să dezinstalezi aplicația. Dacă ești în UE sau în Marea Britanie, poți depune și o plângere la autoritatea pentru protecția datelor.</p>
 
   <h2>Copii</h2>
   <p>Pistio nu e făcut pentru copii sub 13 ani (sau sub vârsta minimă din țara ta) de unii singuri. Ca să intri în cont ai nevoie de un cont Google, iar Google are propriile reguli de vârstă.</p>

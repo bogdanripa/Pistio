@@ -60,7 +60,7 @@ class SkiAreaCatalogTest {
         assertEquals("Tap to see where on the map.", also.text)
         assertEquals("Bogdan and Maria are also skiing here", friendsSkiingNudge(listOf("Bogdan", "Maria"), sinaia, Speech.EN)!!.title)
         assertEquals("Bogdan, Ana and 1 more are also skiing here", friendsSkiingNudge(listOf("Bogdan", "Ana", "Mihai"), sinaia, Speech.EN)!!.title)
-        assertEquals("Bogdan schiază și el aici", friendsSkiingNudge(listOf("Bogdan"), sinaia, Speech.RO)!!.title)
+        assertEquals("Bogdan schiază în apropiere", friendsSkiingNudge(listOf("Bogdan"), sinaia, Speech.RO)!!.title)
         assertNull(friendsSkiingNudge(emptyList(), sinaia, Speech.EN))
 
         // Once a trip: no second welcome later that day.

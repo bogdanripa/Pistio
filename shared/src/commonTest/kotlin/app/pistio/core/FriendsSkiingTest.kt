@@ -80,12 +80,12 @@ class FriendsSkiingTest {
 
     @Test
     fun theLineInRomanianWithPlurals() {
-        assertEquals("Sergiu schiază deja. Hai!", FriendsSkiing.line(listOf("Sergiu"), ro))
-        assertEquals("Sergiu și Daniel schiază deja. Hai!", FriendsSkiing.line(listOf("Sergiu", "Daniel"), ro))
-        assertEquals("Sergiu, Daniel și încă un prieten schiază deja. Hai!", FriendsSkiing.line(listOf("Sergiu", "Daniel", "Ana"), ro))
-        assertEquals("Sergiu, Daniel și încă 3 prieteni schiază deja. Hai!",
+        assertEquals("Sergiu e deja pe pârtie. Hai și tu!", FriendsSkiing.line(listOf("Sergiu"), ro))
+        assertEquals("Sergiu și Daniel sunt deja pe pârtie. Hai și tu!", FriendsSkiing.line(listOf("Sergiu", "Daniel"), ro))
+        assertEquals("Sergiu, Daniel și încă un prieten sunt deja pe pârtie. Hai și tu!", FriendsSkiing.line(listOf("Sergiu", "Daniel", "Ana"), ro))
+        assertEquals("Sergiu, Daniel și încă 3 prieteni sunt deja pe pârtie. Hai și tu!",
             FriendsSkiing.line(listOf("Sergiu", "Daniel", "A", "B", "C"), ro))
-        assertEquals("Sergiu, Daniel și încă 20 de prieteni schiază deja. Hai!",
+        assertEquals("Sergiu, Daniel și încă 20 de prieteni sunt deja pe pârtie. Hai și tu!",
             FriendsSkiing.line(listOf("Sergiu", "Daniel") + (1..20).map { "F$it" }, ro))
     }
 
