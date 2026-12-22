@@ -201,18 +201,18 @@ class AutoResort(
         if (exploringId != null && info.id != exploringId) return false
         if (deliberate && !reached) return false // still flying there
         if (info.box.expanded(PAN_AWAY_METRES).contains(view.center)) return false
-        if (AreaBrowser.shouldLoad(view) && areaAt(view.center) != null) return false
+        if (AreaBrowser.shouldLoad(view) && browseAreaAt(view.center) != null) return false
         return true
     }
 
     private fun refresh(view: app.pistio.core.BoundingBox) {
         _names.value = AreaBrowser.names(view, known(), listed(), resorts.info.value?.id)
         if (AreaBrowser.shouldLoad(view) && resorts.info.value?.box?.contains(view.center) != true)
-            areaAt(view.center)?.let { browse(it) }
+            browseAreaAt(view.center)?.let { browse(it) }
     }
 
     /** The ski area under [c]: known or listed ones, else the bundled catalog (its tile not loaded, no signal). */
-    private fun areaAt(c: Coordinate): ResortInfo? = AreaBrowser.areaAt(c, known(), listed())
+    private fun browseAreaAt(c: Coordinate): ResortInfo? = AreaBrowser.areaAt(c, known(), listed())
         ?: runCatching { catalog()?.near(c, 5_000.0)?.filter { it.box.contains(c) }?.minByOrNull { it.box.center.distanceTo(c) } }.getOrNull()
 
     /** Explore or a resort page's "Open slope map": a read-only visit to [info] (no START). */

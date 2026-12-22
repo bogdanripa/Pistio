@@ -1,5 +1,7 @@
 package app.pistio.android
 
+import app.pistio.core.social.LiveSharing
+
 import app.pistio.android.data.StayReporter
 import app.pistio.core.presence.Stays
 import app.pistio.core.presence.stayArea
@@ -260,7 +262,7 @@ class AppContainer(app: Application) {
 
     val social = SocialRepository(app.filesDir, server, scope)
     /** One-tap messages with friends ("You OK?", "Wait for me"): sent through [uploads], received by push. */
-    val messages = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.linkedIds() }, { social.activeGroupIds().toSet() })
+    val messages: QuickMessageRepository = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.linkedIds() }, { social.activeGroupIds().toSet() })
         .also { m -> social.onSocialReply = { m.merge(it) }; m.onRead = { push.messagesRead(it) } }
     /** The chat on screen ([app.pistio.core.social.ChatKey]; its messages need no notification). */
     @Volatile var visibleChat: String? = null
@@ -417,7 +419,7 @@ class AppContainer(app: Application) {
 
     init {
         social.onNewFriends = ::announceNewFriends
-        friends.hasAudience = { app.pistio.core.social.LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
+        friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
         friends.checkFriends = { connectServer(null) }
         friends.afterPoll = { rideShares.poll() }
         friends.everyRound = {

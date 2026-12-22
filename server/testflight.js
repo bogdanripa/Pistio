@@ -31,13 +31,32 @@ export const validEmail = (e) => typeof e === 'string' && e.length <= 254 && EMA
 /** Sliding-window limiter, in memory (one container). */
 export function createRateLimiter({ max = 5, windowMs = 60 * 60 * 1000, now = Date.now } = {}) {
   const hits = new Map();
+  let swept = now();
   return function allow(key) {
     const t = now();
+    // Forget keys that went quiet, now and then: going through all of them on every call gets slow.
+    if (t - swept > windowMs / 20) {
+      swept = t;
+      for (const [k, v] of hits) if (!v.some((x) => t - x < windowMs)) hits.delete(k);
+    }
     const list = (hits.get(key) || []).filter((x) => t - x < windowMs);
     if (list.length >= max) { hits.set(key, list); return false; }
     list.push(t);
     hits.set(key, list);
-    if (hits.size > 10000) for (const [k, v] of hits) if (!v.some((x) => t - x < windowMs)) hits.delete(k);
+    return true;
+  };
+}
+
+/** At most [max] of something (bytes, say) per key and window: spend(key, amount) is false once it's used up. */
+export function createBudget({ max, windowMs = 24 * 3600 * 1000, now = Date.now }) {
+  let used = new Map();
+  let start = now();
+  return function spend(key, amount) {
+    const t = now();
+    if (t - start >= windowMs) { used = new Map(); start = t; }
+    const total = (used.get(key) || 0) + amount;
+    if (total > max) return false;
+    used.set(key, total);
     return true;
   };
 }

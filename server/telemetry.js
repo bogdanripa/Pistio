@@ -105,6 +105,25 @@ export const LOG_RETENTION_DAYS = 14;
 export const MAX_SAMPLES_PER_POST = 50;
 export const MAX_LOGS_PER_POST = 200;
 
+/** An account is going: its logs and waits with it, and what its phones logged before signing in. */
+export async function forgetTelemetry(q, me) {
+  await q(`DELETE FROM logs WHERE user_id IS NULL AND device_id IN (SELECT DISTINCT device_id FROM logs WHERE user_id = $1 AND device_id IS NOT NULL)`, [me]);
+  await q('DELETE FROM logs WHERE user_id = $1', [me]);
+  await q('DELETE FROM queue_samples WHERE user_id = $1', [me]);
+  await q('DELETE FROM queue_samples_dupes_20261218 WHERE user_id = $1', [me]);
+}
+
+/** Daily: what's past its time, and anything that came in from an account while it was being deleted. */
+export async function purgeTelemetry(q, now = Date.now() / 1000) {
+  await q('DELETE FROM logs WHERE ts < to_timestamp($1)', [now - LOG_RETENTION_DAYS * 86400]);
+  for (const table of ['queue_samples', 'queue_samples_dupes_20261218']) {
+    await q(`DELETE FROM ${table} WHERE measured_at < $1`, [now - QUEUE_RETENTION_DAYS * 86400]);
+  }
+  for (const table of ['logs', 'queue_samples', 'queue_samples_dupes_20261218']) {
+    await q(`DELETE FROM ${table} x WHERE user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = x.user_id)`);
+  }
+}
+
 const s = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 

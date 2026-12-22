@@ -42,9 +42,10 @@ async function call(method, path, token, body) {
 }
 const signIn = async (sub, name, email) => (await call('POST', '/api/session', null, { idToken: `${sub}|${name}|${email || ''}` })).body.token;
 const settle = () => new Promise((r) => setTimeout(r, 50));
-/** Their app logged something at [area] today. */
+/** They skied at [area] today. */
 const skiedAt = (id, area) => pool.query(
-  `INSERT INTO logs (ts, user_id, device_id, platform, level, category, event, area) VALUES (now(), $1, 'd', 'ios', 'info', 'x', 'y', $2)`, [id, area]);
+  `INSERT INTO ski_visits (user_id, area, lat, lon, day, season, first_at)
+   VALUES ($1, $2, 46, 10, $3, 's', extract(epoch from now())) ON CONFLICT DO NOTHING`, [id, area, new Date().toISOString().slice(0, 10)]);
 
 test('helpers: email check, hash, push words, quiet while skiing', () => {
   assert.ok(looksLikeEmail(' Sergiu@Example.com '));
