@@ -105,6 +105,18 @@ final class PresenceMonitor: NSObject {
         model.resorts.presets + model.resorts.downloaded.filter { d in !model.resorts.presets.contains { $0.id == d.id } }
     }
 
+    /// Background location and the ski-day checks on: leaving a ski area is noticed.
+    var monitoring: Bool { hasAlwaysPermission && model.settings.skiDayReminders }
+
+    /// The ski area I'm staying at with this fix (in it, or a hotel down the road).
+    func stayArea(at c: Coordinate, current: String?) -> ResortInfo? { StayKt.stayArea(policy(near: c), c: c, current: current) }
+
+    /// At (or close to) a ski area at the last check: a smaller "moved away" circle, so leaving ends the 7 AM briefing soon.
+    private var staying: Bool {
+        get { UserDefaults.standard.bool(forKey: "presenceStaying") }
+        set { UserDefaults.standard.set(newValue, forKey: "presenceStaying") }
+    }
+
     /// Known areas plus every ski area in the world within 60 km of [here] (the bundled catalog): arriving
     /// somewhere never opened in Pistio still gets "Welcome to …".
     private func policy(near here: Coordinate?) -> PresencePolicy {
@@ -253,7 +265,7 @@ final class PresenceMonitor: NSObject {
         }
         // Leaving this big circle means a long move: one coarse fix, then the nearest ski areas again.
         if let here {
-            let away = CLCircularRegion(center: here.cl, radius: min(Self.movedAwayRadius, manager.maximumRegionMonitoringDistance), identifier: Self.movedAwayId)
+            let away = CLCircularRegion(center: here.cl, radius: min(staying ? Stays.shared.LEAVE_RADIUS_M : Self.movedAwayRadius, manager.maximumRegionMonitoringDistance), identifier: Self.movedAwayId)
             away.notifyOnEntry = false
             away.notifyOnExit = true
             manager.startMonitoring(for: away)
@@ -364,7 +376,11 @@ final class PresenceMonitor: NSObject {
         }
         // Re-pick the nearest ski areas after a long move (or the first fix).
         let moved = armedAround.map { $0.distanceTo(other: sample.coordinate) } ?? before.map { $0.distanceTo(other: sample.coordinate) } ?? .infinity
-        if moved > 20_000 { armRegions(near: sample.coordinate) }
+        let stay = model.notificationSettings.prefs.briefing && stayArea(at: sample.coordinate, current: nil) != nil
+        let changed = stay != staying
+        staying = stay
+        model.stays.seen(sample.coordinate, at: sample.time)
+        if changed || moved > (stay ? 8_000 : 20_000) { armRegions(near: sample.coordinate) }
         Diag.log("presence", "decided", ["place": "\(decision.place)", "area": decision.resort?.id ?? "", "nudge": decision.nudge.map { "\($0.kind)" } ?? ""])
         finishRefresh("place=\(decision.place)")
     }
@@ -660,10 +676,14 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
                 return
             }
             // Fresh snow or a season opening: that resort's page (conditions, forecast, webcams).
-            if kind == "snow" || kind == "season" {
-                let c = (info["lat"] as? Double).flatMap { lat in (info["lon"] as? Double).map { Coordinate(latitude: lat, longitude: $0) } }
+            // The 7 AM briefing too: that page starts with today next to yesterday.
+            if kind == "snow" || kind == "season" || kind == "briefing" {
+                // Local notices carry numbers, server pushes strings.
+                func number(_ k: String) -> Double? { info[k] as? Double ?? (info[k] as? String).flatMap(Double.init) }
+                let c = number("lat").flatMap { lat in number("lon").map { Coordinate(latitude: lat, longitude: $0) } }
                 let name = (info["areaName"] as? String) ?? (info["area"] as? String) ?? ""
-                let area = c.flatMap { SkiAreas.catalog.near(c: $0, radius: 15_000).first }
+                let exact = kind == "briefing" ? (SkiAreas.catalog.areas + self.model.autoResort.known).first { $0.id == (info["area"] as? String) } : nil
+                let area = exact ?? c.flatMap { SkiAreas.catalog.near(c: $0, radius: 15_000).first }
                     ?? SkiAreas.catalog.areas.first { $0.name == name || $0.id == name }
                     ?? self.model.autoResort.known.first { $0.id == (info["area"] as? String) }
                 if let area { self.model.resortPage = area }

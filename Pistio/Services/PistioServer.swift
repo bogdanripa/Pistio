@@ -261,6 +261,18 @@ final class PistioServer {
         return p
     }
 
+    /// The ski area I'm staying at (not where I am), for the 7 AM weather briefing (server/briefing.js).
+    func putStay(_ token: String, area: ResortInfo, top: StayPoint, fahrenheit: Bool, monitored: Bool, seenAt: Double) async throws {
+        var point: [String: Any] = ["lat": top.lat, "lon": top.lon]
+        if let alt = top.alt { point["alt"] = alt.doubleValue }
+        let c = area.box.center
+        _ = try await call("PUT", "/api/stay", ["token": token, "area": area.id, "areaName": area.name, "lat": c.latitude, "lon": c.longitude,
+                                                "top": point, "tz": TimeZone.current.identifier, "fahrenheit": fahrenheit,
+                                                "monitored": monitored, "seenAt": seenAt])
+    }
+
+    func deleteStay(_ token: String) async throws { _ = try await call("DELETE", "/api/stay", ["token": token]) }
+
     /// Just arrived at a ski area: friends skiing here right now. My position is used for the check only.
     func arrival(area: String, at c: Coordinate) async throws -> [ArrivalFriend] {
         PistioJson.shared.decodeArrival(s: try await text("POST", "/api/arrival", ["area": area, "lat": c.latitude, "lon": c.longitude]))

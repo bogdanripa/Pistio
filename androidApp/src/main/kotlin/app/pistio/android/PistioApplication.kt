@@ -1,5 +1,7 @@
 package app.pistio.android
 
+import app.pistio.android.data.StayReporter
+import app.pistio.core.presence.stayArea
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.activity.LiveStatus
 import android.app.Application
@@ -259,7 +261,17 @@ class AppContainer(app: Application) {
     val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
         onMessage = { messages.received(it) }, visibleFriend = { visibleFriendSheet },
-        lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() })
+        lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() },
+        stayingAt = { app.pistio.core.presence.Stays.shows(stays.memory, it) })
+    /** The ski area I'm staying at, for the 7 AM weather briefing. */
+    val stays: StayReporter by lazy {
+        StayReporter(app, server, scope, { userId },
+            wanted = { !account.isGuest && !account.isReview && notificationSettings.current.value.briefing },
+            monitored = { presence.monitoring },
+            area = { c, current -> presence.policy(c).stayArea(c, current) },
+            map = { r -> mapState.value?.first?.takeIf { it.id == r.id } ?: resorts.cached(r.id, r.name) },
+            token = { push.token })
+    }
     /** Weather, reports and webcams per ski area (asked when a panel or page opens, never polled). */
     val weather = ConditionsRepository(app, server)
     /** More > Notifications. */
@@ -286,6 +298,7 @@ class AppContainer(app: Application) {
         social.sync(settings.current.displayName.takeIf { it != "Me" })
         push.register()
         syncFriendDaysSetting()
+        stays.refresh()
     }
 
     private val friendDayPrefs = app.getSharedPreferences("friend-days", android.content.Context.MODE_PRIVATE)
@@ -428,6 +441,11 @@ class AppContainer(app: Application) {
         scope.launch {
             tracker.state.collect { s -> s.lastPoint?.let { autoResort.onLocation(it.coordinate) } }
         }
+        // Staying at a ski area (the 7 AM weather briefing): from the same fixes, and when its switch changes.
+        scope.launch {
+            tracker.state.collect { s -> if (!s.demo) s.lastPoint?.let { stays.passing(it.coordinate, it.time) } }
+        }
+        scope.launch { notificationSettings.current.map { it.briefing }.distinctUntilChanged().collect { stays.refresh() } }
         // Arrived (the app opened an area because you're there): who of my friends is already skiing here.
         scope.launch {
             autoResort.welcome.collect { name ->

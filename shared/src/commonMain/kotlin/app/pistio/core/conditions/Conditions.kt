@@ -77,6 +77,8 @@ data class ResortConditions(
     val webcams: List<Webcam> = emptyList(),
     /** Pistio skiers here today: a count only. */
     val skiersToday: Int = 0,
+    /** Today's skiing hours next to yesterday's (an older server sends none). */
+    val compare: DayCompare? = null,
 )
 
 /** What the sky is doing, for an icon and a word. From the WMO code Open-Meteo sends. */

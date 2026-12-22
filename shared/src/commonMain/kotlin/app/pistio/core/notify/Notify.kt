@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 /** One switch per type, by the server's key. All on by default. */
 enum class NotifyType(val key: String) {
     REQUESTS("requests"), FRIEND_DAYS("friendDays"), MESSAGES("messages"), GROUPS("groups"),
-    ARRIVAL("arrival"), SEASON("season"), SNOW("snow"), UPDATES("updates");
+    ARRIVAL("arrival"), BRIEFING("briefing"), SEASON("season"), SNOW("snow"), UPDATES("updates");
 
     fun title(lang: Lang): String {
         val ro = lang == Lang.RO
@@ -22,6 +22,7 @@ enum class NotifyType(val key: String) {
             MESSAGES -> if (ro) "Mesaje rapide" else "Quick messages"
             GROUPS -> if (ro) "Grupuri" else "Groups"
             ARRIVAL -> if (ro) "Sosirea într-o zonă de schi" else "Arriving at a ski area"
+            BRIEFING -> if (ro) "Vremea la ora 7" else "7 AM weather"
             SEASON -> if (ro) "Deschiderea sezonului" else "Season opening"
             SNOW -> if (ro) "Zăpadă proaspătă" else "Fresh snow"
             UPDATES -> if (ro) "Versiune nouă" else "New app version"
@@ -36,6 +37,7 @@ enum class NotifyType(val key: String) {
             MESSAGES -> if (ro) "„Așteaptă-mă”, „Ești OK?” și celelalte" else "“Wait for me”, “You OK?” and the rest"
             GROUPS -> if (ro) "Cineva intră în grup sau te invită" else "Someone joins or invites you"
             ARRIVAL -> if (ro) "Bun venit, și cine schiază deja acolo" else "Welcome, and who is already skiing there"
+            BRIEFING -> if (ro) "Azi față de ieri, în diminețile când ești într-o stațiune" else "Today vs yesterday, on mornings you're at a resort"
             SEASON -> if (ro) "Stațiunile unde ai schiat, o dată pe sezon" else "Resorts you've skied, once a season"
             SNOW -> if (ro) "Stațiuni din ultimele 30 de zile, la cel mult 250 km" else "Resorts from the last 30 days, within 250 km"
             UPDATES -> if (ro) "O notificare pentru fiecare versiune nouă" else "One notice per new build"
@@ -59,11 +61,13 @@ data class NotifyPrefs(
     val season: Boolean = true,
     val snow: Boolean = true,
     val updates: Boolean = true,
+    val briefing: Boolean = true,
 ) {
     fun isOn(t: NotifyType): Boolean = when (t) {
         NotifyType.REQUESTS -> requests; NotifyType.FRIEND_DAYS -> friendDays; NotifyType.MESSAGES -> messages
         NotifyType.GROUPS -> groups; NotifyType.ARRIVAL -> arrival; NotifyType.SEASON -> season
         NotifyType.SNOW -> snow; NotifyType.UPDATES -> updates
+        NotifyType.BRIEFING -> briefing
     }
 
     fun with(t: NotifyType, on: Boolean): NotifyPrefs = when (t) {
@@ -71,6 +75,7 @@ data class NotifyPrefs(
         NotifyType.MESSAGES -> copy(messages = on); NotifyType.GROUPS -> copy(groups = on)
         NotifyType.ARRIVAL -> copy(arrival = on); NotifyType.SEASON -> copy(season = on)
         NotifyType.SNOW -> copy(snow = on); NotifyType.UPDATES -> copy(updates = on)
+        NotifyType.BRIEFING -> copy(briefing = on)
     }
 }
 

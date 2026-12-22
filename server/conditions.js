@@ -10,6 +10,8 @@
 // - Pistio skiers today: a count, never names (friends at home see nothing about friends on the slopes).
 // Keyed by position, not area id, so any ski area works (catalog, presets, or "area near you").
 
+import { compareDays } from './briefing.js';
+
 export const CONDITIONS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS condition_reports (
   id bigserial PRIMARY KEY,
@@ -66,14 +68,15 @@ const box = (p, m) => {
   return [p.lat - dLat, p.lat + dLat, p.lon - dLon, p.lon + dLon];
 };
 
-/** Open-Meteo at one point and elevation: now + 7 days. */
+/** Open-Meteo at one point and elevation: now + 7 days, and today's skiing hours next to yesterday's (compare). */
 export async function openMeteoPoint({ lat, lon, alt }, fetchImpl = fetch) {
   const u = new URL('https://api.open-meteo.com/v1/forecast');
   u.search = new URLSearchParams({
     latitude: lat.toFixed(4), longitude: lon.toFixed(4),
     current: 'temperature_2m,weather_code,wind_speed_10m',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,wind_speed_10m_max',
-    forecast_days: '7', timezone: 'auto',
+    hourly: 'temperature_2m,apparent_temperature,weather_code,sunshine_duration',
+    past_days: '1', forecast_days: '7', timezone: 'auto',
     ...(Number.isFinite(alt) ? { elevation: String(Math.round(alt)) } : {}),
   }).toString();
   const r = await fetchImpl(u, { signal: AbortSignal.timeout(10000) });
@@ -81,13 +84,16 @@ export async function openMeteoPoint({ lat, lon, alt }, fetchImpl = fetch) {
   const j = await r.json();
   const c = j.current || {}; const d = j.daily || {};
   const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
+  // past_days: the daily lists start with yesterday; the forecast starts today.
+  const from = Math.max(0, (d.time || []).indexOf(c.time?.slice(0, 10)));
   return {
     alt: Number.isFinite(alt) ? Math.round(alt) : (Number.isFinite(j.elevation) ? Math.round(j.elevation) : null),
     tempC: r1(c.temperature_2m), code: Number.isFinite(c.weather_code) ? c.weather_code : null, windKmh: r1(c.wind_speed_10m),
     days: (d.time || []).map((day, i) => ({
       day, code: d.weather_code?.[i] ?? null, hiC: r1(d.temperature_2m_max?.[i]), loC: r1(d.temperature_2m_min?.[i]),
       snowCm: r1(d.snowfall_sum?.[i]), windKmh: r1(d.wind_speed_10m_max?.[i]),
-    })),
+    })).slice(from),
+    compare: compareDays(j),
   };
 }
 
@@ -165,6 +171,8 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
       const brief = (w) => (w ? { alt: w.alt, tempC: w.tempC, code: w.code, windKmh: w.windKmh, snowCm: w.days?.[0]?.snowCm ?? null } : null);
       return {
         top: brief(top), base: brief(base), forecast: top?.days || [],
+        // Today's skiing hours next to yesterday's, at the top (the 7 AM briefing in full).
+        compare: top?.compare ? { ...top.compare, alt: top.alt } : undefined,
         reports: await reports(center, t, near), webcams: await webcams(center, me, near), skiersToday: await skiersToday(center, t, near),
       };
     },
@@ -236,5 +244,5 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
     await q('DELETE FROM condition_reports WHERE at < $1', [t - 7 * 86400]);
   }
 
-  return { routes, seed, purge };
+  return { routes, seed, purge, weather };
 }

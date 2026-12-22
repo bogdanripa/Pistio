@@ -217,6 +217,10 @@ class MainActivity : ComponentActivity() {
         // Fresh snow or a season opening: that resort's page.
         if (intent?.getBooleanExtra(app.pistio.android.data.FreshSnow.EXTRA_RESORT, false) == true) {
             intent.removeExtra(app.pistio.android.data.FreshSnow.EXTRA_RESORT)
+            if (intent.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_BRIEFING, false)) {
+                intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_BRIEFING)
+                Diag.log("ui", "notification_opened", mapOf("type" to "briefing"))
+            }
             vm.tab.value = Tab.SKI
             vm.openResortAt(intent.getDoubleExtra(app.pistio.android.data.FreshSnow.EXTRA_LAT, Double.NaN),
                 intent.getDoubleExtra(app.pistio.android.data.FreshSnow.EXTRA_LON, Double.NaN),

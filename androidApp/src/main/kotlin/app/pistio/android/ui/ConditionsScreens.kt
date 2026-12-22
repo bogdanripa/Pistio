@@ -1,6 +1,7 @@
 package app.pistio.android.ui
 
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 
 import androidx.compose.ui.focus.focusRequester
 
@@ -101,7 +102,9 @@ import app.pistio.core.Time
 import app.pistio.core.conditions.AreaCounts
 import app.pistio.core.conditions.ResortConditions
 import app.pistio.core.conditions.ConditionsAsk
+import app.pistio.core.conditions.BriefingWords
 import app.pistio.core.conditions.ConditionsWords
+import app.pistio.core.conditions.DayCompare
 import app.pistio.core.conditions.openUrl
 import app.pistio.core.conditions.Explore
 import app.pistio.core.notify.NotifyType
@@ -223,6 +226,41 @@ private fun WeatherTile(title: String, w: app.pistio.core.conditions.WeatherNow,
         }
         Text(ConditionsWords.tileDetail(w, sp), style = MaterialTheme.typography.bodySmall, maxLines = 2,
             color = if (dark) Color.White.copy(alpha = 0.8f) else Muted)
+    }
+}
+
+/** Today's skiing hours next to yesterday's: what the 7 AM briefing opens. "WARMER AND SUNNIER", then line by line. */
+@Composable
+fun DayCompareCard(c: DayCompare, sp: Speech, fahrenheit: Boolean = BriefingWords.usesFahrenheit(java.util.Locale.getDefault().country)) {
+    val soft = Color.White.copy(alpha = 0.8f)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.hero).padding(16.dp).testTag("day_compare"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FitText(BriefingWords.title(c, sp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Brand.Teal)
+        BriefingWords.headline(c, fahrenheit, sp)?.let {
+            FitText(it.uppercase(), fontFamily = PistioType.Display, fontSize = 28.sp, color = Color.White, maxLines = 3)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FitText(BriefingWords.todayTitle(sp), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3)
+            if (c.yesterday != null) FitText(BriefingWords.yesterdayTitle(sp), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = soft, maxLines = 3)
+        }
+        BriefingWords.rows(c, fahrenheit, sp).forEach { r ->
+            HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
+            // One stop for the screen reader: "Temperature, −3°C, +4°, −7°C".
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Text(r.label, style = MaterialTheme.typography.bodySmall, color = soft)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FitText(r.today, Modifier.weight(1f, fill = false), fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.White, minScale = 0.5f)
+                        r.change?.let {
+                            Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Brand.Navy, maxLines = 1, softWrap = false,
+                                modifier = Modifier.background(if (r.up) Brand.Teal else Brand.Ice, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
+                        }
+                    }
+                    if (c.yesterday != null) FitText(r.yesterday ?: "–", Modifier.weight(1f), fontSize = 17.sp, color = soft, minScale = 0.5f)
+                }
+            }
+        }
+        Text(BriefingWords.note(c, sp), style = MaterialTheme.typography.bodySmall, color = soft)
     }
 }
 
@@ -480,6 +518,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                         c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.t("Pistio skiers today", "schiori Pistio azi"), Modifier.weight(1f)) }
                     }
                     if (c != null) {
+                        c.compare?.takeIf { it.isCurrent(Time.now()) }?.let { DayCompareCard(it, sp) }
                         PageSection(sp.t("WEATHER NOW", "VREMEA ACUM")) { WeatherTiles(c, sp) }
                         ReportsBlock(vm, c, info, sp)
                         if (c.forecast.isNotEmpty()) PageSection(ConditionsWords.forecastTitle(c, minOf(7, c.forecast.size), sp)) { ForecastList(c, sp) }

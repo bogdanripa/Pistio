@@ -322,6 +322,7 @@ final class AppModel {
             UIApplication.shared.registerForRemoteNotifications()
         }
         await syncFriendDaysSetting()
+        stays.refresh()
     }
 
     /// "When friends start skiing" changed since the server last heard: tell it (one call, only after a change).
@@ -450,6 +451,11 @@ final class AppModel {
     /// registerForRemoteNotifications once per launch (iOS hands the token back; it rarely changes).
     @ObservationIgnored private var askedForPushToken = false
 
+    /// The token the server has for this iPhone (kept: background launches don't ask APNs again).
+    var serverPushToken: String? { UserDefaults.standard.string(forKey: "serverPushToken") }
+    /// The ski area I'm staying at, for the 7 AM weather briefing.
+    @ObservationIgnored private(set) lazy var stays = StayReporter(model: self)
+
     /// APNs gave this iPhone a token (UIApplicationDelegate): the server keeps it for my account.
     func pushTokenReceived(_ data: Data) {
         let token = data.map { String(format: "%02x", $0) }.joined()
@@ -468,6 +474,7 @@ final class AppModel {
             do {
                 try await server.putPushToken(token, sandbox: sandbox, lang: lang)
                 UserDefaults.standard.set(key, forKey: "pushTokenSent")
+                UserDefaults.standard.set(token, forKey: "serverPushToken")
                 Diag.log("push", "registered")
             }
             catch { Diag.log("push", "register_failed", ["status": PistioServer.status(of: error)], level: "warn") }
@@ -563,6 +570,12 @@ final class AppModel {
         #if DEBUG
         // `-discardDay YES` (UI tests): drop a day restored from the checkpoint, so tests start clean.
         if UserDefaults.standard.bool(forKey: "discardDay"), recorder.isRecording { recorder.discardRecording() }
+        // `-demoBriefing YES`: Madonna di Campiglio's page as the 7 AM briefing opens it, with made-up weather.
+        if UserDefaults.standard.bool(forKey: "demoBriefing"),
+           let area = SkiAreas.catalog.near(c: Coordinate(latitude: 46.23, longitude: 10.82), radius: 15_000).first {
+            weather.debugBriefing(conditionsQuery(area))
+            Task { try? await Task.sleep(for: .seconds(2)); self.resortPage = area }
+        }
         // `-exploreArea Sinaia` (debug builds): Explore's "Open slope map" on that area, for screenshots.
         if let name = UserDefaults.standard.string(forKey: "exploreArea"),
            let area = SkiAreas.catalog.areas.first(where: { $0.name == name || $0.id == name }) {
@@ -829,6 +842,7 @@ final class AppModel {
 
     private func handle(_ point: TrackPoint) {
         autoResort.onLocation(point.coordinate)
+        stays.passing(point.coordinate, at: point.time)
         checkNearby(point.coordinate)
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }
         if recorder.isRecording { social.skied() }

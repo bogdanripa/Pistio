@@ -18,7 +18,7 @@ class NotifyTest {
         val p = Json.decodeFromString(NotifyPrefs.serializer(), """{"requests":true,"friendDays":false,"messages":true,"groups":true,"arrival":true,"season":true,"snow":false,"updates":true}""")
         assertFalse(p.isOn(NotifyType.SNOW)); assertFalse(p.isOn(NotifyType.FRIEND_DAYS)); assertTrue(p.isOn(NotifyType.SEASON))
         assertTrue(p.with(NotifyType.SNOW, true).isOn(NotifyType.SNOW))
-        assertEquals(listOf("requests", "friendDays", "messages", "groups", "arrival", "season", "snow", "updates"), NotifyType.entries.map { it.key })
+        assertEquals(listOf("requests", "friendDays", "messages", "groups", "arrival", "briefing", "season", "snow", "updates"), NotifyType.entries.map { it.key })
         assertEquals("Fresh snow", NotifyType.SNOW.title(Lang.EN)); assertEquals("Zăpadă proaspătă", NotifyType.SNOW.title(Lang.RO))
     }
 

@@ -66,6 +66,21 @@ final class LongNamesUITests: XCTestCase {
 
     // MARK: tests
 
+    /// What the 7 AM briefing opens: today next to yesterday, whole at the largest text sizes.
+    func test00_briefing_en() { briefing("en") }
+    func test00_briefing_ro() { briefing("ro") }
+
+    private func briefing(_ lang: String) {
+        for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+            launch(lang, size: size, ["-demoBriefing", "YES"])
+            XCTAssertTrue(el("dayCompare").waitForExistence(timeout: 30), "today next to yesterday (\(lang), \(size))")
+            assertNothingCut("briefing \(lang) \(size)")
+            app.swipeUp()
+            assertNothingCut("briefing \(lang) \(size), below")
+            app.terminate()
+        }
+    }
+
     func test01_ski_and_slope_card_en() { skiAndSlopeCard("en") }
     func test02_ski_and_slope_card_ro() { skiAndSlopeCard("ro") }
     func test03_friends_and_group_en() { friendsAndGroup("en") }

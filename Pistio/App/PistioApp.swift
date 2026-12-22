@@ -80,6 +80,7 @@ struct PistioApp: App {
             }
             .onChange(of: model.settings.autoStartDay) { _, _ in model.presence.logAccess() }
             .onChange(of: model.notificationSettings.prefs.arrival) { _, _ in model.presence.logAccess() }
+            .onChange(of: model.notificationSettings.prefs.briefing) { _, _ in model.stays.refresh() }
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
                 if phase == .active { Analytics.foreground(); model.presence.logAccess(); model.recorder.appBecameActive(); model.cameToFront() }

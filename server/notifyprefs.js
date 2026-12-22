@@ -2,7 +2,7 @@
 // Every push type checks it on the server; "Need help" always rings.
 
 /** The notification types people can turn off, by the app's names for them. All on by default. */
-export const NOTIFY_TYPES = ['requests', 'friendDays', 'messages', 'groups', 'arrival', 'season', 'snow', 'updates'];
+export const NOTIFY_TYPES = ['requests', 'friendDays', 'messages', 'groups', 'arrival', 'briefing', 'season', 'snow', 'updates'];
 
 /** SQL that is true when [userCol]'s person has not turned [type] off. */
 export function allows(type, userCol = 'user_id') {

@@ -141,6 +141,55 @@ struct WeatherTiles: View {
     }
 }
 
+/// Today's skiing hours next to yesterday's: what the 7 AM briefing opens. "WARMER AND SUNNIER", then line by line.
+struct DayCompareCard: View {
+    @Environment(AppModel.self) private var model
+    let c: DayCompare
+
+    var body: some View {
+        let sp = model.speech, f = StayReporter.fahrenheit, words = BriefingWords.shared
+        VStack(alignment: .leading, spacing: 10) {
+            Text(words.title(c: c, s: sp)).font(.body(11, .bold)).tracking(1).foregroundStyle(Color.brandTeal).fitLines(2, scale: 0.7)
+            if let h = words.headline(c: c, f: f, s: sp) {
+                Text(h.uppercased()).font(.display(28)).fitLines(3, scale: 0.6)
+            }
+            HStack(alignment: .top, spacing: 12) {
+                column(words.todayTitle(s: sp)).font(.body(13, .bold))
+                if c.yesterday != nil { column(words.yesterdayTitle(s: sp)).font(.body(13)).foregroundStyle(.white.opacity(0.8)) }
+            }
+            ForEach(words.rows(c: c, f: f, s: sp), id: \.key) { r in
+                Rectangle().fill(.white.opacity(0.14)).frame(height: 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(r.label).font(.body(13)).foregroundStyle(.white.opacity(0.8))
+                    HStack(spacing: 12) {
+                        HStack(spacing: 8) {
+                            Text(r.today).font(.body(20, .bold)).fitLines(2, scale: 0.5)
+                            if let d = r.change {
+                                Text(d).font(.body(12, .bold)).foregroundStyle(Color.brandNavy).fitLines(1, scale: 0.5)
+                                    .padding(.horizontal, 8).padding(.vertical, 2)
+                                    .background(r.up ? Color.brandTeal : Color.brandIce, in: Capsule())
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if c.yesterday != nil {
+                            column(r.yesterday ?? "–").font(.body(17)).foregroundStyle(.white.opacity(0.8))
+                        }
+                    }
+                }
+                // One stop for VoiceOver: "Temperature, −3°C, +4°, −7°C".
+                .accessibilityElement(children: .combine)
+            }
+            Text(words.note(c: c, s: sp)).font(.body(12)).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16).background(Brand.hero, in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityIdentifier("dayCompare")
+    }
+
+    private func column(_ s: String) -> some View { Text(s).fitLines(3, scale: 0.5).frame(maxWidth: .infinity, alignment: .leading) }
+}
+
 /// "Skiers say: sunny, icy." · "3 reports, last 12 min ago" · How is it?
 struct ReportsBlock: View {
     @Environment(AppModel.self) private var model
@@ -436,6 +485,7 @@ struct ResortPageView: View {
                 .padding(.horizontal, -16)
                 stats(c)
                 if let c {
+                    if let d = c.compare, d.isCurrent(now: Date().epoch) { DayCompareCard(c: d) }
                     section(sp.t(en: "WEATHER NOW", ro: "VREMEA ACUM")) { WeatherTiles(c: c) }
                     ReportsBlock(c: c, info: info)
                     if !c.forecast.isEmpty { section(ConditionsWords.shared.forecastTitle(c: c, days: Int32(min(7, c.forecast.count)), s: sp)) { ForecastList(c: c) } }

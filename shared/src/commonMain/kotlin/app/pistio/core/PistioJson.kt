@@ -46,6 +46,12 @@ object PistioJson {
     fun encodePresence(m: app.pistio.core.presence.PresenceMemory): String =
         json.encodeToString(app.pistio.core.presence.PresenceMemory.serializer(), m)
 
+    fun encodeStay(m: app.pistio.core.presence.StayMemory): String =
+        json.encodeToString(app.pistio.core.presence.StayMemory.serializer(), m)
+
+    fun decodeStay(s: String): app.pistio.core.presence.StayMemory? =
+        runCatching { json.decodeFromString(app.pistio.core.presence.StayMemory.serializer(), s) }.getOrNull()
+
     fun decodePresence(s: String): app.pistio.core.presence.PresenceMemory =
         json.decodeFromString(app.pistio.core.presence.PresenceMemory.serializer(), s)
 

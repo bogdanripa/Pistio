@@ -197,6 +197,18 @@ class PistioServer(context: Context) {
         app.pistio.core.PistioJson.decodeNotificationPrefs(call("PUT", "/api/notifications", JSONObject().put(key, on)).toString())
             ?: throw Error(0, "bad_reply")
 
+    /** The ski area I'm staying at (not where I am), for the 7 AM weather briefing (server/briefing.js). */
+    suspend fun putStay(token: String, area: app.pistio.core.map.ResortInfo, top: app.pistio.core.presence.StayPoint, tz: String,
+                        fahrenheit: Boolean, monitored: Boolean, seenAt: Double) {
+        val c = area.box.center
+        call("PUT", "/api/stay", JSONObject().put("token", token).put("area", area.id).put("areaName", area.name)
+            .put("lat", c.latitude).put("lon", c.longitude)
+            .put("top", JSONObject().put("lat", top.lat).put("lon", top.lon).apply { top.alt?.let { put("alt", it) } })
+            .put("tz", tz).put("fahrenheit", fahrenheit).put("monitored", monitored).put("seenAt", seenAt))
+    }
+
+    suspend fun deleteStay(token: String) { call("DELETE", "/api/stay", JSONObject().put("token", token)) }
+
     /** Just arrived at a ski area: friends skiing here right now. My position is used for the check only. */
     suspend fun arrival(area: String, at: Coordinate): List<app.pistio.core.notify.ArrivalFriend> =
         app.pistio.core.PistioJson.decodeArrival(call("POST", "/api/arrival",

@@ -46,6 +46,8 @@ class PushRegistrar(
     private val lastPlace: () -> Pair<app.pistio.core.Coordinate, Double>? = { null },
     /** The friend whose sheet is on screen: their messages show there, no notification. */
     private val visibleFriend: () -> String? = { null },
+    /** This phone still counts itself at that ski area (the 7 AM briefing shows only then). */
+    private val stayingAt: (String?) -> Boolean = { false },
 ) {
     val configured: Boolean get() = BuildConfig.FIREBASE_APP_ID.isNotEmpty()
     private val prefs = context.getSharedPreferences("push", Context.MODE_PRIVATE)
@@ -60,6 +62,9 @@ class PushRegistrar(
                 .setProjectId(BuildConfig.FIREBASE_PROJECT_ID).setGcmSenderId(BuildConfig.FIREBASE_SENDER_ID).build())
         }.getOrNull()
     }
+
+    /** The token the server has for this phone, or null. */
+    val token: String? get() = prefs.getString("token", null)
 
     /** After a server session exists: hands this phone's token to the server (store reviewers: never). */
     fun register() {
@@ -79,7 +84,7 @@ class PushRegistrar(
         if (prefs.getString("sent", null) == key) return
         scope.launch {
             runCatching { server.putPushToken(token, speech().lang.tag, AppUpdate.BUILD, AppUpdate.channel(context)) }
-                .onSuccess { prefs.edit().putString("sent", key).apply(); Diag.log("push", "registered") }
+                .onSuccess { prefs.edit().putString("sent", key).putString("token", token).apply(); Diag.log("push", "registered") }
                 .onFailure { Diag.log("push", "register_failed", mapOf("status" to PistioServer.status(it)), "warn") }
         }
     }
@@ -158,6 +163,29 @@ class PushRegistrar(
                 .build())
     }
 
+    /** "Good morning, Madonna di Campiglio! ☀️": the server's words. Tap: the resort page, today next to yesterday. */
+    private fun briefing(data: Map<String, String>) {
+        val title = data["title"] ?: return
+        val body = data["body"].orEmpty()
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(BRIEFING_CHANNEL, speech().t("7 AM weather", "Vremea la ora 7"), NotificationManager.IMPORTANCE_DEFAULT))
+        val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(FreshSnow.EXTRA_RESORT, true).putExtra(EXTRA_BRIEFING, true).putExtra(FreshSnow.EXTRA_AREA, data["areaName"])
+            .apply {
+                data["lat"]?.toDoubleOrNull()?.let { putExtra(FreshSnow.EXTRA_LAT, it) }
+                data["lon"]?.toDoubleOrNull()?.let { putExtra(FreshSnow.EXTRA_LON, it) }
+            }
+        nm.notify("briefing".hashCode(), NotificationCompat.Builder(context, BRIEFING_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_ski)
+            .setContentTitle(title).setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(PendingIntent.getActivity(context, 34, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .setAutoCancel(true)
+            .setSilent(recording())
+            .build())
+        Diag.log("briefing", "shown", mapOf("area" to data["area"]))
+    }
+
     /** "George joined the Madonna group using the group link": the server's words, quiet while skiing. */
     private fun group(data: Map<String, String>) {
         val sp = speech()
@@ -195,6 +223,13 @@ class PushRegistrar(
             if (kind == "snow") lastPlace().let { FreshSnow.received(context, data, it?.first, it?.second) }
             else FreshSnow.show(context, data["title"].orEmpty(), data["body"].orEmpty(), data["lat"]?.toDoubleOrNull(),
                 data["lon"]?.toDoubleOrNull(), 32, data["areaName"] ?: data["area"])
+            return
+        }
+        if (kind == "briefing") {
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+            // Left since (the server may not have heard yet): nothing.
+            if (stayingAt(data["area"])) briefing(data) else Diag.log("briefing", "skipped", mapOf("area" to data["area"]))
             return
         }
         if (kind == "group") {
@@ -242,6 +277,8 @@ class PushRegistrar(
         const val DAY_CHANNEL = "friend-days"
         const val UPDATE_CHANNEL = "app-updates"
         const val GROUP_CHANNEL = "friend-groups"
+        const val BRIEFING_CHANNEL = "briefing"
+        const val EXTRA_BRIEFING = "app.pistio.BRIEFING"
         const val EXTRA_FRIENDS = "app.pistio.FRIENDS"
         const val MESSAGE_CHANNEL = "friend-messages"
         const val HELP_CHANNEL = "friend-help"
