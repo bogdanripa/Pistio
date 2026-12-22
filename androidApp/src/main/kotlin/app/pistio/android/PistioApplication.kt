@@ -146,14 +146,13 @@ class AppContainer(app: Application) {
     val importer = ImportRepository(app, logbook, scope)
     val account = AccountRepository(app)
     /** The friends server: invites, friendships and live locations. */
-    val server = PistioServer(app).also { account.server = it }.also { srv ->
+    val server: PistioServer = PistioServer(app).also { account.server = it }.also { srv ->
         // The server forgot this phone's session (expired, or revoked by an account change elsewhere).
         // Polls have stopped already (no token). The store reviewer has no Google account behind the
         // session, so they see the sign-in screen again; so does a phone signed out from another one, once
         // no day is being recorded. Everyone else gets one quiet attempt to open a new session with the
         // Google token at hand (the next launch tries again with a silent one).
         var retried = false
-        account.forgetPush = { push.forget() }
         srv.onSessionLost = { elsewhere ->
             if (elsewhere) srv.signedOutElsewhere = true
             scope.launch {
@@ -274,7 +273,7 @@ class AppContainer(app: Application) {
     /** A newer build on this install's channel (asked when the app comes to the front). */
     val update = AppUpdate(app)
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
-    val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
+    val push: PushRegistrar = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
         onMessage = { messages.received(it) }, visibleChat = { visibleChat }, unread = { messages.unread()[it] ?: 0 },
         lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() },
@@ -439,6 +438,7 @@ class AppContainer(app: Application) {
         }
         social.onNewFriends = ::announceNewFriends
         friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
+        account.forgetPush = { push.forget() }
         friends.checkFriends = { connectServer(null) }
         friends.afterPoll = { rideShares.poll() }
         friends.everyRound = {
