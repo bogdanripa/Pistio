@@ -63,8 +63,6 @@ data class MemberStatus(
     val position: Coordinate,
     /** Their way to the meeting point, to draw on the map. */
     val route: Route?,
-    /** Seconds since their last position ("updated 2 min ago"). */
-    val updatedAgo: Double,
     /** Battery % at their last position, if shared. */
     val battery: Int?,
 )
@@ -217,8 +215,7 @@ class Regroup(
             RegroupStatus.CANT_REACH -> true
             else -> false
         }
-        return MemberStatus(f.id, f.name, status, if (here) null else eta, idle, whereShort, whereSpoken, concern, f.position, route,
-            max(0.0, silent), f.battery)
+        return MemberStatus(f.id, f.name, status, if (here) null else eta, idle, whereShort, whereSpoken, concern, f.position, route, f.battery)
     }
 
     /** A stop next to a restaurant or hut is probably a break, not a problem. */

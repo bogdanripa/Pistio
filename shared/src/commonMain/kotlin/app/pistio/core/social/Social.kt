@@ -158,10 +158,6 @@ data class SocialGraph(
         val members = listOf(GroupMember(meId, meName)) + picked.map { GroupMember(it.id, it.name, it.picture) }
         return copy(groups = groups + SkiGroup(id, name, meId, members.map { it.id }, now, null, members, pending = true))
     }
-
-    /** Group members who aren't my friends (the group view offers "Add friend" for them). */
-    fun notFriends(group: SkiGroup, meId: String): List<GroupMember> =
-        group.members.filter { it.id != meId && !isFriend(it.id) }
 }
 
 object Invites {

@@ -123,6 +123,5 @@ class BumpTest {
     @Test
     fun invitesAreShortLived() {
         assertEquals(1300.0, Bump.inviteExpiry(1000.0))
-        assertNotEquals(Bump.newInviteId(), Bump.newInviteId())
     }
 }

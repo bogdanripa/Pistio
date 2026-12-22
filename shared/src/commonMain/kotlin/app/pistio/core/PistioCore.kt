@@ -183,12 +183,5 @@ object PistioCore {
     fun regroup(router: app.pistio.core.routing.Router, meetingPoint: app.pistio.core.Coordinate, meetingName: String, startedAt: Double, speech: Speech) =
         app.pistio.core.group.Regroup(router, meetingPoint, meetingName, startedAt, speech)
 
-    /** Counts a voice request against this month's usage (no cloud assistant yet: plan is LOCAL_ONLY). */
-    fun recordVoiceUsage(usage: app.pistio.core.assistant.AssistantUsage?, command: VoiceCommand, month: String): app.pistio.core.assistant.AssistantUsage {
-        val u = usage ?: app.pistio.core.assistant.AssistantUsage(month)
-        val route = app.pistio.core.assistant.AssistantPolicy.route(command, app.pistio.core.assistant.AssistantPlan.LOCAL_ONLY, u, online = true)
-        return app.pistio.core.assistant.AssistantPolicy.record(u, month, route)
-    }
-
     fun account(idToken: String, now: Double) = app.pistio.core.account.GoogleIdToken.account(idToken, now)
 }

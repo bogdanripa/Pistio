@@ -78,7 +78,7 @@ class SlopeColourTest {
 
     @Test
     fun theColourSurvivesACachedMapAndACommunityFix() {
-        val cached = PistioJson.decodeMap(PistioJson.encodeMap(map.copy(ways = map.ways.mapValues { it.value.copy(slopeDifficulty = null) })))
+        val cached = map.copy(ways = map.ways.mapValues { it.value.copy(slopeDifficulty = null) }).withSlopeColours()
         assertEquals(PisteDifficulty.INTERMEDIATE, cached.ways.getValue(map.ways.values.first { it.ref == "73" }.id).signedDifficulty)
     }
 }

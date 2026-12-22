@@ -607,14 +607,6 @@ class AppContainer(app: Application) {
         navigator.attachHeadset(HeadsetButton(app) {
             if ((app as? PistioApplication)?.isVisible == true) navigator.promptAndListen() else navigator.handleVoice("repeat")
         })
-        // Voice usage per month: how many requests the on-device parser handled, and how many
-        // would have needed the (future, paid) cloud assistant. See docs/voice-costs.md.
-        val usagePrefs = app.getSharedPreferences("assistant", android.content.Context.MODE_PRIVATE)
-        navigator.onVoiceParsed = { cmd ->
-            val old = usagePrefs.getString("usage", null)?.let { runCatching { PistioJson.decodeUsage(it) }.getOrNull() }
-            val month = java.time.YearMonth.now().toString()
-            usagePrefs.edit().putString("usage", PistioJson.encodeUsage(PistioCore.recordVoiceUsage(old, cmd, month))).apply()
-        }
     }
 }
 

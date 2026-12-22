@@ -135,9 +135,6 @@ class DayInsights private constructor(
             return TimeSplit(ski, lift, queue, max(0.0, day - ski - lift - queue))
         }
 
-    /** Pieces of one entry, for highlighting it on the map. */
-    fun piecesOf(entry: Int): List<TrackPiece> = pieces.filter { it.entry == entry }
-
     /** Altitude over the whole day, at most [maxSamples] points. */
     fun altitudeProfile(maxSamples: Int = 240): List<ProfileSample> {
         if (points.size < 2 || !hasAltitude) return emptyList()

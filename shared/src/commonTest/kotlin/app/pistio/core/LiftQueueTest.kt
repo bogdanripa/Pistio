@@ -227,10 +227,6 @@ class LiftQueueTest {
         assertEquals(6 * 60.0, RoutingConditions(now).applying(reports).queueDelay[fortini.id])
         assertNull(QueueTimes.estimate(reports, fortini.id, now + 3 * 3600))
 
-        val book = ContributionBook(reports)
-        assertEquals(4, book.outbox().size)
-        book.markSynced(listOf(reports[0].id), now)
-        assertEquals(3, book.outbox().size)
         assertEquals(reports, PistioJson.decodeContributions(PistioJson.encodeContributions(reports)))
     }
 

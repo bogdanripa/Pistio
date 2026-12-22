@@ -47,7 +47,6 @@ PISTIO_OSM_JSON=/path/to/resort.json ./gradlew :shared:jvmTest --tests '*RealDat
 | `guidance` | Turn-by-turn maneuvers from a route (keep left/right, which lift and on which side, bubble/seats, community landmarks) and `VoiceGuide`, which decides *when* to speak |
 | `voice` | Voice command parser, English and Romanian ("take me to slope 32", "top of Kanzel", "how long", "mute") |
 | `group` | **Regroup** ("where is everyone?"): who's here, coming, took a wrong turn, stopped, or lost signal; time until the group is together; a better meeting point if someone went the wrong way. `DemoGroup` simulates friends until the backend exists |
-| `assistant` | When a voice request may use a cloud LLM (it never does today) and monthly usage metering, see [docs/voice-costs.md](docs/voice-costs.md) |
 | `account`, `watch` | Google ID token → `Account`; phone → watch state (`WatchState`) |
 | `PistioJson`, `PistioCore` | One on-disk JSON format for both apps; Swift-friendly entry points (Objective-C export has no default arguments) |
 
@@ -346,7 +345,7 @@ in the simulator use *Features → Location → Freeway Drive* or a GPX file.
 From a slope or lift, a hut, or More: the map is wrong, something dangerous (with a reminder to call 112
 or the ski patrol first), hut or toilet info is wrong, a report or name from others is wrong, offensive or
 spam, the app misbehaving, or other. Optional text, your position and the item are attached
-(`ProblemReport`). Reports wait in an outbox on the phone until the backend accepts them. Flagging someone
+(`ProblemReport`). Reports wait on the phone (`ProblemOutbox`) until the server has them (`POST /api/problems`), which emails the team. Flagging someone
 else's contribution as wrong or offensive also disputes it, so it stops counting for you straight away.
 
 ## Brand

@@ -2,7 +2,6 @@ package app.pistio.core.social
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.uuid.Uuid
 
 /**
  * Bump to add a friend (iPhone only, NameDrop-like): two iPhones with Pistio open, held top to top,
@@ -84,7 +83,6 @@ object Bump {
     /** Only the phone with the larger id registers an invite; the other accepts it (one server call each). */
     fun registersInvite(meId: String, peerId: String): Boolean = meId > peerId
 
-    fun newInviteId(): String = Uuid.random().toString()
     fun inviteExpiry(now: Double): Double = now + INVITE_TTL_S
 }
 

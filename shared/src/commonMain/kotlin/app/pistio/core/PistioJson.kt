@@ -86,10 +86,6 @@ object PistioJson {
     @Throws(Exception::class)
     fun decodePoints(s: String): List<TrackPoint> = json.decodeFromString(ListSerializer(TrackPoint.serializer()), s)
 
-    fun encodeMap(map: ResortMap): String = json.encodeToString(ResortMap.serializer(), map)
-    @Throws(Exception::class)
-    fun decodeMap(s: String): ResortMap = json.decodeFromString(ResortMap.serializer(), s).withSlopeColours()
-
     fun encodeResorts(list: List<ResortInfo>): String = json.encodeToString(ListSerializer(ResortInfo.serializer()), list)
     @Throws(Exception::class)
     fun decodeResorts(s: String): List<ResortInfo> = json.decodeFromString(ListSerializer(ResortInfo.serializer()), s)
@@ -97,12 +93,6 @@ object PistioJson {
     fun encodeAccount(account: Account): String = json.encodeToString(Account.serializer(), account)
     @Throws(Exception::class)
     fun decodeAccount(s: String): Account = json.decodeFromString(Account.serializer(), s)
-
-    fun encodeUsage(usage: app.pistio.core.assistant.AssistantUsage): String =
-        json.encodeToString(app.pistio.core.assistant.AssistantUsage.serializer(), usage)
-    @Throws(Exception::class)
-    fun decodeUsage(s: String): app.pistio.core.assistant.AssistantUsage =
-        json.decodeFromString(app.pistio.core.assistant.AssistantUsage.serializer(), s)
 
     fun encodeWatchState(state: WatchState): String = json.encodeToString(WatchState.serializer(), state)
     @Throws(Exception::class)
