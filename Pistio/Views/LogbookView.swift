@@ -209,8 +209,11 @@ struct DayDetailView: View {
                 Section {
                     ZStack(alignment: .topLeading) {
                         DayMapView(insights: ins, resort: resort, labels: labels, selected: selected, interactive: false)
+                            // It never takes a touch, so a finger on it scrolls the page.
+                            .allowsHitTesting(false)
                         // The small map only opens the big one.
                         Color.clear.contentShape(Rectangle()).onTapGesture { fullscreen = true }
+                            .accessibilityElement().accessibilityLabel(sp.texts.fullScreenMap).accessibilityIdentifier("dayMap")
                         if let selected { SelectionChip(insights: ins, index: selected).padding(10) }
                     }
                     .overlay(alignment: .bottomLeading) {

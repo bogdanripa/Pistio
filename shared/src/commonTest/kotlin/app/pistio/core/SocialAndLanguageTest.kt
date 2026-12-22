@@ -18,6 +18,7 @@ import app.pistio.core.social.Invites
 import app.pistio.core.social.Friend
 import app.pistio.core.social.SkiGroup
 import app.pistio.core.social.SocialGraph
+import app.pistio.core.social.SocialPoll
 import app.pistio.core.voice.VoiceCommands
 import app.pistio.core.voice.VoiceIntent
 import kotlin.test.Test
@@ -242,5 +243,14 @@ class SocialAndLanguageTest {
     fun theWatchHintsAreUnderstood() {
         assertEquals(VoiceIntent.GROUP_STATUS, VoiceCommands.parse("unde sunt toți", null, Speech.RO).intent)
         assertEquals(VoiceIntent.STOP_NAVIGATION, VoiceCommands.parse("oprește navigația", null, Speech.RO).intent)
+    }
+
+    @Test
+    fun theAppLooksForNewFriendsOftenOnlyRightAfterSendingAnInvite() {
+        val t = 1_000_000.0
+        assertEquals(SocialPoll.CALM_S, SocialPoll.intervalS(SocialGraph(), t))
+        val sent = SocialGraph().invite("google:me", "Me", null, null, t).graph
+        assertEquals(SocialPoll.QUICK_S, SocialPoll.intervalS(sent, t + 60))
+        assertEquals(SocialPoll.CALM_S, SocialPoll.intervalS(sent, t + SocialPoll.AFTER_INVITE_S + 1))
     }
 }
