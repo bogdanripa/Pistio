@@ -40,10 +40,11 @@ struct SkiView: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var largeText: Bool { typeSize.isAccessibilitySize }
-    /// Height left for the map's cards between the search bar and the tab bar. On the iPhone SE (~600 pt) the
-    /// friends nudge and the Start card together didn't fit and pushed the search bar under the status bar (build 41).
-    @State private var cardsHeight: CGFloat = 1_000
-    private var compactHeight: Bool { cardsHeight < 640 }
+    /// The map's height (status bar to tab bar). The iPhone SE's is ~620 pt, a 13 mini's ~730: on the SE the friends
+    /// nudge and the Start card together don't fit, and the search bar at the largest text sizes pushed itself under
+    /// the status bar (build 41).
+    @State private var mapHeight: CGFloat = 1_000
+    private var compactHeight: Bool { mapHeight < 680 }
 
     var body: some View { trackedBody.tracked("SkiView") }
 
@@ -57,6 +58,7 @@ struct SkiView: View {
         let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed && !model.autoResort.browsing && !here
         ZStack(alignment: .bottom) {
             map.ignoresSafeArea(edges: .top)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapHeight = $0 }
             VStack(spacing: 8) {
                 // At the largest text sizes the search bar and the cards leave no room for two buttons one above the
                 // other: "my location" sits beside the microphone instead of under it.
@@ -103,7 +105,6 @@ struct SkiView: View {
         // Pinned to the bottom: cards that are too tall for a small screen grow under the search bar, never push it
         // (and the whole screen) up under the status bar.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardsHeight = $0 }
         .overlay(alignment: .topTrailing) { if !drawerFull, !largeText { locationButton } }
         #if DEBUG
         .overlay(alignment: .bottomLeading) {
@@ -121,7 +122,7 @@ struct SkiView: View {
         }
         #endif
         .safeAreaInset(edge: .top) {
-            if !drawerFull { topBar.dynamicTypeSize(...DynamicTypeSize.accessibility1).transition(.move(edge: .top).combined(with: .opacity)) }
+            if !drawerFull { topBar.dynamicTypeSize(...(compactHeight ? DynamicTypeSize.xxxLarge : .accessibility1)).transition(.move(edge: .top).combined(with: .opacity)) }
         }
         .sheet(isPresented: $showSearch) {
             SlopeSearchView { way in
