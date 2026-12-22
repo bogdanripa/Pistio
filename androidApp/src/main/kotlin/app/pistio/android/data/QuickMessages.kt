@@ -130,8 +130,12 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
         }
     }
 
+    private var demoSeeded = false
+
     /** Screenshots and UI tests, debug builds only (`setprop debug.pistio.demogroup 1`): the demo group's conversation, 3 unread. */
     fun seedDemoGroup() {
+        // The first time after the app starts: without what the last run wrote and read there.
+        if (!demoSeeded) { demoSeeded = true; inbox.forgetGroup("demo-group") }
         if (groupThread("demo-group").isNotEmpty()) return
         val now = Time.now()
         val me = meId()

@@ -641,6 +641,9 @@ class QuickInbox {
     /** I blocked [friendId]: the conversation goes from this phone, and what they wrote in groups. */
     fun forget(friendId: String, meId: String) { list.removeAll { if (it.groupId == null) it.other(meId) == friendId else it.fromId == friendId } }
 
+    /** The group's messages and how far I'd read go from this phone (the demo group, before it's filled again). */
+    fun forgetGroup(groupId: String) { list.removeAll { it.groupId == groupId }; reads.remove(ChatKey.group(groupId)) }
+
     private fun mark(id: String, state: String) {
         val i = list.indexOfFirst { it.id == id }
         if (i >= 0) list[i] = list[i].copy(state = state)

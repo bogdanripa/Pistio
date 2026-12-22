@@ -59,6 +59,18 @@ class GroupChatTest {
     }
 
     @Test
+    fun aForgottenGroupStartsOver() {
+        val b = box(said("a", "ioana", now - 50), said("c", "ioana", now - 20, group = null))
+        b.read("g:g1", me)
+        b.add(said("mine", me, now - 10))
+        b.forgetGroup("g1")
+        assertTrue(b.groupThread("g1").isEmpty())
+        assertEquals(1, b.thread("ioana", me).size, "the one-to-one chat stays")
+        b.received(said("a", "ioana", now - 50))
+        assertEquals(1, b.unread(me)["g:g1"], "unread again: what I'd read went too")
+    }
+
+    @Test
     fun syncBringsGroupMessagesAndWhatIReadElsewhere() {
         val b = box(said("a", "ioana", now - 50))
         val raw = """{"friends":[],"messages":[],"texts":[],"groupMessages":[

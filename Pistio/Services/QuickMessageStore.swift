@@ -178,9 +178,10 @@ final class QuickMessageStore {
                                            at: now - 140, state: nil, text: nil, groupId: nil, createdAt: nil))
     }
 
-    /// Screenshots and UI tests (`-demoGroup YES`): the demo group's conversation, 3 unread. Never sent anywhere.
+    /// Screenshots and UI tests (`-demoGroup YES`): the demo group's conversation, 3 unread at every launch. Never sent anywhere.
     func seedDemoGroup() {
-        guard groupThread("demo-group").isEmpty else { return }
+        // Without what the last run wrote and read there.
+        inbox.forgetGroup(groupId: "demo-group")
         let now = Date().epoch, me = meId()
         func m(_ n: Int, _ from: String, _ code: String, _ ago: Double, place: String? = nil, kind: String? = nil, text: String? = nil) -> QuickMessage {
             QuickMessage(id: "demo-g\(n)", fromId: from, toId: "", code: code, place: place, placeKind: kind, lat: nil, lon: nil, etaMin: nil,
