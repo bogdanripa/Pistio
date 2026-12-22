@@ -61,17 +61,36 @@ test('daily metrics retain aggregates and match notice, account, device and time
 test('dashboard rejects unauthorized readers and serves aggregate HTML only', async t => {
   const env = {};
   const pool = { query: async () => ({ rows: [{ day: '2026-12-22', access_counts: [], notification_counts: [] }] }) };
-  const server = http.createServer(createApp({ env, pool }));
+  let client;
+  const verify = async (token, provider) => {
+    if (provider !== 'google' || token === 'expired') throw Error('invalid');
+    return { audience: token === 'other-client' ? 'wrong' : client, emailVerified: token !== 'unverified',
+      email: token === 'other' ? 'other@gmail.com' : 'owner@gmail.com' };
+  };
+  const server = http.createServer(createApp({ env, pool, verify }));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
-  const get = password => fetch('http://127.0.0.1:' + server.address().port + '/api/admin/reactivation', {
-    headers: { authorization: 'Basic ' + Buffer.from('analytics:' + password).toString('base64') },
+  const endpoint = 'http://127.0.0.1:' + server.address().port + '/api/admin/reactivation';
+  const post = (credential, origin = 'https://pistioapp.com') => fetch(endpoint, {
+    method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ credential }),
   });
-  assert.equal((await get('')).status, 404);
-  env.ANALYTICS_PASSWORD = 'temporary';
-  assert.equal((await get('incorrect')).status, 401);
-  const response = await get('temporary');
+  assert.equal((await fetch(endpoint)).status, 404);
+  env.ANALYTICS_EMAIL = 'owner@gmail.com';
+  const login = await (await fetch(endpoint)).text();
+  assert.match(login, /accounts.google.com\/gsi\/client/);
+  assert.doesNotMatch(login, /owner@gmail|Week ending/);
+  client = login.match(/data-client_id="([^"]+)"/)[1];
+  assert.equal((await post('owner', 'https://other.example')).status, 403);
+  for (const token of ['other', 'unverified', 'other-client']) assert.equal((await post(token)).status, 403);
+  assert.equal((await post('expired')).status, 401);
+  const signedIn = await post('owner');
+  assert.equal(signedIn.status, 204);
+  const cookie = signedIn.headers.get('set-cookie');
+  assert.match(cookie, /Secure; HttpOnly; SameSite=Strict/);
+  const response = await fetch(endpoint, { headers: { cookie: cookie.split(';')[0] } });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.match(await response.text(), /Week ending before 2026-12-22 UTC/);
+  const expired = await fetch(endpoint, { headers: { cookie: '__Secure-pistioAnalytics=expired' } });
+  assert.doesNotMatch(await expired.text(), /Week ending/);
 });

@@ -1,6 +1,6 @@
 # Skier reactivation (#73)
 
-Set a dedicated random `ANALYTICS_PASSWORD` in the server environment and restart the server. Open `/api/admin/reactivation` over HTTPS with the username `analytics` and that password. With the variable unset the route returns 404. Keep credentials out of URLs. The dashboard reads only the latest 90 daily summaries.
+Set `ANALYTICS_EMAIL` to the authorized Gmail address and register `https://pistioapp.com` as a JavaScript origin on the Pistio web client. Open `https://pistioapp.com/api/admin/reactivation` and sign in with Google. The dashboard returns 404 when unconfigured and displays up to 90 daily summaries. Access expires with the Google ID token or after one hour.
 
 The server creates `reactivation_daily` during migration. At startup and shortly after UTC midnight it recalculates the six most recent completed windows. This allows for late uploads while the entire eight days of input still fit inside raw log retention. Summaries contain counts and percentages only. They persist after raw logs expire. A prolonged outage or an upload after the last recalculation can leave gaps.
 

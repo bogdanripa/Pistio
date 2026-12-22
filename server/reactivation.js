@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
 const report = name => readFileSync(new URL('./reports/' + name + '.sql', import.meta.url), 'utf8').trim().replace(/;$/, '');
 const access = report('background-access').replace('now() AS cutoff', '$1::timestamptz AS cutoff');
@@ -28,15 +28,55 @@ export async function rollup(pool, now = new Date()) {
   }
 }
 
-export async function dashboard(req, res, q, password) {
+function signIn(res, client) {
+  const nonce = randomBytes(18).toString('base64');
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; frame-ancestors 'none'; base-uri 'none'`,
+  });
+  res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Pistio Analytics</title><style>
+  body{margin:0;min-height:100svh;display:grid;place-items:center;background:#091628;color:#f6f9ff;font:16px/1.5 system-ui}
+  main{padding:24px}strong{color:#bbfa68;letter-spacing:.15em}h1{letter-spacing:-.04em;margin:8px 0 24px}
+  p{color:#b3c5da;max-width:32ch}</style>
+  <main><strong>PISTIO / ANALYTICS</strong><h1>Skier reactivation</h1>
+  <div id="g_id_onload" data-client_id="${client}" data-callback="signIn" data-auto_prompt="false"></div>
+  <div class="g_id_signin" data-shape="pill" data-size="large"></div><p role="status"></p></main>
+  <script nonce="${nonce}">
+  async function signIn({credential}) {
+    const status = document.querySelector('[role=status]');
+    status.textContent = 'Signing in…';
+    try {
+      const result = await fetch(location.pathname, {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({credential})});
+      if (result.ok) { location.reload(); return; }
+      if (result.status === 403) { status.textContent = 'This account does not have dashboard access.'; return; }
+    } catch {}
+    status.textContent = 'Sign-in failed. Please try again.';
+  }
+  </script><script src="https://accounts.google.com/gsi/client" async></script></html>`);
+}
+
+export async function dashboard(req, res, q, { email, client, verify, readJson }) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!password) { res.writeHead(404); res.end(); return; }
-  const expected = Buffer.from('Basic ' + Buffer.from('analytics:' + password).toString('base64'));
-  const actual = Buffer.from(req.headers.authorization || '');
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Pistio analytics"' });
-    res.end();
-    return;
+  if (!email) { res.writeHead(404); res.end(); return; }
+  const login = req.method === 'POST';
+  if (login && req.headers.origin !== 'https://pistioapp.com') {
+    res.writeHead(403); res.end(); return;
+  }
+  // Recheck Google's signed ID token on every request. No Pistio account or session is created.
+  const token = login ? (await readJson(req, 8192))?.credential
+    : req.headers.cookie?.match(/(?:^|; *)__Secure-pistioAnalytics=([^;]+)/)?.[1];
+  if (!token && !login) return signIn(res, client);
+  const user = typeof token === 'string' && token ? await verify(token, 'google').catch(() => null) : null;
+  if (!user || !user.emailVerified || user.audience !== client || user.email?.toLowerCase() !== email.toLowerCase()) {
+    if (!login) return signIn(res, client);
+    res.writeHead(user ? 403 : 401); res.end(); return;
+  }
+  if (login) {
+    res.writeHead(204, { 'Set-Cookie': `__Secure-pistioAnalytics=${token}; Path=/api/admin/reactivation; Max-Age=3600; Secure; HttpOnly; SameSite=Strict` });
+    res.end(); return;
   }
   const { rows } = await q(`SELECT to_char(cutoff, 'YYYY-MM-DD') AS day, access_counts, notification_counts
     FROM reactivation_daily ORDER BY cutoff DESC LIMIT 90`);

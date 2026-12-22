@@ -33,8 +33,9 @@ import { ACTIVE_S } from './daystart.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
 import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
+const GOOGLE_WEB_CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
-  '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com,' +
+  GOOGLE_WEB_CLIENT + ',' +
   '1034522380993-16ri25kqc8h1uvttphcaq70afpavssfu.apps.googleusercontent.com')
   .split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -205,6 +206,8 @@ export async function verifyGoogle(idToken) {
     if (!payload.sub) throw new Error('no sub');
     return {
       id: `google:${payload.sub}`,
+      emailVerified: payload.email_verified === true,
+      audience: payload.aud,
       name: str(payload.given_name, 80) || str(payload.name, 80) || 'Skier',
       picture: str(payload.picture, 500),
       // Only to find people by exact email (hashed before it's stored); never kept as text.
@@ -1008,8 +1011,10 @@ export function createApp({
     try {
       if (req.method === 'GET' && path === '/.well-known/apple-app-site-association') return send(res, 200, AASA);
       if (req.method === 'GET' && path === '/.well-known/assetlinks.json') return send(res, 200, ASSETLINKS);
-      if (req.method === 'GET' && path === '/api/admin/reactivation') {
-        return await dashboard(req, res, q, env.ANALYTICS_PASSWORD);
+      if (path === '/api/admin/reactivation' && ['GET', 'POST'].includes(req.method)) {
+        return await dashboard(req, res, q, {
+          email: env.ANALYTICS_EMAIL, client: GOOGLE_WEB_CLIENT, verify, readJson,
+        });
       }
       for (const r of compiled) {
         const m = r.re.exec(path);
