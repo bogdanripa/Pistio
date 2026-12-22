@@ -74,6 +74,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import app.pistio.core.community.Contribution
+import app.pistio.core.community.ProblemReport
 import app.pistio.core.activity.LiftQueue
 import app.pistio.core.activity.LiveQueueWatcher
 import kotlinx.coroutines.flow.stateIn
@@ -421,7 +422,7 @@ class AppContainer(app: Application) {
     init {
         // A map correction goes to the team, who check it before the map changes for everyone.
         contributions.onSubmit = { c ->
-            app.pistio.core.community.ProblemReport.correction(c, "android ${BuildConfigShim.VERSION}")?.let(problems::submit)
+            ProblemReport.correction(c, "android ${BuildConfigShim.VERSION}")?.let(problems::submit)
         }
         social.onNewFriends = ::announceNewFriends
         friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
