@@ -225,13 +225,16 @@ extension Color {
 
 /// Slopes and lifts drawn like a printed piste map ([PisteMapStyle]): bold runs with a white edge in
 /// the European colours, thin black lifts. [zoom] sets the line widths and how simplified the lines are.
-/// Drawn from the area's pre-built [MapLayers] (slopes of one colour chained, simplified by zoom); with
-/// [view], zoomed in, only lines near it.
+/// Drawn from the area's pre-built [MapLayers]: one overlay per colour, so a zoom step restyles about ten
+/// overlays in the biggest area, not thousands.
 struct ResortOverlay: MapContent {
     let layers: MapLayers
     var zoom: Double = 14
     /// Your own track is on top: slopes and lifts step back (thinner, see-through).
     var faded: Bool = false
+    /// [LineNet.stretch] at the map's exact zoom: divided out, so lines are as wide as asked.
+    let stretch: Double
+    /// Around the visible map, for leaving out lines where each is an overlay of its own.
     var view: ViewBox? = nil
 
     private var style: PisteMapStyle { PisteMapStyle.shared }
@@ -239,23 +242,54 @@ struct ResortOverlay: MapContent {
     var body: some MapContent {
         let _ = Perf.count("resortOverlay.body")
         let _ = Perf.once("first.overlay")
+        if LineNet.supported { nets } else { lines }
+    }
+
+    /// Before iOS 27: two overlays per slope and lift.
+    @MapContentBuilder private var lines: some MapContent {
         let k = faded ? 0.6 : 1.0, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
         let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
         let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
         let pistes = layers.lines(layers.pistes, zoom: zoom, view: view)
         let lifts = layers.lines(layers.lifts, zoom: zoom, view: view)
-        let colors = Dictionary(uniqueKeysWithValues: layers.pistes.map { ($0.id, $0.color.opacity(a)) })
         ForEach(pistes, id: \.id) { l in
             MapPolyline(coordinates: l.coords).stroke(casing, style: round(pw + 2 * cw))
         }
         ForEach(pistes, id: \.id) { l in
-            MapPolyline(coordinates: l.coords).stroke(colors[l.id] ?? .gray, style: round(pw))
+            MapPolyline(coordinates: l.coords).stroke(l.color.opacity(a), style: round(pw))
         }
         ForEach(lifts, id: \.id) { l in
             MapPolyline(coordinates: l.coords).stroke(casing, style: round(lw + 2 * cw))
             MapPolyline(coordinates: l.coords).stroke(lift, lineWidth: lw)
         }
+    }
+
+    @MapContentBuilder private var nets: some MapContent {
+        let k = (faded ? 0.6 : 1.0) / stretch, a = faded ? 0.4 : 1.0
+        let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
+        let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
+        // The whole level is replaced at once, so its overlays are always added in this order.
+        ForEach([layers.level(zoom: zoom)], id: \.id) { level in
+            if let slopes = level.slopes { NetOverlay(net: slopes, color: casing, width: pw + 2 * cw) }
+            ForEach(level.colors) { c in NetOverlay(net: c.net, color: c.color.opacity(a), width: pw) }
+            if let lifts = level.lifts {
+                NetOverlay(net: lifts, color: casing, width: lw + 2 * cw)
+                NetOverlay(net: lifts, color: lift, width: lw)
+            }
+        }
+    }
+}
+
+/// One [LineNet] in one colour.
+private struct NetOverlay: MapContent {
+    let net: LineNet
+    let color: Color
+    let width: Double
+
+    var body: some MapContent {
+        MapPolygon(net).foregroundStyle(.clear)
+            .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
     }
 }
 

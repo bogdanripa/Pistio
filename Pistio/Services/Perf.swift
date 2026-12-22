@@ -126,3 +126,52 @@ private final class FrameTarget: NSObject {
     static let shared = FrameTarget()
     @MainActor @objc func tick(_ l: CADisplayLink) { Perf.frame(l) }
 }
+
+/// How smoothly the map moves on real phones: while it's being panned or zoomed (and a second after, when it redraws
+/// for the new zoom), counts late frames; a jerky move is logged, at most one a minute. Nothing runs while the map is still.
+@MainActor
+final class MapMotion: NSObject {
+    static let shared = MapMotion()
+    var zoom = 0.0
+    var lines = 0
+
+    private var link: CADisplayLink?
+    private var lastMove: CFTimeInterval = 0
+    private var start: CFTimeInterval = 0
+    private var last: CFTimeInterval = 0
+    private var frames = 0
+    private var hitchMs = 0.0
+    private var worstMs = 0.0
+    private var lastLog = -CFTimeInterval.infinity
+
+    /// The camera moved.
+    func moved() {
+        lastMove = CACurrentMediaTime()
+        guard link == nil else { return }
+        start = lastMove; last = 0; frames = 0; hitchMs = 0; worstMs = 0
+        let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+
+    @objc private func tick(_ l: CADisplayLink) {
+        if last > 0 {
+            let dt = l.timestamp - last, expected = max(l.duration, 1.0 / 120)
+            frames += 1
+            if dt > expected * 1.5 { hitchMs += (dt - expected) * 1000 }
+            worstMs = max(worstMs, dt * 1000)
+        }
+        last = l.timestamp
+        if l.timestamp - lastMove > 1 { finish(at: l.timestamp) }
+    }
+
+    private func finish(at now: CFTimeInterval) {
+        link?.invalidate(); link = nil
+        let seconds = now - start
+        guard worstMs > 250 || hitchMs / seconds > 100, now - lastLog > 60 else { return }
+        lastLog = now
+        Diag.log("perf", "map_jerky", ["seconds": Int(seconds.rounded()), "fps": Int((Double(frames) / seconds).rounded()),
+                                       "hitch_ms_per_s": Int(hitchMs / seconds), "worst_frame_ms": Int(worstMs),
+                                       "zoom": (zoom * 4).rounded() / 4, "lines": lines])
+    }
+}
