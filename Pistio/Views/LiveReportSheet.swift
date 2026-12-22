@@ -222,6 +222,7 @@ struct NearbyReports: View {
         .overlay(alignment: .leading) {
             UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 20).fill(c.kind.reportColor).frame(width: 6)
         }
+        .compositingGroup() // the shadow of the shape only, not of the words on it
         .shadow(color: Color.brandNavy.opacity(0.08), radius: 8, y: 3)
         .sensoryFeedback(.impact(weight: .light), trigger: c.confirmations.count + c.disputes.count)
     }

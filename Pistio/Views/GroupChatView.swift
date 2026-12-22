@@ -26,6 +26,7 @@ struct RowCard<Content: View>: View {
             .frame(maxWidth: .infinity)
             .background(CardColor.tile)
             .clipShape(RoundedRectangle(cornerRadius: 20))
+            .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(color: CardColor.line, radius: 0, x: 0, y: 2)
     }
 }

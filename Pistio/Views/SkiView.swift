@@ -676,13 +676,15 @@ struct StartPanel: View {
                 model.autoResort.welcome = nil
                 model.recorder.startRecording()
                 // Developer demo (launch with -demoDay YES): a made-up morning on the open map; adding
-                // -demoMidLift YES stops it 45 s into a lift ride (the live track on a lift).
+                // -demoMidLift YES stops it 45 s into a lift ride (the live track on a lift), -demoKeep YES makes
+                // it a day like any other, saved in the Logbook.
                 let midLift = UserDefaults.standard.bool(forKey: "demoMidLift")
                 if UserDefaults.standard.bool(forKey: "demoDay") || midLift, let resort = model.map,
                    let here = model.recorder.lastPoint?.coordinate {
                     let demo = DemoDay.shared.track(map: resort, from: here, end: Date().epoch)
                     model.recorder.loadDemo(midLift
-                                            ? DemoDay.shared.midLift(track: demo, end: Date().epoch, into: 45) : demo)
+                                            ? DemoDay.shared.midLift(track: demo, end: Date().epoch, into: 45) : demo,
+                                            demo: !UserDefaults.standard.bool(forKey: "demoKeep"))
                 }
             } label: {
                 Text("START").font(.display(26)).tracking(1.5).foregroundStyle(.white)
@@ -957,6 +959,7 @@ struct NearbyBanner: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(Brand.glow, in: RoundedRectangle(cornerRadius: 22))
+            .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(radius: 6, y: 3)
             .onTapGesture { model.nearby.last = nil }
             .task(id: a.title) {

@@ -652,6 +652,7 @@ struct TileLabel: View {
         .padding(10)
         .frame(maxWidth: .infinity, minHeight: 64, maxHeight: .infinity)
         .background(reply ? Color.brandTeal : CardColor.tile, in: RoundedRectangle(cornerRadius: 20))
+        .compositingGroup() // the shadow of the shape only, not of the words on it
         .shadow(color: CardColor.line, radius: 0, x: 0, y: 2)
     }
 }

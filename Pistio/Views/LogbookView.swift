@@ -464,6 +464,7 @@ private struct SelectionChip: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(.white, in: RoundedRectangle(cornerRadius: 14))
+            .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
         }
     }

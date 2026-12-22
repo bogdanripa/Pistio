@@ -79,6 +79,7 @@ private struct AcceptedBanner: View {
         }
         .padding(12)
         .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
+        .compositingGroup() // the shadow of the shape only, not of the words on it
         .shadow(radius: 8, y: 3)
         .onTapGesture { model.selectedTab = .friends; model.social.acceptedSeen(request) }
         .task(id: request.id) {
@@ -115,6 +116,7 @@ private struct FriendDayBanner: View {
         }
         .padding(12)
         .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
+        .compositingGroup() // the shadow of the shape only, not of the words on it
         .shadow(radius: 8, y: 3)
         .onTapGesture { model.selectedTab = .ski; model.social.friendDaysSeen(starts) }
         .task(id: starts.map(\.id).joined()) {

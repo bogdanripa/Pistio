@@ -214,6 +214,7 @@ private struct FriendsHero: View {
                 VStack(spacing: 10) { buttons(sp) }.labelStyle(HeroLabel(wide: true))
             }
             .controlSize(.large)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1) // past that two buttons fill the whole screen
             .padding(.top, 14)
         }
     }

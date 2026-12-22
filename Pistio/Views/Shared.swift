@@ -69,9 +69,8 @@ struct HeroHeader<Trailing: View, Content: View>: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     if let eyebrow { Text(eyebrow.uppercased()).font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal) }
-                    Text(title.uppercased()).font(.display(40)).foregroundStyle(.white)
+                    WholeWordsTitle(text: title.uppercased(), size: 40)
                 }
-                Spacer()
                 trailing
             }
             content

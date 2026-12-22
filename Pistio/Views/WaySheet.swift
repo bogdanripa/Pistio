@@ -243,6 +243,7 @@ struct WaySheet: View {
             .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .leading)
             .background(on ? k.reportColor : Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.brandNight, lineWidth: on ? 3 : 0))
+            .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(color: Color.brandNavy.opacity(0.12), radius: 0, x: 0, y: 2)
             .scaleEffect(on ? 1.03 : 1)
         }
@@ -476,21 +477,22 @@ struct EndChoice: View {
     }
 }
 
-/// The card's name in Anton 30 (scaled with the text size), a little smaller when its longest word
+/// A title in Anton (scaled with the text size), a little smaller when its longest word
 /// (PANORAMAABFAHRT) would otherwise break mid-word.
-private struct WholeWordsTitle: View {
+struct WholeWordsTitle: View {
     let text: String
+    var size: CGFloat = 30
     @State private var width: CGFloat = 0
 
     private var scale: CGFloat {
-        let size = UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: 30)
-        guard width > 0, let font = UIFont(name: "Anton-Regular", size: size) else { return 1 }
+        let scaled = UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: size)
+        guard width > 0, let font = UIFont(name: "Anton-Regular", size: scaled) else { return 1 }
         let longest = text.split(separator: " ").map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
         return longest > width ? max(0.6, (width / longest) * 0.98) : 1
     }
 
     var body: some View {
-        Text(text).font(.display(30 * scale)).foregroundStyle(.white)
+        Text(text).font(.display(size * scale)).foregroundStyle(.white)
             .fitLines(nil).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })

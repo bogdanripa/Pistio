@@ -89,7 +89,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test04_recording_day() {
-        launch(["-demoDay", "YES"])
+        launch(["-demoDay", "YES", "-demoKeep", "YES"])
         guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
         sleep(3)
         el("startButton").tap()
@@ -220,7 +220,7 @@ final class ScreenTourUITests: XCTestCase {
             shot("manage-friends")
             back()
         }
-        for i in 1...4 {
+        for i in 1...6 {
             pageDown()
             shot("settings-\(i)")
         }
@@ -300,7 +300,8 @@ final class ScreenTourUITests: XCTestCase {
 
     private func pageDown() {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
+                   withVelocity: .default, thenHoldForDuration: 0.2) // held at the end: half a screen, no fling
     }
 
     private func back() {
