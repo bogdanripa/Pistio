@@ -30,7 +30,7 @@ one() { # phone, language
   rc=$?
   xcrun simctl delete "$id"
   python3 tools/screens/sheet.py "$OUT/$slug" "$OUT/$slug.jpg"
-  grep -E "error: -\[|Executed [0-9]+ tests" "$OUT/$slug.log" | sed 's/.*error: -/- /' | sort -u > "$OUT/$slug.txt"
+  grep -E "error: -\[|Test Case .* (passed|failed) \(|Executed [0-9]+ tests" "$OUT/$slug.log" | sed 's/.*error: -/- /' | sort -u > "$OUT/$slug.txt"
   return $rc
 }
 rc=0

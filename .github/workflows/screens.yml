@@ -28,6 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         phone: ['iPhone SE (3rd generation)', 'iPhone 17']
+        lang: [en, ro]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -45,11 +46,11 @@ jobs:
       - name: Phones on this machine
         run: xcrun simctl list devicetypes | grep iPhone; xcrun simctl list runtimes
       - name: Tour
-        run: OUT="$PWD/build/screens/ios" PHONES="${{ matrix.phone }}" tools/screens/ios.sh
+        run: OUT="$PWD/build/screens/ios" PHONES="${{ matrix.phone }}" LANGS=${{ matrix.lang }} tools/screens/ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens-${{ matrix.phone }}
+          name: screens-${{ matrix.phone }}-${{ matrix.lang }}
           path: |
             build/screens/ios/*.jpg
             build/screens/ios/*.txt
