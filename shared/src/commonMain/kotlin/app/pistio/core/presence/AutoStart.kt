@@ -1,0 +1,209 @@
+package app.pistio.core.presence
+
+import app.pistio.core.Coordinate
+import app.pistio.core.map.ResortMap
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * Starts the ski day by itself, and ends one it started: every decision, for both phones. No location requests are
+ * needed for it until the skier gets to a lift:
+ *
+ * 1. [atCheck]: at a ski area in skiing hours, small geofences around the lift bases ([LiftBases]) are wanted.
+ * 2. [arm]: the map is there: these fences. The phone puts them up.
+ * 3. [fence]: got to a lift base or left it: a short precise look (a "burst"), unless it's not the time.
+ * 4. [burstFix]: a lift ride or a run ([SkiStartDetector]) starts the day: [started].
+ *
+ * The phones do the rest: geofences, GPS, notifications, recording. What has to outlive the app being closed is
+ * handed to [save] as text on each change, and comes back as `saved` at the next launch. Not thread-safe: main
+ * thread only.
+ */
+class AutoStart(saved: String?, private val save: (String) -> Unit) {
+
+    /** What the phone knows now. [enabled]: the setting is on and the permissions are there. [day] is yyyy-mm-dd, local. */
+    data class Moment(
+        /** Epoch seconds. */
+        val time: Double,
+        val day: String,
+        val hour: Int,
+        val enabled: Boolean,
+        val recording: Boolean,
+        /** The day of "Not today" or Undo ([PresenceMemory.quietDay]). */
+        val quietDay: String?,
+    )
+
+    @Serializable
+    data class Fence(val id: String, val center: Coordinate)
+
+    @Serializable
+    private data class State(
+        /** The day that last started by itself: once a day only. */
+        val startedDay: String? = null,
+        /** The ski area whose lifts are watched, and since which day. */
+        val area: String? = null,
+        val areaDay: String? = null,
+        val fences: List<Fence> = emptyList(),
+        /** The last burst (epoch s) per fence and direction. */
+        val bursts: Map<String, Double> = emptyMap(),
+    )
+
+    enum class Action {
+        NOTHING,
+        /** Get the ski area's map, then call [arm]. */
+        ARM,
+        /** Take the lift fences down and end a burst. */
+        DISARM,
+        /** Left the ski area with a day that started by itself: stop and save it. */
+        STOP_DAY,
+    }
+
+    /** [reason] is for the log. [checkAtStart]: too early now, so look again just after [FIRST_HOUR]. */
+    data class Step(val action: Action, val reason: String, val checkAtStart: Boolean = false)
+
+    /** The fences to put up, or [why] there are none (for the log). */
+    data class Arming(val fences: List<Fence>, val mainLifts: Int, val why: String?)
+
+    /** A burst that ended, for the log. [transition] is "enter" or "exit". */
+    data class Ended(val fence: String, val transition: String, val fixes: Int, val seconds: Int)
+
+    private class Burst(val fence: String, val transition: String, val since: Double) {
+        val detector = SkiStartDetector()
+        var fixes = 0
+    }
+
+    private var state: State = saved?.let { runCatching { json.decodeFromString(State.serializer(), it) }.getOrNull() } ?: State()
+        set(v) {
+            if (field == v) return
+            field = v
+            save(json.encodeToString(State.serializer(), v))
+        }
+
+    /** The ski area whose map is being fetched for [arm]. Not saved: a new launch asks again. */
+    private var arming: String? = null
+    private var burst: Burst? = null
+
+    /** The ski area whose lift bases are watched. */
+    val area: String? get() = state.area
+    val fences: List<Fence> get() = state.fences
+    val bursting: Boolean get() = burst != null
+
+    fun startedToday(day: String): Boolean = state.startedDay == day
+
+    /** Why the day can't start by itself now, or null when it can. */
+    fun blocked(now: Moment): String? = notToday(now) ?: if (now.hour !in FIRST_HOUR until LAST_HOUR) "hours" else null
+
+    private fun notToday(now: Moment): String? = when {
+        now.recording -> "recording"
+        !now.enabled -> "off"
+        state.startedDay == now.day -> "auto_started"
+        now.quietDay == now.day -> "not_today"
+        else -> null
+    }
+
+    /** After each check of where the skier is. */
+    fun atCheck(d: PresenceDecision, now: Moment): Step {
+        if (now.recording && state.startedDay == now.day && d.zone == PresenceZone.FAR) return Step(Action.STOP_DAY, "left_area")
+        val resort = d.resort?.takeIf { d.zone == PresenceZone.AT_RESORT }
+        val why = notToday(now) ?: if (resort == null) "left_area" else blocked(now)
+        if (why != null || resort == null) {
+            val on = state.area != null || arming != null || burst != null
+            return Step(if (on) Action.DISARM else Action.NOTHING, why ?: "", checkAtStart = why == "hours" && now.hour < FIRST_HOUR)
+        }
+        val armed = state.area == resort.id && state.areaDay == now.day
+        if (armed || arming == resort.id) return Step(Action.NOTHING, "")
+        arming = resort.id
+        return Step(Action.ARM, "")
+    }
+
+    /**
+     * The map [atCheck] asked for ([map] null: it couldn't be had, and the next check asks again). Up to [max] fences
+     * around the lift bases, nearest [near] first. Null when they're no longer wanted: the skier left meanwhile.
+     */
+    fun arm(area: String, map: ResortMap?, near: Coordinate, max: Int, now: Moment): Arming? {
+        if (arming != area) return null
+        arming = null
+        val why = blocked(now) ?: if (map == null) "no_map" else null
+        if (why != null || map == null) return Arming(emptyList(), 0, why)
+        val bases = LiftBases.of(map, near, max)
+        val fences = bases.map { Fence(it.id, it.center) }
+        state = state.copy(area = area, areaDay = now.day, fences = fences, bursts = emptyMap())
+        return Arming(fences, bases.count { it.main }, if (fences.isEmpty()) "no_lifts" else null)
+    }
+
+    /** No fences any more (taken down, or the phone lost them). The ski area they were in, or null if there were none. */
+    fun disarm(): String? {
+        val was = state.area
+        arming = null
+        state = state.copy(area = null, areaDay = null, fences = emptyList())
+        return was
+    }
+
+    /** At launch: why the fences an earlier run left should go, or null to keep them. */
+    fun stale(now: Moment): String? = when {
+        state.area == null -> null
+        state.areaDay != now.day -> "stale_day"
+        else -> notToday(now)
+    }
+
+    /**
+     * Got to ([entered]) or left a lift base. Null: a burst starts now. Otherwise why not, for the log; the fences are
+     * no use any more when [blocked] says so too.
+     *
+     * The same fence and direction again within [COOLDOWN_S] is its edge flapping. Arriving at a lift and riding away
+     * from it are different: after a long queue, riding up still counts.
+     */
+    fun fence(id: String, entered: Boolean, now: Moment): String? {
+        blocked(now)?.let { return it }
+        if (state.fences.none { it.id == id }) return "unknown"
+        if (burst != null) return "running"
+        val transition = if (entered) "enter" else "exit"
+        val key = "$id|$transition"
+        state.bursts[key]?.let { if (now.time - it < COOLDOWN_S) return "cooldown" }
+        state = state.copy(bursts = state.bursts + (key to now.time))
+        burst = Burst(id, transition, now.time)
+        return null
+    }
+
+    /**
+     * A precise fix during a burst. LIFT or RUN: the skier is skiing. The accuracies are in metres, negative when the
+     * phone has none; poor fixes and ones from before the burst are left out.
+     */
+    fun burstFix(s: PresenceSample, accuracy: Double, altitudeAccuracy: Double): SkiStartDetector.Sign {
+        val b = burst ?: return SkiStartDetector.Sign.NONE
+        if (accuracy < 0 || accuracy > MAX_ACCURACY_M || s.time < b.since - 60) return SkiStartDetector.Sign.NONE
+        b.fixes++
+        val height = altitudeAccuracy >= 0 && altitudeAccuracy < MAX_ALTITUDE_ACCURACY_M
+        return b.detector.add(if (height) s else s.copy(altitude = null))
+    }
+
+    /** The burst is over: a lift ride or a run, its time, or something else. Null if none was running. */
+    fun endBurst(time: Double): Ended? {
+        val b = burst ?: return null
+        burst = null
+        return Ended(b.fence, b.transition, b.fixes, (time - b.since).toInt())
+    }
+
+    /** The day started by itself (or the phone wouldn't let it): no second try today. */
+    fun started(day: String) { state = state.copy(startedDay = day) }
+
+    /** The day that started by itself was stopped ([Action.STOP_DAY]): back at a ski area today, it may start again. */
+    fun stopped() { state = state.copy(startedDay = null) }
+
+    /** Debug hooks and tests: a fence to fire by hand, with no cooldown. */
+    fun debugFence(id: String, center: Coordinate) {
+        state = state.copy(fences = state.fences.filter { it.id != id } + Fence(id, center), bursts = emptyMap())
+    }
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /** The day may start by itself from this hour until [LAST_HOUR] (local time). */
+        const val FIRST_HOUR = 7
+        const val LAST_HOUR = 15
+        const val COOLDOWN_S = 10 * 60.0
+        /** A burst ends after this long with no lift ride or run. */
+        const val BURST_S = 5 * 60.0
+        const val MAX_ACCURACY_M = 50.0
+        const val MAX_ALTITUDE_ACCURACY_M = 30.0
+    }
+}

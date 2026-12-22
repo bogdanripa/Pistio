@@ -33,6 +33,7 @@ import app.pistio.core.Coordinate
 import app.pistio.core.PistioJson
 import app.pistio.core.TrackPoint
 import app.pistio.core.map.ResortInfo
+import app.pistio.core.presence.AutoStart
 import app.pistio.core.presence.NudgeKind
 import app.pistio.core.presence.PresenceDecision
 import app.pistio.core.presence.PresenceMemory
@@ -80,6 +81,9 @@ import kotlin.math.roundToInt
  *   Nothing seen: back to the fences. The same fence and transition again within 10 minutes: no new burst.
  * - Recording: the foreground service's precise GPS ([LocationTracker]); auto-pause is its own. Leaving the ski area
  *   stops and saves a day that started by itself ("Saved your ski day").
+ *
+ * When to put the lift fences up, when a burst may run and when the day starts or ends by itself is decided in the
+ * shared [AutoStart], the same for the iPhone. Here is what Android does about it.
  */
 class PresenceManager(private val context: Context) {
     private val prefs = context.getSharedPreferences("presence", Context.MODE_PRIVATE)
@@ -125,9 +129,17 @@ class PresenceManager(private val context: Context) {
 
     private fun today() = LocalDate.now().toString()
 
-    private var autoStartedDay: String?
-        get() = prefs.getString("autoStartedDay", null)
-        set(v) { prefs.edit().putString("autoStartedDay", v).apply() }
+    /** Every decision about starting (and ending) the day by itself. Main thread. */
+    private val auto: AutoStart by lazy {
+        AutoStart(prefs.getString("autoStart", null)) { prefs.edit().putString("autoStart", it).apply() }.also { a ->
+            // Builds ≤ 42 kept the day that started by itself in its own key.
+            prefs.getString("autoStartedDay", null)?.let { a.started(it); prefs.edit().remove("autoStartedDay").apply() }
+        }
+    }
+
+    /** What [auto] decides with. */
+    private fun moment() = AutoStart.Moment(System.currentTimeMillis() / 1000.0, today(), hourOverride ?: LocalTime.now().hour,
+        settings.autoStartDay && hasBackgroundPermission, container.tracker.state.value.isRecording, memory.quietDay)
 
     /** away | fences | burst | recording: what the phone is asked for now. Logged on every change. */
     private fun setMode(mode: String, reason: String) {
@@ -146,14 +158,13 @@ class PresenceManager(private val context: Context) {
 
     private fun rearm(reason: String) {
         val wm = WorkManager.getInstance(context)
-        cleanupStale()
+        cleanupStale(reason)
         if (!monitoring) {
-            if (prefs.getBoolean("armed", false) || liftArea != null) {
+            if (prefs.getBoolean("armed", false)) {
                 wm.cancelUniqueWork(PERIODIC)
                 runCatching { LocationServices.getGeofencingClient(context).removeGeofences(geofenceIntent()) }
                 prefs.edit().putBoolean("armed", false).apply()
             }
-            disarmLiftFences("off")
             Diag.log("presence", "refresh", mapOf("reason" to reason, "on" to false, "background" to hasBackgroundPermission,
                 "autoStart" to settings.autoStartDay))
             return
@@ -169,7 +180,6 @@ class PresenceManager(private val context: Context) {
         // Several screens notice a permission change at once: one arming is enough.
         val justArmed = System.currentTimeMillis() - prefs.getLong("armedAtMs", 0) < 30_000 && prefs.getBoolean("armed", false)
         if (rearm && !justArmed) armGeofences(here, reason)
-        if (!settings.autoStartDay && liftArea != null) disarmLiftFences("off")
         Diag.log("presence", "refresh", mapOf("reason" to reason, "on" to true, "rearmed" to rearm, "mode" to prefs.getString("mode", "away")))
     }
 
@@ -291,22 +301,24 @@ class PresenceManager(private val context: Context) {
     fun handle(sample: PresenceSample, reason: String): PresenceDecision {
         lastHandled = System.currentTimeMillis()
         container.scope.launch { runCatching { container.stays.seen(sample.coordinate, sample.time) } }
-        val day = today()
-        val hour = hour()
-        val recording = container.tracker.state.value.isRecording
+        val now = moment()
+        val recording = now.recording
         val before = memory.last?.coordinate
         val pol = policy(sample.coordinate)
-        val decision = pol.decide(sample, memory, recording, hour, day, container.speech(), settings.skiDayReminders)
+        val decision = pol.decide(sample, memory, recording, now.hour, now.day, container.speech(), settings.skiDayReminders)
         memory = decision.memory
         val km = decision.resort?.let { (pol.distanceTo(it, sample.coordinate) / 1000).roundToInt() }
         Diag.log("presence", "check", mapOf("reason" to reason, "zone" to decision.zone.name.lowercase(), "area" to decision.resort?.id,
             "km" to km, "nudge" to decision.nudge?.kind?.name?.lowercase(), "recording" to recording))
         // Started by itself today and now well away from the ski area: stop and save, and say so.
-        if (recording && autoStartedDay == day && decision.zone == PresenceZone.FAR) {
-            autoStop("left_area")
-            return decision
+        val step = auto.atCheck(decision, now)
+        when (step.action) {
+            AutoStart.Action.STOP_DAY -> { autoStop(step.reason); return decision }
+            AutoStart.Action.ARM -> decision.resort?.let { armLiftFences(it, sample.coordinate, reason) }
+            AutoStart.Action.DISARM -> { endBurst("none"); disarmLiftFences(step.reason) }
+            else -> {}
         }
-        liftFences(decision, sample.coordinate, hour, day, reason)
+        if (step.checkAtStart) morningCheck()
         decision.nudge?.let { n ->
             // Arrived: get the ski area's map ready before they open the app.
             if (n.kind != NudgeKind.FINISH) decision.resort?.let { container.autoResort.open(it) }
@@ -329,87 +341,44 @@ class PresenceManager(private val context: Context) {
 
     // ---------------------------------------------------------------- lift-base geofences, then a short burst
 
-    private fun hour(): Int = hourOverride ?: LocalTime.now().hour
-
-    /** Lift fences make sense: at the ski area, automatic start on, not recording, not started (or undone) today. Hours apart. */
-    private fun liftFencesWanted(zone: PresenceZone, day: String): Boolean =
-        settings.autoStartDay && hasBackgroundPermission && !container.tracker.state.value.isRecording &&
-            zone == PresenceZone.AT_RESORT && autoStartedDay != day && memory.quietDay != day
-
-    /** Area whose lift fences are armed (today), or null. */
-    private val liftArea: String? get() = prefs.getString("liftArea", null)
-
     /** Lift-base fences armed now (0: none). For tests and logs. */
-    val liftFenceCount: Int get() = if (liftArea != null) prefs.getInt("liftCount", 0) else 0
+    val liftFenceCount: Int get() = auto.fences.size
 
     /** Their ids (tests: the debug hook fires one of them). */
-    val liftFenceIds: List<String> get() = if (liftArea != null) prefs.getString("liftIds", null).orEmpty().split(',').filter { it.isNotEmpty() } else emptyList()
-
-    /** An arming in flight (the map may still be loading): no second one for the same area. */
-    private var arming: String? = null
-
-    /**
-     * At the ski area in skiing hours, not recording, automatic start on: geofences around the lift bases (no location
-     * requests of our own). Anything else: none. Before 7:00 at the area: one check at 7:00 arms them.
-     */
-    private fun liftFences(d: PresenceDecision, near: Coordinate, hour: Int, day: String, reason: String) {
-        val base = liftFencesWanted(d.zone, day)
-        val wanted = base && hour in START_HOURS
-        val r = d.resort
-        when {
-            wanted && r != null && (liftArea != r.id || prefs.getString("liftDay", null) != day) -> armLiftFences(r, near, reason)
-            !wanted && liftArea != null -> disarmLiftFences(when {
-                container.tracker.state.value.isRecording -> "recording"
-                d.zone != PresenceZone.AT_RESORT -> "left_area"
-                hour !in START_HOURS -> "hours"
-                memory.quietDay == day -> "not_today"
-                autoStartedDay == day -> "auto_started"
-                else -> "not_wanted"
-            })
-        }
-        if (base && hour < START_HOURS.first) morningCheck()
-    }
+    val liftFenceIds: List<String> get() = auto.fences.map { it.id }
 
     /** One background check (a network fix) just after 7:00, when the lift fences may be armed. */
     private fun morningCheck() {
         val now = java.time.LocalDateTime.now()
-        val at = now.toLocalDate().atTime(START_HOURS.first, 1)
+        val at = now.toLocalDate().atTime(AutoStart.FIRST_HOUR, 1)
         val delay = java.time.Duration.between(now, at).toMillis().coerceAtLeast(0)
         WorkManager.getInstance(context).enqueueUniqueWork(MORNING, ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<PresenceWorker>().addTag("morning").setInitialDelay(delay, TimeUnit.MILLISECONDS).build())
     }
 
+    /** At the ski area in skiing hours: geofences around its lift bases, once its map is there. */
     private fun armLiftFences(r: ResortInfo, near: Coordinate, reason: String) {
-        if (arming == r.id) return
-        arming = r.id
         container.scope.launch {
             try {
                 // The open map if it's this area, else the phone's copy; else wait a little for the one an arrival opens.
                 val map = container.mapState.value?.first?.takeIf { it.id == r.id } ?: container.resorts.cached(r.id, r.name)
                     ?: withTimeoutOrNull(120_000) { container.mapState.first { it?.first?.id == r.id } }?.first
-                if (map == null) {
-                    Diag.log("presence", "lift_fences", mapOf("count" to 0, "area" to r.id, "why" to "no_map"))
-                    return@launch
-                }
-                val day = today()
-                // Things may have changed while the map loaded.
-                if (container.tracker.state.value.isRecording || memory.quietDay == day || autoStartedDay == day || !settings.autoStartDay) return@launch
-                addLiftFences(r, map, near, reason)
+                val arming = auto.arm(r.id, map, near, MAX_LIFT_FENCES, moment()) ?: return@launch
+                if (arming.why != null) Diag.log("presence", "lift_fences", mapOf("count" to 0, "area" to r.id, "why" to arming.why))
+                else addLiftFences(r, arming, reason)
             } catch (e: Exception) {
+                auto.disarm() // the next check tries again
                 Diag.error("presence", "lift_fences_failed", e, mapOf("area" to r.id))
-            } finally { arming = null }
+            }
         }
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun addLiftFences(r: ResortInfo, map: app.pistio.core.map.ResortMap, near: Coordinate, reason: String) {
-        if (!hasBackgroundPermission) return
-        val bases = LiftBases.of(map, near, MAX_LIFT_FENCES)
-        if (bases.isEmpty()) { Diag.log("presence", "lift_fences", mapOf("count" to 0, "area" to r.id, "why" to "no_lifts")); return }
+    private suspend fun addLiftFences(r: ResortInfo, arming: AutoStart.Arming, reason: String) {
         // They end by themselves when skiing hours do, even if nothing takes them down.
         val now = java.time.LocalDateTime.now()
-        val until = java.time.Duration.between(now, now.toLocalDate().atTime(START_HOURS.last + 1, 0)).toMillis().coerceAtLeast(30 * 60_000L)
-        val fences = bases.map { b ->
+        val until = java.time.Duration.between(now, now.toLocalDate().atTime(AutoStart.LAST_HOUR, 0)).toMillis().coerceAtLeast(30 * 60_000L)
+        val fences = arming.fences.map { b ->
             Geofence.Builder().setRequestId(b.id)
                 .setCircularRegion(b.center.latitude, b.center.longitude, LiftBases.RADIUS_METRES.toFloat())
                 .setExpirationDuration(until)
@@ -424,91 +393,62 @@ class PresenceManager(private val context: Context) {
         val request = GeofencingRequest.Builder().setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER).addGeofences(fences).build()
         runCatching { client.addGeofences(request, liftIntent()).await() }
             .onSuccess {
-                prefs.edit().putString("liftArea", r.id).putString("liftDay", today()).putInt("liftCount", fences.size)
-                    .putString("liftIds", bases.joinToString(",") { it.id }).apply()
-                cooldowns.edit().clear().apply()
-                Diag.log("presence", "lift_fences", mapOf("count" to fences.size, "area" to r.id, "reason" to reason,
-                    "main" to bases.count { it.main }))
-                if (burst == null && !container.tracker.state.value.isRecording) setMode("fences", reason)
+                // Taken down while Play services was putting them up.
+                if (auto.area != r.id) { runCatching { client.removeGeofences(liftIntent()) }; return }
+                Diag.log("presence", "lift_fences", mapOf("count" to fences.size, "area" to r.id, "reason" to reason, "main" to arming.mainLifts))
+                if (!bursting && !container.tracker.state.value.isRecording) setMode("fences", reason)
             }
-            .onFailure { e -> Diag.log("presence", "lift_fences_failed", mapOf("area" to r.id, "error" to e.javaClass.simpleName, "code" to e.message?.take(40)), "error") }
+            .onFailure { e ->
+                auto.disarm()
+                Diag.log("presence", "lift_fences_failed", mapOf("area" to r.id, "error" to e.javaClass.simpleName, "code" to e.message?.take(40)), "error")
+            }
     }
 
     /** Takes the lift fences down (only those: the ski-area circles and any recording are left alone). */
     fun disarmLiftFences(why: String) {
-        val area = liftArea
         runCatching { LocationServices.getGeofencingClient(context).removeGeofences(liftIntent()) }
-        if (area == null) return
-        prefs.edit().remove("liftArea").remove("liftDay").remove("liftCount").remove("liftIds").apply()
+        val area = auto.disarm() ?: return
         Diag.log("presence", "lift_fences_off", mapOf("area" to area, "reason" to why))
-        if (burst == null && !container.tracker.state.value.isRecording) setMode("away", why)
+        if (!bursting && !container.tracker.state.value.isRecording) setMode("away", why)
     }
 
     private fun liftIntent(): PendingIntent = PendingIntent.getBroadcast(context, 13,
         Intent(context, PresenceReceiver::class.java).setAction(ACTION_LIFT_FENCE),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
 
-    private val cooldowns get() = context.getSharedPreferences("liftCooldown", Context.MODE_PRIVATE)
-
-    /**
-     * The same fence and the same transition within 10 minutes: no new burst (a fence's edge flapping). Arriving
-     * at a lift (ENTER) and riding away from it (EXIT) are different: after a long queue, riding up still counts.
-     */
-    private fun cooling(fence: String, transition: String): Boolean =
-        System.currentTimeMillis() - cooldowns.getLong("$fence|$transition", 0) < COOLDOWN_MS
-
-    private class Burst(val reason: String, val fence: String) {
-        val since = System.currentTimeMillis()
-        val detector = SkiStartDetector()
-        var fixes = 0
-        var job: kotlinx.coroutines.Job? = null
-    }
-
-    /** The short precise check after a lift-base transition (main thread). */
-    private var burst: Burst? = null
-    val bursting: Boolean get() = burst != null
+    /** The short precise check after a lift-base transition is running (at most [burstTimeoutMs]). */
+    val bursting: Boolean get() = auto.bursting
+    private var burstTimeout: kotlinx.coroutines.Job? = null
 
     /**
      * Got to (ENTER) or left (EXIT) a lift base: unless it's not the time, a short precise burst (≤ 5 min) looks for a
      * lift ride or a run. Main thread; also what the debug hook calls.
      */
     fun onLiftFence(transition: String, fence: String) {
-        val day = today()
-        val skip = when {
-            container.tracker.state.value.isRecording -> "recording"
-            !settings.autoStartDay || !hasBackgroundPermission -> "off"
-            autoStartedDay == day || memory.quietDay == day -> "not_today"
-            hour() !in START_HOURS -> "hours"
-            burst != null -> "running"
-            cooling(fence, transition) -> "cooldown"
-            else -> null
-        }
-        if (skip != null) {
-            Diag.log("presence", "burst_skip", mapOf("reason" to transition, "fence" to fence.removePrefix(LiftBases.PREFIX), "why" to skip))
-            if (skip == "recording" || skip == "off" || skip == "not_today" || skip == "hours") disarmLiftFences(skip)
+        val now = moment()
+        val lift = fence.removePrefix(LiftBases.PREFIX)
+        auto.fence(fence, transition == "enter", now)?.let { why ->
+            Diag.log("presence", "burst_skip", mapOf("reason" to transition, "fence" to lift, "why" to why))
+            if (auto.blocked(now) != null) disarmLiftFences(why)
             return
         }
-        cooldowns.edit().putLong("$fence|$transition", System.currentTimeMillis()).apply()
-        val b = Burst(transition, fence)
-        burst = b
         setMode("burst", transition)
-        Diag.log("presence", "burst_start", mapOf("reason" to transition, "fence" to fence.removePrefix(LiftBases.PREFIX)))
+        Diag.log("presence", "burst_start", mapOf("reason" to transition, "fence" to lift))
         // A geofence transition lets a background app start a foreground service (Android 12+): the burst runs in
         // one, as the system throttles a background app's location to a few fixes an hour.
         val started = runCatching { BurstService.start(context) }
         if (started.isFailure) { burstRefused(started.exceptionOrNull()); return }
-        b.job = container.scope.launch {
+        burstTimeout = container.scope.launch {
             kotlinx.coroutines.delay(burstTimeoutMs)
-            if (burst === b) endBurst("timeout")
+            endBurst("timeout")
         }
     }
 
     /** Android didn't let the burst's service start: no burst, the "Skiing? Start" nudge instead (once a day). */
     fun burstRefused(e: Throwable?) {
         Diag.log("presence", "burst_refused", mapOf("error" to e?.javaClass?.simpleName), "warn")
-        val b = burst ?: return
-        burst = null
-        b.job?.cancel()
+        auto.endBurst(System.currentTimeMillis() / 1000.0) ?: return
+        burstTimeout?.cancel()
         runCatching { BurstService.stop(context) }
         val day = today()
         if (memory.nudgedDay != day && !container.tracker.state.value.isRecording) {
@@ -518,27 +458,30 @@ class PresenceManager(private val context: Context) {
             notify(NudgeKind.START, r?.let { sp.texts.skiingAt(it.name) } ?: sp.texts.skiingQuestion,
                 sp.texts.looksLikeYoureAtThe)
         }
-        setMode(if (liftArea != null) "fences" else "away", "burst_refused")
+        setMode(if (auto.fences.isNotEmpty()) "fences" else "away", "burst_refused")
     }
 
     private fun burstArea(): ResortInfo? {
         val c = memory.last?.coordinate
-        val id = liftArea
+        val id = auto.area
         return (c?.let { policy(it).zoneOf(it).second }) ?: id?.let { i -> (known + (c?.let { catalog.nearest(it, 10) } ?: emptyList())).firstOrNull { it.id == i } }
     }
 
     /** Precise fixes during a burst (main thread): the detector decides; a lift ride or a run starts the day. */
     fun onBurstFixes(locations: List<Location>) {
-        val b = burst ?: return
+        if (!bursting) return
         var newest: PresenceSample? = null
         try {
         for (l in locations.sortedBy { it.time }) {
-            if (!l.hasAccuracy() || l.accuracy > 50f || l.time < b.since - 60_000) continue
-            val alt = if (l.hasAltitude() && (Build.VERSION.SDK_INT < 26 || (l.hasVerticalAccuracy() && l.verticalAccuracyMeters < 30))) l.altitude else null
-            b.fixes++
-            val s = sample(l, null).copy(altitude = alt)
-            newest = s
-            val sign = b.detector.add(s)
+            val s = sample(l, null)
+            val accuracy = if (l.hasAccuracy()) l.accuracy.toDouble() else -1.0
+            val altitudeAccuracy = when {
+                Build.VERSION.SDK_INT < 26 -> 0.0 // not told: believed
+                l.hasVerticalAccuracy() -> l.verticalAccuracyMeters.toDouble()
+                else -> -1.0
+            }
+            if (accuracy in 0.0..AutoStart.MAX_ACCURACY_M) newest = s
+            val sign = auto.burstFix(s, accuracy, altitudeAccuracy)
             if (sign != SkiStartDetector.Sign.NONE) {
                 val c = s.coordinate
                 val resort = policy(c).zoneOf(c).second ?: burstArea()
@@ -559,13 +502,12 @@ class PresenceManager(private val context: Context) {
 
     /** The burst ends: lift | run (the day started) | none (started by hand, not today) | timeout. */
     private fun endBurst(result: String, stopService: Boolean = true) {
-        val b = burst ?: return
-        burst = null
-        b.job?.cancel()
-        Diag.log("presence", "burst_end", mapOf("result" to result, "reason" to b.reason, "fence" to b.fence.removePrefix(LiftBases.PREFIX),
-            "fixes" to b.fixes, "s" to ((System.currentTimeMillis() - b.since) / 1000)))
+        val b = auto.endBurst(System.currentTimeMillis() / 1000.0) ?: return
+        burstTimeout?.cancel()
+        Diag.log("presence", "burst_end", mapOf("result" to result, "reason" to b.transition, "fence" to b.fence.removePrefix(LiftBases.PREFIX),
+            "fixes" to b.fixes, "s" to b.seconds))
         if (stopService) runCatching { BurstService.stop(context) }
-        if (!container.tracker.state.value.isRecording) setMode(if (liftArea != null) "fences" else "away", "burst_$result")
+        if (!container.tracker.state.value.isRecording) setMode(if (auto.fences.isNotEmpty()) "fences" else "away", "burst_$result")
     }
 
     /**
@@ -573,21 +515,22 @@ class PresenceManager(private val context: Context) {
      * low-power updates and a "step" geofence: removed. Lift fences from another day (or now unwanted): removed.
      * Never anything of a recording: the recording service restores itself from its checkpoint.
      */
-    private fun cleanupStale() {
+    private fun cleanupStale(reason: String) {
         if (!prefs.getBoolean("legacyCleaned", false) || prefs.getLong("watchSince", 0) != 0L) {
             runCatching { LocationServices.getFusedLocationProviderClient(context).removeLocationUpdates(watchIntent()) }
             runCatching { LocationServices.getGeofencingClient(context).removeGeofences(listOf(STEP)) }
             prefs.edit().remove("watchSince").remove("samples").remove("stepLat").remove("stepLon").remove("watchArea")
                 .putBoolean("legacyCleaned", true).apply()
         }
-        val area = liftArea ?: return
-        val why = when {
-            prefs.getString("liftDay", null) != today() -> "stale_day"
-            container.tracker.state.value.isRecording -> "recording"
-            !settings.autoStartDay || !hasBackgroundPermission -> "off"
-            memory.quietDay == today() || autoStartedDay == today() -> "not_today"
-            else -> null
-        } ?: return
+        // Builds ≤ 42 kept the lift fences in keys of their own.
+        if (prefs.contains("liftArea")) {
+            runCatching { LocationServices.getGeofencingClient(context).removeGeofences(liftIntent()) }
+            prefs.edit().remove("liftArea").remove("liftDay").remove("liftCount").remove("liftIds").apply()
+            context.getSharedPreferences("liftCooldown", Context.MODE_PRIVATE).edit().clear().apply()
+        }
+        val area = auto.area ?: return
+        // A restart or an app update drops every geofence: the next check puts them up again.
+        val why = auto.stale(moment()) ?: reason.takeIf { it == "boot" || it == "updated" } ?: return
         Diag.log("presence", "cleanup", mapOf("area" to area, "why" to why))
         disarmLiftFences(why)
     }
@@ -605,7 +548,6 @@ class PresenceManager(private val context: Context) {
     fun logBgState() {
         val t = container.tracker
         val recording = t.state.value.isRecording
-        val bursting = burst != null
         val updating = LocationUse.updating
         val fgs = LocationUse.fgs
         val allowed = recording || bursting || t.isNavigating || t.isRegrouping
@@ -630,7 +572,7 @@ class PresenceManager(private val context: Context) {
         val sp = container.speech()
         val ok = container.tracker.startRecordingFromBackground()
         Diag.log("presence", "auto_start", mapOf("ok" to ok, "area" to resort?.id, "sign" to sign, "reason" to if (ok) "detector" else "fgs_not_allowed"))
-        autoStartedDay = day // no second try today
+        auto.started(day) // no second try today
         disarmLiftFences("auto_started")
         if (!ok) {
             memory = memory.copy(nudgedDay = day)
@@ -648,7 +590,7 @@ class PresenceManager(private val context: Context) {
     private fun autoStop(reason: String) {
         Diag.log("presence", "auto_stop", mapOf("reason" to reason, "points" to container.tracker.state.value.pointCount))
         container.tracker.stopRecording()
-        autoStartedDay = null
+        auto.stopped()
         val sp = container.speech()
         notifyAuto(sp.texts.savedYourSkiDay,
             sp.texts.youLeftTheSkiArea, undo = false)
@@ -670,7 +612,7 @@ class PresenceManager(private val context: Context) {
         val now = System.currentTimeMillis()
         if (now - lastRecordingCheck < 10 * 60_000) return
         lastRecordingCheck = now
-        if (!hasBackgroundPermission && autoStartedDay != today()) return
+        if (!hasBackgroundPermission && !auto.startedToday(today())) return
         runCatching { handle(PresenceSample(p.time, p.coordinate, p.altitude, p.speed), "recording") }
     }
 
@@ -694,10 +636,10 @@ class PresenceManager(private val context: Context) {
     suspend fun debugLift(transition: String = "exit", ride: Boolean = true, timeoutMs: Long? = null) = withContext(Dispatchers.Main) {
         timeoutMs?.let { burstTimeoutMs = it }
         val fence = liftFenceIds.firstOrNull() ?: (LiftBases.PREFIX + "debug")
-        cooldowns.edit().remove("$fence|$transition").apply()
+        auto.debugFence(fence, memory.last?.coordinate ?: Coordinate(0.0, 0.0))
         onLiftFence(transition, fence)
         val here = memory.last ?: return@withContext
-        if (!ride || burst == null) return@withContext
+        if (!ride || !bursting) return@withContext
         val now = System.currentTimeMillis()
         val base = here.coordinate
         fun loc(dLat: Double, ageS: Int, alt: Double) = Location("debug").apply {
@@ -839,11 +781,8 @@ class PresenceManager(private val context: Context) {
         private const val MAX_AREAS = 20
         private const val MORNING = "presence-morning"
         private const val MAX_LIFT_FENCES = 20
-        private const val COOLDOWN_MS = 10 * 60_000L
-        /** Lift fences and bursts only in these hours (local), as the automatic start always was. */
-        private val START_HOURS = 7 until 15
         /** A burst lasts at most this long (tests make it shorter). */
-        @Volatile var burstTimeoutMs = 5 * 60_000L
+        @Volatile var burstTimeoutMs = (AutoStart.BURST_S * 1000).toLong()
         /** Tests: the hour of day presence decisions use (skiing hours without changing the phone's clock). */
         @Volatile var hourOverride: Int? = null
     }
