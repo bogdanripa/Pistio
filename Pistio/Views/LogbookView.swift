@@ -6,31 +6,50 @@ struct LogbookView: View {
     @Environment(AppModel.self) private var model
     @State private var showImport = false
     @State private var export: ExportItem?
-    /// `-openLatestDay YES` (test builds): the newest day opens by itself, for screenshots.
-    @State private var debugDay: DaySummary?
+    /// The day just finished (or, in test builds with `-openLatestDay YES`, the newest one) opens by itself.
+    @State private var shownDay: DaySummary?
+    @State private var justFinished = false
 
     var body: some View { trackedBody.tracked("LogbookView") }
 
     @ViewBuilder private var trackedBody: some View {
+        let sp = model.speech
+        let words = LogbookWords.shared
         NavigationStack {
             List {
                 if model.logbook.days.isEmpty {
-                    ContentUnavailableView {
-                        Label("No ski days yet", systemImage: "figure.skiing.downhill")
-                    } description: {
-                        Text("Press Start on the Ski tab, or bring your whole history from Ski Tracks or any GPX app.")
-                    } actions: {
-                        Button("Import past tracks") { showImport = true }.buttonStyle(.borderedProminent)
+                    // What will land here and the way to it; an old history can still be imported.
+                    let here = model.onLocation
+                    VStack(spacing: 14) {
+                        Image(systemName: "figure.skiing.downhill").font(.system(size: 48, weight: .bold)).foregroundStyle(Color.brandLink)
+                        Text(words.emptyTitle(sp: sp).uppercased()).font(.display(28)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
+                        Text(words.emptyText(here: here, sp: sp)).font(.body(16)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        Button {
+                            model.selectedTab = .ski
+                            if !here { model.showExplore = true }
+                        } label: {
+                            Text(here ? words.goToStart(sp: sp) : words.explore(sp: sp)).font(.body(17, .bold)).foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, minHeight: 56).background(Color.brandBlue, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("logbookGo")
+                        Button { showImport = true } label: {
+                            Text(words.importPast(sp: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
+                                .frame(minHeight: 48).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
+                    .frame(maxWidth: .infinity).padding(.vertical, 24)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
                 } else {
                     Section {
-                        HeroHeader(eyebrow: model.logbook.days.count == 1 ? "1 day on snow" : "\(model.logbook.days.count) days on snow", title: "Logbook") {
+                        HeroHeader(eyebrow: words.daysOnSnow(n: Int32(model.logbook.days.count), sp: sp), title: words.title(sp: sp)) {
                             let life = model.logbook.lifetime
                             let label = Color.white.opacity(0.6)
                             HStack {
-                                BigStat(value: Format.distance(life.verticalDescent), label: "Vertical", color: .white, labelColor: label)
-                                BigStat(value: "\(life.runs)", label: "Runs", color: .white, labelColor: label)
-                                BigStat(value: Format.speed(life.topSpeed), label: "Top speed", color: .brandTeal, labelColor: label)
+                                BigStat(value: Format.distance(life.verticalDescent), label: words.vertical(sp: sp), color: .white, labelColor: label)
+                                BigStat(value: "\(life.runs)", label: words.runsLabel(sp: sp), color: .white, labelColor: label)
+                                BigStat(value: Format.speed(life.topSpeed), label: words.topSpeed(sp: sp), color: .brandTeal, labelColor: label)
                             }
                             .padding(.top, 14)
                         }
@@ -43,23 +62,23 @@ struct LogbookView: View {
                             }
                             .onDelete { idx in idx.map { season.days[$0].id }.forEach(model.logbook.delete) }
                         } header: {
-                            Text("\(season.label) · \(season.days.count) \(season.days.count == 1 ? "day" : "days") · \(Format.distance(season.totals.verticalDescent)) vertical")
+                            Text(words.season(label: season.label, days: Int32(season.days.count), vertical: season.totals.verticalDescent, sp: sp))
                         }
                     }
                 }
             }
-            .navigationTitle(model.logbook.days.isEmpty ? "Logbook" : "")
+            .navigationTitle(model.logbook.days.isEmpty ? words.title(sp: sp) : "")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button("Import tracks", systemImage: "square.and.arrow.down") { showImport = true }
-                        Button("Export all as GPX", systemImage: "square.and.arrow.up") {
+                        Button(words.importTracks(sp: sp), systemImage: "square.and.arrow.down") { showImport = true }
+                        Button(words.exportAll(sp: sp), systemImage: "square.and.arrow.up") {
                             Task { export = (try? await model.logbook.exportAll()).map(ExportItem.init) }
                         }
-                        Button("Recalculate statistics", systemImage: "arrow.clockwise") {
+                        Button(words.recalculate(sp: sp), systemImage: "arrow.clockwise") {
                             Task { await model.logbook.recomputeAll(map: model.map) }
                         }
-                    } label: { Image(systemName: "ellipsis.circle") }
+                    } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(words.more(sp: sp)) }
                 }
             }
             .sheet(isPresented: $showImport) { ImportView() }
@@ -87,17 +106,34 @@ struct LogbookView: View {
             }
             #endif
             .sheet(item: $export) { item in
-                ShareLink(item: item.url) { Label("Share export", systemImage: "square.and.arrow.up") }
+                ShareLink(item: item.url) { Label(words.shareExport(sp: sp), systemImage: "square.and.arrow.up") }
                     .padding()
                     .presentationDetents([.height(120)])
             }
-            .navigationDestination(item: $debugDay) { DayDetailView(summary: $0) }
+            .navigationDestination(item: $shownDay) { DayDetailView(summary: $0) }
+            .onChange(of: model.finishedDay, initial: true) { _, id in
+                guard let id, let d = model.logbook.days.first(where: { $0.id == id }) else { return }
+                model.finishedDay = nil
+                justFinished = true
+                shownDay = d
+            }
+            // "Who did you ski with?" waits until the day is closed.
+            .onChange(of: shownDay) { _, d in if d == nil { afterFinish() } }
+            .onChange(of: model.selectedTab) { _, tab in if tab != .logbook { afterFinish() } }
             #if DEBUG || PISTIO_REPLAY
             .task(id: model.logbook.days.count) {
-                if UserDefaults.standard.bool(forKey: "openLatestDay"), debugDay == nil, let d = model.logbook.days.first { debugDay = d }
+                if UserDefaults.standard.bool(forKey: "openLatestDay"), shownDay == nil, let d = model.logbook.days.first { shownDay = d }
             }
             #endif
         }
+    }
+}
+
+extension LogbookView {
+    private func afterFinish() {
+        guard justFinished else { return }
+        justFinished = false
+        model.friendNudge.dayFinished()
     }
 }
 
@@ -107,6 +143,7 @@ struct ExportItem: Identifiable {
 }
 
 struct DayRow: View {
+    @Environment(AppModel.self) private var model
     let day: DaySummary
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
@@ -114,6 +151,7 @@ struct DayRow: View {
         // Large text: the top speed joins the line under the name instead of a column beside it (which left the name a third of the row).
         let compact = typeSize.isAccessibilitySize
         let top = String(format: "%.0f", day.stats.topSpeed * 3.6)
+        let sp = model.speech
         HStack(spacing: 14) {
             // A ticket-stub date: big day number, month underneath.
             VStack(spacing: 0) {
@@ -124,9 +162,7 @@ struct DayRow: View {
             .background(Brand.hero, in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.name ?? Format.day(day.start)).font(.body(16, .bold)).fitLines(3)
-                Text("\(day.stats.runs) runs · \(Format.distance(day.stats.downhillDistance)) · \(Format.distance(day.stats.verticalDescent)) vertical"
-                     + (day.queueTime >= 60 ? " · \(Format.duration(day.queueTime)) in queues" : "")
-                     + (compact ? " · \(top) km/h top" : ""))
+                Text(LogbookWords.shared.day(d: day, sp: sp) + (compact ? " · " + sp.t(en: "top", ro: "max") + " \(top) km/h" : ""))
                     .font(.body(13)).foregroundStyle(.secondary).fitLines(nil)
                 if day.source != TrackSource.recorded { Text(day.source.name).font(.body(11, .bold)).foregroundStyle(Color.brandLink) }
             }
@@ -134,7 +170,7 @@ struct DayRow: View {
             if !compact {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(top).font(.display(24)).foregroundStyle(Color.brandLink)
-                    Text("KM/H TOP").font(.body(10, .bold)).foregroundStyle(.secondary).fixedSize()
+                    Text(sp.t(en: "KM/H TOP", ro: "KM/H MAX")).font(.body(10, .bold)).foregroundStyle(.secondary).fixedSize()
                 }
             }
         }
@@ -161,6 +197,16 @@ struct DayDetailView: View {
         List {
             if let day, let ins = insights {
                 Section {
+                    // Where and when, together.
+                    let place = summary.name ?? resort?.name
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text((place ?? Format.day(summary.start)).uppercased()).font(.display(30)).foregroundStyle(Color.brandInk).fitLines(3, scale: 0.6)
+                        if place != nil { Text(Format.day(summary.start)).font(.body(16, .semibold)).foregroundStyle(.secondary) }
+                    }
+                    .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                    .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                }
+                Section {
                     ZStack(alignment: .topLeading) {
                         DayMapView(insights: ins, resort: resort, labels: labels, selected: selected, interactive: false)
                         // The small map only opens the big one.
@@ -178,7 +224,7 @@ struct DayDetailView: View {
                         Button { fullscreen = true } label: {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)
-                                .frame(width: 40, height: 40).background(.white, in: Circle()).shadow(radius: 2)
+                                .frame(width: 48, height: 48).background(.white, in: Circle()).shadow(radius: 2)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(sp.t(en: "Full-screen map", ro: "Hartă pe tot ecranul"))
@@ -186,6 +232,24 @@ struct DayDetailView: View {
                     }
                     .frame(height: 280)
                     .listRowInsets(EdgeInsets())
+                }
+                // The day's longest run, above the numbers: tapped, it lights up on the map.
+                if let best = ins.longestRun, let i = ins.entries.firstIndex(of: best) {
+                    Section {
+                        Button { withAnimation { selected = i } } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(LogbookWords.shared.bestRun(sp: sp).uppercased()).font(.body(12, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
+                                Text(DayInsights.companion.title(e: best, sp: sp).uppercased()).font(.display(26)).foregroundStyle(.white).fitLines(3, scale: 0.6)
+                                Text(DayInsights.companion.subtitle(e: best, sp: sp)).font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85))
+                            }
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(18).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(LogbookWords.shared.bestRunHint(sp: sp))
+                        .accessibilityIdentifier("bestRun")
+                        .listRowInsets(EdgeInsets()).listRowBackground(Brand.hero)
+                    }
                 }
                 Section(sp.t(en: "Stats", ro: "Statistici")) { StatsGrid(stats: ins.stats).padding(.vertical, 4) }
                 if !ins.entries.isEmpty {
@@ -212,7 +276,7 @@ struct DayDetailView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(Format.day(summary.start))
+        .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: selected)
         .fullScreenCover(isPresented: $fullscreen) {
             if let ins = insights { FullScreenDayView(insights: ins, resort: resort, labels: labels, title: Format.day(summary.start), selected: $selected) }
@@ -422,7 +486,7 @@ private struct FullScreenDayView: View {
             HStack(alignment: .top, spacing: 8) {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)
-                        .frame(width: 40, height: 40).background(.white, in: Circle()).shadow(radius: 2)
+                        .frame(width: 48, height: 48).background(.white, in: Circle()).shadow(radius: 2)
                 }
                 .accessibilityLabel(sp.t(en: "Close map", ro: "Închide harta"))
                 if let selected { SelectionChip(insights: insights, index: selected) }
@@ -733,20 +797,20 @@ struct ImportView: View {
 
     @ViewBuilder private var trackedBody: some View {
         let importer = model.importer
+        let sp = model.speech
+        let words = LogbookWords.shared
         NavigationStack {
             List {
                 Section {
-                    Button("Choose files", systemImage: "doc.on.doc") { pickFiles = true }
-                    Button("Choose a folder", systemImage: "folder") { pickFolder = true }
+                    Button(words.chooseFiles(sp: sp), systemImage: "doc.on.doc") { pickFiles = true }
+                    Button(words.chooseFolder(sp: sp), systemImage: "folder") { pickFolder = true }
                 } footer: {
-                    Text("Supports Ski Tracks .skiz files and timestamped .gpx files — hundreds at once. "
-                         + "Original dates and tracks are kept; re-importing the same files is safe. "
-                         + "From Ski Tracks, export your backup, unzip it in Files, then choose the folder.")
+                    Text(words.importHelp(sp: sp))
                 }
                 if importer.isImporting {
                     Section {
                         ProgressView(value: Double(importer.processed), total: Double(max(importer.total, 1))) {
-                            Text("Importing \(importer.processed) of \(importer.total)…")
+                            Text(words.importing(done: Int32(importer.processed), total: Int32(importer.total), sp: sp))
                         }
                     }
                 }
@@ -761,14 +825,14 @@ struct ImportView: View {
                             }
                         }
                     } header: {
-                        Text("\(s.imported) days imported · \(s.duplicates) duplicates · \(s.failed) failed")
+                        Text(words.imported(days: Int32(s.imported), duplicates: Int32(s.duplicates), failed: Int32(s.failed), sp: sp))
                     } footer: {
-                        if s.failed > 0 { Button("Retry failed files") { importer.retryFailed() } }
+                        if s.failed > 0 { Button(words.retryFailed(sp: sp)) { importer.retryFailed() } }
                     }
                 }
             }
-            .navigationTitle("Import history")
-            .toolbar { Button("Done") { dismiss() } }
+            .navigationTitle(words.importTitle(sp: sp))
+            .toolbar { Button(words.done(sp: sp)) { dismiss() } }
             .fileImporter(isPresented: $pickFiles, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result { importer.enqueue(urls: urls) }
             }
@@ -780,9 +844,9 @@ struct ImportView: View {
 
     @ViewBuilder private func status(_ r: ImportItemResult) -> some View {
         switch r.status {
-        case .imported: Text("\(r.dayCount) day\(r.dayCount == 1 ? "" : "s")").foregroundStyle(.green)
-        case .duplicate: Text("Already imported").foregroundStyle(.secondary)
-        default: Text(r.message ?? "Could not read file").foregroundStyle(.red).lineLimit(2).font(.caption)
+        case .imported: Text(LogbookWords.shared.days(n: r.dayCount, sp: model.speech)).foregroundStyle(.green)
+        case .duplicate: Text(LogbookWords.shared.already(sp: model.speech)).foregroundStyle(.secondary)
+        default: Text(model.speech.isRomanian ? LogbookWords.shared.unreadable(sp: model.speech) : r.message ?? LogbookWords.shared.unreadable(sp: model.speech)).foregroundStyle(.red).lineLimit(2).font(.caption)
         }
     }
 }

@@ -19,7 +19,7 @@ struct ConditionsLine: View {
             HStack(spacing: 6) {
                 Image(systemName: WeatherIcon.name(c?.main?.code.map { Int(truncating: $0) }))
                     .symbolRenderingMode(.multicolor)
-                Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.t(en: "Conditions, forecast and webcams", ro: "Condiții, prognoză și camere"))
+                Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.t(en: "Weather and webcams", ro: "Vreme și webcams"))
                     .fitLines(2, scale: 0.85)
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
             }

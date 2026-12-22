@@ -29,6 +29,7 @@ struct NotificationsView: View {
                             model.settings.notifyFriendDays = on
                             UserDefaults.standard.set(true, forKey: "notifyFriendDaysSynced")
                         }
+                        if on { model.askForNotificationsIfNeeded() }
                         Task { await store.set(k, on) }
                     })) {
                         VStack(alignment: .leading, spacing: 2) {

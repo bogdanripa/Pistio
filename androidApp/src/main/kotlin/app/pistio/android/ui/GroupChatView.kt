@@ -37,6 +37,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PersonAdd
@@ -136,8 +138,12 @@ fun GroupChatView(
 ) {
     BoxWithConstraints(modifier.fillMaxSize().background(Brand.Powder)) {
         // Little room (big text, the smallest phones, the keyboard): people scroll away with the messages, and the tiles
-        // are one row that scrolls sideways, so there's always a conversation to read.
-        val tight = LocalDensity.current.fontScale > BIG_TEXT || maxHeight < 600.dp
+        // are one row that scrolls sideways, so there's always a conversation to read. Big text would cut that row's
+        // words: then the two likeliest answers, whole, and the others behind "More replies".
+        val big = LocalDensity.current.fontScale > BIG_TEXT
+        val tight = big || maxHeight < 600.dp
+        val most = maxHeight * 0.5f
+        var more by rememberSaveable { mutableStateOf(false) }
         val scroll = rememberScrollState()
         LaunchedEffect(s.lines.lastOrNull()?.message?.id, writing, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
         val top: @Composable ColumnScope.() -> Unit = {
@@ -161,6 +167,14 @@ fun GroupChatView(
                 else Box(side) { FriendCardHeading(QuickMessages.sectionTitle(sp)) }
                 val write = { if (canWrite()) setWriting(true) }
                 if (writing) Box(side) { WriteBox(GroupChat.placeholder(sp), sp, onSendText) { setWriting(false) } }
+                else if (big) Column(side.heightIn(max = most).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Tiles(if (more) s.suggestions else s.suggestions.take(GroupChat.LIKELIEST)) { more = false; onSend(it) }
+                    // Side by side they'd split words ("replie/s").
+                    if (s.suggestions.size > GroupChat.LIKELIEST) Tile(if (more) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        if (more) GroupChat.fewerReplies(sp) else GroupChat.moreReplies(sp), false,
+                        Modifier.fillMaxWidth().testTag("more_replies")) { more = !more }
+                    Tile(Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxWidth().testTag("write_your_own"), write)
+                }
                 else if (tight) Row(Modifier.horizontalScroll(rememberScrollState()).then(side).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     s.suggestions.forEach { q -> QuickTile(q, Modifier.fillMaxHeight().testTag("quick_suggestion")) { onSend(q) } }
                     Tile(Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxHeight().testTag("write_your_own"), write)

@@ -295,6 +295,17 @@ class AppContainer(app: Application) {
     val notificationSettings = NotificationSettingsRepository(app, server)
 
     /** "Skiing is better with friends": the card, the after-day prompt and the weekly-at-most notification. */
+    /** The day just finished on the screen, for the Logbook to open; null once it has. */
+    val finishedDay = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private var finishedByHand = false
+
+    /** "Finish" on the live day: saved, then shown. (The watch, voice and automatic finishes only save.) */
+    fun finishByHand() {
+        val s = tracker.state.value
+        finishedByHand = s.pointCount >= 20 && !s.demo
+        tracker.stopRecording()
+    }
+
     val friendNudge = FriendNudgeManager(app, scope,
         friendCount = { social.graph.value.friends.size }, recording = { tracker.state.value.isRecording },
         demo = { account.isGuest || account.isReview }, speech = { speech() })
@@ -515,6 +526,8 @@ class AppContainer(app: Application) {
             }
         }
         tracker.onDayFinished = { day, track ->
+            val byHand = finishedByHand
+            finishedByHand = false
             presence.cancelNotification()
             // The day is over: whatever waited for a connection goes now (or as soon as there is one).
             uploads.finishDay()
@@ -529,7 +542,10 @@ class AppContainer(app: Application) {
                     "segments" to day.segments.groupingBy { it.kind.name }.eachCount().toString(), "queues" to full.liftQueues.size,
                     "skiing" to day.stats.skiingTime, "lift" to day.stats.liftTime, "top" to day.stats.topSpeed))
                 if (!tracker.state.value.demo) learnPace(full)
-                friendNudge.dayFinished()
+                // Finished on the screen: the Logbook opens that day (and asks about friends once it's closed).
+                // A day continued after a restart is filed under the first part's id.
+                val saved = if (filed && byHand) logbook.days.value.firstOrNull { it.start <= full.start + 1 && it.end >= full.end - 1 } else null
+                if (saved != null) finishedDay.value = saved.id else friendNudge.dayFinished()
                 backup.syncIfDue("finish")
             }
         }

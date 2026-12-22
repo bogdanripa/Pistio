@@ -254,14 +254,20 @@ fun WayRow(way: MapWay, modifier: Modifier = Modifier) {
 fun StatTile(title: String, value: String, modifier: Modifier = Modifier) = BigStat(value, title, modifier)
 
 @Composable
-fun StatsGrid(stats: SkiDayStats) {
-    val rows = listOf(
-        listOf(tr("Downhill", "Coborât") to Format.distance(stats.downhillDistance), tr("Vertical", "Diferență") to Format.distance(stats.verticalDescent),
-            tr("Top speed", "Viteză max") to Format.speed(stats.topSpeed)),
-        listOf(tr("Runs", "Coborâri") to "${stats.runs}", tr("Lifts", "Urcări") to "${stats.liftRides}", tr("Typical speed", "Viteză tipică") to Format.speed(stats.averageSpeed)),
-        listOf(tr("Skiing", "Pe pârtie") to Format.duration(stats.skiingTime), tr("Breaks", "Pauze") to Format.duration(stats.breakTime),
-            tr("Max altitude", "Altitudine max") to Format.altitude(stats.maxAltitude)),
-    )
+fun StatsGrid(stats: SkiDayStats, sp: app.pistio.core.i18n.Speech) {
+    val rows = app.pistio.core.activity.DayStat.entries.map { k ->
+        app.pistio.core.activity.LogbookWords.stat(k, sp) to when (k) {
+            app.pistio.core.activity.DayStat.DOWNHILL -> Format.distance(stats.downhillDistance)
+            app.pistio.core.activity.DayStat.VERTICAL -> Format.distance(stats.verticalDescent)
+            app.pistio.core.activity.DayStat.TOP_SPEED -> Format.speed(stats.topSpeed)
+            app.pistio.core.activity.DayStat.RUNS -> "${stats.runs}"
+            app.pistio.core.activity.DayStat.LIFTS -> "${stats.liftRides}"
+            app.pistio.core.activity.DayStat.TYPICAL_SPEED -> Format.speed(stats.averageSpeed)
+            app.pistio.core.activity.DayStat.SKIING -> Format.duration(stats.skiingTime)
+            app.pistio.core.activity.DayStat.BREAKS -> Format.duration(stats.breakTime)
+            app.pistio.core.activity.DayStat.MAX_ALTITUDE -> Format.altitude(stats.maxAltitude)
+        }
+    }.chunked(3)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth()) { row.forEach { (t, v) -> StatTile(t, v, Modifier.weight(1f)) } }
@@ -376,7 +382,12 @@ fun FitText(
         maxLines = maxLines,
         overflow = if (scale <= minScale) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,
         onTextLayout = { r ->
-            if (r.hasVisualOverflow && scale > minScale) scale = maxOf(minScale, scale - 0.1f) else ready = true
+            // A word that doesn't fit its line would be split ("Constanti/n"): smaller first. After a space or a hyphen is fine.
+            val split = (0 until r.lineCount - 1).any { i ->
+                val e = r.getLineEnd(i)
+                e in 1 until text.length && !text[e - 1].isWhitespace() && !text[e].isWhitespace() && text[e - 1] != '-'
+            }
+            if ((r.hasVisualOverflow || split) && scale > minScale) scale = maxOf(minScale, scale - 0.1f) else ready = true
         },
     )
 }

@@ -123,6 +123,10 @@ object PistioCore {
     fun liveReportPin(map: ResortMap, at: app.pistio.core.Coordinate): app.pistio.core.map.MapWay? =
         app.pistio.core.community.LiveReports.pin(map, at)
 
+    /** What else a report at [at] could be about than [chosen]. */
+    fun liveReportOthers(map: ResortMap, at: app.pistio.core.Coordinate, chosen: app.pistio.core.map.MapWay?): List<app.pistio.core.map.MapWay> =
+        app.pistio.core.community.LiveReports.others(map, at, chosen)
+
     fun trackImporter(): TrackImporter = TrackImporter()
 
     /** Builds the routing graph from an Overpass JSON response. */

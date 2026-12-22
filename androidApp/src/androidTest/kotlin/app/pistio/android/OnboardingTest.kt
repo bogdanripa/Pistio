@@ -2,7 +2,6 @@ package app.pistio.android
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -19,7 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** First launch: the location prompt, sign-in, "How do you ski?" with the "Your name" step and its validation. */
+/** First launch: sign-in with no prompts, location from "Find me", "How do you ski?" with the "Your name" step and its validation. */
 @RunWith(AndroidJUnit4::class)
 class OnboardingTest {
     @get:Rule val rule = createEmptyComposeRule()
@@ -29,27 +28,35 @@ class OnboardingTest {
 
     @Test fun firstLaunch_allowLocation_thenSignInScreen() {
         T.launch()
-        // The app asks for location (and notifications on 13+) at once, over the sign-in screen.
-        assertTrue("location prompt", T.tapSystem(*T.ALLOW))
-        if (Build.VERSION.SDK_INT >= 33) T.tapSystem("^Allow$", timeoutMs = 6_000)
+        // Nothing is asked over the sign-in screen: location comes from "Find me", when someone wants it.
         rule.waitText("Sign in with Google")
-        assertTrue(granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION))
+        assertFalse("no prompt at launch", T.systemShows(T.ALLOW.first(), 3_000))
         T.shot("signin")
         rule.onNode(hasText("Developer sign-in", substring = true)).assertIsEnabled()
+        rule.tapText("Developer sign-in", substring = true)
+        rule.waitText("How do you ski?")
+        rule.tapText("Skip")
+        rule.waitText("Where are you skiing?")
+        T.shot("away-find-me")
+        rule.tapText("Find me")
+        assertTrue("location prompt", T.tapSystem(*T.ALLOW))
+        rule.waitGone(hasText("Find me"))
+        assertTrue(granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
     @Test fun firstLaunch_denyLocation_appStillUsable() {
         T.launch()
-        assertTrue("location prompt", T.tapSystem(*T.DENY))
-        if (Build.VERSION.SDK_INT >= 33) T.tapSystem(*T.DENY, timeoutMs = 6_000)
         rule.waitText("Sign in with Google")
         assertFalse(granted(Manifest.permission.ACCESS_FINE_LOCATION))
         rule.tapText("Developer sign-in", substring = true)
         rule.waitText("How do you ski?")
         rule.tapText("Skip")
-        // No location: the Ski tab still opens, with the away card waiting for a position.
-        rule.waitText("You're not at a ski area")
-        rule.waitText("Waiting for your location")
+        // No location: the Ski tab still opens, and says what location is for.
+        rule.waitText("Where are you skiing?")
+        rule.tapText("Find me")
+        assertTrue("location prompt", T.tapSystem(*T.DENY))
+        assertFalse(granted(Manifest.permission.ACCESS_FINE_LOCATION))
+        rule.waitText("EXPLORE RESORTS")
     }
 
     @Test fun reviewerSignInDialog_opensAndCancels() {

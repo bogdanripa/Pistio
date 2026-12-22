@@ -8,9 +8,9 @@ struct RoutePrefsRows: View {
     var body: some View {
         @Bindable var settings = model.settings
         let p = settings.routePrefs
-        row(tr("Blue slopes", "Pârtii albastre"), .blue, p.blue) { settings.routePrefs = p.doCopy(blue: $0, red: p.red, black: p.black) }
-        row(tr("Red slopes", "Pârtii roșii"), .red, p.red) { settings.routePrefs = p.doCopy(blue: p.blue, red: $0, black: p.black) }
-        row(tr("Black slopes", "Pârtii negre"), .black, p.black) { settings.routePrefs = p.doCopy(blue: p.blue, red: p.red, black: $0) }
+        row(SettingsWords.shared.blue(sp: model.speech), .blue, p.blue) { settings.routePrefs = p.doCopy(blue: $0, red: p.red, black: p.black) }
+        row(SettingsWords.shared.red(sp: model.speech), .red, p.red) { settings.routePrefs = p.doCopy(blue: p.blue, red: $0, black: p.black) }
+        row(SettingsWords.shared.black(sp: model.speech), .black, p.black) { settings.routePrefs = p.doCopy(blue: p.blue, red: p.red, black: $0) }
     }
 
     private func row(_ title: String, _ colour: Color, _ value: SlopeChoice, _ set: @escaping (SlopeChoice) -> Void) -> some View {

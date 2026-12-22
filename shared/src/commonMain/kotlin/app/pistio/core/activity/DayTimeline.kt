@@ -114,6 +114,17 @@ object DayTimeline {
 
     private const val TOUCH = 5.0
 
+    /**
+     * The last run that is over, for the live drawer: "Run 4 · 2.8 km · 420 m down · 6 min". While [skiing], the newest
+     * run is still going, so it's the one before. Null before the first run is done.
+     */
+    fun lastRun(runs: List<RunSummary>, skiing: Boolean, sp: Speech): String? {
+        val r = (if (skiing) runs.dropLast(1) else runs).lastOrNull() ?: return null
+        return listOf(sp.t("Run ${r.number}", "Coborârea ${r.number}"), DayInsights.distance(r.distance, sp),
+            sp.t("${DayInsights.distance(r.vertical, sp)} down", "${DayInsights.distance(r.vertical, sp)} diferență"),
+            DayInsights.duration(r.duration)).joinToString(" · ")
+    }
+
     /** The row's title: "Gondola 37 Spinale" / "Telegondola 37 Spinale"; "Lift" when it isn't on the map. */
     fun title(ride: LiftRide, sp: Speech): String = ride.way?.let { sp.shortName(it) } ?: sp.t("Lift", "Instalație")
 

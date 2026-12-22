@@ -102,6 +102,9 @@ struct GroupChatView: View {
     /// Where "3 new" goes, for as long as the chat is open.
     @State private var fresh: FreshMessages?
     @State private var writing = false
+    /// Large text: the answers past the two likeliest are open.
+    @State private var moreReplies = false
+    @State private var repliesHeight: CGFloat = 0
     @State private var askRules = false
     @State private var members = false
     /// A tap on someone opens their card (friend or not: "Add friend" is there too).
@@ -196,7 +199,7 @@ struct GroupChatView: View {
                     }
                     .padding(.horizontal, 16)
                 } else {
-                    sending(thread, now: now, tight: tight, sp: sp)
+                    sending(thread, now: now, tight: tight, height: height, sp: sp)
                 }
             }
             .padding(.bottom, 12)
@@ -218,13 +221,17 @@ struct GroupChatView: View {
     }
 
     /// The one-tap messages and "Write your own".
-    @ViewBuilder private func sending(_ thread: [QuickMessage], now: Date, tight: Bool, sp: Speech) -> some View {
+    @ViewBuilder private func sending(_ thread: [QuickMessage], now: Date, tight: Bool, height: CGFloat, sp: Speech) -> some View {
         let rec = model.recorder
         let me = QuickMeNow(position: rec.lastPoint?.coordinate, activity: rec.isRecording ? rec.liveState : nil, stillForS: nil, route: nil,
                             navigatingToFriend: false, etaToFriendS: nil, heading: model.headingTo)
         let list = QuickMessages.shared.suggestGroup(map: model.map, me: me, thread: thread, meId: model.userId, now: now.epoch, sp: sp)
-        let tiles = ForEach(Array(list.enumerated()), id: \.offset) { _, s in
-            Button { model.messages.send(s, toGroup: groupId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
+        // Big text would cut the words of a sideways row: then the two likeliest answers, whole, and the others behind "More replies".
+        let big = textSize.isAccessibilitySize
+        let likeliest = Int(GroupChat.shared.LIKELIEST)
+        let shown = big && !moreReplies ? Array(list.prefix(likeliest)) : Array(list)
+        let tiles = ForEach(Array(shown.enumerated()), id: \.offset) { _, s in
+            Button { moreReplies = false; model.messages.send(s, toGroup: groupId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
                 .buttonStyle(TilePress())
                 .accessibilityHint(sp.t(en: "Sends it to the group", ro: "Îl trimite grupului"))
                 .accessibilityIdentifier("quickSuggestion")
@@ -234,9 +241,27 @@ struct GroupChatView: View {
         } label: { TileLabel(symbol: "pencil", label: FriendCard.shared.writeYourOwn(sp: sp), reply: false) }
             .buttonStyle(TilePress())
             .accessibilityIdentifier("writeYourOwn")
-        if tight {
+        if big {
+            let stack = VStack(spacing: 10) {
+                tiles
+                if list.count > likeliest {
+                    Button { moreReplies.toggle() } label: {
+                        TileLabel(symbol: moreReplies ? "chevron.up" : "chevron.down",
+                                  label: moreReplies ? GroupChat.shared.fewerReplies(sp: sp) : GroupChat.shared.moreReplies(sp: sp), reply: false)
+                    }
+                    .buttonStyle(TilePress())
+                    .accessibilityIdentifier("moreReplies")
+                }
+                write
+            }
+            .padding(.horizontal, 16).padding(.bottom, 2)
+            // As tall as its tiles, up to half the screen; past that it scrolls.
+            ScrollView { stack.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { repliesHeight = $0 } }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(max(repliesHeight, 1), height * 0.5))
+        } else if tight {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) { Group { tiles; write }.frame(width: textSize.isAccessibilitySize ? 250 : 175) }
+                HStack(spacing: 10) { Group { tiles; write }.frame(width: 175) }
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 16).padding(.bottom, 2)
             }
@@ -257,6 +282,15 @@ private struct PeopleStrip: View {
     let open: (String) -> Void
     @State private var width: CGFloat = 0
 
+    /// How much smaller a name's font must be for its longest word to fit [width] ("Constanti/n" otherwise). It may
+    /// break after a hyphen.
+    private func wholeWords(_ text: String, size: CGFloat, width: CGFloat) -> CGFloat {
+        let scaled = UIFontMetrics(forTextStyle: .body).scaledValue(for: size)
+        guard width > 1, let font = UIFont(name: "Manrope-ExtraBold", size: scaled) else { return 1 }
+        let longest = text.split(whereSeparator: { $0 == " " || $0 == "-" }).map { (String($0) + "-" as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return longest > width ? max(0.5, width / longest * 0.98) : 1
+    }
+
     var body: some View {
         let fit = textSize >= .xxxLarge ? 2 : 4
         let scrolls = people.count > fit
@@ -267,7 +301,8 @@ private struct PeopleStrip: View {
                     Button { open(p.member.id) } label: {
                         VStack(spacing: 0) {
                             Avatar(name: p.member.name, picture: p.member.picture, size: 48, ring: p.here ? .brandTeal : CardColor.batteryEmpty)
-                            Text(FriendsSkiing.shared.firstName(name: p.member.name)).font(.body(13, .heavy)).foregroundStyle(.white)
+                            let first = FriendsSkiing.shared.firstName(name: p.member.name)
+                            Text(first).font(.body(13 * wholeWords(first, size: 13, width: w - 6), .heavy)).foregroundStyle(.white)
                                 .multilineTextAlignment(.center).fitLines(2, scale: 0.6).padding(.top, 5)
                             if let place = p.place {
                                 Text(place).font(.body(12, .semibold)).foregroundStyle(CardColor.onHero)

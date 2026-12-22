@@ -2,13 +2,11 @@ package app.pistio.android.ui
 
 import app.pistio.android.data.tr
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudDownload
@@ -24,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,25 +46,23 @@ import app.pistio.core.social.FriendLive
 import app.pistio.core.social.OfflineState
 
 /**
- * Under the search bar: this ski area works with no signal ("Available offline"), or there is no signal right now
- * and what still works ("Offline · map on phone · 2 to sync").
+ * In the search bar, under the counts: what works with no signal. All good and online is only a small cloud after its
+ * words; without a signal, or while the area is still being saved, the words stand out.
  */
 @Composable
-fun OfflineBadge(vm: AppViewModel, sp: Speech) {
+fun SearchStatus(vm: AppViewModel, sp: Speech) {
     val map by vm.mapState.collectAsStateWithLifecycle()
     val online by Connectivity.online.collectAsStateWithLifecycle()
     val pending by vm.container.uploads.pending.collectAsStateWithLifecycle()
     val id = map?.first?.id ?: return
     val state = OfflineState.of(online, vm.resorts.isSaved(id))
     val ok = state == OfflineState.AVAILABLE_OFFLINE || state == OfflineState.OFFLINE_READY
-    val tint = if (online) Brand.Teal else if (ok) MaterialTheme.colorScheme.onSurface else Color(0xFFE08A00)
-    Row(Modifier.testTag("offlineBadge").clip(RoundedCornerShape(50))
-        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)).padding(horizontal = 12.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically) {
+    val tint = if (online) MaterialTheme.colorScheme.onSurfaceVariant else if (ok) MaterialTheme.colorScheme.onSurface else Color(0xFFB45309)
+    Row(Modifier.testTag("offlineBadge"), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (!online) Icons.Filled.WifiOff else if (ok) Icons.Filled.CloudDone else Icons.Filled.CloudDownload, null,
-            Modifier.size(16.dp), tint = tint)
-        Spacer(Modifier.width(6.dp))
-        Text(state.label(sp, pending), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = tint, maxLines = 2)
+            Modifier.size(14.dp), tint = tint)
+        Spacer(Modifier.width(5.dp))
+        Text(state.label(sp, pending), style = MaterialTheme.typography.bodySmall, fontWeight = if (online) null else FontWeight.Bold, color = tint)
     }
 }
 

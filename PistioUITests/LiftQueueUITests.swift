@@ -42,10 +42,16 @@ final class LiftQueueUITests: XCTestCase {
         app.launchArguments = ["-devSignIn", "YES", "-splashSeconds", "0.1", "-nameConfirmed", "YES", "-discardDay", "YES",
                                "-importTrack", path, "-openLatestDay", "YES"]
         app.launch()
+        LocationForTests.allow(app)
 
         // The day opens at its summary; the timeline is further down (a lazy list: rows exist once scrolled to).
         let day = app.collectionViews.firstMatch
         XCTAssertTrue(day.waitForExistence(timeout: 90), "the day opened")
+        // The day's longest run stands above the numbers.
+        let best = app.buttons["bestRun"]
+        for _ in 0..<4 where !best.exists { day.swipeUp(velocity: .slow) }
+        XCTAssertTrue(best.waitForExistence(timeout: 5), "the best run")
+        shot("logbook-best-run")
         let lift = app.buttons.matching(identifier: "timelineLift").firstMatch
         for _ in 0..<15 where !lift.exists { day.swipeUp() }
         XCTAssertTrue(lift.waitForExistence(timeout: 5), "the day's timeline lists a lift ride")

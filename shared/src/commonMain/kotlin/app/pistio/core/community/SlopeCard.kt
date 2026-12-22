@@ -42,10 +42,26 @@ object SlopeCard {
     fun howIsIt(sp: Speech) = sp.t("How is it right now?", "Cum e acum?").uppercase()
     fun oneTap(sp: Speech) = sp.t("one tap", "o atingere")
 
-    /** After a tap: who sees it. */
-    fun thanks(way: MapWay, sp: Speech) = if (way.isLift)
-        sp.t("Thanks! Skiers at this lift see your report now.", "Mulțumim! Schiorii de la acest teleferic îți văd raportarea acum.")
-        else sp.t("Thanks! Skiers on this slope see your report now.", "Mulțumim! Schiorii de pe această pârtie îți văd raportarea acum.")
+    /**
+     * Where my report [c] is now: with the others, or still on this phone. Never says someone sees it before the
+     * server has it. [way]: the lift or slope it's about, null for just a spot (those stay on this phone).
+     */
+    fun sentLine(c: Contribution, way: MapWay?, online: Boolean, sp: Speech): String {
+        val what = LiveReportStyle.title(c.kind, sp) + " · "
+        return what + when {
+            c.wayId == null -> sp.t("Saved on this phone only: no lift or slope here on the map.",
+                "Salvat doar pe telefon: aici nu e niciun lift sau pârtie pe hartă.")
+            c.queuedVote == null -> if (way?.isLift == true) sp.t("Thanks! Skiers at this lift see it now.", "Mulțumim! Schiorii de la acest lift o văd acum.")
+                else sp.t("Thanks! Skiers on this slope see it now.", "Mulțumim! Schiorii de pe această pârtie o văd acum.")
+            !online -> sp.t("Saved offline. We'll send it when you have signal.", "Salvat offline. O trimitem când ai semnal.")
+            else -> sp.t("Saved. Others see it once it's sent.", "Salvat. Ceilalți o văd după ce se trimite.")
+        }
+    }
+
+    fun undo(sp: Speech) = sp.t("Undo", "Anulează")
+    fun reportAt(sp: Speech) = sp.t("Report at", "Raportează la").uppercase()
+    fun yourSpot(sp: Speech) = sp.t("Your spot", "Locul tău")
+    fun notThere(sp: Speech) = sp.t("Somewhere else?", "Altundeva?")
 
     /** Under an end button when there's no route yet (no fix, or not reachable). */
     fun fromTheLifts(sp: Speech) = sp.t("from the lifts", "de la instalații")

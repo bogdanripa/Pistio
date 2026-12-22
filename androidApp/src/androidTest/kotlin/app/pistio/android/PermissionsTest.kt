@@ -89,11 +89,18 @@ class PermissionsTest {
     }
 
     @SdkSuppress(minSdkVersion = 33)
-    @Test fun notifications_askedWithLocation() {
+    @Test fun notifications_askedWhenTheDayMayStartByItself() {
+        T.grant(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        T.signedIn()
+        T.startAt(T.AWAY)
         T.launch()
-        assertTrue(T.tapSystem(*T.ALLOW))
+        T.at(T.AWAY)
+        rule.waitText("Pistio collects location data", 20_000)
+        assertFalse("not at launch", granted(Manifest.permission.POST_NOTIFICATIONS))
+        rule.tapText("Continue")
+        assertTrue("system choice", T.tapSystem("Allow all the time", timeoutMs = 15_000))
+        T.device.pressBack()
         assertTrue("notification prompt", T.tapSystem("^Allow$", timeoutMs = 10_000))
-        rule.waitText("Sign in with Google")
-        assertTrue(granted(Manifest.permission.POST_NOTIFICATIONS))
+        rule.waitUntil(10_000) { granted(Manifest.permission.POST_NOTIFICATIONS) }
     }
 }

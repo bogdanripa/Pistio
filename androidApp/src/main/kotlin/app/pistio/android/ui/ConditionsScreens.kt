@@ -155,7 +155,7 @@ fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(weatherIcon(c?.main?.code), null, Modifier.size(18.dp), tint = iconTint(c?.main?.code))
             Spacer(Modifier.width(6.dp))
-            Text(c?.let { ConditionsWords.line(it, sp) } ?: sp.t("Conditions, forecast and webcams", "Condiții, prognoză și camere"),
+            Text(c?.let { ConditionsWords.line(it, sp) } ?: sp.t("Weather and webcams", "Vreme și webcams"),
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(Icons.Filled.ChevronRight, null, Modifier.size(18.dp), tint = Muted)
@@ -673,6 +673,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val prefs by store.current.collectAsStateWithLifecycle()
     val failed by store.failed.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val askNotifications = rememberNotificationsAsk("settings")
     LaunchedEffect(Unit) { store.refresh() }
     androidx.activity.compose.BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
@@ -690,6 +691,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Switch(prefs.isOn(k), { on ->
                         app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "setting_notify_" + k.name.lowercase(), "value" to on))
                         if (k == NotifyType.FRIEND_DAYS) vm.settings.update { it.copy(notifyFriendDays = on) }
+                        if (on) askNotifications()
                         scope.launch { store.set(k, on) }
                     }, enabled = vm.container.server.hasSession)
                 }

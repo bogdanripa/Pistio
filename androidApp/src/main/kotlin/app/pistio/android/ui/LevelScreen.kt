@@ -53,6 +53,7 @@ import app.pistio.core.routing.SlopeChoice
 internal fun RoutePrefsRows(vm: AppViewModel) {
     val s by vm.settings.state.collectAsStateWithLifecycle()
     val p = s.routePrefs
+    val sp = vm.container.speech()
     @Composable
     fun row(title: String, colour: Color, value: SlopeChoice, set: (SlopeChoice) -> Unit) {
         Column(Modifier.padding(vertical = 6.dp)) {
@@ -62,14 +63,14 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 SlopeChoice.entries.forEachIndexed { i, c ->
-                    SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size)) { Text(tr(c.en, c.ro)) }
+                    SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size)) { Text(sp.t(c.en, c.ro)) }
                 }
             }
         }
     }
-    row(tr("Blue slopes", "Pârtii albastre"), Color(0xFF1565C0), p.blue) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(blue = c)) } }
-    row(tr("Red slopes", "Pârtii roșii"), Color(0xFFD32F2F), p.red) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(red = c)) } }
-    row(tr("Black slopes", "Pârtii negre"), Color.Black, p.black) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(black = c)) } }
+    row(app.pistio.core.i18n.SettingsWords.blue(sp), Color(0xFF1565C0), p.blue) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(blue = c)) } }
+    row(app.pistio.core.i18n.SettingsWords.red(sp), Color(0xFFD32F2F), p.red) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(red = c)) } }
+    row(app.pistio.core.i18n.SettingsWords.black(sp), Color.Black, p.black) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(black = c)) } }
 }
 
 /** First run, after sign-in: tr("How do you ski?", "Cum schiezi?") so Pistio never sends a beginner down a black. */

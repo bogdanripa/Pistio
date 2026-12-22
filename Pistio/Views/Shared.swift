@@ -569,23 +569,22 @@ struct StatTile: View {
 }
 
 struct StatsGrid: View {
+    @Environment(AppModel.self) private var model
     let stats: SkiDayStats
+
     var body: some View {
+        let rows: [[(DayStat, String)]] = [
+            [(.downhill, Format.distance(stats.downhillDistance)), (.vertical, Format.distance(stats.verticalDescent)), (.topSpeed, Format.speed(stats.topSpeed))],
+            [(.runs, "\(stats.runs)"), (.lifts, "\(stats.liftRides)"), (.typicalSpeed, Format.speed(stats.averageSpeed))],
+            [(.skiing, Format.duration(stats.skiingTime)), (.breaks, Format.duration(stats.breakTime)), (.maxAltitude, Format.altitude(stats.maxAltitude?.doubleValue))],
+        ]
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
-            GridRow {
-                StatTile(title: tr("Downhill", "Coborât"), value: Format.distance(stats.downhillDistance))
-                StatTile(title: tr("Vertical", "Diferență"), value: Format.distance(stats.verticalDescent))
-                StatTile(title: tr("Top speed", "Viteză max"), value: Format.speed(stats.topSpeed))
-            }
-            GridRow {
-                StatTile(title: tr("Runs", "Coborâri"), value: "\(stats.runs)")
-                StatTile(title: tr("Lifts", "Urcări"), value: "\(stats.liftRides)")
-                StatTile(title: tr("Typical speed", "Viteză tipică"), value: Format.speed(stats.averageSpeed))
-            }
-            GridRow {
-                StatTile(title: tr("Skiing", "Pe pârtie"), value: Format.duration(stats.skiingTime))
-                StatTile(title: tr("Breaks", "Pauze"), value: Format.duration(stats.breakTime))
-                StatTile(title: tr("Max altitude", "Altitudine max"), value: Format.altitude(stats.maxAltitude?.doubleValue))
+            ForEach(rows.indices, id: \.self) { r in
+                GridRow {
+                    ForEach(rows[r].indices, id: \.self) { c in
+                        StatTile(title: LogbookWords.shared.stat(s: rows[r][c].0, sp: model.speech), value: rows[r][c].1)
+                    }
+                }
             }
         }
     }

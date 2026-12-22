@@ -215,7 +215,8 @@ fun ResortMap.applying(contributions: List<Contribution>, now: Double, policy: M
 
 /**
  * Folds active temporary reports into routing: verified closures avoid the way; queue reports add
- * their minutes (10 by default).
+ * their minutes. A "long queue" without minutes makes the router lean away from that lift by 10; that is only for
+ * choosing a way, never shown as the lift's wait ([LiftWaits.estimate], [QueueTimes.estimate]).
  */
 fun RoutingConditions.applying(contributions: List<Contribution>, policy: ModerationPolicy = ModerationPolicy()): RoutingConditions {
     val closed = closedWays.toMutableSet()
@@ -250,8 +251,9 @@ object QueueTimes {
     const val WINDOW = 30 * 60.0
 
     /**
-     * The median of measured waits for [liftId] boarded in the last [window] seconds. Manual "long queue"
-     * reports count too, at the minutes they give (10 if none). Null when nobody has said anything lately.
+     * The median of measured waits for [liftId] boarded in the last [window] seconds. A "long queue" report counts
+     * only with the minutes someone gave: on its own it says there's a queue, not how long, so no number is made up
+     * from it. Null when nobody has measured anything lately.
      */
     fun estimate(contributions: List<Contribution>, liftId: String, now: Double,
                  policy: ModerationPolicy = ModerationPolicy(), window: Double = WINDOW): QueueEstimate? {
@@ -260,12 +262,11 @@ object QueueTimes {
                 (it.kind == ContributionKind.QUEUE_TIME || it.kind == ContributionKind.LONG_QUEUE) &&
                 policy.evaluate(it, now) == ContributionStatus.VERIFIED
         }
-        if (recent.isEmpty()) return null
-        val waits = recent.map { c ->
-            c.measuredSeconds ?: ((c.value.filter { it.isDigit() }.toDoubleOrNull() ?: 10.0) * 60)
+        val waits = recent.mapNotNull { c ->
+            (c.measuredSeconds ?: c.value.filter { it.isDigit() }.toDoubleOrNull()?.let { it * 60 })?.let { c to it }
         }
-        val median = app.pistio.core.Median.of(waits) ?: return null
-        return QueueEstimate(liftId, median, waits.size, recent.maxOf { it.createdAt })
+        val median = app.pistio.core.Median.of(waits.map { it.second }) ?: return null
+        return QueueEstimate(liftId, median, waits.size, waits.maxOf { it.first.createdAt })
     }
 }
 
@@ -286,6 +287,36 @@ object LiveReports {
         map != null && at != null && now - fixTime <= ON_SITE_FIX_AGE && map.nearestWay(at, ON_SITE_DISTANCE) != null
 
     fun pin(map: ResortMap, at: Coordinate): app.pistio.core.map.MapWay? = map.nearestWay(at, PIN_DISTANCE)
+
+    /** The other lifts and slopes a report made here could be about (m), and how many are offered. */
+    const val CHOICE_DISTANCE = 150.0
+    const val CHOICES = 3
+
+    /** What else than [chosen] a report at [at] could be about, nearest first: where lifts and slopes meet, GPS can pick the wrong one. */
+    fun others(map: ResortMap, at: Coordinate, chosen: app.pistio.core.map.MapWay?): List<app.pistio.core.map.MapWay> =
+        map.waysNear(at, CHOICE_DISTANCE).filter { it.id != chosen?.id }.take(CHOICES)
+
+    /** The report grid's order: at a lift, what happens at lifts comes first. */
+    fun order(way: app.pistio.core.map.MapWay?): List<ContributionKind> =
+        if (way?.isLift != true) ContributionKind.liveReports
+        else listOf(ContributionKind.LONG_QUEUE, ContributionKind.CLOSURE).let { it + (ContributionKind.liveReports - it.toSet()) }
+
+    /** The same report by the same person within this time is a double tap, not news (s). */
+    const val REPEAT = 10 * 60.0
+
+    /**
+     * My own [kind] report about [wayId] (null: about a spot) from the last ten minutes: its tile stays ticked, also
+     * after the sheet was closed, and it can be undone. Null once undone or old enough to report again.
+     */
+    fun mine(contributions: List<Contribution>, user: String, resortId: String?, wayId: String?, kind: ContributionKind, now: Double): Contribution? =
+        contributions.lastOrNull {
+            it.resortId == resortId && it.wayId == wayId && it.kind == kind && it.authorId == user &&
+                now - it.createdAt < REPEAT && it.visibleReport(now)
+        }
+
+    /** My newest report about [wayId] from the last ten minutes, for the line under the tiles. */
+    fun latestMine(contributions: List<Contribution>, user: String, resortId: String?, wayId: String?, now: Double): Contribution? =
+        ContributionKind.liveReports.mapNotNull { mine(contributions, user, resortId, wayId, it, now) }.maxByOrNull { it.createdAt }
 
     /** Active warnings near [at], nearest first, including reports awaiting confirmation. */
     fun nearby(contributions: List<Contribution>, resortId: String?, at: Coordinate?, now: Double,

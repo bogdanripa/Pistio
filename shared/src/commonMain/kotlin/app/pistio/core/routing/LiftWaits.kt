@@ -64,8 +64,9 @@ object LiftWaits {
         }
         val q = conditions.queueDelay[way.id] ?: return fallback
         if (way.id !in conditions.liveQueues) {
-            // A report, not a measurement: replaces the guess when longer (as it always has).
-            return if (q + LOADING > fallback.seconds) fallback.copy(seconds = q + LOADING) else fallback
+            // A report, not a measurement: replaces the guess when longer, but nobody measured it, so it isn't shown as
+            // this lift's usual or own wait.
+            return if (q + LOADING > fallback.seconds) fallback.copy(seconds = q + LOADING, source = WaitSource.DEFAULT) else fallback
         }
         val age = conditions.liveWaitAt[way.id]?.let { max(0.0, conditions.now - it) } ?: 0.0
         val w = (1 - (age + elapsed) / LIVE_HORIZON).coerceIn(0.0, 1.0)

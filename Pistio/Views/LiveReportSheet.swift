@@ -44,80 +44,57 @@ struct WayBadge: View {
     }
 }
 
-/// The one-tap grid: eight big colour tiles, 2 per row, usable with gloves. A tap sends, buzzes and turns
-/// the grid into a "Sent" card for a moment.
+/// The one-tap grid about `way` (nil: the spot): eight big colour tiles, 2 per row, usable with gloves. A tap sends and
+/// buzzes; the tile stays ticked, and the line above the grid says where the report is now.
 struct ReportTiles: View {
     @Environment(AppModel.self) private var model
-    /// Called after the "Sent" card has shown for a moment (the live sheet closes itself).
-    var onSent: (() -> Void)? = nil
-    @State private var sent: String?
+    let way: MapWay?
     /// Why a tap sent nothing (no position yet, already reported): shown, never silent.
     @State private var notice: String?
-    @State private var pressed: ContributionKind?
+    @State private var taps = 0
 
     var body: some View {
         let sp = model.speech
-        // Always tappable: a tap that can't send says why instead of doing nothing.
-        let enabled = true
-        ZStack {
-            if let sent {
-                HStack(spacing: 14) {
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 44)).foregroundStyle(Color.brandTeal)
-                        .symbolEffect(.bounce, value: sent)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(sp.t(en: "Saved", ro: "Salvat").uppercased()).font(.display(26)).foregroundStyle(.white)
-                        Text(sent).font(.body(15)).foregroundStyle(.white.opacity(0.85))
+        VStack(spacing: 10) {
+            if let notice {
+                Label(notice, systemImage: "info.circle.fill")
+                    .font(.body(14, .bold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 14))
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task(id: notice) {
+                        try? await Task.sleep(for: .seconds(3))
+                        withAnimation(.spring) { self.notice = nil }
                     }
-                    Spacer(minLength: 0)
-                }
-                .padding(20)
-                .frame(maxWidth: .infinity, minHeight: 160)
-                .background(Brand.hero, in: RoundedRectangle(cornerRadius: 22))
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
-                .task(id: sent) {
-                    try? await Task.sleep(for: .seconds(2.5))
-                    if let onSent { onSent() } else { withAnimation(.spring) { self.sent = nil } }
-                }
-            } else {
-                VStack(spacing: 10) {
-                    if let notice {
-                        Label(notice, systemImage: "info.circle.fill")
-                            .font(.body(14, .bold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(12)
-                            .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 14))
-                            .transition(.move(edge: .top).combined(with: .opacity))
-                            .task(id: notice) {
-                                try? await Task.sleep(for: .seconds(3))
-                                withAnimation(.spring) { self.notice = nil }
-                            }
-                    }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        ForEach(PistioCore.shared.liveReportKinds, id: \.self) { k in tile(k, sp: sp, enabled: enabled) }
-                    }
-                }
-                .transition(.opacity)
+            }
+            SentReport(way: way)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(LiveReports.shared.order(way: way), id: \.self) { k in tile(k, sp: sp) }
             }
         }
-        .sensoryFeedback(.success, trigger: sent) { _, new in new != nil }
+        .sensoryFeedback(.success, trigger: taps)
         .sensoryFeedback(.warning, trigger: notice) { _, new in new != nil }
     }
 
-    private func tile(_ k: ContributionKind, sp: Speech, enabled: Bool) -> some View {
-        Button {
-            let r = model.report(k)
-            guard r.sent else {
-                withAnimation(.spring) { notice = r.problem }
-                return
-            }
-            let mins = Int(k.lifetime / 60)
+    private func tile(_ k: ContributionKind, sp: Speech) -> some View {
+        let on = LiveReports.shared.mine(contributions: model.contributions.all, user: model.userId, resortId: model.map?.id,
+                                         wayId: way?.id, kind: k, now: Date().epoch) != nil
+        return Button {
+            var problem: String?
             withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                sent = LiveReportStyle.shared.title(kind: k, sp: sp) + (r.way.map { " · " + sp.shortName(way: $0) } ?? "")
-                    + sp.t(en: " · fades in \(mins) min unless others confirm", ro: " · dispare în \(mins) min dacă nu confirmă alții")
+                let r = model.report(k, way: way)
+                problem = r.sent ? nil : r.problem
+                if r.sent { taps += 1 }
+                notice = problem
             }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Image(systemName: k.reportSymbol).font(.system(size: 28, weight: .bold))
+                HStack {
+                    Image(systemName: k.reportSymbol).font(.system(size: 28, weight: .bold))
+                    Spacer(minLength: 0)
+                    if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 26, weight: .bold)) }
+                }
                 Spacer(minLength: 6)
                 Text(LiveReportStyle.shared.title(kind: k, sp: sp).uppercased()).font(.body(19, .heavy)).fitLines(2, scale: 0.6)
                 Text(LiveReportStyle.shared.hint(kind: k, sp: sp)).font(.body(12, .bold)).opacity(0.9).fitLines(2, scale: 0.8)
@@ -125,11 +102,47 @@ struct ReportTiles: View {
             .foregroundStyle(k.onReportColor)
             .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
             .padding(14)
-            .background(k.reportColor.opacity(enabled ? 1 : 0.4), in: RoundedRectangle(cornerRadius: 22))
+            .background(k.reportColor, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.brandTeal, lineWidth: on ? 4 : 0))
         }
         .buttonStyle(TilePress())
-        .disabled(!enabled)
         .accessibilityLabel(LiveReportStyle.shared.title(kind: k, sp: sp))
+        .accessibilityValue(on ? sp.t(en: "sent", ro: "trimis") : "")
+        .accessibilityIdentifier("report.\(k.name)")
+    }
+}
+
+/// My newest report about `way` (nil: the spot): where it is now (with the others, or still on this phone) and Undo.
+/// It comes from the saved report, so it's still there when the sheet opens again, and it changes once it's sent.
+struct SentReport: View {
+    @Environment(AppModel.self) private var model
+    let way: MapWay?
+
+    var body: some View {
+        let sp = model.speech
+        if let c = LiveReports.shared.latestMine(contributions: model.contributions.all, user: model.userId, resortId: model.map?.id,
+                                                 wayId: way?.id, now: Date().epoch) {
+            HStack(spacing: 12) {
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 24)).foregroundStyle(Color.brandTeal).accessibilityHidden(true)
+                Text(SlopeCard.shared.sentLine(c: c, way: way, online: Connectivity.shared.online, sp: sp))
+                    .font(.body(14, .semibold)).foregroundStyle(.white).fitLines(nil).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("reportThanks")
+                Button {
+                    Diag.log("report", "undo", ["kind": c.kind.name, "way": c.wayId])
+                    withAnimation(.snappy) { model.contributions.dispute(c.id, by: model.userId) }
+                } label: {
+                    Text(SlopeCard.shared.undo(sp: sp)).font(.body(14, .heavy)).foregroundStyle(Color.brandTeal)
+                        .padding(.horizontal, 10).frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("reportUndo")
+            }
+            .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
+            .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
+            .transition(.scale(scale: 0.95).combined(with: .opacity))
+            .accessibilityElement(children: .contain)
+        }
     }
 }
 
@@ -191,7 +204,7 @@ struct NearbyReports: View {
                 if !mine {
                     Button { model.contributions.confirm(c.id, by: model.userId) } label: {
                         Label(sp.t(en: "Yes", ro: "Da"), systemImage: "hand.thumbsup.fill").font(.body(14, .bold))
-                            .padding(.horizontal, 14).padding(.vertical, 9)
+                            .padding(.horizontal, 14).frame(minHeight: 48)
                             .background(Capsule().fill(Color.brandBlue)).foregroundStyle(.white)
                     }
                     .buttonStyle(.plain)
@@ -199,7 +212,7 @@ struct NearbyReports: View {
                 }
                 Button { model.contributions.dispute(c.id, by: model.userId) } label: {
                     Label(mine ? sp.t(en: "Remove", ro: "Șterge") : sp.t(en: "Gone", ro: "Nu mai e"), systemImage: "xmark")
-                        .font(.body(14, .bold)).padding(.horizontal, 14).padding(.vertical, 9)
+                        .font(.body(14, .bold)).padding(.horizontal, 14).frame(minHeight: 48)
                         .background(Capsule().stroke(Color.brandNavy.opacity(0.25), lineWidth: 1.5)).foregroundStyle(Color.brandNavy)
                 }
                 .buttonStyle(.plain)
@@ -215,36 +228,53 @@ struct NearbyReports: View {
     }
 }
 
-/// Waze for the mountain: big tiles you can hit with gloves on, one tap sends. The report is pinned to the
-/// lift or slope you're on (or just the spot) and expires by itself. Below: what others reported nearby, with
-/// "still there" / "gone" so stale reports die quickly.
+/// Waze for the mountain: big tiles you can hit with gloves on, one tap sends. The title is what the report is about:
+/// the lift or slope you're on (or just the spot), with what else is close by when GPS picked the wrong one. The tapped
+/// tile stays ticked with where the report is now and an Undo. Below: what others reported nearby, with "still there" /
+/// "gone" so stale reports die quickly.
 struct LiveReportSheet: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    /// Picked instead of what GPS says: kept until the sheet closes.
+    @State private var picked: MapWay?
 
     var body: some View { trackedBody.tracked("LiveReportSheet") }
 
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let here = model.recorder.lastPoint?.coordinate
-        let pinned = model.map.flatMap { m in here.flatMap { PistioCore.shared.liveReportPin(map: m, at: $0) } }
+        let way = picked ?? model.map.flatMap { m in here.flatMap { PistioCore.shared.liveReportPin(map: m, at: $0) } }
+        let others = model.map.flatMap { m in here.map { PistioCore.shared.liveReportOthers(map: m, at: $0, chosen: way) } } ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(sp.t(en: "Live report · one tap", ro: "Raport live · o atingere").uppercased())
+                    Text(SlopeCard.shared.reportAt(sp: sp))
                         .font(.body(13, .bold)).tracking(1.5)
                         .foregroundStyle(scheme == .dark ? Color.brandTeal : Color.brandBlue)
-                    Text(sp.t(en: "What's happening?", ro: "Ce se întâmplă?").uppercased()).font(.display(30))
-                    Label(here == nil ? sp.t(en: "Waiting for GPS…", ro: "Se caută GPS…")
-                          : pinned.map { sp.t(en: "On ", ro: "Pe ") + sp.shortName(way: $0) } ?? sp.t(en: "At your spot", ro: "Unde ești acum"),
-                          systemImage: "mappin.and.ellipse")
-                        .font(.body(15)).foregroundStyle(.secondary).fitLines(2)
+                    Text((here == nil ? sp.t(en: "Waiting for GPS…", ro: "Se caută GPS…")
+                          : way.map { sp.shortName(way: $0) } ?? SlopeCard.shared.yourSpot(sp: sp)).uppercased())
+                        .font(.display(30)).fitLines(nil)
+                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("reportDestination")
                 }
-                ReportTiles(onSent: { dismiss() })
+                if !others.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(SlopeCard.shared.notThere(sp: sp)).font(.body(13, .bold)).foregroundStyle(.secondary)
+                        ChipFlow(spacing: 8) {
+                            ForEach(others, id: \.id) { w in
+                                Button {
+                                    Diag.log("ui", "tap", ["control": "report_destination", "way": w.id])
+                                    withAnimation(.snappy) { picked = w }
+                                } label: { WayBadge(way: w).frame(minHeight: 48).contentShape(Rectangle()) }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("reportOther")
+                            }
+                        }
+                    }
+                }
+                ReportTiles(way: way)
                 NearbyReports()
-                Text(sp.t(en: "Shared with skiers at this resort, without your name or position. No signal? It's sent later.",
-                          ro: "Se văd de schiorii din stațiune, fără numele sau poziția ta. Fără semnal? Se trimite mai târziu."))
+                Text(sp.t(en: "Shared with skiers at this resort, without your name or position. Reports fade by themselves.",
+                          ro: "Se văd de schiorii din stațiune, fără numele sau poziția ta. Raportările dispar singure."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(20)

@@ -108,7 +108,11 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
         presence.refresh("permission")
         if (ok) onDone(true) else refused = true
     }
-    val askBackground = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { finish() }
+    // "Welcome to Sinaia" and "Started your ski day" are notifications: asked for here, with what they're for.
+    val askNotifications = rememberNotificationsAsk("background_disclosure") { finish() }
+    val askBackground = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (presence.hasBackgroundPermission) askNotifications() else finish()
+    }
     val askForeground = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         val fine = r[Manifest.permission.ACCESS_FINE_LOCATION] == true || r[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         Diag.log("permission", "location_result", mapOf("granted" to fine, "from" to "background_disclosure"))

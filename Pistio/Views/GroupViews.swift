@@ -95,7 +95,7 @@ struct GroupMembersView: View {
             }
         }
         .sheet(item: $card) { FriendSheet(friendId: $0.id) }
-        .sheet(isPresented: $meeting) { MeetUpView() }
+        .sheet(isPresented: $meeting) { MeetUpView(crew: g.memberIds) }
         .sheet(isPresented: $adding) {
             FriendPickerSheet(title: sp.t(en: "Add to \(g.name)", ro: "Adaugă în \(g.name)"), action: sp.t(en: "Add", ro: "Adaugă"),
                               exclude: Set(g.memberIds)) { ids in model.social.addMembers(g, friendIds: ids, lang: sp.lang) }
