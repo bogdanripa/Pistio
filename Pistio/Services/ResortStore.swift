@@ -53,6 +53,15 @@ final class ResortStore {
     /// The area's map when it's already in memory (open now or opened lately); never loads one.
     func loadedMap(_ id: String) -> ResortMap? { current?.id == id ? current : recent[id] }
 
+    /// The area's map if it's in memory or saved on this phone; never downloads one. For the lift fences, set up from
+    /// the background.
+    func savedMap(_ info: ResortInfo) async -> ResortMap? {
+        if let m = loadedMap(info.id) { return m }
+        guard let data = try? Data(contentsOf: dir.appendingPathComponent("\(info.id).json")),
+              let map = try? await Self.parse(data, info), !map.ways.isEmpty else { return nil }
+        return map
+    }
+
     /// Only the list of areas on this phone: which one opens depends on where you are (AutoResort).
     func loadLastResort() async {
         downloaded = FileStore.read(indexURL) { try PistioJson.shared.decodeResorts(s: $0) } ?? []
@@ -89,30 +98,16 @@ final class ResortStore {
         let token = UUID()
         loadToken = token
         defer { if loadToken == token { isLoading = false; loadingName = nil; loadingSince = nil } }
-        let file = dir.appendingPathComponent("\(info.id).json")
         do {
             #if DEBUG
             // UI tests: `-areaBusyTimes N`: the first N loads find the map servers busy.
             let busy = UserDefaults.standard.integer(forKey: "areaBusyTimes")
             if busy > Self.debugBusyCount { Self.debugBusyCount += 1; try await Task.sleep(for: .seconds(1)); throw OverpassError.busy }
             #endif
-            if forceRefresh || !FileManager.default.fileExists(atPath: file.path) {
-                let t1 = Date()
-                let (data, from, etag) = try await download(info)
-                source = from
-                downloadMs = Int(Date().timeIntervalSince(t1) * 1000)
-                try data.write(to: file, options: .atomic)
-                checked(info.id, etag: etag)
-                if !downloaded.contains(info) {
-                    downloaded.append(info)
-                    FileStore.writeText(PistioJson.shared.encodeResorts(list: downloaded), to: indexURL)
-                }
-            }
-            let text = try String(contentsOf: file, encoding: .utf8)
-            let (id, name) = (info.id, info.name)
-            let map = try await Task.detached(priority: .userInitiated) {
-                try Perf.time("area.parse") { try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text) }
-            }.value
+            let loaded = try await load(info, fresh: forceRefresh)
+            let map = loaded.map
+            source = loaded.source
+            downloadMs = loaded.downloadMs
             guard !map.ways.isEmpty else { throw URLError(.zeroByteResource) }
             recent[info.id] = map
             recentOrder.removeAll { $0 == info.id }
@@ -186,22 +181,9 @@ final class ResortStore {
         if let m = recent.values.first(where: near) { return m }
         let info = (downloaded + presets).first { $0.box.contains(c: c) } ?? ResortInfo.companion.around(c: c)
         if let m = recent[info.id] { return m }
-        let file = dir.appendingPathComponent("\(info.id).json")
         do {
-            if !FileManager.default.fileExists(atPath: file.path) {
-                let (data, _, etag) = try await download(info)
-                try data.write(to: file, options: .atomic)
-                checked(info.id, etag: etag)
-                if !downloaded.contains(info) {
-                    downloaded.append(info)
-                    FileStore.writeText(PistioJson.shared.encodeResorts(list: downloaded), to: indexURL)
-                }
-            }
-            let text = try String(contentsOf: file, encoding: .utf8)
-            let (id, name) = (info.id, info.name)
-            let map = try await Task.detached(priority: .userInitiated) {
-                try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text)
-            }.value
+            // An area known to have no slopes or lifts isn't downloaded again for every day skied there.
+            let map = try await load(info, emptyIsFine: true).map
             guard !map.ways.isEmpty else { return nil }
             recent[info.id] = map
             recentOrder.removeAll { $0 == info.id }
@@ -213,6 +195,45 @@ final class ResortStore {
             Diag.error("area", "load_for_day_failed", error, ["id": info.id])
             return nil
         }
+    }
+
+    /// The area's map from this phone, else downloaded and saved. Only a map that opens is ever saved, and a saved one
+    /// that doesn't open any more is thrown away and downloaded again.
+    private func load(_ info: ResortInfo, fresh: Bool = false, emptyIsFine: Bool = false) async throws -> (map: ResortMap, source: String, downloadMs: Int) {
+        let file = dir.appendingPathComponent("\(info.id).json")
+        let saved = FileManager.default.fileExists(atPath: file.path)
+        if saved, !fresh {
+            let data = try Data(contentsOf: file)
+            do {
+                let map = try await Self.parse(data, info)
+                if emptyIsFine || !map.ways.isEmpty { return (map, "disk", 0) }
+            } catch {
+                Diag.error("area", "saved_map_unusable", error, ["id": info.id, "bytes": data.count])
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+        let t = Date()
+        let (data, source, etag) = try await download(info)
+        let downloadMs = Int(Date().timeIntervalSince(t) * 1000)
+        let map = try await Self.parse(data, info)
+        // An answer with nothing in it never replaces a map I have.
+        let replaces = !map.ways.isEmpty || !FileManager.default.fileExists(atPath: file.path)
+        if replaces, (try? data.write(to: file, options: .atomic)) != nil {
+            checked(info.id, etag: etag)
+            if !downloaded.contains(info) {
+                downloaded.append(info)
+                FileStore.writeText(PistioJson.shared.encodeResorts(list: downloaded), to: indexURL)
+            }
+        }
+        return (map, source, downloadMs)
+    }
+
+    private static func parse(_ data: Data, _ info: ResortInfo) async throws -> ResortMap {
+        let (id, name) = (info.id, info.name)
+        return try await Task.detached(priority: .userInitiated) {
+            guard let text = String(data: data, encoding: .utf8) else { throw URLError(.cannotDecodeContentData) }
+            return try Perf.time("area.parse") { try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text) }
+        }.value
     }
 
     /// The area's ready-made file first, then Pistio's server; the public OpenStreetMap servers are the last resort.

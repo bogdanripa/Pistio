@@ -732,7 +732,6 @@ struct ImportView: View {
     var body: some View { trackedBody.tracked("ImportView") }
 
     @ViewBuilder private var trackedBody: some View {
-        @Bindable var settings = model.settings
         let importer = model.importer
         NavigationStack {
             List {
@@ -766,12 +765,6 @@ struct ImportView: View {
                     } footer: {
                         if s.failed > 0 { Button("Retry failed files") { importer.retryFailed() } }
                     }
-                }
-                Section {
-                    Toggle("Help improve the map with my tracks", isOn: $settings.contributeTraces)
-                } footer: {
-                    Text("Optional. Aggregated, de-identified traces help find unmapped slopes and connections. "
-                         + "Old tracks are never used to decide what is open or safe today. You can turn this off at any time.")
                 }
             }
             .navigationTitle("Import history")

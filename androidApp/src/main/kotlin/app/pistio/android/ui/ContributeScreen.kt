@@ -71,7 +71,6 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     onBack?.let { androidx.activity.compose.BackHandler(onBack = it) }
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
-    val settings by vm.settings.state.collectAsStateWithLifecycle()
     @Suppress("UNUSED_VARIABLE") val all by vm.contributions.all.collectAsStateWithLifecycle()
     var correcting by remember { mutableStateOf<MapWay?>(null) }
     var picking by remember { mutableStateOf(false) }
@@ -157,10 +156,6 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                         OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, enabled = vm.userId !in c.disputes) {
                             Text(sp.t("Wrong", "Greșit"))
                         }
-                        if (settings.moderatorMode) {
-                            TextButton(onClick = { vm.contributions.moderate(c.id, true) }) { Text("Approve", color = Color(0xFF2E7D32)) }
-                            TextButton(onClick = { vm.contributions.moderate(c.id, false) }) { Text("Reject", color = Color(0xFFD32F2F)) }
-                        }
                     }
                 }
             }
@@ -182,8 +177,8 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
             }
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = muted)
         }
-        Text(sp.t("Reports expire on their own; map fixes go live once others confirm.",
-            "Rapoartele expiră singure; corecturile apar după ce le confirmă alții."),
+        Text(sp.t("Reports expire on their own; we check map fixes before the map changes for everyone.",
+            "Rapoartele expiră singure; verificăm corecturile înainte să schimbăm harta pentru toți."),
             style = MaterialTheme.typography.bodySmall, color = muted)
         Spacer(Modifier.height(24.dp))
     }

@@ -52,18 +52,21 @@ object PistioJson {
     fun decodeStay(s: String): app.pistio.core.presence.StayMemory? =
         runCatching { json.decodeFromString(app.pistio.core.presence.StayMemory.serializer(), s) }.getOrNull()
 
+    @Throws(Exception::class)
     fun decodePresence(s: String): app.pistio.core.presence.PresenceMemory =
         json.decodeFromString(app.pistio.core.presence.PresenceMemory.serializer(), s)
 
     fun encodeNearby(m: app.pistio.core.social.NearbyMemory): String =
         json.encodeToString(app.pistio.core.social.NearbyMemory.serializer(), m)
 
+    @Throws(Exception::class)
     fun decodeNearby(s: String): app.pistio.core.social.NearbyMemory =
         json.decodeFromString(app.pistio.core.social.NearbyMemory.serializer(), s)
 
     fun encodeProblems(list: List<app.pistio.core.community.ProblemReport>): String =
         json.encodeToString(ListSerializer(app.pistio.core.community.ProblemReport.serializer()), list)
 
+    @Throws(Exception::class)
     fun decodeProblems(s: String): List<app.pistio.core.community.ProblemReport> =
         json.decodeFromString(ListSerializer(app.pistio.core.community.ProblemReport.serializer()), s)
 

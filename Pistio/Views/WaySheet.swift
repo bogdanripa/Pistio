@@ -57,7 +57,7 @@ struct WaySheet: View {
         .sheet(isPresented: $correcting) {
             CorrectionForm(way: way) { kind, value in
                 model.submit(kind, way: way, value: value)
-                thanks = sp.t(en: "Thanks! It changes the map once others confirm.", ro: "Mulțumim! Harta se schimbă după ce confirmă și alții.")
+                thanks = sp.t(en: "Thanks! We check it before the map changes for everyone.", ro: "Mulțumim! O verificăm înainte să schimbăm harta pentru toți.")
             }
         }
     }

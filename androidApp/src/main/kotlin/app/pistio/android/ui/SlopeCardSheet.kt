@@ -279,7 +279,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
         onDismissRequest = { correcting = false },
         title = { Text(sp.t("Correct ${sp.shortName(way)}", "Corectează ${sp.shortName(way)}")) },
         text = { CorrectionForm(way) { kind, value -> vm.submit(kind, way, value); correcting = false
-            thanks = sp.t("Thanks! It changes the map once others confirm.", "Mulțumim! Harta se schimbă după ce confirmă și alții.") } },
+            thanks = sp.t("Thanks! We check it before the map changes for everyone.", "Mulțumim! O verificăm înainte să schimbăm harta pentru toți.") } },
         confirmButton = {}, dismissButton = { TextButton(onClick = { correcting = false }) { Text(sp.t("Cancel", "Anulează")) } },
     )
 }
