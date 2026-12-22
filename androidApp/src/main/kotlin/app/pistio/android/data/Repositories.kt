@@ -28,76 +28,138 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Day index plus one JSON file per day (full points), so 15 seasons stay fast to list. */
+/**
+ * Day index plus one JSON file per day (full points), so 15 seasons stay fast to list. The day files are the truth: a day
+ * missing from the index is listed again from its file. All writes go one at a time, whole or not at all.
+ */
 class LogbookRepository(filesDir: File, private val scope: CoroutineScope) {
     private val dir = File(filesDir, "logbook").apply { mkdirs() }
     private val index = File(dir, "index.json")
     private val _days = MutableStateFlow<List<DaySummary>>(emptyList())
     val days: StateFlow<List<DaySummary>> = _days.asStateFlow()
+    /** The backup follows what the skier adds and deletes here ([DayBackupStore]). Called on the main thread. */
+    var onAdded: (List<DaySummary>) -> Unit = {}
+    var onDeleted: (DaySummary) -> Unit = {}
 
-    init {
-        scope.launch {
-            _days.value = withContext(Dispatchers.IO) {
-                runCatching { PistioJson.decodeSummaries(index.readText()) }.getOrDefault(emptyList())
-            }.sortedByDescending { it.start }
+    private val lock = Mutex()
+    private var loaded = false
+
+    init { scope.launch { ready() } }
+
+    /** Waits until the index was read. */
+    suspend fun ready() = lock.withLock { load() }
+
+    /** Inside [lock], before anything else: writing the index first would hide the days not read yet. */
+    private suspend fun load() {
+        if (loaded) return
+        _days.value = withContext(Dispatchers.IO) {
+            val text = if (index.exists()) runCatching { index.readText() }.getOrNull() else null
+            val saved = text?.let { runCatching { PistioJson.decodeSummaries(it) }.getOrNull() }
+            val known = saved.orEmpty().map { it.id }.toSet()
+            val found = dir.listFiles().orEmpty()
+                .filter { it.name.endsWith(".json") && it.name != index.name && it.name.removeSuffix(".json") !in known }
+                .mapNotNull { f -> runCatching { DaySummary.of(PistioJson.decodeDay(f.readText())) }.getOrNull() }
+            val all = (saved.orEmpty() + found).sortedByDescending { it.start }
+            val broken = index.exists() && saved == null
+            if (broken || found.isNotEmpty()) {
+                app.pistio.android.Diag.log("logbook", "index_repaired", mapOf("unreadable" to broken, "recovered" to found.size), "warn")
+                index.writeWhole(PistioJson.encodeSummaries(all))
+            }
+            all
         }
+        loaded = true
     }
+
+    private suspend fun set(list: List<DaySummary>) {
+        _days.value = list.sortedByDescending { it.start }
+        val snapshot = _days.value
+        withContext(Dispatchers.IO) { index.writeWhole(PistioJson.encodeSummaries(snapshot)) }
+    }
+
+    /** The day's file as it is on disk (JSON). */
+    fun file(id: String) = File(dir, "$id.json")
 
     val fingerprints: Set<String> get() = _days.value.map { it.fingerprint }.toSet()
 
-    fun add(new: List<SkiDay>) {
-        val known = fingerprints
-        // A recording started again after a restart continues the day (and the run) it was cut from.
-        val fresh = new.filter { it.fingerprint !in known }.map { d ->
-            val prev = Logbook.continued(_days.value, d) ?: return@map d
-            val saved = runCatching { PistioJson.decodeDay(File(dir, "${prev.id}.json").readText()) }.getOrNull() ?: return@map d
-            _days.update { list -> list.filter { it.id != prev.id } }
-            Logbook.join(saved, d)
+    /** Files new days. False when one couldn't be saved: the caller keeps its copy and tries again. */
+    suspend fun add(new: List<SkiDay>): Boolean {
+        val added = mutableListOf<DaySummary>()
+        var ok = true
+        lock.withLock {
+            load()
+            var list = _days.value
+            for (d in new) {
+                if (list.any { it.fingerprint == d.fingerprint }) continue
+                val summary = withContext(Dispatchers.IO) {
+                    // A recording started again after a restart continues the day (and the run) it was cut from.
+                    val prev = Logbook.continued(list, d)
+                        ?.let { p -> runCatching { PistioJson.decodeDay(file(p.id).readText()) }.getOrNull() }
+                    val full = if (prev != null) Logbook.join(prev, d) else d
+                    if (file(full.id).writeWhole(PistioJson.encodeDay(full))) DaySummary.of(full) else null
+                }
+                if (summary == null) { ok = false; continue }
+                list = list.filter { it.id != summary.id } + summary
+                added += summary
+            }
+            if (added.isNotEmpty()) set(list)
         }
-        if (fresh.isEmpty()) return
-        _days.update { (it + fresh.map(DaySummary::of)).sortedByDescending { d -> d.start } }
-        val snapshot = _days.value
-        scope.launch(Dispatchers.IO) {
-            fresh.forEach { File(dir, "${it.id}.json").writeText(PistioJson.encodeDay(it)) }
-            index.writeText(PistioJson.encodeSummaries(snapshot))
-        }
+        if (added.isNotEmpty()) withContext(Dispatchers.Main.immediate) { onAdded(added) }
+        return ok
+    }
+
+    /** A day from the backup, exactly as it was saved (replaces a shorter version of itself). */
+    suspend fun restore(d: SkiDay): Boolean = lock.withLock {
+        load()
+        val summary = withContext(Dispatchers.IO) { if (file(d.id).writeWhole(PistioJson.encodeDay(d))) DaySummary.of(d) else null }
+            ?: return@withLock false
+        set(_days.value.filter { it.id != d.id } + summary)
+        true
     }
 
     suspend fun day(id: String): SkiDay? = withContext(Dispatchers.IO) {
-        runCatching { PistioJson.decodeDay(File(dir, "$id.json").readText()) }.getOrNull()
+        runCatching { PistioJson.decodeDay(file(id).readText()) }.getOrNull()
     }
 
     fun delete(id: String) {
+        val gone = _days.value.firstOrNull { it.id == id } ?: return
+        // Off the list at once; the files follow.
         _days.update { list -> list.filter { it.id != id } }
-        val snapshot = _days.value
-        scope.launch(Dispatchers.IO) {
-            File(dir, "$id.json").delete()
-            index.writeText(PistioJson.encodeSummaries(snapshot))
-        }
+        onDeleted(gone)
+        scope.launch { remove(id) }
+    }
+
+    /** Takes a day off this phone without telling the backup (it was deleted on another phone). */
+    suspend fun remove(id: String) = lock.withLock {
+        load()
+        withContext(Dispatchers.IO) { file(id).delete() }
+        set(_days.value.filter { it.id != id })
     }
 
     /**
      * Re-derive stats for every day with the current algorithms; original points untouched. Days in [map]'s ski
-     * area also get their lift queues measured again.
+     * area also get their lift queues measured again. A day that can't be read stays as it is.
      */
     suspend fun recomputeAll(map: ResortMap? = null) {
-        val updated = withContext(Dispatchers.Default) {
-            _days.value.mapNotNull { s ->
-                val f = File(dir, "${s.id}.json")
-                val day = runCatching { PistioJson.decodeDay(f.readText()) }.getOrNull()?.recomputed()
-                    ?.let { if (map != null) it.withLiftQueues(map) else it } ?: return@mapNotNull null
-                f.writeText(PistioJson.encodeDay(day))
-                DaySummary.of(day)
-            }
+        ready()
+        for (id in _days.value.map { it.id }) lock.withLock {
+            // Deleted meanwhile.
+            if (_days.value.none { it.id == id }) return@withLock
+            val fresh = withContext(Dispatchers.Default) {
+                val day = runCatching { PistioJson.decodeDay(file(id).readText()) }.getOrNull()?.recomputed()
+                    ?.let { if (map != null) it.withLiftQueues(map) else it } ?: return@withContext null
+                if (file(id).writeWhole(PistioJson.encodeDay(day))) DaySummary.of(day) else null
+            } ?: return@withLock
+            _days.update { list -> list.map { if (it.id == id) fresh else it } }
         }
-        _days.value = updated.sortedByDescending { it.start }
-        withContext(Dispatchers.IO) { index.writeText(PistioJson.encodeSummaries(_days.value)) }
+        lock.withLock { set(_days.value) }
     }
 
     /** Writes every day as GPX into [target] (a folder chosen by the user). */
@@ -184,8 +246,8 @@ class ImportRepository(private val context: Context, private val logbook: Logboo
                 importer.importFiles(batch.map { ImportFile(it.name, it.readBytes()) }, known, Time.now())
             }
             for (r in results) {
-                logbook.add(r.days)
-                if (r.status != ImportStatus.FAILED) File(inbox, r.fileName).delete() // keep failures for retry
+                val saved = logbook.add(r.days)
+                if (saved && r.status != ImportStatus.FAILED) File(inbox, r.fileName).delete() // keep failures for retry
             }
             _state.update { it.copy(processed = it.processed + batch.size, results = it.results + results.map { r -> r.withoutPoints() }) }
         }
@@ -491,6 +553,9 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
     private val _all = MutableStateFlow(book.all)
     val all: StateFlow<List<Contribution>> = _all.asStateFlow()
 
+    // Above init, which already writes: declared below it, it is still null then and the app crashes at launch.
+    private val writer = Dispatchers.IO.limitedParallelism(1)
+
     init { change { refresh(Time.now()) } }
 
     fun pending(resortId: String?) = book.pending(resortId)
@@ -505,7 +570,20 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
     fun dispute(id: String, user: String) = change { dispute(id, user, Time.now()) }
     fun moderate(id: String, approve: Boolean) = change { moderate(id, approve, Time.now()) }
 
-    suspend fun syncReports(map: ResortMap, currentUser: () -> String, server: PistioServer) {
+    private val pacer = app.pistio.core.community.ReportPacer()
+    private var syncing = false
+
+    /**
+     * Runs right after each friends poll (see ReportPacer): waiting votes go at once, the resort's reports come down
+     * at most once a minute and only while the app is on screen.
+     */
+    suspend fun syncReports(map: ResortMap, currentUser: () -> String, server: PistioServer, foreground: Boolean) {
+        if (syncing) return
+        syncing = true
+        try { exchangeReports(map, currentUser, server, foreground) } finally { syncing = false }
+    }
+
+    private suspend fun exchangeReports(map: ResortMap, currentUser: () -> String, server: PistioServer, foreground: Boolean) {
         val user = currentUser()
         book.refresh(Time.now())
         if (book.all != _all.value) change {}
@@ -530,14 +608,17 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
             if (user != currentUser()) return
             if (exchange(vote)) received = true
         }
-        if (!received && user == currentUser()) exchange(null)
+        // A vote's answer is the whole list, so it counts as a fetch.
+        if (received) { pacer.asked(map.id, Time.now()); return }
+        if (user != currentUser() || !pacer.fetchDue(map.id, foreground, Time.now())) return
+        pacer.asked(map.id, Time.now())
+        exchange(null)
     }
 
     private fun logEvents() {
         book.diagnostics.drain().forEach { app.pistio.android.Diag.log("community", it.event, it.data, it.level) }
     }
 
-    private val writer = Dispatchers.IO.limitedParallelism(1)
 
     private fun change(block: ContributionBook.() -> Unit) {
         book.block()

@@ -42,6 +42,8 @@ data class SettingsState(
     val askedLevel: Boolean = false,
     /** The name friends see was confirmed (onboarding, or once on the first open after build 29). */
     val nameConfirmed: Boolean = false,
+    /** Agreed to the rules for typed messages (asked once, before the first one). */
+    val messageRulesAgreed: Boolean = false,
 ) {
     /** The skier routes are planned for: the level's speed, the skier's own colours. */
     val profile: SkierProfile get() = routePrefs.applyTo(ability.profile)
@@ -91,6 +93,7 @@ class Settings(context: Context) {
                 routePrefs = RoutePreferences(choice("prefBlue", base.blue), choice("prefRed", base.red), choice("prefBlack", base.black)),
                 askedLevel = prefs.getBoolean("askedLevel", prefs.contains("ability")),
                 nameConfirmed = prefs.getBoolean("nameConfirmed", false),
+                messageRulesAgreed = prefs.getBoolean("messageRulesAgreed", false),
             )
         },
     )
@@ -118,6 +121,7 @@ class Settings(context: Context) {
             .putString("prefBlack", s.routePrefs.black.name)
             .putBoolean("askedLevel", s.askedLevel)
             .putBoolean("nameConfirmed", s.nameConfirmed)
+            .putBoolean("messageRulesAgreed", s.messageRulesAgreed)
             .apply()
     }
 }

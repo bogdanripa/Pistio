@@ -96,7 +96,8 @@ final class PistioServer {
 
     /// Friends, groups and the friend requests waiting for an answer, in one call.
     func socialAndRequests() async throws -> (graph: SocialGraph, requests: FriendRequests, raw: String) {
-        let s = try await text("GET", "/api/social", nil)
+        // With group messages and what I have read (server/groupchat.js).
+        let s = try await text("GET", "/api/social?chat=1", nil)
         return (try PistioJson.shared.decodeServerSocial(s: s), PistioJson.shared.decodeFriendRequests(s: s), s)
     }
 
@@ -135,7 +136,7 @@ final class PistioServer {
     /// channel (App Store or TestFlight), so a newer build is announced once.
     func putPushToken(_ token: String, sandbox: Bool, lang: String) async throws {
         var body: [String: Any] = ["token": token, "platform": "ios", "env": sandbox ? "sandbox" : "production", "lang": lang,
-                                   "build": AppUpdate.build]
+                                   "build": AppUpdate.build, "texts": true, "chat": true]
         if let c = AppUpdate.channel { body["channel"] = c }
         _ = try await call("PUT", "/api/push-token", body)
     }
@@ -158,6 +159,18 @@ final class PistioServer {
     }
 
     func removeFriend(_ id: String) async throws { _ = try await call("DELETE", "/api/friends/\(Self.escape(id))") }
+
+    // MARK: Blocking and reporting (server/moderation.js)
+
+    /// Block someone: no longer friends, neither sees nor messages the other. The raw reply lists who I blocked.
+    func block(_ userId: String) async throws -> String { try await text("POST", "/api/blocks", ["userId": userId]) }
+
+    func unblock(_ userId: String) async throws -> String { try await text("DELETE", "/api/blocks/\(Self.escape(userId))", nil) }
+
+    /// Report what they typed to me (the server keeps a copy of the last messages for us to read).
+    func reportMessages(id: String, userId: String) async throws {
+        _ = try await call("POST", "/api/message-reports", ["id": id, "userId": userId])
+    }
 
     func leaveGroup(_ id: String) async throws { _ = try await call("POST", "/api/groups/\(Self.escape(id))/leave") }
 
@@ -260,6 +273,18 @@ final class PistioServer {
         }
         return p
     }
+
+    /// The ski area I'm staying at (not where I am), for the 7 AM weather briefing (server/briefing.js).
+    func putStay(_ token: String, area: ResortInfo, top: StayPoint, fahrenheit: Bool, monitored: Bool, seenAt: Double) async throws {
+        var point: [String: Any] = ["lat": top.lat, "lon": top.lon]
+        if let alt = top.alt { point["alt"] = alt.doubleValue }
+        let c = area.box.center
+        _ = try await call("PUT", "/api/stay", ["token": token, "area": area.id, "areaName": area.name, "lat": c.latitude, "lon": c.longitude,
+                                                "top": point, "tz": TimeZone.current.identifier, "fahrenheit": fahrenheit,
+                                                "monitored": monitored, "seenAt": seenAt])
+    }
+
+    func deleteStay(_ token: String) async throws { _ = try await call("DELETE", "/api/stay", ["token": token]) }
 
     /// Just arrived at a ski area: friends skiing here right now. My position is used for the check only.
     func arrival(area: String, at c: Coordinate) async throws -> [ArrivalFriend] {
@@ -413,6 +438,37 @@ final class PistioServer {
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 { sessionLost() }
         return status
+    }
+
+    // MARK: Backup of ski days (server/backup.js). Statuses: the server's, 0 when there was no answer, 401 without a session.
+
+    func backupListing() async -> (status: Int, listing: BackupListing?) {
+        let (s, data) = await bytes("GET", "/api/backup")
+        guard let data, let text = String(data: data, encoding: .utf8) else { return (s, nil) }
+        return (s, BackupMemory.companion.decodeListing(s: text))
+    }
+
+    func backupPut(_ id: String, _ rev: String, _ body: Data) async -> Int { await bytes("PUT", Self.backupPath(id, rev), body).status }
+
+    func backupGet(_ id: String, _ rev: String) async -> (status: Int, data: Data?) { await bytes("GET", Self.backupPath(id, rev)) }
+
+    func backupDelete(_ id: String, _ rev: String) async -> Int { await bytes("DELETE", Self.backupPath(id, rev)).status }
+
+    private static func backupPath(_ id: String, _ rev: String) -> String { "/api/backup/days/\(escape(id))/\(escape(rev))" }
+
+    /// Data only with a 2xx.
+    private func bytes(_ method: String, _ path: String, _ body: Data? = nil) async -> (status: Int, data: Data?) {
+        guard let token else { return (401, nil) }
+        if Connectivity.forcedOffline { return (0, nil) }
+        var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
+        req.httpMethod = method
+        req.timeoutInterval = 60
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let body { req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type"); req.httpBody = body }
+        guard let (data, resp) = try? await URLSession.shared.data(for: req) else { return (0, nil) }
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 { sessionLost() }
+        return (status, (200..<300).contains(status) ? data : nil)
     }
 
     // MARK: Telemetry

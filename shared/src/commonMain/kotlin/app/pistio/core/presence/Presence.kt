@@ -90,6 +90,9 @@ class PresencePolicy(
     /** For Swift, which can't use default arguments. */
     constructor(resorts: List<ResortInfo>) : this(resorts, Config())
 
+    /** The ski areas this policy knows. */
+    val areas: List<ResortInfo> get() = resorts
+
     data class Config(
         /** Within this distance (m) of a ski area's box counts as "at the resort". */
         val atResortMargin: Double = 1_500.0,

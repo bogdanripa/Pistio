@@ -4,6 +4,7 @@ import app.pistio.core.BoundingBox
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.MapWay
 import app.pistio.core.map.OperatingStatus
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.ResortMap
@@ -70,6 +71,9 @@ data class Webcam(
 /** GET /api/conditions. */
 @Serializable
 data class ResortConditions(
+    /** Where most slopes and lifts are: the line, the list and the forecast. Null for an area the server has no map of. */
+    val mid: WeatherNow? = null,
+    /** The highest and lowest lift stations. */
     val top: WeatherNow? = null,
     val base: WeatherNow? = null,
     val forecast: List<ForecastDay> = emptyList(),
@@ -77,7 +81,12 @@ data class ResortConditions(
     val webcams: List<Webcam> = emptyList(),
     /** Pistio skiers here today: a count only. */
     val skiersToday: Int = 0,
-)
+    /** Today's skiing hours next to yesterday's (an older server sends none). */
+    val compare: DayCompare? = null,
+) {
+    /** The one to show when there's room for one. */
+    val main: WeatherNow? get() = mid ?: top
+}
 
 /** What the sky is doing, for an icon and a word. From the WMO code Open-Meteo sends. */
 enum class Sky {
@@ -142,8 +151,11 @@ enum class ReportKind(val wire: String) {
 object ConditionsText {
     private const val MINUS = "\u2212"
 
+    /** °F on a phone set to a region that uses it. The app sets it once at launch, so every screen shows the same unit. */
+    var fahrenheit = false
+
     fun temp(c: Double): String {
-        val r = c.roundToInt()
+        val r = (if (fahrenheit) c * 1.8 + 32 else c).roundToInt()
         return if (r < 0) "$MINUS${abs(r)}°" else "$r°"
     }
 
@@ -158,10 +170,11 @@ object ConditionsText {
     fun line(c: ResortConditions, lang: Lang): String? {
         val ro = lang == Lang.RO
         val parts = mutableListOf<String>()
-        c.top?.tempC?.let { t ->
-            parts += temp(t) + (c.top.alt?.let { (if (ro) " la " else " at ") + height(it, lang) + " m" } ?: "")
+        val w = c.main
+        w?.tempC?.let { t ->
+            parts += temp(t) + (w.alt?.let { (if (ro) " la " else " at ") + height(it, lang) + " m" } ?: "")
         }
-        val snow = c.top?.snowCm ?: c.forecast.firstOrNull()?.snowCm
+        val snow = w?.snowCm ?: c.forecast.firstOrNull()?.snowCm
         if (snow != null && snow >= 1.0) parts += "${snow.roundToInt()} cm " + (if (ro) "noi" else "new")
         val cams = c.webcams.size
         if (cams > 0) parts += "$cams " + when {
@@ -173,7 +186,7 @@ object ConditionsText {
 
     /** "Sunny · wind 25 km/h". */
     fun detail(w: WeatherNow, lang: Lang): String? {
-        val parts = listOfNotNull(Sky.of(w.code)?.label(lang), w.windKmh?.let { (if (lang == Lang.RO) "vânt " else "wind ") + "${it.roundToInt()} km/h" })
+        val parts = listOfNotNull(Sky.of(w.code)?.label(lang), w.windKmh?.let { (if (lang == Lang.RO) "vânt " else "wind ") + "${it.roundToInt()}\u00A0km/h" })
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
@@ -240,10 +253,12 @@ object ConditionsQuery {
     private fun p(r: RefPoint) = "${f(r.at.latitude)},${f(r.at.longitude)},${r.alt.roundToInt()}"
 
     /** The path for GET /api/conditions. */
-    fun path(area: AreaCircle, top: RefPoint?, base: RefPoint?): String = buildString {
+    fun path(area: AreaCircle, top: RefPoint?, base: RefPoint?, areaId: String? = null): String = buildString {
         append("/api/conditions?lat=${f(area.center.latitude)}&lon=${f(area.center.longitude)}&r=${area.radiusM.roundToInt()}")
         top?.let { append("&top=${p(it)}") }
         base?.let { append("&base=${p(it)}") }
+        // The server knows the points of catalog areas better than the phone: it asks for them by id.
+        areaId?.takeIf { id -> id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '-' } }?.let { append("&area=$it") }
     }
 }
 
@@ -265,16 +280,16 @@ data class CachedConditions(val c: ResortConditions, val fetchedAt: Double) {
 }
 
 /** Which conditions to ask for: the area's circle plus its top and base reference points (see [ReferencePoints]). */
-data class ConditionsAsk(val area: AreaCircle, val top: RefPoint?, val base: RefPoint?) {
+data class ConditionsAsk(val area: AreaCircle, val top: RefPoint?, val base: RefPoint?, val areaId: String? = null) {
     /** The GET path ([ConditionsQuery.path]). */
-    val path: String get() = ConditionsQuery.path(area, top, base)
+    val path: String get() = ConditionsQuery.path(area, top, base, areaId)
 
     /** One cache entry per area. */
     val key: String get() = "${(area.center.latitude * 1000).roundToLong()},${(area.center.longitude * 1000).roundToLong()}"
 
     companion object {
         fun of(box: BoundingBox): ConditionsAsk = ConditionsAsk(AreaCircle.of(box), null, null)
-        fun of(info: ResortInfo): ConditionsAsk = of(info.box)
+        fun of(info: ResortInfo): ConditionsAsk = of(info.box).copy(areaId = info.id)
 
         /** With the map: the highest lift top and the lowest lift bottom, with their heights. */
         fun of(info: ResortInfo, map: ResortMap?): ConditionsAsk {
@@ -291,12 +306,15 @@ data class ConditionsAsk(val area: AreaCircle, val top: RefPoint?, val base: Ref
             }
             val top = ReferencePoints.top(lifts)
             val base = ReferencePoints.base(lifts)?.takeIf { b -> top != null && top.alt - b.alt >= 150 }
-            return ConditionsAsk(AreaCircle.of(map.boundingBox ?: info.box), top, base)
+            return ConditionsAsk(AreaCircle.of(map.boundingBox ?: info.box), top, base, info.id)
         }
     }
 }
 
-/** Slope and lift counts for the resort page: "18/24 slopes · 9/11 lifts" when the map knows what's open. */
+/**
+ * Slope and lift counts for the resort page: plain totals, or "18/24 slopes · 9/11 lifts" when we know the status
+ * of every one. OpenStreetMap only ever says "closed", for a few: that is not enough to say how many are open.
+ */
 data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val liftsOpen: Int?) {
     fun label(s: Speech): String {
         val sl = if (slopesOpen != null) "$slopesOpen/$slopes" else "$slopes"
@@ -311,10 +329,10 @@ data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val
             val groups = pistes.groupBy { w -> if (w.isNamed) "n:${w.ref.orEmpty()}|${w.name.orEmpty()}" else "w:${w.id}" }
                 .filter { (k, ws) -> k.startsWith("n:") || ws.sumOf { it.length } >= 300 }
             val lifts = map.ways.values.filter { it.type == WayType.LIFT }
-            val statusKnown = map.ways.values.any { it.status != OperatingStatus.UNKNOWN }
+            fun known(ways: List<MapWay>) = ways.isNotEmpty() && ways.none { it.status == OperatingStatus.UNKNOWN }
             return AreaCounts(
-                groups.size, if (statusKnown) groups.count { (_, ws) -> ws.any { it.status == OperatingStatus.OPEN } } else null,
-                lifts.size, if (statusKnown) lifts.count { it.status == OperatingStatus.OPEN } else null,
+                groups.size, if (known(groups.values.flatten())) groups.count { (_, ws) -> ws.any { it.status == OperatingStatus.OPEN } } else null,
+                lifts.size, if (known(lifts)) lifts.count { it.status == OperatingStatus.OPEN } else null,
             )
         }
     }
@@ -355,7 +373,7 @@ object ConditionsWords {
 
     /** "NEXT 7 DAYS AT 2,000 m". */
     fun forecastTitle(c: ResortConditions, days: Int, s: Speech): String {
-        val at = c.top?.alt?.let { ConditionsText.height(it, s.lang) + " m" }
+        val at = c.main?.alt?.let { ConditionsText.height(it, s.lang) + " m" }
         return if (at != null) s.t("NEXT $days DAYS AT $at", "URMĂTOARELE $days ZILE LA $at") else s.t("NEXT $days DAYS", "URMĂTOARELE $days ZILE")
     }
 

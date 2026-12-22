@@ -23,7 +23,7 @@ Pistio stands on eleven words. Every feature, screen and notification has to liv
 Friends are the reason Pistio exists. When a feature competes with friends for space or attention, friends win.
 
 - **See each other.** At the same resort, friends see each other live on the map: position, status, where they’re heading and when they’ll arrive, battery.
-- **Reach each other easily.** One-tap quick messages (“Wait for me”, “Lunch?”) and a route to any friend. “Need help” always gets through, in every mode.
+- **Reach each other easily.** One-tap quick messages (“Wait for me”, “Lunch?”), a short typed one when those don’t fit, and a route to any friend. “Need help” always gets through, in every mode.
 - **Ski as a crew.** Groups are long-lived crews (the yearly trip). One reusable group link works in WhatsApp; anyone invites, only the creator removes. Members see each other even if they aren’t friends. One active group at a time; after 3 days without skiing, back to friends mode.
 - **Adding friends is effortless.** Shake phones together (iOS and Android), scan a QR code, or send the invite link. All three always stay available.
 - **Friendship is mutual.** Always two-way, only after both accept. Never “following”.
@@ -59,7 +59,8 @@ Pistio respects your battery. A typical user skis about 5 trips a year, so the r
 | Ski day running | Precise GPS; lower rate on lifts and when paused | Yes |
 | App open | GPS is fine, especially on a location tap | Yes, while open |
 
-- No polling loops; network batched; the day uploads about hourly and at Finish.
+- While you stay at a resort, the “moved away” geofence shrinks to 12 km, so leaving ends the 7 AM weather notification. It costs one coarse check when you cross it, no GPS.
+- No polling loops; network batched; ski days are backed up once a day (evening, or after 24 h) and right after sign-in, never while recording.
 - Android behaves like iOS, including background location, with Play’s declaration done properly.
 - Changes that touch location or networking report their energy impact.
 

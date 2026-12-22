@@ -11,9 +11,12 @@ import app.pistio.core.notify.NotifyType
 import app.pistio.core.notify.SnowNotice
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.MapWay
+import app.pistio.core.map.OperatingStatus
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.SkiAreaCatalog
+import app.pistio.core.map.WayType
 import app.pistio.core.social.FriendsSkiing
 import java.io.File
 import kotlin.test.Test
@@ -55,8 +58,8 @@ class ConditionsAppTest {
         assertEquals("−6° at 2,000 m · 12 cm new · 4 cams", ConditionsWords.line(c, en))
         assertEquals("−6° la 2.000 m · 12 cm noi · 4 camere", ConditionsWords.line(c, ro))
         assertEquals("TOP · 1,980 m", ConditionsWords.topTitle(c.top!!, en))
-        assertEquals("Sunny · wind 25 km/h", ConditionsWords.tileDetail(c.top!!, en))
-        assertEquals("Fog · wind 6 km/h", ConditionsWords.tileDetail(c.base!!, en))
+        assertEquals("Sunny · wind 25\u00A0km/h", ConditionsWords.tileDetail(c.top!!, en))
+        assertEquals("Fog · wind 6\u00A0km/h", ConditionsWords.tileDetail(c.base!!, en))
         assertEquals("−1°", ConditionsWords.temp(c.base!!.tempC))
         assertEquals("Skiers say: sunny, icy.", ConditionsWords.reportsLine(c.reports, 0.0, en))
         assertEquals("3 reports, last 12 min ago", ConditionsWords.reportsDetail(c.reports, 1797765480.0 + 12 * 60, en))
@@ -80,6 +83,15 @@ class ConditionsAppTest {
         assertNull(ConditionsWords.line(PistioJson.decodeConditions("{}")!!, en))
     }
 
+    /** The line and the forecast say the middle of the skiing; an older server sends none, then the top. */
+    @Test fun theMiddleOfTheSkiingLeads() {
+        val c = PistioJson.decodeConditions("""{"mid":{"alt":2032,"tempC":-4,"code":0},"top":{"alt":2510,"tempC":-9,"code":71},"forecast":[]}""")!!
+        assertEquals("\u22124° at 2,000 m", ConditionsWords.line(c, en))
+        assertEquals("NEXT 7 DAYS AT 2,000 m", ConditionsWords.forecastTitle(c, 7, en))
+        assertEquals("TOP · 2,510 m", ConditionsWords.topTitle(c.top!!, en))
+        assertEquals("\u22129° at 2,500 m", ConditionsWords.line(c.copy(mid = null), en))
+    }
+
     /** Campiglio's real map: the top is a high lift station (Grostè, 5 Laghi…), the base a valley one. */
     @Test fun referencePointsFromTheRealMap() {
         val q = ConditionsAsk.of(ResortInfo.presets.first(), campiglio)
@@ -87,12 +99,32 @@ class ConditionsAppTest {
         assertTrue(top.alt in 2_000.0..2_700.0, "top ${top.alt}")
         assertTrue(base.alt in 700.0..1_700.0, "base ${base.alt}")
         assertTrue(q.area.radiusM in 1_000.0..20_000.0)
-        assertTrue(q.path.matches(Regex("""/api/conditions\?lat=[\d.]+&lon=[\d.]+&r=\d+&top=[\d.]+,[\d.]+,\d+&base=[\d.]+,[\d.]+,\d+""")), q.path)
+        assertTrue(q.path.matches(Regex("""/api/conditions\?lat=[\d.]+&lon=[\d.]+&r=\d+&top=[\d.]+,[\d.]+,\d+&base=[\d.]+,[\d.]+,\d+&area=[\w-]+""")), q.path)
         val counts = AreaCounts.of(campiglio)
         assertTrue(counts.slopes in 40..200 && counts.lifts in 30..120, counts.toString())
         // No map yet (an area from the catalog): middle and radius only.
         val bare = ConditionsAsk.of(catalog.areas.first { it.name == "Sinaia" })
-        assertNull(bare.top); assertTrue(bare.path.startsWith("/api/conditions?lat=45.3"), bare.path)
+        assertNull(bare.top); assertTrue(bare.path.startsWith("/api/conditions?lat=45.3") && bare.path.endsWith("&area=ska-249b71bbd0"), bare.path)
+    }
+
+    /** Les 3 Vallées said "0 slopes open, 0 lifts running": the map knew a few were closed and nothing about the rest. */
+    @Test fun openCountsOnlyWhenEveryStatusIsKnown() {
+        fun counts(status: (MapWay) -> OperatingStatus) =
+            AreaCounts.of(campiglio.copy(ways = campiglio.ways.mapValues { (_, w) -> w.copy(status = status(w)) }))
+        val lift = campiglio.ways.values.first { it.type == WayType.LIFT }.id
+        val slope = campiglio.ways.values.first { it.type == WayType.PISTE && it.isNamed }.id
+
+        val plain = counts { OperatingStatus.UNKNOWN }
+        assertNull(plain.slopesOpen); assertNull(plain.liftsOpen)
+        assertEquals(plain, counts { if (it.id == lift || it.id == slope) OperatingStatus.CLOSED else OperatingStatus.UNKNOWN })
+        assertEquals("${plain.slopes} slopes · ${plain.lifts} lifts", plain.label(en))
+
+        // Every lift known, slopes not: only the lifts say how many are running.
+        val lifts = counts { if (it.type != WayType.LIFT) OperatingStatus.UNKNOWN else if (it.id == lift) OperatingStatus.CLOSED else OperatingStatus.OPEN }
+        assertNull(lifts.slopesOpen); assertEquals(plain.lifts - 1, lifts.liftsOpen)
+        // Really all closed (end of season) still says 0.
+        val shut = counts { OperatingStatus.CLOSED }
+        assertEquals(0, shut.slopesOpen); assertEquals(0, shut.liftsOpen)
     }
 
     @Test fun freshSnowOnlyWhenNear() {
@@ -125,7 +157,7 @@ class ConditionsAppTest {
         val p = PistioJson.decodeNotificationPrefs("""{"requests":true,"friendDays":false,"snow":false,"future":true}""")!!
         assertFalse(p.friendDays); assertFalse(p.snow); assertTrue(p.season); assertTrue(p.arrival)
         assertTrue(p.with(NotifyType.SNOW, true).snow)
-        assertEquals(8, NotifyType.entries.size)
+        assertEquals(9, NotifyType.entries.size); assertTrue(p.briefing)
         assertTrue(PistioJson.encodeNotificationPrefs(p).contains("\"season\":true"))
         val a = PistioJson.decodeArrival("""{"skiing":[{"id":"u1","name":"Bogdan Ripa","since":1797760000}]}""")
         assertEquals("Bogdan is also skiing here", AlsoSkiing.title(a.map { FriendsSkiing.firstName(it.name) }, Lang.EN))

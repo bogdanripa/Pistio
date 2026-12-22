@@ -6,11 +6,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,24 +28,20 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,123 +50,182 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
+import app.pistio.android.Tab
 import app.pistio.core.Time
 import app.pistio.core.i18n.Speech
+import app.pistio.core.social.Bond
+import app.pistio.core.social.ChatKey
+import app.pistio.core.social.FriendCard
+import app.pistio.core.social.GroupChat
 import app.pistio.core.social.GroupMember
+import app.pistio.core.social.QuickMeNow
+import app.pistio.core.social.QuickMessages
 import app.pistio.core.social.SkiGroup
 import app.pistio.core.social.SkiMode
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * A group's page: who's in it (friends or not), "Ski with this group", add friends, share the group's
- * link, and for the creator: remove people, rename, a new link or none.
+ * A group's chat, full screen in Friends: everyone in it reads and writes here, whatever the map shows me. The button
+ * on top opens the members page. Reached from Friends and from a message's notification.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GroupScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
+fun GroupChatScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
+    TrackScreen("group_chat")
+    var page by rememberSaveable(groupId) { mutableStateOf(false) }
+    var card by remember { mutableStateOf<String?>(null) }
+    BackHandler { if (page) page = false else onBack() }
+    LightStatusBarIcons()
+    val graph by vm.social.graph.collectAsStateWithLifecycle()
+    val sp = vm.container.speech()
+    val g = graph.activeGroups(Time.now()).firstOrNull { it.id == groupId }
+    if (g == null) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.t("Back", "Înapoi")) }
+            Text(sp.t("You're no longer in this group.", "Nu mai ești în grupul ăsta."), Modifier.padding(16.dp))
+        }
+        return
+    }
+    // A tap on someone opens their card (friend or not: "Add friend" is there too).
+    card?.let { id -> FriendSheet(vm, id, onDismiss = { card = null }) }
+    if (page) { GroupMembersScreen(vm, g, onPerson = { card = it }, onBack = { page = false }, onLeft = onBack); return }
+
+    val store = vm.container.messages
+    val version by store.version.collectAsStateWithLifecycle()
+    // Before anything here is marked as read: where "3 new" goes, for as long as the chat is open.
+    val (newFrom, fresh) = remember(groupId) { store.fresh(ChatKey.group(groupId)) }
+    if (card == null) ChatOnScreen(vm, ChatKey.group(groupId), version)
+    val mode by vm.social.mode.collectAsStateWithLifecycle()
+    val live by vm.friends.friends.collectAsStateWithLifecycle()
+    val here by vm.onLocation.collectAsStateWithLifecycle()
+    val rec by vm.tracker.state.collectAsStateWithLifecycle()
+    val settings by vm.container.settings.state.collectAsStateWithLifecycle()
+    // "12 min ago" keeps moving while the chat is open.
+    val tick by produceState(0) { while (true) { delay(30_000); value++ } }
+    val now = tick.let { Time.now() }
+    val group = g.copy(members = members(vm, g))
+    val current = SkiMode.group(graph, mode, now)
+    val people = GroupChat.people(group, live.map { it.seen(now, sp) }, graph, current, here, vm.userId, sp)
+    val thread = remember(version, groupId) { store.groupThread(groupId) }
+    val me = QuickMeNow(position = rec.lastPoint?.coordinate, activity = if (rec.isRecording) rec.state else null, stillForS = null, route = null,
+        navigatingToFriend = false, etaToFriendS = null, heading = vm.container.headingTo())
+    var writing by rememberSaveable(groupId) { mutableStateOf(false) }
+    var askRules by remember { mutableStateOf(false) }
+    val time = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
+    GroupChatView(
+        GroupChatState(g.name, GroupChat.hereLine(people, group, current, here, sp), people,
+            GroupChat.lines(thread, vm.userId, newFrom, fresh, group.members + graph.friends.map { GroupMember(it.id, it.name, it.picture) }, sp),
+            QuickMessages.suggestGroup(vm.map, me, thread, vm.userId, now, sp),
+            elsewhere = remember(version) { store.unread().filterKeys { it != ChatKey.group(groupId) }.values.sum() },
+            canShow = current?.id != g.id),
+        sp, { time.format(java.util.Date((it * 1000).toLong())) }, personPhoto(vm),
+        writing = writing, setWriting = { writing = it },
+        canWrite = { settings.messageRulesAgreed.also { if (!it) askRules = true } },
+        onSend = { app.pistio.android.Usage.tap("group_quick_message"); store.sendGroup(it, groupId) },
+        onSendText = { app.pistio.android.Usage.tap("group_typed_message"); store.sendGroupText(it, groupId) },
+        onPin = { m, pin ->
+            vm.tab.value = Tab.SKI
+            vm.navigator.navigateTo(pin, m.place ?: g.name, overview = true)
+        },
+        onPerson = { card = it }, onMembers = { page = true },
+        onShow = { vm.social.choose(g.id) }, onBack = onBack,
+        modifier = Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
+    )
+    if (askRules) MessageRulesDialog(sp, onAgree = {
+        vm.container.settings.update { it.copy(messageRulesAgreed = true) }
+        askRules = false
+        writing = true
+    }, onCancel = { askRules = false })
+}
+
+/** Where someone on the map is, for the row of people on top of a chat. */
+internal fun app.pistio.android.data.Friend.seen(now: Double, sp: Speech): GroupChat.Seen =
+    GroupChat.seen(id, currentWay, activity, updatedAt, isStale(now), sharingPaused, now, sp)
+
+internal fun personPhoto(vm: AppViewModel): PersonPhoto = { m, size, ring ->
+    PersonAvatar(m.name, m.picture ?: vm.social.person(m.id)?.picture, size, ring)
+}
+
+/**
+ * A group's members page: "Ski with this group", meet up, add friends, share the group's link, who's in it (friends
+ * or not), and for the creator: remove people, rename, a new link or none.
+ */
+@Composable
+private fun GroupMembersScreen(vm: AppViewModel, g: SkiGroup, onPerson: (String) -> Unit, onBack: () -> Unit, onLeft: () -> Unit) {
     TrackScreen("group")
-    BackHandler(onBack = onBack)
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     val mode by vm.social.mode.collectAsStateWithLifecycle()
     val requests by vm.social.requests.collectAsStateWithLifecycle()
     val note by vm.social.groupNote.collectAsStateWithLifecycle()
+    val live by vm.friends.friends.collectAsStateWithLifecycle()
+    val here by vm.onLocation.collectAsStateWithLifecycle()
     val sp = vm.container.speech()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val g = graph.groups.firstOrNull { it.id == groupId }
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
-    var requested by remember { mutableStateOf(setOf<String>()) }
+    var removing by remember { mutableStateOf<GroupMember?>(null) }
+    var meeting by remember { mutableStateOf(false) }
+    if (meeting) { MeetUpScreen(vm, onBack = { meeting = false }); return }
     fun share(reset: Boolean) {
-        val group = g ?: return
         scope.launch {
-            val text = vm.social.groupLinkMessage(group, reset, sp.lang) ?: return@launch
+            val text = vm.social.groupLinkMessage(g, reset, sp.lang) ?: return@launch
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             app.pistio.android.Usage.tap("group_share")
             context.startActivity(Intent.createChooser(send, sp.t("Share the group link", "Trimite linkul grupului")))
         }
     }
-
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(g?.name ?: "") }, navigationIcon = {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.t("Back", "Înapoi")) }
-        })
-        if (g == null) {
-            Text(sp.t("You're no longer in this group.", "Nu mai ești în grupul ăsta."), Modifier.padding(16.dp))
-            return@Column
-        }
-        val owner = g.isOwner(vm.userId)
-        val skiing = SkiMode.group(graph, mode, Time.now())?.id == g.id
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(sp.t("Ski with this group", "Schiez cu grupul ăsta"), fontWeight = FontWeight.SemiBold)
-                    Text(sp.t("The map shows only them, even if you have more friends around. Stays on while you ski; after 3 days without skiing you're back to friends nearby.",
-                        "Harta îi arată doar pe ei, chiar dacă mai ai prieteni prin zonă. Rămâne pornit cât schiezi; după 3 zile fără schi revii la prietenii din jur."),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(skiing, { vm.social.choose(if (it) g.id else null) }, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Teal))
-            }
-            HorizontalDivider()
-            SectionTitle(sp.t("Members", "Membri") + " · ${g.memberIds.size}")
-            members(vm, g).forEach { m ->
-                val me = m.id == vm.userId
-                val friend = graph.isFriend(m.id)
-                val pending = m.id in requested || requests.outgoing.any { it.to?.id == m.id }
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PersonAvatar(m.name, m.picture ?: graph.friends.firstOrNull { it.id == m.id }?.picture, 38)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(if (me) sp.t("${m.name} (you)", "${m.name} (tu)") else m.name, fontWeight = FontWeight.Medium)
-                        if (m.id == g.ownerId) Text(sp.t("Made the group", "A făcut grupul"), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (!me && !friend) {
-                        if (pending) Text(sp.t("Requested", "Cerere trimisă"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else TextButton(onClick = {
-                            requested = requested + m.id
-                            scope.launch {
-                                val (ok, text) = vm.social.sendRequest(m.id, null, "", sp.lang)
-                                if (!ok) { requested = requested - m.id; vm.social.groupNote.value = text }
-                            }
-                        }) { Text(sp.t("Add friend", "Adaugă prieten")) }
-                    }
-                    if (owner && !me) TextButton(onClick = { vm.social.removeMember(g, m.id, sp.lang) }) {
-                        Text(sp.t("Remove", "Scoate"), color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            }
-            OutlinedButton(onClick = { adding = true }) { Text(sp.t("Add friends", "Adaugă prieteni")) }
-            OutlinedButton(onClick = { share(false) }) { Text(sp.t("Share group link", "Trimite linkul grupului")) }
-            Text(sp.t("Anyone with the link can join (post it in your WhatsApp group). Members see each other at the same ski area, friends or not.",
-                "Oricine are linkul poate intra (pune-l pe grupul de WhatsApp). Membrii se văd la aceeași stațiune, prieteni sau nu."),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (owner) {
-                HorizontalDivider()
-                SectionTitle(sp.t("You made this group", "Tu ai făcut grupul"))
-                TextButton(onClick = { renaming = true }) { Text(sp.t("Rename", "Redenumește")) }
-                TextButton(onClick = { share(true) }) { Text(sp.t("New link (the old one stops working)", "Link nou (cel vechi nu mai merge)")) }
-                if (g.hasLink) TextButton(onClick = { vm.social.turnOffLink(g, sp.lang) }) {
-                    Text(sp.t("Turn off the link", "Oprește linkul"), color = MaterialTheme.colorScheme.error)
-                }
-            }
-            HorizontalDivider()
-            TextButton(onClick = { leaving = true }) { Text(sp.t("Leave ${g.name}", "Ieși din ${g.name}"), color = MaterialTheme.colorScheme.error) }
-            Spacer(Modifier.heightIn(min = 24.dp))
-        }
-        if (adding) FriendPickerDialog(vm, sp, sp.t("Add to ${g.name}", "Adaugă în ${g.name}"), sp.t("Add", "Adaugă"), g.memberIds.toSet(),
-            onDismiss = { adding = false }) { vm.social.addMembers(g, it, sp.lang); adding = false }
-        if (renaming) {
-            var name by remember { mutableStateOf(g.name) }
-            AlertDialog(onDismissRequest = { renaming = false }, title = { Text(sp.t("Rename the group", "Redenumește grupul")) },
-                text = { OutlinedTextField(name, { name = it }, singleLine = true) },
-                confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.social.rename(g, name.trim(), sp.lang); renaming = false }) { Text(sp.t("Save", "Salvează")) } },
-                dismissButton = { TextButton(onClick = { renaming = false }) { Text(sp.t("Cancel", "Anulează")) } })
-        }
-        if (leaving) AlertDialog(onDismissRequest = { leaving = false }, title = { Text(sp.t("Leave ${g.name}?", "Ieși din ${g.name}?")) },
-            confirmButton = { TextButton(onClick = { leaving = false; vm.social.leaveGroup(g.id); onBack() }) { Text(sp.t("Leave", "Ieși"), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { leaving = false }) { Text(sp.t("Cancel", "Anulează")) } })
+    val now = Time.now()
+    val owner = g.isOwner(vm.userId)
+    val current = SkiMode.group(graph, mode, now)
+    val group = g.copy(members = members(vm, g))
+    val others = GroupChat.people(group, live.map { it.seen(now, sp) }, graph, current, here, vm.userId, sp)
+    val mine = group.members.filter { it.id == vm.userId }.map {
+        MemberLine(it, true, if (owner) GroupChat.madeIt(sp) else null, here, Bond.FRIENDS, false)
     }
+    GroupMembersView(
+        GroupMembersState(g.name, current?.id == g.id, mine + others.map { p ->
+            MemberLine(p.member, false, p.place ?: GroupChat.madeIt(sp).takeIf { p.member.id == g.ownerId }, p.here,
+                if (p.member.id.startsWith("demo-") && graph.isFriend(p.member.id)) Bond.FRIENDS else FriendCard.bond(p.member.id, graph, requests), owner)
+        }, owner, g.hasLink),
+        sp, personPhoto(vm),
+        GroupMembersActions(
+            back = onBack,
+            setOnMap = { vm.social.choose(if (it) g.id else null) },
+            meetUp = { meeting = true },
+            showOnMap = { vm.social.choose(g.id); vm.tab.value = Tab.SKI },
+            addFriends = { adding = true }, shareLink = { share(false) },
+            open = onPerson,
+            befriend = { id ->
+                val asked = requests.incoming.firstOrNull { it.from?.id == id }
+                if (asked != null) vm.social.answer(asked, true, sp.lang)
+                else scope.launch {
+                    val (ok, text) = vm.social.sendRequest(id, null, "", sp.lang)
+                    if (!ok) vm.social.groupNote.value = text
+                }
+            },
+            remove = { removing = it }, rename = { renaming = true }, newLink = { share(true) },
+            linkOff = { vm.social.turnOffLink(g, sp.lang) }, leave = { leaving = true },
+        ), Modifier.navigationBarsPadding(),
+    )
+    if (adding) FriendPickerDialog(vm, sp, sp.t("Add to ${g.name}", "Adaugă în ${g.name}"), sp.t("Add", "Adaugă"), g.memberIds.toSet(),
+        onDismiss = { adding = false }) { vm.social.addMembers(g, it, sp.lang); adding = false }
+    if (renaming) {
+        var name by remember { mutableStateOf(g.name) }
+        AlertDialog(onDismissRequest = { renaming = false }, title = { Text(sp.t("Rename the group", "Redenumește grupul")) },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true) },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.social.rename(g, name.trim(), sp.lang); renaming = false }) { Text(sp.t("Save", "Salvează")) } },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(sp.t("Cancel", "Anulează")) } })
+    }
+    removing?.let { m ->
+        AlertDialog(onDismissRequest = { removing = null }, title = { Text(sp.t("Remove ${m.name} from the group?", "Scoți pe ${m.name} din grup?")) },
+            confirmButton = { TextButton(onClick = { removing = null; vm.social.removeMember(g, m.id, sp.lang) }) { Text(sp.t("Remove", "Scoate"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(sp.t("Cancel", "Anulează")) } })
+    }
+    if (leaving) AlertDialog(onDismissRequest = { leaving = false }, title = { Text(sp.t("Leave ${g.name}?", "Ieși din ${g.name}?")) },
+        confirmButton = { TextButton(onClick = { leaving = false; vm.social.leaveGroup(g.id); onLeft() }) { Text(sp.t("Leave", "Ieși"), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { leaving = false }) { Text(sp.t("Cancel", "Anulează")) } })
     note?.let { n ->
         AlertDialog(onDismissRequest = { vm.social.groupNote.value = null }, text = { Text(n) },
             confirmButton = { TextButton(onClick = { vm.social.groupNote.value = null }) { Text("OK") } })
@@ -172,7 +233,7 @@ fun GroupScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
 }
 
 /** The server's member list (with names of non-friends); for a group not synced yet, my friends in it. */
-private fun members(vm: AppViewModel, g: SkiGroup): List<GroupMember> =
+internal fun members(vm: AppViewModel, g: SkiGroup): List<GroupMember> =
     g.members.ifEmpty {
         g.memberIds.map { id -> GroupMember(id, if (id == vm.userId) vm.settings.current.displayName else vm.social.person(id)?.name ?: "…") }
     }

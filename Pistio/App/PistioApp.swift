@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import Shared
 
 /// Only for the APNs device token (SwiftUI has no hook for it).
@@ -6,6 +7,7 @@ final class PushDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Must be registered before launch finishes.
         PresenceMonitor.registerRefresh()
+        DayBackupStore.registerTask()
         CrashReports.shared.start()
         return true
     }
@@ -80,10 +82,11 @@ struct PistioApp: App {
             }
             .onChange(of: model.settings.autoStartDay) { _, _ in model.presence.logAccess() }
             .onChange(of: model.notificationSettings.prefs.arrival) { _, _ in model.presence.logAccess() }
+            .onChange(of: model.notificationSettings.prefs.briefing) { _, _ in model.stays.refresh() }
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
                 if phase == .active { Analytics.foreground(); model.presence.logAccess(); model.recorder.appBecameActive(); model.cameToFront() }
-                if phase == .background { Analytics.background(); model.recorder.appLeftForeground(); model.logBackgroundState() }
+                if phase == .background { Analytics.background(); model.recorder.appLeftForeground(); model.logBackgroundState(); DayBackupStore.schedule() }
                 if phase != .inactive { model.friendNudgeIfReady?.refresh() }
                 // Bump to add a friend: only while the app is on screen.
                 if phase != .inactive { BumpToFriend.shared.scene(active: phase == .active) }
@@ -115,7 +118,7 @@ struct RootView: View {
                 .tag(AppModel.Tab.ski)
             FriendsView()
                 .tabItem { Label(sp.t(en: "Friends", ro: "Prieteni"), systemImage: "person.2") }
-                .badge(model.social.requests.incoming.count)
+                .badge(model.waiting)
                 .tag(AppModel.Tab.friends)
             LogbookView()
                 .tabItem { Label(sp.t(en: "Logbook", ro: "Jurnal"), systemImage: "book.closed") }
@@ -124,6 +127,7 @@ struct RootView: View {
                 .tabItem { Label(sp.t(en: "More", ro: "Mai mult"), systemImage: "ellipsis.circle") }
                 .tag(AppModel.Tab.more)
         }
+        .onChange(of: model.waiting, initial: true) { _, n in UNUserNotificationCenter.current().setBadgeCount(n) }
         // A newer build: a banner at the top, over any tab.
         .overlay(alignment: .top) { UpdateBanner().animation(.spring, value: model.update.available) }
         .modifier(InviteWelcomeModifier())

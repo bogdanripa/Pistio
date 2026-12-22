@@ -159,20 +159,25 @@ fun PistioRoot(vm: AppViewModel) {
     if (!settingsState.nameConfirmed && !recordingNow.isRecording) { ConfirmNameScreen(vm); return }
     val sp = vm.container.speech()
     val requests by vm.social.requests.collectAsStateWithLifecycle()
+    // The Friends number: requests to answer and messages I haven't seen.
+    val messages by vm.container.messages.version.collectAsStateWithLifecycle()
+    val unread = remember(messages) { vm.container.messages.unread().values.sum() }
+    val groupChat by vm.groupChat.collectAsStateWithLifecycle()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            NavigationBar {
+            // A group's chat has the whole screen.
+            if (tab != Tab.FRIENDS || groupChat == null) NavigationBar {
                 listOf(
                     Triple(Tab.SKI, sp.t("Ski", "Schi"), Icons.Filled.DownhillSkiing),
                     Triple(Tab.FRIENDS, sp.t("Friends", "Prieteni"), Icons.Filled.Groups),
                     Triple(Tab.LOGBOOK, sp.t("Logbook", "Jurnal"), Icons.Filled.Book),
                     Triple(Tab.MORE, sp.t("More", "Mai mult"), Icons.Filled.Menu),
                 ).forEach { (t, label, icon) ->
-                    val badge = if (t == Tab.FRIENDS) requests.incoming.size else 0
+                    val badge = if (t == Tab.FRIENDS) requests.incoming.size + unread else 0
                     NavigationBarItem(selected = tab == t, onClick = { vm.tab.value = t },
                         icon = {
-                            if (badge > 0) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text("$badge") } }) { Icon(icon, null) }
+                            if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp) }) { Icon(icon, null) }
                             else Icon(icon, null)
                         }, label = { Text(label) })
                 }
@@ -1122,8 +1127,9 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
         }
 
         HorizontalDivider()
-        Text(sp.t("Report", "Raportează"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val canReport = remember(rec.lastPoint, map.id) { vm.canReport() }
+        if (canReport) Text(sp.t("Report", "Raportează"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (canReport) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ContributionKind.quickReports.forEach { k ->
                 OutlinedButton(onClick = {
                     vm.submit(k, way, if (k == ContributionKind.LONG_QUEUE) "15 min" else "")

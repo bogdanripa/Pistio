@@ -115,6 +115,10 @@ object PistioCore {
     fun liveReportsNearby(contributions: List<Contribution>, resortId: String?, at: app.pistio.core.Coordinate?, now: Double): List<Contribution> =
         app.pistio.core.community.LiveReports.nearby(contributions, resortId, at, now)
 
+    /** My own GPS puts me at [map]'s resort, so I may report and vote there. */
+    fun liveReportOnSite(map: ResortMap?, at: app.pistio.core.Coordinate?, fixTime: Double, now: Double): Boolean =
+        app.pistio.core.community.LiveReports.onSite(map, at, fixTime, now)
+
     /** The lift or slope a one-tap report at [at] is about, if the skier is on one. */
     fun liveReportPin(map: ResortMap, at: app.pistio.core.Coordinate): app.pistio.core.map.MapWay? =
         app.pistio.core.community.LiveReports.pin(map, at)

@@ -1,5 +1,8 @@
 package app.pistio.android
 
+import app.pistio.android.data.StayReporter
+import app.pistio.core.presence.Stays
+import app.pistio.core.presence.stayArea
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.activity.LiveStatus
 import android.app.Application
@@ -54,6 +57,7 @@ import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.activity.SkiDay
+import app.pistio.core.activity.TrackSource
 import app.pistio.core.routing.PaceBook
 import app.pistio.core.telemetry.Telemetry
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,6 +81,7 @@ import org.osmdroid.config.Configuration
 import app.pistio.android.data.Connectivity
 import app.pistio.android.data.TilePrefetch
 import app.pistio.android.data.UploadStore
+import app.pistio.android.data.DayBackupStore
 import app.pistio.core.net.UploadQueue
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.social.HeadingTo
@@ -92,6 +97,8 @@ class PistioApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        app.pistio.core.conditions.ConditionsText.fahrenheit =
+            app.pistio.core.conditions.BriefingWords.usesFahrenheit(java.util.Locale.getDefault().country)
         // OSM tile servers require an identifying user agent.
         Configuration.getInstance().userAgentValue = "Pistio-Android/${BuildConfigShim.VERSION}"
         // Map tiles live with the app's files, not in the cache Android may clear when storage runs low: a ski
@@ -172,6 +179,10 @@ class AppContainer(app: Application) {
     )
     /** Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live. */
     val uploads = UploadStore(app, server, scope)
+    /** Ski days backed up once a day, and brought back after sign-in. */
+    val backup = DayBackupStore(app, server, logbook, scope,
+        user = { account.account.value?.userId?.takeUnless { account.isGuest || account.isReview } },
+        recording = { tracker.state.value.isRecording })
     /** The ski area's relief map, saved for offline on Wi-Fi (once per area). */
     val tiles = TilePrefetch(app)
     val presence = PresenceManager(app)
@@ -249,17 +260,27 @@ class AppContainer(app: Application) {
 
     val social = SocialRepository(app.filesDir, server, scope)
     /** One-tap messages with friends ("You OK?", "Wait for me"): sent through [uploads], received by push. */
-    val messages = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.linkedIds() })
-        .also { m -> social.onSocialReply = { m.merge(it) } }
-    /** The friend whose sheet is on screen (their messages need no notification). */
-    @Volatile var visibleFriendSheet: String? = null
+    val messages = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.linkedIds() }, { social.activeGroupIds().toSet() })
+        .also { m -> social.onSocialReply = { m.merge(it) }; m.onRead = { push.messagesRead(it) } }
+    /** The chat on screen ([app.pistio.core.social.ChatKey]; its messages need no notification). */
+    @Volatile var visibleChat: String? = null
     /** A newer build on this install's channel (asked when the app comes to the front). */
     val update = AppUpdate(app)
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
     val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
-        onMessage = { messages.received(it) }, visibleFriend = { visibleFriendSheet },
-        lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() })
+        onMessage = { messages.received(it) }, visibleChat = { visibleChat }, unread = { messages.unread()[it] ?: 0 },
+        lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() },
+        stayingAt = { Stays.shows(stays.memory, it) })
+    /** The ski area I'm staying at, for the 7 AM weather briefing. */
+    val stays: StayReporter by lazy {
+        StayReporter(app, server, scope, { userId },
+            wanted = { !account.isGuest && !account.isReview && notificationSettings.current.value.briefing },
+            monitored = { presence.monitoring },
+            area = { c, current -> presence.policy(c).stayArea(c, current) },
+            map = { r -> mapState.value?.first?.takeIf { it.id == r.id } ?: resorts.cached(r.id, r.name) },
+            token = { push.token })
+    }
     /** Weather, reports and webcams per ski area (asked when a panel or page opens, never polled). */
     val weather = ConditionsRepository(app, server)
     /** More > Notifications. */
@@ -282,10 +303,13 @@ class AppContainer(app: Application) {
             val ok = server.signIn(token, settings.current.displayName.takeIf { it != "Me" } ?: a.firstName)
             Diag.log("auth", "server_session", mapOf("ok" to ok), if (ok) "info" else "warn")
             if (!ok) return
+            // Just signed in: this account's ski days come back (not waited for).
+            scope.launch { backup.sync("sign_in") }
         }
         social.sync(settings.current.displayName.takeIf { it != "Me" })
         push.register()
         syncFriendDaysSetting()
+        stays.refresh()
     }
 
     private val friendDayPrefs = app.getSharedPreferences("friend-days", android.content.Context.MODE_PRIVATE)
@@ -393,19 +417,15 @@ class AppContainer(app: Application) {
 
     init {
         social.onNewFriends = ::announceNewFriends
-        friends.afterPoll = { rideShares.poll() }
+        friends.afterPoll = {
+            rideShares.poll()
+            resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
+        }
         // Friends mode or group mode: what the map shows of who the server sent.
         friends.shows = { f -> SkiMode.shows(f.id, f.isFriend, social.skiGroup()) }
         scope.launch { combine(social.mode, social.graph) { m, g -> m to g }.collect { friends.refilter() } }
         // The debug fake share (debug builds only) shows up as soon as a map is open.
         if (DebugShare.on(app)) scope.launch { mapState.collect { rideShares.refreshLocal() } }
-        scope.launch {
-            while (true) {
-                val map = resorts.current.value
-                if (friends.foreground && map != null) contributions.syncReports(map, { userId }, server)
-                kotlinx.coroutines.delay(15_000)
-            }
-        }
         // While the app is open, pick up friends who just accepted an invite.
         scope.launch {
             while (true) {
@@ -432,6 +452,11 @@ class AppContainer(app: Application) {
         scope.launch {
             tracker.state.collect { s -> s.lastPoint?.let { autoResort.onLocation(it.coordinate) } }
         }
+        // Staying at a ski area (the 7 AM weather briefing): from the same fixes, and when its switch changes.
+        scope.launch {
+            tracker.state.collect { s -> if (!s.demo) s.lastPoint?.let { stays.passing(it.coordinate, it.time) } }
+        }
+        scope.launch { notificationSettings.current.map { it.briefing }.distinctUntilChanged().collect { stays.refresh() } }
         // Arrived (the app opened an area because you're there): who of my friends is already skiing here.
         scope.launch {
             autoResort.welcome.collect { name ->
@@ -453,7 +478,7 @@ class AppContainer(app: Application) {
                 nearby.check(me, sightings, active, s.activity == ActivityKind.SKIING, speech())
             }
         }
-        tracker.onDayFinished = { day ->
+        tracker.onDayFinished = { day, track ->
             presence.cancelNotification()
             // The day is over: whatever waited for a connection goes now (or as soon as there is one).
             uploads.finishDay()
@@ -461,12 +486,15 @@ class AppContainer(app: Application) {
             val map = mapState.value?.first
             scope.launch {
                 val full = withContext(Dispatchers.Default) { PistioCore.withLiftQueues(day, map) }
-                logbook.add(listOf(full))
-                Diag.log("recording", "day_finished", mapOf("points" to day.points.size, "runs" to day.stats.runs,
+                // The recorder's copy goes only once the Logbook has the day on disk.
+                val filed = logbook.add(listOf(full))
+                if (filed) withContext(Dispatchers.IO) { track.delete() }
+                Diag.log("recording", "day_finished", mapOf("filed" to filed, "points" to day.points.size, "runs" to day.stats.runs,
                     "segments" to day.segments.groupingBy { it.kind.name }.eachCount().toString(), "queues" to full.liftQueues.size,
                     "skiing" to day.stats.skiingTime, "lift" to day.stats.liftTime, "top" to day.stats.topSpeed))
                 if (!tracker.state.value.demo) learnPace(full)
                 friendNudge.dayFinished()
+                backup.syncIfDue("finish")
             }
         }
         // Not chatty while skiing: a pending friend nudge is cancelled when a day starts and worked out again
@@ -479,6 +507,14 @@ class AppContainer(app: Application) {
         Diag.area = { mapState.value?.first?.id }
         tracker.currentMap = { mapState.value?.first }
         tracker.resumeRestored()
+        // Days that were finished but never reached the Logbook (the process died, or the disk was full): filed now.
+        scope.launch {
+            for ((file, points) in withContext(Dispatchers.IO) { tracker.unfiledDays() }) {
+                val filed = logbook.add(listOf(withContext(Dispatchers.Default) { SkiDay.create(null, TrackSource.RECORDED, null, points) }))
+                if (filed) withContext(Dispatchers.IO) { file.delete() }
+                Diag.log("logbook", "unfiled_day", mapOf("filed" to filed, "points" to points.size), "warn")
+            }
+        }
         // A ski area opened: save its relief map for offline once, on Wi-Fi (now, or when Wi-Fi comes back).
         scope.launch {
             combine(mapState.map { it?.first }.distinctUntilChanged { a, b -> a?.id == b?.id }, Connectivity.online) { m, _ -> m }.collect { m ->

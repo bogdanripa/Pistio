@@ -77,7 +77,8 @@ class PistioServer(context: Context) {
 
     /** Friends, groups and the friend requests waiting for an answer, in one call. */
     suspend fun socialAndRequests(): Triple<SocialState, app.pistio.core.social.FriendRequests, String> {
-        val o = call("GET", "/api/social")
+        // With group messages and what I have read (server/groupchat.js).
+        val o = call("GET", "/api/social?chat=1")
         val raw = o.toString()
         return Triple(state(o), app.pistio.core.PistioJson.decodeFriendRequests(raw), raw)
     }
@@ -113,12 +114,28 @@ class PistioServer(context: Context) {
     suspend fun putPushToken(token: String, lang: String, build: Int, channel: String?) {
         // With this build and where it came from (Play or the website), so a newer build is announced once.
         call("PUT", "/api/push-token", JSONObject().put("token", token).put("platform", "android").put("lang", lang)
+            // This build shows typed messages (older ones get them as a plain notification).
+            .put("texts", true)
+            // And has group chat (older ones get a group's message as a plain notification).
+            .put("chat", true)
             .put("build", build).apply { if (channel != null) put("channel", channel) })
     }
 
     suspend fun deletePushToken(token: String) { runCatching { call("DELETE", "/api/push-token", JSONObject().put("token", token)) } }
 
     suspend fun removeFriend(id: String) { call("DELETE", "/api/friends/${enc(id)}") }
+
+    // Blocking and reporting (server/moderation.js)
+
+    /** Block someone: no longer friends, neither sees nor messages the other. The raw reply lists who I blocked. */
+    suspend fun block(userId: String): String = call("POST", "/api/blocks", JSONObject().put("userId", userId)).toString()
+
+    suspend fun unblock(userId: String): String = call("DELETE", "/api/blocks/${enc(userId)}").toString()
+
+    /** Report what they typed to me (the server keeps a copy of the last messages for us to read). */
+    suspend fun reportMessages(id: String, userId: String) {
+        call("POST", "/api/message-reports", JSONObject().put("id", id).put("userId", userId))
+    }
 
     suspend fun leaveGroup(id: String) { call("POST", "/api/groups/${enc(id)}/leave") }
 
@@ -196,6 +213,18 @@ class PistioServer(context: Context) {
     suspend fun setNotificationPref(key: String, on: Boolean): app.pistio.core.notify.NotifyPrefs =
         app.pistio.core.PistioJson.decodeNotificationPrefs(call("PUT", "/api/notifications", JSONObject().put(key, on)).toString())
             ?: throw Error(0, "bad_reply")
+
+    /** The ski area I'm staying at (not where I am), for the 7 AM weather briefing (server/briefing.js). */
+    suspend fun putStay(token: String, area: app.pistio.core.map.ResortInfo, top: app.pistio.core.presence.StayPoint, tz: String,
+                        fahrenheit: Boolean, monitored: Boolean, seenAt: Double) {
+        val c = area.box.center
+        call("PUT", "/api/stay", JSONObject().put("token", token).put("area", area.id).put("areaName", area.name)
+            .put("lat", c.latitude).put("lon", c.longitude)
+            .put("top", JSONObject().put("lat", top.lat).put("lon", top.lon).apply { top.alt?.let { put("alt", it) } })
+            .put("tz", tz).put("fahrenheit", fahrenheit).put("monitored", monitored).put("seenAt", seenAt))
+    }
+
+    suspend fun deleteStay(token: String) { call("DELETE", "/api/stay", JSONObject().put("token", token)) }
 
     /** Just arrived at a ski area: friends skiing here right now. My position is used for the check only. */
     suspend fun arrival(area: String, at: Coordinate): List<app.pistio.core.notify.ArrivalFriend> =
@@ -340,6 +369,44 @@ class PistioServer(context: Context) {
         val r = raw("GET", "/api/queues?area=${enc(area)}", null, t) ?: return@let 0 to ""
         if (r.first == 401) sessionLost()
         r
+    }
+
+    // Backup of ski days (server/backup.js). Statuses: the server's, 0 when there was no answer, 401 without a session.
+
+    suspend fun backupListing(): Pair<Int, String?> = bytes("GET", "/api/backup").let { (s, b) -> s to b?.decodeToString() }
+
+    suspend fun backupPut(id: String, rev: String, body: ByteArray): Int = bytes("PUT", backupPath(id, rev), body).first
+
+    suspend fun backupGet(id: String, rev: String): Pair<Int, ByteArray?> = bytes("GET", backupPath(id, rev))
+
+    suspend fun backupDelete(id: String, rev: String): Int = bytes("DELETE", backupPath(id, rev)).first
+
+    private fun backupPath(id: String, rev: String) = "/api/backup/days/${enc(id)}/${enc(rev)}"
+
+    /** The answer's bytes only with a 2xx. */
+    private suspend fun bytes(method: String, path: String, body: ByteArray? = null): Pair<Int, ByteArray?> {
+        val t = token ?: return 401 to null
+        if (Connectivity.forcedOffline) return 0 to null
+        val r = withContext(Dispatchers.IO) {
+            runCatching {
+                val c = URL(BASE + path).openConnection() as HttpURLConnection
+                try {
+                    c.requestMethod = method
+                    c.connectTimeout = 10_000; c.readTimeout = 60_000
+                    c.setRequestProperty("Authorization", "Bearer $t")
+                    if (body != null) {
+                        c.doOutput = true
+                        c.setFixedLengthStreamingMode(body.size)
+                        c.setRequestProperty("Content-Type", "application/octet-stream")
+                        c.outputStream.use { it.write(body) }
+                    }
+                    val code = c.responseCode
+                    code to (if (code in 200..299) c.inputStream.use { it.readBytes() } else null)
+                } finally { c.disconnect() }
+            }.getOrDefault(0 to null)
+        }
+        if (r.first == 401) sessionLost()
+        return r
     }
 
     private suspend fun raw(method: String, path: String, body: String?, auth: String?): Pair<Int, String>? = withContext(Dispatchers.IO) {

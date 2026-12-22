@@ -104,3 +104,21 @@ class ReportDiagnostics {
         }
     }
 }
+
+/**
+ * When to talk to the server about reports. It rides on the friends' location poll (same moment, same radio
+ * wake-up; that poll already stops offline and backs off when the server is down), never on a timer of its own.
+ */
+class ReportPacer {
+    private var area: String? = null
+    private var fetchedAt = 0.0
+
+    /** Fetch the resort's reports now? Only while someone is looking: at once for another resort, then once a minute. */
+    fun fetchDue(area: String, foreground: Boolean, now: Double): Boolean =
+        foreground && (area != this.area || now - fetchedAt >= FETCH_EVERY - 1)
+
+    /** Asked at [now], answered or not. */
+    fun asked(area: String, now: Double) { this.area = area; fetchedAt = now }
+
+    companion object { const val FETCH_EVERY = 60.0 }
+}

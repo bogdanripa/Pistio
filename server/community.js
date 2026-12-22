@@ -69,21 +69,20 @@ export function communityRoutes({ q, readJson, HttpError, now, env }) {
       const t = now();
       if (!validId(area, 80) || !validId(wayId, 160) || typeof kind !== 'string' ||
           !Object.hasOwn(minutes, kind) || !['confirm','dispute','withdraw'].includes(vote) ||
-          !Number.isFinite(observedAt) || observedAt > t + 60) reject(400, 'bad_report');
-      const expires = observedAt + minutes[kind] * 60;
+          !Number.isFinite(observedAt) || observedAt > t + 86400) reject(400, 'bad_report');
+      // A phone clock running ahead must not cost the skier their report.
+      const observed = Math.min(observedAt, t);
+      const expires = observed + minutes[kind] * 60;
       if (expires <= t) reject(400, 'expired_report');
-      if (vote !== 'withdraw') {
-        const here = await q(`SELECT 1 FROM locations WHERE user_id = $1 AND area = $2 AND NOT paused
-          AND day_start IS NOT NULL AND updated_at > $3 AND abs(updated_at - $4) <= $5`,
-          [me, area, t - HERE_S, observedAt, HERE_S]);
-        if (!here.rowCount) reject(403, 'not_on_the_slopes');
-      }
+      // The phone queues a vote only when its own GPS puts it at this resort (LiveReports.onSite). The server
+      // can't repeat that check: it has no past positions for a vote that waited offline, and none at all from
+      // skiers who don't share their location.
       // Preserve withdrawals until older observations expire. An offline retry cannot revive them.
       const result = await q(`INSERT INTO way_votes (area,way_id,kind,user_id,vote,observed,expires)
         VALUES ($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT (area,way_id,kind,user_id) DO UPDATE SET
           vote = excluded.vote, observed = excluded.observed, expires = excluded.expires
-        WHERE excluded.observed > way_votes.observed`, [area, wayId, kind, me, vote, observedAt, expires]);
+        WHERE excluded.observed > way_votes.observed`, [area, wayId, kind, me, vote, observed, expires]);
       const state = await snapshot(area, me, t);
       const report = state.reports.find(r => r.kind === kind && r.wayId === wayId);
       log(result.rowCount ? 'vote_applied' : 'vote_stale', {

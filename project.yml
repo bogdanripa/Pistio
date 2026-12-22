@@ -21,7 +21,7 @@ settings:
     DEVELOPMENT_TEAM: Y6SUP9Q5H2
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0.6"
-    CURRENT_PROJECT_VERSION: "37"
+    CURRENT_PROJECT_VERSION: "38"
 
 targets:
   Pistio:
@@ -97,9 +97,10 @@ targets:
         UIAppFonts: [Anton-Regular.ttf, Manrope-Medium.ttf, Manrope-SemiBold.ttf, Manrope-Bold.ttf, Manrope-ExtraBold.ttf]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         # audio: spoken guidance with the screen off.
-        UIBackgroundModes: [location, audio, remote-notification, fetch]
-        # About every 6 h: one coarse fix to re-pick the ski-area circles (PresenceMonitor).
-        BGTaskSchedulerPermittedIdentifiers: [app.pistio.presence.refresh]
+        UIBackgroundModes: [location, audio, remote-notification, fetch, processing]
+        # About every 6 h: one coarse fix to re-pick the ski-area circles (PresenceMonitor). Once a day, in the
+        # evening: the ski days' backup (DayBackupStore).
+        BGTaskSchedulerPermittedIdentifiers: [app.pistio.presence.refresh, app.pistio.backup]
         NSMicrophoneUsageDescription: >-
           Talk to Pistio hands-free: say where you want to go, like "take me to slope 32".
         NSSpeechRecognitionUsageDescription: >-

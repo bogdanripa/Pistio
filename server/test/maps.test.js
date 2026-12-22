@@ -1,0 +1,147 @@
+// Runs against a real Postgres (TEST_DATABASE_URL); the bucket and the map servers are in-process stand-ins.
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import zlib from 'node:zlib';
+import pg from 'pg';
+import { createApp, migrate } from '../server.js';
+import { createOverpass, mapQuery, queryKey } from '../overpass.js';
+import { createMaps, createMapStore, fileKey, mapAreas, tidy } from '../maps.js';
+
+let pool, server, base, maps, overpass;
+const objects = new Map(), headers = new Map(), asked = [];
+let answer = () => osm(3);
+let r2Down = false, noTerrain = false;
+const quiet = { log() {}, error() {} };
+const store = {
+  async put(k, bytes, h) { if (r2Down) throw new Error('r2 PUT 500'); objects.set(k, Buffer.from(bytes)); headers.set(k, h); },
+  async get(k) { if (r2Down) throw new Error('r2 GET 500'); return objects.get(k) ?? null; },
+};
+const areas = [{ id: 'ska-a', box: [45, 25, 45.1, 25.1] }, { id: 'ska-b', box: [46, 25, 46.1, 25.1] }];
+const osm = (ways, at = '2026-12-22') => JSON.stringify({ osm3s: { timestamp_osm_base: at }, elements: [
+  ...Array.from({ length: ways }, (_, i) => ({ type: 'way', id: i + 1, nodes: [1], tags: { 'piste:type': 'downhill' } })), { type: 'node', id: 1, lat: 45, lon: 25 }] });
+const now = () => Date.now() / 1000;
+const run = () => maps.run({ sleep: async () => {} });
+const file = (id) => JSON.parse(zlib.gunzipSync(objects.get(fileKey(id))));
+const cache = (query, body) => pool.query('INSERT INTO overpass_cache (key, query, body, fetched_at) VALUES ($1, $2, $3, $4)', [queryKey(query), query, body, now()]);
+const post = (bbox) => fetch(`${base}/api/area`, { method: 'POST', body: JSON.stringify({ id: 'x', bbox }) });
+
+before(async () => {
+  pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await migrate(pool);
+  const fetchImpl = async (_u, o) => { const q = new URLSearchParams(o.body).get('data'); asked.push(q); return { ok: true, status: 200, text: async () => answer(q) }; };
+  overpass = createOverpass({ pool, fetchImpl, log: quiet });
+  maps = createMaps({ pool, overpass, store, areas, heightsAt: async (pts) => { if (noTerrain) throw new Error('terrain 503'); return pts.map((p) => 1000 + (p.lat - 45) * 10000); }, log: quiet });
+  server = http.createServer(createApp({ pool, overpass, maps, verify: async () => ({}), env: {} }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(async () => { server.close(); await pool.end(); });
+beforeEach(async () => { objects.clear(); headers.clear(); asked.length = 0; r2Down = noTerrain = false; answer = () => osm(3); await pool.query('TRUNCATE map_files, area_points, overpass_cache, logs'); });
+
+test('every area gets a gzipped file with the licence; a second run fetches nothing', async () => {
+  assert.deepEqual(await run(), { moved: 0, fetched: 2, failed: 0 });
+  assert.deepEqual([...objects.keys()].sort(), ['v1/ska-a.json', 'v1/ska-b.json']);
+  assert.equal(headers.get('v1/ska-a.json')['content-encoding'], 'gzip');
+  assert.match(file('ska-a').copyright, /OpenStreetMap contributors, ODbL/);
+  assert.match(asked[0], /"natural"/);
+  assert.deepEqual(await run(), { moved: 0, fetched: 0, failed: 0 });
+});
+
+test('the same map gives the same bytes, whatever time the map server says it is', () => {
+  assert.equal(tidy(osm(3, 'monday')).text, tidy(osm(3, 'tuesday')).text);
+});
+
+test('maps already in the database move over at once and leave it; those without peaks are fetched again next', async () => {
+  await cache(mapQuery(areas[0].box, { peaks: false }), osm(5));
+  await cache(mapQuery([10, 10, 10.1, 10.1]), osm(1));
+  assert.deepEqual(await run(), { moved: 1, fetched: 1, failed: 0 });
+  assert.equal((await pool.query('SELECT 1 FROM overpass_cache')).rowCount, 1, 'only the area outside the catalog stays');
+  assert.deepEqual((await maps.due()).map((a) => a.id), ['ska-a']);
+});
+
+test('opened areas are refreshed weekly, others monthly', async () => {
+  await run();
+  await pool.query('UPDATE map_files SET fetched_at = $1', [now() - 8 * 86400]);
+  assert.deepEqual(await maps.due(), []);
+  await pool.query(`INSERT INTO logs (ts, device_id, platform, level, category, event, data) VALUES (now(), 'd', 'ios', 'info', 'area', 'load', '{"id":"ska-b"}')`);
+  assert.deepEqual((await maps.due()).map((a) => a.id), ['ska-b']);
+  await pool.query('UPDATE map_files SET fetched_at = $1', [now() - 31 * 86400]);
+  assert.deepEqual((await maps.due()).map((a) => a.id), ['ska-b', 'ska-a']);
+});
+
+test('a map that suddenly lost most slopes is only believed the second time; an empty one never', async () => {
+  answer = () => osm(10);
+  await run();
+  const old = () => pool.query('UPDATE map_files SET fetched_at = 0');
+  await old(); answer = () => osm(2);
+  assert.equal((await run()).fetched, 0);
+  assert.equal(file('ska-a').elements.length, 11);
+  assert.equal((await run()).fetched, 2);
+  assert.equal(file('ska-a').elements.length, 3);
+  await old(); answer = () => osm(0);
+  assert.equal((await run()).failed, 2);
+  assert.equal(file('ska-a').elements.length, 3);
+});
+
+test('older apps still get catalog areas from this server, and anything else as before', async () => {
+  await run();
+  asked.length = 0;
+  const r = await post(areas[0].box.map((x) => x + 1e-12));
+  assert.equal(r.headers.get('x-pistio-cache'), 'file');
+  assert.equal((await r.json()).elements.length, 4);
+  assert.equal(asked.length, 0);
+  assert.ok((await pool.query("SELECT opened_at FROM map_files WHERE id = 'ska-a'")).rows[0].opened_at);
+  assert.equal((await post([10, 10, 10.1, 10.1])).headers.get('x-pistio-cache'), 'miss');
+  // The bucket is down: straight from the map servers.
+  r2Down = true;
+  assert.equal((await post(areas[0].box)).headers.get('x-pistio-cache'), 'miss');
+});
+
+test('an answer cached before peaks were asked for is served at once', async () => {
+  const box = [10, 10, 10.1, 10.1];
+  await cache(mapQuery(box, { peaks: false }), osm(7));
+  const r = await post(box);
+  assert.equal(r.headers.get('x-pistio-cache'), 'stale');
+  assert.equal((await r.json()).elements.length, 8);
+});
+
+test('with the bucket down nothing is noted as published and nothing leaves the database', async () => {
+  await cache(mapQuery(areas[0].box), osm(5));
+  r2Down = true;
+  assert.deepEqual(await run(), { moved: 0, fetched: 0, failed: 2 });
+  assert.equal((await pool.query('SELECT 1 FROM map_files')).rowCount, 0);
+  assert.equal((await pool.query('SELECT 1 FROM overpass_cache')).rowCount, 1);
+});
+
+test('the maps bucket is never the backups bucket; the presets come first', () => {
+  const env = { R2_ENDPOINT: 'https://r2', R2_BUCKET: 'private', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's' };
+  assert.equal(createMapStore(env), null);
+  assert.equal(createMapStore({ ...env, R2_MAPS_BUCKET: 'private' }), null);
+  assert.ok(createMapStore({ ...env, R2_MAPS_BUCKET: 'public' }));
+  assert.deepEqual(mapAreas('h\n').map((a) => a.id), ['madonna-di-campiglio', 'poiana-brasov']);
+});
+
+/** A real little area: a slope from 45.05 down to 45.03 and its lift. */
+const hill = () => JSON.stringify({ elements: [{ type: 'node', id: 1, lat: 45.05, lon: 25.05 }, { type: 'node', id: 2, lat: 45.03, lon: 25.05 },
+  { type: 'way', id: 3, nodes: [1, 2], tags: { 'piste:type': 'downhill' } }, { type: 'way', id: 4, nodes: [2, 1], tags: { aerialway: 'chair_lift' } }] });
+
+test('publishing a map works out its weather points; without terrain the map still goes out and the background job fills in', async () => {
+  answer = hill; noTerrain = true;
+  assert.equal((await run()).fetched, 2);
+  assert.equal((await pool.query('SELECT 1 FROM area_points')).rowCount, 0);
+  noTerrain = false;
+  assert.equal(await maps.fillPoints({ sleep: async () => {} }), 2);
+  const p = await maps.points({ id: 'ska-a' });
+  assert.equal(p.top.alt, 1500); assert.equal(p.base.alt, 1300); assert.ok(Math.abs(p.mid.alt - 1400) <= 55);
+  assert.equal(await maps.fillPoints({ sleep: async () => {} }), 0, 'nothing left to do');
+});
+
+test('an area nobody has fetched yet is published as soon as someone asks for its weather, once', async () => {
+  answer = hill;
+  assert.deepEqual(await Promise.all([1, 2, 3].map(() => maps.points({ id: 'ska-b' }))), [null, null, null]);
+  let p = null;
+  for (let i = 0; i < 50 && !p; i++) { await new Promise((r) => setTimeout(r, 20)); p = (await pool.query("SELECT points FROM area_points WHERE id = 'ska-b'")).rows[0]; }
+  assert.equal(p.points.top.alt, 1500); assert.equal(asked.length, 1);
+});

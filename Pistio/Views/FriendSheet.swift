@@ -5,122 +5,194 @@ import Shared
 /// Wraps a friend id for `.sheet(item:)`.
 struct FriendID: Identifiable, Hashable { let id: String }
 
-/// Tapping a friend (on the map or in Friends): where they are, how fresh that is, their battery,
-/// how far away, one tap to get a route to them, and one-tap messages ("You OK?", "Wait for me") with the
-/// conversation underneath.
+/// Tapping a friend (on the map, in Friends or in a group) opens their card (approved mockup, Dec 22): dark header
+/// with who, how far, where and battery ("Add friend" when we aren't friends yet); the conversation; one-tap messages
+/// as tiles and "Write your own"; GET TOGETHER; and a quiet "Report or block".
 struct FriendSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     let friendId: String
+    @State private var detent = PresentationDetent.large
+    @State private var writing = false
+    @State private var askRules = false
+    @State private var reporting = false
+    /// What reporting or blocking came to ("Reported…", "Couldn't reach Pistio…").
+    @State private var notice: String?
+    @State private var bondNote: String?
 
-    var body: some View { trackedBody.tracked("FriendSheet") }
+    var body: some View {
+        // Ages ("1 min ago", the ETA) keep moving while the card is open.
+        TimelineView(.periodic(from: .now, by: 30)) { _ in card }
+            .background(CardColor.page)
+            .presentationDetents([.medium, .large], selection: $detent)
+            // The card's header draws the grabber.
+            .presentationDragIndicator(.hidden)
+            .presentationBackground(CardColor.page)
+            .modifier(ChatOnScreen(chat: ChatKey.shared.person(id: friendId)))
+            .onChange(of: writing) { _, now in if now { detent = .large } }
+            .tracked("FriendSheet")
+    }
 
-    @ViewBuilder private var trackedBody: some View {
+    private var card: some View {
         let sp = model.speech
         let now = Date()
         let saved = model.social.graph.friends.first { $0.id == friendId }
+        // Not a friend: someone from one of my groups.
+        let member = model.social.person(friendId)
         let live = model.friends.friends.first { $0.id == friendId }
-        let name = live?.name ?? saved?.name ?? ""
-        let canSee = live.map { !$0.sharingPaused } ?? false
-
-        let fresh = live.map { canSee && !$0.isStale(now: now) } ?? false
-        let route = live.flatMap { canSee ? routeTo($0) : nil }
+        let name = live?.name ?? saved?.name ?? member?.name ?? ""
+        let picture = saved?.picture ?? member?.picture
+        let seen = live.flatMap { $0.sharingPaused ? nil : $0 }
+        let fresh = seen.map { !$0.isStale(now: now) } ?? false
+        let route = seen.flatMap { routeTo($0) }
         let thread = model.messages.thread(with: friendId)
-        let suggestions = quickSuggestions(live, canSee: canSee, fresh: fresh, name: name, route: route, thread: thread, now: now)
-        let question = QuickMessages.shared.pendingQuestion(thread: thread, meId: model.userId, now: now.epoch)
+        let suggestions = quickSuggestions(live, canSee: seen != nil, fresh: fresh, name: name, route: route, thread: thread, now: now)
+        let bond: Bond = friendId.hasPrefix("demo-") || name.isEmpty ? .friends
+            : FriendCard.shared.bond(id: friendId, graph: model.social.graph, requests: model.social.requests)
 
-        ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
-            // Hero: who, and what they're doing right now.
-            HStack(spacing: 14) {
-                Avatar(name: name, picture: saved?.picture, size: 68, ring: fresh ? Color.brandTeal : .white.opacity(0.3))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(name.uppercased()).font(.display(28)).foregroundStyle(.white).fitLines(2, scale: 0.6)
-                    HStack(spacing: 6) {
-                        if fresh { LiveDot() }
-                        Text(headline(sp, live, saved, now)).font(.body(14, .semibold))
-                            .foregroundStyle(.white.opacity(0.8)).lineLimit(2)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Brand.hero))
-
-            if !name.isEmpty {
-                QuickMessageBar(friendId: friendId, name: name, suggestions: suggestions, question: question)
-            }
-
-            if let live, canSee, let h = live.heading {
-                FriendHeadingRow(heading: h, updatedAt: live.updatedAt)
-            }
-
-            if let live, canSee {
-                // Facts: equal columns, number big, unit small.
-                HStack(spacing: 0) {
-                    FriendStat(value: activityText(sp, live), label: sp.t(en: "Now", ro: "Acum"), symbol: live.activity.symbol)
-                    if let d = distance(to: live) {
-                        FriendStat(value: sp.distance(m: d), label: sp.t(en: "Away", ro: "Distanță"), symbol: "location.fill")
-                    }
-                    if let b = live.battery {
-                        VStack(spacing: 6) {
-                            BatteryGlyph(percent: b, charging: live.charging, updatedAt: live.updatedAt, size: 14)
-                            Text(sp.t(en: "Battery", ro: "Baterie").uppercased()).font(.body(10, .bold)).tracking(0.8).foregroundStyle(.secondary)
+        return ScrollView {
+            VStack(spacing: 0) {
+                FriendCardHeader(name: name, picture: picture, kicker: kicker(live, now: now), fresh: fresh, seen: seen,
+                                 distance: seen.flatMap { distance(to: $0) }, now: now, bond: bond, bondNote: bondNote) { addFriend(name: name, bond: bond) }
+                VStack(alignment: .leading, spacing: 20) {
+                    if !thread.isEmpty {
+                        FriendConversation(messages: thread, meId: model.userId) { m, pin in
+                            model.selectedTab = .ski
+                            dismiss()
+                            model.navigator.navigate(to: pin, name: m.place ?? name, overview: true)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 6)
+                        RoundedRectangle(cornerRadius: 1).fill(CardColor.line).frame(height: 2).accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        if thread.isEmpty { FriendCardHeading(text: QuickMessages.shared.sectionTitle(sp: sp)) }
+                        tiles(suggestions, name: name, sp: sp)
+                        if writing {
+                            WriteBox(placeholder: FriendCard.shared.placeholder(name: name, sp: sp)) { text in
+                                guard model.messages.sendText(text, to: friendId) else { return }
+                                writing = false
+                            }
+                        } else {
+                            Button {
+                                if model.settings.messageRulesAgreed { writing = true } else { askRules = true }
+                            } label: { TileLabel(symbol: "pencil", label: FriendCard.shared.writeYourOwn(sp: sp), reply: false) }
+                                .buttonStyle(TilePress())
+                                .accessibilityIdentifier("writeYourOwn")
+                        }
+                    }
+                    if let seen { getTogether(seen, name: name, route: route, sp: sp) }
+                    Button { reporting = true } label: {
+                        Text(FriendCard.shared.reportOrBlock(sp: sp)).font(.body(13, .bold)).foregroundStyle(CardColor.muted)
+                            .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("reportOrBlock")
+                }
+                .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 12)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .messageRules($askRules) { writing = true }
+        .confirmationDialog(FriendCard.shared.reportOrBlock(sp: sp), isPresented: $reporting, titleVisibility: .visible) {
+            if model.messages.canReport(friendId) {
+                Button(FriendCard.shared.report(sp: sp)) {
+                    Task {
+                        let ok = await model.social.reportMessages(friendId)
+                        notice = ok ? FriendCard.shared.reported(sp: sp) : FriendCard.shared.offline(sp: sp)
                     }
                 }
-                .padding(.vertical, 14)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+            }
+            Button(FriendCard.shared.block(name: name, sp: sp), role: .destructive) {
+                Task {
+                    guard await model.social.block(RequestPerson(id: friendId, name: name, picture: picture)) else {
+                        notice = FriendCard.shared.offline(sp: sp)
+                        return
+                    }
+                    model.messages.forget(friendId)
+                    dismiss()
+                }
+            }
+            Button(FriendCard.shared.cancel(sp: sp), role: .cancel) {}
+        } message: {
+            Text(model.messages.canReport(friendId)
+                 ? FriendCard.shared.reportText(sp: sp) + "\n" + FriendCard.shared.blockText(sp: sp) : FriendCard.shared.blockText(sp: sp))
+        }
+        .alert(notice ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            Button("OK", role: .cancel) {}
+        }
+    }
 
+    // MARK: messages
+
+    /// Pairs side by side; one under the other at the accessibility text sizes, so no word gets squeezed.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 10), count: textSize.isAccessibilitySize ? 1 : 2)
+    }
+
+    private func tiles(_ list: [QuickSuggestion], name: String, sp: Speech) -> some View {
+        LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(Array(list.enumerated()), id: \.offset) { _, s in
+                Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
+                    .buttonStyle(TilePress())
+                    .accessibilityHint(sp.t(en: "Sends it to \(name)", ro: "I-l trimite lui \(name)"))
+                    .accessibilityIdentifier("quickSuggestion")
+            }
+        }
+    }
+
+    // MARK: get together
+
+    private func getTogether(_ f: Friend, name: String, route: Route?, sp: Speech) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FriendCardHeading(text: FriendCard.shared.getTogether(sp: sp))
+            LazyVGrid(columns: columns, spacing: 10) {
                 // Directions only when I'm at the ski area (not exploring it from afar, not at home).
                 if model.onLocation {
+                    Button {
+                        model.selectedTab = .ski
+                        dismiss()
+                        model.navigator.navigate(to: f.position, name: name, overview: true)
+                    } label: {
+                        WayLabel(symbol: "arrow.triangle.turn.up.right.diamond.fill", label: FriendCard.shared.takeMeThere(sp: sp),
+                                 detail: route.map { FriendCard.shared.wayLine(route: $0, sp: sp) }, primary: true)
+                    }
+                    .buttonStyle(TilePress())
+                    .accessibilityIdentifier("takeMeThere")
+                }
                 Button {
                     model.selectedTab = .ski
                     dismiss()
-                    model.navigator.navigate(to: live.position, name: name, overview: true)
-                } label: {
-                    VStack(spacing: 2) {
-                        Label(sp.t(en: "Take me to \(name)", ro: "Du-mă la \(name)"), systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                            .font(.body(17, .bold))
-                        if let route {
-                            Text(RouteAdvice.shared.about(seconds: route.duration) + " · " + RouteAdvice.shared.detailLine(route: route, sp: sp))
-                                .font(.body(13, .semibold)).opacity(0.8)
-                        }
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 8)
-                }
-                .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNight)
-                .buttonBorderShape(.capsule)
-                }
-            }
-
-            ShowOnMapButton(enabled: canSee, stale: live.map { $0.isStale(now: now) } ?? false,
-                            ago: live.map { sp.minutes(seconds: KotlinDouble(value: now.timeIntervalSince($0.updatedAt))) } ?? "") {
-                model.selectedTab = .ski
-                dismiss()
-                // After the sheet has gone, so the map is the one in front.
-                Task { try? await Task.sleep(for: .milliseconds(350)); model.showFriendOnMap = friendId }
-            }
-
-            if !thread.isEmpty {
-                QuickThreadView(messages: thread, meId: model.userId) { m, pin in
-                    model.selectedTab = .ski
-                    dismiss()
-                    model.navigator.navigate(to: pin, name: m.place ?? name, overview: true)
-                }
-            } else if !name.isEmpty {
-                Text(QuickMessages.shared.emptyLine(name: name, sp: sp)).font(.body(13, .semibold)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
+                    // After the sheet has gone, so the map is the one in front.
+                    Task { try? await Task.sleep(for: .milliseconds(350)); model.showFriendOnMap = friendId }
+                } label: { WayLabel(symbol: "map", label: FriendCard.shared.showOnMap(sp: sp), detail: nil, primary: false) }
+                    .buttonStyle(TilePress())
+                    .accessibilityIdentifier("showOnMap")
             }
         }
-        .padding(18)
+    }
+
+    // MARK: add friend
+
+    private func addFriend(name: String, bond: Bond) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if bond == .theyAsked, let r = model.social.requests.incoming.first(where: { $0.from?.id == friendId }) {
+            model.social.answer(r, accept: true, lang: model.speech.lang)
+            return
         }
-        .background(Color(.systemGroupedBackground))
-        .onAppear { model.visibleFriendSheet = friendId }
-        .onDisappear { if model.visibleFriendSheet == friendId { model.visibleFriendSheet = nil } }
+        Task {
+            let r = await model.social.sendRequest(toId: friendId, email: nil, typed: name, lang: model.speech.lang)
+            bondNote = r.ok ? nil : r.text
+        }
+    }
+
+    // MARK: what the card says
+
+    private func kicker(_ live: Friend?, now: Date) -> String {
+        let sp = model.speech
+        guard let live else { return FriendCard.shared.nothingLive(id: friendId, graph: model.social.graph, now: now.epoch, sp: sp) }
+        if live.sharingPaused { return FriendCard.shared.paused(sp: sp) }
+        return FriendCard.shared.kicker(updatedAt: live.updatedAt.epoch, now: now.epoch, stale: live.isStale(now: now), sp: sp)
     }
 
     /// The 3–4 messages worth one tap right now (Shared `QuickMessages`): from what they and I are doing.
@@ -154,27 +226,6 @@ struct FriendSheet: View {
         return router.directions(from: me, riding: model.navigator.ridingLift(at: me), toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions)
     }
 
-    private func headline(_ sp: Speech, _ live: Friend?, _ saved: Shared.Friend?, _ now: Date) -> String {
-        guard let live else {
-            if let saved { return sp.t(en: "Not sharing location right now · friends since \(Format.day(Date(timeIntervalSince1970: saved.since)))",
-                                       ro: "Nu își partajează locația acum · prieteni din \(Format.day(Date(timeIntervalSince1970: saved.since)))") }
-            return ""
-        }
-        if live.sharingPaused { return sp.t(en: "Location paused", ro: "Locație pe pauză") }
-        let ago = sp.minutes(seconds: KotlinDouble(value: now.timeIntervalSince(live.updatedAt)))
-        return live.isStale(now: now) ? sp.t(en: "Last seen \(ago) ago", ro: "Văzut ultima dată acum \(ago)")
-                                      : sp.t(en: "Live · updated \(ago) ago", ro: "Live · actualizat acum \(ago)")
-    }
-
-    private func activityText(_ sp: Speech, _ f: Friend) -> String {
-        if let way = f.currentWay { return way }
-        switch f.activity {
-        case .skiing: return sp.t(en: "Skiing", ro: "Schiază")
-        case .lift: return sp.t(en: "On a lift", ro: "Pe teleschi")
-        default: return sp.t(en: "Paused", ro: "Pauză")
-        }
-    }
-
     private func distance(to f: Friend) -> Double? {
         guard let me = model.recorder.lastPoint?.coordinate ?? CLLocationManager().location.map({ Coordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) })
         else { return nil }
@@ -183,108 +234,452 @@ struct FriendSheet: View {
     }
 }
 
-/// One fact about a friend: a small icon, the value, a caps label. Columns share the width.
-private struct FriendStat: View {
-    let value: String
-    let label: String
-    let symbol: String
-    var tint: Color = .brandInk
-    var body: some View {
-        VStack(spacing: 4) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandBlue)
-            Text(value).font(.body(16, .bold)).foregroundStyle(tint).multilineTextAlignment(.center).fitLines(2, scale: 0.6)
-            Text(label.uppercased()).font(.body(10, .bold)).tracking(0.8).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 6)
+/// Before the first typed message on this phone (the App Store asks for it): what's not OK, and the Terms.
+private struct MessageRules: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @Binding var shown: Bool
+    let agreed: () -> Void
+
+    func body(content: Content) -> some View {
+        let sp = model.speech
+        content.alert(FriendCard.shared.rulesTitle(sp: sp), isPresented: $shown) {
+            Button(FriendCard.shared.rulesAgree(sp: sp)) {
+                model.settings.messageRulesAgreed = true
+                agreed()
+            }
+            Button(FriendCard.shared.rulesRead(sp: sp)) { openURL(AppModel.termsURL) }
+            Button(FriendCard.shared.cancel(sp: sp), role: .cancel) {}
+        } message: { Text(FriendCard.shared.rulesText(sp: sp)) }
     }
 }
 
-/// "You OK? 🙂" "ETA?" "Wait for me": one tap each. Replies to their open question come first, in teal, under it.
-private struct QuickMessageBar: View {
+extension View {
+    func messageRules(_ shown: Binding<Bool>, agreed: @escaping () -> Void) -> some View { modifier(MessageRules(shown: shown, agreed: agreed)) }
+}
+
+extension QuickCode {
+    /// On its tile.
+    var symbol: String {
+        switch self {
+        case .youOk, .imOk: return "face.smiling"
+        case .lunch, .hadLunch: return "fork.knife"
+        case .apres: return "wineglass"
+        case .eta, .etaMin, .notYet, .onLift: return "clock"
+        case .onMyWay, .goAhead: return "arrow.right"
+        case .meetAt, .here: return "mappin.and.ellipse"
+        case .waitForMe, .illWait: return "hand.raised.fill"
+        case .needHelp: return "exclamationmark"
+        case .notNow: return "xmark"
+        case .yes, .ok, .okWaiting, .seeYou: return "checkmark"
+        default: return "eye"
+        }
+    }
+}
+
+/// While [chat] is on screen (and the app in front) its messages are read: no red number, no banner. [covered]: a
+/// person's card is on top of it.
+struct ChatOnScreen: ViewModifier {
     @Environment(AppModel.self) private var model
-    let friendId: String
+    @Environment(\.scenePhase) private var phase
+    let chat: String
+    var covered = false
+    /// Before anything is marked as read: where "3 new" goes.
+    var before: () -> Void = {}
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { before(); model.visibleChat = chat; read() }
+            .onDisappear { if model.visibleChat == chat { model.visibleChat = nil } }
+            .onChange(of: model.messages.version) { read() }
+            .onChange(of: phase) { read() }
+            .onChange(of: covered) { _, now in if !now { model.visibleChat = chat; read() } }
+    }
+
+    /// (Still alive on another tab, but not `visibleChat` then.)
+    private func read() { if !covered, phase == .active, model.visibleChat == chat { model.messages.read(chat) } }
+}
+
+/// The card's colours, light and dark (Night / Navy, not grey).
+enum CardColor {
+    static func rgb(_ hex: UInt32) -> UIColor {
+        UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+    static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? rgb(dark) : rgb(light) })
+    }
+    static let page = pair(0xF3F6FB, 0x020B22)
+    static let tile = pair(0xFFFFFF, 0x0B1F4D)
+    static let ink = pair(0x051840, 0xFFFFFF)
+    static let muted = pair(0x4A5670, 0xB4C0D8)
+    static let line = pair(0xD5DCE8, 0x24386B)
+    static let hero = pair(0x020B22, 0x051840)
+    static let iconBox = pair(0xD9F9F6, 0x1D3A80)
+    static let icon = pair(0x051840, 0x00D8CC)
+    static let edge = pair(0x0045FB, 0x7EA2FF)
+    static let way = pair(0x0045FB, 0xFFFFFF)
+    /// Signal, dark enough for small text on the light card.
+    static let failed = pair(0xC22F14, 0xFF8A73)
+    static let onHero = Color(uiColor: rgb(0xC5D0E6))
+    static let glass = Color(uiColor: rgb(0x1A2338)).opacity(0.82)
+    static let sent = Color(uiColor: rgb(0x22376B))
+    /// "3 new" and its line.
+    static let fresh = pair(0xC9230A, 0xFF8A73)
+    /// Behind white numbers: Signal, darkened.
+    static let badge = Color(uiColor: rgb(0xD3260C))
+    static let batteryEmpty = Color(uiColor: rgb(0x8E9BB5))
+}
+
+struct FriendCardHeading: View {
+    let text: String
+    var body: some View {
+        Text(text.uppercased()).font(.display(20)).tracking(0.6).foregroundStyle(CardColor.ink).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Who, how far, where, battery, where they're heading; and "Add friend" when we aren't friends yet.
+private struct FriendCardHeader: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
     let name: String
-    let suggestions: [QuickSuggestion]
-    let question: QuickMessage?
+    let picture: String?
+    let kicker: String
+    let fresh: Bool
+    /// Their live position, when they share it.
+    let seen: Friend?
+    let distance: Double?
+    let now: Date
+    let bond: Bond
+    let bondNote: String?
+    let onAddFriend: () -> Void
 
     var body: some View {
         let sp = model.speech
-        VStack(alignment: .leading, spacing: 8) {
-            if let q = question {
-                Text("\(FriendsSkiing.shared.firstName(name: name)): \(QuickMessages.shared.text(m: q, sp: sp))")
-                    .font(.body(14, .bold)).foregroundStyle(q.code == QuickCode.needHelp.wire ? Color.red : Color.brandInk)
-                    .lineLimit(2)
-            } else {
-                Text(QuickMessages.shared.sectionTitle(sp: sp).uppercased()).font(.body(10, .bold)).tracking(0.8).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                Avatar(name: name, picture: picture, size: 76, ring: fresh ? .brandTeal : .white.opacity(0.3), ringWidth: 4)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kicker).font(.body(13, .heavy)).foregroundStyle(Color.brandTeal).fitLines(nil)
+                    Text(name.uppercased()).font(.display(32)).foregroundStyle(.white).fitLines(4, scale: 0.6)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, 52)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Array(suggestions.enumerated()), id: \.offset) { _, s in
-                        Button { model.messages.send(s, to: friendId) } label: {
-                            HStack(spacing: 4) {
-                                if s.code == .here || (s.spot != nil && s.code != .needHelp) { Image(systemName: "mappin").font(.system(size: 12, weight: .bold)) }
-                                Text(s.label).font(.body(15, .bold)).lineLimit(1)
-                            }
-                            .padding(.horizontal, 14).padding(.vertical, 9)
-                            .foregroundStyle(s.isReply ? (s.code == .needHelp ? Color.white : Color.brandNight) : Color.brandInk)
-                            .background(Capsule().fill(s.isReply ? (s.code == .needHelp ? Color.red : Color.brandTeal) : Color(.secondarySystemGroupedBackground)))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(sp.t(en: "Sends it to \(name)", ro: "I-l trimite lui \(name)"))
+            if let seen { stats(seen, sp: sp) }
+            if let h = seen?.heading {
+                HStack(spacing: 10) {
+                    Image(systemName: "flag").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.brandTeal)
+                    Text(FriendLive.shared.headingLine(h: h, now: now.epoch, sp: sp)).font(.body(14, .semibold)).foregroundStyle(.white).fitLines(nil)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(CardColor.glass, in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("friendHeading")
+            }
+            if bond != .friends { addButton(sp) }
+        }
+        .padding(.horizontal, 20).padding(.top, 35).padding(.bottom, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .topTrailing) {
+            // Snowboard-graphic stripes.
+            ZStack(alignment: .topTrailing) {
+                Rectangle().fill(Color.brandTeal).frame(width: 160, height: 300).rotationEffect(.degrees(-28)).offset(x: 142, y: -100)
+                Rectangle().fill(Color.brandBlue).frame(width: 14, height: 300).rotationEffect(.degrees(-28)).offset(x: -15, y: -55)
+            }
+            .accessibilityHidden(true)
+        }
+        .background(CardColor.hero)
+        .overlay(alignment: .top) {
+            Capsule().fill(.white.opacity(0.35)).frame(width: 40, height: 5).padding(.top, 12).accessibilityHidden(true)
+        }
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28))
+    }
+
+    @ViewBuilder private func stats(_ f: Friend, sp: Speech) -> some View {
+        // At the accessibility text sizes the slope's name gets its own line.
+        let ownLine = textSize.isAccessibilitySize
+        HStack(alignment: .top, spacing: 16) {
+            if let distance {
+                let d = FriendCard.shared.distance(m: distance, sp: sp)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(d.value).font(.display(28))
+                        Text(d.unit).font(.display(15))
                     }
+                    .foregroundStyle(.white).lineLimit(1).fixedSize().frame(minHeight: 32)
+                    statLabel(FriendCard.shared.away(sp: sp))
+                }
+                .frame(minWidth: 72, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+            if ownLine { Spacer(minLength: 0) } else { place(f, sp: sp) }
+            if let b = f.battery {
+                VStack(alignment: .leading, spacing: 2) {
+                    CardBattery(percent: b, charging: f.charging == true,
+                                tone: BatteryGauge.shared.tone(percent: Int32(b), updatedAt: f.updatedAt.epoch, now: now.epoch)).frame(minHeight: 32)
+                    statLabel(FriendCard.shared.batteryLabel(updatedAt: f.updatedAt.epoch, now: now.epoch, sp: sp))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(FriendCard.shared.batteryName(sp: sp)) \(b)%")
+            }
+        }
+        if ownLine { place(f, sp: sp) }
+    }
+
+    private func place(_ f: Friend, sp: Speech) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            PlaceName(name: FriendCard.shared.place(way: f.currentWay, activity: f.activity, sp: sp)).frame(minHeight: 32)
+            statLabel(FriendCard.shared.placeLabel(way: f.currentWay, activity: f.activity, stale: f.isStale(now: now), sp: sp))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func statLabel(_ s: String) -> some View {
+        Text(s).font(.body(13, .semibold)).foregroundStyle(CardColor.onHero).fitLines(2, scale: 0.85)
+    }
+
+    /// "Add friend", then "Request sent" with a tick (or "Accept friend request" when they asked first).
+    @ViewBuilder private func addButton(_ sp: Speech) -> some View {
+        let sent = bond == .asked
+        let label = sent ? FriendCard.shared.requestSent(sp: sp)
+            : bond == .theyAsked ? FriendCard.shared.acceptRequest(sp: sp) : FriendCard.shared.addFriend(sp: sp)
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: onAddFriend) {
+                HStack(spacing: 10) {
+                    Image(systemName: sent ? "checkmark" : "person.badge.plus").font(.system(size: 19, weight: .bold))
+                    Text(label).font(.body(17, .heavy)).fitLines(2, scale: 0.8)
+                }
+                .foregroundStyle(sent ? Color.white : Color.brandNight)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(sent ? CardColor.sent : Color.brandTeal, in: RoundedRectangle(cornerRadius: 18))
+            }
+            .buttonStyle(TilePress())
+            .allowsHitTesting(!sent)
+            .accessibilityRemoveTraits(sent ? .isButton : [])
+            .accessibilityIdentifier("addFriend")
+            if let bondNote { Text(bondNote).font(.body(13, .semibold)).foregroundStyle(.white).fitLines(nil) }
+        }
+        .sensoryFeedback(.success, trigger: sent) { _, now in now }
+        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: sent)
+    }
+}
+
+/// "RED 77" big; longer names smaller on one line, then two small lines ("RED 66 RASTKOGEL PANORAMAABFAHRT").
+private struct PlaceName: View {
+    let name: String
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            line(28); line(24); line(20)
+            Text(name).font(.display(15)).fitLines(3, scale: 0.8).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(.white)
+    }
+    private func line(_ size: CGFloat) -> some View { Text(name).font(.display(size)).lineLimit(1).fixedSize() }
+}
+
+/// The iPhone's own battery look: filled to its level, the number on it.
+private struct CardBattery: View {
+    let percent: Int
+    let charging: Bool
+    let tone: BatteryGauge.Tone
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
+
+    var body: some View {
+        let k = min(unit, 1.5)
+        let fill: Color = tone == .critical ? .brandSignal : tone == .stale ? CardColor.onHero : .brandTeal
+        HStack(spacing: 2) {
+            HStack(spacing: 0) {
+                Text("\(percent)").font(.custom("Manrope-ExtraBold", fixedSize: 18 * k))
+                if charging { Image(systemName: "bolt.fill").font(.system(size: 10 * k, weight: .black)) }
+            }
+            .foregroundStyle(Color.brandNight)
+            .frame(width: 52 * k, height: 27 * k)
+            .background(alignment: .leading) {
+                ZStack(alignment: .leading) {
+                    CardColor.batteryEmpty
+                    fill.frame(width: 52 * k * BatteryGauge.shared.level(percent: Int32(percent)))
                 }
             }
+            .clipShape(RoundedRectangle(cornerRadius: 9 * k, style: .continuous))
+            UnevenRoundedRectangle(bottomTrailingRadius: 4, topTrailingRadius: 4).fill(CardColor.batteryEmpty).frame(width: 4, height: 10)
         }
     }
 }
 
-/// The conversation, slim: mine on the right in teal, theirs on the left; a pinned one opens the way there.
-private struct QuickThreadView: View {
+/// The conversation: mine on the right in teal, theirs on the left; a pinned one opens the way there.
+private struct FriendConversation: View {
     @Environment(AppModel.self) private var model
     let messages: [QuickMessage]
     let meId: String
     let go: (QuickMessage, Coordinate) -> Void
+    @State private var all = false
 
-    var body: some View { trackedBody.tracked("QuickThreadView") }
-
-    @ViewBuilder private var trackedBody: some View {
-        let sp = model.speech
-        VStack(spacing: 6) {
-            ForEach(messages.suffix(8), id: \.id) { m in
-                let mine = m.fromId == meId
-                let help = m.code == QuickCode.needHelp.wire
-                HStack {
-                    if mine { Spacer(minLength: 48) }
-                    VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
-                        Button { if let pin = m.pin { go(m, pin) } } label: {
-                            HStack(spacing: 5) {
-                                if m.pin != nil { Image(systemName: "mappin.circle.fill").font(.system(size: 13, weight: .bold)) }
-                                Text(QuickMessages.shared.text(m: m, sp: sp)).font(.body(14, .semibold)).multilineTextAlignment(mine ? .trailing : .leading)
-                            }
-                            .padding(.horizontal, 12).padding(.vertical, 7)
-                            .foregroundStyle(help ? Color.white : (mine ? Color.brandNight : Color.brandInk))
-                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(help ? Color.red : (mine ? Color.brandTeal.opacity(m.isPending ? 0.5 : 0.9) : Color(.secondarySystemGroupedBackground))))
-                        }
-                        .buttonStyle(.plain).disabled(m.pin == nil)
-                        Text([Format.time(m.at), mine ? QuickMessages.shared.stateLine(m: m, sp: sp) : nil].compactMap { $0 }.joined(separator: " · "))
-                            .font(.body(11, .medium)).foregroundStyle(m.isFailed ? Color.red : Color.secondary)
-                    }
-                    if !mine { Spacer(minLength: 48) }
+    var body: some View {
+        let shown = Int(FriendCard.shared.SHOWN)
+        VStack(spacing: 8) {
+            if !all, messages.count > shown {
+                Button { all = true } label: {
+                    Text(FriendCard.shared.earlier(sp: model.speech)).font(.body(13, .bold)).foregroundStyle(Color.brandLink)
+                        .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
+            ForEach(all ? messages : Array(messages.suffix(shown)), id: \.id) { m in
+                MessageBubble(message: m, mine: m.fromId == meId, go: go)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("conversation")
+    }
+}
+
+/// One message. Slide it to see when it was sent.
+struct MessageBubble: View {
+    @Environment(AppModel.self) private var model
+    let message: QuickMessage
+    let mine: Bool
+    let go: (QuickMessage, Coordinate) -> Void
+    @State private var slide: CGFloat = 0
+    @ScaledMetric(relativeTo: .body) private var room: CGFloat = 64
+
+    var body: some View {
+        let sp = model.speech
+        let said = QuickMessages.shared.text(m: message, sp: sp)
+        let time = Format.time(message.at)
+        VStack(alignment: mine ? .trailing : .leading, spacing: 3) {
+            ZStack(alignment: mine ? .trailing : .leading) {
+                Text(time).font(.body(13, .bold)).foregroundStyle(CardColor.muted).lineLimit(1).opacity(slide / room).accessibilityHidden(true)
+                bubble(said).offset(x: mine ? -slide : slide)
+            }
+            .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance: 12)
+                .onChanged { g in
+                    // Sideways only, so the card still scrolls. Mine slides left, theirs right: into the empty side.
+                    guard abs(g.translation.width) > abs(g.translation.height) else { return }
+                    slide = min(room, max(0, mine ? -g.translation.width : g.translation.width))
+                }
+                .onEnded { _ in withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { slide = 0 } })
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(said), \(time)")
+            .accessibilityAddTraits(message.pin == nil ? [] : .isButton)
+            .accessibilityAction { if let pin = message.pin { go(message, pin) } }
+            if mine, let state = QuickMessages.shared.stateLine(m: message, sp: sp) {
+                Text(state).font(.body(12, .semibold)).foregroundStyle(message.isFailed ? CardColor.failed : CardColor.muted).fitLines(nil)
+            }
+        }
+    }
+
+    @ViewBuilder private func bubble(_ said: String) -> some View {
+        let help = message.code == QuickCode.needHelp.wire
+        let look = HStack(spacing: 8) {
+            if message.pin != nil { Image(systemName: "mappin.and.ellipse").font(.system(size: 17, weight: .bold)) }
+            Text(said).font(.body(16, .bold)).multilineTextAlignment(.leading).fitLines(nil)
+        }
+        .foregroundStyle(help || mine ? Color.brandNight : CardColor.ink)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(minHeight: message.pin == nil ? 0 : 48)
+        .background(help ? Color.brandSignal : mine ? Color.brandTeal : CardColor.tile,
+                    in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: mine ? 18 : 5, bottomTrailingRadius: mine ? 5 : 18, topTrailingRadius: 18))
+        .frame(maxWidth: 290, alignment: mine ? .trailing : .leading)
+        if let pin = message.pin {
+            Button { go(message, pin) } label: { look }.buttonStyle(TilePress())
+        } else {
+            look
         }
     }
 }
 
-/// A teal dot that breathes: this friend's position is live.
-private struct LiveDot: View {
-    @State private var on = false
+/// One tap sends it: icon square and words. Replies to their question are teal.
+struct TileLabel: View {
+    let symbol: String
+    let label: String
+    let reply: Bool
+
     var body: some View {
-        Circle().fill(Color.brandTeal).frame(width: 8, height: 8)
-            .background(Circle().fill(Color.brandTeal.opacity(0.5)).scaleEffect(on ? 2.4 : 1).opacity(on ? 0 : 1))
-            .onAppear { withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { on = true } }
-            .accessibilityHidden(true)
+        // A long single word gets a smaller size rather than a break in the middle.
+        let long = label.split(separator: " ").contains { $0.count > 13 }
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(reply ? Color.brandTeal : CardColor.icon)
+                .frame(width: 32, height: 32)
+                .background(reply ? Color.brandNight : CardColor.iconBox, in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            Text(label).font(.body(long ? 13 : 15, .heavy)).foregroundStyle(reply ? Color.brandNight : CardColor.ink)
+                .multilineTextAlignment(.leading).fitLines(nil).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 64, maxHeight: .infinity)
+        .background(reply ? Color.brandTeal : CardColor.tile, in: RoundedRectangle(cornerRadius: 20))
+        .shadow(color: CardColor.line, radius: 0, x: 0, y: 2)
+    }
+}
+
+private struct WayLabel: View {
+    let symbol: String
+    let label: String
+    let detail: String?
+    let primary: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 22, weight: .bold)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label).font(.body(15, .heavy)).fitLines(nil)
+                if let detail { Text(detail).font(.body(13, .semibold)).fitLines(nil) }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(primary ? Color.white : CardColor.way)
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 72, maxHeight: .infinity)
+        .background(primary ? Color.brandBlue : CardColor.tile, in: RoundedRectangle(cornerRadius: 20))
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(primary ? Color.brandBlue : CardColor.edge, lineWidth: 2) }
+    }
+}
+
+/// "Write your own", open: a box (up to 140 characters) and a send button.
+struct WriteBox: View {
+    @Environment(AppModel.self) private var model
+    let placeholder: String
+    let send: (String) -> Void
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let sp = model.speech
+        let ready = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        HStack(spacing: 8) {
+            TextField(placeholder, text: $draft,
+                      prompt: Text(placeholder).foregroundStyle(CardColor.muted), axis: .vertical)
+                .font(.body(16, .semibold)).foregroundStyle(CardColor.ink).tint(CardColor.edge)
+                .lineLimit(1...5).submitLabel(.send).focused($focused)
+                .onChange(of: draft) { _, now in
+                    // "Send" on the keyboard types a new line in a box that grows.
+                    let enter = now.hasSuffix("\n")
+                    let fits = QuickMessages.shared.limit(text: enter ? String(now.dropLast()) : now)
+                    if fits != now { draft = fits }
+                    if enter, !fits.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { send(fits) }
+                }
+                .accessibilityIdentifier("messageBox")
+            Button { send(draft) } label: {
+                Image(systemName: "arrow.up").font(.system(size: 20, weight: .bold)).foregroundStyle(ready ? Color.white : CardColor.muted)
+                    .frame(width: 48, height: 48).background(ready ? Color.brandBlue : CardColor.line, in: RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(TilePress()).disabled(!ready)
+            .accessibilityLabel(FriendCard.shared.send(sp: sp))
+            .accessibilityIdentifier("sendMessage")
+        }
+        .padding(.leading, 16).padding([.trailing, .vertical], 8)
+        .frame(minHeight: 64)
+        .background(CardColor.tile, in: RoundedRectangle(cornerRadius: 20))
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(CardColor.edge, lineWidth: 2) }
+        .onAppear { focused = true }
     }
 }

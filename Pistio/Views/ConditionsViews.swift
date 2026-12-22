@@ -17,7 +17,7 @@ struct ConditionsLine: View {
         let c = model.weather.cached(q)
         Button(action: { Analytics.tap("conditions_line"); onTap() }) {
             HStack(spacing: 6) {
-                Image(systemName: WeatherIcon.name(c?.top?.code.map { Int(truncating: $0) }))
+                Image(systemName: WeatherIcon.name(c?.main?.code.map { Int(truncating: $0) }))
                     .symbolRenderingMode(.multicolor)
                 Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.t(en: "Conditions, forecast and webcams", ro: "Condiții, prognoză și camere"))
                     .fitLines(2, scale: 0.85)
@@ -115,10 +115,13 @@ struct ConditionsPlaceholder: View {
 /// TOP · 1,980 m −6° Sunny · wind 25 km/h | BASE · 1,400 m −1° Fog.
 struct WeatherTiles: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     let c: ResortConditions
 
     var body: some View {
-        HStack(spacing: 10) {
+        // Large text: one above the other, so "wind 12 km/h" keeps its words whole.
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             if let t = c.top { tile(ConditionsWords.shared.topTitle(w: t, s: model.speech), t, dark: true) }
             if let b = c.base { tile(ConditionsWords.shared.baseTitle(w: b, s: model.speech), b, dark: false) }
         }
@@ -131,7 +134,7 @@ struct WeatherTiles: View {
                 Text(ConditionsWords.shared.temp(c: w.tempC)).font(.display(34))
                 Image(systemName: WeatherIcon.name(w.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).font(.title3)
             }
-            Text(ConditionsWords.shared.tileDetail(w: w, s: model.speech)).font(.body(13)).lineLimit(2)
+            Text(ConditionsWords.shared.tileDetail(w: w, s: model.speech)).font(.body(13)).fitLines(type.isAccessibilitySize ? 4 : 2, scale: 0.7)
                 .foregroundStyle(dark ? .white.opacity(0.8) : .secondary)
         }
         .foregroundStyle(dark ? .white : Color.brandInk)
@@ -141,25 +144,82 @@ struct WeatherTiles: View {
     }
 }
 
+/// Today's skiing hours next to yesterday's: what the 7 AM briefing opens. "WARMER AND SUNNIER", then line by line.
+struct DayCompareCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
+    let c: DayCompare
+
+    var body: some View {
+        let sp = model.speech, f = StayReporter.fahrenheit, words = BriefingWords.shared
+        // Large text: the difference goes under today's value, which then keeps its full size.
+        let value = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        VStack(alignment: .leading, spacing: 10) {
+            Text(words.title(c: c, s: sp)).font(.body(11, .bold)).tracking(1).foregroundStyle(Color.brandTeal).fitLines(2, scale: 0.7)
+            if let h = words.headline(c: c, f: f, s: sp) {
+                Text(h.uppercased()).font(.display(28)).fitLines(3, scale: 0.6)
+            }
+            HStack(alignment: .top, spacing: 12) {
+                column(words.todayTitle(s: sp)).font(.body(13, .bold))
+                if c.yesterday != nil { column(words.yesterdayTitle(s: sp)).font(.body(13)).foregroundStyle(.white.opacity(0.8)) }
+            }
+            ForEach(words.rows(c: c, f: f, s: sp), id: \.key) { r in
+                Rectangle().fill(.white.opacity(0.14)).frame(height: 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(r.label).font(.body(13)).foregroundStyle(.white.opacity(0.8))
+                    HStack(spacing: 12) {
+                        value {
+                            Text(r.today).font(.body(20, .bold)).fitLines(2, scale: 0.5)
+                            if let d = r.change {
+                                Text(d).font(.body(12, .bold)).foregroundStyle(Color.brandNavy).fitLines(1, scale: 0.5)
+                                    .padding(.horizontal, 8).padding(.vertical, 2)
+                                    .background(r.up ? Color.brandTeal : Color.brandIce, in: Capsule())
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if c.yesterday != nil {
+                            column(r.yesterday ?? "–").font(.body(17)).foregroundStyle(.white.opacity(0.8))
+                        }
+                    }
+                }
+                // One stop for VoiceOver: "Temperature, −3°C, +4°, −7°C".
+                .accessibilityElement(children: .combine)
+            }
+            Text(words.note(c: c, s: sp)).font(.body(12)).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16).background(Brand.hero, in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityIdentifier("dayCompare")
+    }
+
+    private func column(_ s: String) -> some View { Text(s).fitLines(3, scale: 0.5).frame(maxWidth: .infinity, alignment: .leading) }
+}
+
 /// "Skiers say: sunny, icy." · "3 reports, last 12 min ago" · How is it?
 struct ReportsBlock: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     let c: ResortConditions
     let info: ResortInfo
     @State private var asking = false
 
     var body: some View {
         let sp = model.speech
-        HStack(spacing: 12) {
+        let large = type.isAccessibilitySize
+        // Large text: the button goes under the words, which then get the full width.
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(ConditionsWords.shared.reportsLine(r: c.reports, now: Date().epoch, s: sp) ?? sp.t(en: "What's it like up there?", ro: "Cum e sus?"))
                     .font(.body(15, .semibold)).foregroundStyle(Color.brandInk)
                 Text(ConditionsWords.shared.reportsDetail(r: c.reports, now: Date().epoch, s: sp)).font(.body(12)).foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
+            if !large { Spacer(minLength: 0) }
             Button(sp.t(en: "How is it?", ro: "Cum e?")) { Analytics.tap("how_is_it"); asking = true }
                 .font(.body(14, .bold)).buttonStyle(.borderedProminent).tint(Color.brandBlue)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
         .sheet(isPresented: $asking) { HowIsItSheet(info: info).presentationDetents([.medium]) }
     }
@@ -436,6 +496,7 @@ struct ResortPageView: View {
                 .padding(.horizontal, -16)
                 stats(c)
                 if let c {
+                    if let d = c.compare, d.isCurrent(now: Date().epoch) { DayCompareCard(c: d) }
                     section(sp.t(en: "WEATHER NOW", ro: "VREMEA ACUM")) { WeatherTiles(c: c) }
                     ReportsBlock(c: c, info: info)
                     if !c.forecast.isEmpty { section(ConditionsWords.shared.forecastTitle(c: c, days: Int32(min(7, c.forecast.count)), s: sp)) { ForecastList(c: c) } }
@@ -544,7 +605,7 @@ struct ExploreView: View {
                 Text(r.subtitle(s: model.speech)).font(.body(13)).foregroundStyle(.secondary).fitLines(2)
             }
             Spacer(minLength: 0)
-            if let t = c?.top?.tempC { Text(ConditionsWords.shared.temp(c: t)).font(.body(15, .bold)).foregroundStyle(Color.brandInk) }
+            if let t = c?.main?.tempC { Text(ConditionsWords.shared.temp(c: t)).font(.body(15, .bold)).foregroundStyle(Color.brandInk) }
         }
     }
 }

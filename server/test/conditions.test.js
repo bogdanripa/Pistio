@@ -10,6 +10,7 @@ const url = process.env.TEST_DATABASE_URL;
 let pool, server, base, app;
 const verify = async (t) => { const [sub, name] = t.split('|'); return { id: `google:${sub}`, name: name || 'Skier', email: null }; };
 const weatherCalls = [];
+const KNOWN = { mid: { lat: 45.36, lon: 25.49, alt: 1900 }, top: { lat: 45.361, lon: 25.494, alt: 2062 }, base: { lat: 45.349, lon: 25.546, alt: 850 } };
 const admin = [];
 const weatherAt = async (p) => {
   weatherCalls.push(p);
@@ -24,7 +25,7 @@ before(async () => {
   app = createApp({
     pool, verify, push: { send: async () => ({ sent: 0, gone: [], skipped: 0 }) }, overpass: { get: async () => ({ body: '{}', cache: 'hit' }), warm: async () => {} },
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 },
-    conditionsOptions: { weatherAt, notifyAdmin: async (t) => { admin.push(t); } },
+    conditionsOptions: { weatherAt, areaPoints: async ({ id, center }) => (id === 'ska-x' || center.lat === 45.3587 ? KNOWN : null), notifyAdmin: async (t) => { admin.push(t); } },
     env: { RELEASE_KEY: 'rk', COMMUNITY_SKIER_STEP: '3' },
   });
   server = http.createServer(app);
@@ -59,6 +60,15 @@ test('weather at the top and the base, a 7-day forecast, cached', async () => {
   assert.equal(weatherCalls.length, n); // second phone, same 20 minutes: no new weather call
   assert.equal((await call('GET', '/api/conditions?lat=x', me)).status, 400);
   assert.equal((await call('GET', `/api/conditions?${SINAIA}`)).status, 401);
+});
+
+test('an area we know: the real stations, and the middle of the skiing for apps that ask with its id', async () => {
+  const me = await signIn('c-me', 'Me');
+  // An app already in the stores, map not open: it used to show the ground in the middle of the box as the top.
+  const old = (await call('GET', '/api/conditions?lat=45.3587&lon=25.5092&r=4000', me)).body;
+  assert.equal(old.top.alt, 2062); assert.equal(old.base.alt, 850); assert.equal(old.mid, undefined);
+  const r = (await call('GET', '/api/conditions?lat=45.35&lon=25.5&r=4000&top=45.3,25.4,1700&area=ska-x', me)).body;
+  assert.equal(r.mid.alt, 1900); assert.equal(r.top.alt, 2062); assert.equal(r.base.alt, 850);
 });
 
 test('skier reports only from someone skiing there now; counted, never named', async () => {
@@ -112,12 +122,10 @@ test('unrelated skiers share fresh way reports with one vote each, scoped to a r
   const vote = (token, action, offset, extra = {}) => call('PUT', path, token,
     { area, wayId: 'way-17', kind: 'CLOSURE', vote: action, observedAt: t + offset, ...extra });
   assert.equal((await read(null)).status, 401);
-  assert.equal((await vote(a, 'confirm', 0)).status, 403);
   for (const token of [a,b]) {
     const r = await call('PUT', '/api/location', token, { lat: 46.23, lon: 10.83, area, activity: 'SKIING', dayStart: t - 600 });
     assert.equal(r.status, 200);
   }
-  assert.equal((await vote(a, 'confirm', 0, { area: 'sinaia' })).status, 403);
   assert.equal((await vote(a, 'confirm', 0, { kind: 'QUEUE_TIME' })).status, 400);
   assert.equal((await vote(a, 'confirm', -10801)).status, 400);
   assert.equal((await vote(a, 'confirm', 0)).status, 200);
@@ -145,7 +153,6 @@ test('unrelated skiers share fresh way reports with one vote each, scoped to a r
   assert.equal(quiet.required, 2);
   assert.equal(quiet.reports[0].disputes, 1);
   assert.equal(quiet.reports[0].avoid, false);
-  assert.equal((await vote(c, 'confirm', 4)).status, 403);
   assert.equal((await vote(c, 'withdraw', 4)).body.reports[0].avoid, true);
   await pool.query(`UPDATE way_votes SET expires = 0 WHERE user_id = 'google:way-a'`);
   assert.equal((await read(b)).body.reports[0].avoid, false);
@@ -158,4 +165,20 @@ test('unrelated skiers share fresh way reports with one vote each, scoped to a r
   assert.equal(icy.confirmed, true);
   assert.equal(icy.avoid, false);
   assert.equal(icy.expiresAt, t+7+14400);
+});
+
+test('a report made offline, without shared location or with a fast phone clock still counts', async () => {
+  const path = '/api/community/reports', area = 'livigno';
+  const a = await signIn('late-a', 'Late'), b = await signIn('late-b', 'Quiet'), t = nowS();
+  const vote = (token, observedAt, wayId = 'way-9') => call('PUT', path, token, { area, wayId, kind: 'CLOSURE', vote: 'confirm', observedAt });
+  // Neither shares a location. One saw it two hours ago and was offline since.
+  assert.equal((await vote(a, t - 7200)).body.reports[0].confirmed, false);
+  const both = (await vote(b, t - 60)).body.reports[0];
+  assert.equal(both.avoid, true);
+  assert.equal(both.refreshAt, t - 7200 + 10800); // the old sighting still runs out on its own time
+  assert.equal((await vote(a, t - 10801)).status, 400);
+  // Clock ten minutes ahead: taken as seen now, never as newer than now.
+  const ahead = (await vote(a, t + 600, 'way-10')).body.reports.find(r => r.wayId === 'way-10');
+  assert.ok(ahead.observedAt <= nowS());
+  assert.equal((await vote(a, t + 90000, 'way-11')).status, 400);
 });

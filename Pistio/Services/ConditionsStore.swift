@@ -43,6 +43,21 @@ final class ConditionsStore {
         }
     }
 
+    #if DEBUG
+    /// Screenshots and UI tests (`-demoBriefing YES`): conditions as if just loaded, today next to yesterday. Memory only.
+    func debugBriefing(_ q: ConditionsAsk) {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+        let json = """
+        {"top":{"alt":2504,"tempC":-4,"code":0,"windKmh":12},"base":{"alt":1520,"tempC":1,"code":1,"windKmh":5},
+         "compare":{"day":"\(f.string(from: Date()))","utcOffsetS":\(TimeZone.current.secondsFromGMT()),"alt":2504,
+          "today":{"tempC":-3,"feelsC":-6,"code":0,"sunH":7},"yesterday":{"tempC":-7,"feelsC":-11,"code":73,"sunH":2}}}
+        """
+        guard let c = PistioJson.shared.decodeConditions(s: json) else { return }
+        cache[q.key] = CachedConditions(c: c, fetchedAt: Date().epoch)
+        byKey[q.key] = c
+    }
+    #endif
+
     private func save() {
         // Only the 12 most recent areas.
         let keep = cache.sorted { $0.value.fetchedAt > $1.value.fetchedAt }.prefix(12)
@@ -64,7 +79,7 @@ final class NotificationSettings {
     init(server: PistioServer) {
         self.server = server
         prefs = UserDefaults.standard.string(forKey: Self.key).flatMap { PistioJson.shared.decodeNotificationPrefs(s: $0) }
-            ?? NotifyPrefs(requests: true, friendDays: true, messages: true, groups: true, arrival: true, season: true, snow: true, updates: true)
+            ?? NotifyPrefs(requests: true, friendDays: true, messages: true, groups: true, arrival: true, season: true, snow: true, updates: true, briefing: true)
     }
 
     func refresh() async {

@@ -85,9 +85,9 @@ final class ImportCoordinator {
                 return importer.importFiles(files: files, existingFingerprints: known, now: Date().epoch)
             }.value
             for r in batchResults {
-                logbook.add(r.days)
+                let saved = logbook.add(r.days)
                 // Keep failed files around for retry; clear the rest from the inbox.
-                if r.status != .failed {
+                if saved, r.status != .failed {
                     FileStore.remove(FileStore.directory("inbox").appendingPathComponent(r.fileName))
                 }
             }

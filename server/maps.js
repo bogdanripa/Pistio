@@ -1,0 +1,214 @@
+// Ski-area maps as ready-made files. Every area of the apps' bundled catalog (and the presets) is one gzipped file in
+// a public Cloudflare R2 bucket, so phones download it from Cloudflare instead of from this server:
+//
+//   https://maps.pistioapp.com/v1/<area id>.json    what POST /api/area answers for that area (Overpass JSON)
+//
+// A phone that has the file asks again with its ETag (shared MapFiles.kt), so the bytes only change when the map does:
+// Overpass' own timestamps are left out. Data © OpenStreetMap contributors, ODbL: every file says so.
+// Areas outside the catalog keep going through POST /api/area and the overpass_cache table.
+
+import zlib from 'node:zlib';
+import { promisify } from 'node:util';
+import { areaPoints, createTerrain, findArea } from './areapoints.js';
+import { createStore } from './backup.js';
+import { mapQuery, parseCatalog, PRESETS, queryKey, roundBox } from './overpass.js';
+
+const gzip = promisify(zlib.gzip);
+const gunzip = promisify(zlib.gunzip);
+
+/** Bumped when the content changes in a way older apps can't read; they keep reading their own folder. */
+const FOLDER = 'v1';
+const HEADERS = { 'content-type': 'application/json', 'content-encoding': 'gzip', 'cache-control': 'public, max-age=3600' };
+
+const DAY = 86400;
+/** Areas someone opened lately are fetched again this often, the others less: the public map servers are shared. */
+const OPENED_DAYS = 6, OTHER_DAYS = 30;
+const PAUSE_MS = 45_000;
+/** Between two areas whose weather points are worked out from a file that's already there. */
+const POINTS_PAUSE_MS = 500;
+
+export const MAPS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS map_files (
+  id text PRIMARY KEY,
+  fetched_at double precision NOT NULL,
+  ways integer NOT NULL,
+  doubt integer,
+  complete boolean NOT NULL DEFAULT true,
+  opened_at double precision
+);
+`;
+
+export const fileKey = (id) => `${FOLDER}/${id}.json`;
+
+/** The public maps bucket, or null when it isn't configured. It never shares the private backups' bucket. */
+export function createMapStore(env, fetchImpl) {
+  if (!env.R2_MAPS_BUCKET || env.R2_MAPS_BUCKET === env.R2_BUCKET) return null;
+  return createStore({ ...env, R2_BUCKET: env.R2_MAPS_BUCKET }, fetchImpl);
+}
+
+/** The areas that get a file: the presets, then the catalog, biggest first. */
+export const mapAreas = (tsv) => [...Object.entries(PRESETS).map(([id, box]) => ({ id, box })), ...parseCatalog(tsv)];
+
+/** An Overpass answer as it's published: compact, without the timestamps, with the licence. Throws if it isn't one. */
+export function tidy(body) {
+  const { elements } = JSON.parse(body);
+  if (!Array.isArray(elements)) throw new Error('no elements');
+  const ways = elements.filter((e) => e.type === 'way' && (e.tags?.['piste:type'] || e.tags?.aerialway)).length;
+  const text = JSON.stringify({ copyright: 'Map data © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright', elements });
+  return { text, ways };
+}
+
+export function createMaps({ pool, overpass, store, areas, heightsAt = createTerrain(), log = console, now = () => Date.now() / 1000 }) {
+  const byBox = new Map();
+  for (const a of areas) { const k = roundBox(a.box).join(); if (!byBox.has(k)) byBox.set(k, a); }
+  const q = (text, params) => pool.query(text, params);
+
+  /**
+   * Stores one area's map and notes it. A map that lost more than half its slopes and lifts (a broken mirror) waits
+   * until the next fetch says the same. Returns whether it was stored.
+   */
+  async function publish(a, body, { fetchedAt = now(), complete = true } = {}) {
+    const { text, ways } = tidy(body);
+    if (!ways) throw new Error('no slopes or lifts');
+    const old = (await q('SELECT ways, doubt FROM map_files WHERE id = $1', [a.id])).rows[0];
+    if (old && ways < old.ways / 2 && old.doubt !== ways) {
+      await q('UPDATE map_files SET doubt = $2 WHERE id = $1', [a.id, ways]);
+      log.error(`maps: ${a.id} went from ${old.ways} to ${ways} slopes and lifts, kept the old one`);
+      return false;
+    }
+    await store.put(fileKey(a.id), await gzip(text, { level: 9 }), HEADERS);
+    await q(`INSERT INTO map_files (id, fetched_at, ways, complete) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (id) DO UPDATE SET fetched_at = EXCLUDED.fetched_at, ways = EXCLUDED.ways, complete = EXCLUDED.complete, doubt = NULL`,
+    [a.id, fetchedAt, ways, complete]);
+    // The database copy has done its job.
+    await q('DELETE FROM overpass_cache WHERE key = ANY($1)', [[queryKey(mapQuery(a.box)), queryKey(mapQuery(a.box, { peaks: false }))]]);
+    await notePoints(a, body).catch((e) => log.error(`maps: points of ${a.id}`, e.message));
+    return true;
+  }
+
+  /** Works out where the area's weather is taken (areapoints.js) from its map. */
+  async function notePoints(a, body) {
+    const p = await areaPoints(JSON.parse(body).elements, a.core, heightsAt);
+    if (p) {
+      await q(`INSERT INTO area_points (id, points, computed_at) VALUES ($1, $2, $3)
+               ON CONFLICT (id) DO UPDATE SET points = EXCLUDED.points, computed_at = EXCLUDED.computed_at`, [a.id, p, now()]);
+    }
+    return p;
+  }
+
+  async function read(a) {
+    const bytes = await store.get(fileKey(a.id));
+    if (!bytes) return null;
+    // fetch() has already unzipped it, going by its content-encoding.
+    return (bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzip(bytes) : bytes).toString('utf8');
+  }
+
+  /** Areas whose points someone is waiting for, so ten phones asking make one fetch. */
+  const wanted = new Set();
+  let line = Promise.resolve();
+  /** Gets one area's points ahead of its turn, in the background: from its file, or by publishing it now. */
+  function want(a) {
+    if (wanted.has(a.id)) return;
+    wanted.add(a.id);
+    line = line.then(async () => {
+      const body = (await q('SELECT 1 FROM map_files WHERE id = $1', [a.id])).rowCount ? await read(a) : null;
+      if (body) await notePoints(a, body); else await publish(a, await overpass.upstream(mapQuery(a.box)));
+    }).catch((e) => log.error(`maps: points of ${a.id}`, e.message))
+      // A failed one may be asked for again, but not at once.
+      .finally(() => setTimeout(() => wanted.delete(a.id), 10 * 60_000).unref());
+  }
+
+  /** { mid, top, base } of the ski area a phone means (findArea), or null while they aren't known. */
+  async function points(ask) {
+    const a = findArea(areas, ask);
+    if (!a) return null;
+    const row = (await q('SELECT points FROM area_points WHERE id = $1', [a.id])).rows[0];
+    if (!row) want(a);
+    return row?.points ?? null;
+  }
+
+  /**
+   * The background job for every area whose map was published before its points were worked out, or whose terrain
+   * couldn't be read then. New and refreshed maps get theirs in publish().
+   */
+  async function fillPoints({ pauseMs = POINTS_PAUSE_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    const ids = (await q('SELECT id FROM map_files m WHERE NOT EXISTS (SELECT 1 FROM area_points p WHERE p.id = m.id) ORDER BY opened_at DESC NULLS LAST, ways DESC')).rows;
+    let n = 0;
+    for (const { id } of ids) {
+      const a = areas.find((x) => x.id === id);
+      if (!a) continue;
+      try { const body = await read(a); if (body && await notePoints(a, body)) n++; } catch (e) { log.error(`maps: points of ${id}`, e.message); }
+      await sleep(pauseMs);
+    }
+    if (ids.length) log.log(`maps: points worked out for ${n} of ${ids.length} areas`);
+    return n;
+  }
+
+  /** For apps that still ask this server: the published map of the area with exactly this box, or null. */
+  async function get(box) {
+    const a = byBox.get(roundBox(box).join());
+    if (!a) return null;
+    const r = await q('UPDATE map_files SET opened_at = $2 WHERE id = $1', [a.id, now()]);
+    if (!r.rowCount) return null;
+    try {
+      return await read(a);
+    } catch (e) {
+      log.error('maps: read', e.message);
+      return null;
+    }
+  }
+
+  /** What to fetch now, in order: opened lately and a week old, no file yet, from before peaks (`complete` false), a month old. */
+  async function due() {
+    // Phones fetch files straight from Cloudflare; which areas are in use comes from the apps' diagnostic logs.
+    await q(`UPDATE map_files m SET opened_at = GREATEST(m.opened_at, l.at)
+               FROM (SELECT data->>'id' AS id, extract(epoch FROM max(ts)) AS at FROM logs
+                      WHERE category = 'area' AND event = 'load' GROUP BY 1) l WHERE l.id = m.id`);
+    const have = new Map((await q('SELECT id, fetched_at, complete, opened_at FROM map_files')).rows.map((r) => [r.id, r]));
+    const t = now();
+    const rank = (a) => {
+      const f = have.get(a.id);
+      if (!f) return 1;
+      const age = (t - f.fetched_at) / DAY;
+      const opened = f.opened_at && t - f.opened_at < 30 * DAY;
+      if (opened && (age > OPENED_DAYS || !f.complete)) return 0;
+      if (!f.complete) return 2;
+      return age > OTHER_DAYS ? 3 : null;
+    };
+    return areas.map((a) => ({ a, r: rank(a) })).filter((x) => x.r !== null).sort((x, y) => x.r - y.r).map((x) => x.a);
+  }
+
+  let running = false;
+  /**
+   * Publishes what's missing and refreshes what's old, one area every [pauseMs] (polite to the public map servers).
+   * Maps this server already had in its database go first, at once. A failed area waits for the next run.
+   */
+  async function run({ pauseMs = PAUSE_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    if (running) return null;
+    running = true;
+    const n = { moved: 0, fetched: 0, failed: 0 };
+    try {
+      const todo = await due();
+      const known = new Set((await q('SELECT id FROM map_files')).rows.map((r) => r.id));
+      const fetch = [];
+      for (const a of todo) {
+        let row = null, complete = true;
+        if (!known.has(a.id)) {
+          row = await overpass.peek(mapQuery(a.box));
+          if (!row) { row = await overpass.peek(mapQuery(a.box, { peaks: false })); complete = false; }
+        }
+        if (!row) { fetch.push(a); continue; }
+        try { await publish(a, row.body, { fetchedAt: row.fetchedAt, complete }); n.moved++; } catch (e) { n.failed++; log.error(`maps: moving ${a.id}`, e.message); }
+      }
+      if (n.moved) log.log(`maps: moved ${n.moved} from the database`);
+      for (const a of fetch) {
+        try { if (await publish(a, await overpass.upstream(mapQuery(a.box)))) n.fetched++; } catch (e) { n.failed++; log.error(`maps: ${a.id}`, e.message); }
+        await sleep(pauseMs);
+      }
+      log.log(`maps: run done, ${JSON.stringify(n)}`);
+      return n;
+    } finally { running = false; }
+  }
+
+  return { get, run, due, publish, points, fillPoints };
+}

@@ -17,14 +17,18 @@ final class AppModel {
     var showFriendOnMap: String?
     /// A tapped message notification: the Ski tab opens this friend's sheet (their conversation), then clears it.
     var openFriendSheet: String?
-    /// The friend whose sheet is on screen (their messages need no banner).
-    @ObservationIgnored var visibleFriendSheet: String?
+    /// A tapped group message: Friends opens this group's chat, then clears it.
+    var openGroupChat: String?
+    /// The chat on screen (`ChatKey`): its messages need no banner.
+    @ObservationIgnored var visibleChat: String?
     /// The slope or lift whose details are open on the Ski tab.
     var selectedWay: MapWay?
 
     let settings = AppSettings()
     let recorder = LocationRecorder()
     let logbook = LogbookStore()
+    /// Ski days backed up once a day, and brought back after sign-in.
+    let backup: DayBackupStore
     /// The skier routes are planned for: level and colours from Settings, speed from the last recorded days (PersonalPace).
     var routingProfile: SkierProfile {
         let recent = logbook.days.sorted { $0.start > $1.start }.prefix(10).map(\.stats)
@@ -83,6 +87,13 @@ final class AppModel {
         recorder.isRecording || (resorts.currentInfo != nil && !autoResort.away && !autoResort.browsing)
     }
 
+    /// My own GPS puts me at the open ski area: only then can I report there or vote on others' reports. Stricter than
+    /// `onLocation`, which stays true while a day records and I browse another resort.
+    var canReport: Bool {
+        guard let p = recorder.lastPoint else { return false }
+        return PistioCore.shared.liveReportOnSite(map: map, at: p.coordinate, fixTime: p.time, now: Date().epoch)
+    }
+
     /// Explore opens with its search field focused (the top bar's "Search ski areas", away from the slopes).
     var exploreSearch = false
     let friends: ServerFriendsService
@@ -138,7 +149,11 @@ final class AppModel {
     var userId: String { account.account?.userId ?? "device:\(settings.deviceID)" }
 
     private init() {
+        ConditionsText.shared.fahrenheit = StayReporter.fahrenheit
         importer = ImportCoordinator(logbook: logbook)
+        // Before anything can finish a day: a background relaunch may file one without the UI ever starting.
+        logbook.load()
+        backup = DayBackupStore(server: server, logbook: logbook)
         weather = ConditionsStore(server: server)
         notificationSettings = NotificationSettings(server: server)
         friends = ServerFriendsService(server: server)
@@ -147,6 +162,10 @@ final class AppModel {
         social = SocialStore(server: server)
         account.server = server
         let account = self.account
+        backup.user = {
+            account.account.flatMap { a in ["guest-", "dev-", "review:"].contains { a.id.hasPrefix($0) } ? nil : a.userId }
+        }
+        backup.recording = { [weak self] in self?.recorder.isRecording ?? false }
         // The server forgot this phone's session (expired, or revoked by an account change elsewhere).
         // Polls have stopped already (no token). The store reviewer has no Google or Apple account behind
         // the session, so they see the sign-in screen again; everyone else gets one quiet attempt to open
@@ -187,7 +206,7 @@ final class AppModel {
             self?.watch.push()
             self?.liveActivity.refresh()
         }
-        recorder.onFinishDay = { [weak self] day in
+        recorder.onFinishDay = { [weak self] day, track in
             self?.presence.clearNotifications()
             // The day is over: whatever waited for a connection goes now (or as soon as there is one).
             self?.uploads.finishDay()
@@ -197,11 +216,14 @@ final class AppModel {
             Task.detached(priority: .utility) {
                 let measured = PistioCore.shared.withLiftQueues(day: day, map: map)
                 await MainActor.run {
-                    self?.logbook.add([measured])
-                    Diag.log("recording", "day_finished", ["points": day.points.count, "runs": Int(day.stats.runs),
+                    // The recorder's copy goes only once the Logbook has the day on disk.
+                    let filed = self?.logbook.add([measured]) ?? false
+                    if filed { FileStore.remove(track) }
+                    Diag.log("recording", "day_finished", ["filed": filed, "points": day.points.count, "runs": Int(day.stats.runs),
                         "queues": measured.liftQueues.count, "skiing": day.stats.skiingTime, "lift": day.stats.liftTime, "top": day.stats.topSpeed])
                     if self?.recorder.isDemo == false { self?.learnPace(measured) }
                     self?.friendNudge.dayFinished()
+                    Task { await self?.backup.syncIfDue("finish") }
                 }
             }
         }
@@ -233,6 +255,8 @@ final class AppModel {
         social.onSocialReply = { [weak self] raw in self?.messages.merge(socialReply: raw) }
         messages.meId = { [weak self] in self?.userId ?? "" }
         messages.friendIds = { [weak self] in self?.social.linkedIds ?? [] }
+        messages.groupIds = { [weak self] in Set(self?.social.activeGroups.map(\.id) ?? []) }
+        messages.onRead = { [weak self] in self?.chatsRead(stillUnread: $0) }
         // Friends mode or group mode: what the map shows of who the server sent.
         friends.shows = { [weak self] f in
             SkiMode.shared.shows(id: f.id, isFriend: f.isFriend, group: self?.social.skiGroup)
@@ -255,7 +279,14 @@ final class AppModel {
             guard let r = self?.recorder, r.isRecording, !r.isDemo else { return nil }
             return r.points.first?.time
         }
-        friends.afterPoll = { [weak self] in await self?.rideShares.poll() }
+        friends.afterPoll = { [weak self] in
+            guard let self else { return }
+            await self.rideShares.poll()
+            if let map = self.resorts.current {
+                await self.contributions.syncReports(map: map, currentUser: { self.userId }, server: self.server,
+                                                     foreground: self.friends.foreground)
+            }
+        }
         friends.heading = { [weak self] in self?.headingTo }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
@@ -290,7 +321,8 @@ final class AppModel {
     /// or the silent restore at launch for one), then syncs friends and groups.
     func connectServer() async {
         guard let a = account.account, !isGuest else { return }
-        if !server.hasSession {
+        let fresh = !server.hasSession
+        if fresh {
             let name = settings.displayName == "Me" ? a.firstName : settings.displayName
             if account.isApple {
                 guard let ap = account.apple,
@@ -301,6 +333,8 @@ final class AppModel {
                 guard await server.signIn(idToken: token, name: name) else { return }
             }
         }
+        // Just signed in: this account's ski days come back (not waited for).
+        if fresh { Task { await backup.sync("sign_in") } }
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
         // Friend requests reach this iPhone while Pistio is closed (when the server has an APNs key).
         if server.hasSession, !askedForPushToken {
@@ -308,6 +342,7 @@ final class AppModel {
             UIApplication.shared.registerForRemoteNotifications()
         }
         await syncFriendDaysSetting()
+        stays.refresh()
     }
 
     /// "When friends start skiing" changed since the server last heard: tell it (one call, only after a change).
@@ -347,6 +382,7 @@ final class AppModel {
         social.putOff = []
         Task { await connectServer() }
         Task { await update.check() }
+        Task { await backup.syncIfDue("open") }
         // At a ski area: its conditions, once (fresh for 20 minutes; never polled).
         if let info = resorts.currentInfo, !autoResort.away, !autoResort.browsing {
             Task { await weather.load(conditionsQuery(info)) }
@@ -436,6 +472,11 @@ final class AppModel {
     /// registerForRemoteNotifications once per launch (iOS hands the token back; it rarely changes).
     @ObservationIgnored private var askedForPushToken = false
 
+    /// The token the server has for this iPhone (kept: background launches don't ask APNs again).
+    var serverPushToken: String? { UserDefaults.standard.string(forKey: "serverPushToken") }
+    /// The ski area I'm staying at, for the 7 AM weather briefing.
+    @ObservationIgnored private(set) lazy var stays = StayReporter(model: self)
+
     /// APNs gave this iPhone a token (UIApplicationDelegate): the server keeps it for my account.
     func pushTokenReceived(_ data: Data) {
         let token = data.map { String(format: "%02x", $0) }.joined()
@@ -454,6 +495,7 @@ final class AppModel {
             do {
                 try await server.putPushToken(token, sandbox: sandbox, lang: lang)
                 UserDefaults.standard.set(key, forKey: "pushTokenSent")
+                UserDefaults.standard.set(token, forKey: "serverPushToken")
                 Diag.log("push", "registered")
             }
             catch { Diag.log("push", "register_failed", ["status": PistioServer.status(of: error)], level: "warn") }
@@ -476,12 +518,39 @@ final class AppModel {
         }
     }
 
+    /// On the app's icon and the Friends tab: messages I haven't seen and requests to answer (the server counts the same
+    /// for its pushes).
+    var waiting: Int { social.requests.incoming.count + messages.unreadTotal }
+
+    /// No notifications left from chats I've read since, here or on another phone.
+    private func chatsRead(stillUnread: Set<String>) {
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { list in
+            let read = list.filter { n in
+                let info = n.request.content.userInfo
+                switch info["kind"] as? String {
+                case "friend_message": return (info["fromId"] as? String).map { !stillUnread.contains("u:\($0)") } ?? false
+                case "group_message": return (info["groupId"] as? String).map { !stillUnread.contains("g:\($0)") } ?? false
+                default: return false
+                }
+            }
+            if !read.isEmpty { center.removeDeliveredNotifications(withIdentifiers: read.map(\.request.identifier)) }
+        }
+    }
+
     /// A tapped friend-request notification: straight to Friends (the prompt shows there).
     func openedFriendNotification(kind: String = "", userInfo: [AnyHashable: Any] = [:]) {
         // A message: into the thread, and the friend's sheet opens on the map with the conversation.
         if kind == "friend_message", let m = messages.received(userInfo) {
             selectedTab = .ski
             openFriendSheet = m.fromId
+            Task { await connectServer() }
+            return
+        }
+        // A message in a group: its chat.
+        if kind == "group_message", let g = messages.received(userInfo)?.groupId {
+            selectedTab = .friends
+            openGroupChat = g
             Task { await connectServer() }
             return
         }
@@ -508,6 +577,7 @@ final class AppModel {
     @ObservationIgnored private var lastQueueCheck = Date.distantPast
 
     static let privacyURL = URL(string: "https://pistioapp.com/privacy.html")!
+    static let termsURL = URL(string: "https://pistioapp.com/terms.html")!
 
     /// "Delete account" (App Store 5.1.1(v)): the friends server forgets the account (friendships,
     /// groups, shared location), Google access is revoked, everything running stops, and all data on
@@ -515,7 +585,8 @@ final class AppModel {
     func deleteAccount() async {
         navigator.stop()
         messages.clear()
-        if recorder.isRecording { recorder.stopRecording() }
+        // Everything on this phone goes, today's track too.
+        if recorder.isRecording { recorder.discardRecording() }
         liveActivity.end()
         presence.clearNotifications()
         await account.deleteAccount()
@@ -541,6 +612,7 @@ final class AppModel {
         recorder.startMonitoring()
         observePlace()
         logbook.load()
+        fileUnfiledDays()
         #if DEBUG || PISTIO_REPLAY
         // `-importTrack <.skiz|.gpx>`: imports a day into the Logbook (screenshots of past days, tools/replay).
         if let path = UserDefaults.standard.string(forKey: "importTrack") { importer.enqueue(urls: [URL(fileURLWithPath: path)]) }
@@ -549,6 +621,12 @@ final class AppModel {
         #if DEBUG
         // `-discardDay YES` (UI tests): drop a day restored from the checkpoint, so tests start clean.
         if UserDefaults.standard.bool(forKey: "discardDay"), recorder.isRecording { recorder.discardRecording() }
+        // `-demoBriefing YES`: Madonna di Campiglio's page as the 7 AM briefing opens it, with made-up weather.
+        if UserDefaults.standard.bool(forKey: "demoBriefing"),
+           let area = SkiAreas.catalog.near(c: Coordinate(latitude: 46.23, longitude: 10.82), radius: 15_000).first {
+            weather.debugBriefing(conditionsQuery(area))
+            Task { try? await Task.sleep(for: .seconds(2)); self.resortPage = area }
+        }
         // `-exploreArea Sinaia` (debug builds): Explore's "Open slope map" on that area, for screenshots.
         if let name = UserDefaults.standard.string(forKey: "exploreArea"),
            let area = SkiAreas.catalog.areas.first(where: { $0.name == name || $0.id == name }) {
@@ -561,7 +639,7 @@ final class AppModel {
         social.load()
         #if DEBUG || PISTIO_REPLAY
         // `-demoGroup YES`: a group with two friends and one member who isn't a friend, for screenshots.
-        if UserDefaults.standard.bool(forKey: "demoGroup") { social.debugGroup(meId: userId, meName: settings.displayName); selectedTab = .friends }
+        if UserDefaults.standard.bool(forKey: "demoGroup") { social.debugGroup(meId: userId, meName: settings.displayName); messages.seedDemoGroup(); selectedTab = .friends }
         #endif
         #if DEBUG
         // Screenshots: -fakeFriendRequests YES -fakeFriendScene friends|day (see SocialStore.load).
@@ -582,12 +660,18 @@ final class AppModel {
             }
         }
         await resorts.loadLastResort()
-        Task { [weak self] in
-            while !Task.isCancelled {
-                if let self, self.friends.foreground, let map = self.resorts.current {
-                    await self.contributions.syncReports(map: map, currentUser: { self.userId }, server: self.server)
+    }
+
+    /// Days that were finished but never reached the Logbook (the app was ended, or the disk was full): filed now.
+    private func fileUnfiledDays() {
+        for (file, points) in recorder.unfiledDays() {
+            Task.detached(priority: .utility) { [weak self] in
+                let day = PistioCore.shared.recordedDay(points: points)
+                await MainActor.run {
+                    let filed = self?.logbook.add([day]) ?? false
+                    if filed { FileStore.remove(file) }
+                    Diag.log("logbook", "unfiled_day", ["filed": filed, "points": points.count], level: "warn")
                 }
-                try? await Task.sleep(for: .seconds(15))
             }
         }
     }
@@ -642,6 +726,10 @@ final class AppModel {
         guard let p = recorder.lastPoint else {
             Diag.log("report", "no_position", ["kind": kind.name], level: "warn")
             return (false, nil, sp.t(en: "Waiting for your position. Try again in a few seconds.", ro: "Aștept poziția. Încercați din nou în câteva secunde."))
+        }
+        guard canReport else {
+            Diag.log("report", "not_on_site", ["kind": kind.name], level: "warn")
+            return (false, nil, sp.t(en: "You can report once you're at this ski area.", ro: "Puteți raporta când sunteți în această zonă de schi."))
         }
         let way = PistioCore.shared.liveReportPin(map: map, at: p.coordinate)
         // The same report twice in ten minutes is a double tap, not news.
@@ -819,6 +907,7 @@ final class AppModel {
 
     private func handle(_ point: TrackPoint) {
         autoResort.onLocation(point.coordinate)
+        stays.passing(point.coordinate, at: point.time)
         checkNearby(point.coordinate)
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }
         if recorder.isRecording { social.skied() }
@@ -886,6 +975,10 @@ final class AppSettings {
     var nameConfirmed: Bool {
         didSet { UserDefaults.standard.set(nameConfirmed, forKey: "nameConfirmed") }
     }
+    /// Agreed to the rules for typed messages (asked once, before the first one).
+    var messageRulesAgreed: Bool {
+        didSet { UserDefaults.standard.set(messageRulesAgreed, forKey: "messageRulesAgreed") }
+    }
     var displayName: String {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }
     }
@@ -939,6 +1032,7 @@ final class AppSettings {
         ability = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         displayName = d.string(forKey: "displayName") ?? "Me"
         nameConfirmed = d.bool(forKey: "nameConfirmed")
+        messageRulesAgreed = d.bool(forKey: "messageRulesAgreed")
         shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
         notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true

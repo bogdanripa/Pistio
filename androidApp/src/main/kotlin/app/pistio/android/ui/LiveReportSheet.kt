@@ -109,8 +109,8 @@ fun LiveReportSheet(vm: AppViewModel, sp: Speech, onDone: () -> Unit) {
         }
         ReportTiles(vm, sp, onSent = { onDone() })
         NearbyReports(vm, sp, sp.t("Reported near you", "Raportat lângă tine"))
-        Text(sp.t("Slope and lift reports sync when your ski day and resort can be verified.",
-            "Raportările se sincronizează când ziua de schi și stațiunea pot fi verificate."),
+        Text(sp.t("Shared with skiers at this resort, without your name or position. No signal? It's sent later.",
+            "Se văd de schiorii din stațiune, fără numele sau poziția ta. Fără semnal? Se trimite mai târziu."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
     }
@@ -219,6 +219,7 @@ internal fun NearbyReports(vm: AppViewModel, sp: Speech, title: String, wayId: S
     val nearby = LiveReports.nearby(all, map?.id, if (wayId == null) here else null, now)
         .filter { wayId == null || it.wayId == wayId }.take(if (wayId == null) 6 else 8)
     if (nearby.isEmpty()) return
+    val canReport = remember(rec.lastPoint, map?.id) { vm.canReport() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(title)
         nearby.forEach { c ->
@@ -243,7 +244,7 @@ internal fun NearbyReports(vm: AppViewModel, sp: Speech, title: String, wayId: S
                         }
                         if (wayId == null) way?.let { WayBadge(it, sp) }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (mine || canReport) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (mine) {
                             Text(sp.t("Your report", "Raportul tău"), style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))

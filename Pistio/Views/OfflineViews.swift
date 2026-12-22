@@ -25,36 +25,6 @@ struct OfflineBadge: View {
     }
 }
 
-/// In a friend's sheet: where they're heading and when they should get there, as their phone last said.
-struct FriendHeadingRow: View {
-    @Environment(AppModel.self) private var model
-    let heading: HeadingTo
-    let updatedAt: Date
-
-    var body: some View {
-        let sp = model.speech
-        TimelineView(.periodic(from: .now, by: 30)) { ctx in
-            HStack(spacing: 12) {
-                Image(systemName: "flag.checkered").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.brandBlue)
-                    .frame(width: 36, height: 36).background(Circle().fill(Color.brandBlue.opacity(0.12)))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(FriendLive.shared.headingTitle(h: heading, sp: sp)).font(.body(16, .bold)).foregroundStyle(Color.brandInk).lineLimit(2)
-                    Text([FriendLive.shared.etaText(h: heading, now: ctx.date.epoch, sp: sp),
-                          sp.t(en: "said \(FriendLive.shared.ago(seconds: ctx.date.timeIntervalSince(updatedAt), sp: sp))",
-                               ro: "spus \(FriendLive.shared.ago(seconds: ctx.date.timeIntervalSince(updatedAt), sp: sp))")]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .font(.body(13, .semibold)).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("friendHeading")
-        }
-    }
-}
-
 /// On the map, for the friend whose sheet is open: their way to where they're heading (worked out on this phone,
 /// so it shows with no signal too) and a flag at the end.
 struct FriendHeadingOverlay: MapContent {
@@ -139,31 +109,5 @@ struct BatteryGlyph: View {
         case .critical: return Color(red: 0.88, green: 0.18, blue: 0.16)
         default: return Color.gray
         }
-    }
-}
-
-/// "Show on map" on a friend's sheet: off when there's no position to show; says how old an old one is.
-struct ShowOnMapButton: View {
-    @Environment(AppModel.self) private var model
-    let enabled: Bool
-    let stale: Bool
-    let ago: String
-    let action: () -> Void
-
-    var body: some View {
-        let sp = model.speech
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: "map.fill")
-                Text(sp.t(en: "Show on map", ro: "Arată pe hartă")).font(.body(15, .bold))
-                if enabled && stale {
-                    Text("· " + sp.t(en: "last seen \(ago) ago", ro: "văzut acum \(ago)")).font(.body(13, .semibold)).opacity(0.7)
-                }
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 4)
-        }
-        .buttonStyle(.bordered).tint(.brandBlue).buttonBorderShape(.capsule)
-        .disabled(!enabled)
-        .accessibilityIdentifier("showOnMap")
     }
 }

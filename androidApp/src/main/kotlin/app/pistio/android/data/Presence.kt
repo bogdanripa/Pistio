@@ -41,6 +41,8 @@ import app.pistio.core.presence.PresenceSample
 import app.pistio.core.presence.PresenceZone
 import app.pistio.core.presence.SkiStartDetector
 import app.pistio.core.presence.LiftBases
+import app.pistio.core.presence.Stays
+import app.pistio.core.presence.stayArea
 import kotlinx.coroutines.flow.first
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.Geofence
@@ -162,7 +164,7 @@ class PresenceManager(private val context: Context) {
         val here = memory.last?.coordinate
         val center = armedCenter()
         val stale = System.currentTimeMillis() - prefs.getLong("armedAtMs", 0) > 24 * 3600_000L
-        val moved = here != null && (center == null || center.distanceTo(here) > 15_000)
+        val moved = here != null && (center == null || center.distanceTo(here) > moveLimit)
         val rearm = !prefs.getBoolean("armed", false) || stale || moved || reason == "boot" || reason == "updated" || reason == "permission"
         // Several screens notice a permission change at once: one arming is enough.
         val justArmed = System.currentTimeMillis() - prefs.getLong("armedAtMs", 0) < 30_000 && prefs.getBoolean("armed", false)
@@ -170,6 +172,14 @@ class PresenceManager(private val context: Context) {
         if (!settings.autoStartDay && liftArea != null) disarmLiftFences("off")
         Diag.log("presence", "refresh", mapOf("reason" to reason, "on" to true, "rearmed" to rearm, "mode" to prefs.getString("mode", "away")))
     }
+
+    /** At (or close to) a ski area at the last check. */
+    private var staying: Boolean
+        get() = prefs.getBoolean("staying", false)
+        set(v) { prefs.edit().putBoolean("staying", v).apply() }
+
+    /** Moved this far (m) from where the geofences were armed: armed again around here. Inside the "moved away" circle. */
+    private val moveLimit: Double get() = if (staying) 8_000.0 else 15_000.0
 
     private fun armedCenter(): Coordinate? = if (!prefs.contains("armedLat")) null
         else Coordinate(prefs.getFloat("armedLat", 0f).toDouble(), prefs.getFloat("armedLon", 0f).toDouble())
@@ -190,7 +200,7 @@ class PresenceManager(private val context: Context) {
                 .build()
         }.toMutableList()
         if (here != null) fences += Geofence.Builder().setRequestId(MOVED)
-            .setCircularRegion(here.latitude, here.longitude, MOVED_RADIUS)
+            .setCircularRegion(here.latitude, here.longitude, if (staying) Stays.LEAVE_RADIUS_M.toFloat() else MOVED_RADIUS)
             .setExpirationDuration(Geofence.NEVER_EXPIRE)
             .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_EXIT)
             .setNotificationResponsiveness(10 * 60_000)
@@ -280,6 +290,7 @@ class PresenceManager(private val context: Context) {
     /** Decides from one fix: arrival notices, lift fences, stopping a day that started by itself. Main thread. */
     fun handle(sample: PresenceSample, reason: String): PresenceDecision {
         lastHandled = System.currentTimeMillis()
+        container.scope.launch { runCatching { container.stays.seen(sample.coordinate, sample.time) } }
         val day = today()
         val hour = hour()
         val recording = container.tracker.state.value.isRecording
@@ -306,9 +317,13 @@ class PresenceManager(private val context: Context) {
             if (n.kind != NudgeKind.FINISH) decision.resort?.let { r -> container.scope.launch { announceFriendsHere(r, sample.coordinate) } }
         }
         // Re-pick the 20 nearest ski areas after a long move.
+        // Staying at a ski area: a smaller "moved away" circle, so leaving ends the 7 AM briefing soon.
+        val stay = container.notificationSettings.current.value.briefing && pol.stayArea(sample.coordinate, null) != null
+        val changed = stay != staying
+        staying = stay
         val center = armedCenter()
-        if (monitoring && (before == null || before.distanceTo(sample.coordinate) > 15_000 || center == null ||
-                center.distanceTo(sample.coordinate) > 15_000)) armGeofences(sample.coordinate, "moved")
+        if (monitoring && (changed || before == null || before.distanceTo(sample.coordinate) > moveLimit || center == null ||
+                center.distanceTo(sample.coordinate) > moveLimit)) armGeofences(sample.coordinate, "moved")
         return decision
     }
 

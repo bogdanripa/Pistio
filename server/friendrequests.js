@@ -16,7 +16,9 @@
 
 import crypto from 'node:crypto';
 import { sameWorld } from './rideshare.js';
+import { NOT_BLOCKED } from './moderation.js';
 import { allows } from './notifyprefs.js';
+import { badgeCount } from './groupchat.js';
 
 export const FRIEND_REQUEST_SCHEMA = `
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_hash text;
@@ -78,7 +80,7 @@ export function isSkiing(loc, t) {
  * social(me), push ({ send }), limits ({ send, email }), salt, log.
  */
 export function friendRequestRoutes(ctx) {
-  const { q, HttpError, readJson, str, now, PIC, social, push, limits, salt = '', log = console } = ctx;
+  const { q, HttpError, readJson, str, now, PIC, social, push, limits, moderation, salt = '', log = console } = ctx;
 
   const person = (id, name, picture) => ({ id, name, picture: picture || undefined });
 
@@ -114,6 +116,7 @@ export function friendRequestRoutes(ctx) {
          FROM near n JOIN users u ON u.id = n.user_id
         WHERE u.id <> $1
           AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = $1 AND f.friend_id = u.id)
+          AND ${NOT_BLOCKED('$1', 'u.id')}
         GROUP BY u.id
         ORDER BY max(n.last) DESC
         LIMIT 200`, [me, t - NEARBY_DAYS * 86400, NEARBY_DAYS]);
@@ -146,14 +149,16 @@ export function friendRequestRoutes(ctx) {
   async function notify(userId, kind, name, data) {
     if (userId.startsWith('review:')) return;
     try {
-      const tokens = (await q(`SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1 AND ${allows('requests')}`, [userId])).rows;
+      const tokens = (await q(`SELECT token, platform, env, lang, chat FROM push_tokens WHERE user_id = $1 AND ${allows('requests')}`, [userId])).rows;
       if (!tokens.length) return;
       const loc = (await q('SELECT activity, paused, updated_at FROM locations WHERE user_id = $1', [userId])).rows[0];
       const quiet = isSkiing(loc, now());
+      // The app icon's number: a request waiting counts too (groupchat.js).
+      const badge = tokens.some((x) => x.chat) ? await badgeCount(q, userId, now()) : undefined;
       let gone = [];
       for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
         const out = await push.send(tokens.filter((x) => (x.lang || 'en') === lang),
-          { ...pushText(kind, name, lang), quiet, data: { kind: `friend_${kind}`, name, ...data } });
+          { ...pushText(kind, name, lang), quiet, badge, data: { kind: `friend_${kind}`, name, ...data } });
         gone = gone.concat(out.gone);
       }
       if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
@@ -251,6 +256,8 @@ export function friendRequestRoutes(ctx) {
         if ((await q('SELECT 1 FROM friendships WHERE user_id = $1 AND friend_id = $2', [me, them])).rowCount) {
           return { status: 'already_friends', friend: who };
         }
+        // Asking someone I blocked takes my block back.
+        await moderation.unblock(me, them);
         // They already asked me: that's a yes from both sides.
         const theirs = (await q(`SELECT id FROM friend_requests WHERE from_id = $1 AND to_id = $2 AND status = 'pending'`, [them, me])).rows[0];
         if (theirs) {
@@ -264,9 +271,9 @@ export function friendRequestRoutes(ctx) {
           [me, t - REQUEST_TTL_S])).rows[0].n;
         if (outgoing >= MAX_OUTGOING) throw new HttpError(429, 'too_many_pending');
         const declined = (await q(`SELECT 1 FROM friend_requests WHERE from_id = $1 AND to_id = $2 AND status = 'declined' AND responded_at > $3`,
-          [me, them, t - DECLINE_QUIET_S])).rowCount > 0;
+          [me, them, t - DECLINE_QUIET_S])).rowCount > 0 || await moderation.blockedBy(me, them);
         if (declined) {
-          // Declined lately: the sender isn't told, and the other person isn't asked again.
+          // Declined lately, or they blocked me: the sender isn't told, and the other person isn't asked again.
           log.log('friend request: quiet after decline', JSON.stringify({ via }));
           return { status: 'sent', request: { id: `quiet-${crypto.randomUUID()}`, to: who, createdAt: t } };
         }
@@ -311,12 +318,13 @@ export function friendRequestRoutes(ctx) {
         const lang = b.lang === 'ro' ? 'ro' : 'en';
         // Which build and store this phone runs (see versions.js): an update push goes to older ones only.
         const build = Number.isInteger(b.build) && b.build > 0 ? b.build : null;
+        // [texts]: this app shows typed messages (messages.js). [chat]: it has group chat and clears the icon's number (groupchat.js).
         const channel = ['appstore', 'testflight', 'play', 'apk'].includes(b.channel) ? b.channel : null;
-        await q(`INSERT INTO push_tokens (token, user_id, platform, env, lang, updated_at, app_build, channel) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        await q(`INSERT INTO push_tokens (token, user_id, platform, env, lang, updated_at, app_build, channel, texts, chat) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                  ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, env = EXCLUDED.env,
-                   lang = EXCLUDED.lang, updated_at = EXCLUDED.updated_at,
+                   lang = EXCLUDED.lang, updated_at = EXCLUDED.updated_at, texts = EXCLUDED.texts, chat = EXCLUDED.chat,
                    app_build = COALESCE(EXCLUDED.app_build, push_tokens.app_build), channel = COALESCE(EXCLUDED.channel, push_tokens.channel)`,
-          [token, me, platform, env, lang, now(), build, channel]);
+          [token, me, platform, env, lang, now(), build, channel, b.texts === true, b.chat === true]);
         // A handful of phones per person at most.
         await q(`DELETE FROM push_tokens WHERE user_id = $1 AND token NOT IN
                    (SELECT token FROM push_tokens WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 5)`, [me]);

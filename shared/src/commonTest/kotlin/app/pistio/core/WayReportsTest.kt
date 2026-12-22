@@ -98,6 +98,25 @@ class WayReportsTest {
         assertTrue(book.all.isEmpty())
     }
 
+    @Test fun onlyMyOwnRecentFixAtThisResortLetsMeReport() {
+        val at = SampleResort.top
+        assertTrue(LiveReports.onSite(map, at, now - 600, now))
+        assertFalse(LiveReports.onSite(map, at, now - 1801, now))
+        assertFalse(LiveReports.onSite(map, Coordinate(at.latitude + 0.5, at.longitude), now, now))
+        assertFalse(LiveReports.onSite(map, null, now, now))
+        assertFalse(LiveReports.onSite(null, at, now, now))
+    }
+
+    @Test fun reportsAreFetchedOnceAMinuteAndOnlyWhileLooking() {
+        val p = ReportPacer()
+        assertFalse(p.fetchDue("a", false, now))
+        assertTrue(p.fetchDue("a", true, now))
+        p.asked("a", now)
+        assertFalse(p.fetchDue("a", true, now + 45))
+        assertTrue(p.fetchDue("a", true, now + 60))
+        assertTrue(p.fetchDue("b", true, now + 1))
+    }
+
     @Test fun voteOnSomeoneElsesReport() {
         merge(snapshot(1))
         book.confirm(book.all.single().id, "me", now)

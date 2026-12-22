@@ -26,7 +26,7 @@ final class Navigator {
     @ObservationIgnored private let rerouteGate = RerouteGate()
     /// A clearly faster way than the one being followed (a lift got busy, you took another turn): offered, never switched to by itself.
     private(set) var faster: (route: Route, line: String)?
-    @ObservationIgnored private var lastFasterCheck = Date.distantPast
+    @ObservationIgnored private let offers = RouteOffers()
     /// Last thing said, numbered so the watch taps the wrist once per announcement.
     private(set) var lastSpoken: Announcement?
     private(set) var spokenId: Int64 = 0
@@ -345,15 +345,19 @@ final class Navigator {
         RouteAdvice.shared.etaLine(seconds: remainingSeconds, clock: Format.time(Date().addingTimeInterval(remainingSeconds)), sp: model.speech)
     }
 
-    /// Once a minute while guiding: would another way now be clearly faster (live queues, closures, where you are)?
+    /// Once a minute while guiding: is another way now clearly faster, or needed because a slope ahead was closed?
     private func checkForFasterRoute(from here: Coordinate) {
-        guard faster == nil, let current = route, let router = model.router, Date().timeIntervalSince(lastFasterCheck) > 60 else { return }
-        lastFasterCheck = Date()
+        let now = Date().epoch
+        guard let current = route, let router = model.router, offers.due(now: now) else { return }
+        let conditions = model.conditions
+        let closed = conditions.closedWays
+        guard offers.wanted(now: now, current: current, remaining: remaining, offered: faster?.route, closed: closed) else { return }
         // Same profile and conditions, but on the current route the live queues count too.
-        guard let alt = router.route(from: here, riding: ridingLift(at: here), toNode: current.destinationNode, profile: model.routingProfile, conditions: model.conditions),
-              let saved = RouteAdvice.shared.savings(remaining: remainingSeconds, current: current, alternative: alt)?.doubleValue else { return }
-        faster = (alt, RouteAdvice.shared.fasterLine(saved: saved, via: RouteAdvice.shared.via(current: current, alternative: alt), sp: model.speech))
-        Diag.log("routing", "faster_offered", ["saved": saved, "remaining": remainingSeconds, "alt": alt.duration])
+        guard let alt = router.route(from: here, riding: ridingLift(at: here), toNode: current.destinationNode, profile: model.routingProfile, conditions: conditions),
+              let offer = offers.offer(now: now, remainingSeconds: remainingSeconds, current: current, remaining: remaining,
+                                       alternative: alt, closed: closed, sp: model.speech) else { return }
+        faster = (alt, offer.line)
+        Diag.log("routing", "faster_offered", ["reason": offer.reason, "saved": offer.saved, "remaining": remainingSeconds, "alt": alt.duration])
     }
 
     /// "Take it" on the faster-route banner.
@@ -364,7 +368,7 @@ final class Navigator {
         follow(f.route, title: title ?? "", announce: false)
     }
 
-    func dismissFaster() { Diag.log("routing", "faster_dismissed"); faster = nil; lastFasterCheck = Date().addingTimeInterval(600) }
+    func dismissFaster() { Diag.log("routing", "faster_dismissed"); faster = nil; offers.dismissed(now: Date().epoch) }
 
     private func refresh() {
         next = guide?.next

@@ -80,7 +80,7 @@ test('a request that never finishes is cut after the grace period, so the contai
 
 test('the image ships every server module and checks its health', () => {
   const dockerfile = fs.readFileSync(path.join(here, '../../Dockerfile'), 'utf8');
-  const copy = dockerfile.split('\n').find((l) => l.startsWith('COPY server/server.js'));
+  const copy = dockerfile.split('\n').find((l) => l.startsWith('COPY ') && l.includes(' server/server.js '));
   const modules = fs.readdirSync(path.join(here, '..')).filter((f) => f.endsWith('.js'));
   for (const m of modules) assert.ok(copy.includes(`server/${m}`), `Dockerfile COPY is missing server/${m}`);
   assert.match(dockerfile, /HEALTHCHECK[\s\S]*\/api\/health/);

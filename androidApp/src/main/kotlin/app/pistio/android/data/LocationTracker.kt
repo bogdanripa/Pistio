@@ -85,7 +85,8 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     private val _state = MutableStateFlow(RecordingState())
     val state: StateFlow<RecordingState> = _state.asStateFlow()
 
-    var onDayFinished: ((SkiDay) -> Unit)? = null
+    /** The finished day, and the file that holds its track until the Logbook has it. */
+    var onDayFinished: ((SkiDay, File) -> Unit)? = null
     /** Every accepted fix (recording or not), for route progress and live sharing. */
     val listeners = mutableListOf<(TrackPoint) -> Unit>()
 
@@ -98,6 +99,13 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     private var lastStats = 0L
     private var lastCheckpoint = 0L
     private val checkpoint = File(context.filesDir, "recording/in-progress.json")
+    /** Finished days' tracks, kept until the Logbook has them: the process can die in between. */
+    private val unfiledDir = File(context.filesDir, "unfiled")
+
+    /** Days that were finished but never reached the Logbook, with the file to delete once they do. */
+    fun unfiledDays(): List<Pair<File, List<TrackPoint>>> = unfiledDir.listFiles().orEmpty().filter { it.name.endsWith(".json") }
+        .mapNotNull { f -> runCatching { f to PistioJson.decodePoints(f.readText()) }.getOrNull() }
+
     /** The ski area map, for matching a climb to a lift line. */
     var currentMap: () -> app.pistio.core.map.ResortMap? = { null }
     /** Restored from the checkpoint at launch; [resumeRestored] picks it up. */
@@ -382,17 +390,21 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         clock?.cancel()
         clock = null
         val recorded = points.toList()
-        val wasDemo = _state.value.demo
+        // A made-up demo morning is never saved to the Logbook (it would pass for a real day).
+        val keep = recorded.size >= 20 && !_state.value.demo
         points.clear()
+        // Its last checkpoint goes under another name at once; the whole track follows below. A new day may start any moment.
+        val unfiled = File(unfiledDir, "${java.util.UUID.randomUUID()}.json")
+        if (keep) { unfiledDir.mkdirs(); checkpoint.renameTo(unfiled) }
         checkpoint.delete()
         _state.update { it.copy(isRecording = false, pointCount = 0, liveStats = SkiDayStats(), startedAt = null,
             track = emptyList(), segments = emptyList(), runs = emptyList(), timeline = emptyList(), demo = false, state = null, activity = ActivityKind.STOPPED, pause = null) }
         updateService()
-        // A made-up demo morning is never saved to the Logbook (it would pass for a real day).
-        if (recorded.size >= 20 && !wasDemo) {
+        if (keep) {
             scope.launch {
+                withContext(Dispatchers.IO) { unfiled.writeWhole(PistioJson.encodePoints(recorded)) }
                 val day = withContext(Dispatchers.Default) { SkiDay.create(null, TrackSource.RECORDED, null, recorded) }
-                onDayFinished?.invoke(day)
+                onDayFinished?.invoke(day, unfiled)
             }
         }
     }
@@ -447,8 +459,9 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             lastCheckpoint = now
             val snapshot = points.toList()
             scope.launch(Dispatchers.IO) {
-                checkpoint.parentFile?.mkdirs()
-                checkpoint.writeText(PistioJson.encodePoints(snapshot))
+                checkpoint.writeWhole(PistioJson.encodePoints(snapshot))
+                // Finished meanwhile: the day is filed, don't leave a stale checkpoint behind.
+                withContext(Dispatchers.Main) { if (!_state.value.isRecording) checkpoint.delete() }
             }
         }
     }
