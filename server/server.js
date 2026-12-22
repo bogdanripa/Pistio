@@ -34,6 +34,7 @@ import { BRIEFING_SCHEMA, briefingRoutes } from './briefing.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
 import { WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
+import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
 import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
@@ -290,6 +291,7 @@ export function createApp({
   friendRequestLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
   emailLookupLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
   messageLimit = createRateLimiter({ max: MESSAGE_RATE, windowMs: 3600 * 1000 }),
+  reportLimit = createRateLimiter({ max: 20, windowMs: 3600 * 1000 }),
   push = createPush(),
   dayStartTiming = {},
   versionTiming = {},
@@ -352,17 +354,7 @@ export function createApp({
   }
 
   const dayStarts = dayStartRoutes({ q, readJson, now, push, ...dayStartTiming });
-  const requests = friendRequestRoutes({
-    q, HttpError, readJson, str, now, PIC, social, push, salt: env.EMAIL_HASH_SALT || '',
-    limits: { send: friendRequestLimit, email: emailLookupLimit },
-  });
-
-  const messages = messageRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
-  const versions = versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey: env.RELEASE_KEY, ...(versionTiming.quiet ? { quiet: versionTiming.quiet } : {}) });
-
-  const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
-  const reengage = reengageRoutes({ q, HttpError, readJson, str, now, push, ...reengageTiming });
-  // Webcam moderation: an email to Bogdan (SMTP_URL; ADMIN_NOTIFY_TO, else TESTFLIGHT_NOTIFY_TO), and WhatsApp
+  // Moderation (webcams, reported messages): an email to Bogdan (SMTP_URL; ADMIN_NOTIFY_TO, else TESTFLIGHT_NOTIFY_TO), and WhatsApp
   // when WHATSAPP_NOTIFY_URL is set (a webhook that takes { text }). No Telegram (Bogdan's choice).
   const adminMailer = env.SMTP_URL ? nodemailer.createTransport(env.SMTP_URL) : null;
   const adminTo = env.ADMIN_NOTIFY_TO || env.TESTFLIGHT_NOTIFY_TO;
@@ -381,6 +373,18 @@ export function createApp({
     const out = await Promise.allSettled(jobs);
     for (const r of out) if (r.status === 'rejected') console.error('admin notice:', r.reason?.message);
   };
+  const moderation = moderationRoutes({ q, HttpError, readJson, str, now, PIC, notifyAdmin, adminKey: env.RELEASE_KEY, limit: reportLimit });
+
+  const requests = friendRequestRoutes({
+    q, HttpError, readJson, str, now, PIC, social, push, moderation, salt: env.EMAIL_HASH_SALT || '',
+    limits: { send: friendRequestLimit, email: emailLookupLimit },
+  });
+
+  const messages = messageRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
+  const versions = versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey: env.RELEASE_KEY, ...(versionTiming.quiet ? { quiet: versionTiming.quiet } : {}) });
+
+  const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
+  const reengage = reengageRoutes({ q, HttpError, readJson, str, now, push, ...reengageTiming });
   const conditions = conditionsRoutes({ q, HttpError, readJson, str, now, notifyAdmin, adminKey: env.RELEASE_KEY, ...conditionsOptions });
   const briefing = briefingRoutes({ q, HttpError, readJson, str, now, push, weather: conditions.weather, ...briefingTiming });
 
@@ -391,6 +395,7 @@ export function createApp({
     ...backup.routes,
     ...groups.routes,
     ...messages.routes,
+    ...moderation.routes,
     ...dayStarts.routes,
     ...versions.routes,
     ...reengage.routes,
@@ -617,6 +622,11 @@ export function createApp({
         if (!group && inv.group_link) throw new HttpError(410, 'expired');
       }
       if (inv.from_id === me && !(inv.group_link && group)) throw new HttpError(409, 'own_invite');
+      if (!inv.group_link) {
+        // They blocked me since: the same answer as an old link. I blocked them: opening their invite takes it back.
+        if (await moderation.blockedBy(me, inv.from_id)) throw new HttpError(410, 'expired');
+        await moderation.unblock(me, inv.from_id);
+      }
       const made = inv.group_link ? { rowCount: 0 } : await q(
         `INSERT INTO friendships (user_id, friend_id, since, via_invite)
          VALUES ($1, $2, $3, $4), ($2, $1, $3, $4) ON CONFLICT DO NOTHING`, [me, inv.from_id, t, inv.id]);
@@ -638,7 +648,7 @@ export function createApp({
 
     /** Friends, groups, and friend requests waiting for an answer ({ incoming, outgoing }). */
     'GET /api/social': async (_req, me) => ({
-      ...(await social(me)), ...(await requests.pending(me)), skiing: await dayStarts.notices(me), messages: await messages.recent(me),
+      ...(await social(me)), ...(await requests.pending(me)), skiing: await dayStarts.notices(me), ...(await messages.recent(me)), blocked: await moderation.blocked(me),
     }),
 
     /**
@@ -650,8 +660,9 @@ export function createApp({
       const lat = num(b.lat); const lon = num(b.lon);
       const pos = lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
         ? { lat, lon, acc: Math.max(0, Math.min(num(b.accuracy) ?? 0, 1000)) } : {};
-      // People I'm already friends with never match me (we'd just see each other again).
-      const fr = await q('SELECT friend_id FROM friendships WHERE user_id = $1', [me]);
+      // People I'm already friends with never match me (we'd just see each other again), nor do blocked ones.
+      const fr = await q(`SELECT friend_id FROM friendships WHERE user_id = $1 UNION SELECT blocked_id FROM blocks WHERE user_id = $1
+                          UNION SELECT user_id FROM blocks WHERE blocked_id = $1`, [me]);
       const ids = await shakes.shake(me, pos, new Set(fr.rows.map((r) => r.friend_id)));
       if (!ids.length) return { people: [] };
       const r = await q(`SELECT id, name, ${PIC('users')} AS picture FROM users WHERE id = ANY($1)`, [ids]);
@@ -868,7 +879,7 @@ export function createApp({
                    JOIN ski_groups g ON g.id = m.group_id
                   WHERE m.user_id = $1 AND m2.user_id <> $1 AND ${ACTIVE('g', '$3')}) p
            JOIN locations l ON l.user_id = p.id JOIN users u ON u.id = p.id
-          WHERE l.updated_at > $2`, [me, t - LOCATION_MAX_AGE_S, t]);
+          WHERE l.updated_at > $2 AND ${NOT_BLOCKED('$1', 'p.id')}`, [me, t - LOCATION_MAX_AGE_S, t]);
       return {
         friends: r.rows.filter((l) => sameArea(mine, l, SAME_AREA_M)).map((l) => (l.paused
           ? { id: l.id, name: l.name, paused: true, skiing: false, updatedAt: l.updated_at, friend: l.friend }
@@ -997,7 +1008,8 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id'].includes(key) };
+    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
+      'GET /api/message-reports/:id', 'PUT /api/message-reports/:id'].includes(key) };
   });
 
   // Starts waiting for their batch go out once due: a cheap server-side sweep (phones don't poll).
@@ -1057,6 +1069,7 @@ export function createApp({
   };
   handle.dayStarts = dayStarts;
   handle.versions = versions;
+  handle.moderation = moderation;
   handle.groups = groups;
   handle.reengage = reengage;
   handle.conditions = conditions;
@@ -1075,6 +1088,7 @@ export async function migrate(pool) {
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
+  await pool.query(MODERATION_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA);
 }
 
@@ -1126,7 +1140,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const purgeShares = () => pool.query('DELETE FROM ride_shares WHERE COALESCE(ended_at, ends_at) < $1',
       [Date.now() / 1000 - SHARE_RETENTION_S]).catch(() => {});
     purgeShares(); setInterval(purgeShares, 6 * 3600 * 1000).unref();
-    // One-tap messages between friends are kept 14 days.
+    // Messages between friends are kept 14 days.
     const purgeMessages = () => pool.query('DELETE FROM quick_messages WHERE created_at < $1',
       [Date.now() / 1000 - MESSAGE_RETENTION_S]).catch(() => {});
     purgeMessages(); setInterval(purgeMessages, 24 * 3600 * 1000).unref();
@@ -1138,6 +1152,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const purgeReports = () => Promise.all([
       handle.conditions.purge(),
       handle.briefing.purge(),
+      handle.moderation.purge(),
       pool.query('DELETE FROM way_votes WHERE expires <= $1', [now()]),
     ]).catch(e => console.error('report cleanup:', e.message));
     purgeReports(); setInterval(purgeReports, 24 * 3600 * 1000).unref();
