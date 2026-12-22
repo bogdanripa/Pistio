@@ -86,72 +86,82 @@ struct SignInView: View {
 
     var body: some View { trackedBody.tracked("SignInView") }
 
-    @ViewBuilder private var trackedBody: some View {
-        let account = model.account
+    private var trackedBody: some View {
         ZStack {
             NightSky()
-            VStack(alignment: .leading, spacing: 0) {
-                Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 40).foregroundStyle(.white)
-                    .accessibilityLabel("Pistio")
-                Spacer(minLength: 24)
-                Text(texts.skiSnowboardCompanion).font(.body(13, .bold)).tracking(2).foregroundStyle(Color.brandTeal)
-                VStack(alignment: .leading, spacing: -6) {
-                    Text(texts.yourCrew).foregroundStyle(.white)
-                    Text(texts.yourRuns).foregroundStyle(Brand.glow)
-                    Text(texts.theWhole).foregroundStyle(.white)
-                    Text(texts.mountain).foregroundStyle(.white)
-                }
-                .font(.display(64)).minimumScaleFactor(0.6).lineLimit(1)
-                .obliqueLikeTheSite()
-                .padding(.top, 30)
-                Text(texts.recordYourDayGetVoice)
-                    .font(.body(16)).foregroundStyle(.white.opacity(0.8)).padding(.top, 14)
-                Spacer(minLength: 24)
-                VStack(spacing: 12) {
-                    SignInWithAppleButton(.signIn) { account.configure($0) } onCompletion: { r in
-                        account.signInWithApple(r)
-                        Task { await model.connectServer() }
-                    }
-                    .signInWithAppleButtonStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52)
-                    .clipShape(RoundedRectangle(cornerRadius: 26))
-                    .disabled(account.busy)
-                    Button {
-                        Task { await account.signIn() }
-                    } label: {
-                        HStack(spacing: 10) {
-                            GoogleMark().frame(width: 18, height: 18)
-                            Text(texts.signInWithGoogle).font(.system(size: 19, weight: .medium))
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.white, in: RoundedRectangle(cornerRadius: 26))
-                        .foregroundStyle(.black)
-                    }
-                    .disabled(account.busy)
-                    if account.busy { ProgressView().tint(.white) }
-                    if let e = account.error {
-                        Text(e).font(.footnote).foregroundStyle(Color(red: 1, green: 0.7, blue: 0.65)).multilineTextAlignment(.center)
-                    }
-                    // Store reviewers can't use Google sign-in: a quiet email/password way in for them.
-                    Button(model.speech.texts.appReviewerSignInWith) {
-                        reviewOpen = true
-                    }
-                    .font(.caption).foregroundStyle(.white.opacity(0.55))
-                    .disabled(account.busy)
-                    #if DEBUG || PISTIO_REPLAY
-                    Button("Developer sign-in (test builds only)") { account.continueAsDeveloper() }
-                        .font(.caption).foregroundStyle(.white.opacity(0.7))
-                    #endif
-                    Text(texts.whileYouSkiFriendsAtTheSame)
-                        .font(.body(12)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                }
-                PoweredByLaMonitori().frame(maxWidth: .infinity).padding(.top, 18)
+            // Small phones and Romanian (longer than English): first a smaller headline, then the page scrolls. Without
+            // this the last lines were cut off with "…".
+            ViewThatFits(in: .vertical) {
+                content(headline: 64)
+                content(headline: 50)
+                ScrollView { content(headline: 50) }
             }
-            .padding(.horizontal, 28).padding(.vertical, 16)
         }
         .preferredColorScheme(.dark)
         .sheet(isPresented: $reviewOpen) { ReviewerSignInSheet().presentationDetents([.medium]) }
+    }
+
+    private func content(headline: CGFloat) -> some View {
+        let account = model.account
+        return VStack(alignment: .leading, spacing: 0) {
+            Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 40).foregroundStyle(.white)
+                .accessibilityLabel("Pistio")
+            Spacer(minLength: 24)
+            Text(texts.skiSnowboardCompanion).font(.body(13, .bold)).tracking(2).foregroundStyle(Color.brandTeal)
+            VStack(alignment: .leading, spacing: -6) {
+                Text(texts.yourCrew).foregroundStyle(.white)
+                Text(texts.yourRuns).foregroundStyle(Brand.glow)
+                Text(texts.theWhole).foregroundStyle(.white)
+                Text(texts.mountain).foregroundStyle(.white)
+            }
+            .font(.display(headline)).minimumScaleFactor(0.6).lineLimit(1)
+            .obliqueLikeTheSite()
+            .padding(.top, 30)
+            Text(texts.recordYourDayGetVoice)
+                .font(.body(16)).foregroundStyle(.white.opacity(0.8)).padding(.top, 14)
+            Spacer(minLength: 24)
+            VStack(spacing: 12) {
+                SignInWithAppleButton(.signIn) { account.configure($0) } onCompletion: { r in
+                    account.signInWithApple(r)
+                    Task { await model.connectServer() }
+                }
+                .signInWithAppleButtonStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52)
+                .clipShape(RoundedRectangle(cornerRadius: 26))
+                .disabled(account.busy)
+                Button {
+                    Task { await account.signIn() }
+                } label: {
+                    HStack(spacing: 10) {
+                        GoogleMark().frame(width: 18, height: 18)
+                        Text(texts.signInWithGoogle).font(.system(size: 19, weight: .medium))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 26))
+                    .foregroundStyle(.black)
+                }
+                .disabled(account.busy)
+                if account.busy { ProgressView().tint(.white) }
+                if let e = account.error {
+                    Text(e).font(.footnote).foregroundStyle(Color(red: 1, green: 0.7, blue: 0.65)).multilineTextAlignment(.center)
+                }
+                // Store reviewers can't use Google sign-in: a quiet email/password way in for them.
+                Button(model.speech.texts.appReviewerSignInWith) {
+                    reviewOpen = true
+                }
+                .font(.caption).foregroundStyle(.white.opacity(0.55))
+                .disabled(account.busy)
+                #if DEBUG || PISTIO_REPLAY
+                Button("Developer sign-in (test builds only)") { account.continueAsDeveloper() }
+                    .font(.caption).foregroundStyle(.white.opacity(0.7))
+                #endif
+                Text(texts.whileYouSkiFriendsAtTheSame)
+                    .font(.body(12)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+            PoweredByLaMonitori().frame(maxWidth: .infinity).padding(.top, 18)
+        }
+        .padding(.horizontal, 28).padding(.vertical, 16)
     }
 }
 
