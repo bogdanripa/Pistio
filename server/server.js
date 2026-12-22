@@ -16,6 +16,7 @@ import nodemailer from 'nodemailer';
 import zlib from 'node:zlib';
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
 import { createOverpass, OVERPASS_SCHEMA, validBox } from './overpass.js';
+import { POINTS_SCHEMA } from './areapoints.js';
 import { createMaps, createMapStore, mapAreas, MAPS_SCHEMA } from './maps.js';
 import { readFileSync } from 'node:fs';
 import { createApkResolver } from './apk.js';
@@ -387,8 +388,9 @@ export function createApp({
 
   const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
   const reengage = reengageRoutes({ q, HttpError, readJson, str, now, push, ...reengageTiming });
-  const conditions = conditionsRoutes({ q, HttpError, readJson, str, now, notifyAdmin, adminKey: env.RELEASE_KEY, ...conditionsOptions });
-  const briefing = briefingRoutes({ q, HttpError, readJson, str, now, push, weather: conditions.weather, ...briefingTiming });
+  const areaPoints = maps?.points;
+  const conditions = conditionsRoutes({ q, areaPoints, HttpError, readJson, str, now, notifyAdmin, adminKey: env.RELEASE_KEY, ...conditionsOptions });
+  const briefing = briefingRoutes({ q, areaPoints, HttpError, readJson, str, now, push, weather: conditions.weather, ...briefingTiming });
 
   const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore });
 
@@ -1095,7 +1097,7 @@ export async function migrate(pool) {
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
   await pool.query(MODERATION_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA);
-  await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA);
+  await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -1122,6 +1124,9 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     if (maps) {
       const publish = () => maps.run().catch((e) => console.error('maps:', e.message));
       setTimeout(publish, 60_000).unref();
+      const points = () => maps.fillPoints().catch((e) => console.error('maps: points', e.message));
+      setTimeout(points, 5_000).unref();
+      setInterval(points, 24 * 3600 * 1000).unref();
       setInterval(publish, 24 * 3600 * 1000).unref();
     }
     // Beta sign-ups are kept at most 12 months (privacy policy, section 12).
