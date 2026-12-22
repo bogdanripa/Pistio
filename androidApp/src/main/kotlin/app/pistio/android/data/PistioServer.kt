@@ -60,6 +60,22 @@ class PistioServer(context: Context) {
 
     suspend fun deleteAccount() { runCatching { call("DELETE", "/api/me") }; token = null }
 
+    data class Badge(val title: String, val days: Int, val requiredDays: Int, val activated: Int,
+                     val requiredFriends: Int, val remaining: Int, val badge: Int?, val earnedOn: String?)
+
+    suspend fun founderBadge(): Badge {
+        val list = call("GET", "/api/badges").getJSONArray("badges")
+        val b = (0 until list.length()).map { list.getJSONObject(it) }.first { it.getString("kind") == "founding_skier" }
+        return Badge(b.getString("title"), b.getInt("days"), b.getInt("requiredDays"), b.getInt("activated"),
+            b.getInt("requiredFriends"), b.getInt("remaining"), b.optInt("badge").takeIf { it > 0 },
+            if (b.isNull("earnedOn")) null else b.getString("earnedOn"))
+    }
+
+    suspend fun prepareBadgeShare(i: Invite) {
+        registerInvite(i)
+        call("POST", "/api/badges/share", JSONObject().put("id", i.id))
+    }
+
     suspend fun registerInvite(i: Invite) {
         call("POST", "/api/invites", JSONObject().put("id", i.id).put("expiresAt", i.expiresAt).apply {
             i.groupId?.let { put("groupId", it) }
@@ -397,6 +413,8 @@ class PistioServer(context: Context) {
                     if (body != null) {
                         c.doOutput = true
                         c.setFixedLengthStreamingMode(body.size)
+                        if (!app.pistio.android.BuildConfig.DEBUG && !app.pistio.android.BuildConfig.TEST_HOOKS)
+                            c.setRequestProperty("X-Pistio-Badges", "1")
                         c.setRequestProperty("Content-Type", "application/octet-stream")
                         c.outputStream.use { it.write(body) }
                     }

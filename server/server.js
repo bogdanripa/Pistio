@@ -9,14 +9,14 @@
 
 import { createShakeMatcher } from './shake.js';
 import crypto from 'node:crypto';
-import { FOUNDER_SCHEMA, founderProgress } from './founders.js';
+import { FOUNDER_SCHEMA, founderProgress, attributeSignup, syncBadgeDay, badges, badgeShare } from './founders.js';
 import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { dashboard, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
 import pg from 'pg';
 import nodemailer from 'nodemailer';
 import zlib from 'node:zlib';
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose';
-import { createOverpass, OVERPASS_SCHEMA, validBox } from './overpass.js';
+import { createOverpass, OVERPASS_SCHEMA, validBox, PRESETS } from './overpass.js';
 import { POINTS_SCHEMA } from './areapoints.js';
 import { createMaps, createMapStore, mapAreas, MAPS_SCHEMA } from './maps.js';
 import { readFileSync } from 'node:fs';
@@ -300,6 +300,7 @@ export function createApp({
   versionTiming = {},
   reengageTiming = {},
   conditionsOptions = {},
+  resortBoxes = new Map(Object.entries(PRESETS)),
   briefingTiming = {},
   env = process.env,
   backupStore = createStore(env),
@@ -393,7 +394,8 @@ export function createApp({
   const conditions = conditionsRoutes({ q, areaPoints, HttpError, readJson, str, now, notifyAdmin, adminKey: env.RELEASE_KEY, ...conditionsOptions });
   const briefing = briefingRoutes({ q, areaPoints, HttpError, readJson, str, now, push, weather: conditions.weather, ...briefingTiming });
 
-  const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore });
+  const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore,
+    onRecording: (me, day) => syncBadgeDay(pool, me, day, resortBoxes, now()) });
 
   const routes = {
     ...requests.routes,
@@ -406,6 +408,12 @@ export function createApp({
     ...versions.routes,
     ...reengage.routes,
     ...conditions.routes,
+    'GET /api/badges': async (_req, me) => badges(pool, me),
+    'POST /api/badges/share': async (req, me) => {
+      const id = str((await readJson(req)).id, 64);
+      if (!id || !await badgeShare(pool, me, id)) throw new HttpError(404, 'unknown_invite');
+      return { ok: true };
+    },
     'GET /api/founders/progress': async (_req, me) => founderProgress(pool, me),
     ...briefing.routes,
     ...communityRoutes({ q, readJson, HttpError, now, env }),
@@ -634,6 +642,7 @@ export function createApp({
         if (await moderation.blockedBy(me, inv.from_id)) throw new HttpError(410, 'expired');
         await moderation.unblock(me, inv.from_id);
       }
+      if (inv.from_id !== me) await attributeSignup(pool, me, inv.id);
       const made = inv.group_link ? { rowCount: 0 } : await q(
         `INSERT INTO friendships (user_id, friend_id, since, via_invite)
          VALUES ($1, $2, $3, $4), ($2, $1, $3, $4) ON CONFLICT DO NOTHING`, [me, inv.from_id, t, inv.id]);
@@ -1125,12 +1134,15 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const overpass = createOverpass({ pool });
     // Every catalog ski area as a file in the public maps bucket: published once, then kept fresh (checked daily).
     let maps = null;
+    const resortBoxes = new Map(Object.entries(PRESETS));
     try {
       const store = createMapStore(process.env);
-      if (store) maps = createMaps({ pool, overpass, store, areas: mapAreas(readFileSync(new URL('./skiareas.tsv', import.meta.url), 'utf8')) });
+      const areas = mapAreas(readFileSync(new URL('./skiareas.tsv', import.meta.url), 'utf8'));
+      for (const area of areas) resortBoxes.set(area.id, area.box);
+      if (store) maps = createMaps({ pool, overpass, store, areas });
       else console.log('maps: no bucket configured');
     } catch (e) { console.error('maps:', e.message); }
-    handle = createApp({ pool, overpass, maps });
+    handle = createApp({ pool, overpass, maps, resortBoxes });
     // Keep the areas outside the catalog that people open warm (and the presets, without the bucket): now and daily.
     const warm = () => overpass.warm({ presets: !maps }).catch(() => {});
     warm(); setInterval(warm, 24 * 3600 * 1000).unref();

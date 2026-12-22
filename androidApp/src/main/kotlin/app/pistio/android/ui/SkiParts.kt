@@ -322,6 +322,9 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         val account by vm.account.account.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
         account?.let { a -> Text(listOfNotNull(a.name, a.email).joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
+        if (account != null && !vm.account.isGuest && !vm.account.isReview) {
+            androidx.compose.runtime.key(vm.userId) { FounderCard(vm) }
+        }
         TextButton(onClick = { scope.launch { vm.account.signOut() } }) { Text("Sign out") }
         DeleteAccountButton(vm)
         Spacer(Modifier.padding(12.dp))
@@ -423,3 +426,66 @@ private fun squareJpeg(context: android.content.Context, uri: android.net.Uri): 
     val scaled = android.graphics.Bitmap.createScaledBitmap(square, 512, 512, true)
     java.io.ByteArrayOutputStream().also { scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
 }.getOrNull()
+
+@Composable
+private fun FounderCard(vm: AppViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val server = vm.container.server
+    var item by remember { mutableStateOf<app.pistio.android.data.PistioServer.Badge?>(null) }
+    var attempt by remember { mutableStateOf(0) }
+    var failed by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
+    var shareError by remember { mutableStateOf(false) }
+    val sp = vm.container.speech()
+    LaunchedEffect(attempt) {
+        val start = android.os.SystemClock.elapsedRealtime()
+        failed = false
+        try {
+            item = server.founderBadge()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { failed = true }
+        app.pistio.android.Diag.log("badges", "loaded", mapOf("ok" to !failed, "attempt" to attempt,
+            "earned" to (item?.badge != null), "ms" to (android.os.SystemClock.elapsedRealtime() - start)))
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(sp.t("MY BADGES", "INSIGNELE MELE"), style = MaterialTheme.typography.labelMedium)
+            if (failed) TextButton(onClick = { attempt++ }) { Text(sp.t("Retry loading badges", "Reîncearcă încărcarea")) }
+            else if (item == null) Text(sp.t("Loading…", "Se încarcă…"))
+            item?.let { b ->
+                val earned = b.badge != null
+                val title = b.title + (b.badge?.let { " #$it" } ?: "")
+                Text("⛷  $title", style = MaterialTheme.typography.titleLarge)
+                if (earned) Text(sp.t("Free for life", "Gratuit pe viață") + " · " + b.earnedOn)
+                else {
+                    Text(sp.t("Recorded ski days", "Zile de schi înregistrate") + "  ${b.days} / ${b.requiredDays}")
+                    Text(sp.t("New skiers invited", "Schiori noi invitați") + "  ${b.activated} / ${b.requiredFriends}")
+                    Text(sp.t("Each must record one ski day. Only synced recordings count. No imports.",
+                        "Fiecare trebuie să schieze o zi. Contează doar înregistrările sincronizate, fără importuri."))
+                    Text(sp.t("${b.remaining} places left · Free for life", "${b.remaining} locuri rămase · Gratuit pe viață"))
+                }
+                if (shareError) Text(sp.t("Couldn't create the link. Try again.", "Link indisponibil. Încearcă din nou."))
+                if (earned || b.remaining > 0) TextButton(enabled = !sharing, onClick = {
+                    sharing = true
+                    shareError = false
+                    scope.launch {
+                        try {
+                            val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id)
+                            server.prepareBadgeShare(r.invite)
+                            val text = (if (earned) "Pistio · $title · ${b.earnedOn}\n" else "") +
+                                sp.t("Ski with me on Pistio! Open this link again after installing.",
+                                    "Hai la schi cu Pistio! Redeschide linkul după instalare.") + "\n" + r.link
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, text)
+                            context.startActivity(android.content.Intent.createChooser(send, title))
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { shareError = true }
+                        finally { sharing = false }
+                        app.pistio.android.Diag.log("badges", "share_sheet", mapOf("ok" to !shareError, "earned" to earned))
+                    }
+                }) { Text(if (earned) sp.t("Share badge & invite", "Trimite insigna și invitația") else sp.t("Invite friends", "Invită prieteni")) }
+            }
+        }
+    }
+}

@@ -1,9 +1,44 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import zlib from 'node:zlib';
 import pg from 'pg';
 import http from 'node:http';
 import { createApp, migrate } from '../server.js';
-import { attributeSignup, founderProgress, recordVerifiedDay } from '../founders.js';
+import { attributeSignup, founderProgress, recordVerifiedDay, checkRecording, syncBadgeDay } from '../founders.js';
+
+const boxes = new Map([['poiana-brasov', [45.565,25.52,45.61,25.58]]]);
+const start = Math.floor(Date.now()/1000) - 300;
+const recording = {
+  id: 'day', source: 'RECORDED', resortId: 'poiana-brasov',
+  points: Array.from({ length: 31 }, (_, i) => ({ time: start + 3*i, altitude: 1600 - 2*i,
+    coordinate: { latitude: 45.57 + 0.00015*i, longitude: 25.55 + Math.sin(i)*0.00002 } })),
+  segments: [{ kind: 'SKIING', startIndex: 0, endIndex: 30 }],
+};
+
+test('sync requires genuine downhill motion in a ski area, independent of the sharing setting', () => {
+  const check = changes => checkRecording({ ...recording, ...changes }, boxes, start+300);
+  assert.equal(check({}), 'qualified');
+  assert.equal(check({ resortId: null }), 'qualified');
+  for (const source of ['GPX', 'SKIZ', null]) assert.equal(check({ source }), 'source');
+  for (const flag of ['replay','demo','simulated','synthetic']) assert.equal(check({ [flag]: true }), 'simulation');
+  assert.equal(check({ importedAt: start }), 'source');
+  assert.equal(check({ points: recording.points.map(p => ({ ...p, coordinate: { ...p.coordinate, longitude: 25.55 } })) }), 'simulation');
+  assert.equal(check({ segments: [] }), 'motion');
+  assert.equal(check({ segments: [...recording.segments, ...recording.segments] }), 'segments');
+  assert.equal(check({ points: recording.points.map(p => ({ ...p, altitude: 1500 })) }), 'motion');
+  assert.equal(check({ points: recording.points.map(p => ({ ...p, time: p.time+500 })) }), 'time');
+  assert.equal(check({ points: recording.points.map(p => ({ ...p, coordinate: { ...p.coordinate, longitude: 0 } })) }), 'motion');
+});
+
+test('sync diagnostics contain reasons and timing without track or account details', async t => {
+  const events = [];
+  t.mock.method(console, 'log', line => events.push(JSON.parse(line)));
+  await syncBadgeDay(null, 'private-account', { ...recording, source: 'GPX' }, boxes, start+300);
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0], { category: 'founders', event: 'sync_checked', reason: 'source', ms: events[0].ms });
+  assert.ok(Number.isFinite(events[0].ms));
+});
 
 const url = process.env.TEST_DATABASE_URL;
 test('founder attribution, activation, sequential awards and the final slot', { skip: !url }, async t => {
@@ -24,7 +59,7 @@ test('founder attribution, activation, sequential awards and the final slot', { 
       assert.equal(await attributeSignup(pool, id + n, id), true);
     }
     await Promise.all([day(id,1), day(id,2), day(id,3), day(id,3)]);
-    assert.deepEqual(await progress(id), { days:3, activated:0, badge:null, lifetime:false, remaining:10000 });
+    assert.deepEqual(await progress(id), { days:3, activated:0, badge:null, earnedOn:null, lifetime:false, remaining:10000 });
   }
   await prepare('a');
   await prepare('b');
@@ -38,8 +73,10 @@ test('founder attribution, activation, sequential awards and the final slot', { 
   await day('a1', 2);
   assert.equal((await progress('a')).activated, 1);
   await Promise.all([day('a2',1), day('a3',1), day('a3',1)]);
-  assert.deepEqual(await progress('a'), { days:3, activated:3, badge:1, lifetime:true, remaining:9999 });
-  const app = createApp({ pool, verify: async () => ({ id: 'a', name: 'Founder' }),
+  const earnedOn = (await progress('a')).earnedOn;
+  assert.match(earnedOn, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(await progress('a'), { days:3, activated:3, badge:1, earnedOn, lifetime:true, remaining:9999 });
+  const app = createApp({ pool, backupStore: { async put() {}, async list() { return []; } }, verify: async token => ({ id: token === 'new' ? 'new' : 'a', name: 'Founder' }),
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 } });
   const server = http.createServer(app);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -52,6 +89,44 @@ test('founder attribution, activation, sequential awards and the final slot', { 
   const response = await fetch(endpoint, { headers: { authorization: 'Bearer ' + token } });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), await progress('a'));
+  const headers = { authorization: 'Bearer ' + token };
+  const catalog = await (await fetch(base + '/badges', { headers })).json();
+  assert.equal(catalog.badges[0].badge, 1);
+  assert.equal(catalog.badges[0].earnedOn, earnedOn);
+  const share = id => fetch(base + '/badges/share', { method: 'POST', headers, body: JSON.stringify({ id }) });
+  assert.equal((await share('b')).status, 404);
+  assert.equal((await share('a')).status, 200);
+  const signup = await fetch(base + '/session', { method: 'POST', body: JSON.stringify({ idToken: 'new' }) });
+  const auth = { authorization: 'Bearer ' + (await signup.json()).token };
+  const joined = await fetch(base + '/invites/a/accept', { method: 'POST', headers: auth });
+  assert.equal(joined.status, 200);
+  assert.equal((await progress('a')).activated, 3);
+  const upload = async (data, enabled = true) => {
+    const response = await fetch(base + '/backup/days/' + data.id + '/1-2-00000000', {
+      method: 'PUT', headers: enabled ? { ...auth, 'x-pistio-badges': '1' } : auth,
+      body: zlib.deflateRawSync(JSON.stringify(data))
+    });
+    assert.equal(response.status, 200);
+  };
+  await upload(recording);
+  assert.equal((await progress('new')).days, 0);
+  await pool.query("UPDATE users SET created_at = now() - interval '2 days' WHERE id='new'");
+  await upload(recording, false);
+  await upload({ ...recording, source: 'GPX' });
+  assert.equal((await progress('new')).days, 0);
+  await upload(recording);
+  await upload({ ...recording, id: 'another' });
+  await user('duplicate');
+  await pool.query("UPDATE users SET created_at = now() - interval '2 days' WHERE id='duplicate'");
+  await syncBadgeDay(pool, 'duplicate', recording, boxes, start+300);
+  assert.equal((await progress('duplicate')).days, 0);
+  await upload({ ...recording, points: recording.points.map(p => ({ ...p, time: p.time - 86400 })) });
+  assert.equal((await progress('new')).days, 1);
+  assert.equal((await pool.query("SELECT share_id FROM founder_referrals WHERE skier='new'")).rows[0].share_id, 'a');
+  assert.equal((await progress('a')).activated, 4);
+  const reports = await pool.query(readFileSync(new URL('../reports/badges.sql', import.meta.url), 'utf8'));
+  assert.equal(reports[1].rows[0].activated_link_pct, '100.00');
+  assert.equal(reports[0].rows[0].kind, 'founding_skier');
   await pool.query('UPDATE founder_counter SET issued = 9999');
   await Promise.all(['b1','b2','b3','c1','c2','c3'].map(id => day(id,1)));
   const pair = await Promise.all(['b','c'].map(progress));
