@@ -606,7 +606,6 @@ private fun HighlightTile(value: String, label: String, name: String?, color: Co
 @Composable
 private fun ImportSheet(vm: AppViewModel) {
     val s by vm.importer.state.collectAsStateWithLifecycle()
-    val settings by vm.settings.state.collectAsStateWithLifecycle()
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.importer.importUris(uris)
     }
@@ -644,10 +643,6 @@ private fun ImportSheet(vm: AppViewModel) {
             }
             if (s.failed > 0) TextButton(onClick = { vm.importer.retryFailed() }) { Text("Retry failed files") }
         }
-        SectionTitle("Map improvements")
-        ToggleRow("Help improve the map with my tracks", settings.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
-        Text("Optional. Aggregated, de-identified traces help find unmapped slopes and connections. Old tracks are never used " +
-            "to decide what is open or safe today. You can turn this off at any time.", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(16.dp))
     }
 }

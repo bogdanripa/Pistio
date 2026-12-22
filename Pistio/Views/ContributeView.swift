@@ -106,11 +106,6 @@ struct ContributeView: View {
                                 .buttonStyle(.borderedProminent).disabled(c.confirmations.contains(me))
                             Button(sp.t(en: "Wrong", ro: "Greșit")) { model.contributions.dispute(c.id, by: me) }
                                 .buttonStyle(.bordered).disabled(c.disputes.contains(me))
-                            if model.settings.moderatorMode {
-                                Spacer()
-                                Button("Approve") { model.contributions.moderate(c.id, approve: true) }.tint(.green)
-                                Button("Reject") { model.contributions.moderate(c.id, approve: false) }.tint(.red)
-                            }
                         }
                         .font(.body(14, .bold)).controlSize(.regular)
                     }

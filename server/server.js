@@ -37,6 +37,7 @@ import { BRIEFING_SCHEMA, briefingRoutes } from './briefing.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
 import { WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
+import { PROBLEM_SCHEMA, problemRoutes } from './problems.js';
 import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
 import { GROUP_CHAT_SCHEMA, groupChatRoutes } from './groupchat.js';
@@ -307,6 +308,7 @@ export function createApp({
   emailLookupLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
   messageLimit = createRateLimiter({ max: MESSAGE_RATE, windowMs: 3600 * 1000 }),
   reportLimit = createRateLimiter({ max: 20, windowMs: 3600 * 1000 }),
+  problemLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
   push = createPush(),
   dayStartTiming = {},
   versionTiming = {},
@@ -391,6 +393,8 @@ export function createApp({
   };
   const moderation = moderationRoutes({ q, HttpError, readJson, str, now, PIC, notifyAdmin, adminKey: env.RELEASE_KEY, limit: reportLimit });
 
+  const problems = problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, limit: problemLimit });
+
   const requests = friendRequestRoutes({
     q, HttpError, readJson, str, now, PIC, social, push, moderation, salt: env.EMAIL_HASH_SALT || '',
     limits: { send: friendRequestLimit, email: emailLookupLimit },
@@ -416,6 +420,7 @@ export function createApp({
     ...messages.routes,
     ...groupChat.routes,
     ...moderation.routes,
+    ...problems.routes,
     ...dayStarts.routes,
     ...versions.routes,
     ...reengage.routes,
@@ -1139,6 +1144,7 @@ export function createApp({
   handle.dayStarts = dayStarts;
   handle.versions = versions;
   handle.moderation = moderation;
+  handle.problems = problems;
   handle.groups = groups;
   handle.groupChat = groupChat;
   handle.reengage = reengage;
@@ -1159,7 +1165,7 @@ export async function migrate(pool) {
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
-  await pool.query(MODERATION_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA);
+  await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
 }
 
@@ -1231,6 +1237,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       handle.conditions.purge(),
       handle.briefing.purge(),
       handle.moderation.purge(),
+      handle.problems.purge(),
       pool.query('DELETE FROM way_votes WHERE expires <= $1', [now()]),
     ]).catch(e => console.error('report cleanup:', e.message));
     purgeReports(); setInterval(purgeReports, 24 * 3600 * 1000).unref();

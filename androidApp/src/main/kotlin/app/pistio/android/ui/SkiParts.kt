@@ -315,10 +315,8 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             app.pistio.android.Diag.log("sharing", "toggled", mapOf("on" to v))
             vm.settings.update { it.copy(shareLiveLocation = v) }
         }
-        ToggleRow("Help improve the map with my tracks", s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
-        Text("While you ski, friends at the same ski area as you see where you are. Map tracks are anonymous.", style = MaterialTheme.typography.bodySmall)
-        SectionTitle("Pilot")
-        ToggleRow("Moderator mode", s.moderatorMode) { v -> vm.settings.update { it.copy(moderatorMode = v) } }
+        ToggleRow("Share my lift waits", s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
+        Text("While you ski, friends at the same ski area as you see where you are. Lift waits help everyone avoid the queues and never show your name.", style = MaterialTheme.typography.bodySmall)
         SectionTitle("Account")
         val account by vm.account.account.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()

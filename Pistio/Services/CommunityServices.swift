@@ -287,17 +287,45 @@ final class NearbyAnnouncer {
     }
 }
 
-/// "Report a problem" outbox: kept on the phone until the backend accepts reports.
+/// "Report a problem" and map corrections on their way to the server (Shared `ProblemOutbox`): kept on the phone
+/// until it has them, however long that takes.
 @MainActor
-@Observable
 final class ProblemStore {
-    private(set) var all: [ProblemReport] = []
+    private var outbox = ProblemOutbox(saved: nil)
     private var url: URL { FileStore.directory("community").appendingPathComponent("problems.json") }
+    /// Set by the app: a JSON body to a path, answered with the HTTP status (0: no answer, 401: signed out).
+    var post: (String, String) async -> Int = { _, _ in 401 }
+    private var sending = false
 
-    func load() { all = FileStore.read(url) { try PistioJson.shared.decodeProblems(s: $0) } ?? [] }
+    func load() {
+        outbox = ProblemOutbox(saved: FileStore.readText(url))
+        Connectivity.shared.onBackOnline.append { [weak self] in self?.flush() }
+    }
 
     func submit(_ r: ProblemReport) {
-        all.append(r)
-        FileStore.writeText(PistioJson.shared.encodeProblems(list: all), to: url)
+        outbox.add(r: r)
+        FileStore.writeText(outbox.encode(), to: url)
+        Diag.log("problems", "reported", ["kind": r.kind.name, "waiting": Int(outbox.size), "online": Connectivity.shared.online])
+        flush()
+    }
+
+    /// Sends what's waiting, oldest first. After a report, once signed in, and when the connection is back.
+    func flush() {
+        guard !sending, outbox.next() != nil, Connectivity.shared.online else { return }
+        sending = true
+        Task { @MainActor in
+            var sent = 0
+            while let r = outbox.next() {
+                let status = await post(ProblemOutbox.companion.PATH, ProblemOutbox.companion.body(r: r))
+                guard outbox.answered(id: r.id, status: Int32(status)) else {
+                    Diag.log("problems", "send_paused", ["status": status, "waiting": Int(outbox.size)], level: status == 0 || status == 401 ? "debug" : "warn")
+                    break
+                }
+                FileStore.writeText(outbox.encode(), to: url)
+                if (200..<300).contains(status) { sent += 1 } else { Diag.log("problems", "refused", ["status": status], level: "warn") }
+            }
+            sending = false
+            if sent > 0 { Diag.log("problems", "sent", ["n": sent, "waiting": Int(outbox.size)]) }
+        }
     }
 }

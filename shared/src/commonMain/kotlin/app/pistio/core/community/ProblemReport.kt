@@ -9,7 +9,7 @@ import kotlin.uuid.Uuid
 /**
  * "Report a problem": the safety valve for community content. Anything people add (names, reports,
  * hut facts, nicknames shared with a group) can be wrong, outdated or abusive, and the app itself can
- * misbehave. Reports queue on the phone until the backend takes them; offensive content is hidden
+ * misbehave. Reports wait on the phone until the server has them ([ProblemOutbox]); offensive content is hidden
  * for the reporter at once.
  */
 @Serializable
@@ -52,14 +52,21 @@ data class ProblemReport(
     val coordinate: Coordinate? = null,
     /** "android 0.1.0", "ios 0.1.0": helps with app bugs. */
     val client: String? = null,
-    /** Sent to the backend (false until it exists). */
-    val sent: Boolean = false,
 ) {
     companion object {
         @OptIn(ExperimentalUuidApi::class)
         fun create(kind: ProblemKind, text: String, authorId: String, now: Double, resortId: String? = null, wayId: String? = null,
                    poiId: String? = null, contributionId: String? = null, coordinate: Coordinate? = null, client: String? = null) =
             ProblemReport(Uuid.random().toString(), kind, text.trim(), authorId, now, resortId, wayId, poiId, contributionId, coordinate, client)
+
+        /**
+         * A map correction (name, number, colour, landmark, toilets) for the team to read, or null for a live report,
+         * which everyone at the ski area sees by itself (see WayReports).
+         */
+        fun correction(c: Contribution, client: String): ProblemReport? =
+            if (c.kind.isTemporary) null
+            else create(ProblemKind.MAP_WRONG, "${c.kind.label}: ${c.value}", c.authorId, c.createdAt, c.resortId, c.wayId, c.poiId,
+                c.id, c.coordinate, client)
 
         /** Kinds that make sense for a slope or lift, a hut, or the app in general. */
         val forWay = listOf(ProblemKind.MAP_WRONG, ProblemKind.DANGER, ProblemKind.BAD_REPORT, ProblemKind.OFFENSIVE, ProblemKind.OTHER)

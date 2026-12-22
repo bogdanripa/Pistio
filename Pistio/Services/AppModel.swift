@@ -250,6 +250,11 @@ final class AppModel {
         recorder.resume()
         resorts.onChange = { [weak self] in self?.refreshMap() }
         contributions.onChange = { [weak self] in self?.refreshMap() }
+        // A map correction goes to the team, who check it before the map changes for everyone.
+        contributions.onSubmit = { [weak self] c in
+            if let r = ProblemReport.companion.correction(c: c, client: ProblemReport.client) { self?.problems.submit(r) }
+        }
+        problems.post = { [weak self] path, body in await self?.server.post(path: path, body: body) ?? 0 }
         social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
         social.onChange = { [weak self] in self?.friendNudgeIfReady?.refresh() }
         social.onSocialReply = { [weak self] raw in self?.messages.merge(socialReply: raw) }
@@ -341,6 +346,7 @@ final class AppModel {
         }
         // Just signed in: this account's ski days come back (not waited for).
         if fresh { Task { await backup.sync("sign_in") } }
+        problems.flush()
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
         // Friend requests reach this iPhone while Pistio is closed (when the server has an APNs key).
         if server.hasSession, !askedForPushToken {

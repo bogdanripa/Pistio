@@ -36,6 +36,8 @@ final class PresenceMonitor: NSObject {
     init(model: AppModel) {
         self.model = model
         super.init()
+        // Before the delegate: iOS answers it at once, and that arms the regions again.
+        loadLiftFences()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         manager.showsBackgroundLocationIndicator = false
@@ -245,7 +247,7 @@ final class PresenceMonitor: NSObject {
         Diag.log("presence", "regions_cleaned", ["removed": stale.count])
         // The lift bases of the ski area I'm at (before the day starts), then the ski areas around with what's left.
         for b in liftBases {
-            let region = CLCircularRegion(center: b.center.cl, radius: LiftBases.shared.RADIUS_METRES, identifier: b.id)
+            let region = CLCircularRegion(center: b.center, radius: LiftBases.shared.RADIUS_METRES, identifier: b.id)
             region.notifyOnEntry = true
             region.notifyOnExit = true
             manager.startMonitoring(for: region)
@@ -277,29 +279,62 @@ final class PresenceMonitor: NSObject {
 
     // MARK: Lift-base fences (before the day starts, instead of background GPS)
 
-    /// The lift bases being watched (at most 14: iOS watches 20 circles in all).
-    private var liftBases: [LiftBases.Base] = []
+    /// A lift base being watched.
+    private struct LiftFence: Codable {
+        let id: String, latitude: Double, longitude: Double
+        var center: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
+    }
+    private struct LiftFences: Codable { let area: String, day: String, bases: [LiftFence] }
+    private static let liftFencesKey = "presenceLiftFences", lastBurstKey = "presenceLastBurst"
+
+    /// The lift bases being watched (at most 14: iOS watches 20 circles in all), the area they're in and the day they
+    /// were set up. Saved, because iOS closes the app overnight or for memory and a fence then starts it from nothing.
+    private var liftBases: [LiftFence] = []
     private var liftArea: String?
-    /// The last burst per fence: no new one from the same fence within 10 minutes.
-    private var lastBurst: [String: Date] = [:]
+    private var liftDay: String?
+    /// The last burst per fence and direction: getting to a lift and riding away from it each count, a fence's edge
+    /// flapping doesn't (no new one within 10 minutes).
+    private var lastBurst: [String: Double] {
+        get { UserDefaults.standard.dictionary(forKey: Self.lastBurstKey) as? [String: Double] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: Self.lastBurstKey) }
+    }
     private static let maxLiftFences = 14
+
+    private func loadLiftFences() {
+        guard let data = UserDefaults.standard.data(forKey: Self.liftFencesKey),
+              let f = try? JSONDecoder().decode(LiftFences.self, from: data) else { return }
+        (liftArea, liftDay, liftBases) = (f.area, f.day, f.bases)
+        Diag.log("presence", "lift_fences_restored", ["count": f.bases.count, "area": f.area])
+    }
 
     /// Watch [area]'s lift bases. Its map may still be loading (just arrived): wait for it a little, else no fences
     /// (then only the "Skiing? Start" notification).
     private func armLiftFences(_ area: ResortInfo, near here: Coordinate) {
-        guard liftArea != area.id else { return }
+        let day = Date().formatted(.iso8601.year().month().day())
+        guard liftArea != area.id || liftDay != day else { return }
         liftArea = area.id
+        liftDay = day
         let task = UIApplication.shared.beginBackgroundTask(withName: "liftFences")
         Task { @MainActor in
             defer { UIApplication.shared.endBackgroundTask(task) }
-            var map = self.model.resorts.loadedMap(area.id)
+            var map = await self.model.resorts.savedMap(area)
             for _ in 0..<20 where map == nil {
                 try? await Task.sleep(for: .seconds(1))
                 map = self.model.resorts.loadedMap(area.id)
             }
             guard self.liftArea == area.id else { return }
-            guard let map else { Diag.log("presence", "lift_fences", ["count": 0, "area": area.id, "why": "no_map"]); return }
-            self.liftBases = LiftBases.shared.of(map: map, near: here, max: Int32(Self.maxLiftFences))
+            guard let map else {
+                Diag.log("presence", "lift_fences", ["count": 0, "area": area.id, "why": "no_map"])
+                self.liftArea = nil // the next check tries again
+                return
+            }
+            // Started, silenced or left for a recording while the map loaded.
+            guard self.autoStartWanted else { self.disarmLiftFences(reason: "not_wanted"); return }
+            self.liftBases = LiftBases.shared.of(map: map, near: here, max: Int32(Self.maxLiftFences)).map {
+                LiftFence(id: $0.id, latitude: $0.center.latitude, longitude: $0.center.longitude)
+            }
+            self.lastBurst = [:]
+            UserDefaults.standard.set(try? JSONEncoder().encode(LiftFences(area: area.id, day: day, bases: self.liftBases)), forKey: Self.liftFencesKey)
             Diag.log("presence", "lift_fences", ["count": self.liftBases.count, "area": area.id])
             self.armRegions(near: here)
         }
@@ -309,7 +344,9 @@ final class PresenceMonitor: NSObject {
         guard liftArea != nil || !liftBases.isEmpty else { return }
         Diag.log("presence", "lift_fences_off", ["reason": reason])
         liftArea = nil
+        liftDay = nil
         liftBases = []
+        UserDefaults.standard.removeObject(forKey: Self.liftFencesKey)
         armRegions(near: memory.last?.coordinate)
     }
 
@@ -326,9 +363,10 @@ final class PresenceMonitor: NSObject {
     private func liftFence(_ id: String, entered: Bool) {
         guard liftBases.contains(where: { $0.id == id }) else { return }
         guard autoStartWanted else { disarmLiftFences(reason: "not_wanted"); return }
-        if let t = lastBurst[id], Date().timeIntervalSince(t) < 10 * 60 { return }
+        let key = "\(id)|\(entered ? "enter" : "exit")", now = Date().timeIntervalSince1970
+        if let t = lastBurst[key], now - t < 10 * 60 { return }
         guard watchingMode == nil else { return }
-        lastBurst[id] = Date()
+        lastBurst[key] = now
         watchingSince = Date()
         Diag.log("presence", "burst_start", ["reason": entered ? "enter" : "exit", "fence": id])
         setWatch(.confirm)

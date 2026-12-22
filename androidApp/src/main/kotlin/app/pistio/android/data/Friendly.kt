@@ -14,6 +14,7 @@ import app.pistio.android.MainActivity
 import app.pistio.android.R
 import app.pistio.core.PistioJson
 import app.pistio.core.Time
+import app.pistio.core.community.ProblemOutbox
 import app.pistio.core.community.ProblemReport
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.NearbyAlert
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
@@ -80,15 +82,46 @@ class NearbyAnnouncer(private val context: Context, private val speak: (String) 
     }
 }
 
-/** "Report a problem" outbox: kept on the phone until the backend accepts reports. */
-class ProblemRepository(filesDir: File, private val scope: CoroutineScope) {
-    private val file = File(filesDir, "community/problems.json").apply { parentFile?.mkdirs() }
-    private val _all = MutableStateFlow(runCatching { PistioJson.decodeProblems(file.readText()) }.getOrDefault(emptyList()))
-    val all: StateFlow<List<ProblemReport>> = _all.asStateFlow()
+/**
+ * "Report a problem" and map corrections on their way to the server (Shared [ProblemOutbox]): kept on the phone until
+ * it has them, however long that takes.
+ */
+class ProblemRepository(filesDir: File, private val server: PistioServer, private val scope: CoroutineScope) {
+    private val file = File(filesDir, "community/problems.json")
+    private val lock = kotlinx.coroutines.sync.Mutex()
+    private val outbox = ProblemOutbox(runCatching { file.readText() }.getOrNull())
+
+    init { Connectivity.onBackOnline { flush() } }
 
     fun submit(r: ProblemReport) {
-        _all.value = _all.value + r
-        val json = PistioJson.encodeProblems(_all.value)
-        scope.launch(Dispatchers.IO) { file.writeText(json) }
+        scope.launch(Dispatchers.IO) {
+            lock.withLock {
+                outbox.add(r)
+                file.writeWhole(outbox.encode())
+                app.pistio.android.Diag.log("problems", "reported",
+                    mapOf("kind" to r.kind.name, "waiting" to outbox.size, "online" to Connectivity.isOnline))
+            }
+            send()
+        }
+    }
+
+    /** Sends what's waiting, oldest first. After a report, once signed in, and when the connection is back. */
+    fun flush() { scope.launch(Dispatchers.IO) { send() } }
+
+    private suspend fun send() = lock.withLock {
+        if (!Connectivity.isOnline) return@withLock
+        var sent = 0
+        while (true) {
+            val r = outbox.next() ?: break
+            val status = server.post(ProblemOutbox.PATH, ProblemOutbox.body(r))
+            if (!outbox.answered(r.id, status)) {
+                app.pistio.android.Diag.log("problems", "send_paused", mapOf("status" to status, "waiting" to outbox.size),
+                    if (status == 0 || status == 401) "debug" else "warn")
+                break
+            }
+            file.writeWhole(outbox.encode())
+            if (status in 200..299) sent++ else app.pistio.android.Diag.log("problems", "refused", mapOf("status" to status), "warn")
+        }
+        if (sent > 0) app.pistio.android.Diag.log("problems", "sent", mapOf("n" to sent, "waiting" to outbox.size))
     }
 }
