@@ -463,6 +463,8 @@ private fun FounderCard(vm: AppViewModel) {
                     Text(sp.t("New skiers invited", "Schiori noi invitați") + "  ${b.activated} / ${b.requiredFriends}")
                     Text(sp.t("Each must record one ski day. Only synced recordings count. No imports.",
                         "Fiecare trebuie să schieze o zi. Contează doar înregistrările sincronizate, fără importuri."))
+                    Text(sp.t("A day counts with at least 3 runs and 300 m of descent.",
+                        "O zi contează de la 3 coborâri și 300 m diferență de nivel."))
                     Text(sp.t("${b.remaining} places left · Free for life", "${b.remaining} locuri rămase · Gratuit pe viață"))
                 }
                 if (shareError) Text(sp.t("Couldn't create the link. Try again.", "Link indisponibil. Încearcă din nou."))
