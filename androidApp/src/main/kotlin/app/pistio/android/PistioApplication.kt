@@ -56,6 +56,7 @@ import app.pistio.android.watch.WatchBridge
 import app.pistio.core.PistioCore
 import app.pistio.core.PistioJson
 import app.pistio.core.Time
+import app.pistio.core.social.SocialPoll
 import app.pistio.core.community.applying
 import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.Router
@@ -465,11 +466,17 @@ class AppContainer(app: Application) {
         scope.launch { combine(social.mode, social.graph) { m, g -> m to g }.collect { friends.refilter() } }
         // The debug fake share (debug builds only) shows up as soon as a map is open.
         if (DebugShare.on(app)) scope.launch { mapState.collect { rideShares.refreshLocal() } }
-        // While the app is open, pick up friends who just accepted an invite.
+        // While the app is open, pick up friends who just accepted an invite: every 20 s for half an hour after
+        // I send one, else every 5 min (SocialPoll; coming back to the app syncs as well).
         scope.launch {
+            var last = Time.now()
             while (true) {
-                kotlinx.coroutines.delay(20_000)
-                if (friends.foreground) runCatching { connectServer(null) }
+                kotlinx.coroutines.delay((SocialPoll.QUICK_S * 1000).toLong())
+                val now = Time.now()
+                if (friends.foreground && now - last >= SocialPoll.intervalS(social.graph.value, now) - 1) {
+                    last = now
+                    runCatching { connectServer(null) }
+                }
             }
         }
         voiceInput.languageTag = { settings.current.languageTag() }

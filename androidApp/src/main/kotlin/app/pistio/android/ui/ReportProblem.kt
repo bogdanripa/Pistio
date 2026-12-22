@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -74,8 +75,10 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
     var kind by remember { mutableStateOf<ProblemKind?>(if (contributionId != null) ProblemKind.BAD_REPORT else null) }
     var text by remember { mutableStateOf("") }
     var sent by remember { mutableStateOf(false) }
+    // Sent without signal: it waits on this phone and goes out once there's a connection.
+    var sentOffline by remember { mutableStateOf(false) }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()).navigationBarsPadding(),
+    Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Header like Contribute: kicker, title, what it's about.
         Column {
@@ -99,7 +102,7 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
                 androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
                 Column {
                     Text(sp.texts.thanks.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                    Text(sp.texts.reportsLikeThisKeepPistio,
+                    Text(if (sentOffline) sp.texts.savedOfflineWellSendIt else sp.texts.reportsLikeThisKeepPistio,
                         style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
                 }
             }
@@ -123,6 +126,7 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
                 vm.contributions.dispute(contributionId, vm.container.userId)
             }
             haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            sentOffline = !app.pistio.android.data.Connectivity.online.value
             sent = true
         }) { Text(sp.texts.sendReport, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
         Text(sp.texts.yourLocationIsAttachedSo,

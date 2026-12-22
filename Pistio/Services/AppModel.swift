@@ -700,12 +700,18 @@ final class AppModel {
         await connectServer()
         friendNudge.refresh()
         openPendingInvite()
-        // While the app is open, pick up friends who accepted my invites (every 20 s).
+        // While the app is open, pick up friends who accepted my invites: every 20 s for half an hour after I
+        // send one, else every 5 min (SocialPoll; coming back to the app syncs as well).
         Task { [weak self] in
+            var last = Date()
             while true {
-                try? await Task.sleep(for: .seconds(20))
+                try? await Task.sleep(for: .seconds(SocialPoll.shared.QUICK_S))
                 guard let self else { return }
-                if self.friends.foreground { await self.social.sync(meName: nil) }
+                let wait = SocialPoll.shared.intervalS(graph: self.social.graph, now: Date().epoch)
+                if self.friends.foreground, Date().timeIntervalSince(last) >= wait - 1 {
+                    last = Date()
+                    await self.social.sync(meName: nil)
+                }
             }
         }
         await resorts.loadLastResort()
