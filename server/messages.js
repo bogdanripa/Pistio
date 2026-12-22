@@ -1,20 +1,22 @@
-// One-tap messages between friends: "You OK? 🙂" → "I'm OK 👍", "ETA?" → "~6 min", "Wait for me at Fortini".
-//
-// There is no free text: each message is a code from a short list (plus a place, a pin or an ETA), so the
-// other phone shows it in its own language and it fits a push. The apps pick which codes to offer from the
+// Messages between friends. One-tap ones: "You OK? 🙂" → "I'm OK 👍", "ETA?" → "~6 min", "Wait for me at Fortini".
+// Each is a code from a short list (plus a place, a pin or an ETA), so the other phone shows it in its own language
+// and it fits a push. And typed ones ("Write your own"): code `text`, up to MAX_TEXT characters, shown as written.
+// Typed ones pass a word filter, can be reported and stopped, and blocking ends them (moderation.js). The apps pick which codes to offer from the
 // context (shared/…/social/QuickMessages.kt); the server only checks, stores and delivers:
 //  - only between friends, at most MESSAGE_RATE an hour per sender;
 //  - delivered by push (in the recipient's language), silent while they're on a run or a lift, except
 //    "Need help", which always rings; and in GET /api/social when the app opens (no polling);
 //  - sent offline, a message waits on the phone and goes when it's back online; past MAX_QUEUED_S it's
 //    no longer worth sending and is refused (410);
-//  - kept MESSAGE_RETENTION_S, then deleted. Logs say which code went, never where (no positions in logs).
+//  - kept MESSAGE_RETENTION_S, then deleted. Logs say which code went, never where (no positions in logs) and
+//    never what someone wrote.
 // Store-review accounts (review:…) and real people can't be friends, so they never message each other.
 
 import { isSkiing } from './friendrequests.js';
 import { LINKED } from './groups.js';
 import { distanceM } from './shake.js';
 import { allows } from './notifyprefs.js';
+import { refused } from './moderation.js';
 
 export const MESSAGE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS quick_messages (
@@ -34,6 +36,8 @@ CREATE TABLE IF NOT EXISTS quick_messages (
 CREATE INDEX IF NOT EXISTS quick_messages_to ON quick_messages (to_id, created_at);
 CREATE INDEX IF NOT EXISTS quick_messages_from ON quick_messages (from_id, created_at);
 ALTER TABLE locations ADD COLUMN IF NOT EXISTS still_since double precision;
+ALTER TABLE quick_messages ADD COLUMN IF NOT EXISTS text text;
+ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS texts boolean NOT NULL DEFAULT false;
 `;
 
 /** Messages are deleted after two weeks. */
@@ -52,6 +56,10 @@ export const CODES = [
   'you_ok', 'lunch', 'had_lunch', 'which_lift', 'eta', 'on_my_way', 'apres', 'meet_at', 'wait_for_me', 'ill_wait', 'where',
   'im_ok', 'need_help', 'yes', 'not_yet', 'not_now', 'eta_min', 'ok_waiting', 'go_ahead', 'see_you', 'on_lift', 'here', 'ok',
 ];
+/** A typed message. */
+export const TEXT = 'text';
+/** Longest typed message, in characters as people count them (keep in step with QuickMessages.MAX_TEXT). */
+export const MAX_TEXT = 140;
 /** Always rings, even mid-run. */
 export const URGENT = new Set(['need_help']);
 const PLACE_KINDS = new Set(['hut', 'lift_bottom', 'lift_top', 'way']);
@@ -97,6 +105,7 @@ export function messageText(m, lang) {
     case 'on_lift': return p ? t(`On ${p}`, `Pe ${p}`) : t('On a lift', 'Pe teleschi');
     case 'here': return p ? t(`I'm${at(p, k, false)}`, `Sunt${at(p, k, true)}`) : t("Here's where I am 📍", 'Uite unde sunt 📍');
     case 'ok': return 'OK 👍';
+    case TEXT: return m.text || '';
     default: return '';
   }
 }
@@ -110,6 +119,13 @@ export function stillSince(prev, cur) {
   if (prev && !prev.paused && prev.activity === 'STOPPED' && typeof prev.still_since === 'number'
       && distanceM(prev, cur) <= STILL_RADIUS_M) return Math.min(prev.still_since, cur.at);
   return cur.at;
+}
+
+/** What someone typed: one line, no control or invisible direction characters. Null when nothing's left or it's too long. */
+export function cleanText(v) {
+  if (typeof v !== 'string') return null;
+  const s = v.normalize('NFC').replace(/[\u202A-\u202E\u2066-\u2069]/g, '').replace(/[\p{Cc}\s]+/gu, ' ').trim();
+  return s && [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(s)].length <= MAX_TEXT && s.length <= MAX_TEXT * 8 ? s : null;
 }
 
 function clean(b) {
@@ -135,6 +151,7 @@ export function messageJson(r) {
   if (r.lat !== null && r.lat !== undefined) { o.lat = r.lat; o.lon = r.lon; }
   if (r.eta_min !== null && r.eta_min !== undefined) o.etaMin = r.eta_min;
   if (r.reply_to) o.replyTo = r.reply_to;
+  if (r.text) o.text = r.text;
   return o;
 }
 
@@ -148,7 +165,7 @@ export function messageRoutes(ctx) {
     try {
       const urgent = URGENT.has(row.code);
       // "Need help" always rings; the rest follow the person's Quick messages switch.
-      const tokens = (await q(`SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1${urgent ? '' : ` AND ${allows('messages')}`}`,
+      const tokens = (await q(`SELECT token, platform, env, lang, texts FROM push_tokens WHERE user_id = $1${urgent ? '' : ` AND ${allows('messages')}`}`,
         [row.to_id])).rows;
       if (!tokens.length) return;
       const loc = (await q('SELECT activity, paused, updated_at FROM locations WHERE user_id = $1', [row.to_id])).rows[0];
@@ -158,9 +175,14 @@ export function messageRoutes(ctx) {
         .filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, String(v)]));
       let gone = [];
       for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
-        const out = await push.send(tokens.filter((x) => (x.lang || 'en') === lang),
-          { title: fromName, body: messageText(row, lang), quiet, data });
-        gone = gone.concat(out.gone);
+        const mine = tokens.filter((x) => (x.lang || 'en') === lang);
+        // Android apps from before typed messages drop a code they don't know: they get it as a plain notice instead.
+        const old = row.code === TEXT ? mine.filter((x) => x.platform === 'android' && !x.texts) : [];
+        for (const [to, d] of [[mine.filter((x) => !old.includes(x)), data], [old, { kind: 'friend_day', name: fromName }]]) {
+          if (!to.length) continue;
+          const out = await push.send(to, { title: fromName, body: messageText(row, lang), quiet, data: d });
+          gone = gone.concat(out.gone);
+        }
       }
       if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
     } catch (e) {
@@ -168,14 +190,18 @@ export function messageRoutes(ctx) {
     }
   }
 
-  /** Messages to or from me in the last MESSAGE_SYNC_S, oldest first (for GET /api/social). */
+  /**
+   * Messages to or from me in the last MESSAGE_SYNC_S, oldest first (for GET /api/social). Typed ones apart, in
+   * `texts`: apps from before them would show an empty bubble.
+   */
   async function recent(me, t = now()) {
     const r = await q(
       `SELECT m.* FROM quick_messages m
         WHERE (m.to_id = $1 OR m.from_id = $1) AND m.created_at > $2
           AND ${LINKED('$1::text', 'CASE WHEN m.to_id = $1 THEN m.from_id ELSE m.to_id END', '$3')}
         ORDER BY m.at, m.created_at LIMIT 300`, [me, t - MESSAGE_SYNC_S, t]);
-    return r.rows.map(messageJson);
+    const all = r.rows.map(messageJson);
+    return { messages: all.filter((m) => m.code !== TEXT), texts: all.filter((m) => m.code === TEXT) };
   }
 
   /** Deletes what's past the retention. */
@@ -185,15 +211,18 @@ export function messageRoutes(ctx) {
 
   const routes = {
     /**
-     * Send one: { id, toId, code, place?, placeKind?, lat?, lon?, etaMin?, replyTo?, at? }. [id] is made by the phone,
+     * Send one: { id, toId, code, text?, place?, placeKind?, lat?, lon?, etaMin?, replyTo?, at? }. [id] is made by the phone,
      * so a retry after a lost answer doesn't send it twice. -> { ok, message }.
-     * 400 bad_message, 403 not_friends, 410 too_old (queued too long), 429 slow_down.
+     * 400 bad_message, 403 not_friends or texts_stopped (by a moderator), 410 too_old (queued too long),
+     * 422 refused_words, 429 slow_down.
      */
     'POST /api/messages': async (req, me) => {
       const b = await readJson(req, 4096);
       const id = typeof b.id === 'string' && ID_RE.test(b.id) ? b.id : null;
       const toId = typeof b.toId === 'string' && b.toId.length <= 200 ? b.toId : null;
-      if (!id || !toId || !CODES.includes(b.code)) throw new HttpError(400, 'bad_message');
+      if (!id || !toId || !(b.code === TEXT || CODES.includes(b.code))) throw new HttpError(400, 'bad_message');
+      const text = b.code === TEXT ? cleanText(b.text) : null;
+      if (b.code === TEXT && !text) throw new HttpError(400, 'bad_message');
       const t = now();
       const sentAt = typeof b.at === 'number' && Number.isFinite(b.at) ? Math.min(b.at, t) : t;
       if (t - sentAt > MAX_QUEUED_S) throw new HttpError(410, 'too_old');
@@ -206,12 +235,16 @@ export function messageRoutes(ctx) {
       if (!(await q(`SELECT ${LINKED('$1::text', '$2::text', '$3')} AS ok`, [me, toId, t])).rows[0].ok) {
         throw new HttpError(403, 'not_friends');
       }
+      if (text) {
+        if ((await q('SELECT texts_stopped FROM users WHERE id = $1', [me])).rows[0]?.texts_stopped) throw new HttpError(403, 'texts_stopped');
+        if (refused(text)) throw new HttpError(422, 'refused_words');
+      }
       if (!limit(me)) throw new HttpError(429, 'slow_down');
       const c = clean(b);
       const row = (await q(
-        `INSERT INTO quick_messages (id, from_id, to_id, code, place, place_kind, lat, lon, eta_min, reply_to, at, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (id) DO NOTHING RETURNING *`,
-        [id, me, toId, b.code, c.place, c.placeKind, c.lat, c.lon, c.etaMin, c.replyTo, sentAt, t])).rows[0];
+        `INSERT INTO quick_messages (id, from_id, to_id, code, place, place_kind, lat, lon, eta_min, reply_to, at, created_at, text)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (id) DO NOTHING RETURNING *`,
+        [id, me, toId, b.code, c.place, c.placeKind, c.lat, c.lon, c.etaMin, c.replyTo, sentAt, t, text])).rows[0];
       if (!row) return { ok: true, message: messageJson((await q('SELECT * FROM quick_messages WHERE id = $1', [id])).rows[0]) };
       // The code and how late it went (queued offline), nothing about who or where.
       log.log('message: sent', JSON.stringify({ code: row.code, queuedS: Math.round(t - sentAt) }));

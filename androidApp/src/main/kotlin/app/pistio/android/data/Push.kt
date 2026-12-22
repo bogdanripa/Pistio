@@ -136,6 +136,8 @@ class PushRegistrar(
             NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_stat_ski)
                 .setContentTitle(title).setContentText(body)
+                // A typed message can be longer than one line.
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(open).setAutoCancel(true)
                 .setCategory(if (urgent) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_MESSAGE)
                 .setPriority(if (urgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)

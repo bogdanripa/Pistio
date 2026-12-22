@@ -251,6 +251,45 @@ class QuickMessagesTest {
     }
 
     @Test
+    fun typedMessagesGoAsWrittenAndComeBack() {
+        assertNull(QuickMessages.typed("  \n ", "id", me, sergiu, 1.0))
+        val m = assertNotNull(QuickMessages.typed(" Got us\na  table ☕ ", "m123456789", me, sergiu, 1000.0))
+        assertEquals("Got us a table ☕", QuickMessages.text(m, ro))
+        assertTrue(m.isPending && m.isTyped)
+        assertTrue(QuickMessages.body(m).contains("\"code\":\"text\"") && QuickMessages.body(m).contains("\"text\":\"Got us a table ☕\""))
+        assertEquals(140, QuickMessages.limit("a".repeat(200)).length)
+        assertEquals(139, QuickMessages.limit("a".repeat(139) + "🙂").length)
+        // One-tap messages carry no text at all.
+        assertFalse(QuickMessages.body(msg("a", me, QuickCode.ETA, 1.0)).contains("\"text\""))
+        val push = mapOf("kind" to "friend_message", "id" to "abcdefgh1", "fromId" to sergiu, "toId" to me, "code" to "text", "text" to "Hi", "at" to "1000")
+        assertEquals("Hi", QuickMessages.text(assertNotNull(QuickMessages.fromPush(push)), en))
+        assertNull(QuickMessages.fromPush(push - "text"))
+        // The server sends typed ones apart; the thread has both, in order.
+        val server = QuickMessages.decodeServer("""{"messages":[{"id":"a1","fromId":"me","toId":"sergiu","code":"eta","at":5}],
+            "texts":[{"id":"t1","fromId":"sergiu","toId":"me","code":"text","text":"Soon","at":4}]}""")
+        val box = QuickInbox().apply { merge(server, setOf(sergiu), me, 10.0) }
+        assertEquals(listOf("Soon", "ETA?"), box.thread(sergiu, me).map { QuickMessages.text(it, en) })
+        assertEquals(box.all, QuickInbox().apply { load(box.encode()) }.all)
+        // Refused words say so; other refusals are just "Not sent".
+        box.add(m); box.failed(m.id, 422)
+        assertTrue(box.thread(sergiu, me).last().isFailed)
+        assertEquals("Not sent. Keep it friendly.", QuickMessages.stateLine(box.thread(sergiu, me).last(), en))
+        box.failed(m.id, 403)
+        assertEquals("Not sent", QuickMessages.stateLine(box.thread(sergiu, me).last(), en))
+        box.forget(sergiu, me)
+        assertTrue(box.all.isEmpty())
+    }
+
+    @Test
+    fun somethingTypedGetsPlainReplies() {
+        val typed = QuickMessage("q", sergiu, me, "text", at = at(10) - 60, state = QuickMessage.SENT, text = "Coffee?")
+        val s = suggest(thread = listOf(typed))
+        assertEquals(listOf(QuickCode.OK, QuickCode.NOT_NOW), s.filter { it.isReply }.map { it.code })
+        assertTrue(s.none { it.code == QuickCode.TEXT })
+        assertEquals("q", s.first().replyTo)
+    }
+
+    @Test
     fun inboxKeepsPendingMergesServerDropsOldAndExFriends() {
         val box = QuickInbox()
         val now = at(10)

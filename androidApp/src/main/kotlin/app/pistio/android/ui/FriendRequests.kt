@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -47,6 +48,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.core.i18n.Speech
+import app.pistio.core.social.FriendCard
 import app.pistio.core.social.FriendRequestPrompt
 import app.pistio.core.social.NearbyPerson
 import kotlinx.coroutines.delay
@@ -307,6 +309,9 @@ private fun ManageFriendsDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> U
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     val requests by vm.social.requests.collectAsStateWithLifecycle()
     val lang = sp.lang
+    val blocked by vm.social.blocked.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var unblockFailed by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<app.pistio.core.social.Friend?>(null) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
@@ -342,6 +347,18 @@ private fun ManageFriendsDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> U
                 Text(sp.t("Removing someone stops you seeing each other on the map. You can add each other again anytime.",
                     "Dacă ștergi pe cineva, nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând."),
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                if (blocked.isNotEmpty()) {
+                    SectionTitle(FriendCard.blockedTitle(sp) + " · ${blocked.size}")
+                    blocked.forEach { p ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("blocked_person"), verticalAlignment = Alignment.CenterVertically) {
+                            PersonAvatar(p.name, p.picture, 36, androidx.compose.ui.graphics.Color.Gray, 2)
+                            Text(p.name, Modifier.weight(1f).padding(start = 12.dp))
+                            TextButton(onClick = { scope.launch { unblockFailed = !vm.social.unblock(p) } }) { Text(FriendCard.unblock(sp)) }
+                        }
+                    }
+                    Text(if (unblockFailed) FriendCard.offline(sp) else FriendCard.unblockNote(sp),
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                }
             }
         }
     }
