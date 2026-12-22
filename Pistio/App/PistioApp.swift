@@ -78,9 +78,11 @@ struct PistioApp: App {
                     model.openPendingInvite()
                 }
             }
+            .onChange(of: model.settings.autoStartDay) { _, _ in model.presence.logAccess() }
+            .onChange(of: model.notificationSettings.prefs.arrival) { _, _ in model.presence.logAccess() }
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
-                if phase == .active { Analytics.foreground(); model.recorder.appBecameActive(); model.cameToFront() }
+                if phase == .active { Analytics.foreground(); model.presence.logAccess(); model.recorder.appBecameActive(); model.cameToFront() }
                 if phase == .background { Analytics.background(); model.recorder.appLeftForeground(); model.logBackgroundState() }
                 if phase != .inactive { model.friendNudgeIfReady?.refresh() }
                 // Bump to add a friend: only while the app is on screen.

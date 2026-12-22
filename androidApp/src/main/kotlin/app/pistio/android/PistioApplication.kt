@@ -108,11 +108,16 @@ class PistioApplication : Application() {
             override fun onActivityStarted(a: android.app.Activity) { visibleActivities++ }
             override fun onActivityStopped(a: android.app.Activity) { visibleActivities = (visibleActivities - 1).coerceAtLeast(0) }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
-            override fun onActivityResumed(a: android.app.Activity) {}
+            override fun onActivityResumed(a: android.app.Activity) { container.presence.logAccess() }
             override fun onActivityPaused(a: android.app.Activity) {}
             override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
             override fun onActivityDestroyed(a: android.app.Activity) {}
         })
+        container.scope.launch {
+            combine(container.settings.state, container.notificationSettings.current) { settings, prefs ->
+                Triple(settings.autoStartDay, settings.skiDayReminders, prefs.arrival)
+            }.distinctUntilChanged().collect { container.presence.logAccess() }
+        }
         runCatching { container.presence.refresh() }
         // Every time the app goes to the background: which location requests are still on, and why (location bg_state).
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->

@@ -124,8 +124,37 @@ final class PresenceMonitor: NSObject {
     /// The last cheap fix (a region entry or the 6-hourly check) and its time, if any.
     var lastFix: (Coordinate, Double)? { memory.last.map { ($0.coordinate, $0.time) } }
 
+    /// Record the permission gate separately from the settings and geofence registration.
+    func logAccess() {
+        Task { [weak self] in
+            guard let status = await self?.center.notificationSettings().authorizationStatus,
+                  let self else { return }
+            let notifications: String
+            switch status {
+            case .authorized, .ephemeral: notifications = "granted"
+            case .provisional: notifications = "provisional"
+            case .denied: notifications = "not_granted"
+            default: notifications = "unknown"
+            }
+            let background: String
+            switch manager.authorizationStatus {
+            case .authorizedAlways: background = "granted"
+            case .authorizedWhenInUse, .restricted, .denied: background = "not_granted"
+            default: background = "unknown"
+            }
+            let settings = model.settings
+            Diag.log("presence", "access", [
+                "background": background, "notifications": notifications,
+                "monitoring": hasAlwaysPermission && settings.skiDayReminders,
+                "autoStart": settings.autoStartDay, "reminders": settings.skiDayReminders,
+                "arrival": model.notificationSettings.prefs.arrival
+            ])
+        }
+    }
+
     /// Turns monitoring on or off to match the setting and permission.
     func refresh() {
+        logAccess()
         // Significant-change monitoring keeps the status-bar location arrow on all the time: never used (build 29).
         manager.stopMonitoringSignificantLocationChanges()
         guard model.settings.skiDayReminders, hasAlwaysPermission else {

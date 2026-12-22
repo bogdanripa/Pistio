@@ -104,6 +104,20 @@ class PresenceManager(private val context: Context) {
 
     private val settings get() = container.settings.current
 
+    /** OS access and user choices only. No fix or geofence registration required. */
+    fun logAccess() {
+        val notifications = runCatching {
+            if (context.getSystemService(NotificationManager::class.java).areNotificationsEnabled())
+                "granted" else "not_granted"
+        }.getOrDefault("unknown")
+        Diag.log("presence", "access", mapOf(
+            "background" to if (hasBackgroundPermission) "granted" else "not_granted",
+            "notifications" to notifications, "monitoring" to monitoring,
+            "autoStart" to settings.autoStartDay, "reminders" to settings.skiDayReminders,
+            "arrival" to container.notificationSettings.current.value.arrival
+        ))
+    }
+
     /** Background monitoring runs: "Allow all the time" and automatic start (or the reminders) on. */
     val monitoring: Boolean get() = hasBackgroundPermission && (settings.autoStartDay || settings.skiDayReminders)
 
