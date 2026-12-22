@@ -109,7 +109,8 @@ fun LiveReportSheet(vm: AppViewModel, sp: Speech, onDone: () -> Unit) {
         }
         ReportTiles(vm, sp, onSent = { onDone() })
         NearbyReports(vm, sp, sp.t("Reported near you", "Raportat lângă tine"))
-        Text(sp.t("Reports expire on their own.", "Rapoartele expiră singure."),
+        Text(sp.t("Slope and lift reports sync when your ski day and resort can be verified.",
+            "Raportările se sincronizează când ziua de schi și stațiunea pot fi verificate."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
     }
@@ -169,7 +170,7 @@ internal fun ReportTiles(vm: AppViewModel, sp: Speech, onSent: (() -> Unit)? = n
                 Icon(Icons.Filled.CheckCircle, null, Modifier.size(44.dp).graphicsLayer { scaleX = k.value; scaleY = k.value }, tint = Brand.Teal)
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(sp.t("Sent", "Trimis").uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text(sp.t("Saved", "Salvat").uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White)
                     Text(done, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
                 }
             }
@@ -209,13 +210,14 @@ internal fun ReportTiles(vm: AppViewModel, sp: Speech, onSent: (() -> Unit)? = n
 
 /** What others reported nearby, as cards: colour stripe, what and where, and "still true?" Yes / Gone. */
 @Composable
-internal fun NearbyReports(vm: AppViewModel, sp: Speech, title: String) {
+internal fun NearbyReports(vm: AppViewModel, sp: Speech, title: String, wayId: String? = null) {
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val all by vm.contributions.all.collectAsStateWithLifecycle()
     val map = vm.map
     val here = rec.lastPoint?.coordinate
     val now = Time.now()
-    val nearby = remember(all, here, map?.id) { LiveReports.nearby(all, map?.id, here, now).take(6) }
+    val nearby = LiveReports.nearby(all, map?.id, if (wayId == null) here else null, now)
+        .filter { wayId == null || it.wayId == wayId }.take(if (wayId == null) 6 else 8)
     if (nearby.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(title)
@@ -233,13 +235,13 @@ internal fun NearbyReports(vm: AppViewModel, sp: Speech, title: String) {
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(LiveReportStyle.title(c.kind, sp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                            Text(LiveReportStyle.reportLabel(c, now, sp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface)
-                            Text(listOfNotNull(LiveReportStyle.age(now - c.createdAt, sp),
-                                if (c.confirmations.size > 1) sp.t("${c.confirmations.size} skiers", "${c.confirmations.size} schiori") else null)
+                            Text(listOfNotNull(LiveReportStyle.confidence(c, now, sp),
+                                c.evidence?.takeIf { c.queuedVote == null && it.confirmations > 1 }?.let { sp.t("${it.confirmations} skiers", "${it.confirmations} schiori") })
                                 .joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        way?.let { WayBadge(it, sp) }
+                        if (wayId == null) way?.let { WayBadge(it, sp) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (mine) {

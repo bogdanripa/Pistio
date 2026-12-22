@@ -174,7 +174,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return ReportResult(false, null, sp.t("Waiting for your position. Try again in a few seconds.", "Aștept poziția. Încercați din nou în câteva secunde."))
         }
         val way = app.pistio.core.community.LiveReports.pin(map, p.coordinate)
-        val key = "${kind.name}|${way?.id ?: "spot"}"
+        val key = "${map.id}|${kind.name}|${way?.id ?: "spot"}"
         val now = Time.now()
         recentReports[key]?.let { if (now - it < 600) {
             Diag.log("report", "duplicate", mapOf("kind" to kind.name, "way" to way?.id))
@@ -183,7 +183,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         recentReports[key] = now
         contributions.submit(Contribution.create(kind, map.id, way?.id, p.coordinate,
             if (kind == ContributionKind.LONG_QUEUE) "15 min" else "", userId, now, p.horizontalAccuracy))
-        Diag.log("report", "sent", mapOf("kind" to kind.name, "way" to way?.id, "at" to p.coordinate, "accuracy" to p.horizontalAccuracy))
+        Diag.log("report", "saved", mapOf("kind" to kind.name, "way" to way?.id))
         return ReportResult(true, way, null)
     }
 

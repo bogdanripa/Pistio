@@ -155,6 +155,12 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "End route") }
         }
     }
+    val reports by vm.contributions.all.collectAsStateWithLifecycle()
+    app.pistio.core.community.LiveReportStyle.routeWarning(route.shown, reports, vm.map?.id, tick, sp)?.let { warning ->
+        Text(warning, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(12.dp),
+            color = MaterialTheme.colorScheme.onSurface)
+    }
     RideShareRow(vm, route)
     // A clearly faster way showed up (busy lift, another turn taken): one tap to take it, never switched by itself.
     route.fasterLine?.let { line ->

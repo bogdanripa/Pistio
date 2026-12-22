@@ -187,7 +187,7 @@ class AppContainer(app: Application) {
 
     /** Resort map with verified community corrections applied, plus its router. */
     val mapState: StateFlow<Pair<ResortMap, Router>?> =
-        combine(resorts.current, contributions.all) { base, all ->
+        combine(resorts.current, contributions.all.map { list -> list.filterNot { it.kind.isTemporary } }.distinctUntilChanged()) { base, all ->
             base?.let {
                 val m = it.applying(all.filter { c -> c.resortId == it.id }, Time.now())
                 m to Router(m)
@@ -399,6 +399,13 @@ class AppContainer(app: Application) {
         scope.launch { combine(social.mode, social.graph) { m, g -> m to g }.collect { friends.refilter() } }
         // The debug fake share (debug builds only) shows up as soon as a map is open.
         if (DebugShare.on(app)) scope.launch { mapState.collect { rideShares.refreshLocal() } }
+        scope.launch {
+            while (true) {
+                val map = resorts.current.value
+                if (friends.foreground && map != null) contributions.syncReports(map, { userId }, server)
+                kotlinx.coroutines.delay(15_000)
+            }
+        }
         // While the app is open, pick up friends who just accepted an invite.
         scope.launch {
             while (true) {

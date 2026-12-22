@@ -582,6 +582,14 @@ final class AppModel {
             }
         }
         await resorts.loadLastResort()
+        Task { [weak self] in
+            while !Task.isCancelled {
+                if let self, self.friends.foreground, let map = self.resorts.current {
+                    await self.contributions.syncReports(map: map, currentUser: { self.userId }, server: self.server)
+                }
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
     }
 
     // MARK: Language, nicknames, invites
@@ -637,7 +645,7 @@ final class AppModel {
         }
         let way = PistioCore.shared.liveReportPin(map: map, at: p.coordinate)
         // The same report twice in ten minutes is a double tap, not news.
-        let key = "\(kind.name)|\(way?.id ?? "spot")"
+        let key = "\(map.id)|\(kind.name)|\(way?.id ?? "spot")"
         if let last = recentReports[key], Date().timeIntervalSince(last) < 600 {
             Diag.log("report", "duplicate", ["kind": kind.name, "way": way?.id])
             return (false, way, sp.t(en: "Already reported. Thanks!", ro: "Deja raportat. Mulțumim!"))
@@ -646,7 +654,7 @@ final class AppModel {
         contributions.submit(Contribution.companion.create(
             kind: kind, resortId: map.id, wayId: way?.id, coordinate: p.coordinate, value: kind == .longQueue ? "15 min" : "",
             authorId: userId, now: Date().epoch, reporterAccuracy: p.horizontalAccuracy, poiId: nil))
-        Diag.log("report", "sent", ["kind": kind.name, "way": way?.id, "at": p.coordinate, "accuracy": p.horizontalAccuracy])
+        Diag.log("report", "saved", ["kind": kind.name, "way": way?.id])
         return (true, way, nil)
     }
     @ObservationIgnored private var recentReports: [String: Date] = [:]

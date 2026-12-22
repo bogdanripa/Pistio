@@ -56,27 +56,41 @@ export function communityRoutes({ q, readJson, HttpError, now, env }) {
       return snapshot(area, me, now());
     },
     'PUT /api/community/reports': async (req, me) => {
-      if (!limit(me)) throw new HttpError(429, 'slow_down');
+      const started = Date.now();
+      const log = (event, data) => console.log(JSON.stringify({
+        category: 'community', event, elapsedMs: Date.now() - started, ...data,
+      }));
+      const reject = (status, reason) => {
+        log('vote_rejected', { status, reason });
+        throw new HttpError(status, reason);
+      };
+      if (!limit(me)) reject(429, 'slow_down');
       const { area, wayId, kind, vote, observedAt } = await readJson(req, 2048) || {};
       const t = now();
       if (!validId(area, 80) || !validId(wayId, 160) || typeof kind !== 'string' ||
           !Object.hasOwn(minutes, kind) || !['confirm','dispute','withdraw'].includes(vote) ||
-          !Number.isFinite(observedAt) || observedAt > t + 60) throw new HttpError(400, 'bad_report');
+          !Number.isFinite(observedAt) || observedAt > t + 60) reject(400, 'bad_report');
       const expires = observedAt + minutes[kind] * 60;
-      if (expires <= t) throw new HttpError(400, 'expired_report');
+      if (expires <= t) reject(400, 'expired_report');
       if (vote !== 'withdraw') {
         const here = await q(`SELECT 1 FROM locations WHERE user_id = $1 AND area = $2 AND NOT paused
           AND day_start IS NOT NULL AND updated_at > $3 AND abs(updated_at - $4) <= $5`,
           [me, area, t - HERE_S, observedAt, HERE_S]);
-        if (!here.rowCount) throw new HttpError(403, 'not_on_the_slopes');
+        if (!here.rowCount) reject(403, 'not_on_the_slopes');
       }
       // Preserve withdrawals until older observations expire. An offline retry cannot revive them.
-      await q(`INSERT INTO way_votes (area,way_id,kind,user_id,vote,observed,expires)
+      const result = await q(`INSERT INTO way_votes (area,way_id,kind,user_id,vote,observed,expires)
         VALUES ($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT (area,way_id,kind,user_id) DO UPDATE SET
           vote = excluded.vote, observed = excluded.observed, expires = excluded.expires
         WHERE excluded.observed > way_votes.observed`, [area, wayId, kind, me, vote, observedAt, expires]);
-      return snapshot(area, me, t);
+      const state = await snapshot(area, me, t);
+      const report = state.reports.find(r => r.kind === kind && r.wayId === wayId);
+      log(result.rowCount ? 'vote_applied' : 'vote_stale', {
+        kind, vote, required: state.required, confirmations: report?.confirmations ?? 0,
+        disputes: report?.disputes, confirmed: report?.confirmed ?? false, avoid: report?.avoid ?? false,
+      });
+      return state;
     },
   };
 }

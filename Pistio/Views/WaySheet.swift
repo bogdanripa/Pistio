@@ -41,6 +41,7 @@ struct WaySheet: View {
                             }
                         }
                     }
+                    NearbyReports(wayID: way.id, limit: 8, title: sp.t(en: "Skier reports", ro: "Raportări de la schiori"))
                     let queueNow = way.isLift ? PistioCore.shared.queueEstimate(contributions: model.contributions.all, liftId: way.id, now: Date().epoch) : nil
                     if let e = queueNow {
                         // "Typical queue now", from skiers' measured waits and reports in the last half hour.
@@ -95,7 +96,7 @@ struct WaySheet: View {
                     ForEach(ContributionKind.companion.quickReports, id: \.self) { k in
                         Button(LiveReportStyle.shared.title(kind: k, sp: sp)) {
                             model.submit(k, way: way, value: k == .longQueue ? "15 min" : "")
-                            thanks = sp.t(en: "Thanks! Others nearby will be asked to confirm.", ro: "Mulțumim! Alții din zonă vor fi rugați să confirme.")
+                            thanks = sp.t(en: "Saved. Waiting for community confirmation.", ro: "Salvat. Așteptăm confirmarea comunității.")
                         }
                     }
                     if let thanks { Text(thanks).font(.caption).foregroundStyle(Color.brandLink) }

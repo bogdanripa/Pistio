@@ -373,7 +373,12 @@ fun SkiScreen(vm: AppViewModel) {
         }
         rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
         if (contributions.isNotEmpty()) {
-            vm.contributions.activeReports(map?.id).forEach { add(MapItem.Pin(it.coordinate, it.kind.label)) }
+            val now = app.pistio.core.Time.now()
+            vm.contributions.activeReports(map?.id).forEach {
+                val label = LiveReportStyle.reportLabel(it, now, sp)
+                val caption = if (it.kind.isLiveReport) label + " · " + LiveReportStyle.confidence(it, now, sp) else label
+                add(MapItem.Pin(it.coordinate, caption))
+            }
         }
         areaNames.filter { it.id != map?.id }.forEach { add(MapItem.Area(it.box.center, it.name, it.id)) }
     }
@@ -1037,6 +1042,7 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
                     style = MaterialTheme.typography.bodySmall, color = Brand.Blue)
             }
         }
+        NearbyReports(vm, sp, sp.t("Skier reports", "Raportări de la schiori"), way.id)
         if (way.isLift) {
             val all by vm.contributions.all.collectAsStateWithLifecycle()
             val now = app.pistio.core.Time.now()
@@ -1121,7 +1127,7 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
             ContributionKind.quickReports.forEach { k ->
                 OutlinedButton(onClick = {
                     vm.submit(k, way, if (k == ContributionKind.LONG_QUEUE) "15 min" else "")
-                    thanks = sp.t("Thanks! Others nearby will be asked to confirm.", "Mulțumim! Alții din zonă vor fi rugați să confirme.")
+                    thanks = sp.t("Saved. Waiting for community confirmation.", "Salvat. Așteptăm confirmarea comunității.")
                 }) { Text(LiveReportStyle.title(k, sp)) }
             }
         }

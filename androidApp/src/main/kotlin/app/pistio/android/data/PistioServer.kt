@@ -164,6 +164,12 @@ class PistioServer(context: Context) {
 
     suspend fun pauseLocation() { call("PUT", "/api/location", JSONObject().put("paused", true)) }
 
+    suspend fun wayReports(area: String, vote: app.pistio.core.community.WayVote?): String {
+        val path = "/api/community/reports"
+        return if (vote == null) call("GET", "$path?area=${enc(area)}").toString()
+            else call("PUT", path, JSONObject(vote.body())).toString()
+    }
+
     // Conditions, webcams, notification settings, arrival (server/conditions.js, reengage.js).
 
     /** GET /api/conditions: asked only when a panel or page opens (or the app comes to the front at a ski area). */

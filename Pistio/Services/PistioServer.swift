@@ -215,6 +215,15 @@ final class PistioServer {
 
     func pauseLocation() async throws { _ = try await call("PUT", "/api/location", ["paused": true]) }
 
+    func wayReports(area: String, vote: WayVote?) async throws -> String {
+        if let vote {
+            let body = try JSONSerialization.jsonObject(with: Data(vote.body().utf8)) as? [String: Any]
+            return try await text("PUT", "/api/community/reports", body)
+        }
+        let id = area.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        return try await text("GET", "/api/community/reports?area=\(id)", nil)
+    }
+
     // MARK: Conditions, webcams, notification settings, arrival (server/conditions.js, reengage.js)
 
     /// GET /api/conditions for one ski area (ConditionsQuery's query string). Asked only when a panel or page opens.

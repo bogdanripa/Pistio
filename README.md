@@ -379,7 +379,8 @@ rate-limited the build machine. Either works; reorder if you prefer.
 | Directed routing with ordered slope/lift instructions, respecting ability | ✅ |
 | Groups with live locations, per-person routes/ETAs, deviation & delay alerts, stale indicator | ✅ logic + UI; ⚠️ **live sharing uses demo friends until a backend exists** |
 | Automatic meeting-point recommendation with alternatives | ✅ (brief lists it as next iteration; cheap to include) |
-| One-tap reports, “what is this called?” prompts, corrections, verification queue | ✅ locally; ⚠️ needs sync backend to be shared |
+| One-tap slope and lift reports | Shared across a resort with confirmation, dispute, withdrawal and expiry |
+| “What is this called?” prompts, corrections, verification queue | Local only |
 | Google sign-in (only method) | ✅ both apps — needs your OAuth clients; ⚠️ backend token verification still to build |
 | Voice guidance (Waze-style), voice requests, headset button, Siri | ✅ guidance, replies and regroup in English + Romanian; ⚠️ older screens' UI text still English |
 | Invites (friends straight away), trip groups, nicknames for lifts/slopes | ✅ on the device; ⚠️ the inviter's side, signed links and group-nickname sync need the backend |
@@ -445,3 +446,12 @@ rate-limited the build machine. Either works; reorder if you prefer.
 
 Trademark, store names and domain availability for “Pistio” are still to be verified; the ids
 `app.pistio.ios` and `app.pistio.android` are placeholders.
+
+
+## Community reports
+
+While a map is open in the foreground, the phone checks for new reports every 15 seconds. The authenticated endpoint `/api/community/reports` accepts GET with `area` and PUT with `area`, `wayId`, `kind`, `vote` and `observedAt` (epoch seconds). A vote is `confirm`, `dispute` or `withdraw`. The server verifies a recent ski-day location in that resort for confirmations and disputes. It returns counts and the viewer's vote. Pins use the way geometry. Unattached observations stay on the phone.
+
+Net confirmations must reach two plus one for every `COMMUNITY_SKIER_STEP` active skiers (default 50) within `COMMUNITY_ACTIVITY_SECONDS` (default 1800). Review accounts are separate. A confirmed closure affects route calculation only until the earliest supporting evidence needs refreshing. Each observation expires independently. Active guidance warns about closures, ice, accidents and hazards. A missing warning makes no statement about safety.
+
+For daily review, filter diagnostic logs by category `community`. Follow `queued` through `synced`, `sync_failed` and `sync_recovered`. Compare `report_changed` with `routing_changed` for unexpected route exclusions. The clients summarize repeated failures and skip unchanged successful polls. An HTTP 403 usually means recent on-site activity could not be verified.

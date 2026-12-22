@@ -84,8 +84,19 @@ data class Contribution(
     val measuredSeconds: Double? = null,
     /** When the server accepted it; null while it waits in the local outbox. */
     val syncedAt: Double? = null,
+    val evidence: WayEvidence? = null,
+    val queuedVote: WayVote? = null,
+    val voter: String? = null,
 ) {
     val expiresAt: Double? get() = if (kind.isTemporary) createdAt + kind.lifetime else null
+
+    fun visibleReport(now: Double): Boolean = kind.isLiveReport && queuedVote?.vote != "withdraw" &&
+        status != ContributionStatus.REJECTED && now < createdAt + kind.lifetime
+
+    fun communityConfirmed(now: Double): Boolean = evidence?.let {
+        visibleReport(now) && queuedVote == null && it.confirmed && now < it.refreshAt &&
+            it.confirmations - it.disputes >= maxOf(2, it.required)
+    } == true
 
     /** Net support from distinct users. */
     val score: Int get() = (confirmations - disputes).size - (disputes - confirmations).size
@@ -130,7 +141,11 @@ data class ModerationPolicy(
 ) {
     fun evaluate(c: Contribution, now: Double): ContributionStatus {
         if (c.status == ContributionStatus.REJECTED) return ContributionStatus.REJECTED
-        c.expiresAt?.let { if (now > it) return ContributionStatus.EXPIRED }
+        c.expiresAt?.let { if (now >= it) return ContributionStatus.EXPIRED }
+        // Never promote a local report or trust a legacy VERIFIED flag for a community closure.
+        if (c.kind.isLiveReport && (c.kind == ContributionKind.CLOSURE || c.evidence != null || c.queuedVote != null)) {
+            return if (c.communityConfirmed(now)) ContributionStatus.VERIFIED else ContributionStatus.PENDING
+        }
         if ((c.disputes - c.confirmations).size >= disputesToReject && c.score <= 0) return ContributionStatus.REJECTED
         if (c.status == ContributionStatus.VERIFIED) return ContributionStatus.VERIFIED // moderator decision sticks
         val needed = if (c.kind.appliesOnOneReport) confirmationsForTemporary else confirmationsForPermanent
@@ -240,11 +255,11 @@ object LiveReports {
 
     fun pin(map: ResortMap, at: Coordinate): app.pistio.core.map.MapWay? = map.nearestWay(at, PIN_DISTANCE)
 
-    /** Active live reports (and recent measured queues) near [at], nearest first. */
+    /** Active warnings near [at], nearest first, including reports awaiting confirmation. */
     fun nearby(contributions: List<Contribution>, resortId: String?, at: Coordinate?, now: Double,
                radius: Double = 3_000.0, policy: ModerationPolicy = ModerationPolicy()): List<Contribution> =
         contributions.filter {
-            it.resortId == resortId && it.kind.isLiveReport && policy.evaluate(it, now) == ContributionStatus.VERIFIED &&
+            it.resortId == resortId && it.visibleReport(now) &&
                 (at == null || it.coordinate.distanceTo(at) <= radius)
         }.sortedWith(compareBy({ at?.let { a -> it.coordinate.distanceTo(a) } ?: 0.0 }, { -it.createdAt }))
 }
@@ -252,18 +267,76 @@ object LiveReports {
 /** In-memory set of contributions with the moderation workflow; serialise it with [app.pistio.core.PistioJson]. */
 class ContributionBook(initial: List<Contribution> = emptyList(), val policy: ModerationPolicy = ModerationPolicy()) {
     private val items = initial.toMutableList()
+    val diagnostics = ReportDiagnostics()
 
     val all: List<Contribution> get() = items.toList()
 
     fun forResort(resortId: String?): List<Contribution> = items.filter { it.resortId == resortId }
 
     fun pending(resortId: String?): List<Contribution> =
-        forResort(resortId).filter { it.status == ContributionStatus.PENDING }.sortedByDescending { it.createdAt }
+        forResort(resortId).filter { it.status == ContributionStatus.PENDING && !it.kind.isLiveReport }.sortedByDescending { it.createdAt }
 
     fun activeReports(resortId: String?): List<Contribution> =
-        forResort(resortId).filter { it.kind.isTemporary && it.status == ContributionStatus.VERIFIED }
+        forResort(resortId).filter { it.visibleReport(app.pistio.core.Time.now()) || (it.kind == ContributionKind.QUEUE_TIME && it.status == ContributionStatus.VERIFIED) }
 
-    fun submit(c: Contribution, now: Double) { items += c; refresh(now) }
+    fun submit(c: Contribution, now: Double) {
+        if (c.kind.isLiveReport && c.wayId != null) {
+            items.removeAll { it.resortId == c.resortId && it.wayId == c.wayId && it.kind == c.kind }
+            items += c.withVote(c.authorId, "confirm", c.createdAt)
+        } else items += c
+        refresh(now)
+    }
+
+    private fun Contribution.withVote(user: String, action: String, at: Double): Contribution {
+        if (wayId == null) return this
+        return copy(voter = user, queuedVote = WayVote(resortId, wayId, kind, action, at),
+            syncedAt = null, createdAt = if (action == "confirm") at else createdAt)
+    }
+
+    fun votes(area: String, user: String, now: Double): List<WayVote> =
+        items.filter { it.voter == user }.mapNotNull { it.queuedVote }
+            .filter { it.area == area && it.observedAt + it.kind.lifetime > now }.sortedBy { it.observedAt }
+
+    // Rotate failed observations behind fresh edits. In particular, a rejected offline
+    // confirmation must not block a withdrawal or another skier's fresh snapshot.
+    private val retryAt = mutableMapOf<WayVote, Double>()
+
+    fun nextVotes(area: String, user: String, now: Double): List<WayVote> {
+        retryAt.keys.removeAll { it.observedAt + it.kind.lifetime <= now }
+        return votes(area, user, now).filter { (retryAt[it] ?: 0.0) <= now }
+            .sortedBy { retryAt[it] ?: 0.0 }.take(5)
+    }
+
+    fun retryLater(vote: WayVote, status: Int, now: Double) {
+        retryAt[vote] = now + when (status) {
+            400 -> vote.kind.lifetime
+            403, 429 -> 120.0
+            else -> 30.0
+        }
+    }
+
+    /** Replace one resort atomically. Keep offline edits, including a newer tap during a request. */
+    fun mergeReports(body: String, map: ResortMap, user: String, sent: WayVote?, now: Double, elapsedMs: Int = 0): Boolean {
+        val snapshot = decodeWayReports(body)
+        if (snapshot == null || snapshot.area != map.id) {
+            diagnostics.failed(sent, 200, "bad_snapshot", elapsedMs)
+            return false
+        }
+        if (sent != null) retryAt.remove(sent)
+        val pending = votes(map.id, user, now).filterNot { it == sent }
+        val fresh = snapshot.reports.mapNotNull { it.contribution(map, user, snapshot.required) }
+            .filter { it.visibleReport(now) }
+            .filterNot { c -> pending.any { it.wayId == c.wayId && it.kind == c.kind } }
+        val before = all
+        items.removeAll { c ->
+            c.resortId == map.id && c.kind.isLiveReport && c.wayId != null &&
+                (c.queuedVote == null || (c.voter == user && c.queuedVote !in pending))
+        }
+        items += fresh
+        refresh(now)
+        diagnostics.merged(sent, snapshot, before != items, elapsedMs)
+        return before != items
+    }
 
     /** What still has to go to the server once it exists, oldest first. */
     fun outbox(): List<Contribution> = items.filter { it.syncedAt == null }.sortedBy { it.createdAt }
@@ -273,10 +346,20 @@ class ContributionBook(initial: List<Contribution> = emptyList(), val policy: Mo
     }
 
     fun confirm(id: String, user: String, now: Double) =
-        mutate(id, now) { it.copy(confirmations = it.confirmations + user, disputes = it.disputes - user) }
+        mutate(id, now) {
+            val changed = it.copy(confirmations = it.confirmations + user, disputes = it.disputes - user)
+            if (it.kind.isLiveReport) changed.withVote(user, "confirm", now) else changed
+        }
 
     fun dispute(id: String, user: String, now: Double) =
-        mutate(id, now) { it.copy(disputes = it.disputes + user, confirmations = it.confirmations - user) }
+        mutate(id, now) {
+            val changed = it.copy(disputes = it.disputes + user, confirmations = it.confirmations - user)
+            when {
+                !it.kind.isLiveReport -> changed
+                it.wayId == null -> changed.copy(status = ContributionStatus.REJECTED)
+                else -> changed.withVote(user, if (it.authorId == user) "withdraw" else "dispute", now)
+            }
+        }
 
     fun moderate(id: String, approve: Boolean, now: Double) =
         mutate(id, now) { it.copy(status = if (approve) ContributionStatus.VERIFIED else ContributionStatus.REJECTED) }

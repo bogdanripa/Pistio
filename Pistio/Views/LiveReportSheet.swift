@@ -65,7 +65,7 @@ struct ReportTiles: View {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 44)).foregroundStyle(Color.brandTeal)
                         .symbolEffect(.bounce, value: sent)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(sp.t(en: "Sent", ro: "Trimis").uppercased()).font(.display(26)).foregroundStyle(.white)
+                        Text(sp.t(en: "Saved", ro: "Salvat").uppercased()).font(.display(26)).foregroundStyle(.white)
                         Text(sent).font(.body(15)).foregroundStyle(.white.opacity(0.85))
                     }
                     Spacer(minLength: 0)
@@ -144,6 +144,7 @@ struct TilePress: ButtonStyle {
 /// Live reports near you as cards: the condition's colour and icon, where, how old, and "still true?".
 struct NearbyReports: View {
     @Environment(AppModel.self) private var model
+    var wayID: String? = nil
     var limit = 6
     var title: String? = nil
 
@@ -152,7 +153,8 @@ struct NearbyReports: View {
         let now = Date().epoch
         let here = model.recorder.lastPoint?.coordinate
         let reports = Array(PistioCore.shared.liveReportsNearby(contributions: model.contributions.all, resortId: model.map?.id,
-                                                                 at: here, now: now).prefix(limit))
+                                                                 at: wayID == nil ? here : nil, now: now)
+            .filter { wayID == nil || $0.wayId == wayID }.prefix(limit))
         if !reports.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel(text: title ?? sp.t(en: "Reported near you", ro: "Raportat lângă tine"))
@@ -170,14 +172,15 @@ struct NearbyReports: View {
                     .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(c.kind.reportColor))
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Text(LiveReportStyle.shared.title(kind: c.kind, sp: sp).uppercased()).font(.body(16, .heavy)).foregroundStyle(Color.brandNavy)
-                        Text(LiveReportStyle.shared.age(seconds: now - c.createdAt, sp: sp)).font(.body(12, .bold)).foregroundStyle(.secondary)
+                        Text(LiveReportStyle.shared.reportLabel(c: c, now: now, sp: sp)).font(.body(16, .heavy)).foregroundStyle(Color.brandNavy)
                     }
-                    if let way { WayBadge(way: way) }
+                    Text(LiveReportStyle.shared.confidence(c: c, now: now, sp: sp))
+                        .font(.body(12, .bold)).foregroundStyle(Color.brandNavy.opacity(0.8))
+                    if wayID == nil, let way { WayBadge(way: way) }
                 }
                 Spacer(minLength: 0)
-                if c.confirmations.count > 1 {
-                    Label("\(c.confirmations.count)", systemImage: "person.2.fill").font(.body(12, .bold)).foregroundStyle(.secondary)
+                if let evidence = c.evidence, c.queuedVote == nil {
+                    Label("\(evidence.confirmations)", systemImage: "person.2.fill").font(.body(12, .bold)).foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 8) {
@@ -239,8 +242,8 @@ struct LiveReportSheet: View {
                 }
                 ReportTiles(onSent: { dismiss() })
                 NearbyReports()
-                Text(sp.t(en: "Shared with skiers here; reports fade on their own.",
-                          ro: "Se văd de schiorii din zonă și expiră singure."))
+                Text(sp.t(en: "Slope and lift reports sync when your ski day and resort can be verified.",
+                          ro: "Raportările se sincronizează când ziua de schi și stațiunea pot fi verificate."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(20)

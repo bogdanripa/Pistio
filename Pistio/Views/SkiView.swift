@@ -543,7 +543,9 @@ struct SkiView: View {
                 }
             }
             ForEach(model.contributions.activeReports(for: model.map?.id)) { r in
-                Marker(r.kind.label, systemImage: "exclamationmark.triangle", coordinate: r.coordinate.cl)
+                let label = LiveReportStyle.shared.reportLabel(c: r, now: Date().epoch, sp: model.speech)
+                let caption = r.kind.isLiveReport ? label + " · " + LiveReportStyle.shared.confidence(c: r, now: Date().epoch, sp: model.speech) : label
+                Marker(caption, systemImage: "exclamationmark.triangle", coordinate: r.coordinate.cl)
                     .tint(.yellow)
             }
     }

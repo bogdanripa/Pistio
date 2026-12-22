@@ -505,11 +505,47 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
     fun dispute(id: String, user: String) = change { dispute(id, user, Time.now()) }
     fun moderate(id: String, approve: Boolean) = change { moderate(id, approve, Time.now()) }
 
+    suspend fun syncReports(map: ResortMap, currentUser: () -> String, server: PistioServer) {
+        val user = currentUser()
+        book.refresh(Time.now())
+        if (book.all != _all.value) change {}
+        if (!server.hasSession) return
+        suspend fun exchange(vote: app.pistio.core.community.WayVote?): Boolean {
+            val start = android.os.SystemClock.elapsedRealtime()
+            fun elapsed() = (android.os.SystemClock.elapsedRealtime() - start).toInt()
+            try {
+                val body = server.wayReports(map.id, vote)
+                if (book.mergeReports(body, map, user, vote, Time.now(), elapsed())) change {}
+                return true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (vote != null) book.retryLater(vote, PistioServer.status(e), Time.now())
+                book.diagnostics.failed(vote, PistioServer.status(e), (e as? PistioServer.Error)?.code ?: "transport", elapsed())
+                return false
+            } finally { logEvents() }
+        }
+        var received = false
+        for (vote in book.nextVotes(map.id, user, Time.now())) {
+            if (user != currentUser()) return
+            if (exchange(vote)) received = true
+        }
+        if (!received && user == currentUser()) exchange(null)
+    }
+
+    private fun logEvents() {
+        book.diagnostics.drain().forEach { app.pistio.android.Diag.log("community", it.event, it.data, it.level) }
+    }
+
+    private val writer = Dispatchers.IO.limitedParallelism(1)
+
     private fun change(block: ContributionBook.() -> Unit) {
         book.block()
+        book.diagnostics.transitions(_all.value, book.all)
+        logEvents()
         _all.value = book.all
         val json = PistioJson.encodeContributions(book.all)
-        scope.launch(Dispatchers.IO) { file.writeText(json) }
+        scope.launch(writer) { file.writeText(json) }
     }
 }
 

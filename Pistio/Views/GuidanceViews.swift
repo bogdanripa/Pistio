@@ -80,6 +80,12 @@ struct GuidanceBanner: View {
             }
             .buttonStyle(.plain)
             }
+            if let route = nav.remaining ?? nav.route,
+               let warning = LiveReportStyle.shared.routeWarning(route: route, reports: model.contributions.all,
+                   area: model.map?.id, now: Date().epoch, sp: model.speech) {
+                Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
+            }
             RideShareRow()
         }
         .padding(12)
