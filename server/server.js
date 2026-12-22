@@ -30,6 +30,7 @@ import { VERSION_SCHEMA, versionRoutes } from './versions.js';
 import { REENGAGE_SCHEMA, reengageRoutes } from './reengage.js';
 import { CONDITIONS_SCHEMA, conditionsRoutes } from './conditions.js';
 import { BRIEFING_SCHEMA, briefingRoutes } from './briefing.js';
+import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
 import { WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
@@ -295,6 +296,7 @@ export function createApp({
   conditionsOptions = {},
   briefingTiming = {},
   env = process.env,
+  backupStore = createStore(env),
 }) {
   const q = (text, params) => pool.query(text, params);
 
@@ -381,8 +383,11 @@ export function createApp({
   const conditions = conditionsRoutes({ q, HttpError, readJson, str, now, notifyAdmin, adminKey: env.RELEASE_KEY, ...conditionsOptions });
   const briefing = briefingRoutes({ q, HttpError, readJson, str, now, push, weather: conditions.weather, ...briefingTiming });
 
+  const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore });
+
   const routes = {
     ...requests.routes,
+    ...backup.routes,
     ...groups.routes,
     ...messages.routes,
     ...dayStarts.routes,
@@ -552,12 +557,15 @@ export function createApp({
       return RAW;
     },
 
-    /** Removes the account and everything tied to it (friendships, groups, location, invites). */
+    /** Removes the account and everything tied to it (friendships, groups, location, invites, backed-up ski days). */
     'DELETE /api/me': async (_req, me) => {
+      await backup.forget(me);
       const u = await q('DELETE FROM users WHERE id = $1 RETURNING apple_refresh_token', [me]);
       const refresh = u.rows[0]?.apple_refresh_token;
       if (refresh) await apple.revoke(refresh);
       await q('DELETE FROM ski_groups g WHERE NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id)');
+      // After answering: hundreds of days take a while. What fails is tried again daily.
+      setImmediate(() => backup.purge().catch((e) => console.error('backup purge', e.message)));
       return { ok: true };
     },
 
@@ -1049,6 +1057,7 @@ export function createApp({
   handle.reengage = reengage;
   handle.conditions = conditions;
   handle.briefing = briefing;
+  handle.backup = backup;
   return handle;
 }
 
@@ -1062,6 +1071,7 @@ export async function migrate(pool) {
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
+  await pool.query(BACKUP_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -1112,6 +1122,9 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const purgeMessages = () => pool.query('DELETE FROM quick_messages WHERE created_at < $1',
       [Date.now() / 1000 - MESSAGE_RETENTION_S]).catch(() => {});
     purgeMessages(); setInterval(purgeMessages, 24 * 3600 * 1000).unref();
+    // Backed-up days of deleted accounts that R2 didn't delete at the time.
+    const purgeBackups = () => handle.backup.purge().catch((e) => console.error('backup purge', e.message));
+    purgeBackups(); setInterval(purgeBackups, 24 * 3600 * 1000).unref();
     // Skier weather reports 7 days; the seeded webcams once (never over a moderator's choice).
     handle.conditions.seed(WEBCAM_SEEDS).catch((e) => console.error('webcam seed:', e.message));
     const purgeReports = () => Promise.all([

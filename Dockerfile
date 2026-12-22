@@ -7,7 +7,7 @@ WORKDIR /srv
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev
 COPY server/reports/*.sql ./reports/
-COPY server/community.js server/reactivation.js server/server.js server/overpass.js server/shake.js server/apk.js server/testflight.js server/telemetry.js server/review.js server/rideshare.js server/lifecycle.js server/friendrequests.js server/push.js server/daystart.js server/messages.js server/versions.js server/groups.js server/notifyprefs.js server/reengage.js server/conditions.js server/briefing.js server/webcams-seed.js ./
+COPY server/community.js server/reactivation.js server/server.js server/overpass.js server/shake.js server/apk.js server/testflight.js server/telemetry.js server/review.js server/rideshare.js server/lifecycle.js server/friendrequests.js server/push.js server/daystart.js server/messages.js server/versions.js server/groups.js server/notifyprefs.js server/reengage.js server/conditions.js server/briefing.js server/backup.js server/webcams-seed.js ./
 COPY shared/catalog/skiareas.tsv ./skiareas.tsv
 ARG GIT_SHA=unknown
 ENV GIT_SHA=$GIT_SHA PORT=80

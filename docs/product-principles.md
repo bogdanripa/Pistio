@@ -60,7 +60,7 @@ Pistio respects your battery. A typical user skis about 5 trips a year, so the r
 | App open | GPS is fine, especially on a location tap | Yes, while open |
 
 - While you stay at a resort, the “moved away” geofence shrinks to 12 km, so leaving ends the 7 AM weather notification. It costs one coarse check when you cross it, no GPS.
-- No polling loops; network batched; the day uploads about hourly and at Finish.
+- No polling loops; network batched; ski days are backed up once a day (evening, or after 24 h) and right after sign-in, never while recording.
 - Android behaves like iOS, including background location, with Play’s declaration done properly.
 - Changes that touch location or networking report their energy impact.
 

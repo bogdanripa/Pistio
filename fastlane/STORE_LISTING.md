@@ -36,7 +36,8 @@ No tracking, no ads, no third-party analytics, no data sold. Data is encrypted i
 | Name | Yes | App functionality, account | From Google sign-in |
 | Email address | Yes | Account | From Google sign-in |
 | User ID | Yes | Account | Google account id |
-| Precise location | Yes | App functionality | Only collected when the user shares it with friends; recording stays on the device |
+| Precise location | Yes | App functionality | Live location shared with friends; ski days (GPS tracks) backed up to the user's account once a day |
+| Fitness (ski days: runs, speed, distance) | Yes | App functionality | Private backup of the Logbook, deleted with the day or the account |
 | Other user content (map contributions, problem reports) | Yes | App functionality | Shown to other users after moderation |
 | Audio (voice commands) | – | – | Processed on device, not collected |
 

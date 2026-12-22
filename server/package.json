@@ -13,6 +13,7 @@
     "node": ">=22"
   },
   "dependencies": {
+    "aws4fetch": "^1.0.20",
     "jose": "^5.9.6",
     "nodemailer": "^6.10.1",
     "pg": "^8.13.1"
