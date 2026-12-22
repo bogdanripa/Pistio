@@ -25,7 +25,7 @@ before(async () => {
     pool, verify, push: { send: async () => ({ sent: 0, gone: [], skipped: 0 }) }, overpass: { get: async () => ({ body: '{}', cache: 'hit' }), warm: async () => {} },
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 },
     conditionsOptions: { weatherAt, notifyAdmin: async (t) => { admin.push(t); } },
-    env: { RELEASE_KEY: 'rk' },
+    env: { RELEASE_KEY: 'rk', COMMUNITY_SKIER_STEP: '3' },
   });
   server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -101,4 +101,61 @@ test('suggested webcams wait for moderation; broken ones hide', async () => {
   await call('POST', `/api/webcams/${s.id}/report`, d, { reason: 'broken' });
   assert.ok(!(await names(a)).includes('Valea Dorului'));
   assert.equal((await call('POST', `/api/webcams/${s.id}/report`, d, { reason: 'ugly' })).status, 400);
+});
+
+test('unrelated skiers share fresh way reports with one vote each, scoped to a resort', async () => {
+  const path = '/api/community/reports';
+  const area = 'madonna-di-campiglio';
+  const a = await signIn('way-a', 'First'), b = await signIn('way-b', 'Second');
+  const read = (token, resort = area) => call('GET', path + '?area=' + resort, token);
+  const t = nowS() - 15;
+  const vote = (token, action, offset, extra = {}) => call('PUT', path, token,
+    { area, wayId: 'way-17', kind: 'CLOSURE', vote: action, observedAt: t + offset, ...extra });
+  assert.equal((await read(null)).status, 401);
+  assert.equal((await vote(a, 'confirm', 0)).status, 403);
+  for (const token of [a,b]) {
+    const r = await call('PUT', '/api/location', token, { lat: 46.23, lon: 10.83, area, activity: 'SKIING', dayStart: t - 600 });
+    assert.equal(r.status, 200);
+  }
+  assert.equal((await vote(a, 'confirm', 0, { area: 'sinaia' })).status, 403);
+  assert.equal((await vote(a, 'confirm', 0, { kind: 'QUEUE_TIME' })).status, 400);
+  assert.equal((await vote(a, 'confirm', -10801)).status, 400);
+  assert.equal((await vote(a, 'confirm', 0)).status, 200);
+  await vote(a, 'confirm', 1);
+  const first = (await read(b)).body;
+  assert.equal(first.required, 2);
+  assert.equal(first.reports.length, 1);
+  assert.deepEqual(first.reports[0], { wayId: 'way-17', kind: 'CLOSURE', confirmations: 1, disputes: 0,
+    observedAt: t+1, expiresAt: t+1+10800, refreshAt: t+1+10800, mine: null, confirmed: false, avoid: false });
+  assert.deepEqual((await read(b, 'sinaia')).body.reports, []);
+  const second = (await vote(b, 'confirm', 2)).body.reports[0];
+  assert.equal(second.avoid, true);
+  assert.equal(second.mine, 'confirm');
+  assert.equal((await read(a)).body.reports[0].confirmed, true);
+  // This fixture raises the threshold at three active skiers instead of the production default of 50.
+  const c = await signIn('way-c', 'Third');
+  await call('PUT', '/api/location', c, { lat: 46.23, lon: 10.83, area, activity: 'SKIING', dayStart: t - 600 });
+  const busy = (await read(a)).body;
+  assert.equal(busy.required, 3);
+  assert.equal(busy.reports[0].confirmed, false);
+  assert.equal((await vote(c, 'confirm', 2)).body.reports[0].avoid, true);
+  assert.equal((await vote(c, 'dispute', 3)).body.reports[0].avoid, false);
+  await pool.query("UPDATE locations SET updated_at = 0 WHERE user_id = 'google:way-c'");
+  const quiet = (await read(a)).body;
+  assert.equal(quiet.required, 2);
+  assert.equal(quiet.reports[0].disputes, 1);
+  assert.equal(quiet.reports[0].avoid, false);
+  assert.equal((await vote(c, 'confirm', 4)).status, 403);
+  assert.equal((await vote(c, 'withdraw', 4)).body.reports[0].avoid, true);
+  await pool.query(`UPDATE way_votes SET expires = 0 WHERE user_id = 'google:way-a'`);
+  assert.equal((await read(b)).body.reports[0].avoid, false);
+  await vote(a, 'confirm', 3);
+  assert.equal((await vote(b, 'dispute', 4)).body.reports[0].avoid, false);
+  await vote(a, 'withdraw', 5);
+  assert.deepEqual((await vote(a, 'confirm', 3)).body.reports, []);
+  await vote(a, 'confirm', 6, { kind: 'ICY' });
+  const icy = (await vote(b, 'confirm', 7, { kind: 'ICY' })).body.reports[0];
+  assert.equal(icy.confirmed, true);
+  assert.equal(icy.avoid, false);
+  assert.equal(icy.expiresAt, t+7+14400);
 });

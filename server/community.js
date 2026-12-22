@@ -1,0 +1,82 @@
+import { isReview } from './rideshare.js';
+import { createRateLimiter } from './testflight.js';
+import { HERE_S } from './conditions.js';
+
+// Match ContributionKind.liveReports in Community.kt. Measured waits use the queues API.
+const minutes = { CLOSURE: 180, LONG_QUEUE: 45, CROWDING: 45, ICY: 240,
+  HAZARD: 240, ACCIDENT: 60, FOG: 120, GREAT_SNOW: 240 };
+
+export const COMMUNITY_SCHEMA = `
+CREATE TABLE IF NOT EXISTS way_votes (
+  area text NOT NULL, way_id text NOT NULL, kind text NOT NULL,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  vote text NOT NULL CHECK (vote IN ('confirm','dispute','withdraw')),
+  observed double precision NOT NULL, expires double precision NOT NULL,
+  PRIMARY KEY (area, way_id, kind, user_id)
+);
+CREATE INDEX IF NOT EXISTS way_votes_expiry ON way_votes (expires);
+CREATE INDEX IF NOT EXISTS locations_area_activity ON locations (area, updated_at);
+`;
+
+const positive = (v, fallback) => Number.isSafeInteger(+v) && +v > 0 ? +v : fallback;
+const validId = (v, max) => typeof v === 'string' && v.length <= max && v.trim() === v && !!v && !/[\x00-\x1f]/.test(v);
+
+export function communityRoutes({ q, readJson, HttpError, now, env }) {
+  const step = positive(env.COMMUNITY_SKIER_STEP, 50);
+  const window = positive(env.COMMUNITY_ACTIVITY_SECONDS, HERE_S);
+  const limit = createRateLimiter({ max: 30, windowMs: 60000 });
+
+  // One snapshot replaces the client's previous list for this resort. Never return individual votes.
+  async function snapshot(area, me, t) {
+    const review = isReview(me);
+    const { rows: [traffic] } = await q(`SELECT count(*)::int AS active FROM locations
+      WHERE area = $1 AND updated_at > $2 AND NOT paused AND day_start IS NOT NULL
+        AND (user_id LIKE 'review:%') = $3`, [area, t - window, review]);
+    const required = 2 + Math.floor(traffic.active / step);
+    const { rows } = await q(`SELECT way_id AS "wayId", kind,
+      count(*) FILTER (WHERE vote = 'confirm')::int AS confirmations,
+      count(*) FILTER (WHERE vote = 'dispute')::int AS disputes,
+      max(observed) FILTER (WHERE vote = 'confirm') AS "observedAt",
+      min(expires) AS "refreshAt", max(expires) FILTER (WHERE vote = 'confirm') AS "expiresAt",
+      max(vote) FILTER (WHERE user_id = $4) AS mine
+      FROM way_votes WHERE area = $1 AND expires > $2 AND vote <> 'withdraw'
+        AND (user_id LIKE 'review:%') = $3
+      GROUP BY way_id, kind HAVING bool_or(vote = 'confirm')
+      ORDER BY "observedAt" DESC, way_id, kind`, [area, t, review, me]);
+    return { area, asOf: t, required, reports: rows.map(r => {
+      const confirmed = r.confirmations - r.disputes >= required;
+      return { ...r, confirmed, avoid: confirmed && r.kind === 'CLOSURE' };
+    }) };
+  }
+
+  return {
+    'GET /api/community/reports': async (req, me) => {
+      const area = new URL(req.url, 'http://x').searchParams.get('area');
+      if (!validId(area, 80)) throw new HttpError(400, 'bad_area');
+      return snapshot(area, me, now());
+    },
+    'PUT /api/community/reports': async (req, me) => {
+      if (!limit(me)) throw new HttpError(429, 'slow_down');
+      const { area, wayId, kind, vote, observedAt } = await readJson(req, 2048) || {};
+      const t = now();
+      if (!validId(area, 80) || !validId(wayId, 160) || typeof kind !== 'string' ||
+          !Object.hasOwn(minutes, kind) || !['confirm','dispute','withdraw'].includes(vote) ||
+          !Number.isFinite(observedAt) || observedAt > t + 60) throw new HttpError(400, 'bad_report');
+      const expires = observedAt + minutes[kind] * 60;
+      if (expires <= t) throw new HttpError(400, 'expired_report');
+      if (vote !== 'withdraw') {
+        const here = await q(`SELECT 1 FROM locations WHERE user_id = $1 AND area = $2 AND NOT paused
+          AND day_start IS NOT NULL AND updated_at > $3 AND abs(updated_at - $4) <= $5`,
+          [me, area, t - HERE_S, observedAt, HERE_S]);
+        if (!here.rowCount) throw new HttpError(403, 'not_on_the_slopes');
+      }
+      // Preserve withdrawals until older observations expire. An offline retry cannot revive them.
+      await q(`INSERT INTO way_votes (area,way_id,kind,user_id,vote,observed,expires)
+        VALUES ($1,$2,$3,$4,$5,$6,$7)
+        ON CONFLICT (area,way_id,kind,user_id) DO UPDATE SET
+          vote = excluded.vote, observed = excluded.observed, expires = excluded.expires
+        WHERE excluded.observed > way_votes.observed`, [area, wayId, kind, me, vote, observedAt, expires]);
+      return snapshot(area, me, t);
+    },
+  };
+}

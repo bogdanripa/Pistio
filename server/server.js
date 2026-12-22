@@ -9,6 +9,7 @@
 
 import { createShakeMatcher } from './shake.js';
 import crypto from 'node:crypto';
+import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { dashboard, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
 import pg from 'pg';
 import nodemailer from 'nodemailer';
@@ -385,6 +386,7 @@ export function createApp({
     ...versions.routes,
     ...reengage.routes,
     ...conditions.routes,
+    ...communityRoutes({ q, readJson, HttpError, now, env }),
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
@@ -1045,6 +1047,7 @@ export function createApp({
 
 export async function migrate(pool) {
   await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
+  await pool.query(COMMUNITY_SCHEMA);
   await pool.query(REACTIVATION_SCHEMA);
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
@@ -1102,7 +1105,10 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     purgeMessages(); setInterval(purgeMessages, 24 * 3600 * 1000).unref();
     // Skier weather reports 7 days; the seeded webcams once (never over a moderator's choice).
     handle.conditions.seed(WEBCAM_SEEDS).catch((e) => console.error('webcam seed:', e.message));
-    const purgeReports = () => handle.conditions.purge().catch(() => {});
+    const purgeReports = () => Promise.all([
+      handle.conditions.purge(),
+      pool.query('DELETE FROM way_votes WHERE expires <= $1', [now()]),
+    ]).catch(e => console.error('report cleanup:', e.message));
     purgeReports(); setInterval(purgeReports, 24 * 3600 * 1000).unref();
   } else {
     // No database attached yet (the platform attaches it after the first deploy): stay up and say so.
