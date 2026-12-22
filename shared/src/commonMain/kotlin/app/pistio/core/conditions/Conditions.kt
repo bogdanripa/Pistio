@@ -78,6 +78,8 @@ data class ResortConditions(
     val webcams: List<Webcam> = emptyList(),
     /** Pistio skiers here today: a count only. */
     val skiersToday: Int = 0,
+    /** Today's skiing hours next to yesterday's (an older server sends none). */
+    val compare: DayCompare? = null,
 )
 
 /** What the sky is doing, for an icon and a word. From the WMO code Open-Meteo sends. */
@@ -143,8 +145,11 @@ enum class ReportKind(val wire: String) {
 object ConditionsText {
     private const val MINUS = "\u2212"
 
+    /** °F on a phone set to a region that uses it. The app sets it once at launch, so every screen shows the same unit. */
+    var fahrenheit = false
+
     fun temp(c: Double): String {
-        val r = c.roundToInt()
+        val r = (if (fahrenheit) c * 1.8 + 32 else c).roundToInt()
         return if (r < 0) "$MINUS${abs(r)}°" else "$r°"
     }
 
@@ -174,7 +179,7 @@ object ConditionsText {
 
     /** "Sunny · wind 25 km/h". */
     fun detail(w: WeatherNow, lang: Lang): String? {
-        val parts = listOfNotNull(Sky.of(w.code)?.label(lang), w.windKmh?.let { (if (lang == Lang.RO) "vânt " else "wind ") + "${it.roundToInt()} km/h" })
+        val parts = listOfNotNull(Sky.of(w.code)?.label(lang), w.windKmh?.let { (if (lang == Lang.RO) "vânt " else "wind ") + "${it.roundToInt()}\u00A0km/h" })
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 

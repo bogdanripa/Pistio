@@ -29,6 +29,7 @@ import { PUSH_SCHEMA, createPush } from './push.js';
 import { VERSION_SCHEMA, versionRoutes } from './versions.js';
 import { REENGAGE_SCHEMA, reengageRoutes } from './reengage.js';
 import { CONDITIONS_SCHEMA, conditionsRoutes } from './conditions.js';
+import { BRIEFING_SCHEMA, briefingRoutes } from './briefing.js';
 import { WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
@@ -292,6 +293,7 @@ export function createApp({
   versionTiming = {},
   reengageTiming = {},
   conditionsOptions = {},
+  briefingTiming = {},
   env = process.env,
 }) {
   const q = (text, params) => pool.query(text, params);
@@ -377,6 +379,7 @@ export function createApp({
     for (const r of out) if (r.status === 'rejected') console.error('admin notice:', r.reason?.message);
   };
   const conditions = conditionsRoutes({ q, HttpError, readJson, str, now, notifyAdmin, adminKey: env.RELEASE_KEY, ...conditionsOptions });
+  const briefing = briefingRoutes({ q, HttpError, readJson, str, now, push, weather: conditions.weather, ...briefingTiming });
 
   const routes = {
     ...requests.routes,
@@ -386,6 +389,7 @@ export function createApp({
     ...versions.routes,
     ...reengage.routes,
     ...conditions.routes,
+    ...briefing.routes,
     ...communityRoutes({ q, readJson, HttpError, now, env }),
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
@@ -1003,6 +1007,10 @@ export function createApp({
       reengage.snow().catch((e) => console.error('snow sweep:', e.message));
     }, reengageTiming.sweepMs || 30 * 60000).unref();
   }
+  // The 7 AM weather briefing: a look every minute at who is staying at a ski area where it's 7:00 (phones don't poll).
+  if (briefingTiming.sweepMs !== 0) {
+    setInterval(() => briefing.flush().catch((e) => console.error('briefing sweep:', e.message)), briefingTiming.sweepMs || 60000).unref();
+  }
   // Update pushes: a sweep every 10 minutes (phones never poll; they ask once when opened).
   if (versionTiming.sweepMs !== 0) {
     setInterval(() => versions.flush().catch((e) => console.error('update sweep:', e.message)), versionTiming.sweepMs || 600000).unref();
@@ -1040,6 +1048,7 @@ export function createApp({
   handle.groups = groups;
   handle.reengage = reengage;
   handle.conditions = conditions;
+  handle.briefing = briefing;
   return handle;
 }
 
@@ -1052,7 +1061,7 @@ export async function migrate(pool) {
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
-  await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA);
+  await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -1107,6 +1116,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     handle.conditions.seed(WEBCAM_SEEDS).catch((e) => console.error('webcam seed:', e.message));
     const purgeReports = () => Promise.all([
       handle.conditions.purge(),
+      handle.briefing.purge(),
       pool.query('DELETE FROM way_votes WHERE expires <= $1', [now()]),
     ]).catch(e => console.error('report cleanup:', e.message));
     purgeReports(); setInterval(purgeReports, 24 * 3600 * 1000).unref();

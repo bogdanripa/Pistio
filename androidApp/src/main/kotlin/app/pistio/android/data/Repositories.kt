@@ -491,6 +491,9 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
     private val _all = MutableStateFlow(book.all)
     val all: StateFlow<List<Contribution>> = _all.asStateFlow()
 
+    // Above init, which already writes: declared below it, it is still null then and the app crashes at launch.
+    private val writer = Dispatchers.IO.limitedParallelism(1)
+
     init { change { refresh(Time.now()) } }
 
     fun pending(resortId: String?) = book.pending(resortId)
@@ -554,7 +557,6 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
         book.diagnostics.drain().forEach { app.pistio.android.Diag.log("community", it.event, it.data, it.level) }
     }
 
-    private val writer = Dispatchers.IO.limitedParallelism(1)
 
     private fun change(block: ContributionBook.() -> Unit) {
         book.block()
