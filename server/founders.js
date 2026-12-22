@@ -57,6 +57,7 @@ export async function attributeSignup(db, skier, inviteId) {
       AND u.created_at > now() - interval '24 hours'
       AND i.expires_at > extract(epoch FROM now())
       AND u.id NOT LIKE 'review:%' AND i.from_id NOT LIKE 'review:%'
+      AND u.id NOT LIKE 'google:pistio-test-%' AND i.from_id NOT LIKE 'google:pistio-test-%'
       AND NOT EXISTS (SELECT 1 FROM founder_days WHERE user_id = u.id)
       AND NOT EXISTS (SELECT 1 FROM friendships WHERE user_id = u.id AND friend_id = i.from_id)
     ON CONFLICT (skier) DO NOTHING`, [skier, inviteId]);
@@ -78,7 +79,7 @@ export async function founderProgress(db, id) {
 // Internal boundary for the recording validator. Never take a claimed day from a client endpoint.
 // Lock both participants in a stable order so simultaneous activations see one another's progress.
 export async function recordVerifiedDay(pool, skier, day, hash = null, endedAt = null) {
-  if (skier.startsWith('review:')) return;
+  if (skier.startsWith('review:') || skier.startsWith('google:pistio-test-')) return;
   const db = await pool.connect();
   const awards = [];
   try {

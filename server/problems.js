@@ -1,5 +1,6 @@
 // "Report a problem" and map corrections from the apps: stored, and emailed to the admin so each one is read.
 // The phone keeps a report until this answers, so a repeat of the same id is fine.
+import { isSandbox } from './testaccounts.js';
 
 export const PROBLEM_SCHEMA = `
 CREATE TABLE IF NOT EXISTS problem_reports (
@@ -47,7 +48,7 @@ export function problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, l
           [id, me, b.kind, text, area, way, poi, str(b.contributionId, 80), lat, lon, client, at, t]);
         log.log(JSON.stringify({ category: 'problems', event: made.rowCount ? 'stored' : 'repeat', kind: b.kind, client, waitedS: Math.round(t - at) }));
         // Where it was stays on the server: the email has the words and what they're about.
-        if (made.rowCount && !me.startsWith('review:')) {
+        if (made.rowCount && !isSandbox(me)) {
           notifyAdmin([`Problem report: ${b.kind}`, text || '(no text)', '',
             ...[['Area', area], ['Slope or lift', way], ['Place', poi], ['App', client], ['Report', id]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`),
           ].join('\n')).catch(() => {});

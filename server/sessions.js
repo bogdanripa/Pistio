@@ -8,15 +8,20 @@
 //
 // A phone signed out from another one gets 401 "signed_out" (kept in ended_at), so its app shows the sign-in screen.
 // Any other token that doesn't work gets 401 "no_session": the app may then quietly open a new session.
+import { TEST_PREFIX, isTestUser } from './testaccounts.js';
 export const IDLE_DAYS = 400;
 /** The store reviewers' shared account: they sign in with a password each time. */
 export const REVIEW_IDLE_DAYS = 30;
+/** The build Mac's test accounts (testaccounts.js): they sign in again with the key for each run. */
+export const TEST_IDLE_DAYS = 2;
 
-const IDLE = `CASE WHEN user_id LIKE 'review:%' THEN interval '${REVIEW_IDLE_DAYS} days' ELSE interval '${IDLE_DAYS} days' END`;
+const IDLE = `CASE WHEN user_id LIKE 'review:%' THEN interval '${REVIEW_IDLE_DAYS} days'
+  WHEN user_id LIKE '${TEST_PREFIX}%' THEN interval '${TEST_IDLE_DAYS} days' ELSE interval '${IDLE_DAYS} days' END`;
 
 export const SESSIONS_SCHEMA = 'ALTER TABLE sessions ADD COLUMN IF NOT EXISTS ended_at timestamptz;';
 
-export function createSessions({ q, HttpError, readJson, str, hash }) {
+/** [testOn]: whether test accounts may sign in now; once the server's key is gone, their sessions stop working too. */
+export function createSessions({ q, HttpError, readJson, str, hash, testOn = () => false }) {
   const tokenOf = (req) => {
     const h = req.headers.authorization || '';
     return h.startsWith('Bearer ') ? h.slice(7).trim() : '';
@@ -29,6 +34,7 @@ export function createSessions({ q, HttpError, readJson, str, hash }) {
     const r = await q(
       `UPDATE sessions SET last_used = now()
         WHERE token_hash = $1 AND ended_at IS NULL AND last_used > now() - ${IDLE} RETURNING user_id`, [hash(token)]);
+    if (r.rowCount && isTestUser(r.rows[0].user_id) && !testOn()) throw new HttpError(401, 'no_session');
     if (r.rowCount) return r.rows[0].user_id;
     const ended = await q('SELECT 1 FROM sessions WHERE token_hash = $1 AND ended_at IS NOT NULL', [hash(token)]);
     throw new HttpError(401, ended.rowCount ? 'signed_out' : 'no_session');

@@ -1,3 +1,4 @@
+import { worldOf } from './testaccounts.js';
 // Share a ride: "I'm heading to Rifugio Graffer, follow me?"
 //
 // While navigating, a skier can share where they're going with friends who are live at the same ski
@@ -62,7 +63,7 @@ export function cleanDestination(d) {
 
 /** Store-reviewer (`review:`) accounts and real people never see each other's shares, either way. */
 export const isReview = (id) => typeof id === 'string' && id.startsWith('review:');
-export const sameWorld = (a, b) => isReview(a) === isReview(b);
+export const sameWorld = (a, b) => worldOf(a) === worldOf(b);
 
 /** No ski area is wider than this: the same area id from further apart means one of the two isn't really there. */
 const AREA_SPAN_M = 60000;

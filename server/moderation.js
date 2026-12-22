@@ -7,6 +7,7 @@
 //    admin. Only words somebody wrote to the reporter are copied, never the reporter's own.
 //  - A moderator (Bearer RELEASE_KEY) closes a report and can stop someone's typed messages; one-tap ones still work,
 //    so "Need help" always gets through.
+import { isSandbox } from './testaccounts.js';
 
 /** SQL that's true unless $a or $b has blocked the other. */
 export const NOT_BLOCKED = (a, b) => `NOT EXISTS (SELECT 1 FROM blocks bl WHERE (bl.user_id = ${a} AND bl.blocked_id = ${b})
@@ -133,7 +134,7 @@ export function moderationRoutes(ctx) {
                              ON CONFLICT (id) DO NOTHING`, [id, me, them, JSON.stringify(texts), now()]);
       log.log('message report: opened', JSON.stringify({ id }));
       // The words themselves stay on the server: the notice only says there's something to read. Never for store reviewers.
-      if (made.rowCount && !me.startsWith('review:')) {
+      if (made.rowCount && !isSandbox(me)) {
         notifyAdmin(`Typed messages reported (${id})\n${texts.length} message(s). Read it: GET /api/message-reports/${id}. `
           + `Close it: PUT /api/message-reports/${id} { "action": "dismiss" | "stop_texts" | "allow_texts" }.`).catch(() => {});
       }

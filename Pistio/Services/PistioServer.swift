@@ -91,6 +91,20 @@ final class PistioServer {
         return (id, user["name"] as? String ?? "Play Reviewer")
     }
 
+    #if DEBUG
+    /// The build Mac's test accounts (server/testaccounts.js): a real server session for
+    /// `google:pistio-test-<slot>`. Debug builds only; the key never ships in an app.
+    func signInTest(key: String, slot: String) async throws -> (id: String, name: String) {
+        await sendSignOuts()
+        let r = try await call("POST", "/api/auth/test", ["key": key, "slot": slot], auth: false)
+        guard let t = r["token"] as? String, let user = r["user"] as? [String: Any], let id = user["id"] as? String else {
+            throw ServerError(status: 0, code: "bad_response")
+        }
+        signedIn(t)
+        return (id, user["name"] as? String ?? "Test")
+    }
+    #endif
+
     // MARK: Signing out (server/sessions.js)
 
     private var signOuts: [PendingSignOut] {

@@ -10,6 +10,7 @@
 //   reported when broken, in the wrong place or private; 3 people saying "broken" within a week hide one.
 // - Pistio skiers today: a count, never names (friends at home see nothing about friends on the slopes).
 // Keyed by position, not area id, so any ski area works (catalog, presets, or "area near you").
+import { isSandbox } from './testaccounts.js';
 
 import { compareDays } from './briefing.js';
 
@@ -189,6 +190,8 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
     'POST /api/conditions/reports': async (req, me) => {
       const b = await readJson(req);
       if (!REPORT_KINDS.includes(b.kind)) throw new HttpError(400, 'bad_kind');
+      // Store reviewers and test accounts: thanks, and nothing real skiers would see.
+      if (isSandbox(me)) return { ok: true };
       const t = now();
       const loc = (await q('SELECT lat, lon, alt, updated_at, paused, day_start FROM locations WHERE user_id = $1', [me])).rows[0];
       if (!loc || loc.paused || loc.day_start === null || loc.updated_at < t - HERE_S || (loc.lat === 0 && loc.lon === 0)) throw new HttpError(403, 'not_on_the_slopes');
@@ -203,6 +206,7 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
       const p = point(b.lat, b.lon, b.alt);
       const name = str(b.name, 60); const imageUrl = cleanUrl(b.imageUrl); const pageUrl = cleanUrl(b.pageUrl);
       if (!p || !name || (!imageUrl && !pageUrl)) throw new HttpError(400, 'bad_webcam');
+      if (isSandbox(me)) return { ok: true, id: null };
       const mine = (await q(`SELECT count(*)::int AS n FROM webcams WHERE added_by = $1 AND status = 'pending'`, [me])).rows[0].n;
       if (mine >= 10) throw new HttpError(429, 'slow_down');
       const r = await q(`INSERT INTO webcams (name, lat, lon, alt, image_url, page_url, source, status, added_by, created_at)
@@ -219,6 +223,7 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
       const t = now();
       const w = (await q('SELECT id, name, status FROM webcams WHERE id = $1', [params.id])).rows[0];
       if (!w) throw new HttpError(404, 'not_found');
+      if (isSandbox(me)) return { ok: true };
       await q(`INSERT INTO webcam_reports (webcam_id, user_id, reason, at) VALUES ($1, $2, $3, $4)
                ON CONFLICT (webcam_id, user_id, reason) DO UPDATE SET at = EXCLUDED.at`, [w.id, me, b.reason, t]);
       const broken = (await q(`SELECT count(*)::int AS n FROM webcam_reports WHERE webcam_id = $1 AND reason = 'broken' AND at > $2`, [w.id, t - 7 * 86400])).rows[0].n;

@@ -26,6 +26,7 @@ import { TESTFLIGHT_SCHEMA, createBudget, createNotifier, createRateLimiter, val
 import { createPlaces } from './places.js';
 import { SESSIONS_SCHEMA, createSessions } from './sessions.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
+import { testConfig, testKeyMatches, testUser, isSandbox } from './testaccounts.js';
 import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, cleanHeading, fixTime, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
 import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
 import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
@@ -306,6 +307,7 @@ export function createApp({
   areaFetchTotal = createRateLimiter({ max: 40, windowMs: 3600 * 1000 }),
   places = createPlaces(),
   reviewLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  testLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
   friendRequestLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
   emailLookupLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
   messageLimit = createRateLimiter({ max: MESSAGE_RATE, windowMs: 3600 * 1000 }),
@@ -323,7 +325,7 @@ export function createApp({
 }) {
   const q = (text, params) => pool.query(text, params);
 
-  const sessions = createSessions({ q, HttpError, readJson, str, hash: sha256 });
+  const sessions = createSessions({ q, HttpError, readJson, str, hash: sha256, testOn: () => testConfig(env) !== null });
   const { auth } = sessions;
 
   async function social(me) {
@@ -543,6 +545,27 @@ export function createApp({
       return session;
     },
 
+    /**
+     * Test accounts for the build Mac (testaccounts.js): { key, slot } -> same answer as /api/session, for
+     * `google:pistio-test-<slot>`. 404 unless PISTIO_TEST_KEY is set; only debug app builds call it.
+     */
+    'POST /api/auth/test': async (req) => {
+      const cfg = testConfig(env);
+      if (!cfg) throw new HttpError(404, 'not_found');
+      const ip = clientIp(req);
+      if (!testLimit(ip)) {
+        console.log('test sign-in: rate limited', JSON.stringify({ ip }));
+        throw new HttpError(429, 'too_many_requests');
+      }
+      const body = await readJson(req, 4096);
+      const ok = testKeyMatches(cfg, typeof body.key === 'string' ? body.key : '');
+      const who = testUser(body.slot);
+      console.log('test sign-in:', ok && who ? 'ok' : 'failed', JSON.stringify({ ip, slot: who ? body.slot : null }));
+      if (!ok) throw new HttpError(401, 'bad_key');
+      if (!who) throw new HttpError(400, 'bad_slot');
+      return startSession(who, who.name);
+    },
+
     /** The name friends see (the app lets people pick their own). */
     'PUT /api/me': async (req, me) => {
       const body = await readJson(req);
@@ -641,12 +664,14 @@ export function createApp({
         `SELECT i.id, i.from_id, i.group_id, i.group_link, i.expires_at, u.name, ${PIC('u')} AS picture
            FROM invites i JOIN users u ON u.id = i.from_id WHERE i.id = $1`, [params.id]);
       const inv = r.rows[0];
-      if (!inv) throw new HttpError(404, 'unknown_invite');
+      // Store reviewers, test accounts and real people never meet: across worlds an invite doesn't exist.
+      if (!inv || !sameWorld(me, inv.from_id)) throw new HttpError(404, 'unknown_invite');
       const t = now();
       if (t > inv.expires_at) throw new HttpError(410, 'expired');
       let group = null;
       if (inv.group_id) {
-        group = (await q(`SELECT id FROM ski_groups g WHERE id = $1 AND ${ACTIVE('g', '$2')}`, [inv.group_id, t])).rows[0];
+        group = (await q(`SELECT id, owner_id FROM ski_groups g WHERE id = $1 AND ${ACTIVE('g', '$2')}`, [inv.group_id, t])).rows[0];
+        if (group && !sameWorld(me, group.owner_id)) throw new HttpError(404, 'unknown_invite');
         if (!group && inv.group_link) throw new HttpError(410, 'expired');
         // Whoever sent a personal invite must still be in the group: once they're out, it only makes us friends.
         if (group && !inv.group_link && !(await inGroup(group.id, inv.from_id))) group = null;
@@ -778,7 +803,8 @@ export function createApp({
       if (!queueLimit(me)) throw new HttpError(429, 'slow_down');
       const { area, samples } = cleanSamples(await readJson(req), now());
       if (!area) throw new HttpError(400, 'no_area');
-      if (!samples.length) return { ok: true, stored: 0 };
+      // Store reviewers and test accounts never feed the waits real skiers see.
+      if (!samples.length || isSandbox(me)) return { ok: true, stored: 0 };
       // The crowd's usual ride per lift, to judge rides sent without the lift's length (apps before build 12).
       const t = now();
       const hist = await q('SELECT lift_id, ride_s, measured_at FROM queue_samples WHERE area = $1 AND lift_id = ANY($2) AND ride_s IS NOT NULL AND measured_at > $3',
@@ -1078,7 +1104,7 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
+    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/auth/test', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
       'GET /api/message-reports/:id', 'PUT /api/message-reports/:id'].includes(key) };
   });
 
