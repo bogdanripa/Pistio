@@ -92,7 +92,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
         scope.launch {
             try {
                 val raw = server.answerFriendRequest(r.id, accept)
-                withContext(Dispatchers.Main) {
+                withContext(Dispatchers.Main.immediate) {
                     applyReply(raw)
                     if (accept) requestNote.value = FriendRequestPrompt.accepted(name, lang)
                 }
@@ -130,14 +130,14 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
         saveRequests(_requests.value.withoutOutgoing(r.id))
         app.pistio.android.Diag.log("friends", "request_cancelled")
         if (FakeRequests.on()) return
-        scope.launch { runCatching { server.cancelFriendRequest(r.id) }.getOrNull()?.let { raw -> withContext(Dispatchers.Main) { applyReply(raw) } } }
+        scope.launch { runCatching { server.cancelFriendRequest(r.id) }.getOrNull()?.let { raw -> withContext(Dispatchers.Main.immediate) { applyReply(raw) } } }
     }
 
     /** Sends a request to someone from "people you skied near" or by exact email; returns (ok, what to tell the sender). */
     suspend fun sendRequest(toId: String?, email: String?, typed: String, lang: Lang): Pair<Boolean, String> = try {
         val (reply, raw) = server.sendFriendRequest(toId, email)
         app.pistio.android.Diag.log("friends", "request_sent", mapOf("via" to (if (email != null) "email" else "nearby"), "status" to reply.status))
-        withContext(Dispatchers.Main) {
+        withContext(Dispatchers.Main.immediate) {
             reply.request?.takeIf { reply.status == "sent" }?.let { saveRequests(_requests.value.withOutgoing(it)) }
             if (reply.status == "accepted") applyReply(raw)
         }
@@ -194,10 +194,10 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
         runCatching {
             if (meName != null) server.setName(meName)
             val now = Time.now()
-            for (i in _graph.value.sentInvites.filter { it.expiresAt > now }) runCatching { server.registerInvite(i) }
+            for (i in _graph.value.sentInvites.filter { it.expiresAt > now }) if (i in _graph.value.sentInvites) runCatching { server.registerInvite(i) }
             for (g in _graph.value.groups.filter { it.pending }) pushGroup(g.id)
             val (st, reqs, raw) = server.socialAndRequests()
-            withContext(Dispatchers.Main) {
+            withContext(Dispatchers.Main.immediate) {
                 val known = _graph.value.friends.map { it.id }.toSet()
                 save(_graph.value.withServer(st.friends, st.groups))
                 if (!FakeRequests.on()) {
@@ -214,6 +214,24 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
                 onSocialReply(raw)
             }
         }
+    }
+
+    /**
+     * Signed out: friends, groups, invites and requests go from this phone (the server has them for the next sign-in).
+     * Lift and slope nicknames stay: only this phone has them, and they work only for the account that made them.
+     */
+    fun clear() {
+        _graph.value = SocialGraph()
+        if (!FakeRequests.on()) _requests.value = FriendRequests()
+        _blocked.value = emptyList()
+        _seenFriendDays.value = emptySet()
+        _mode.value = SkiModeState()
+        putOff.value = emptySet()
+        welcome.value = null
+        requestNote.value = null
+        groupNote.value = null
+        synced = false
+        listOf(graphFile, requestsFile, dayPrefs, modeFile).forEach { it.delete() }
     }
 
     /** Friends and groups straight from a server reply (e.g. after shaking phones together). */
@@ -280,13 +298,13 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
         val g = _graph.value.groups.firstOrNull { it.id == id }?.takeIf { it.pending } ?: return
         if (!server.hasSession) return
         runCatching { server.createGroup(g.id, g.name, g.memberIds) }.onSuccess { st ->
-            withContext(Dispatchers.Main) { save(_graph.value.withServer(st.friends, st.groups)) }
+            withContext(Dispatchers.Main.immediate) { save(_graph.value.withServer(st.friends, st.groups)) }
         }
     }
 
     private fun groupCall(lang: Lang, block: suspend () -> PistioServer.SocialState) {
         scope.launch {
-            runCatching { block() }.onSuccess { st -> withContext(Dispatchers.Main) { save(_graph.value.withServer(st.friends, st.groups)) } }
+            runCatching { block() }.onSuccess { st -> withContext(Dispatchers.Main.immediate) { save(_graph.value.withServer(st.friends, st.groups)) } }
                 .onFailure { groupNote.value = offline(lang) }
         }
     }
@@ -345,7 +363,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
 
     /** Block [person] on the server, then here. False when the server couldn't be reached (nothing changes then). */
     suspend fun block(person: RequestPerson): Boolean = blockCall("block", person) { server.block(person.id) }.also { ok ->
-        if (ok) withContext(Dispatchers.Main) { save(_graph.value.removeFriend(person.id)) }
+        if (ok) withContext(Dispatchers.Main.immediate) { save(_graph.value.removeFriend(person.id)) }
     }
 
     /** Takes the block back. It doesn't make us friends again. */

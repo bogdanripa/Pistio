@@ -77,6 +77,12 @@ final class UploadStore {
         tick()
     }
 
+    /// Signed out: what these [kinds] still had to send goes.
+    func drop(kinds: Set<String>) {
+        queue.drop(kinds: kinds)
+        save()
+    }
+
     /// "Finish day": send the day's uploads at the next chance.
     func finishDay() {
         queue.requestFlush()
@@ -90,7 +96,7 @@ final class UploadStore {
         let batch = queue.begin(now: Date().epoch)
         Task {
             var sent = 0
-            for u in batch {
+            for u in batch where queue.has(u: u) {
                 let status = await server.post(path: Self.path(u.kind), body: u.body)
                 let go = queue.result(u: u, status: Int32(status), now: Date().epoch)
                 onResult?(u, status)

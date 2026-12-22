@@ -149,8 +149,9 @@ final class QuickMessageStore {
         changed()
     }
 
-    /// Signed out or account deleted: nothing stays on the phone.
+    /// Signed out or account deleted: no conversation stays on the phone, and nothing still waiting to be sent goes out later.
     func clear() {
+        uploads.drop(kinds: QuickInbox.companion.KINDS)
         inbox.load(s: "[]")
         changed()
     }

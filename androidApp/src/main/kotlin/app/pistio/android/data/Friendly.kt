@@ -42,6 +42,12 @@ class NearbyAnnouncer(private val context: Context, private val speak: (String) 
     val last: StateFlow<NearbyAlert?> = _last.asStateFlow()
     fun dismiss() { _last.value = null }
 
+    /** Signed out: who was near me, and when, goes. */
+    fun clear() {
+        _last.value = null
+        prefs.edit().remove("memory").apply()
+    }
+
     private var memory: NearbyMemory
         get() = prefs.getString("memory", null)?.let { runCatching { PistioJson.decodeNearby(it) }.getOrNull() } ?: NearbyMemory()
         set(v) { prefs.edit().putString("memory", PistioJson.encodeNearby(v)).apply() }

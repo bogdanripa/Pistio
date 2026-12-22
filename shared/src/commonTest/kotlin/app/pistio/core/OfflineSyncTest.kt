@@ -9,6 +9,7 @@ import app.pistio.core.social.HeadingTo
 import app.pistio.core.social.LiveChannel
 import app.pistio.core.social.LiveFix
 import app.pistio.core.social.OfflineState
+import app.pistio.core.social.QuickInbox
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -97,6 +98,22 @@ class UploadQueueTest {
         assertEquals(UploadOutcome.SIGNED_OUT, UploadQueue.outcome(401))
         assertEquals(UploadOutcome.RETRY_LATER, UploadQueue.outcome(503))
         assertEquals(UploadOutcome.DROPPED, UploadQueue.outcome(404))
+    }
+
+    @Test fun signingOutDropsTheAccountsMessagesAndKeepsTheRest() {
+        val q = queue()
+        q.add("messages", "to Ana", 0.0, urgent = true)
+        q.add("queues", "wait", 0.0)
+        q.add("group-messages", "to the crew", 0.0, urgent = true)
+        q.add("chat-reads", "read", 0.0, urgent = true)
+        // Signed out while the first one was on its way: the others of that batch don't follow.
+        val batch = q.begin(1.0)
+        q.drop(QuickInbox.KINDS)
+        assertEquals(listOf("wait"), batch.filter { q.has(it) }.map { it.body })
+        assertTrue(q.result(batch[0], 200, 2.0))
+        q.end(2.0)
+        assertEquals(1, q.size)
+        assertEquals(1, UploadQueue().apply { load(q.encode()) }.count("queues"))
     }
 
     @Test fun tooOldIsDroppedTheServerWouldRefuseIt() {

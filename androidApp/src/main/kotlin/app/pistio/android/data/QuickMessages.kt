@@ -118,7 +118,11 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
     /** I blocked them: the conversation goes from this phone too. */
     fun forget(friendId: String) = change { inbox.forget(friendId, meId()) }
 
-    fun clear() = change { inbox.load("[]") }
+    /** Signed out: no conversation stays on the phone, and nothing still waiting to be sent goes out later. */
+    fun clear() {
+        uploads.drop(QuickInbox.KINDS)
+        change { inbox.load("[]") }
+    }
 
     private fun change(block: () -> Unit) {
         val text = synchronized(lock) { block(); inbox.encode() }

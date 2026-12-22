@@ -154,6 +154,18 @@ final class ServerFriendsService: LiveLocationService {
         return isGuest() ? demo.friends : serverFriends.filter(shows)
     }
     var isDemo: Bool { isGuest() }
+
+    /// Signed out: nobody's place stays on the map, and none of mine waits to be sent.
+    func clear() {
+        serverFriends = []
+        loadedAt = nil
+        fetchedAt = nil
+        lastFix = nil
+        hadAudience = false
+        channel.clear()
+        day.clear()
+    }
+
     /// When friends' positions last came from the server (nil: not yet this launch).
     private(set) var fetchedAt: Date?
 
