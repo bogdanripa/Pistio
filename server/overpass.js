@@ -92,6 +92,9 @@ const now = () => Date.now() / 1000;
 /** When every mirror is busy, the area is fetched again in the background this often, this many times. */
 const RETRY_MS = Number(process.env.OVERPASS_RETRY_MS || 90_000);
 const RETRY_TRIES = 20;
+/** Areas retried at the same time, and how many maps the cache keeps (the ones opened last). */
+const MAX_RETRYING = 10;
+const MAX_CACHED = 300;
 
 export function createOverpass({ pool, fetchImpl = fetch, log = console, retryMs = RETRY_MS }) {
   const inflight = new Map();
@@ -103,7 +106,7 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console, retryMs
    */
   function retryLater(query, tries = RETRY_TRIES) {
     const k = queryKey(query);
-    if (retrying.has(k) || !(retryMs > 0)) return;
+    if (retrying.has(k) || retrying.size >= MAX_RETRYING || !(retryMs > 0)) return;
     retrying.add(k);
     const step = (left) => setTimeout(() => {
       refresh(query).then(() => { retrying.delete(k); log.log('overpass: cached after retry'); })
@@ -177,6 +180,18 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console, retryMs
     return r.rows[0] ? { body: r.rows[0].body, fetchedAt: r.rows[0].fetched_at } : null;
   }
 
+  /** Whether [area] can answer for this box from the cache. */
+  async function has(box) {
+    const keys = [queryKey(mapQuery(box)), queryKey(mapQuery(box, { peaks: false }))];
+    return (await pool.query('SELECT 1 FROM overpass_cache WHERE key = ANY($1) LIMIT 1', [keys])).rowCount > 0;
+  }
+
+  /** Keeps the [max] maps opened last and drops the rest. */
+  async function prune(max = MAX_CACHED) {
+    await pool.query(`DELETE FROM overpass_cache WHERE key IN
+      (SELECT key FROM overpass_cache ORDER BY GREATEST(COALESCE(last_hit, 0), fetched_at) DESC OFFSET $1)`, [max]);
+  }
+
   /** The map of a ski-area box. An answer from before peaks were asked for is good enough while the full one is fetched. */
   async function area(box) {
     const query = mapQuery(box);
@@ -208,5 +223,5 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console, retryMs
     }
   }
 
-  return { get, warm, refresh, retrying, upstream, peek, area };
+  return { get, warm, refresh, retrying, upstream, peek, area, has, prune };
 }

@@ -64,11 +64,15 @@ export function cleanDestination(d) {
 export const isReview = (id) => typeof id === 'string' && id.startsWith('review:');
 export const sameWorld = (a, b) => isReview(a) === isReview(b);
 
+/** No ski area is wider than this: the same area id from further apart means one of the two isn't really there. */
+const AREA_SPAN_M = 60000;
+
 /** The live-location rule: same area id when both sides have one, otherwise within [maxM]. A paused or empty spot never matches. */
 export function sameArea(mine, theirs, maxM) {
   if (!mine || !theirs) return false;
   if ((mine.lat === 0 && mine.lon === 0) || (theirs.lat === 0 && theirs.lon === 0)) return false;
-  return mine.area && theirs.area ? mine.area === theirs.area : distanceM(mine, theirs) <= maxM;
+  const apart = distanceM(mine, theirs);
+  return mine.area && theirs.area ? mine.area === theirs.area && apart <= AREA_SPAN_M : apart <= maxM;
 }
 
 /** Still going: not ended by the sharer and not past its 30 minutes. */

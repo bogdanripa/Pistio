@@ -40,7 +40,7 @@ export const BATCH_S = 90;
 export const MAX_HOLD_S = 3 * 3600;
 /** A link lasts as long as the group; the invite row needs a date, so: far away. */
 const LINK_TTL_S = 20 * 365 * 86400;
-const MAX_MEMBERS = 50;
+export const MAX_MEMBERS = 50;
 
 /** A group that hasn't ended (groups made by older apps could end on a date). */
 export const ACTIVE = (g, t) => `(${g}.expires_at IS NULL OR ${g}.expires_at > ${t})`;
@@ -187,6 +187,14 @@ export function groupRoutes(ctx) {
     return { id, from_id: me, created_at: t, expires_at: t + LINK_TTL_S };
   }
 
+  /** My account is going: groups I made pass to their longest-standing other member, and notices lose my name. */
+  async function forget(me) {
+    await q(`UPDATE ski_groups g SET owner_id = COALESCE((SELECT m.user_id FROM group_members m WHERE m.group_id = g.id AND m.user_id <> $1
+               ORDER BY m.joined_at NULLS FIRST, m.user_id LIMIT 1), g.owner_id) WHERE g.owner_id = $1`, [me]);
+    await q(`DELETE FROM group_notices n USING users u WHERE u.id = $1 AND (n.who = u.name OR n.by_name = u.name)
+               AND n.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1)`, [me]);
+  }
+
   const routes = {
     /** A new group: { id?, name, memberIds: [friend ids] }. -> { group, ...social } */
     'POST /api/groups': async (req, me) => {
@@ -229,6 +237,10 @@ export function groupRoutes(ctx) {
       if (g.owner_id !== me) throw new HttpError(403, 'not_owner');
       if (params.uid === me) throw new HttpError(400, 'leave_instead');
       const r = await q('DELETE FROM group_members WHERE group_id = $1 AND user_id = $2', [g.id, params.uid]);
+      // The link they came in with, and any invite they sent for this group, stop working: removed means removed.
+      // The next time someone shares the group, it gets a new link.
+      await q('DELETE FROM invites WHERE group_id = $1 AND (group_link OR from_id = $2)', [g.id, params.uid]);
+      await q('UPDATE ski_groups SET link_id = NULL WHERE id = $1', [g.id]);
       if (r.rowCount) await notice([params.uid], g, 'removed_you', null, null);
       return social(me);
     },
@@ -288,5 +300,5 @@ export function groupRoutes(ctx) {
     },
   };
 
-  return { routes, flush, joined };
+  return { routes, flush, joined, forget };
 }
