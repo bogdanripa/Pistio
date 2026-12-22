@@ -145,6 +145,7 @@ final class AppModel {
     var userId: String { account.account?.userId ?? "device:\(settings.deviceID)" }
 
     private init() {
+        ConditionsText.shared.fahrenheit = StayReporter.fahrenheit
         importer = ImportCoordinator(logbook: logbook)
         weather = ConditionsStore(server: server)
         notificationSettings = NotificationSettings(server: server)

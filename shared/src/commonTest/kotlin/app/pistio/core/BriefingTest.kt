@@ -1,5 +1,6 @@
 package app.pistio.core
 
+import app.pistio.core.conditions.ConditionsText
 import app.pistio.core.conditions.BriefingWords
 import app.pistio.core.conditions.ConditionsAsk
 import app.pistio.core.conditions.DayCompare
@@ -26,12 +27,15 @@ class BriefingTest {
 
     @Test fun theIssuesExample() {
         assertEquals("Warmer and sunnier", BriefingWords.headline(c, false, Speech.EN))
-        assertEquals("TODAY VS YESTERDAY · 2,500 m", BriefingWords.title(c, Speech.EN))
+        assertEquals("\u22123°", ConditionsText.temp(-3.0))
+        ConditionsText.fahrenheit = true
+        try { assertEquals("27°", ConditionsText.temp(-3.0)) } finally { ConditionsText.fahrenheit = false }
+        assertEquals("TODAY VS YESTERDAY · 2,500\u00A0m", BriefingWords.title(c, Speech.EN))
         val r = BriefingWords.rows(c, false, Speech.EN)
         assertEquals(listOf("temp", "feels", "sky", "sun"), r.map { it.key })
-        assertEquals(listOf("\u22123°C", "\u22126°C", "Sunny", "7 h"), r.map { it.today })
-        assertEquals(listOf("\u22127°C", "\u221211°C", "Snow", "2 h"), r.map { it.yesterday })
-        assertEquals(listOf("+4°", "+5°", null, "+5 h"), r.map { it.change })
+        assertEquals(listOf("\u22123°C", "\u22126°C", "Sunny", "7\u00A0h"), r.map { it.today })
+        assertEquals(listOf("\u22127°C", "\u221211°C", "Snow", "2\u00A0h"), r.map { it.yesterday })
+        assertEquals(listOf("+4°", "+5°", null, "+5\u00A0h"), r.map { it.change })
     }
 
     @Test fun fahrenheitDifferencesMatchTheNumbersShown() {

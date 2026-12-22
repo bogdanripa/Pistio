@@ -1,6 +1,7 @@
 package app.pistio.android
 
 import app.pistio.android.data.StayReporter
+import app.pistio.core.presence.Stays
 import app.pistio.core.presence.stayArea
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.activity.LiveStatus
@@ -94,6 +95,8 @@ class PistioApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        app.pistio.core.conditions.ConditionsText.fahrenheit =
+            app.pistio.core.conditions.BriefingWords.usesFahrenheit(java.util.Locale.getDefault().country)
         // OSM tile servers require an identifying user agent.
         Configuration.getInstance().userAgentValue = "Pistio-Android/${BuildConfigShim.VERSION}"
         // Map tiles live with the app's files, not in the cache Android may clear when storage runs low: a ski
@@ -262,7 +265,7 @@ class AppContainer(app: Application) {
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
         onMessage = { messages.received(it) }, visibleFriend = { visibleFriendSheet },
         lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() },
-        stayingAt = { app.pistio.core.presence.Stays.shows(stays.memory, it) })
+        stayingAt = { Stays.shows(stays.memory, it) })
     /** The ski area I'm staying at, for the 7 AM weather briefing. */
     val stays: StayReporter by lazy {
         StayReporter(app, server, scope, { userId },

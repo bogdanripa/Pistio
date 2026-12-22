@@ -144,8 +144,11 @@ enum class ReportKind(val wire: String) {
 object ConditionsText {
     private const val MINUS = "\u2212"
 
+    /** °F on a phone set to a region that uses it. The app sets it once at launch, so every screen shows the same unit. */
+    var fahrenheit = false
+
     fun temp(c: Double): String {
-        val r = c.roundToInt()
+        val r = (if (fahrenheit) c * 1.8 + 32 else c).roundToInt()
         return if (r < 0) "$MINUS${abs(r)}°" else "$r°"
     }
 

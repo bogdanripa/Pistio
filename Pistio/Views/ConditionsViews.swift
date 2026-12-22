@@ -115,10 +115,13 @@ struct ConditionsPlaceholder: View {
 /// TOP · 1,980 m −6° Sunny · wind 25 km/h | BASE · 1,400 m −1° Fog.
 struct WeatherTiles: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     let c: ResortConditions
 
     var body: some View {
-        HStack(spacing: 10) {
+        // Large text: one above the other, so "wind 12 km/h" keeps its words whole.
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             if let t = c.top { tile(ConditionsWords.shared.topTitle(w: t, s: model.speech), t, dark: true) }
             if let b = c.base { tile(ConditionsWords.shared.baseTitle(w: b, s: model.speech), b, dark: false) }
         }
@@ -131,7 +134,7 @@ struct WeatherTiles: View {
                 Text(ConditionsWords.shared.temp(c: w.tempC)).font(.display(34))
                 Image(systemName: WeatherIcon.name(w.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).font(.title3)
             }
-            Text(ConditionsWords.shared.tileDetail(w: w, s: model.speech)).font(.body(13)).lineLimit(2)
+            Text(ConditionsWords.shared.tileDetail(w: w, s: model.speech)).font(.body(13)).fitLines(type.isAccessibilitySize ? 4 : 2, scale: 0.7)
                 .foregroundStyle(dark ? .white.opacity(0.8) : .secondary)
         }
         .foregroundStyle(dark ? .white : Color.brandInk)
@@ -144,10 +147,13 @@ struct WeatherTiles: View {
 /// Today's skiing hours next to yesterday's: what the 7 AM briefing opens. "WARMER AND SUNNIER", then line by line.
 struct DayCompareCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     let c: DayCompare
 
     var body: some View {
         let sp = model.speech, f = StayReporter.fahrenheit, words = BriefingWords.shared
+        // Large text: the difference goes under today's value, which then keeps its full size.
+        let value = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         VStack(alignment: .leading, spacing: 10) {
             Text(words.title(c: c, s: sp)).font(.body(11, .bold)).tracking(1).foregroundStyle(Color.brandTeal).fitLines(2, scale: 0.7)
             if let h = words.headline(c: c, f: f, s: sp) {
@@ -162,7 +168,7 @@ struct DayCompareCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(r.label).font(.body(13)).foregroundStyle(.white.opacity(0.8))
                     HStack(spacing: 12) {
-                        HStack(spacing: 8) {
+                        value {
                             Text(r.today).font(.body(20, .bold)).fitLines(2, scale: 0.5)
                             if let d = r.change {
                                 Text(d).font(.body(12, .bold)).foregroundStyle(Color.brandNavy).fitLines(1, scale: 0.5)

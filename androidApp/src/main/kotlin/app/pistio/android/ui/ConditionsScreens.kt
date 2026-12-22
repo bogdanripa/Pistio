@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 
@@ -207,7 +208,11 @@ private fun ConditionsPlaceholder(vm: AppViewModel, loading: Boolean, sp: Speech
 /** TOP · 1,980 m −6° Sunny · wind 25 km/h | BASE · 1,400 m −1° Fog. */
 @Composable
 fun WeatherTiles(c: ResortConditions, sp: Speech) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Large text: one above the other, so "wind 12 km/h" keeps its words whole.
+    if (LocalDensity.current.fontScale >= 1.5f) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        c.top?.let { WeatherTile(ConditionsWords.topTitle(it, sp), it, sp, dark = true, Modifier.fillMaxWidth()) }
+        c.base?.let { WeatherTile(ConditionsWords.baseTitle(it, sp), it, sp, dark = false, Modifier.fillMaxWidth()) }
+    } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         c.top?.let { WeatherTile(ConditionsWords.topTitle(it, sp), it, sp, dark = true, Modifier.weight(1f)) }
         c.base?.let { WeatherTile(ConditionsWords.baseTitle(it, sp), it, sp, dark = false, Modifier.weight(1f)) }
     }
@@ -237,7 +242,7 @@ fun DayCompareCard(c: DayCompare, sp: Speech, fahrenheit: Boolean = BriefingWord
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FitText(BriefingWords.title(c, sp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Brand.Teal)
         BriefingWords.headline(c, fahrenheit, sp)?.let {
-            FitText(it.uppercase(), fontFamily = PistioType.Display, fontSize = 28.sp, color = Color.White, maxLines = 3)
+            FitText(it.uppercase(), style = androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = 34.sp), fontFamily = PistioType.Display, fontSize = 28.sp, color = Color.White, maxLines = 3)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FitText(BriefingWords.todayTitle(sp), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3)

@@ -73,7 +73,7 @@ object BriefingWords {
             t.code?.let { CompareRow("sky", s.t("Sky", "Cer"), ConditionsWords.weather(it, s), y?.code?.let { b -> ConditionsWords.weather(b, s) }, null, false) },
             t.sunH?.let { a ->
                 val d = y?.sunH?.let { a.roundToInt() - it.roundToInt() }
-                CompareRow("sun", s.t("Sunshine", "Soare"), "${a.roundToInt()} h", y?.sunH?.let { "${it.roundToInt()} h" }, d?.let { diff(it, " h", s) }, (d ?: 0) > 0)
+                CompareRow("sun", s.t("Sunshine", "Soare"), "${a.roundToInt()}\u00A0h", y?.sunH?.let { "${it.roundToInt()}\u00A0h" }, d?.let { diff(it, "\u00A0h", s) }, (d ?: 0) > 0)
             },
         )
     }
@@ -81,7 +81,7 @@ object BriefingWords {
     /** "TODAY VS YESTERDAY · 2,500 m". */
     fun title(c: DayCompare, s: Speech): String = listOfNotNull(
         if (c.yesterday != null) s.t("TODAY VS YESTERDAY", "AZI FAȚĂ DE IERI") else s.t("TODAY ON THE SLOPES", "AZI PE PÂRTIE"),
-        c.alt?.let { ConditionsText.height(it, s.lang) + " m" },
+        c.alt?.let { ConditionsText.height(it, s.lang) + "\u00A0m" },
     ).joinToString(" · ")
 
     fun todayTitle(s: Speech) = s.t("Today, forecast", "Azi, prognoză")

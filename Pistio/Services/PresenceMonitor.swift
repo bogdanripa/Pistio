@@ -109,7 +109,7 @@ final class PresenceMonitor: NSObject {
     var monitoring: Bool { hasAlwaysPermission && model.settings.skiDayReminders }
 
     /// The ski area I'm staying at with this fix (in it, or a hotel down the road).
-    func stayArea(at c: Coordinate, current: String?) -> ResortInfo? { StayKt.stayArea(policy(near: c), c: c, current: current) }
+    func stayArea(at c: Coordinate, current: String?) -> ResortInfo? { policy(near: c).stayArea(c: c, current: current) }
 
     /// At (or close to) a ski area at the last check: a smaller "moved away" circle, so leaving ends the 7 AM briefing soon.
     private var staying: Bool {
