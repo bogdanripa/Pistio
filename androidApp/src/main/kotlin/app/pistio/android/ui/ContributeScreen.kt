@@ -107,7 +107,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
             }
         }
         if (map == null) {
-            Text(sp.texts.opensWhenYoureAtA, color = muted)
+            EmptyPage(sp.texts.noSkiAreaHere, sp.texts.opensWhenYoureAtA, Modifier.fillMaxWidth().padding(top = 72.dp))
             return@Column
         }
         thanks?.let { Text(it, color = Brand.Blue, fontWeight = FontWeight.SemiBold) }

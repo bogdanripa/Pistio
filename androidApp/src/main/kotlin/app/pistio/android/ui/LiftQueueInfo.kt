@@ -31,6 +31,17 @@ import app.pistio.core.map.MapWay
 import app.pistio.core.routing.LiftWaitInfo
 import app.pistio.core.routing.WaitSource
 
+/** What [LiftQueueInfo] shows for [way]; empty when nothing was ever measured there. */
+@Composable
+internal fun liftWaitInfo(vm: AppViewModel, way: MapWay, sp: Speech): LiftWaitInfo {
+    val rec by vm.tracker.state.collectAsStateWithLifecycle()
+    val today by vm.container.todayQueues.collectAsStateWithLifecycle()
+    val all by vm.contributions.all.collectAsStateWithLifecycle()
+    return remember(way.id, rec.isRecording, today, all) {
+        LiftWaitInfo.of(way, vm.navigator.profile(), vm.conditions(), if (rec.isRecording) today else null, sp)
+    }
+}
+
 /**
  * The live map's lift sheet: the wait the router counts on at [way] (live, usual for this half hour, or your
  * own usual there) and, while a day is recording, your measured rides on it today. Nothing for a slope, or
@@ -39,12 +50,8 @@ import app.pistio.core.routing.WaitSource
 @Composable
 fun LiftQueueInfo(vm: AppViewModel, way: MapWay, sp: Speech, modifier: Modifier = Modifier) {
     if (!way.isLift) return
-    val rec by vm.tracker.state.collectAsStateWithLifecycle()
-    val today by vm.container.todayQueues.collectAsStateWithLifecycle()
     val all by vm.contributions.all.collectAsStateWithLifecycle()
-    val info = remember(way.id, rec.isRecording, today, all) {
-        LiftWaitInfo.of(way, vm.navigator.profile(), vm.conditions(), if (rec.isRecording) today else null, sp)
-    }
+    val info = liftWaitInfo(vm, way, sp)
     if (info.isEmpty) return
     val queueNow = remember(all, way.id) { QueueTimes.estimate(all, way.id, app.pistio.core.Time.now()) != null }
     LiftWaitRows(info, sp.texts.yourRidesToday, modifier,

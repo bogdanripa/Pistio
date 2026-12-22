@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.PaddingValues
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -125,7 +126,7 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
     Dialog(onDismissRequest = {
         Diag.log("permission", "background_disclosure", mapOf("event" to "dismissed", "from" to from))
         onDone(false)
-    }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -223,7 +224,7 @@ fun AutoStartSetting(vm: AppViewModel, sp: Speech) {
     var disclose by remember { mutableStateOf(false) }
     SectionTitle(sp.texts.skiDay)
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(sp.texts.startMySkiDayAutomatically, fontWeight = FontWeight.SemiBold)
             Text(sp.texts.onYourFirstLiftWith,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -236,7 +237,7 @@ fun AutoStartSetting(vm: AppViewModel, sp: Speech) {
         }, Modifier.testTag("toggle:auto_start"))
     }
     if (s.autoStartDay && !granted) {
-        TextButton(onClick = { Diag.log("ui", "tap", mapOf("control" to "allow_all_the_time")); disclose = true }) {
+        TextButton(onClick = { Diag.log("ui", "tap", mapOf("control" to "allow_all_the_time")); disclose = true }, contentPadding = PaddingValues(0.dp)) {
             Text(sp.texts.needsLocationAllowAllThe)
         }
     }

@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.imePadding
 import app.pistio.android.data.texts
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -414,7 +415,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun InAppBrowser(url: String, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -499,9 +500,11 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
     LaunchedEffect(info.id) {
         app.pistio.android.Diag.log("explore", "resort_page", mapOf("area" to info.id, "here" to atIt, "km" to km))
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            val scroll = rememberScrollState()
+            Box {
+            Column(Modifier.verticalScroll(scroll)) {
                 HeroHeader(
                     if (atIt) sp.texts.youreHere else km?.let { sp.texts.youreKmAway(it) } ?: sp.texts.exploring,
                     info.name,
@@ -537,6 +540,8 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                         Text(sp.texts.suggestAWebcam, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+            NightStatusBar(scroll)
             }
         }
     }
@@ -581,7 +586,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
         kotlinx.coroutines.delay(1_500)
         app.pistio.android.Usage.tap("explore_search", mapOf("chars" to query.length, "results" to sections?.sumOf { it.rows.size }))
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -605,7 +610,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                     shape = RoundedCornerShape(50))
                 val list = sections
                 if (list == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                else LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
+                else LazyColumn(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
                     list.forEach { s ->
                         item(key = "h" + s.title) {
                             Text(s.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp,
@@ -683,7 +688,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
             SectionTitle(sp.texts.tellMeAbout)
             NotifyType.entries.forEach { k ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(k.title(sp.lang), fontWeight = FontWeight.SemiBold)
                         Text(k.detail(sp.lang), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

@@ -126,8 +126,8 @@ fun SignInScreen(vm: AppViewModel) {
         // Short phones (a 5" 1080x1920, big font sizes): the headline and buttons don't fit, so the page scrolls and
         // the stretchy gaps become fixed ones. Otherwise Sign in would sit below the screen's edge, out of reach.
         val short = maxHeight < 800.dp
-        Column(Modifier.fillMaxSize().then(if (short) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
-            .systemBarsPadding().padding(horizontal = 28.dp, vertical = 16.dp)) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().then(if (short) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
+            .padding(horizontal = 28.dp, vertical = 16.dp)) {
             Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(40.dp),
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
             Spacer(if (short) Modifier.height(24.dp) else Modifier.weight(1f))
@@ -271,13 +271,6 @@ fun Modifier.obliqueLikeTheSite(): Modifier = this.drawWithContent {
 /** White clock and battery while a dark screen (sign-in, splash) shows; the app's usual setting comes back after. */
 @androidx.compose.runtime.Composable
 fun LightStatusIcons() {
-    val view = androidx.compose.ui.platform.LocalView.current
-    if (view.isInEditMode) return
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        val window = (view.context as? android.app.Activity)?.window
-        val c = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
-        val before = c?.isAppearanceLightStatusBars
-        c?.isAppearanceLightStatusBars = false
-        onDispose { if (before != null) c.isAppearanceLightStatusBars = before }
-    }
+    if (androidx.compose.ui.platform.LocalView.current.isInEditMode) return
+    LightStatusBarIcons()
 }

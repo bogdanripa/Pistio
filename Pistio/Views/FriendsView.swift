@@ -124,7 +124,7 @@ struct FriendsView: View {
                     }
                     if model.map != nil { Button(sp.texts.addAName) { picking = true } }
                 } header: {
-                    Text(sp.texts.ourNamesForLiftsAnd)
+                    FriendCardHeading(text: sp.texts.ourNamesForLiftsAnd).textCase(nil)
                 } footer: {
                     Text(sp.texts.sayTakeMeToN1And)
                 }

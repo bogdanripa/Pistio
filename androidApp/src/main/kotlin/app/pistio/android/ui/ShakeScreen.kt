@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.systemBarsPadding
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -123,9 +124,9 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
         onDispose { stop() }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(
-            Modifier.fillMaxSize().background(Brand.hero).padding(24.dp),
+            Modifier.fillMaxSize().background(Brand.hero).systemBarsPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Spacer(Modifier.weight(0.6f))

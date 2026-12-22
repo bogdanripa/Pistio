@@ -1,5 +1,8 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -180,7 +183,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                 val ends by produceState(emptyList<app.pistio.core.routing.EndOption>(), way.id) {
                     value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.navigator.endOptions(way) }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (end in listOf(WayEnd.TOP, WayEnd.BOTTOM)) {
                         val o = ends.firstOrNull { it.end == end }
                         val primary = if (way.isLift) end == WayEnd.BOTTOM else end == WayEnd.TOP
@@ -188,14 +191,14 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         val time = o?.route?.let { app.pistio.core.routing.RouteAdvice.about(it.duration) }
                             ?: if (ends.isEmpty()) "…" else SlopeCard.fromTheLifts(sp)
                         val fg = if (primary) Color.White else Brand.Blue
-                        Column(Modifier.weight(1f).heightIn(min = 104.dp).clip(RoundedCornerShape(20.dp))
+                        Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 104.dp).clip(RoundedCornerShape(20.dp))
                             .background(if (primary) Brand.Blue else MaterialTheme.colorScheme.surface)
                             .border(2.dp, if (primary) Color.Transparent else Brand.Blue, RoundedCornerShape(20.dp))
                             .clickable { vm.navigateTo(way, end); onDone() }
                             .padding(16.dp).testTag(if (end == WayEnd.TOP) "take_me_top" else "take_me_bottom"),
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(if (end == WayEnd.TOP) Icons.Filled.Landscape else Icons.Filled.SouthEast, null, tint = fg, modifier = Modifier.size(26.dp))
-                            Text(label.uppercase(), color = fg, fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 30.sp)
+                            Text(label.uppercase(), color = fg, fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 36.sp)
                             Text(time, color = fg.copy(alpha = 0.85f), fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
@@ -297,9 +300,13 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
 /** A lift's queue now (skiers' waits in the last half hour), the waits the router counts on, and "busier than usual". */
 @Composable
 private fun LiftWaits(vm: AppViewModel, way: MapWay, sp: Speech, all: List<app.pistio.core.community.Contribution>, now: Double) {
+    val estimate = QueueTimes.estimate(all, way.id, now)
+    val busy = vm.conditions().busyLine(way.id, sp)
+    // Nothing known about this lift: no empty white box.
+    if (estimate == null && busy == null && liftWaitInfo(vm, way, sp).isEmpty) return
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        QueueTimes.estimate(all, way.id, now)?.let { e ->
+        estimate?.let { e ->
             val level = app.pistio.core.activity.QueueLevel.of(e.seconds)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(level.color, CircleShape))
@@ -312,7 +319,7 @@ private fun LiftWaits(vm: AppViewModel, way: MapWay, sp: Speech, all: List<app.p
         }
         LiftQueueInfo(vm, way, sp)
         // "Busier than usual today (×1.4)", from today's waits against the usual ones.
-        vm.conditions().busyLine(way.id, sp)?.let {
+        busy?.let {
             Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
     }

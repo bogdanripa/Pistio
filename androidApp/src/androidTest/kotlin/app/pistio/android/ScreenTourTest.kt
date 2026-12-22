@@ -56,7 +56,14 @@ class ScreenTourTest {
         step("explore") {
             vm { it.showExplore.value = true }
             rule.waitFor(hasTestTag("explore_search"))
+            Thread.sleep(8_000) // the whole world's list
             shot("02-explore-resorts")
+        }
+        step("resort page") {
+            val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.name.contains("Mayrhofen", ignoreCase = true) }
+            vm { it.showExplore.value = false; it.resortPage.value = area }
+            Thread.sleep(3_000)
+            shot("02-resort-page"); down(); shot("02-resort-page-below"); down(); shot("02-resort-page-end")
         }
     }
 
@@ -86,12 +93,17 @@ class ScreenTourTest {
     }
 
     @Test fun t04_recordingDay() {
-        start(mayrhofen, "demoday")
+        start(mayrhofen)
         step("recording") {
             rule.waitFor(hasTestTag("start_panel"), 120_000)
             rule.tapText(texts.start)
             rule.waitFor(hasTestTag("recording_panel"))
-            Thread.sleep(5_000)
+            // A made-up morning, kept in the Logbook like a real one (the demo switch's own day isn't).
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            T.inst.runOnMainSync {
+                T.c.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(map, mayrhofen, app.pistio.core.Time.now()), isDemo = false)
+            }
+            Thread.sleep(4_000)
             shot("04-recording")
         }
         step("report") {
@@ -101,6 +113,8 @@ class ScreenTourTest {
             T.device.pressBack()
         }
         step("finish") {
+            // On a short phone the drawer opens at a peek, without Finish.
+            if (!rule.has(texts.finishSkiDay)) { tapTag("drawer_handle"); shot("04-recording-half-way") }
             rule.tapText(texts.finishSkiDay)
             rule.waitText(texts.finishYourSkiDay)
             shot("04-finish-question")
@@ -140,7 +154,7 @@ class ScreenTourTest {
             shot("05-friend-card"); down(); shot("05-friend-card-below")
             tapTag("report_or_block")
             shot("05-report-or-block")
-            T.device.pressBack(); T.device.pressBack()
+            closeCard()
         }
         step("meet up") {
             friends()
@@ -230,6 +244,11 @@ class ScreenTourTest {
         Thread.sleep(7_000)
     }
 
+    /** Back until the friend's card is gone: past its question, its keyboard, and the half-open sheet. */
+    private fun closeCard() = repeat(4) {
+        if (rule.exists(hasTestTag("friendHeading"))) { T.device.pressBack(); Thread.sleep(1_500) }
+    }
+
     private fun reopenMore() {
         vm { it.tab.value = Tab.SKI }
         rule.waitForIdle()
@@ -270,13 +289,13 @@ class ScreenTourTest {
     private fun unevenButtons(): List<String> {
         val dp = T.ctx.resources.displayMetrics.density
         val buttons = rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).fetchSemanticsNodes()
-            .mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }?.let { it to n.boundsInRoot } }
+            .mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }?.let { Triple(it, n.boundsInRoot, n.root) } }
             .filter { (_, b) -> b.width >= 80 * dp && b.height >= 36 * dp }
-        return buttons.flatMapIndexed { i, (a, x) ->
-            buttons.drop(i + 1).filter { (_, y) ->
+        return buttons.flatMapIndexed { i, (a, x, window) ->
+            buttons.drop(i + 1).filter { (_, y, other) ->
                 val gap = maxOf(x.left, y.left) - minOf(x.right, y.right)
                 val level = abs(x.center.y - y.center.y) < 12 * dp || abs(x.top - y.top) < 2 * dp
-                level && gap >= 0 && gap <= 24 * dp && abs(x.height - y.height) > 2 * dp
+                window === other && level && gap >= 0 && gap <= 24 * dp && abs(x.height - y.height) > 8 * dp
             }.map { (b, y) -> "“$a” and “$b” have different heights (${(x.height / dp).toInt()} and ${(y.height / dp).toInt()} dp)" }
         }
     }

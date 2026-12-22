@@ -49,12 +49,16 @@ struct GroupMembersView: View {
                         .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 64)
                         .accessibilityIdentifier("skiWithGroup")
                     }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: textSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
-                        tile("mappin.and.ellipse", GroupChat.shared.meetUp(sp: sp)) { meeting = true }
-                        tile("map", FriendCard.shared.showOnMap(sp: sp)) { model.social.choose(groupId: g.id); model.selectedTab = .ski }
-                        tile("person.badge.plus", GroupChat.shared.addFriends(sp: sp)) { adding = true }
-                        tile("square.and.arrow.up", GroupChat.shared.shareLink(sp: sp)) {
-                            Task { shareText = await model.social.groupLinkMessage(g, lang: sp.lang) }
+                    let labels = [GroupChat.shared.meetUp(sp: sp), FriendCard.shared.showOnMap(sp: sp),
+                                  GroupChat.shared.addFriends(sp: sp), GroupChat.shared.shareLink(sp: sp)]
+                    TileRows(labels: labels) { i in
+                        tile(["mappin.and.ellipse", "map", "person.badge.plus", "square.and.arrow.up"][i], labels[i]) {
+                            switch i {
+                            case 0: meeting = true
+                            case 1: model.social.choose(groupId: g.id); model.selectedTab = .ski
+                            case 2: adding = true
+                            default: Task { shareText = await model.social.groupLinkMessage(g, lang: sp.lang) }
+                            }
                         }
                     }
                     FriendCardHeading(text: GroupChat.shared.members(n: Int32(g.memberIds.count), sp: sp)).padding(.top, 4)

@@ -141,7 +141,12 @@ enum Format {
         let mins = Int((s / 60).rounded())
         return mins >= 60 ? "\(mins / 60) h \(mins % 60) min" : "\(max(mins, 1)) min"
     }
-    static func day(_ d: Date) -> String { d.formatted(date: .abbreviated, time: .omitted) }
+    /// Dates in the app's language, which can differ from the phone's.
+    static var locale: Locale {
+        let chosen = UserDefaults.standard.string(forKey: "language") ?? "system"
+        return Locale(identifier: chosen == "system" ? phoneLanguageTag : chosen)
+    }
+    static func day(_ d: Date) -> String { d.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)) }
     static func time(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
     /// Kotlin epoch seconds.
     static func day(_ epoch: Double) -> String { day(epoch.date) }

@@ -156,7 +156,7 @@ struct DayRow: View {
             // A ticket-stub date: big day number, month underneath.
             VStack(spacing: 0) {
                 Text(date.formatted(.dateTime.day())).font(.display(24)).foregroundStyle(.white)
-                Text(date.formatted(.dateTime.month(.abbreviated)).uppercased()).font(.body(11, .bold)).foregroundStyle(Color.brandTeal)
+                Text(date.formatted(.dateTime.month(.abbreviated).locale(Format.locale)).uppercased()).font(.body(11, .bold)).foregroundStyle(Color.brandTeal)
             }
             .frame(width: 52).padding(.vertical, 6)
             .background(Brand.hero, in: RoundedRectangle(cornerRadius: 12))

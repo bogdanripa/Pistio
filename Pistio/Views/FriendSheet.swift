@@ -131,21 +131,12 @@ struct FriendSheet: View {
     }
 
     private func tiles(_ list: [QuickSuggestion], name: String, sp: Speech) -> some View {
-        let rows = textSize.isAccessibilitySize ? list.indices.map { [$0] }
-            : FriendCard.shared.tileRows(labels: list.map(\.label)).map { $0.map(\.intValue) }
-        return VStack(spacing: 10) {
-            ForEach(rows, id: \.self) { row in
-                HStack(spacing: 10) {
-                    ForEach(row, id: \.self) { i in
-                        let s = list[i]
-                        Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
-                            .buttonStyle(TilePress())
-                            .accessibilityHint(sp.texts.sendsItTo(name: name))
-                            .accessibilityIdentifier("quickSuggestion")
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
+        TileRows(labels: list.map(\.label)) { i in
+            let s = list[i]
+            Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
+                .buttonStyle(TilePress())
+                .accessibilityHint(sp.texts.sendsItTo(name: name))
+                .accessibilityIdentifier("quickSuggestion")
         }
     }
 
@@ -605,6 +596,25 @@ struct MessageBubble: View {
 }
 
 /// One tap sends it: icon square and words. Replies to their question are teal.
+/// Tiles in pairs of the same height; one with a long word gets a row of its own (`FriendCard.tileRows`), and at the
+/// accessibility text sizes every one does.
+struct TileRows<Tile: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let labels: [String]
+    @ViewBuilder let tile: (Int) -> Tile
+
+    var body: some View {
+        let rows = textSize.isAccessibilitySize ? labels.indices.map { [$0] }
+            : FriendCard.shared.tileRows(labels: labels).map { $0.map(\.intValue) }
+        VStack(spacing: 10) {
+            ForEach(rows, id: \.self) { row in
+                HStack(spacing: 10) { ForEach(row, id: \.self) { tile($0) } }
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 struct TileLabel: View {
     let symbol: String
     let label: String
