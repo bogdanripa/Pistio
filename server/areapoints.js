@@ -1,8 +1,9 @@
 // Where a ski area's weather is taken, worked out once from its map (and again when the map is refreshed):
 //
-// - mid:  where most slopes and lifts are. The median point: the spot on a slope with the least total distance to
-//         everything skiable. Always on a real slope, so never down in the valley, on a peak nobody skis or in the gap
-//         between two sectors, as the middle of the area's box can be.
+// - mid:  where most slopes and lifts are, a median in height and on the map: at the height half of the skiing is above
+//         and half below, the spot on a slope with the least total distance to everything skiable. Always on a real
+//         slope, never on a peak nobody skis or in the gap between two sectors, and not in the valley the sectors of a
+//         big area share (on the map alone, the middle of Les 3 Vallées is the village of Méribel).
 // - top, base: the highest and lowest lift stations.
 //
 // Heights are the terrain's, from the public Terrain Tiles on AWS (about 27 m a pixel in the Alps; credits on the site's
@@ -23,6 +24,8 @@ CREATE TABLE IF NOT EXISTS area_points (
 const LIFTS = new Set(['chair_lift', 'gondola', 'cable_car', 'mixed_lift', 'drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet']);
 /** The finest spacing (m) of the points a way is measured by, and about how many an area gets in all. */
 const SPACING_M = 50, SAMPLES = 1500;
+/** How far (m) mid may be from the median height. */
+const NEAR_MEDIAN_M = 50;
 /** A mapped station height further than this from the terrain is a typo. */
 const ELE_TRUST_M = 100;
 const TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium', ZOOM = 12, KEPT_TILES = 40;
@@ -35,7 +38,7 @@ const inside = ([a, b, c, d], p) => p.lat >= a && p.lat <= c && p.lon >= b && p.
 const ele = (v) => { const n = Number(String(v ?? '').trim().replace(/\s*m$/i, '').replace(',', '') || NaN); return Number.isFinite(n) ? n : null; };
 
 /**
- * { mid, stations } from an Overpass answer's elements; null without a slope or lift. [core]: the area without the
+ * { samples, stations } from an Overpass answer's elements; null without a slope or lift. [core]: the area without the
  * margin its map is fetched with, so a neighbour's lift just over the edge isn't this area's top.
  */
 export function mapPoints(elements, core = null) {
@@ -69,17 +72,29 @@ export function mapPoints(elements, core = null) {
     }
   }
   if (!samples.length) samples.push({ ...ways[0].pts[0], kind: ways[0].kind });
+
+  const lifts = ways.filter((w) => w.kind === 'lift');
+  const stations = (lifts.length ? lifts : ways).flatMap((w) => [w.pts[0], w.pts.at(-1)]).map((n) => ({ lat: n.lat, lon: n.lon, ele: ele(n.tags?.ele) }));
+  return { samples, stations };
+}
+
+/** The median of [samples] ({ lat, lon, alt, kind }) in height and on the map. */
+export function middle(samples) {
+  const alts = samples.map((s) => s.alt).sort((a, b) => a - b);
+  const median = alts[alts.length >> 1];
   const slopes = samples.filter((s) => s.kind === 'slope');
+  const on = slopes.length ? slopes : samples;
+  const off = (s) => Math.abs(s.alt - median);
+  // Where no slope is at that height: the ones nearest to it.
+  const reach = Math.max(NEAR_MEDIAN_M, Math.min(...on.map(off)));
   let mid = null, least = Infinity;
-  for (const c of slopes.length ? slopes : samples) {
+  for (const c of on) {
+    if (off(c) > reach) continue;
     let sum = 0;
     for (const s of samples) { sum += metres(c, s); if (sum >= least) break; }
     if (sum < least) { least = sum; mid = c; }
   }
-
-  const lifts = ways.filter((w) => w.kind === 'lift');
-  const stations = (lifts.length ? lifts : ways).flatMap((w) => [w.pts[0], w.pts.at(-1)]).map((n) => ({ lat: n.lat, lon: n.lon, ele: ele(n.tags?.ele) }));
-  return { mid: { lat: mid.lat, lon: mid.lon }, stations };
+  return mid;
 }
 
 /** An 8-bit RGB PNG (what the terrain tiles are) as { width, rgb }. */
@@ -143,10 +158,12 @@ export function createTerrain(fetchImpl = fetch) {
 export async function areaPoints(elements, core, heightsAt) {
   const m = mapPoints(elements, core);
   if (!m) return null;
-  const [alt, ...ground] = await heightsAt([m.mid, ...m.stations]);
+  const all = await heightsAt([...m.stations, ...m.samples]);
+  const ground = all.slice(0, m.stations.length);
+  const mid = middle(m.samples.map((s, i) => ({ ...s, alt: all[m.stations.length + i] })));
   const at = (p, h) => ({ lat: Math.round(p.lat * 1e5) / 1e5, lon: Math.round(p.lon * 1e5) / 1e5, alt: Math.round(h) });
   const stations = m.stations.map((s, i) => at(s, s.ele !== null && Math.abs(s.ele - ground[i]) <= ELE_TRUST_M ? s.ele : ground[i])).sort((a, b) => a.alt - b.alt);
-  return { mid: at(m.mid, alt), top: stations.at(-1), base: stations[0] };
+  return { mid: at(mid, mid.alt), top: stations.at(-1), base: stations[0] };
 }
 
 /**
