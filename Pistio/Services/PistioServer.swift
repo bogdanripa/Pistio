@@ -22,14 +22,25 @@ final class PistioServer {
     /// The server said this phone's session is no longer valid (401 on a call that sent one). The token is
     /// already forgotten, so every poll stops on its own; the app re-establishes the session once or shows
     /// signed-out.
-    var onSessionLost: (() -> Void)?
+    /// True when it was signed out from another phone.
+    var onSessionLost: ((Bool) -> Void)?
+    /// The session is gone and only signing in again brings it back; kept across launches. The app shows the
+    /// sign-in screen as soon as no ski day is being recorded.
+    private(set) var signInNeeded: SignInNeeded? {
+        get { UserDefaults.standard.string(forKey: "signInNeeded").flatMap(SignInNeeded.init) }
+        set { UserDefaults.standard.set(newValue?.rawValue, forKey: "signInNeeded") }
+    }
+    enum SignInNeeded: String { case expired, elsewhere }
+    func needSignIn(_ why: SignInNeeded) { signInNeeded = why }
     private var deletingAccount = false
 
-    private func sessionLost() {
-        guard token != nil else { return }
+    /// [used]: the token the failed call went out with; a late answer about an older one changes nothing.
+    private func sessionLost(_ used: String?, _ reply: Data?) {
+        guard let used, token == used else { return }
         token = nil
+        let code = reply.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }?["error"] as? String
         // While the account is being deleted, a new session would only bring it back.
-        if !deletingAccount { onSessionLost?() }
+        if !deletingAccount { onSessionLost?(code == SignOut.shared.SIGNED_OUT) }
     }
 
     /// The HTTP status behind a failed call: the server's, 0 when there was no answer at all (timeout,
@@ -40,23 +51,30 @@ final class PistioServer {
         return -1
     }
 
+    private func signedIn(_ t: String) {
+        token = t
+        signInNeeded = nil
+    }
+
     func signIn(idToken: String, name: String?) async -> Bool {
+        await sendSignOuts()
         var body: [String: Any] = ["idToken": idToken]
         if let name { body["name"] = name }
         guard let r = try? await call("POST", "/api/session", body, auth: false),
               let t = r["token"] as? String else { return false }
-        token = t
+        signedIn(t)
         return true
     }
 
     /// Sign in with Apple: same session as Google. [fullName] only exists on the first sign-in.
     func signInApple(identityToken: String, authorizationCode: String?, fullName: String?) async -> Bool {
+        await sendSignOuts()
         var body: [String: Any] = ["identityToken": identityToken]
         if let authorizationCode { body["authorizationCode"] = authorizationCode }
         if let fullName { body["fullName"] = fullName }
         guard let r = try? await call("POST", "/api/auth/apple", body, auth: false),
               let t = r["token"] as? String else { return false }
-        token = t
+        signedIn(t)
         return true
     }
 
@@ -64,15 +82,76 @@ final class PistioServer {
     /// review account. On success the session is kept like any other; returns the server's user id and name.
     /// Throws ServerError (401 bad_credentials, 429 too_many_requests, 404 not configured) or a network error.
     func signInReview(email: String, password: String) async throws -> (id: String, name: String) {
+        await sendSignOuts()
         let r = try await call("POST", "/api/auth/review", ["email": email, "password": password], auth: false)
         guard let t = r["token"] as? String, let user = r["user"] as? [String: Any], let id = user["id"] as? String else {
             throw ServerError(status: 0, code: "bad_response")
         }
-        token = t
+        signedIn(t)
         return (id, user["name"] as? String ?? "Play Reviewer")
     }
 
-    func signOut() { token = nil }
+    // MARK: Signing out (server/sessions.js)
+
+    private var signOuts: [PendingSignOut] {
+        get { SignOut.shared.decode(s: UserDefaults.standard.string(forKey: "pendingSignOuts")) }
+        set {
+            if newValue.isEmpty { UserDefaults.standard.removeObject(forKey: "pendingSignOuts") }
+            else { UserDefaults.standard.set(SignOut.shared.encode(pending: newValue), forKey: "pendingSignOuts") }
+        }
+    }
+    private var sendingSignOuts: Task<Void, Never>?
+
+    /// At once on this phone, signal or not; the server hears it now or at the next chance.
+    func signOut(pushToken: String?) {
+        signInNeeded = nil
+        guard let t = token else { return }
+        token = nil
+        signOuts = SignOut.shared.add(pending: signOuts, token: t, push: pushToken)
+        Task { await sendSignOuts() }
+    }
+
+    /// Tells the server about sign-outs it hasn't confirmed. Nothing waiting: no call.
+    func sendSignOuts() async {
+        if let running = sendingSignOuts { await running.value; return }
+        guard !signOuts.isEmpty else { return }
+        let task = Task {
+            for p in signOuts {
+                guard SignOut.shared.done(status: Int32(await endSession(p.token, push: p.push))) else { break }
+                signOuts = SignOut.shared.remove(pending: signOuts, token: p.token)
+            }
+        }
+        sendingSignOuts = task
+        await task.value
+        sendingSignOuts = nil
+    }
+
+    /// Every phone of this account, this one included. The HTTP status (0: no answer); only a 200 signed anything out.
+    func signOutEverywhere() async -> Int {
+        guard let t = token else { return 401 }
+        let status = await endSession(t, everywhere: true)
+        if status == 200, token == t { token = nil }
+        return status
+    }
+
+    private func endSession(_ t: String, push: String? = nil, everywhere: Bool = false) async -> Int {
+        if Connectivity.forcedOffline { return 0 }
+        var body: [String: Any] = [:]
+        if let push { body["pushToken"] = push }
+        if everywhere { body["everywhere"] = true }
+        var req = URLRequest(url: URL(string: "/api/session/end", relativeTo: Self.base)!)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 10
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        guard let (data, resp) = try? await URLSession.shared.data(for: req) else { return 0 }
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        // A success that isn't the server's (a Wi-Fi login page) signed nothing out.
+        if status == 200, ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["ok"] as? Bool != true { return -1 }
+        return status
+    }
 
     func setName(_ name: String) async throws { _ = try await call("PUT", "/api/me", ["name": name]) }
 
@@ -177,6 +256,7 @@ final class PistioServer {
                                    "build": AppUpdate.build, "texts": true, "chat": true]
         if let c = AppUpdate.channel { body["channel"] = c }
         _ = try await call("PUT", "/api/push-token", body)
+        if !signOuts.isEmpty { signOuts = SignOut.shared.keepPush(pending: signOuts) }
     }
 
     /// The newest build on [channel] (appstore, testflight), or nil. No sign-in needed.
@@ -472,9 +552,9 @@ final class PistioServer {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.httpBody = body.data(using: .utf8)
-        guard let (_, resp) = try? await URLSession.shared.data(for: req) else { return 0 }
+        guard let (data, resp) = try? await URLSession.shared.data(for: req) else { return 0 }
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 401 { sessionLost() }
+        if status == 401 { sessionLost(token, data) }
         return status
     }
 
@@ -510,7 +590,7 @@ final class PistioServer {
         if let body { req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type"); req.httpBody = body }
         guard let (data, resp) = try? await URLSession.shared.data(for: req) else { return (0, nil) }
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 401 { sessionLost() }
+        if status == 401 { sessionLost(token, data) }
         return (status, (200..<300).contains(status) ? data : nil)
     }
 
@@ -537,7 +617,7 @@ final class PistioServer {
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         guard let (data, resp) = try? await URLSession.shared.data(for: req) else { return (0, "") }
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 401 { sessionLost() }
+        if status == 401 { sessionLost(token, data) }
         return (status, String(data: data, encoding: .utf8) ?? "")
     }
 
@@ -568,20 +648,21 @@ final class PistioServer {
     }
 
     private func raw(_ method: String, _ path: String, _ body: [String: Any]?, auth: Bool, timeout: TimeInterval = 15) async throws -> Data {
+        let token = auth ? self.token : nil
         if auth && token == nil { throw ServerError(status: 401, code: "no_session") }
         if Connectivity.forcedOffline { throw URLError(.notConnectedToInternet) }
         var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
         req.httpMethod = method
         req.timeoutInterval = timeout
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        if auth, let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         let (data, resp) = try await URLSession.shared.data(for: req)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 401 && auth { sessionLost() }
+        if status == 401 && auth { sessionLost(token, data) }
         if status >= 400 {
             let code = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? String
             // Every failed call, by path shape (ids dropped) and code; not the logs upload itself.

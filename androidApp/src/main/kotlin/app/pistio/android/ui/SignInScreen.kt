@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -168,7 +169,8 @@ fun SignInScreen(vm: AppViewModel) {
                     Text("Sign in with Google", fontWeight = FontWeight.Medium, fontSize = 17.sp)
                 }
             }
-            error?.let { Text(it, color = Color(0xFFFFB3A6), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+            val note by vm.account.signInNote.collectAsStateWithLifecycle()
+            (error ?: note)?.let { Text(it, color = Color(0xFFFFB3A6), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
             // Store reviewers can't use Google sign-in: a quiet email/password way in for them.
             var reviewOpen by remember { mutableStateOf(false) }

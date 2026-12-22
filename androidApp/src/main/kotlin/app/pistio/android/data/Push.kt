@@ -80,6 +80,14 @@ class PushRegistrar(
         }
     }
 
+    /** Signed out: the next sign-in registers this phone again. Returns the token the server had. */
+    fun forget(): String? {
+        val t = token
+        asked = false
+        prefs.edit().remove("sent").remove("token").apply()
+        return t
+    }
+
     fun tokenChanged(token: String) {
         if (!server.hasSession || isReview()) return
         // Battery: sent once per token, account and language, not on every sync.

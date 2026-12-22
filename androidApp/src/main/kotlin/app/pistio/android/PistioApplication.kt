@@ -149,14 +149,18 @@ class AppContainer(app: Application) {
     val server = PistioServer(app).also { account.server = it }.also { srv ->
         // The server forgot this phone's session (expired, or revoked by an account change elsewhere).
         // Polls have stopped already (no token). The store reviewer has no Google account behind the
-        // session, so they see the sign-in screen again; everyone else gets one quiet attempt to open a
-        // new session with the Google token at hand (the next launch tries again with a silent one).
+        // session, so they see the sign-in screen again; so does a phone signed out from another one, once
+        // no day is being recorded. Everyone else gets one quiet attempt to open a new session with the
+        // Google token at hand (the next launch tries again with a silent one).
         var retried = false
-        srv.onSessionLost = {
+        account.forgetPush = { push.forget() }
+        srv.onSessionLost = { elsewhere ->
+            if (elsewhere) srv.signedOutElsewhere = true
             scope.launch {
-                Diag.log("auth", "session_lost", mapOf("review" to account.isReview), "warn")
+                Diag.log("auth", "session_lost", mapOf("review" to account.isReview, "elsewhere" to elsewhere), "warn")
                 when {
                     account.isReview -> account.signOut()
+                    elsewhere -> connectServer(null)
                     !retried -> { retried = true; connectServer(null) }
                 }
             }
@@ -299,8 +303,16 @@ class AppContainer(app: Application) {
      * syncs friends. Without [activity] it only uses a token from a sign-in that just happened.
      */
     suspend fun connectServer(activity: android.app.Activity?) {
-        val a = account.account.value ?: return
+        val a = account.account.value ?: return server.sendSignOuts()
         if (account.isGuest) return
+        if (server.signedOutElsewhere && !server.hasSession) {
+            // Never mid-day: the recording and the map go on without the server, and this is asked again after.
+            if (tracker.state.value.isRecording) return
+            val sp = speech()
+            account.signOut()
+            account.signInNote.value = app.pistio.core.account.SignOut.signInAgain(elsewhere = true, sp)
+            return
+        }
         if (!server.hasSession) {
             val token = account.idToken ?: activity?.let { account.silentIdToken(it) } ?: return
             val ok = server.signIn(token, settings.current.displayName.takeIf { it != "Me" } ?: a.firstName)
@@ -309,6 +321,7 @@ class AppContainer(app: Application) {
             // Just signed in: this account's ski days come back (not waited for).
             scope.launch { backup.sync("sign_in") }
         }
+        server.sendSignOuts()
         problems.flush()
         social.sync(settings.current.displayName.takeIf { it != "Me" })
         push.register()
