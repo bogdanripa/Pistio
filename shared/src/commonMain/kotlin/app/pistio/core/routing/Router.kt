@@ -368,10 +368,12 @@ class Router(val map: ResortMap) {
         val partial = tree.startEdge[n]
         if (partial != null) edgeIds += partial
         edgeIds.reverse()
+        // The walk to where the network starts, as the search counted it: it comes before the first queue.
+        val walk = if (from != null && partial == null) tree.cost[n] else 0.0
 
         val steps = mutableListOf<RouteStep>()
         val geometry = mutableListOf<Coordinate>()
-        var elapsed = startAt
+        var elapsed = startAt + walk
         var distance = 0.0
         edgeIds.forEachIndexed { k, ei ->
             val e = map.edges[ei]
@@ -396,28 +398,25 @@ class Router(val map: ResortMap) {
                     waitSource = w?.source?.key ?: "", waitAt = w?.at ?: 0.0)
             }
         }
-        val r = Route(steps, elapsed - startAt, distance, geometry, to)
-        return if (from == null) r else startingAt(r, from, partial != null)
+        val r = Route(steps, elapsed - startAt - walk, distance, geometry, to)
+        return if (from == null) r else startingAt(r, from, partial != null, walk)
     }
 
     /**
      * The route begins where the skier is, never at a node the router snapped to a walk away (a lift's bottom station
      * seen from its queue): partway along the first edge the line starts at them; otherwise a short "walk / skate to
-     * the start" ([RouteStep.TO_START]) is put in front. A route that starts 100 m away looks "off route" at once.
+     * the start" ([RouteStep.TO_START], [walkS] seconds) is put in front. A route that starts 100 m away looks "off route" at once.
      */
-    private fun startingAt(r: Route, from: Coordinate, partial: Boolean): Route {
+    private fun startingAt(r: Route, from: Coordinate, partial: Boolean, walkS: Double): Route {
         if (r.geometry.isEmpty() || r.steps.isEmpty()) return r
         val first = r.geometry.first()
         val d = first.distanceTo(from)
         if (d <= START_SNAP) return r
         if (partial) return r.copy(geometry = listOf(from) + r.geometry.drop(1))
-        // Time 0: the ETA has never counted this walk (the search's start seeds aren't in [Route.duration]); the ETA
-        // calibration is tuned that way, so changing it is for another day.
-        val dt = 0.0
-        val walk = RouteStep(RouteStep.TO_START, "Walk / skate", WayType.CONNECTOR, d, dt, first,
+        val walk = RouteStep(RouteStep.TO_START, "Walk / skate", WayType.CONNECTOR, d, walkS, first,
             startIndex = 0, endIndex = 1, startNode = -1, endNode = r.steps.first().startNode)
         val steps = listOf(walk) + r.steps.map { it.copy(startIndex = it.startIndex + 1, endIndex = it.endIndex + 1) }
-        return r.copy(steps = steps, duration = r.duration + dt, distance = r.distance + d, geometry = listOf(from) + r.geometry)
+        return r.copy(steps = steps, duration = r.duration + walkS, distance = r.distance + d, geometry = listOf(from) + r.geometry)
     }
 
     /**
