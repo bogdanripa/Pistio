@@ -185,6 +185,8 @@ private struct FounderCard: View {
                     LabeledContent(t("New skiers invited", "Schiori noi invitați"), value: "\(b.activated) / \(b.requiredFriends)")
                     Text(t("Each must record one ski day. Only synced recordings count. No imports.",
                            "Fiecare trebuie să schieze o zi. Contează doar înregistrările sincronizate, fără importuri.")).font(.footnote)
+                    Text(t("A day counts with at least 3 runs and 300 m of descent.",
+                           "O zi contează de la 3 coborâri și 300 m diferență de nivel.")).font(.footnote)
                     Text(t("\(b.remaining) places left · Free for life", "\(b.remaining) locuri rămase · Gratuit pe viață"))
                 }
                 if b.badge != nil || b.remaining > 0 {
