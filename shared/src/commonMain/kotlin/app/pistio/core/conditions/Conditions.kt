@@ -4,6 +4,7 @@ import app.pistio.core.BoundingBox
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.MapWay
 import app.pistio.core.map.OperatingStatus
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.ResortMap
@@ -301,7 +302,10 @@ data class ConditionsAsk(val area: AreaCircle, val top: RefPoint?, val base: Ref
     }
 }
 
-/** Slope and lift counts for the resort page: "18/24 slopes · 9/11 lifts" when the map knows what's open. */
+/**
+ * Slope and lift counts for the resort page: plain totals, or "18/24 slopes · 9/11 lifts" when we know the status
+ * of every one. OpenStreetMap only ever says "closed", for a few: that is not enough to say how many are open.
+ */
 data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val liftsOpen: Int?) {
     fun label(s: Speech): String {
         val sl = if (slopesOpen != null) "$slopesOpen/$slopes" else "$slopes"
@@ -316,10 +320,10 @@ data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val
             val groups = pistes.groupBy { w -> if (w.isNamed) "n:${w.ref.orEmpty()}|${w.name.orEmpty()}" else "w:${w.id}" }
                 .filter { (k, ws) -> k.startsWith("n:") || ws.sumOf { it.length } >= 300 }
             val lifts = map.ways.values.filter { it.type == WayType.LIFT }
-            val statusKnown = map.ways.values.any { it.status != OperatingStatus.UNKNOWN }
+            fun known(ways: List<MapWay>) = ways.isNotEmpty() && ways.none { it.status == OperatingStatus.UNKNOWN }
             return AreaCounts(
-                groups.size, if (statusKnown) groups.count { (_, ws) -> ws.any { it.status == OperatingStatus.OPEN } } else null,
-                lifts.size, if (statusKnown) lifts.count { it.status == OperatingStatus.OPEN } else null,
+                groups.size, if (known(groups.values.flatten())) groups.count { (_, ws) -> ws.any { it.status == OperatingStatus.OPEN } } else null,
+                lifts.size, if (known(lifts)) lifts.count { it.status == OperatingStatus.OPEN } else null,
             )
         }
     }
