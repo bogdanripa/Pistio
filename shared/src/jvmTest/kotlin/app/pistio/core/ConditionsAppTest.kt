@@ -11,9 +11,12 @@ import app.pistio.core.notify.NotifyType
 import app.pistio.core.notify.SnowNotice
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.MapWay
+import app.pistio.core.map.OperatingStatus
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.SkiAreaCatalog
+import app.pistio.core.map.WayType
 import app.pistio.core.social.FriendsSkiing
 import java.io.File
 import kotlin.test.Test
@@ -93,6 +96,26 @@ class ConditionsAppTest {
         // No map yet (an area from the catalog): middle and radius only.
         val bare = ConditionsAsk.of(catalog.areas.first { it.name == "Sinaia" })
         assertNull(bare.top); assertTrue(bare.path.startsWith("/api/conditions?lat=45.3"), bare.path)
+    }
+
+    /** Les 3 Vallées said "0 slopes open, 0 lifts running": the map knew a few were closed and nothing about the rest. */
+    @Test fun openCountsOnlyWhenEveryStatusIsKnown() {
+        fun counts(status: (MapWay) -> OperatingStatus) =
+            AreaCounts.of(campiglio.copy(ways = campiglio.ways.mapValues { (_, w) -> w.copy(status = status(w)) }))
+        val lift = campiglio.ways.values.first { it.type == WayType.LIFT }.id
+        val slope = campiglio.ways.values.first { it.type == WayType.PISTE && it.isNamed }.id
+
+        val plain = counts { OperatingStatus.UNKNOWN }
+        assertNull(plain.slopesOpen); assertNull(plain.liftsOpen)
+        assertEquals(plain, counts { if (it.id == lift || it.id == slope) OperatingStatus.CLOSED else OperatingStatus.UNKNOWN })
+        assertEquals("${plain.slopes} slopes · ${plain.lifts} lifts", plain.label(en))
+
+        // Every lift known, slopes not: only the lifts say how many are running.
+        val lifts = counts { if (it.type != WayType.LIFT) OperatingStatus.UNKNOWN else if (it.id == lift) OperatingStatus.CLOSED else OperatingStatus.OPEN }
+        assertNull(lifts.slopesOpen); assertEquals(plain.lifts - 1, lifts.liftsOpen)
+        // Really all closed (end of season) still says 0.
+        val shut = counts { OperatingStatus.CLOSED }
+        assertEquals(0, shut.slopesOpen); assertEquals(0, shut.liftsOpen)
     }
 
     @Test fun freshSnowOnlyWhenNear() {
