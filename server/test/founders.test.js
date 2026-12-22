@@ -8,13 +8,17 @@ import { createApp, migrate } from '../server.js';
 import { attributeSignup, founderProgress, recordVerifiedDay, checkRecording, syncBadgeDay, badgeStep } from '../founders.js';
 
 const boxes = new Map([['poiana-brasov', [45.565,25.52,45.61,25.58]]]);
-const start = Math.floor(Date.now()/1000) - 300;
-const recording = {
-  id: 'day', source: 'RECORDED', resortId: 'poiana-brasov',
-  points: Array.from({ length: 31 }, (_, i) => ({ time: start + 3*i, altitude: 1600 - 2*i,
-    coordinate: { latitude: 45.57 + 0.00015*i, longitude: 25.55 + Math.sin(i)*0.00002 } })),
-  segments: [{ kind: 'SKIING', startIndex: 0, endIndex: 30 }],
-};
+const start = Math.floor(Date.now()/1000) - 400;
+/** Laps on the same piste: 31 fixes down, then a lift back to the top. */
+const laps = (n, drop, climb = drop) => ({
+  points: Array.from({ length: n * 31 }, (_, k) => {
+    const lap = Math.floor(k / 31), i = k % 31;
+    return { time: start + lap*110 + 3*i, altitude: 1800 - lap*(drop - climb) - drop/30*i,
+      coordinate: { latitude: 45.57 + 0.00015*i, longitude: 25.55 + Math.sin(k)*0.00002 } };
+  }),
+  segments: Array.from({ length: n }, (_, lap) => ({ kind: 'SKIING', startIndex: lap*31, endIndex: lap*31 + 30 })),
+});
+const recording = { id: 'day', source: 'RECORDED', resortId: 'poiana-brasov', ...laps(3, 120) };
 
 test('sync requires genuine downhill motion in a ski area, independent of the sharing setting', () => {
   const check = changes => checkRecording({ ...recording, ...changes }, boxes, start+300);
@@ -29,6 +33,15 @@ test('sync requires genuine downhill motion in a ski area, independent of the sh
   assert.equal(check({ points: recording.points.map(p => ({ ...p, altitude: 1500 })) }), 'motion');
   assert.equal(check({ points: recording.points.map(p => ({ ...p, time: p.time+500 })) }), 'time');
   assert.equal(check({ points: recording.points.map(p => ({ ...p, coordinate: { ...p.coordinate, longitude: 0 } })) }), 'motion');
+});
+
+test('a day needs three runs and 300 m of descent in all', () => {
+  const check = (...args) => checkRecording({ ...recording, ...laps(...args) }, boxes, start+400);
+  assert.equal(check(3, 101), 'qualified');
+  assert.equal(check(3, 99), 'short_day');
+  assert.equal(check(2, 200), 'short_day');
+  // One long descent with two stops on the way is a single run.
+  assert.equal(check(3, 120, 0), 'short_day');
 });
 
 test('sync diagnostics contain reasons and timing without track or account details', async t => {
