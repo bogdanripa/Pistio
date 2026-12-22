@@ -152,7 +152,7 @@ fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
     LaunchedEffect(q.key) { vm.container.weather.load(q) }
     Surface(onClick = onTap, modifier = Modifier.testTag("conditions_line"), shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.94f), shadowElevation = 2.dp) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(weatherIcon(c?.top?.code), null, Modifier.size(18.dp), tint = iconTint(c?.top?.code))
+            Icon(weatherIcon(c?.main?.code), null, Modifier.size(18.dp), tint = iconTint(c?.main?.code))
             Spacer(Modifier.width(6.dp))
             Text(c?.let { ConditionsWords.line(it, sp) } ?: sp.t("Conditions, forecast and webcams", "Condiții, prognoză și camere"),
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2,
@@ -612,7 +612,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                                 color = Muted, modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 6.dp))
                         }
                         items(s.rows, key = { s.title + it.area.id }) { r ->
-                            val t = all[ConditionsAsk.of(r.area).key]?.top?.tempC
+                            val t = all[ConditionsAsk.of(r.area).key]?.main?.tempC
                             Row(Modifier.fillMaxWidth().clickable { app.pistio.android.Usage.tap("explore_pick", mapOf("area" to r.area.id, "section" to s.title, "searched" to query.isNotBlank())); vm.resortPage.value = r.area }.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(40.dp).background(Brand.glow, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {

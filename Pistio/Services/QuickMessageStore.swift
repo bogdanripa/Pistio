@@ -3,7 +3,7 @@ import Observation
 import UIKit
 import Shared
 
-/// One-tap messages with friends (Shared `QuickMessages` / `QuickInbox`, server/messages.js).
+/// Messages with friends, one-tap and typed (Shared `QuickMessages` / `QuickInbox`, server/messages.js).
 ///
 /// Battery first: nothing polls. A message I tap goes through the offline `UploadStore` right away when there's
 /// signal (one POST), or waits there until there is. Theirs arrive by push (and the app adds them from the push
@@ -27,7 +27,7 @@ final class QuickMessageStore {
             guard let self, u.kind == QuickInbox.companion.KIND, let id = QuickMessages.shared.idOf(body: u.body) else { return }
             switch UploadQueue.companion.outcome(status: Int32(status)) {
             case .sent: self.inbox.sent(id: id)
-            case .dropped: self.inbox.failed(id: id)
+            case .dropped: self.inbox.failed(id: id, status: Int32(status))
             default: return
             }
             self.changed()
@@ -44,7 +44,18 @@ final class QuickMessageStore {
 
     /// One tap: shown at once (pending), sent now when online, otherwise when the connection is back.
     func send(_ s: QuickSuggestion, to friendId: String) {
-        let m = s.message(id: QuickMessages.shared.doNewId(), fromId: meId(), toId: friendId, now: Date().epoch)
+        send(s.message(id: QuickMessages.shared.doNewId(), fromId: meId(), toId: friendId, now: Date().epoch), to: friendId)
+    }
+
+    /// "Write your own". False when there was nothing to send.
+    func sendText(_ text: String, to friendId: String) -> Bool {
+        guard let m = QuickMessages.shared.typed(text: text, id: QuickMessages.shared.doNewId(), fromId: meId(), toId: friendId,
+                                                 now: Date().epoch) else { return false }
+        send(m, to: friendId)
+        return true
+    }
+
+    private func send(_ m: QuickMessage, to friendId: String) {
         inbox.add(m: m)
         changed()
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -74,6 +85,12 @@ final class QuickMessageStore {
         changed()
     }
 
+    /// I blocked them: the conversation goes from this phone too.
+    func forget(_ friendId: String) {
+        inbox.forget(friendId: friendId, meId: meId())
+        changed()
+    }
+
     /// Signed out or account deleted: nothing stays on the phone.
     func clear() {
         inbox.load(s: "[]")
@@ -95,12 +112,12 @@ final class QuickMessageStore {
         let now = Date().epoch, mihai = "demo-1"
         inbox.load(s: "[]")
         _ = inbox.received(m: QuickMessage(id: "demo-q1", fromId: me, toId: mihai, code: QuickCode.lunch.wire, place: nil, placeKind: nil,
-                                           lat: nil, lon: nil, etaMin: nil, replyTo: nil, at: now - 1500, state: nil))
+                                           lat: nil, lon: nil, etaMin: nil, replyTo: nil, at: now - 1500, state: nil, text: nil))
         _ = inbox.received(m: QuickMessage(id: "demo-q2", fromId: mihai, toId: me, code: QuickCode.notYet.wire, place: nil, placeKind: nil,
-                                           lat: nil, lon: nil, etaMin: nil, replyTo: "demo-q1", at: now - 1440, state: nil))
+                                           lat: nil, lon: nil, etaMin: nil, replyTo: "demo-q1", at: now - 1440, state: nil, text: nil))
         _ = inbox.received(m: QuickMessage(id: "demo-q3", fromId: mihai, toId: me, code: QuickCode.waitForMe.wire, place: "Fortini",
                                            placeKind: QuickPlaceKind.shared.LIFT_BOTTOM, lat: nil, lon: nil, etaMin: nil, replyTo: nil,
-                                           at: now - 140, state: nil))
+                                           at: now - 140, state: nil, text: nil))
     }
     #endif
 }

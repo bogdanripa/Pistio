@@ -17,7 +17,7 @@ struct ConditionsLine: View {
         let c = model.weather.cached(q)
         Button(action: { Analytics.tap("conditions_line"); onTap() }) {
             HStack(spacing: 6) {
-                Image(systemName: WeatherIcon.name(c?.top?.code.map { Int(truncating: $0) }))
+                Image(systemName: WeatherIcon.name(c?.main?.code.map { Int(truncating: $0) }))
                     .symbolRenderingMode(.multicolor)
                 Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.t(en: "Conditions, forecast and webcams", ro: "Condiții, prognoză și camere"))
                     .fitLines(2, scale: 0.85)
@@ -606,7 +606,7 @@ struct ExploreView: View {
                 Text(r.subtitle(s: model.speech)).font(.body(13)).foregroundStyle(.secondary).fitLines(2)
             }
             Spacer(minLength: 0)
-            if let t = c?.top?.tempC { Text(ConditionsWords.shared.temp(c: t)).font(.body(15, .bold)).foregroundStyle(Color.brandInk) }
+            if let t = c?.main?.tempC { Text(ConditionsWords.shared.temp(c: t)).font(.body(15, .bold)).foregroundStyle(Color.brandInk) }
         }
     }
 }

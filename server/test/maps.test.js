@@ -11,7 +11,7 @@ import { createMaps, createMapStore, fileKey, mapAreas, tidy } from '../maps.js'
 let pool, server, base, maps, overpass;
 const objects = new Map(), headers = new Map(), asked = [];
 let answer = () => osm(3);
-let r2Down = false;
+let r2Down = false, noTerrain = false;
 const quiet = { log() {}, error() {} };
 const store = {
   async put(k, bytes, h) { if (r2Down) throw new Error('r2 PUT 500'); objects.set(k, Buffer.from(bytes)); headers.set(k, h); },
@@ -32,13 +32,13 @@ before(async () => {
   await migrate(pool);
   const fetchImpl = async (_u, o) => { const q = new URLSearchParams(o.body).get('data'); asked.push(q); return { ok: true, status: 200, text: async () => answer(q) }; };
   overpass = createOverpass({ pool, fetchImpl, log: quiet });
-  maps = createMaps({ pool, overpass, store, areas, log: quiet });
+  maps = createMaps({ pool, overpass, store, areas, heightsAt: async (pts) => { if (noTerrain) throw new Error('terrain 503'); return pts.map((p) => 1000 + (p.lat - 45) * 10000); }, log: quiet });
   server = http.createServer(createApp({ pool, overpass, maps, verify: async () => ({}), env: {} }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
 after(async () => { server.close(); await pool.end(); });
-beforeEach(async () => { objects.clear(); headers.clear(); asked.length = 0; r2Down = false; answer = () => osm(3); await pool.query('TRUNCATE map_files, overpass_cache, logs'); });
+beforeEach(async () => { objects.clear(); headers.clear(); asked.length = 0; r2Down = noTerrain = false; answer = () => osm(3); await pool.query('TRUNCATE map_files, area_points, overpass_cache, logs'); });
 
 test('every area gets a gzipped file with the licence; a second run fetches nothing', async () => {
   assert.deepEqual(await run(), { moved: 0, fetched: 2, failed: 0 });
@@ -121,4 +121,27 @@ test('the maps bucket is never the backups bucket; the presets come first', () =
   assert.equal(createMapStore({ ...env, R2_MAPS_BUCKET: 'private' }), null);
   assert.ok(createMapStore({ ...env, R2_MAPS_BUCKET: 'public' }));
   assert.deepEqual(mapAreas('h\n').map((a) => a.id), ['madonna-di-campiglio', 'poiana-brasov']);
+});
+
+/** A real little area: a slope from 45.05 down to 45.03 and its lift. */
+const hill = () => JSON.stringify({ elements: [{ type: 'node', id: 1, lat: 45.05, lon: 25.05 }, { type: 'node', id: 2, lat: 45.03, lon: 25.05 },
+  { type: 'way', id: 3, nodes: [1, 2], tags: { 'piste:type': 'downhill' } }, { type: 'way', id: 4, nodes: [2, 1], tags: { aerialway: 'chair_lift' } }] });
+
+test('publishing a map works out its weather points; without terrain the map still goes out and the background job fills in', async () => {
+  answer = hill; noTerrain = true;
+  assert.equal((await run()).fetched, 2);
+  assert.equal((await pool.query('SELECT 1 FROM area_points')).rowCount, 0);
+  noTerrain = false;
+  assert.equal(await maps.fillPoints({ sleep: async () => {} }), 2);
+  const p = await maps.points({ id: 'ska-a' });
+  assert.equal(p.top.alt, 1500); assert.equal(p.base.alt, 1300); assert.ok(Math.abs(p.mid.alt - 1400) <= 55);
+  assert.equal(await maps.fillPoints({ sleep: async () => {} }), 0, 'nothing left to do');
+});
+
+test('an area nobody has fetched yet is published as soon as someone asks for its weather, once', async () => {
+  answer = hill;
+  assert.deepEqual(await Promise.all([1, 2, 3].map(() => maps.points({ id: 'ska-b' }))), [null, null, null]);
+  let p = null;
+  for (let i = 0; i < 50 && !p; i++) { await new Promise((r) => setTimeout(r, 20)); p = (await pool.query("SELECT points FROM area_points WHERE id = 'ska-b'")).rows[0]; }
+  assert.equal(p.points.top.alt, 1500); assert.equal(asked.length, 1);
 });

@@ -65,6 +65,11 @@ export async function seedReviewFriends(q, t) {
          updated_at = EXCLUDED.updated_at, area = EXCLUDED.area, heading = EXCLUDED.heading`,
       [f.id, f.lat, f.lon, f.alt, f.activity, f.battery, t, REVIEW_AREA, seededHeading(f, t)]);
   }
+  // Something typed, so the reviewer can try answering, reporting and blocking. A new sign-in takes old blocks back.
+  await q(`DELETE FROM blocks WHERE user_id = $1`, [REVIEW_USER.id]);
+  await q(`INSERT INTO quick_messages (id, from_id, to_id, code, text, at, created_at) VALUES ('review-text-1', $1, $2, 'text', $3, $4, $4)
+           ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at, created_at = EXCLUDED.created_at`,
+    [REVIEW_FRIENDS[0].id, REVIEW_USER.id, 'Got us a table by the window ☕', t - 60]);
   // Friends are only handed out to someone at the same area with a recent position. Until the
   // reviewer's phone shares its own (it then wins), place the reviewer at Campiglio too.
   await q(

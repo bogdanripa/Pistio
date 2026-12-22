@@ -14,6 +14,7 @@
 import crypto from 'node:crypto';
 import { isSkiing } from './friendrequests.js';
 import { allows } from './notifyprefs.js';
+import { NOT_BLOCKED } from './moderation.js';
 
 export const GROUP_SCHEMA = `
 ALTER TABLE ski_groups ADD COLUMN IF NOT EXISTS link_id text;
@@ -46,12 +47,12 @@ export const ACTIVE = (g, t) => `(${g}.expires_at IS NULL OR ${g}.expires_at > $
 
 /**
  * SQL that's true when $a and $b may see each other at the same ski area and message each other:
- * friends, or in a group together. [t] is the SQL for "now".
+ * friends, or in a group together, and neither has blocked the other. [t] is the SQL for "now".
  */
-export const LINKED = (a, b, t) => `(EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = ${a} AND f.friend_id = ${b})
+export const LINKED = (a, b, t) => `(${NOT_BLOCKED(a, b)} AND (EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = ${a} AND f.friend_id = ${b})
   OR EXISTS (SELECT 1 FROM group_members ga JOIN group_members gb ON gb.group_id = ga.group_id
                JOIN ski_groups gg ON gg.id = ga.group_id
-              WHERE ga.user_id = ${a} AND gb.user_id = ${b} AND ${ACTIVE('gg', t)}))`;
+              WHERE ga.user_id = ${a} AND gb.user_id = ${b} AND ${ACTIVE('gg', t)})))`;
 
 function groupPhrase(name, ro) {
   const n = (name || '').trim() || (ro ? 'gașcă' : 'crew');

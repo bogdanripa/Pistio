@@ -83,6 +83,15 @@ class ConditionsAppTest {
         assertNull(ConditionsWords.line(PistioJson.decodeConditions("{}")!!, en))
     }
 
+    /** The line and the forecast say the middle of the skiing; an older server sends none, then the top. */
+    @Test fun theMiddleOfTheSkiingLeads() {
+        val c = PistioJson.decodeConditions("""{"mid":{"alt":2032,"tempC":-4,"code":0},"top":{"alt":2510,"tempC":-9,"code":71},"forecast":[]}""")!!
+        assertEquals("\u22124° at 2,000 m", ConditionsWords.line(c, en))
+        assertEquals("NEXT 7 DAYS AT 2,000 m", ConditionsWords.forecastTitle(c, 7, en))
+        assertEquals("TOP · 2,510 m", ConditionsWords.topTitle(c.top!!, en))
+        assertEquals("\u22129° at 2,500 m", ConditionsWords.line(c.copy(mid = null), en))
+    }
+
     /** Campiglio's real map: the top is a high lift station (Grostè, 5 Laghi…), the base a valley one. */
     @Test fun referencePointsFromTheRealMap() {
         val q = ConditionsAsk.of(ResortInfo.presets.first(), campiglio)
@@ -90,12 +99,12 @@ class ConditionsAppTest {
         assertTrue(top.alt in 2_000.0..2_700.0, "top ${top.alt}")
         assertTrue(base.alt in 700.0..1_700.0, "base ${base.alt}")
         assertTrue(q.area.radiusM in 1_000.0..20_000.0)
-        assertTrue(q.path.matches(Regex("""/api/conditions\?lat=[\d.]+&lon=[\d.]+&r=\d+&top=[\d.]+,[\d.]+,\d+&base=[\d.]+,[\d.]+,\d+""")), q.path)
+        assertTrue(q.path.matches(Regex("""/api/conditions\?lat=[\d.]+&lon=[\d.]+&r=\d+&top=[\d.]+,[\d.]+,\d+&base=[\d.]+,[\d.]+,\d+&area=[\w-]+""")), q.path)
         val counts = AreaCounts.of(campiglio)
         assertTrue(counts.slopes in 40..200 && counts.lifts in 30..120, counts.toString())
         // No map yet (an area from the catalog): middle and radius only.
         val bare = ConditionsAsk.of(catalog.areas.first { it.name == "Sinaia" })
-        assertNull(bare.top); assertTrue(bare.path.startsWith("/api/conditions?lat=45.3"), bare.path)
+        assertNull(bare.top); assertTrue(bare.path.startsWith("/api/conditions?lat=45.3") && bare.path.endsWith("&area=ska-249b71bbd0"), bare.path)
     }
 
     /** Les 3 Vallées said "0 slopes open, 0 lifts running": the map knew a few were closed and nothing about the rest. */

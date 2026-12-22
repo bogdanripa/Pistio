@@ -23,7 +23,7 @@ Pistio stands on eleven words. Every feature, screen and notification has to liv
 Friends are the reason Pistio exists. When a feature competes with friends for space or attention, friends win.
 
 - **See each other.** At the same resort, friends see each other live on the map: position, status, where they’re heading and when they’ll arrive, battery.
-- **Reach each other easily.** One-tap quick messages (“Wait for me”, “Lunch?”) and a route to any friend. “Need help” always gets through, in every mode.
+- **Reach each other easily.** One-tap quick messages (“Wait for me”, “Lunch?”), a short typed one when those don’t fit, and a route to any friend. “Need help” always gets through, in every mode.
 - **Ski as a crew.** Groups are long-lived crews (the yearly trip). One reusable group link works in WhatsApp; anyone invites, only the creator removes. Members see each other even if they aren’t friends. One active group at a time; after 3 days without skiing, back to friends mode.
 - **Adding friends is effortless.** Shake phones together (iOS and Android), scan a QR code, or send the invite link. All three always stay available.
 - **Friendship is mutual.** Always two-way, only after both accept. Never “following”.

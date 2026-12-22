@@ -9,6 +9,7 @@
 
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
+import { areaPoints, createTerrain, findArea } from './areapoints.js';
 import { createStore } from './backup.js';
 import { mapQuery, parseCatalog, PRESETS, queryKey, roundBox } from './overpass.js';
 
@@ -23,6 +24,8 @@ const DAY = 86400;
 /** Areas someone opened lately are fetched again this often, the others less: the public map servers are shared. */
 const OPENED_DAYS = 6, OTHER_DAYS = 30;
 const PAUSE_MS = 45_000;
+/** Between two areas whose weather points are worked out from a file that's already there. */
+const POINTS_PAUSE_MS = 500;
 
 export const MAPS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS map_files (
@@ -55,7 +58,7 @@ export function tidy(body) {
   return { text, ways };
 }
 
-export function createMaps({ pool, overpass, store, areas, log = console, now = () => Date.now() / 1000 }) {
+export function createMaps({ pool, overpass, store, areas, heightsAt = createTerrain(), log = console, now = () => Date.now() / 1000 }) {
   const byBox = new Map();
   for (const a of areas) { const k = roundBox(a.box).join(); if (!byBox.has(k)) byBox.set(k, a); }
   const q = (text, params) => pool.query(text, params);
@@ -79,7 +82,66 @@ export function createMaps({ pool, overpass, store, areas, log = console, now = 
     [a.id, fetchedAt, ways, complete]);
     // The database copy has done its job.
     await q('DELETE FROM overpass_cache WHERE key = ANY($1)', [[queryKey(mapQuery(a.box)), queryKey(mapQuery(a.box, { peaks: false }))]]);
+    await notePoints(a, body).catch((e) => log.error(`maps: points of ${a.id}`, e.message));
     return true;
+  }
+
+  /** Works out where the area's weather is taken (areapoints.js) from its map. */
+  async function notePoints(a, body) {
+    const p = await areaPoints(JSON.parse(body).elements, a.core, heightsAt);
+    if (p) {
+      await q(`INSERT INTO area_points (id, points, computed_at) VALUES ($1, $2, $3)
+               ON CONFLICT (id) DO UPDATE SET points = EXCLUDED.points, computed_at = EXCLUDED.computed_at`, [a.id, p, now()]);
+    }
+    return p;
+  }
+
+  async function read(a) {
+    const bytes = await store.get(fileKey(a.id));
+    if (!bytes) return null;
+    // fetch() has already unzipped it, going by its content-encoding.
+    return (bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzip(bytes) : bytes).toString('utf8');
+  }
+
+  /** Areas whose points someone is waiting for, so ten phones asking make one fetch. */
+  const wanted = new Set();
+  let line = Promise.resolve();
+  /** Gets one area's points ahead of its turn, in the background: from its file, or by publishing it now. */
+  function want(a) {
+    if (wanted.has(a.id)) return;
+    wanted.add(a.id);
+    line = line.then(async () => {
+      const body = (await q('SELECT 1 FROM map_files WHERE id = $1', [a.id])).rowCount ? await read(a) : null;
+      if (body) await notePoints(a, body); else await publish(a, await overpass.upstream(mapQuery(a.box)));
+    }).catch((e) => log.error(`maps: points of ${a.id}`, e.message))
+      // A failed one may be asked for again, but not at once.
+      .finally(() => setTimeout(() => wanted.delete(a.id), 10 * 60_000).unref());
+  }
+
+  /** { mid, top, base } of the ski area a phone means (findArea), or null while they aren't known. */
+  async function points(ask) {
+    const a = findArea(areas, ask);
+    if (!a) return null;
+    const row = (await q('SELECT points FROM area_points WHERE id = $1', [a.id])).rows[0];
+    if (!row) want(a);
+    return row?.points ?? null;
+  }
+
+  /**
+   * The background job for every area whose map was published before its points were worked out, or whose terrain
+   * couldn't be read then. New and refreshed maps get theirs in publish().
+   */
+  async function fillPoints({ pauseMs = POINTS_PAUSE_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    const ids = (await q('SELECT id FROM map_files m WHERE NOT EXISTS (SELECT 1 FROM area_points p WHERE p.id = m.id) ORDER BY opened_at DESC NULLS LAST, ways DESC')).rows;
+    let n = 0;
+    for (const { id } of ids) {
+      const a = areas.find((x) => x.id === id);
+      if (!a) continue;
+      try { const body = await read(a); if (body && await notePoints(a, body)) n++; } catch (e) { log.error(`maps: points of ${id}`, e.message); }
+      await sleep(pauseMs);
+    }
+    if (ids.length) log.log(`maps: points worked out for ${n} of ${ids.length} areas`);
+    return n;
   }
 
   /** For apps that still ask this server: the published map of the area with exactly this box, or null. */
@@ -89,10 +151,7 @@ export function createMaps({ pool, overpass, store, areas, log = console, now = 
     const r = await q('UPDATE map_files SET opened_at = $2 WHERE id = $1', [a.id, now()]);
     if (!r.rowCount) return null;
     try {
-      const bytes = await store.get(fileKey(a.id));
-      if (!bytes) return null;
-      // fetch() has already unzipped it, going by its content-encoding.
-      return (bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzip(bytes) : bytes).toString('utf8');
+      return await read(a);
     } catch (e) {
       log.error('maps: read', e.message);
       return null;
@@ -151,5 +210,5 @@ export function createMaps({ pool, overpass, store, areas, log = console, now = 
     } finally { running = false; }
   }
 
-  return { get, run, due, publish };
+  return { get, run, due, publish, points, fillPoints };
 }

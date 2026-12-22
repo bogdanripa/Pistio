@@ -71,6 +71,9 @@ data class Webcam(
 /** GET /api/conditions. */
 @Serializable
 data class ResortConditions(
+    /** Where most slopes and lifts are: the line, the list and the forecast. Null for an area the server has no map of. */
+    val mid: WeatherNow? = null,
+    /** The highest and lowest lift stations. */
     val top: WeatherNow? = null,
     val base: WeatherNow? = null,
     val forecast: List<ForecastDay> = emptyList(),
@@ -80,7 +83,10 @@ data class ResortConditions(
     val skiersToday: Int = 0,
     /** Today's skiing hours next to yesterday's (an older server sends none). */
     val compare: DayCompare? = null,
-)
+) {
+    /** The one to show when there's room for one. */
+    val main: WeatherNow? get() = mid ?: top
+}
 
 /** What the sky is doing, for an icon and a word. From the WMO code Open-Meteo sends. */
 enum class Sky {
@@ -164,10 +170,11 @@ object ConditionsText {
     fun line(c: ResortConditions, lang: Lang): String? {
         val ro = lang == Lang.RO
         val parts = mutableListOf<String>()
-        c.top?.tempC?.let { t ->
-            parts += temp(t) + (c.top.alt?.let { (if (ro) " la " else " at ") + height(it, lang) + " m" } ?: "")
+        val w = c.main
+        w?.tempC?.let { t ->
+            parts += temp(t) + (w.alt?.let { (if (ro) " la " else " at ") + height(it, lang) + " m" } ?: "")
         }
-        val snow = c.top?.snowCm ?: c.forecast.firstOrNull()?.snowCm
+        val snow = w?.snowCm ?: c.forecast.firstOrNull()?.snowCm
         if (snow != null && snow >= 1.0) parts += "${snow.roundToInt()} cm " + (if (ro) "noi" else "new")
         val cams = c.webcams.size
         if (cams > 0) parts += "$cams " + when {
@@ -246,10 +253,12 @@ object ConditionsQuery {
     private fun p(r: RefPoint) = "${f(r.at.latitude)},${f(r.at.longitude)},${r.alt.roundToInt()}"
 
     /** The path for GET /api/conditions. */
-    fun path(area: AreaCircle, top: RefPoint?, base: RefPoint?): String = buildString {
+    fun path(area: AreaCircle, top: RefPoint?, base: RefPoint?, areaId: String? = null): String = buildString {
         append("/api/conditions?lat=${f(area.center.latitude)}&lon=${f(area.center.longitude)}&r=${area.radiusM.roundToInt()}")
         top?.let { append("&top=${p(it)}") }
         base?.let { append("&base=${p(it)}") }
+        // The server knows the points of catalog areas better than the phone: it asks for them by id.
+        areaId?.takeIf { id -> id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '-' } }?.let { append("&area=$it") }
     }
 }
 
@@ -271,16 +280,16 @@ data class CachedConditions(val c: ResortConditions, val fetchedAt: Double) {
 }
 
 /** Which conditions to ask for: the area's circle plus its top and base reference points (see [ReferencePoints]). */
-data class ConditionsAsk(val area: AreaCircle, val top: RefPoint?, val base: RefPoint?) {
+data class ConditionsAsk(val area: AreaCircle, val top: RefPoint?, val base: RefPoint?, val areaId: String? = null) {
     /** The GET path ([ConditionsQuery.path]). */
-    val path: String get() = ConditionsQuery.path(area, top, base)
+    val path: String get() = ConditionsQuery.path(area, top, base, areaId)
 
     /** One cache entry per area. */
     val key: String get() = "${(area.center.latitude * 1000).roundToLong()},${(area.center.longitude * 1000).roundToLong()}"
 
     companion object {
         fun of(box: BoundingBox): ConditionsAsk = ConditionsAsk(AreaCircle.of(box), null, null)
-        fun of(info: ResortInfo): ConditionsAsk = of(info.box)
+        fun of(info: ResortInfo): ConditionsAsk = of(info.box).copy(areaId = info.id)
 
         /** With the map: the highest lift top and the lowest lift bottom, with their heights. */
         fun of(info: ResortInfo, map: ResortMap?): ConditionsAsk {
@@ -297,7 +306,7 @@ data class ConditionsAsk(val area: AreaCircle, val top: RefPoint?, val base: Ref
             }
             val top = ReferencePoints.top(lifts)
             val base = ReferencePoints.base(lifts)?.takeIf { b -> top != null && top.alt - b.alt >= 150 }
-            return ConditionsAsk(AreaCircle.of(map.boundingBox ?: info.box), top, base)
+            return ConditionsAsk(AreaCircle.of(map.boundingBox ?: info.box), top, base, info.id)
         }
     }
 }
@@ -364,7 +373,7 @@ object ConditionsWords {
 
     /** "NEXT 7 DAYS AT 2,000 m". */
     fun forecastTitle(c: ResortConditions, days: Int, s: Speech): String {
-        val at = c.top?.alt?.let { ConditionsText.height(it, s.lang) + " m" }
+        val at = c.main?.alt?.let { ConditionsText.height(it, s.lang) + " m" }
         return if (at != null) s.t("NEXT $days DAYS AT $at", "URMĂTOARELE $days ZILE LA $at") else s.t("NEXT $days DAYS", "URMĂTOARELE $days ZILE")
     }
 

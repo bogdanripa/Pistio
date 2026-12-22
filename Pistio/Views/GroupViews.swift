@@ -13,6 +13,8 @@ struct GroupDetailView: View {
     @State private var newName = ""
     @State private var confirmLeave = false
     @State private var requested: Set<String> = []
+    /// A tap on someone opens their card (friend or not: "Add friend" is there too).
+    @State private var card: FriendID?
 
     private var group: SkiGroup? { model.social.graph.groups.first { $0.id == groupId } }
 
@@ -72,6 +74,7 @@ struct GroupDetailView: View {
             }
             .navigationTitle(g.name)
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(item: $card) { FriendSheet(friendId: $0.id) }
             .sheet(isPresented: $adding) {
                 FriendPickerSheet(title: sp.t(en: "Add to \(g.name)", ro: "Adaugă în \(g.name)"), action: sp.t(en: "Add", ro: "Adaugă"),
                                   exclude: Set(g.memberIds)) { ids in model.social.addMembers(g, friendIds: ids, lang: sp.lang) }
@@ -114,17 +117,25 @@ struct GroupDetailView: View {
         let friend = model.social.graph.isFriend(id: m.id)
         let pending = requested.contains(m.id) || model.social.requests.outgoing.contains { $0.to?.id == m.id }
         HStack(spacing: 12) {
-            Avatar(name: m.name, picture: m.picture ?? model.social.graph.friends.first { $0.id == m.id }?.picture, size: 36)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(me ? sp.t(en: "\(m.name) (you)", ro: "\(m.name) (tu)") : m.name).fontWeight(.medium)
-                if m.id == g.ownerId { Text(sp.t(en: "Made the group", ro: "A făcut grupul")).font(.caption).foregroundStyle(.secondary) }
+            Button { card = FriendID(id: m.id) } label: {
+                HStack(spacing: 12) {
+                    Avatar(name: m.name, picture: m.picture ?? model.social.graph.friends.first { $0.id == m.id }?.picture, size: 36)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(me ? sp.t(en: "\(m.name) (you)", ro: "\(m.name) (tu)") : m.name).fontWeight(.medium)
+                        if m.id == g.ownerId { Text(sp.t(en: "Made the group", ro: "A făcut grupul")).font(.caption).foregroundStyle(.secondary) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
             }
-            Spacer()
+            .buttonStyle(.plain)
+            .allowsHitTesting(!me)
+            .accessibilityIdentifier("groupMember")
             if !me && !friend {
                 if pending {
-                    Text(sp.t(en: "Requested", ro: "Cerere trimisă")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(FriendCard.shared.requestSent(sp: sp)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 } else {
-                    Button(sp.t(en: "Add friend", ro: "Adaugă prieten")) {
+                    Button(FriendCard.shared.addFriend(sp: sp)) {
                         requested.insert(m.id)
                         Task {
                             let r = await model.social.sendRequest(toId: m.id, email: nil, typed: "", lang: sp.lang)

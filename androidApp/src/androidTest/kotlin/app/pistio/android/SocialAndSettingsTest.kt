@@ -84,15 +84,36 @@ class SocialAndSettingsTest {
         // Guests (the developer account) get demo friends at the ski area.
         rule.waitUntil(30_000) { T.c.friends.friends.value.any { it.id == "demo-1" } }
         s.onActivity { ViewModelProvider(it)[AppViewModel::class.java].openFriendSheet.value = "demo-1" }
-        rule.waitText("Quick message")
-        rule.waitText("One tap sends Mihai a quick message")
+        rule.waitText("QUICK MESSAGE")
+        rule.waitFor(hasTestTag("write_your_own"))
         T.shot("friend-sheet")
         // Once the sheet has settled (a tap while it slides up can be lost).
         Thread.sleep(1_500)
         rule.onAllNodes(hasTestTag("quick_suggestion"), useUnmergedTree = true).onFirst().performClick()
         rule.waitUntil(10_000) { T.c.messages.thread("demo-1").isNotEmpty() }
-        rule.waitGone(hasText("One tap sends Mihai", substring = true), 10_000)
+        rule.waitGone(hasText("QUICK MESSAGE"), 10_000)
         T.shot("quick-message-sent")
+        // "Write your own": the rules once, then the box; the words land in the conversation as written.
+        rule.onNode(hasTestTag("write_your_own")).performClick()
+        rule.onNode(hasTestTag("agree_rules")).performClick()
+        rule.waitFor(hasTestTag("message_box"))
+        rule.onNode(hasTestTag("message_box")).performTextInput("Got us a table by the window")
+        T.shot("typed-message")
+        rule.onNode(hasTestTag("send_message")).performClick()
+        rule.waitUntil(10_000) { T.c.messages.thread("demo-1").last().text == "Got us a table by the window" }
+        rule.waitFor(hasContentDescription("Got us a table by the window", substring = true))
+        // They wrote something: it can be reported. Blocking closes the card and forgets the conversation.
+        s.onActivity {
+            T.c.messages.received(mapOf("kind" to "friend_message", "id" to "typed-by-mihai", "fromId" to "demo-1", "toId" to T.c.userId,
+                "code" to "text", "text" to "On my way", "at" to "${System.currentTimeMillis() / 1000.0}"))
+        }
+        rule.onNode(hasTestTag("report_or_block")).performScrollTo().performClick()
+        rule.onNode(hasTestTag("report_messages")).performClick()
+        rule.waitFor(hasText("Reported", substring = true))
+        T.shot("report-or-block")
+        rule.onNode(hasTestTag("block_person")).performClick()
+        rule.waitGone(hasTestTag("report_or_block"), 10_000)
+        rule.waitUntil(5_000) { T.c.messages.thread("demo-1").isEmpty() && T.c.social.blocked.value.any { it.id == "demo-1" } }
     }
 
     @Test fun settings_switches() {

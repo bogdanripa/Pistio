@@ -151,7 +151,7 @@ struct FriendsView: View {
             .onAppear { if !model.social.requests.isEmpty { model.askForNotificationsIfNeeded() } }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
-            .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id).presentationDetents([.medium, .large]) }
+            .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id) }
             .sheet(isPresented: $newGroup) { NewGroupSheet { id in openGroup = GroupRef(id: id) } }
             .navigationDestination(item: $openGroup) { GroupDetailView(groupId: $0.id) }
             #if DEBUG || PISTIO_REPLAY

@@ -113,12 +113,26 @@ class PistioServer(context: Context) {
     suspend fun putPushToken(token: String, lang: String, build: Int, channel: String?) {
         // With this build and where it came from (Play or the website), so a newer build is announced once.
         call("PUT", "/api/push-token", JSONObject().put("token", token).put("platform", "android").put("lang", lang)
+            // This build shows typed messages (older ones get them as a plain notification).
+            .put("texts", true)
             .put("build", build).apply { if (channel != null) put("channel", channel) })
     }
 
     suspend fun deletePushToken(token: String) { runCatching { call("DELETE", "/api/push-token", JSONObject().put("token", token)) } }
 
     suspend fun removeFriend(id: String) { call("DELETE", "/api/friends/${enc(id)}") }
+
+    // Blocking and reporting (server/moderation.js)
+
+    /** Block someone: no longer friends, neither sees nor messages the other. The raw reply lists who I blocked. */
+    suspend fun block(userId: String): String = call("POST", "/api/blocks", JSONObject().put("userId", userId)).toString()
+
+    suspend fun unblock(userId: String): String = call("DELETE", "/api/blocks/${enc(userId)}").toString()
+
+    /** Report what they typed to me (the server keeps a copy of the last messages for us to read). */
+    suspend fun reportMessages(id: String, userId: String) {
+        call("POST", "/api/message-reports", JSONObject().put("id", id).put("userId", userId))
+    }
 
     suspend fun leaveGroup(id: String) { call("POST", "/api/groups/${enc(id)}/leave") }
 

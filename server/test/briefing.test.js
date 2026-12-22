@@ -10,7 +10,7 @@ import { createPush } from '../push.js';
 
 const url = process.env.TEST_DATABASE_URL;
 let pool, server, base, app;
-const pushes = [];
+const pushes = [], asked = [];
 const push = { send: async (tokens, msg) => { pushes.push({ tokens: tokens.map((t) => t.token), msg }); return { sent: tokens.length, gone: [], skipped: 0 }; } };
 const verify = async (t) => { const [sub, name] = t.split('|'); return { id: `google:${sub}`, name: name || 'Skier', email: null }; };
 
@@ -29,7 +29,8 @@ before(async () => {
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 },
     conditionsOptions: { weatherAt: async (p) => ({ alt: p.alt ?? null, tempC: -4, code: 0, windKmh: 5, days: [], compare }) },
     briefingTiming: { sweepMs: 0, log: { log: () => {}, error: () => {} }, now: () => rome(12),
-      weather: async (p) => (compare ? { alt: p.alt ?? null, compare } : null) },
+      areaPoints: async ({ id }) => (id === 'ska-x' ? { mid: { lat: 45.36, lon: 25.49, alt: 1900 } } : null),
+      weather: async (p) => asked.push(p) && (compare ? { alt: p.alt ?? null, compare } : null) },
   });
   server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -183,4 +184,15 @@ test('the push expires (FCM ttl)', async () => {
   });
   await p.send([{ token: 't', platform: 'android' }], { title: 'a', body: 'b', ttlS: 10800 });
   assert.equal(sent[0].message.android.ttl, '10800s');
+});
+
+test('the weather is taken where most slopes and lifts are when the area is known, else at the phone\'s top station', async () => {
+  const s = await skier('mid');
+  for (const [area, alt] of [['ska-x', 1900], ['campiglio', 2500]]) {
+    await stay(s, 'mid', { area });
+    await pool.query('UPDATE resort_stays SET seen_at = $1', [rome(20, 0, 21)]);
+    await pool.query('DELETE FROM briefings_sent'); asked.length = 0;
+    await app.briefing.flush(rome(7, 1));
+    assert.equal(asked[0]?.alt, alt);
+  }
 });
