@@ -122,9 +122,11 @@ final class LongNamesUITests: XCTestCase {
             let list = app.scrollViews.firstMatch
             XCTAssertTrue(el("slopeLiveLine").exists, "the slope card's live line")
             list.swipeUp()
-            // The one-tap report tiles (not tapped: a tap sends a real report).
+            // The one-tap report tiles (not tapped: a tap sends a real report); further down at the largest text.
+            for _ in 0..<3 where !el("slopeReport.GREAT_SNOW").waitForExistence(timeout: 2) { list.swipeUp() }
             XCTAssertTrue(el("slopeReport.GREAT_SNOW").waitForExistence(timeout: 5), "the slope card's report tiles")
-            XCTAssertTrue(el("slopeReport.ACCIDENT").exists)
+            for _ in 0..<3 where !el("slopeReport.ACCIDENT").waitForExistence(timeout: 2) { list.swipeUp() }
+            XCTAssertTrue(el("slopeReport.ACCIDENT").exists, "the last report tile")
             list.swipeUp()
             assertNothingCut("slope card, scrolled")
         }

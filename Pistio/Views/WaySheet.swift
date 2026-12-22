@@ -6,6 +6,7 @@ import Shared
 /// what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
 struct WaySheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let way: MapWay
     let map: ResortMap
     var onPoi: (PointOfInterest) -> Void
@@ -74,8 +75,7 @@ struct WaySheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(SlopeCard.shared.kicker(facts: d.facts)).font(.body(12, .heavy)).tracking(1.6)
                         .foregroundStyle(Color.brandTeal).fitLines(2, scale: 0.8)
-                    Text(d.title.uppercased()).font(.display(30)).foregroundStyle(.white)
-                        .fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                    WholeWordsTitle(text: d.title.uppercased())
                         .accessibilityAddTraits(.isHeader)
                     let names = sp.aliases?.forWay(wayId: way.id) ?? []
                     if !names.isEmpty {
@@ -84,7 +84,7 @@ struct WaySheet: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.trailing, 36)
+                .padding(.trailing, 60) // clear of the white stripe
             }
             // The live line: the newest report on it, or an invitation. Dark glass so the stripe never sits behind white text.
             HStack(spacing: 10) {
@@ -102,11 +102,12 @@ struct WaySheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .topTrailing) {
             // Snowboard-graphic stripes: the slope's colour, then a thin white one.
-            ZStack(alignment: .topTrailing) {
+            // Not at the accessibility text sizes: the name then runs into the stripes' corner.
+            if !typeSize.isAccessibilitySize { ZStack(alignment: .topTrailing) {
                 Rectangle().fill(accent.opacity(0.9)).frame(width: 160, height: 320).rotationEffect(.degrees(28)).offset(x: 110, y: -40)
                 Rectangle().fill(.white.opacity(0.9)).frame(width: 14, height: 320).rotationEffect(.degrees(28)).offset(x: -56, y: -60)
             }
-            .accessibilityHidden(true)
+            .accessibilityHidden(true) }
         }
         .background(Color.brandNight)
         .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28))
@@ -460,5 +461,26 @@ struct EndChoice: View {
             let nav = model.navigator, w = way
             options = nav.endOptions(w)
         }
+    }
+}
+
+/// The card's name in Anton 30 (scaled with the text size), a little smaller when its longest word
+/// (PANORAMAABFAHRT) would otherwise break mid-word.
+private struct WholeWordsTitle: View {
+    let text: String
+    @State private var width: CGFloat = 0
+
+    private var scale: CGFloat {
+        let size = UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: 30)
+        guard width > 0, let font = UIFont(name: "Anton-Regular", size: size) else { return 1 }
+        let longest = text.split(separator: " ").map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return longest > width ? max(0.6, (width / longest) * 0.98) : 1
+    }
+
+    var body: some View {
+        Text(text).font(.display(30 * scale)).foregroundStyle(.white)
+            .fitLines(nil).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
     }
 }

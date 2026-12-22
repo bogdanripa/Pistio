@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -114,8 +115,11 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     val x = size.width - right.dp.toPx() - w; val y = top.dp.toPx()
                     rotate(28f, pivot = Offset(x + w / 2, y + h / 2)) { drawRect(color, Offset(x, y), Size(w, h)) }
                 }
-                stripe(accent.copy(alpha = 0.9f), -110f, -40f, 160f)
-                stripe(Color.White.copy(alpha = 0.9f), 56f, -60f, 14f)
+                // Not at the largest font sizes: the name then runs into the stripes' corner.
+                if (fontScale < 1.3f) {
+                    stripe(accent.copy(alpha = 0.9f), -110f, -40f, 160f)
+                    stripe(Color.White.copy(alpha = 0.9f), 56f, -60f, 14f)
+                }
             }) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -127,11 +131,10 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         else Icon(way.icon, null, tint = Color.White, modifier = Modifier.size(38.dp))
                     }
                     Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f).padding(end = 36.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f).padding(end = 60.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { // clear of the white stripe
                         Text(SlopeCard.kicker(d.facts), color = Brand.Teal, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold,
                             fontSize = 12.sp, letterSpacing = 1.6.sp)
-                        Text(d.title.uppercase(), color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 32.sp,
-                            modifier = Modifier.semantics { heading() })
+                        WholeWordsTitle(d.title.uppercase())
                         if (names.isNotEmpty()) Text(sp.t("You call it ", "Îi spuneți ") + names.joinToString(", ") { "“${it.phrase}”" },
                             color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     }
@@ -355,4 +358,20 @@ private fun FooterLink(text: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 44.dp)) {
         Text(text, color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
+}
+
+/** The card's name, 30 sp, a little smaller when a long word (PANORAMAABFAHRT) would otherwise break mid-word. */
+@Composable
+private fun WholeWordsTitle(text: String) {
+    var scale by remember(text) { mutableStateOf(1f) }
+    var ready by remember(text) { mutableStateOf(false) }
+    Text(text, color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp * scale, lineHeight = 32.sp * scale,
+        modifier = Modifier.semantics { heading() }.drawWithContent { if (ready) drawContent() },
+        onTextLayout = { r ->
+            val split = (0 until r.lineCount - 1).any { i ->
+                val e = r.getLineEnd(i)
+                e in 1 until text.length && !text[e - 1].isWhitespace() && !text[e].isWhitespace()
+            }
+            if (split && scale > 0.6f) scale -= 0.08f else ready = true
+        })
 }
