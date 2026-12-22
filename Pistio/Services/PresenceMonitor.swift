@@ -486,9 +486,9 @@ final class PresenceMonitor: NSObject {
 
     /// Right after "Welcome to Sinaia": one call asking which friends (and group-mates) are skiing at this ski area
     /// now, and if any, a second notification "Bogdan is also skiing here". The server applies the usual rules (same
-    /// area, sharing on); nothing is stored. Offline, signed out, sharing off or slower than 5 s: nothing more.
+    /// area, sharing on); nothing is stored. Offline, signed out, sharing off, no friends or slower than 5 s: nothing more.
     private func announceFriendsHere(at resort: ResortInfo, from here: Coordinate) {
-        guard model.server.hasSession, model.settings.shareLiveLocation, model.notificationSettings.prefs.arrival else { return }
+        guard model.server.hasSession, model.friends.hasAudience(), model.settings.shareLiveLocation, model.notificationSettings.prefs.arrival else { return }
         let server = model.server, sp = model.speech
         let task = UIApplication.shared.beginBackgroundTask(withName: "friendsHere")
         Task { @MainActor in

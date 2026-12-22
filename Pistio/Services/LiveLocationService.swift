@@ -109,6 +109,10 @@ final class DemoFriendsService: LiveLocationService {
 /// - Friends' positions come down every 15 s while the app is on screen, every minute while recording in the
 ///   pocket, every 2 minutes otherwise, and not at all offline. When the server is down or restarting, polls back
 ///   off (15 s doubling to 10 min, with jitter) and the failure is logged once per streak.
+/// - Nobody to share with (no friend, no group with someone else in it): neither happens. My position isn't sent
+///   live and nobody's is asked for; one position goes per ski day (`DayPosition`), for "you skied near" and the snow
+///   and season notices. A first friend turns both on by themselves.
+/// - My position is only ever sent from inside a ski area. When I leave it, the server is told to drop the last one.
 /// - Guests get the demo friends instead. Nothing is asked without a session.
 @MainActor
 @Observable
@@ -121,14 +125,18 @@ final class ServerFriendsService: LiveLocationService {
     /// While the recording is paused, the last fix: re-shared every 5 min so friends see "paused", not "last seen".
     @ObservationIgnored var pausedAt: () -> TrackPoint? = { nil }
     @ObservationIgnored var currentWay: () -> String? = { nil }
-    /// The ski area you're in: friends see you only when they're at the same one (the server compares).
-    @ObservationIgnored var currentArea: () -> String? = { nil }
+    /// Someone could see me: a friend, or somebody else in a group of mine.
+    @ObservationIgnored var hasAudience: () -> Bool = { false }
+    /// The ski area this place is in (nil: none), not one I'm exploring from elsewhere. Friends see you only when
+    /// they're at the same one (the server compares).
+    @ObservationIgnored var areaAt: (Coordinate) -> ResortInfo? = { _ in nil }
+    /// Friends, groups and requests from the server: a first friend may be waiting (see `LiveSharing.FRIEND_CHECK_S`).
+    @ObservationIgnored var checkFriends: () async -> Void = {}
     /// Where I am now and the ski area I'm in, when the app knows (nil while recording, browsing another
     /// area, or sharing is off). Lets the poll find friends already skiing before my own day starts.
     @ObservationIgnored var here: () -> (Coordinate, String?)? = { nil }
     /// Where I'm navigating to, with my ETA, for friends who tap my icon.
     @ObservationIgnored var heading: () -> HeadingTo? = { nil }
-    @ObservationIgnored var currentAreaName: () -> String? = { nil }
     /// When today's recording started (nil when not recording a real day).
     @ObservationIgnored var dayStart: () -> Double? = { nil }
     /// Set by the app: polling is quicker while someone is looking.
@@ -153,6 +161,17 @@ final class ServerFriendsService: LiveLocationService {
     @ObservationIgnored private let backoff = Backoff(baseS: 15, maxS: 600)
     @ObservationIgnored let channel = LiveChannel(movingIntervalS: 30, idleIntervalS: 300, sameSpotM: 25, maxAgeS: 12 * 3600)
     @ObservationIgnored private var pausedSent = false
+    @ObservationIgnored private let day = DayPosition(sentDay: UserDefaults.standard.string(forKey: "dayPosition.sent"))
+    /// My last fix, for a friend who shows up while I'm standing still.
+    @ObservationIgnored private var lastFix: (TrackPoint, ActivityKind)?
+    @ObservationIgnored private var hadAudience = false
+    @ObservationIgnored private var lastFriendCheck = Date.distantPast
+    @ObservationIgnored private var leaving = false
+    @ObservationIgnored private var leftTriedAt = Date.distantPast
+    /// The server has a position of mine at a ski area: to be dropped once I've left. Kept across launches.
+    @ObservationIgnored private var placed = UserDefaults.standard.bool(forKey: "livePosition.placed") {
+        didSet { if placed != oldValue { UserDefaults.standard.set(placed, forKey: "livePosition.placed") } }
+    }
     @ObservationIgnored private var loop: Task<Void, Never>?
 
     init(server: PistioServer) {
@@ -169,12 +188,25 @@ final class ServerFriendsService: LiveLocationService {
                 let online = Connectivity.shared.online
                 let every: TimeInterval = self.foreground ? 15 : self.recording() ? 60 : 120
                 if !self.isGuest() && self.server.hasSession && online {
+                    let audience = self.hasAudience()
+                    if audience, !self.hadAudience {
+                        self.lastPoll = .distantPast
+                        if let (p, a) = self.lastFix, Date().epoch - p.time < 600 { self.publish(p, activity: a) }
+                    }
+                    self.hadAudience = audience
                     if Date().timeIntervalSince(self.lastPoll) >= every - 1 && self.backoff.ready(now: Date().epoch) {
                         await self.poll()
+                    }
+                    // On screen, friends are looked for every 20 s anyway (see AppModel); not while recording in the pocket.
+                    if !audience, !self.foreground, self.recording(),
+                       Date().timeIntervalSince(self.lastFriendCheck) >= LiveSharing.shared.FRIEND_CHECK_S {
+                        self.lastFriendCheck = Date()
+                        await self.checkFriends()
                     }
                     // Turned sharing off: friends see "location paused" instead of a stale dot.
                     if !self.sharing() && !self.pausedSent {
                         self.channel.clear()
+                        self.day.clear()
                         if (try? await self.server.pauseLocation()) != nil { self.pausedSent = true }
                     }
                     if self.sharing() { self.pausedSent = false }
@@ -190,6 +222,50 @@ final class ServerFriendsService: LiveLocationService {
     func publish(_ point: TrackPoint, activity: ActivityKind) {
         if isGuest() { demo.publish(point, activity: activity); return }
         guard server.hasSession, sharing() else { return }
+        lastFix = (point, activity)
+        guard let area = areaAt(point.coordinate) else {
+            if (point.horizontalAccuracy?.doubleValue ?? 0) <= LiveSharing.shared.LEFT_ACCURACY_M { left() }
+            return
+        }
+        if hasAudience() { channel.offer(fix: liveFix(point, activity, area)) } else {
+            channel.clear()
+            if dayStart() != nil {
+                let today = Self.localDay(point.time)
+                if day.wants(day: today) { day.offer(fix: liveFix(point, activity, area), day: today) }
+            }
+        }
+        flush()
+    }
+
+    private static func localDay(_ t: Double) -> String {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: t))
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// Out of the ski area: nothing more goes, and the server drops the position it has.
+    private func left() {
+        channel.clear()
+        // A server that can't answer is asked again a minute later, not with every fix.
+        guard placed, !leaving, Connectivity.shared.online, Date().timeIntervalSince(leftTriedAt) >= 60 else { return }
+        leaving = true
+        leftTriedAt = Date()
+        Task {
+            let status = await server.post(path: "/api/location", body: DayPosition.companion.AWAY_BODY, method: "PUT")
+            if (200..<300).contains(status) { placed = false; Diag.log("friends", "location_left_area") }
+            leaving = false
+        }
+    }
+
+    /// Before "How is it?": the server takes a report only from where I'm skiing now, which it doesn't know when
+    /// nobody sees me live. One position, for this report.
+    func locateForReport() async {
+        guard !isGuest(), server.hasSession, sharing(), !hasAudience(), dayStart() != nil,
+              let (p, a) = lastFix, let area = areaAt(p.coordinate) else { return }
+        let status = await server.post(path: "/api/location", body: LiveChannel.companion.body(fix: liveFix(p, a, area)), method: "PUT")
+        if (200..<300).contains(status) { placed = true }
+    }
+
+    private func liveFix(_ point: TrackPoint, _ activity: ActivityKind, _ area: ResortInfo) -> LiveFix {
         let battery: Int? = {
             UIDevice.current.isBatteryMonitoringEnabled = true
             let level = UIDevice.current.batteryLevel
@@ -203,22 +279,34 @@ final class ServerFriendsService: LiveLocationService {
             }
         }()
         let c = point.coordinate
-        channel.offer(fix: LiveFix(lat: c.latitude, lon: c.longitude, alt: point.altitude, activity: activity.name,
-                                   way: currentWay(), battery: battery.map { KotlinInt(value: Int32($0)) }, area: currentArea(),
-                                   at: point.time, heading: heading(), charging: charging.map { KotlinBoolean(value: $0) },
-                                   dayStart: dayStart().map { KotlinDouble(value: $0) }, areaName: currentAreaName()))
-        flush()
+        return LiveFix(lat: c.latitude, lon: c.longitude, alt: point.altitude, activity: activity.name,
+                       way: currentWay(), battery: battery.map { KotlinInt(value: Int32($0)) }, area: area.id,
+                       at: point.time, heading: heading(), charging: charging.map { KotlinBoolean(value: $0) },
+                       dayStart: dayStart().map { KotlinDouble(value: $0) }, areaName: area.name)
     }
 
-    /// Sends the waiting fix, if the channel says it's time (online, not too soon, not backing off).
+    /// Sends the waiting fix, if the channel says it's time (online, not too soon, not backing off), and the day's
+    /// one position when that's all there is to send.
     func flush() {
-        guard !isGuest(), server.hasSession, sharing(),
+        guard !isGuest(), server.hasSession, sharing() else { return }
+        if let fix = day.next(now: Date().epoch, online: Connectivity.shared.online) {
+            Task {
+                let status = await server.post(path: "/api/location", body: LiveChannel.companion.body(fix: fix), method: "PUT")
+                if day.done(status: Int32(status), now: Date().epoch) {
+                    placed = true
+                    UserDefaults.standard.set(day.sentDay, forKey: "dayPosition.sent")
+                    Diag.log("friends", "day_position_sent")
+                }
+            }
+        }
+        guard hasAudience(),
               let fix = channel.next(now: Date().epoch, online: Connectivity.shared.online) else { return }
         Task {
             let status = await server.post(path: "/api/location", body: LiveChannel.companion.body(fix: fix), method: "PUT")
             if (200..<300).contains(status) {
                 let late = Date().epoch - fix.at
                 channel.sent(fix: fix, now: Date().epoch)
+                placed = true
                 if late > 120 { Diag.log("friends", "location_flushed_late", ["lateS": Int(late)]) }
             } else if channel.failed(fix: fix, status: Int32(status), now: Date().epoch) {
                 Diag.log("friends", "location_send_failed", ["status": status], level: status == 0 ? "debug" : "warn")
@@ -234,10 +322,21 @@ final class ServerFriendsService: LiveLocationService {
 
     /// Rides friends share (and mine), fetched in the same loop right after their locations.
     @ObservationIgnored var afterPoll: (() async -> Void)?
+    /// The rest of the loop's round, friends or not: slope and lift reports.
+    @ObservationIgnored var everyRound: (() async -> Void)?
 
     private func poll() async {
+        // Nobody whose place I could see: nothing to ask. (Once more after the last one is gone, to empty the map.)
+        guard hasAudience() || !serverFriends.isEmpty else {
+            lastPoll = Date()
+            await everyRound?()
+            return
+        }
         // Same server: when it can't answer for locations, shares wait for the next round too.
-        if await pollLocations() { await afterPoll?() }
+        if await pollLocations() {
+            await afterPoll?()
+            await everyRound?()
+        }
     }
 
     /// True when the server answered.

@@ -10,6 +10,7 @@
 // (20:00–07:00 UTC, the Alps' evening and night): the morning sweep catches up. Sweeps run every 10 minutes.
 
 import { allows } from './notifyprefs.js';
+import { onlyDayPosition, DAY_POSITION_QUIET_S } from './friendrequests.js';
 
 export const VERSION_SCHEMA = `
 CREATE TABLE IF NOT EXISTS app_builds (
@@ -58,8 +59,9 @@ export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseK
          FROM push_tokens p JOIN app_builds b ON b.channel = p.channel
         WHERE p.app_build IS NOT NULL AND p.app_build < b.build AND COALESCE(p.notified_build, 0) < b.build
           AND p.user_id NOT LIKE 'review:%' AND ${allows('updates', 'p.user_id')}
-          AND NOT EXISTS (SELECT 1 FROM locations l WHERE l.user_id = p.user_id AND l.updated_at > $1)`,
-      [t - RECORDING_WINDOW_S]);
+          AND NOT EXISTS (SELECT 1 FROM locations l WHERE l.user_id = p.user_id AND l.updated_at > $1)
+          AND NOT ${onlyDayPosition('p.user_id', '$2')}`,
+      [t - RECORDING_WINDOW_S, t - DAY_POSITION_QUIET_S]);
     let sent = 0;
     for (const row of r.rows) {
       const ro = row.lang === 'ro';
