@@ -191,7 +191,7 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
       if (!REPORT_KINDS.includes(b.kind)) throw new HttpError(400, 'bad_kind');
       const t = now();
       const loc = (await q('SELECT lat, lon, alt, updated_at, paused, day_start FROM locations WHERE user_id = $1', [me])).rows[0];
-      if (!loc || loc.paused || loc.day_start === null || loc.updated_at < t - HERE_S) throw new HttpError(403, 'not_on_the_slopes');
+      if (!loc || loc.paused || loc.day_start === null || loc.updated_at < t - HERE_S || (loc.lat === 0 && loc.lon === 0)) throw new HttpError(403, 'not_on_the_slopes');
       const recent = (await q('SELECT 1 FROM condition_reports WHERE user_id = $1 AND kind = $2 AND at > $3', [me, b.kind, t - REPORT_EVERY_S])).rowCount;
       if (!recent) await q('INSERT INTO condition_reports (user_id, lat, lon, alt, kind, at) VALUES ($1, $2, $3, $4, $5, $6)', [me, loc.lat, loc.lon, loc.alt, b.kind, t]);
       return { ok: true };

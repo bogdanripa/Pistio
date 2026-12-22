@@ -75,6 +75,16 @@ export function isSkiing(loc, t) {
   return !!loc && !loc.paused && (loc.activity === 'SKIING' || loc.activity === 'LIFT') && loc.updated_at > t - 600;
 }
 
+/** How long after a day's only position (see onlyDayPosition) someone is taken to be still skiing. */
+export const DAY_POSITION_QUIET_S = 6 * 3600;
+
+/**
+ * SQL: [user] skied today with nobody to share with, so all we got is the day's one position (it is the ski visit
+ * itself) and we can't tell if they're mid-run. Not once they've left the ski area (`away`). [since]: a parameter, the oldest one that counts.
+ */
+export const onlyDayPosition = (user, since) => `EXISTS (SELECT 1 FROM ski_visits v JOIN locations vl ON vl.user_id = v.user_id
+  WHERE v.user_id = ${user} AND v.first_at = vl.updated_at AND v.first_at > ${since} AND vl.lat <> 0)`;
+
 /**
  * The routes. `ctx` brings what server.js has: q (pg query), HttpError, readJson, str, now, PIC,
  * social(me), push ({ send }), limits ({ send, email }), salt, log.
@@ -95,6 +105,7 @@ export function friendRequestRoutes(ctx) {
           WHERE user_id = $1 AND measured_at > $2
          UNION SELECT area, (to_timestamp(updated_at) AT TIME ZONE 'UTC')::date FROM locations
           WHERE user_id = $1 AND area IS NOT NULL AND updated_at > $2
+         UNION SELECT area, day::date FROM ski_visits WHERE user_id = $1 AND first_at > $2
        ), near AS (
          SELECT l.user_id, max(l.ts) AS last FROM logs l
            JOIN mine m ON m.area = l.area AND (l.ts AT TIME ZONE 'UTC')::date = m.d
@@ -107,6 +118,9 @@ export function friendRequestRoutes(ctx) {
          SELECT x.user_id, to_timestamp(x.updated_at) FROM locations x
            JOIN mine m ON m.area = x.area AND (to_timestamp(x.updated_at) AT TIME ZONE 'UTC')::date = m.d
           WHERE x.updated_at > $2
+         UNION ALL
+         SELECT v.user_id, to_timestamp(v.first_at) FROM ski_visits v JOIN mine m ON m.area = v.area AND v.day::date = m.d
+          WHERE v.first_at > $2
          UNION ALL
          SELECT g2.user_id, now() FROM group_members g1 JOIN group_members g2 ON g2.group_id = g1.group_id
           WHERE g1.user_id = $1
@@ -152,7 +166,8 @@ export function friendRequestRoutes(ctx) {
       const tokens = (await q(`SELECT token, platform, env, lang, chat FROM push_tokens WHERE user_id = $1 AND ${allows('requests')}`, [userId])).rows;
       if (!tokens.length) return;
       const loc = (await q('SELECT activity, paused, updated_at FROM locations WHERE user_id = $1', [userId])).rows[0];
-      const quiet = isSkiing(loc, now());
+      const quiet = isSkiing(loc, now())
+        || (await q(`SELECT ${onlyDayPosition('$1', '$2')} AS y`, [userId, now() - DAY_POSITION_QUIET_S])).rows[0].y;
       // The app icon's number: a request waiting counts too (groupchat.js).
       const badge = tokens.some((x) => x.chat) ? await badgeCount(q, userId, now()) : undefined;
       let gone = [];

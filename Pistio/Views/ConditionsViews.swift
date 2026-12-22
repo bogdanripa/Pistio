@@ -265,6 +265,7 @@ struct HowIsItSheet: View {
         Task {
             defer { sending = false }
             do {
+                await model.friends.locateForReport()
                 try await model.server.reportCondition(k)
                 message = sp.t(en: "Thanks! Others see it now.", ro: "Mulțumim! Ceilalți văd acum.")
                 await model.weather.load(model.conditionsQuery(info), force: true)

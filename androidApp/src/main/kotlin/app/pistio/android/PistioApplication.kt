@@ -166,8 +166,8 @@ class AppContainer(app: Application) {
         battery = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)
             ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
         charging = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)?.isCharging },
-        currentArea = { mapState.value?.first?.id },
-        currentAreaName = { mapState.value?.first?.name },
+        areaAt = { c -> autoResort.areaAt(c) },
+        prefs = app.getSharedPreferences("livePosition", android.content.Context.MODE_PRIVATE),
         dayStart = { tracker.state.value.takeIf { it.isRecording && !it.demo }?.startedAt },
         pausedAt = { tracker.state.value.takeIf { it.isRecording && it.isPaused && !it.demo }?.lastPoint },
         // Before my day starts: where I am now, so friends already skiing here show up (no extra fixes asked).
@@ -417,8 +417,10 @@ class AppContainer(app: Application) {
 
     init {
         social.onNewFriends = ::announceNewFriends
-        friends.afterPoll = {
-            rideShares.poll()
+        friends.hasAudience = { app.pistio.core.social.LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
+        friends.checkFriends = { connectServer(null) }
+        friends.afterPoll = { rideShares.poll() }
+        friends.everyRound = {
             resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
         }
         // Friends mode or group mode: what the map shows of who the server sent.

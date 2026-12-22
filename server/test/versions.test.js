@@ -101,6 +101,16 @@ test('one push per phone on an older build, none while recording, sent after the
   await pool.query('UPDATE locations SET updated_at = updated_at - 3600');
   await app.versions.flush();
   assert.deepEqual(pushes.map((p) => p.tokens[0]), ['tok-ski']);
+  // Skiing with no friends: one position a day is all we get, so the update waits until they've left (or 6 h).
+  const solo = await signIn('v-solo', 'Solo');
+  await call('PUT', '/api/push-token', solo, { token: 'tok-solo', platform: 'android', build: 24, channel: 'play' });
+  await at(solo, 'campiglio', { dayStart: Date.now() / 1000 - 7200, at: Date.now() / 1000 - 3600 });
+  pushes.length = 0;
+  await app.versions.flush();
+  assert.equal(pushes.length, 0);
+  await call('PUT', '/api/location', solo, { away: true });
+  await app.versions.flush();
+  assert.deepEqual(pushes.map((p) => p.tokens[0]), ['tok-solo']);
   // Re-registering without build info keeps what we knew.
   await call('PUT', '/api/push-token', old, { token: 'tok-old', platform: 'android' });
   const row = (await pool.query("SELECT app_build, channel FROM push_tokens WHERE token = 'tok-old'")).rows[0];

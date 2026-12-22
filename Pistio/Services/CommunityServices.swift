@@ -63,6 +63,11 @@ final class AutoResort {
         return (c, open.id)
     }
 
+    /// The ski area [c] is in, whatever the map shows (nil: not at one).
+    func areaAt(_ c: Coordinate) -> ResortInfo? {
+        LiveSharing.shared.areaAt(c: c, open: resorts.currentInfo, known: known, catalog: SkiAreas.catalog)
+    }
+
     var known: [ResortInfo] {
         resorts.downloaded + resorts.presets.filter { p in !resorts.downloaded.contains { $0.id == p.id } }
     }

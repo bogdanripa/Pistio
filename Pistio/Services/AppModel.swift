@@ -268,20 +268,26 @@ final class AppModel {
             guard let r = self?.recorder, r.isRecording, r.isPaused, !r.isDemo else { return nil }
             return r.lastPoint
         }
-        friends.currentArea = { [weak self] in self?.map?.id }
+        friends.hasAudience = { [weak self] in
+            guard let self else { return false }
+            return LiveSharing.shared.hasAudience(graph: self.social.graph, meId: self.userId, now: Date().epoch)
+        }
+        friends.areaAt = { [weak self] c in self?.autoResort.areaAt(c) }
+        friends.checkFriends = { [weak self] in await self?.social.sync(meName: nil) }
         // Before my day starts: where I am now, so friends already skiing here show up (no extra fixes asked).
         friends.here = { [weak self] in
             guard let self, !self.recorder.isRecording else { return nil }
             return self.autoResort.hereInArea(other: self.presence.lastFix).map { ($0.0, $0.1) }
         }
-        friends.currentAreaName = { [weak self] in self?.map?.name }
         friends.dayStart = { [weak self] in
             guard let r = self?.recorder, r.isRecording, !r.isDemo else { return nil }
             return r.points.first?.time
         }
         friends.afterPoll = { [weak self] in
+            await self?.rideShares.poll()
+        }
+        friends.everyRound = { [weak self] in
             guard let self else { return }
-            await self.rideShares.poll()
             if let map = self.resorts.current {
                 await self.contributions.syncReports(map: map, currentUser: { self.userId }, server: self.server,
                                                      foreground: self.friends.foreground)
