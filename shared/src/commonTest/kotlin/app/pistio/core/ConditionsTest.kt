@@ -44,7 +44,7 @@ class ConditionsTest {
         assertEquals(Sky.CLEAR, Sky.of(0)); assertEquals(Sky.FOG, Sky.of(48)); assertEquals(Sky.SNOW, Sky.of(73))
         assertEquals(Sky.SNOW, Sky.of(86)); assertEquals(Sky.RAIN, Sky.of(81)); assertEquals(Sky.STORM, Sky.of(95)); assertNull(Sky.of(null))
         assertEquals("Sunny · wind 25\u00A0km/h", ConditionsText.detail(sinaia.top!!, Lang.EN))
-        assertEquals("Ceață · vânt 8 km/h", ConditionsText.detail(sinaia.base!!, Lang.RO))
+        assertEquals("Ceață · vânt 8\u00A0km/h", ConditionsText.detail(sinaia.base!!, Lang.RO))
     }
 
     @Test fun skierReports() {
