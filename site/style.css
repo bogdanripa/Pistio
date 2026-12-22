@@ -177,8 +177,6 @@ footer a:hover{color:#fff}
 .founders-steps li{counter-increment:f;display:flex;gap:16px;padding:22px;border-radius:20px;background:rgba(255,255,255,.07)}
 .founders-steps li::before{content:counter(f);font:400 52px/1 Anton,sans-serif;color:var(--teal)}
 .founders-steps h3{font:400 25px/1.1 Anton,sans-serif;text-transform:uppercase;margin:2px 0 8px}
-.founders-panel h2:lang(ro){line-height:1.2}
-.founders-steps h3:lang(ro){line-height:1.25}
 .founders-steps p{margin:0;color:#c3d1f3;font-size:15px}
 .founders-end{grid-column:1/-1}
 .founders-end p{margin:0;max-width:680px;font-size:14px;color:#a9bbe6}
