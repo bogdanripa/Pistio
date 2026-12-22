@@ -40,6 +40,10 @@ struct SkiView: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var largeText: Bool { typeSize.isAccessibilitySize }
+    /// Height left for the map's cards between the search bar and the tab bar. On the iPhone SE (~600 pt) the
+    /// friends nudge and the Start card together didn't fit and pushed the search bar under the status bar (build 41).
+    @State private var cardsHeight: CGFloat = 1_000
+    private var compactHeight: Bool { cardsHeight < 640 }
 
     var body: some View { trackedBody.tracked("SkiView") }
 
@@ -73,8 +77,9 @@ struct SkiView: View {
                     }
                     // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
                     // Friends already skiing (on the Start card) say it better: then no nudge.
+                    // A short screen with the Start card leaves no room for it: it waits for another open.
                     if !awayPrompt, !model.recorder.isRecording, model.rideShares.offer == nil, model.navigator.route == nil,
-                       model.regroup.summary == nil, skiing.isEmpty, model.friendNudge.shows(.home) {
+                       model.regroup.summary == nil, skiing.isEmpty, !(compactHeight && here), model.friendNudge.shows(.home) {
                         FriendNudgeCard().transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
@@ -95,6 +100,10 @@ struct SkiView: View {
             // still cut names. Sheets, lists and settings follow every size.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
+        // Pinned to the bottom: cards that are too tall for a small screen grow under the search bar, never push it
+        // (and the whole screen) up under the status bar.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardsHeight = $0 }
         .overlay(alignment: .topTrailing) { if !drawerFull, !largeText { locationButton } }
         #if DEBUG
         .overlay(alignment: .bottomLeading) {
