@@ -196,7 +196,20 @@ final class PresenceMonitor: NSObject {
         }
         armRegions(near: memory.last?.coordinate)
         Self.scheduleRefresh()
+        if UIApplication.shared.applicationState == .active { checkHere() }
     }
+
+    /// The app came on screen (or was just allowed to know where I am): where am I? iOS says when I enter a circle, not
+    /// that I'm already in one, so someone who opens Pistio at the ski area would get no lift fences for hours. The
+    /// map's GPS is on by now, so this costs nothing more.
+    func checkHere() {
+        guard monitoring else { return }
+        if let t = lastAsked, Date().timeIntervalSince(t) < 60 { return }
+        lastAsked = Date()
+        Diag.log("presence", "check_here")
+        oneFix(coarse: false)
+    }
+    private var lastAsked: Date?
 
     // MARK: Background refresh (about every 6 h)
 
@@ -318,7 +331,12 @@ final class PresenceMonitor: NSObject {
             } else {
                 Diag.log("presence", "lift_fences", ["count": arming.fences.count, "area": area.id, "main": Int(arming.mainLifts)])
             }
-            if self.auto.area == area.id { self.armRegions(near: here) }
+            guard self.auto.area == area.id else { return }
+            self.armRegions(near: here)
+            // Standing at a lift already counts as getting there: iOS won't say so for a new fence I'm inside of.
+            if let at = arming.fences.first(where: { $0.center.distanceTo(other: here) <= LiftBases.shared.RADIUS_METRES }) {
+                self.liftFence(at.id, entered: true)
+            }
         }
     }
 
@@ -383,10 +401,15 @@ final class PresenceMonitor: NSObject {
         }
         if let n = decision.nudge {
             // "Welcome to Sinaia" is an arrival notice: More > Notifications can turn it off (start reminders stay).
-            if n.kind != .welcome || model.notificationSettings.prefs.arrival { notify(n) }
+            // With the app on screen there's no need to say it: the area is open, with its START button.
+            let onScreen = n.kind != .finish && UIApplication.shared.applicationState == .active
+            let shown = !onScreen && (n.kind != .welcome || model.notificationSettings.prefs.arrival)
+            if shown { notify(n) }
+            Diag.log("presence", "nudge", ["kind": n.kind.name.lowercased(), "area": n.resortId, "shown": shown])
             // Arriving: get the piste map ready before the app is even opened.
             if n.kind != .finish, let r = decision.resort {
-                model.autoResort.open(r)
+                // Not over an area being explored on screen.
+                if !(onScreen && model.autoResort.browsing) { model.autoResort.open(r) }
                 announceFriendsHere(at: r, from: sample.coordinate)
             }
         }

@@ -81,12 +81,12 @@ struct PistioApp: App {
                 }
             }
             .onChange(of: model.settings.language) { _, _ in model.router?.speech = model.speech }
-            .onChange(of: model.settings.autoStartDay) { _, _ in model.presence.logAccess() }
+            .onChange(of: model.settings.autoStartDay) { _, on in model.presence.logAccess(); if on { model.presence.checkHere() } }
             .onChange(of: model.notificationSettings.prefs.arrival) { _, _ in model.presence.logAccess() }
             .onChange(of: model.notificationSettings.prefs.briefing) { _, _ in model.stays.refresh() }
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
-                if phase == .active { Analytics.foreground(); model.presence.logAccess(); model.recorder.appBecameActive(); model.cameToFront() }
+                if phase == .active { Analytics.foreground(); model.presence.logAccess(); model.recorder.appBecameActive(); model.cameToFront(); model.presence.checkHere() }
                 if phase == .background { Analytics.background(); model.recorder.appLeftForeground(); model.logBackgroundState(); DayBackupStore.schedule() }
                 if phase != .inactive { model.friendNudgeIfReady?.refresh() }
                 // Bump to add a friend: only while the app is on screen.
