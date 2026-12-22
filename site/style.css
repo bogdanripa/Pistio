@@ -222,12 +222,10 @@ a.dl-tile{text-decoration:none;color:#fff}
 .dl h2{padding-right:44px}
 
 /* ---------- Romanian and the smallest phones ---------- */
-/* Accents above and commas below need room between title lines. */
-.display:lang(ro),.doc :is(h2):lang(ro){line-height:1.16}
 .nav nav{align-items:center}
 @media (max-width:520px){
   .nav nav{gap:16px}
-  .nav nav a[href="./"],.nav nav a[href="index.ro.html"]:not([hreflang]){display:none} /* the logo goes home too */
+  .nav nav a[href="./"]{display:none} /* the logo goes home too */
   .stat-row{gap:10px}
   .stat{padding:16px 12px;min-width:0}
   .stat b{font-size:34px}
