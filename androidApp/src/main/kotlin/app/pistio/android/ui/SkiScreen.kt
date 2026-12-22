@@ -527,7 +527,7 @@ fun SkiScreen(vm: AppViewModel) {
         }
     }
     if (reporting) ModalBottomSheet(onDismissRequest = { reporting = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        LiveReportSheet(vm, sp) { reporting = false }
+        LiveReportSheet(vm, sp)
     }
     problemPoi?.let { p ->
         ModalBottomSheet(onDismissRequest = { problemPoi = null }) { ReportProblemSheet(vm, poi = p) { problemPoi = null } }

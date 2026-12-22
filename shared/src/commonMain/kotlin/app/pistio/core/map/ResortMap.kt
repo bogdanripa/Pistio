@@ -264,6 +264,14 @@ data class ResortMap(
     fun nearestNode(to: Coordinate): Int? = nodes.indices.minByOrNull { nodes[it].distanceTo(to) }
 
     /** The slope or lift passing closest to a coordinate, within [maxDistance] metres. */
+    /** Lifts and slopes within [maxDistance] of [to] as drawn, nearest first, one per name (a slope in pieces counts once). */
+    fun waysNear(to: Coordinate, maxDistance: Double): List<MapWay> =
+        ways.values.filter { it.type != WayType.CONNECTOR && it.isNamed }.mapNotNull { way ->
+            val g = way.geometry
+            val d = (0 until g.size - 1).minOfOrNull { Geo.distanceToSegment(to, g[it], g[it + 1]) } ?: return@mapNotNull null
+            if (d <= maxDistance) way to d else null
+        }.sortedBy { it.second }.map { it.first }.distinctBy { it.displayName }
+
     fun nearestWay(to: Coordinate, maxDistance: Double = 50.0): MapWay? {
         // Against the drawn line, not the routing graph: every visible bit of a slope or lift is tappable.
         var best: MapWay? = null

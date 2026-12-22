@@ -19,7 +19,7 @@ struct ContributeView: View {
                     header(sp: sp)
                     if let map = model.map {
                         if let way = unnamedNearby(map) { NamePrompt(way: way) { submit(.nameFix, way: way, value: $0) } }
-                        ReportTiles()
+                        ReportTiles(way: model.recorder.lastPoint.flatMap { PistioCore.shared.liveReportPin(map: map, at: $0.coordinate) })
                         NearbyReports(limit: 8, title: sp.t(en: "Live on the mountain", ro: "Live pe munte"))
                         pending(map, sp: sp)
                         NavigationLink { WayPicker(map: map) { correcting = $0 } } label: { correctCard(sp: sp) }

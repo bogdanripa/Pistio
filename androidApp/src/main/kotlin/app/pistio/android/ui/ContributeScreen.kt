@@ -129,7 +129,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
             }
         }
 
-        ReportTiles(vm, sp)
+        ReportTiles(vm, pinned, sp)
         NearbyReports(vm, sp, sp.t("Live on the mountain", "Live pe munte"))
 
         val pending = vm.contributions.pending(map.id)

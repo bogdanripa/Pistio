@@ -14,8 +14,8 @@ struct WaySheet: View {
     @State private var correcting = false
     @State private var problem = false
     @State private var thanks: String?
-    /// The tile just sent from this card (filled, with a ✓).
-    @State private var sent: ContributionKind?
+    /// Reports sent from this card, for the haptic.
+    @State private var taps = 0
 
     var body: some View { trackedBody.tracked("WaySheet") }
 
@@ -191,31 +191,20 @@ struct WaySheet: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(SlopeCard.shared.reportOrder, id: \.self) { k in reportTile(k, sp: sp) }
             }
-            if let thanks {
-                HStack(spacing: 12) {
-                    Text("+1").font(.display(24)).foregroundStyle(Color.brandTeal)
-                    Text(thanks).font(.body(14, .semibold)).foregroundStyle(.white).fitLines(nil)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 16).padding(.vertical, 14)
-                .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
-                .transition(.scale(scale: 0.95).combined(with: .opacity))
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("reportThanks")
-            }
+            SentReport(way: way)
         }
-        .sensoryFeedback(.success, trigger: sent) { _, new in new != nil }
+        .sensoryFeedback(.success, trigger: taps)
     }
 
     /// One line: colour icon square + name; once sent it fills with its colour and shows a ✓.
     private func reportTile(_ k: ContributionKind, sp: Speech) -> some View {
-        let on = sent == k
+        let on = LiveReports.shared.mine(contributions: model.contributions.all, user: model.userId, resortId: map.id,
+                                         wayId: way.id, kind: k, now: Date().epoch) != nil
         return Button {
-            guard sent != k else { return }
-            model.submit(k, way: way, value: k == .longQueue ? "15 min" : "")
+            guard !on else { return }
             withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                sent = k
-                thanks = SlopeCard.shared.thanks(way: way, sp: sp)
+                model.submit(k, way: way, value: "")
+                taps += 1
             }
         } label: {
             HStack(spacing: 10) {
@@ -261,7 +250,7 @@ struct WaySheet: View {
                                     .foregroundStyle(Color.brandInk).fitLines(2, scale: 0.85).multilineTextAlignment(.leading)
                             }
                             .padding(.horizontal, 14).padding(.vertical, 10)
-                            .frame(minHeight: 44)
+                            .frame(minHeight: 48)
                             .background(Capsule().fill(Color(uiColor: .secondarySystemGroupedBackground)))
                         }
                         .buttonStyle(.plain)
@@ -308,7 +297,7 @@ struct WaySheet: View {
                 footerButton(SlopeCard.shared.fixMap(sp: sp)) { correcting = true }
                 footerButton(SlopeCard.shared.problem(sp: sp)) { problem = true }
             }
-            if let thanks, sent == nil {
+            if let thanks {
                 Text(thanks).font(.caption).foregroundStyle(Color.brandLink)
             }
             Text(sp.t(en: "Map: ", ro: "Hartă: ") + source(sp)).font(.body(12)).foregroundStyle(.secondary)
@@ -318,7 +307,7 @@ struct WaySheet: View {
     private func footerButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.body(14, .bold)).foregroundStyle(Color.brandLink)
-                .padding(.vertical, 10).padding(.horizontal, 4).frame(minHeight: 44)
+                .padding(.vertical, 10).padding(.horizontal, 4).frame(minHeight: 48)
         }
         .buttonStyle(.plain)
     }

@@ -1,13 +1,13 @@
 package app.pistio.android.ui
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import app.pistio.core.map.MapWay
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +54,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +71,7 @@ import app.pistio.core.activity.QueueLevel
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.community.LiveReportStyle
 import app.pistio.core.community.LiveReports
+import app.pistio.core.community.SlopeCard
 import app.pistio.core.i18n.Speech
 
 val ContributionKind.reportIcon: ImageVector
@@ -86,31 +92,48 @@ val ContributionKind.onReportColor: Color get() = Color(LiveReportStyle.onColor(
 val QueueLevel.color: Color get() = Color(LiveReportStyle.queueColor(this))
 
 /**
- * Waze for the mountain: big tiles you can hit with gloves on, one tap sends. The report is pinned to the
- * lift or slope you're on (or just the spot) and expires by itself. Below: what others reported nearby, with
+ * Waze for the mountain: big tiles you can hit with gloves on, one tap sends. The title is what the report is
+ * about: the lift or slope you're on (or just the spot), with what else is close by when GPS picked the wrong one.
+ * The tapped tile stays ticked with where the report is now and an Undo. Below: what others reported nearby, with
  * "still there" / "gone" so stale reports die quickly.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun LiveReportSheet(vm: AppViewModel, sp: Speech, onDone: () -> Unit) {
+fun LiveReportSheet(vm: AppViewModel, sp: Speech) {
     TrackScreen("live_report")
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val map = vm.map
     val here = rec.lastPoint?.coordinate
     val pinned = remember(map, here) { if (map != null && here != null) LiveReports.pin(map, here) else null }
+    // Picked instead of what GPS says: kept until the sheet closes.
+    var picked by remember { mutableStateOf<MapWay?>(null) }
+    val way = picked ?: pinned
+    val others = remember(map, here, way?.id) { if (map != null && here != null) LiveReports.others(map, here, way) else emptyList() }
 
     Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()).navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
-            Text(sp.t("Live report · one tap", "Raport live · o atingere").uppercase(), style = MaterialTheme.typography.labelMedium,
+            Text(SlopeCard.reportAt(sp), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary, letterSpacing = 1.5.sp)
-            Text(sp.t("What's happening?", "Ce se întâmplă?").uppercase(), style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface)
-            NearLine(here != null, pinned, sp)
+            Text((if (here == null) sp.t("Waiting for GPS…", "Se caută GPS…") else way?.let { sp.shortName(it) } ?: SlopeCard.yourSpot(sp)).uppercase(),
+                style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.testTag("report_destination").semantics { heading() })
         }
-        ReportTiles(vm, sp, onSent = { onDone() })
+        if (others.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(SlopeCard.notThere(sp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                others.forEach { w ->
+                    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
+                        app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "report_destination", "way" to w.id))
+                        picked = w
+                    }.testTag("report_other"), contentAlignment = Alignment.Center) { WayBadge(w, sp) }
+                }
+            }
+        }
+        ReportTiles(vm, way, sp)
         NearbyReports(vm, sp, sp.t("Reported near you", "Raportat lângă tine"))
-        Text(sp.t("Shared with skiers at this resort, without your name or position. No signal? It's sent later.",
-            "Se văd de schiorii din stațiune, fără numele sau poziția ta. Fără semnal? Se trimite mai târziu."),
+        Text(sp.t("Shared with skiers at this resort, without your name or position. Reports fade by themselves.",
+            "Se văd de schiorii din stațiune, fără numele sau poziția ta. Raportările dispar singure."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
     }
@@ -150,59 +173,65 @@ internal fun WayBadge(way: MapWay, sp: Speech) {
     }
 }
 
-/** The 2-column one-tap tiles, with a haptic and a "Sent" card that replaces them for a moment. */
+/** The 2-column one-tap tiles about [way] (null: the spot). A sent one stays ticked; the line above says where it is now. */
 @Composable
-internal fun ReportTiles(vm: AppViewModel, sp: Speech, onSent: (() -> Unit)? = null) {
-    val rec by vm.tracker.state.collectAsStateWithLifecycle()
-    val map = vm.map
-    val here = rec.lastPoint?.coordinate
+internal fun ReportTiles(vm: AppViewModel, way: MapWay?, sp: Speech) {
+    val all by vm.contributions.all.collectAsStateWithLifecycle()
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    var sent by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(notice) { if (notice != null) { kotlinx.coroutines.delay(3_000); notice = null } }
-    LaunchedEffect(sent) { if (sent != null) { kotlinx.coroutines.delay(2_500); sent = null; onSent?.invoke() } }
-    androidx.compose.animation.AnimatedContent(sent, label = "tiles") { done ->
-        if (done != null) {
-            val k = remember { androidx.compose.animation.core.Animatable(0.6f) }
-            LaunchedEffect(Unit) { k.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 400f)) }
-            Row(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(22.dp)).padding(20.dp),
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // A tap that can't send says why instead of doing nothing.
+        androidx.compose.animation.AnimatedVisibility(notice != null) {
+            Row(Modifier.fillMaxWidth().background(Brand.Blue, RoundedCornerShape(14.dp)).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CheckCircle, null, Modifier.size(44.dp).graphicsLayer { scaleX = k.value; scaleY = k.value }, tint = Brand.Teal)
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text(sp.t("Saved", "Salvat").uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                    Text(done, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
-                }
+                Icon(Icons.Filled.Info, null, Modifier.size(20.dp), tint = Color.White)
+                Spacer(Modifier.width(8.dp))
+                Text(notice ?: "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
             }
-        } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // A tap that can't send says why instead of doing nothing.
-            androidx.compose.animation.AnimatedVisibility(notice != null) {
-                Row(Modifier.fillMaxWidth().background(Brand.Blue, RoundedCornerShape(14.dp)).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Info, null, Modifier.size(20.dp), tint = Color.White)
-                    Spacer(Modifier.width(8.dp))
-                    Text(notice ?: "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                }
-            }
-            ContributionKind.liveReports.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { k ->
-                        ReportTile(k, sp, enabled = true, modifier = Modifier.weight(1f)) {
-                            val r = vm.report(k)
-                            val way = r.way
-                            if (!r.sent) {
-                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                notice = r.problem
-                            } else {
-                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                val mins = (k.lifetime / 60).toInt()
-                                sent = LiveReportStyle.title(k, sp) + (way?.let { " · " + sp.shortName(it) } ?: "") +
-                                    sp.t(" · fades in $mins min unless others confirm", " · dispare în $mins min dacă nu confirmă alții")
-                            }
-                        }
+        }
+        SentReport(vm, way, sp)
+        LiveReports.order(way).chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { k ->
+                    val on = LiveReports.mine(all, vm.userId, vm.map?.id, way?.id, k, Time.now()) != null
+                    ReportTile(k, sp, on, Modifier.weight(1f)) {
+                        val r = vm.report(k, way)
+                        haptics.performHapticFeedback(if (r.sent) androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
+                            else androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        notice = if (r.sent) null else r.problem
                     }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
+ * My newest report about [way] (null: the spot): where it is now (with the others, or still on this phone) and Undo.
+ * It comes from the saved report, so it's still there when the sheet opens again, and it changes once it's sent.
+ */
+@Composable
+internal fun SentReport(vm: AppViewModel, way: MapWay?, sp: Speech) {
+    val all by vm.contributions.all.collectAsStateWithLifecycle()
+    val online by app.pistio.android.data.Connectivity.online.collectAsStateWithLifecycle()
+    val c = LiveReports.latestMine(all, vm.userId, vm.map?.id, way?.id, Time.now())
+    androidx.compose.animation.AnimatedVisibility(c != null) {
+        // The last one while it fades out after Undo.
+        val shown = remember { mutableStateOf(c) }.also { if (c != null) it.value = c }.value ?: return@AnimatedVisibility
+        Row(Modifier.fillMaxWidth().background(Brand.Navy, RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
+            .testTag("report_thanks"), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.CheckCircle, null, Modifier.size(24.dp), tint = Brand.Teal)
+            Spacer(Modifier.width(12.dp))
+            Text(SlopeCard.sentLine(shown, way, online, sp), color = Color.White, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp, modifier = Modifier.weight(1f).padding(vertical = 8.dp)
+                    .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+            androidx.compose.material3.TextButton(onClick = {
+                app.pistio.android.Diag.log("report", "undo", mapOf("kind" to shown.kind.name, "way" to shown.wayId))
+                vm.contributions.dispute(shown.id, vm.userId)
+            }, Modifier.heightIn(min = 48.dp).testTag("report_undo")) {
+                Text(SlopeCard.undo(sp), color = Brand.Teal, fontWeight = FontWeight.ExtraBold)
             }
         }
     }
@@ -248,16 +277,16 @@ internal fun NearbyReports(vm: AppViewModel, sp: Speech, title: String, wayId: S
                         if (mine) {
                             Text(sp.t("Your report", "Raportul tău"), style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                            OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 44.dp)) {
+                            OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp)) {
                                 Text(sp.t("Remove", "Șterge"))
                             }
                         } else {
                             Text(sp.t("Still true?", "Încă e așa?"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                            FilledTonalButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, Modifier.heightIn(min = 44.dp),
+                            FilledTonalButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp),
                                 enabled = vm.userId !in c.confirmations) { Text(sp.t("Yes", "Da")) }
                             Spacer(Modifier.width(8.dp))
-                            OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 44.dp),
+                            OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp),
                                 enabled = vm.userId !in c.disputes) { Text(sp.t("Gone", "Nu mai e")) }
                         }
                     }
@@ -268,16 +297,21 @@ internal fun NearbyReports(vm: AppViewModel, sp: Speech, title: String, wayId: S
 }
 
 @Composable
-private fun ReportTile(kind: ContributionKind, sp: Speech, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val bg = kind.reportColor.copy(alpha = if (enabled) 1f else 0.4f)
+private fun ReportTile(kind: ContributionKind, sp: Speech, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val bg = kind.reportColor
     val fg = kind.onReportColor
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else 1f, label = "press")
     Column(modifier.graphicsLayer { scaleX = scale; scaleY = scale }.heightIn(min = 104.dp).background(bg, RoundedCornerShape(22.dp))
-        .clickable(press, indication = androidx.compose.material3.ripple(), enabled = enabled, role = Role.Button, onClick = onClick).padding(14.dp),
+        .border(if (on) 4.dp else 0.dp, if (on) Brand.Teal else Color.Transparent, RoundedCornerShape(22.dp))
+        .clickable(press, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
+        .semantics { if (on) stateDescription = sp.t("sent", "trimis") }.testTag("report_${kind.name}").padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween) {
-        Icon(kind.reportIcon, null, Modifier.size(32.dp), tint = fg)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Icon(kind.reportIcon, null, Modifier.size(32.dp), tint = fg)
+            if (on) Icon(Icons.Filled.CheckCircle, null, Modifier.size(28.dp), tint = fg)
+        }
         Spacer(Modifier.height(8.dp))
         Text(LiveReportStyle.title(kind, sp).uppercase(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
             color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)

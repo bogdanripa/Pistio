@@ -1,7 +1,6 @@
 package app.pistio.android.ui
 
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,6 +67,7 @@ import app.pistio.android.AppViewModel
 import app.pistio.core.Time
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.community.LiveReportStyle
+import app.pistio.core.community.LiveReports
 import app.pistio.core.community.SlopeCard
 import app.pistio.core.community.QueueTimes
 import app.pistio.core.i18n.Speech
@@ -99,7 +99,6 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
     var correcting by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf(false) }
     var thanks by remember(way.id) { mutableStateOf<String?>(null) }
-    var sent by remember(way.id) { mutableStateOf<ContributionKind?>(null) }
     val names = remember(aliases, way.id) { sp.aliases?.forWay(way.id).orEmpty() }
     val canReport = remember(rec.lastPoint, map.id) { vm.canReport() }
     val accent = if (way.isLift) Brand.Blue else way.color
@@ -196,25 +195,17 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                 SlopeCard.reportOrder.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { k ->
-                            ReportLine(k, sp, on = sent == k, modifier = Modifier.weight(1f)) {
-                                if (sent != k) {
-                                    vm.submit(k, way, if (k == ContributionKind.LONG_QUEUE) "15 min" else "")
+                            val on = LiveReports.mine(all, vm.userId, map.id, way.id, k, now) != null
+                            ReportLine(k, sp, on = on, modifier = Modifier.weight(1f)) {
+                                if (!on) {
+                                    vm.submit(k, way, "")
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    sent = k
-                                    thanks = SlopeCard.thanks(way, sp)
                                 }
                             }
                         }
                     }
                 }
-                AnimatedVisibility(sent != null && thanks != null) {
-                    Row(Modifier.fillMaxWidth().background(Brand.Navy, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp)
-                        .testTag("report_thanks"), verticalAlignment = Alignment.CenterVertically) {
-                        Text("+1", color = Brand.Teal, fontFamily = PistioType.Display, fontSize = 24.sp)
-                        Spacer(Modifier.width(12.dp))
-                        Text(thanks.orEmpty(), color = Color.White, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    }
-                }
+                SentReport(vm, way, sp)
             }
 
             NearbyReports(vm, sp, sp.t("Skier reports", "Raportări de la schiori"), way.id)
@@ -226,7 +217,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         // Several unnamed blue slopes read as one chip ("Blue slope ×3").
                         ways.groupBy { sp.shortName(it) }.forEach { (name, same) ->
                             val w = same.first()
-                            Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface)
+                            Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface)
                                 .clickable { onPick(w) }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 MiniBadge(w)
                                 Spacer(Modifier.width(8.dp))
@@ -268,7 +259,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     FooterLink(SlopeCard.fixMap(sp)) { correcting = true }
                     FooterLink(SlopeCard.problem(sp)) { problem = true }
                 }
-                if (sent == null) thanks?.let { Text(it, color = Brand.Blue, style = MaterialTheme.typography.bodySmall) }
+                thanks?.let { Text(it, color = Brand.Blue, style = MaterialTheme.typography.bodySmall) }
                 Text(sp.t("Map: ", "Hartă: ") + when (way.provenance) {
                     Provenance.OPEN_STREET_MAP -> "OpenStreetMap"; Provenance.OFFICIAL -> sp.t("resort", "stațiunea")
                     Provenance.COMMUNITY -> sp.t("Pistio community", "comunitatea Pistio"); Provenance.INFERRED -> sp.t("inferred, not verified", "dedus, neverificat")
@@ -355,7 +346,7 @@ private fun MiniBadge(way: MapWay) {
 
 @Composable
 private fun FooterLink(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 44.dp)) {
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
         Text(text, color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }

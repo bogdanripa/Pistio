@@ -167,13 +167,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** What a one-tap report did: [sent], what it was pinned to, or why nothing was sent ([problem]). */
     data class ReportResult(val sent: Boolean, val way: MapWay?, val problem: String?)
 
-    private val recentReports = mutableMapOf<String, Double>()
-
     /**
-     * One-tap live report ("crowded", "accident", …) where I am, pinned to the lift or slope I'm on.
+     * One-tap live report ("crowded", "accident", …) where I am, about [way] (the lift or slope I'm on, or the one
+     * picked instead; null: just the spot).
      * Never silent: no ski area or position yet, or the same report twice in ten minutes, comes back as [ReportResult.problem].
      */
-    fun report(kind: ContributionKind): ReportResult {
+    fun report(kind: ContributionKind, way: MapWay?): ReportResult {
         val sp = container.speech()
         val map = map ?: run {
             Diag.log("report", "no_area", mapOf("kind" to kind.name), "warn")
@@ -187,16 +186,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Diag.log("report", "not_on_site", mapOf("kind" to kind.name), "warn")
             return ReportResult(false, null, sp.t("You can report once you're at this ski area.", "Puteți raporta când sunteți în această zonă de schi."))
         }
-        val way = app.pistio.core.community.LiveReports.pin(map, p.coordinate)
-        val key = "${map.id}|${kind.name}|${way?.id ?: "spot"}"
         val now = Time.now()
-        recentReports[key]?.let { if (now - it < 600) {
+        if (app.pistio.core.community.LiveReports.mine(contributions.all.value, userId, map.id, way?.id, kind, now) != null) {
             Diag.log("report", "duplicate", mapOf("kind" to kind.name, "way" to way?.id))
             return ReportResult(false, way, sp.t("Already reported. Thanks!", "Deja raportat. Mulțumim!"))
-        } }
-        recentReports[key] = now
-        contributions.submit(Contribution.create(kind, map.id, way?.id, p.coordinate,
-            if (kind == ContributionKind.LONG_QUEUE) "15 min" else "", userId, now, p.horizontalAccuracy))
+        }
+        contributions.submit(Contribution.create(kind, map.id, way?.id, p.coordinate, "", userId, now, p.horizontalAccuracy))
         Diag.log("report", "saved", mapOf("kind" to kind.name, "way" to way?.id))
         return ReportResult(true, way, null)
     }
