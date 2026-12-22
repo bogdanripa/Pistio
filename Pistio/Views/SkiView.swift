@@ -1020,7 +1020,7 @@ struct ResortPickerPrompt: View {
                     VStack(spacing: 2) {
                         Text(model.speech.texts.exploreResortsCaps).font(.display(20)).tracking(1)
                         Text(model.speech.texts.weatherSlopesLiftsAndWebcams)
-                            .font(.body(12)).opacity(0.85).multilineTextAlignment(.center).fitLines(2)
+                            .font(.body(12)).opacity(0.85).multilineTextAlignment(.center).fitLines(nil).fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 16)
                     .background(Brand.glow, in: RoundedRectangle(cornerRadius: 16))
