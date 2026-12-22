@@ -133,6 +133,5 @@ object GroupChat {
     fun shareLink(sp: Speech) = sp.t("Share link", "Trimite linkul")
     fun you(sp: Speech) = sp.t("You", "Tu")
     fun madeIt(sp: Speech) = sp.t("Made the group", "A făcut grupul")
-    fun youMadeIt(sp: Speech) = sp.t("You made the group", "Tu ai făcut grupul")
     fun leave(sp: Speech) = sp.t("Leave group", "Ieși din grup")
 }

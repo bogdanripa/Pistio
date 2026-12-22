@@ -17,8 +17,10 @@ final class AppModel {
     var showFriendOnMap: String?
     /// A tapped message notification: the Ski tab opens this friend's sheet (their conversation), then clears it.
     var openFriendSheet: String?
-    /// The friend whose sheet is on screen (their messages need no banner).
-    @ObservationIgnored var visibleFriendSheet: String?
+    /// A tapped group message: Friends opens this group's chat, then clears it.
+    var openGroupChat: String?
+    /// The chat on screen (`ChatKey`): its messages need no banner.
+    @ObservationIgnored var visibleChat: String?
     /// The slope or lift whose details are open on the Ski tab.
     var selectedWay: MapWay?
 
@@ -253,6 +255,8 @@ final class AppModel {
         social.onSocialReply = { [weak self] raw in self?.messages.merge(socialReply: raw) }
         messages.meId = { [weak self] in self?.userId ?? "" }
         messages.friendIds = { [weak self] in self?.social.linkedIds ?? [] }
+        messages.groupIds = { [weak self] in Set(self?.social.activeGroups.map(\.id) ?? []) }
+        messages.onRead = { [weak self] in self?.chatsRead(stillUnread: $0) }
         // Friends mode or group mode: what the map shows of who the server sent.
         friends.shows = { [weak self] f in
             SkiMode.shared.shows(id: f.id, isFriend: f.isFriend, group: self?.social.skiGroup)
@@ -514,12 +518,39 @@ final class AppModel {
         }
     }
 
+    /// On the app's icon and the Friends tab: messages I haven't seen and requests to answer (the server counts the same
+    /// for its pushes).
+    var waiting: Int { social.requests.incoming.count + messages.unreadTotal }
+
+    /// No notifications left from chats I've read since, here or on another phone.
+    private func chatsRead(stillUnread: Set<String>) {
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { list in
+            let read = list.filter { n in
+                let info = n.request.content.userInfo
+                switch info["kind"] as? String {
+                case "friend_message": return (info["fromId"] as? String).map { !stillUnread.contains("u:\($0)") } ?? false
+                case "group_message": return (info["groupId"] as? String).map { !stillUnread.contains("g:\($0)") } ?? false
+                default: return false
+                }
+            }
+            if !read.isEmpty { center.removeDeliveredNotifications(withIdentifiers: read.map(\.request.identifier)) }
+        }
+    }
+
     /// A tapped friend-request notification: straight to Friends (the prompt shows there).
     func openedFriendNotification(kind: String = "", userInfo: [AnyHashable: Any] = [:]) {
         // A message: into the thread, and the friend's sheet opens on the map with the conversation.
         if kind == "friend_message", let m = messages.received(userInfo) {
             selectedTab = .ski
             openFriendSheet = m.fromId
+            Task { await connectServer() }
+            return
+        }
+        // A message in a group: its chat.
+        if kind == "group_message", let g = messages.received(userInfo)?.groupId {
+            selectedTab = .friends
+            openGroupChat = g
             Task { await connectServer() }
             return
         }
@@ -608,7 +639,7 @@ final class AppModel {
         social.load()
         #if DEBUG || PISTIO_REPLAY
         // `-demoGroup YES`: a group with two friends and one member who isn't a friend, for screenshots.
-        if UserDefaults.standard.bool(forKey: "demoGroup") { social.debugGroup(meId: userId, meName: settings.displayName); selectedTab = .friends }
+        if UserDefaults.standard.bool(forKey: "demoGroup") { social.debugGroup(meId: userId, meName: settings.displayName); messages.seedDemoGroup(); selectedTab = .friends }
         #endif
         #if DEBUG
         // Screenshots: -fakeFriendRequests YES -fakeFriendScene friends|day (see SocialStore.load).

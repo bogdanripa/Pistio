@@ -703,15 +703,15 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
         // Pistio is open: a friend request shows as the in-app prompt instead of a banner.
         let info = notification.request.content.userInfo
         let kind = info["kind"] as? String ?? ""
-        if kind == "friend_message" {
-            // Straight into the thread (no fetch). Their sheet open: it's on screen already. Mid-run: just the list
+        if kind == "friend_message" || kind == "group_message" {
+            // Straight into the thread (no fetch). That chat open: it's on screen already. Mid-run: just the list
             // (the server made it silent), except "Need help", which shows and rings.
             return await MainActor.run { () -> UNNotificationPresentationOptions in
                 let m = self.model.messages.received(info)
                 let urgent = (info["urgent"] as? String) == "1"
-                if let m, self.model.visibleFriendSheet == m.fromId, !urgent { return [] }
-                if urgent { return [.banner, .list, .sound] }
-                return self.model.recorder.isRecording ? [.list] : [.banner, .list]
+                if let m, self.model.visibleChat == m.chat(meId: self.model.userId), !urgent { return [] }
+                if urgent { return [.banner, .list, .sound, .badge] }
+                return self.model.recorder.isRecording ? [.list, .badge] : [.banner, .list, .badge]
             }
         }
         if kind == "group" {
