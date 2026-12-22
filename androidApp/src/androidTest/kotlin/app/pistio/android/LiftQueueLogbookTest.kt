@@ -40,7 +40,7 @@ class LiftQueueLogbookTest {
         val points = DemoDay.track(map, T.POIANA, app.pistio.core.Time.now() - 3600)
         val day = PistioCore.withLiftQueues(PistioCore.recordedDay(points), map)
         assertTrue("the morning rides lifts", day.segments.any { it.kind == ActivityKind.LIFT })
-        T.inst.runOnMainSync { T.c.logbook.add(listOf(day)) }
+        kotlinx.coroutines.runBlocking { T.c.logbook.add(listOf(day)) }
 
         rule.tapText("Logbook")
         rule.waitFor(hasTestTag("logbook_day"), 30_000)

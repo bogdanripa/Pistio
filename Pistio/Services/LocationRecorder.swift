@@ -44,7 +44,8 @@ final class LocationRecorder: NSObject {
     @ObservationIgnored private var altimeterOn = false
 
     var onLocation: ((TrackPoint) -> Void)?
-    var onFinishDay: ((SkiDay) -> Void)?
+    /// The finished day, and the file that holds its track until the Logbook has it.
+    var onFinishDay: ((SkiDay, URL) -> Void)?
     /// Recording started (false) or resumed from the checkpoint after the app was killed or relaunched (true).
     var onStart: ((_ resumed: Bool) -> Void)?
     /// Recording stopped, whether or not the day was long enough to keep.
@@ -78,6 +79,17 @@ final class LocationRecorder: NSObject {
 
     private static var checkpointURL: URL {
         FileStore.directory("recording").appendingPathComponent("in-progress.json")
+    }
+
+    /// A finished day's track, kept until the Logbook has it: the phone can die, or the app be ended, in between.
+    private static var unfiledDir: URL { FileStore.directory("unfiled") }
+
+    /// Days that were finished but never reached the Logbook, with the file to delete once they do.
+    func unfiledDays() -> [(file: URL, points: [TrackPoint])] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: Self.unfiledDir, includingPropertiesForKeys: nil)) ?? []
+        return files.compactMap { f in
+            FileStore.read(f) { try PistioJson.shared.decodePoints(s: $0) }.map { (f, $0) }
+        }
     }
 
     override init() {
@@ -345,17 +357,25 @@ final class LocationRecorder: NSObject {
         backgroundSession = nil
         stateHold.reset(state: nil)
         setState(nil)
-        FileStore.remove(Self.checkpointURL)
         let recorded = points
         let wasDemo = isDemo
+        // A made-up demo morning is never saved to the Logbook (it would pass for a real day).
+        let keep = recorded.count >= 20 && !wasDemo
+        // The whole track is on disk under its own name before the checkpoint goes. If that can't be written, the
+        // checkpoint stays until the day is filed.
+        var unfiled: URL?
+        if keep {
+            let file = Self.unfiledDir.appendingPathComponent("\(UUID().uuidString).json")
+            unfiled = FileStore.writeText(PistioJson.shared.encodePoints(list: recorded), to: file) ? file : Self.checkpointURL
+        }
+        if unfiled != Self.checkpointURL { FileStore.remove(Self.checkpointURL) }
         isDemo = false
         points = []
         onStop?()
         // The day is over: on screen the map's location follows where I am (no GPS away from the slopes); off screen, none.
         if appActive { startMonitoring() } else { stopGPS() }
-        // A made-up demo morning is never saved to the Logbook (it would pass for a real day).
-        guard recorded.count >= 20, !wasDemo else { return }
-        onFinishDay?(PistioCore.shared.recordedDay(points: recorded))
+        guard keep, let unfiled else { return }
+        onFinishDay?(PistioCore.shared.recordedDay(points: recorded), unfiled)
     }
 
     /// "Undo" on an automatic start: ends the recording without saving a day.

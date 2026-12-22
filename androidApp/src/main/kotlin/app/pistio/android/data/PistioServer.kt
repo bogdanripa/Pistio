@@ -354,6 +354,44 @@ class PistioServer(context: Context) {
         r
     }
 
+    // Backup of ski days (server/backup.js). Statuses: the server's, 0 when there was no answer, 401 without a session.
+
+    suspend fun backupListing(): Pair<Int, String?> = bytes("GET", "/api/backup").let { (s, b) -> s to b?.decodeToString() }
+
+    suspend fun backupPut(id: String, rev: String, body: ByteArray): Int = bytes("PUT", backupPath(id, rev), body).first
+
+    suspend fun backupGet(id: String, rev: String): Pair<Int, ByteArray?> = bytes("GET", backupPath(id, rev))
+
+    suspend fun backupDelete(id: String, rev: String): Int = bytes("DELETE", backupPath(id, rev)).first
+
+    private fun backupPath(id: String, rev: String) = "/api/backup/days/${enc(id)}/${enc(rev)}"
+
+    /** The answer's bytes only with a 2xx. */
+    private suspend fun bytes(method: String, path: String, body: ByteArray? = null): Pair<Int, ByteArray?> {
+        val t = token ?: return 401 to null
+        if (Connectivity.forcedOffline) return 0 to null
+        val r = withContext(Dispatchers.IO) {
+            runCatching {
+                val c = URL(BASE + path).openConnection() as HttpURLConnection
+                try {
+                    c.requestMethod = method
+                    c.connectTimeout = 10_000; c.readTimeout = 60_000
+                    c.setRequestProperty("Authorization", "Bearer $t")
+                    if (body != null) {
+                        c.doOutput = true
+                        c.setFixedLengthStreamingMode(body.size)
+                        c.setRequestProperty("Content-Type", "application/octet-stream")
+                        c.outputStream.use { it.write(body) }
+                    }
+                    val code = c.responseCode
+                    code to (if (code in 200..299) c.inputStream.use { it.readBytes() } else null)
+                } finally { c.disconnect() }
+            }.getOrDefault(0 to null)
+        }
+        if (r.first == 401) sessionLost()
+        return r
+    }
+
     private suspend fun raw(method: String, path: String, body: String?, auth: String?): Pair<Int, String>? = withContext(Dispatchers.IO) {
         if (Connectivity.forcedOffline) return@withContext null
         runCatching {

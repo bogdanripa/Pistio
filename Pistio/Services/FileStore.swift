@@ -15,8 +15,17 @@ enum FileStore {
         try? String(contentsOf: url, encoding: .utf8)
     }
 
-    static func writeText(_ text: String, to url: URL) {
-        try? Data(text.utf8).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    /// Whole or not at all. False when it couldn't be written (disk full, phone not unlocked since it started).
+    @discardableResult
+    static func writeText(_ text: String, to url: URL) -> Bool {
+        do {
+            try Data(text.utf8).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch {
+            Task { @MainActor in Diag.log("storage", "write_failed", ["folder": url.deletingLastPathComponent().lastPathComponent,
+                "code": (error as NSError).code], level: "error") }
+            return false
+        }
     }
 
     /// Reads and decodes; a missing or unreadable file gives nil.
