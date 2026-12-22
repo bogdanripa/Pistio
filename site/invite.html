@@ -51,9 +51,7 @@
   var payload = q.get('d') || (location.pathname.indexOf('/i/') === 0 ? location.pathname.slice(3) : '');
   payload = (payload || '').replace(/[?#].*$/, '').replace(/\/+$/, '');
   var $ = function (id) { return document.getElementById(id); };
-  var ro = (navigator.language || '').toLowerCase().indexOf('ro') === 0;
   var inv = null;
-  if (ro) { $('what').textContent = 'Ce e Pistio?'; $('what').href = '/index.ro.html'; }
   try {
     var b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
     while (b64.length % 4) b64 += '=';
@@ -69,40 +67,31 @@
   if (isAndroid) $('ios').classList.add('hidden');
 
   if (!inv || !inv.fromName) {
-    $('kicker').textContent = ro ? 'Invitație' : 'Invite';
-    $('title').innerHTML = ro ? 'Link <span class="glow-text">incomplet.</span>' : 'Broken <span class="glow-text">link.</span>';
-    $('lead').textContent = ro ? 'Linkul de invitație pare tăiat. Cere-i prietenului tău să-l trimită din nou.'
-                               : 'This invite link looks cut off. Ask your friend to send it again.';
+    $('kicker').textContent = 'Invite';
+    $('title').innerHTML = 'Broken <span class="glow-text">link.</span>';
+    $('lead').textContent = 'This invite link looks cut off. Ask your friend to send it again.';
     $('open').classList.add('hidden'); $('hint').classList.add('hidden');
     return;
   }
   var name = esc(inv.fromName);
-  document.title = (ro ? inv.fromName + ' te invită pe Pistio' : inv.fromName + ' invited you to Pistio');
+  document.title = inv.fromName + ' invited you to Pistio';
   $('avatar').textContent = inv.fromName.trim().charAt(0).toUpperCase() || 'P';
   $('open').href = 'pistio://invite/' + payload;
   var expired = inv.expiresAt && Date.now() / 1000 > inv.expiresAt;
   if (expired) {
-    $('kicker').textContent = ro ? 'Invitație expirată' : 'Invite expired';
-    $('title').innerHTML = ro ? 'Prea <span class="glow-text">târziu.</span>' : 'This one <span class="glow-text">melted.</span>';
-    $('lead').innerHTML = ro ? 'Invitația a expirat. Cere-i lui ' + name + ' una nouă.' : 'This invite has expired. Ask ' + name + ' for a new one.';
+    $('kicker').textContent = 'Invite expired';
+    $('title').innerHTML = 'This one <span class="glow-text">melted.</span>';
+    $('lead').innerHTML = 'This invite has expired. Ask ' + name + ' for a new one.';
     $('open').classList.add('hidden'); $('hint').classList.add('hidden');
     return;
   }
-  $('kicker').textContent = ro ? 'Invitație de la ' + inv.fromName : 'Invite from ' + inv.fromName;
+  $('kicker').textContent = 'Invite from ' + inv.fromName;
   if (inv.groupName) {
-    $('title').innerHTML = ro ? 'Intră în <span class="glow-text">' + esc(inv.groupName) + '</span>' : 'Join <span class="glow-text">' + esc(inv.groupName) + '</span>';
+    $('title').innerHTML = 'Join <span class="glow-text">' + esc(inv.groupName) + '</span>';
   } else {
-    $('title').innerHTML = ro ? 'Schiază cu <span class="glow-text">' + name + '</span>' : 'Ski with <span class="glow-text">' + name + '</span>';
+    $('title').innerHTML = 'Ski with <span class="glow-text">' + name + '</span>';
   }
-  $('lead').textContent = ro
-    ? 'Deschide invitația în Pistio și sunteți prieteni pe loc: vă vedeți pe hartă și vă regăsiți ușor pe munte.'
-    : "Open it in Pistio and you're friends straight away: see each other on the map and regroup easily.";
-  if (ro) {
-    $('open').textContent = 'Deschide în Pistio';
-    $('ios').textContent = 'Instalează Pistio pentru iPhone';
-    $('android').textContent = 'Android: în curând pe Google Play';
-    $('hint').innerHTML = 'Nu ai aplicația? Instaleaz-o, apoi revino aici și apasă <b>Deschide în Pistio</b>.';
-  }
+  $('lead').textContent = "Open it in Pistio and you're friends straight away: see each other on the map and regroup easily.";
 })();
 </script>
 </body>

@@ -8,16 +8,8 @@
 <meta name="theme-color" content="#020B22">
 <meta property="og:title" content="Pistio: track your skiing, find your crew">
 <meta property="og:description" content="Record your ski day, get voice directions to any slope or hut, and regroup with friends without the phone calls.">
-<link rel="alternate" hreflang="en" href="https://pistioapp.com/">
-<link rel="alternate" hreflang="ro" href="https://pistioapp.com/index.ro.html">
-<link rel="alternate" hreflang="x-default" href="https://pistioapp.com/">
 <link rel="icon" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
-<script>
-// A Romanian browser gets the Romanian page, unless the visitor is already moving around the site.
-if(/^ro\b/i.test(navigator.language)&&!document.referrer.startsWith(location.origin+'/'))
-  location.replace('index.ro.html'+location.search+location.hash);
-</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -31,7 +23,6 @@ if(/^ro\b/i.test(navigator.language)&&!document.referrer.startsWith(location.ori
       <a class="hide-sm" href="#founders">Founders</a>
       <a class="hide-xs" href="support.html">Support</a>
       <a class="hide-xs" href="privacy.html">Privacy</a>
-      <a href="index.ro.html" lang="ro" hreflang="ro" title="Pistio în română">RO</a>
       <a class="nav-get" href="#download" data-download>Get the app</a>
     </nav>
   </div>
