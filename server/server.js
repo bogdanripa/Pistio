@@ -24,6 +24,7 @@ import { createApkResolver } from './apk.js';
 import { serve, exitOnSignals } from './lifecycle.js';
 import { TESTFLIGHT_SCHEMA, createBudget, createNotifier, createRateLimiter, validEmail } from './testflight.js';
 import { createPlaces } from './places.js';
+import { SESSIONS_SCHEMA, createSessions } from './sessions.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
 import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, cleanHeading, fixTime, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
 import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
@@ -104,6 +105,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   last_used timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+${SESSIONS_SCHEMA}
 CREATE TABLE IF NOT EXISTS invites (
   id text PRIMARY KEY,
   from_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -321,15 +323,8 @@ export function createApp({
 }) {
   const q = (text, params) => pool.query(text, params);
 
-  async function auth(req) {
-    const h = req.headers.authorization || '';
-    const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
-    if (!token) throw new HttpError(401, 'no_session');
-    const r = await q(
-      'UPDATE sessions SET last_used = now() WHERE token_hash = $1 RETURNING user_id', [sha256(token)]);
-    if (!r.rowCount) throw new HttpError(401, 'no_session');
-    return r.rows[0].user_id;
-  }
+  const sessions = createSessions({ q, HttpError, readJson, str, hash: sha256 });
+  const { auth } = sessions;
 
   async function social(me) {
     const friends = await q(
@@ -414,6 +409,7 @@ export function createApp({
     onRecording: (me, day) => badgeStep('day', () => syncBadgeDay(pool, me, day, resortBoxes, now())) });
 
   const routes = {
+    ...sessions.routes,
     ...requests.routes,
     ...backup.routes,
     ...groups.routes,
@@ -1141,6 +1137,7 @@ export function createApp({
       return send(res, 500, { error: 'server_error' });
     }
   };
+  handle.sessions = sessions;
   handle.dayStarts = dayStarts;
   handle.versions = versions;
   handle.moderation = moderation;
@@ -1228,6 +1225,9 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       pool.query('DELETE FROM quick_messages WHERE created_at < $1', [Date.now() / 1000 - MESSAGE_RETENTION_S]), handle.groupChat.purge(),
     ]).catch((e) => console.error('message cleanup:', e.message));
     purgeMessages(); setInterval(purgeMessages, 24 * 3600 * 1000).unref();
+    // Sign-ins nobody used for over a year.
+    const purgeSessions = () => handle.sessions.purge().catch((e) => console.error('session cleanup:', e.message));
+    purgeSessions(); setInterval(purgeSessions, 24 * 3600 * 1000).unref();
     // Backed-up days of deleted accounts that R2 didn't delete at the time.
     const purgeBackups = () => handle.backup.purge().catch((e) => console.error('backup purge', e.message));
     purgeBackups(); setInterval(purgeBackups, 24 * 3600 * 1000).unref();
