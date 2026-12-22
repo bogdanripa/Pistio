@@ -396,7 +396,7 @@ class Navigator(
                     tracker.state.value.lastPoint == null -> s.texts.iDontKnowWhereYou
                     navigateTo(dest, cmd.destinationName ?: s.texts.yourDestination, announce = false) ->
                         guide?.start()?.text ?: cmd.reply
-                    else -> s.texts.theresNoOpenWayTo(cmd.destinationName)
+                    else -> s.texts.theresNoOpenWayTo(cmd.destinationName ?: s.texts.yourDestination)
                 }
             }
             VoiceIntent.STOP_NAVIGATION -> { if (_active.value != null) stop(); cmd.reply }
