@@ -95,7 +95,7 @@ struct ContributeView: View {
                 ForEach(items) { c in
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 10) {
-                            Text(c.kind.label.uppercased()).font(.body(12, .heavy)).tracking(0.8).foregroundStyle(Color.brandBlue)
+                            Text(c.kind.label(sp: sp).uppercased()).font(.body(12, .heavy)).tracking(0.8).foregroundStyle(Color.brandBlue)
                             Text(LiveReportStyle.shared.age(seconds: Date().epoch - c.createdAt, sp: sp)).font(.body(12, .bold)).foregroundStyle(.secondary)
                             Spacer(minLength: 0)
                         }
@@ -152,7 +152,7 @@ struct NamePrompt: View {
                 .font(.body(17, .heavy)).foregroundStyle(.white)
             if !sent {
                 HStack(spacing: 8) {
-                    TextField(way.isLift ? "e.g. Fortini" : sp.t(en: "Number or name, e.g. 53", ro: "Număr sau nume, ex. 53"), text: $value)
+                    TextField(way.isLift ? sp.t(en: "e.g. Fortini", ro: "ex. Fortini") : sp.t(en: "Number or name, e.g. 53", ro: "Număr sau nume, ex. 53"), text: $value)
                         .font(.body(16)).padding(.horizontal, 12).padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.white)).foregroundStyle(Color.brandNavy)
                     Button {
@@ -165,7 +165,7 @@ struct NamePrompt: View {
                     .disabled(value.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 Text(sp.t(en: "You're next to an unnamed \(way.kindLabel). Answer only while stopped.",
-                          ro: "Ești lângă un \(way.kindLabel) fără nume. Răspunde doar când stai pe loc."))
+                          ro: "Chiar lângă tine, fără nume: \(sp.kindLabel(way: way)). Răspunde doar când stai pe loc."))
                     .font(.caption).foregroundStyle(.white.opacity(0.75))
             }
         }
@@ -184,7 +184,7 @@ struct WayPicker: View {
             Button { onPick(way) } label: { SlopeRow(way: way) }.buttonStyle(.plain)
         }
         .searchable(text: $query)
-        .navigationTitle("Choose")
+        .navigationTitle(tr("Choose", "Alege"))
     }
 }
 
@@ -192,9 +192,9 @@ struct CorrectionForm: View {
     let way: MapWay
     private var placeholder: String {
         switch kind {
-        case .number: return "Official number"
-        case .landmark: return way.isLift ? "e.g. the blue bubble" : "e.g. the red hut at the start"
-        default: return "Correct name"
+        case .number: return tr("Official number", "Numărul oficial")
+        case .landmark: return way.isLift ? tr("e.g. the blue bubble", "ex. cel cu cupolă albastră") : tr("e.g. the red hut at the start", "ex. cabana roșie de la start")
+        default: return tr("Correct name", "Numele corect")
         }
     }
     var onSubmit: (ContributionKind, String) -> Void
@@ -207,29 +207,29 @@ struct CorrectionForm: View {
         NavigationStack {
             Form {
                 Section { SlopeRow(way: way) }
-                Picker("What's wrong", selection: $kind) {
-                    Text("Name").tag(ContributionKind.nameFix)
-                    Text("Number").tag(ContributionKind.number)
-                    if !way.isLift { Text("Difficulty").tag(ContributionKind.difficulty) }
-                    Text("How to recognise it").tag(ContributionKind.landmark)
+                Picker(tr("What's wrong", "Ce e greșit"), selection: $kind) {
+                    Text(ContributionKind.nameFix.label(sp: AppModel.shared.speech)).tag(ContributionKind.nameFix)
+                    Text(ContributionKind.number.label(sp: AppModel.shared.speech)).tag(ContributionKind.number)
+                    if !way.isLift { Text(ContributionKind.difficulty.label(sp: AppModel.shared.speech)).tag(ContributionKind.difficulty) }
+                    Text(ContributionKind.landmark.label(sp: AppModel.shared.speech)).tag(ContributionKind.landmark)
                 }
                 if kind == .difficulty {
-                    Picker("Difficulty", selection: $difficulty) {
-                        ForEach(PistioCore.shared.difficulties, id: \.self) { Text($0.colorName.capitalized).tag($0) }
+                    Picker(tr("Difficulty", "Dificultate"), selection: $difficulty) {
+                        ForEach(PistioCore.shared.difficulties, id: \.self) { Text(tr($0.colorName, Speech.companion.roColour(d: $0)).capitalized).tag($0) }
                     }
                 } else {
                     TextField(placeholder, text: $value)
                 }
                 if kind == .landmark {
-                    Text("Voice guidance says this when you get close, e.g. “the blue bubble” or “the red hut at the start”.")
+                    Text(tr("Voice guidance says this when you get close, e.g. “the blue bubble” or “the red hut at the start”.", "Vocea spune asta când te apropii, ex. „cel cu cupolă albastră” sau „cabana roșie de la start”."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle(kind == .landmark ? "Landmark" : "Correction")
+            .navigationTitle(kind == .landmark ? tr("Landmark", "Reper") : tr("Correction", "Corectură"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel", "Renunță")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Send") {
+                    Button(tr("Send", "Trimite")) {
                         onSubmit(kind, kind == .difficulty ? difficulty.osmValue : value)
                         dismiss()
                     }

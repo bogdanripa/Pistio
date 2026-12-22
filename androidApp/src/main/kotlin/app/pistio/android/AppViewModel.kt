@@ -155,7 +155,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** "Nearest WC" / "Food" buttons: same as asking by voice. */
     fun findNearby(need: app.pistio.core.routing.Need) = navigator.reply(navigator.findNearby(need, list = true))
 
-    fun navigateTo(poi: app.pistio.core.map.PointOfInterest) = navigator.navigateTo(poi.coordinate, poi.name ?: poi.displayName, overview = true)
+    fun navigateTo(poi: app.pistio.core.map.PointOfInterest) = navigator.navigateTo(poi.coordinate, container.speech().poiName(poi, map), overview = true)
     fun startRoute() = navigator.start()
 
     /** "The toilets here are at slope level / down the stairs / there are none" (null level: none). */
@@ -177,15 +177,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val sp = container.speech()
         val map = map ?: run {
             Diag.log("report", "no_area", mapOf("kind" to kind.name), "warn")
-            return ReportResult(false, null, sp.t("Reports work once you're at a ski area.", "Raportările merg când sunteți într-o zonă de schi."))
+            return ReportResult(false, null, sp.t("Reports work once you're at a ski area.", "Raportările merg când ești într-o zonă de schi."))
         }
         val p = tracker.state.value.lastPoint ?: run {
             Diag.log("report", "no_position", mapOf("kind" to kind.name), "warn")
-            return ReportResult(false, null, sp.t("Waiting for your position. Try again in a few seconds.", "Aștept poziția. Încercați din nou în câteva secunde."))
+            return ReportResult(false, null, sp.t("Waiting for your position. Try again in a few seconds.", "Aștept poziția. Încearcă din nou în câteva secunde."))
         }
         if (!canReport()) {
             Diag.log("report", "not_on_site", mapOf("kind" to kind.name), "warn")
-            return ReportResult(false, null, sp.t("You can report once you're at this ski area.", "Puteți raporta când sunteți în această zonă de schi."))
+            return ReportResult(false, null, sp.t("You can report once you're at this ski area.", "Poți raporta când ești în această zonă de schi."))
         }
         val way = app.pistio.core.community.LiveReports.pin(map, p.coordinate)
         val key = "${map.id}|${kind.name}|${way?.id ?: "spot"}"

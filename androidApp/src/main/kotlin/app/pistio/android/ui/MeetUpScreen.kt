@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,7 +88,7 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
         friends.filter { it.id in selected }.forEach { add(it.participant()) }
     }
     fun planner() = vm.router?.let { MeetUpPlanner(it, vm.conditions()) }
-    fun nameOf(id: String) = if (id == ME) "You" else friends.firstOrNull { it.id == id }?.name ?: id
+    fun nameOf(id: String) = if (id == ME) tr("You", "Tu") else friends.firstOrNull { it.id == id }?.name ?: id
     fun colorOf(id: String) = palette[(participants().indexOfFirst { it.id == id }.coerceAtLeast(0)) % palette.size]
 
     // Live updates: re-plan to the same point, flag material ETA changes and stale positions.
@@ -107,24 +108,27 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                         add("${nameOf(id)}: ETA ${if (delta > 0) "+" else ""}$delta min")
                     }
                 }
-                new.unreachable.filter { it in old.routes }.forEach { add("${nameOf(it)} can no longer reach ${old.meetingName}. Consider a new meeting point.") }
-                p.staleParticipants(group).forEach { add("${it.displayName}'s location is out of date (no reception?)") }
+                new.unreachable.filter { it in old.routes }.forEach { 
+                    add(tr("${nameOf(it)} can no longer reach ${old.meetingName}. Consider a new meeting point.",
+                        "${nameOf(it)}: nu mai e drum până la ${old.meetingName}. Mai bine alegeți alt loc."))
+                 }
+                p.staleParticipants(group).forEach { add(tr("${it.displayName}'s location is out of date (no reception?)", "${it.displayName}: locație veche (n-are semnal?)")) }
             }
             plan = new
         }
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Meet up") }, navigationIcon = { onBack?.let { b -> androidx.compose.material3.IconButton(onClick = b) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back") } } })
+        TopAppBar(title = { Text(tr("Meet up", "Ne vedem")) }, navigationIcon = { onBack?.let { b -> androidx.compose.material3.IconButton(onClick = b) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, tr("Back", "Înapoi")) } } })
         if (map == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Opens when you're at a ski area.") }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(tr("Opens when you're at a ski area.", "Se deschide când ajungi la schi.")) }
             return
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             val current = plan
             if (current == null) {
-                SectionTitle("Who's meeting")
-                Text("${settings.displayName} (you) · ${settings.ability.label}")
+                SectionTitle(tr("Who's meeting", "Cine vine"))
+                Text("${settings.displayName} ${tr("(you)", "(tu)")} · ${settings.ability.label}")
                 friends.forEach { f ->
                     Row(Modifier.fillMaxWidth().clickable { if (f.id in selected) selected.remove(f.id) else selected.add(f.id) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -132,28 +136,28 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(f.name)
-                            Text((if (f.isStale()) "last seen ${Format.time(f.updatedAt)}" else f.activity.label) +
+                            Text((if (f.isStale()) tr("last seen", "ultima dată la") + " ${Format.time(f.updatedAt)}" else f.activity.label) +
                                 (f.currentWay?.let { " · $it" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall, color = if (f.isStale()) Color(0xFFEF6C00) else Color.Gray)
                         }
                         Text(f.ability.label, color = Color.Gray)
                     }
                 }
-                if (vm.friends.isDemo) Text("Demo friends — live sharing needs the Pistio backend.", style = MaterialTheme.typography.bodySmall)
+                if (vm.friends.isDemo) Text(tr("Demo friends — live sharing needs the Pistio backend.", "Prieteni demo. Pentru locația live e nevoie de serverul Pistio."), style = MaterialTheme.typography.bodySmall)
 
-                SectionTitle("Where")
+                SectionTitle(tr("Where", "Unde"))
                 var expanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(expanded, { expanded = it }) {
                     OutlinedTextField(
-                        value = destination?.let { id -> map.pointsOfInterest.firstOrNull { it.id == id }?.displayName } ?: "Recommend the best spot",
-                        onValueChange = {}, readOnly = true, label = { Text("Meeting point") },
+                        value = destination?.let { id -> map.pointsOfInterest.firstOrNull { it.id == id }?.let { vm.container.speech().poiName(it, map) } } ?: tr("Recommend the best spot", "Alege tu cel mai bun loc"),
+                        onValueChange = {}, readOnly = true, label = { Text(tr("Meeting point", "Punct de întâlnire")) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                         modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                     )
                     ExposedDropdownMenu(expanded, { expanded = false }) {
-                        DropdownMenuItem({ Text("Recommend the best spot") }, { destination = null; expanded = false })
+                        DropdownMenuItem({ Text(tr("Recommend the best spot", "Alege tu cel mai bun loc")) }, { destination = null; expanded = false })
                         map.pointsOfInterest.forEach { poi ->
-                            DropdownMenuItem({ Text(poi.displayName) }, { destination = poi.id; expanded = false })
+                            DropdownMenuItem({ Text(vm.container.speech().poiName(poi, map)) }, { destination = poi.id; expanded = false })
                         }
                     }
                 }
@@ -164,30 +168,30 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                         val dest = destination
                         if (dest == null) {
                             options = p.recommend(participants())
-                            if (options.isEmpty()) alerts = listOf("No meeting point is reachable for everyone right now.")
+                            if (options.isEmpty()) alerts = listOf(tr("No meeting point is reachable for everyone right now.", "Acum nu există un loc la care să ajungă toată lumea."))
                         } else map.pointsOfInterest.firstOrNull { it.id == dest }?.let { poi ->
-                            plan = p.plan(participants(), poi.nodeId, poi.displayName)
+                            plan = p.plan(participants(), poi.nodeId, vm.container.speech().poiName(poi, map))
                         }
                     },
                     enabled = selected.isNotEmpty() && rec.lastPoint != null,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                ) { Text("Plan meet-up") }
-                if (rec.lastPoint == null) Text("Waiting for your GPS position…", style = MaterialTheme.typography.bodySmall)
+                ) { Text(tr("Plan meet-up", "Planifică întâlnirea")) }
+                if (rec.lastPoint == null) Text(tr("Waiting for your GPS position…", "Aștept semnalul GPS…"), style = MaterialTheme.typography.bodySmall)
                 alerts.forEach { Text(it, color = Color(0xFFEF6C00)) }
                 if (options.isNotEmpty()) {
-                    SectionTitle("Suggested meeting points")
+                    SectionTitle(tr("Suggested meeting points", "Locuri bune de întâlnire"))
                     options.forEach { o ->
                         Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { plan = o; options = emptyList() }) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(o.meetingName, style = MaterialTheme.typography.titleSmall)
-                                Text("Everyone there in ${Format.duration(o.latestArrival)}", style = MaterialTheme.typography.bodySmall)
+                                Text(tr("Everyone there in", "Toți acolo în") + " ${Format.duration(o.latestArrival)}", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
                 }
             } else {
                 Text(current.meetingName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
-                Text("Everyone there by ${Format.time(Time.now() + current.latestArrival)}", color = Color.Gray)
+                Text(tr("Everyone there by", "Toți acolo până la") + " ${Format.time(Time.now() + current.latestArrival)}", color = Color.Gray)
                 val dest = map.nodes[current.meetingNode]
                 SkiMap(map,
                     current.routes.map { (id, r) -> MapItem.Line(r.geometry, colorOf(id)) } + MapItem.Pin(dest, current.meetingName),
@@ -199,7 +203,7 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                         Spacer(Modifier.width(6.dp)); Text(a, color = Color(0xFFEF6C00))
                     }
                 }
-                SectionTitle("Routes")
+                SectionTitle(tr("Routes", "Trasee"))
                 var expandedId by remember { mutableStateOf<String?>(null) }
                 participants().forEach { p ->
                     val r = current.routes[p.id] ?: return@forEach
@@ -211,18 +215,19 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                                 Text(p.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                 Text("ETA ${Format.time(Time.now() + r.duration)}")
                             }
-                            Text(r.summary.ifEmpty { "Already there" }, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                            if (expandedId == p.id) { Spacer(Modifier.height(8.dp)); RouteSteps(r, vm.map?.ways.orEmpty()) }
+                            Text(r.summary.ifEmpty { tr("Already there", "Deja acolo") }, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            if (expandedId == p.id) { Spacer(Modifier.height(8.dp)); RouteSteps(r, vm.map?.ways.orEmpty(), sp = vm.container.speech()) }
                         }
                     }
                 }
                 current.unreachable.forEach {
-                    Text("${nameOf(it)} can't reach this point with open lifts and slopes at their level", color = Color(0xFFD32F2F))
+                    Text(tr("${nameOf(it)} can't reach this point with open lifts and slopes at their level",
+                        "${nameOf(it)}: niciun drum până aici pe pârtiile și instalațiile deschise, la nivelul ales"), color = Color(0xFFD32F2F))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 12.dp)) {
                     current.routes[ME]?.let { mine ->
                         Button(onClick = { vm.follow(mine, current.meetingName); vm.tab.value = Tab.SKI }, Modifier.fillMaxWidth()) {
-                            Text("Navigate me there")
+                            Text(tr("Navigate me there", "Du-mă acolo"))
                         }
                     }
                     OutlinedButton(onClick = {
@@ -230,10 +235,11 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                         val better = p.recommend(participants()).firstOrNull { it.meetingNode != current.meetingNode }
                         if (better != null && better.latestArrival + 120 < current.latestArrival) {
                             options = listOf(better); plan = null; alerts = emptyList()
-                        } else alerts = listOf("${current.meetingName} is still the quickest place for everyone.") + alerts
-                    }, Modifier.fillMaxWidth()) { Text("Suggest a different meeting point") }
+                        } else alerts = listOf(tr("${current.meetingName} is still the quickest place for everyone.",
+                            "${current.meetingName} e tot cel mai rapid loc pentru toți.")) + alerts
+                    }, Modifier.fillMaxWidth()) { Text(tr("Suggest a different meeting point", "Alt punct de întâlnire")) }
                     TextButton(onClick = { plan = null; alerts = emptyList() }, Modifier.fillMaxWidth()) {
-                        Text("End meet-up", color = Color(0xFFD32F2F))
+                        Text(tr("End meet-up", "Încheie întâlnirea"), color = Color(0xFFD32F2F))
                     }
                 }
             }

@@ -56,8 +56,8 @@ class RegroupController(
     /** Starts waiting here. Returns the opening summary, or why it can't start. */
     fun start(): String {
         val s = speech()
-        val (map, router) = mapState.value ?: return s.t("That works once you're at a ski area.", "Merge când sunteți într-o zonă de schi.")
-        val me = tracker.state.value.lastPoint?.coordinate ?: return s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde sunteți. Așteptați semnalul GPS.")
+        val (map, router) = mapState.value ?: return s.t("That works once you're at a ski area.", "Merge când ești într-o zonă de schi.")
+        val me = tracker.state.value.lastPoint?.coordinate ?: return s.t("I don't know where you are yet. Wait for GPS.", "Încă nu știu unde ești. Așteaptă semnalul GPS.")
         stop()
         val now = Time.now()
         val r = Regroup(router, me, placeName(map, me, s), now, s)
@@ -104,11 +104,11 @@ class RegroupController(
 
     private fun placeName(map: ResortMap, p: Coordinate, s: Speech): String {
         map.pointsOfInterest.filter { it.coordinate.distanceTo(p) < 80 }.minByOrNull { it.coordinate.distanceTo(p) }
-            ?.let { return it.displayName }
+            ?.let { return s.poiName(it, map) }
         map.ways.values.filter { it.type == WayType.LIFT && it.geometry.first().distanceTo(p) < 100 }
             .minByOrNull { it.geometry.first().distanceTo(p) }
             ?.let { return s.t("the bottom of ${s.nickname(it) ?: s.shortName(it)}", "baza ${s.nickname(it) ?: s.officialName(it)}") }
-        return s.t("your position", "poziția dumneavoastră")
+        return s.t("your position", "poziția ta")
     }
 
     private companion object {

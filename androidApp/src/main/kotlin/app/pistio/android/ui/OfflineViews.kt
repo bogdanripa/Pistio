@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
@@ -103,7 +104,7 @@ fun BatteryGlyph(percent: Int, charging: Boolean?, updatedAt: Double, sp: Speech
     val bolt = charging == true
     Row(verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.semantics(mergeDescendants = true) {
-            contentDescription = "Battery $percent%" + if (bolt) ", charging" else ""
+            contentDescription = tr("Battery", "Baterie") + " $percent%" + if (bolt) tr(", charging", ", la încărcat") else ""
         }) {
         Canvas(Modifier.size(width = height * 2.05f, height = height)) {
             val h = size.height

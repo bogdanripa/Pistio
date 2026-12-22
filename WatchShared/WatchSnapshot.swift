@@ -44,6 +44,10 @@ struct WatchSnapshot: Codable, Equatable {
     var announcementId: Int64 = 0
     /// Following a friend's shared ride: "Following Bogdan → Rifugio Graffer" (or its "ended" line).
     var following: String?
+    /// The app's language ("en", "ro"), so the watch speaks it too; nil from older phones (then the watch's own).
+    var lang: String?
+    /// `lastAnnouncement` says the skier has arrived: the watch taps differently. Optional for older phones.
+    var arrived: Bool?
 
     static let stateKey = "state"
     /// Watch → phone message keys.

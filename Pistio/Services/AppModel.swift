@@ -736,15 +736,15 @@ final class AppModel {
         let sp = speech
         guard let map else {
             Diag.log("report", "no_area", ["kind": kind.name], level: "warn")
-            return (false, nil, sp.t(en: "Reports work once you're at a ski area.", ro: "Raportările merg când sunteți într-o zonă de schi."))
+            return (false, nil, sp.t(en: "Reports work once you're at a ski area.", ro: "Raportările merg când ești într-o zonă de schi."))
         }
         guard let p = recorder.lastPoint else {
             Diag.log("report", "no_position", ["kind": kind.name], level: "warn")
-            return (false, nil, sp.t(en: "Waiting for your position. Try again in a few seconds.", ro: "Aștept poziția. Încercați din nou în câteva secunde."))
+            return (false, nil, sp.t(en: "Waiting for your position. Try again in a few seconds.", ro: "Aștept poziția. Încearcă din nou în câteva secunde."))
         }
         guard canReport else {
             Diag.log("report", "not_on_site", ["kind": kind.name], level: "warn")
-            return (false, nil, sp.t(en: "You can report once you're at this ski area.", ro: "Puteți raporta când sunteți în această zonă de schi."))
+            return (false, nil, sp.t(en: "You can report once you're at this ski area.", ro: "Poți raporta când ești în această zonă de schi."))
         }
         let way = PistioCore.shared.liveReportPin(map: map, at: p.coordinate)
         // The same report twice in ten minutes is a double tap, not news.
@@ -831,6 +831,7 @@ final class AppModel {
         }
         map = m
         router = Perf.time("area.router") { Router(map: m) }
+        router?.speech = speech
         mapLabels = Perf.time("area.labels") { PisteMapStyle.shared.labels(map: m) }
         // Slopes, lifts and labels pre-built for the map, off the main thread.
         MapLayerCache.shared.prepare(m, labels: mapLabels)
@@ -951,7 +952,13 @@ final class AppSettings {
     enum Ability: String, CaseIterable, Identifiable {
         case beginner, intermediate, advanced
         var id: String { rawValue }
-        var label: String { rawValue.capitalized }
+        @MainActor var label: String {
+            switch self {
+            case .beginner: return tr("Beginner", "Începător")
+            case .intermediate: return tr("Intermediate", "Mediu")
+            case .advanced: return tr("Advanced", "Avansat")
+            }
+        }
         var profile: SkierProfile {
             switch self {
             case .beginner: return SkierProfile.companion.BEGINNER
@@ -1036,7 +1043,7 @@ final class AppSettings {
     }
     /// Language for speech: the chosen one, or the phone's.
     var languageTag: String {
-        language == "system" ? (Locale.current.language.languageCode?.identifier ?? "en") : language
+        language == "system" ? phoneLanguageTag : language
     }
     var isRomanian: Bool { languageTag.hasPrefix("ro") }
     /// Install id, used only before sign-in.

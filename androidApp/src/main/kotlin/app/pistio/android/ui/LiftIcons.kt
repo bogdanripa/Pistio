@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -39,11 +40,11 @@ fun LiftKind.canvasPath(): android.graphics.Path = canvasPaths.getValue(this)
 
 /** A human name for the kind, for screen readers. */
 val LiftKind.spokenName: String get() = when (this) {
-    LiftKind.GONDOLA -> "Gondola"
-    LiftKind.CHAIR -> "Chairlift"
-    LiftKind.CABLE_CAR -> "Cable car"
-    LiftKind.DRAG -> "Drag lift"
-    LiftKind.GENERIC -> "Lift"
+    LiftKind.GONDOLA -> tr("Gondola", "Telegondolă")
+    LiftKind.CHAIR -> tr("Chairlift", "Telescaun")
+    LiftKind.CABLE_CAR -> tr("Cable car", "Telecabină")
+    LiftKind.DRAG -> tr("Drag lift", "Teleschi")
+    LiftKind.GENERIC -> tr("Lift", "Instalație")
 }
 
 /**

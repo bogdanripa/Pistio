@@ -48,7 +48,7 @@ class AccountRepository(private val context: Context) {
 
     /** Shows Google's account picker. [activityContext] must be an Activity. */
     suspend fun signIn(activityContext: Context): Result<Account> {
-        if (!isConfigured) return Result.failure(IllegalStateException("Google sign-in isn't configured in this build (see docs/google-sign-in.md)."))
+        if (!isConfigured) return Result.failure(IllegalStateException(tr("Google sign-in isn't configured in this build (see docs/google-sign-in.md).", "Conectarea cu Google nu e configurată în versiunea asta.")))
         return try {
             val request = GetCredentialRequest.Builder()
                 .addCredentialOption(GetSignInWithGoogleOption.Builder(webClientId).build())
@@ -62,7 +62,7 @@ class AccountRepository(private val context: Context) {
             idToken = google.idToken
             val account = GoogleIdToken.account(google.idToken, Time.now())
                 ?.let { it.copy(name = it.name ?: google.displayName, pictureUrl = it.pictureUrl ?: google.profilePictureUri?.toString()) }
-                ?: return Result.failure(IllegalStateException("Couldn't read the Google account"))
+                ?: return Result.failure(IllegalStateException(tr("Couldn't read the Google account", "N-am putut citi contul Google")))
             save(account)
             app.pistio.android.Diag.log("auth", "google_ok")
             Result.success(account)
@@ -71,7 +71,7 @@ class AccountRepository(private val context: Context) {
             Result.failure(e)
         } catch (e: GetCredentialException) {
             app.pistio.android.Diag.error("auth", "google_failed", e)
-            Result.failure(IllegalStateException(e.message ?: "Google sign-in failed", e))
+            Result.failure(IllegalStateException(e.message ?: tr("Google sign-in failed", "N-a mers conectarea cu Google"), e))
         }
     }
 

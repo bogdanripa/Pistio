@@ -1,5 +1,7 @@
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
+import app.pistio.android.data.AppLanguage
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.foundation.border
@@ -221,7 +223,9 @@ val MapWay.icon: ImageVector
         WayType.CONNECTOR -> Icons.AutoMirrored.Filled.DirectionsWalk
     }
 
-val ActivityKind.label get() = when (this) { ActivityKind.SKIING -> "Skiing"; ActivityKind.LIFT -> "On a lift"; ActivityKind.STOPPED -> "Stopped" }
+val ActivityKind.label: String get() = when (this) { 
+    ActivityKind.SKIING -> tr("Skiing", "Schiază"); ActivityKind.LIFT -> tr("On a lift", "Pe instalație"); ActivityKind.STOPPED -> tr("Stopped", "Stă pe loc")
+}
 val ActivityKind.color get() = when (this) { ActivityKind.SKIING -> Color(0xFF1565C0); ActivityKind.LIFT -> Color(0xFFEF6C00); ActivityKind.STOPPED -> Color.Gray }
 val ActivityKind.icon get() = when (this) {
     ActivityKind.SKIING -> Icons.Filled.Snowboarding; ActivityKind.LIFT -> app.pistio.core.map.LiftKind.GENERIC.imageVector; ActivityKind.STOPPED -> Icons.Filled.PauseCircle
@@ -236,12 +240,12 @@ fun WayRow(way: MapWay, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(way.displayName)
-            Text("${way.kindLabel} · ${Format.distance(way.length)}", style = MaterialTheme.typography.bodySmall,
+            Text(AppLanguage.speech.shortName(way))
+            Text("${AppLanguage.speech.kindLabel(way)} · ${Format.distance(way.length)}", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (way.status == app.pistio.core.map.OperatingStatus.CLOSED) {
-            Text("Closed", color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+            Text(tr("Closed", "Închis"), color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -252,11 +256,11 @@ fun StatTile(title: String, value: String, modifier: Modifier = Modifier) = BigS
 @Composable
 fun StatsGrid(stats: SkiDayStats) {
     val rows = listOf(
-        listOf("Downhill" to Format.distance(stats.downhillDistance), "Vertical" to Format.distance(stats.verticalDescent),
-            "Top speed" to Format.speed(stats.topSpeed)),
-        listOf("Runs" to "${stats.runs}", "Lifts" to "${stats.liftRides}", "Typical speed" to Format.speed(stats.averageSpeed)),
-        listOf("Skiing" to Format.duration(stats.skiingTime), "Breaks" to Format.duration(stats.breakTime),
-            "Max altitude" to Format.altitude(stats.maxAltitude)),
+        listOf(tr("Downhill", "Coborât") to Format.distance(stats.downhillDistance), tr("Vertical", "Diferență") to Format.distance(stats.verticalDescent),
+            tr("Top speed", "Viteză max") to Format.speed(stats.topSpeed)),
+        listOf(tr("Runs", "Coborâri") to "${stats.runs}", tr("Lifts", "Urcări") to "${stats.liftRides}", tr("Typical speed", "Viteză tipică") to Format.speed(stats.averageSpeed)),
+        listOf(tr("Skiing", "Pe pârtie") to Format.duration(stats.skiingTime), tr("Breaks", "Pauze") to Format.duration(stats.breakTime),
+            tr("Max altitude", "Altitudine max") to Format.altitude(stats.maxAltitude)),
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         rows.forEach { row ->
@@ -272,7 +276,7 @@ fun StatsGrid(stats: SkiDayStats) {
 @Composable
 fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int? = null,
                sp: app.pistio.core.i18n.Speech = app.pistio.core.i18n.Speech.EN, onFocus: ((Int?) -> Unit)? = null) {
-    val legs = androidx.compose.runtime.remember(route, ways) { app.pistio.core.routing.Itinerary.legs(route, ways) }
+    val legs = androidx.compose.runtime.remember(route, ways, sp.lang) { app.pistio.core.routing.Itinerary.legs(route, ways, sp) }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         legs.forEachIndexed { i, leg ->
             val selected = focus == i
@@ -292,7 +296,7 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Text(leg.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(leg.rideLine(sp) ?: if (leg.kind == app.pistio.core.routing.LegKind.RIDE) "Ride · ${Format.duration(leg.duration)}"
+                        Text(leg.rideLine(sp) ?: if (leg.kind == app.pistio.core.routing.LegKind.RIDE) sp.t("Ride", "Urcare") + " · ${Format.duration(leg.duration)}"
                              else "${Format.distance(leg.distance)} · ${Format.duration(leg.duration)}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

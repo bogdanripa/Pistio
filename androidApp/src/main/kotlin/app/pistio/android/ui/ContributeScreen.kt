@@ -2,6 +2,9 @@
 
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
+import app.pistio.android.data.AppLanguage
+import app.pistio.core.i18n.Speech
 import androidx.compose.foundation.border
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.size
@@ -142,7 +145,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("${c.kind.label}: ${c.value.ifEmpty { sp.t("reported", "raportat") }}", style = MaterialTheme.typography.titleMedium,
+                            Text("${c.kind.label(sp)}: ${c.value.ifEmpty { sp.t("reported", "raportat") }}", style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold, color = ink)
                             Text("${Format.time(c.createdAt)} · " + sp.t("${c.confirmations.size} confirmed", "${c.confirmations.size} confirmări"),
                                 style = MaterialTheme.typography.bodySmall, color = muted)
@@ -186,7 +189,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     if (picking) ModalBottomSheet(onDismissRequest = { picking = false }) {
         var q by remember { mutableStateOf("") }
         Column(Modifier.padding(horizontal = 16.dp)) {
-            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search") }, singleLine = true)
+            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Search", "Caută")) }, singleLine = true)
             LazyColumn(Modifier.navigationBarsPadding()) {
                 items(map?.search(q).orEmpty(), key = { it.id }) { way ->
                     WayRow(way, Modifier.fillMaxWidth().clickable { picking = false; correcting = way })
@@ -208,33 +211,33 @@ internal fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) ->
     var difficulty by remember { mutableStateOf(PisteDifficulty.INTERMEDIATE) }
     Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         WayRow(way)
-        Text("What's wrong?")
+        Text(tr("What's wrong?", "Ce e greșit?"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val kinds = buildList {
                 add(ContributionKind.NAME); add(ContributionKind.NUMBER)
                 if (!way.isLift) add(ContributionKind.DIFFICULTY)
                 add(ContributionKind.LANDMARK)
             }
-            kinds.forEach { k -> FilterChip(kind == k, { kind = k }, { Text(k.label) }) }
+            kinds.forEach { k -> FilterChip(kind == k, { kind = k }, { Text(k.label(AppLanguage.speech)) }) }
         }
         if (kind == ContributionKind.DIFFICULTY) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PisteDifficulty.entries.forEach { d -> FilterChip(difficulty == d, { difficulty = d }, { Text(d.colorName) }) }
+                PisteDifficulty.entries.forEach { d -> FilterChip(difficulty == d, { difficulty = d }, { Text(tr(d.colorName, Speech.roColour(d))) }) }
             }
         } else {
             OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(),
                 label = { Text(when (kind) {
-                    ContributionKind.NUMBER -> "Official number"
-                    ContributionKind.LANDMARK -> if (way.isLift) "e.g. the blue bubble" else "e.g. the red hut at the start"
-                    else -> "Correct name"
+                    ContributionKind.NUMBER -> tr("Official number", "Numărul oficial")
+                    ContributionKind.LANDMARK -> if (way.isLift) tr("e.g. the blue bubble", "ex. cel cu cupolă albastră") else tr("e.g. the red hut at the start", "ex. cabana roșie de la start")
+                    else -> tr("Correct name", "Numele corect")
                 }) },
                 supportingText = if (kind == ContributionKind.LANDMARK) {
-                    { Text("Voice guidance says this, so skiers pick the right lift or slope.") }
+                    { Text(tr("Voice guidance says this, so skiers pick the right lift or slope.", "Vocea spune asta, ca toți să nimerească instalația sau pârtia.")) }
                 } else null)
         }
         Button(
             onClick = { onSubmit(kind, if (kind == ContributionKind.DIFFICULTY) difficulty.osmValue else value.trim()) },
             enabled = kind == ContributionKind.DIFFICULTY || value.isNotBlank(),
-        ) { Text("Send") }
+        ) { Text(tr("Send", "Trimite")) }
     }
 }

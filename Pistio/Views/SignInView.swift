@@ -68,7 +68,7 @@ struct SplashView: View {
                 Spacer()
                 Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 60).foregroundStyle(.white)
                     .scaleEffect(shown ? 1 : 0.85).opacity(shown ? 1 : 0)
-                Text("YOUR CREW. YOUR RUNS.").font(.display(22)).foregroundStyle(Brand.glow).obliqueLikeTheSite().padding(.top, 18)
+                Text(tr("YOUR CREW. YOUR RUNS.", "GAȘCA TA. PÂRTIA TA.")).font(.display(22)).foregroundStyle(Brand.glow).obliqueLikeTheSite().padding(.top, 18)
                     .opacity(shown ? 1 : 0)
                 Spacer()
                 PoweredByLaMonitori().opacity(shown ? 1 : 0).offset(y: shown ? 0 : 12).padding(.bottom, 40)
@@ -94,17 +94,17 @@ struct SignInView: View {
                 Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 40).foregroundStyle(.white)
                     .accessibilityLabel("Pistio")
                 Spacer(minLength: 24)
-                Text("SKI & SNOWBOARD COMPANION").font(.body(13, .bold)).tracking(2).foregroundStyle(Color.brandTeal)
+                Text(tr("SKI & SNOWBOARD COMPANION", "PENTRU SCHI ȘI SNOWBOARD")).font(.body(13, .bold)).tracking(2).foregroundStyle(Color.brandTeal)
                 VStack(alignment: .leading, spacing: -6) {
-                    Text("YOUR CREW.").foregroundStyle(.white)
-                    Text("YOUR RUNS.").foregroundStyle(Brand.glow)
-                    Text("THE WHOLE").foregroundStyle(.white)
-                    Text("MOUNTAIN.").foregroundStyle(.white)
+                    Text(tr("YOUR CREW.", "GAȘCA TA.")).foregroundStyle(.white)
+                    Text(tr("YOUR RUNS.", "PÂRTIA TA.")).foregroundStyle(Brand.glow)
+                    Text(tr("THE WHOLE", "TOT")).foregroundStyle(.white)
+                    Text(tr("MOUNTAIN.", "MUNTELE.")).foregroundStyle(.white)
                 }
                 .font(.display(64)).minimumScaleFactor(0.6).lineLimit(1)
                 .obliqueLikeTheSite()
                 .padding(.top, 30)
-                Text("Record your day, get voice directions to any slope, and always know where your friends are.")
+                Text(tr("Record your day, get voice directions to any slope, and always know where your friends are.", "Îți înregistrezi ziua, vocea te duce la orice pârtie și știi mereu pe unde-ți sunt prietenii."))
                     .font(.body(16)).foregroundStyle(.white.opacity(0.8)).padding(.top, 14)
                 Spacer(minLength: 24)
                 VStack(spacing: 12) {
@@ -121,7 +121,7 @@ struct SignInView: View {
                     } label: {
                         HStack(spacing: 10) {
                             GoogleMark().frame(width: 18, height: 18)
-                            Text("Sign in with Google").font(.system(size: 19, weight: .medium))
+                            Text(tr("Sign in with Google", "Continuă cu Google")).font(.system(size: 19, weight: .medium))
                         }
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 26))
@@ -142,7 +142,7 @@ struct SignInView: View {
                     Button("Developer sign-in (test builds only)") { account.continueAsDeveloper() }
                         .font(.caption).foregroundStyle(.white.opacity(0.7))
                     #endif
-                    Text("While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.")
+                    Text(tr("While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.", "Cât schiezi, prietenii din aceeași zonă de schi văd unde ești. Oprești oricând din Setări."))
                         .font(.body(12)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                 }

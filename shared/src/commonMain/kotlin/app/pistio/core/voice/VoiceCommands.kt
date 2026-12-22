@@ -134,7 +134,7 @@ object VoiceCommands {
             has("stop recording", "finish my day", "finish recording", "end my day", "oprește înregistrarea", "opreste inregistrarea") ->
                 return VoiceCommand(VoiceIntent.STOP_RECORDING, s.t("Ski day saved.", "Ziua de schi a fost salvată."))
             has("stop navigation", "stop navigating", "cancel route", "cancel navigation", "end route", "stop route",
-                "oprește navigarea", "opreste navigarea", "anulează traseul", "anuleaza traseul") || t == "stop" || t == "cancel" ->
+                "oprește navigarea", "opreste navigarea", "oprește navigația", "opreste navigatia", "anulează traseul", "anuleaza traseul") || t == "stop" || t == "cancel" ->
                 return VoiceCommand(VoiceIntent.STOP_NAVIGATION, s.t("Navigation stopped.", "Navigarea s-a oprit."))
             has("unmute", "voice on", "speak again", "sound on", "pornește vocea") ->
                 return VoiceCommand(VoiceIntent.UNMUTE, s.t("Voice guidance on.", "Ghidarea vocală e pornită."))
@@ -148,7 +148,8 @@ object VoiceCommands {
             has("where is everyone", "where's everyone", "wheres everyone", "where are the others", "where are my friends",
                 "where is the group", "where's the group", "is everyone coming", "is everyone ok", "is everyone okay",
                 "wait for the group", "waiting for the group", "wait for everyone", "regroup",
-                "unde sunt ceilalți", "unde sunt ceilalti", "unde e grupul", "unde sunt prietenii", "așteptăm grupul",
+                "unde sunt ceilalți", "unde sunt ceilalti", "unde sunt toți", "unde sunt toti", "unde e gașca", "unde e gasca",
+                "unde e grupul", "unde sunt prietenii", "așteptăm grupul",
                 "asteptam grupul", "vin toți", "vin toti") ->
                 return VoiceCommand(VoiceIntent.GROUP_STATUS, "")
             has("where am i") || t == "unde sunt" || t.startsWith("unde sunt eu") ->
@@ -174,9 +175,9 @@ object VoiceCommands {
             t.split(' ').any { it in pisteWords || it in liftWords } -> t
             else -> null
         } ?: return VoiceCommand(VoiceIntent.UNKNOWN,
-            s.t("Sorry, I didn't catch that. Try \"let's go to slope 32\".", "Nu am înțeles. Încercați „du-mă la pârtia 32”."))
+            s.t("Sorry, I didn't catch that. Try \"let's go to slope 32\".", "Nu am înțeles. Zi „du-mă la pârtia 32”."))
 
-        if (map == null) return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Choose a ski area first.", "Alegeți mai întâi un domeniu schiabil."), query = target)
+        if (map == null) return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Choose a ski area first.", "Alege întâi o zonă de schi."), query = target)
         return resolve(target, map, s)
     }
 
@@ -275,7 +276,7 @@ object VoiceCommands {
         if (way != null) return endOf(way, end, target, s, s.shortName(way))
         val poi = map.pointsOfInterest.firstOrNull { p -> p.name?.lowercase()?.let { n -> terms.all { n.contains(it) } } == true }
         if (poi != null) {
-            return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Navigating to ${poi.displayName}.", "Navighez spre ${poi.displayName}."), target, null, poi.coordinate, poi.displayName)
+            return VoiceCommand(VoiceIntent.NAVIGATE, s.t("Navigating to ${s.poiName(poi, map)}.", "Navighez spre ${s.poiName(poi, map)}."), target, null, poi.coordinate, s.poiName(poi, map))
         }
         val what = when {
             wantLift && !wantPiste -> s.t("lift", "instalația")
@@ -411,7 +412,7 @@ object VoiceCommands {
         val s = speech
         if (way == null) return s.t(
             "I'm not sure which lift or slope you mean. Try \"$phrase is the Fortini chair\".",
-            "Nu știu la ce instalație sau pârtie vă referiți. Încercați „$phrase este telescaunul Fortini”.",
+            "Nu știu la ce instalație sau pârtie te referi. Zi „$phrase este telescaunul Fortini”.",
         )
         val official = s.officialName(way)
         return s.t("Got it: $phrase is $official.", "Am reținut: $phrase este $official.") +

@@ -101,7 +101,7 @@ class WatchActivity : ComponentActivity() {
     private fun listen() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Where to?")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, PhoneLink.state.value.t("Where to?", "Unde mergem?"))
         runCatching { speech.launch(intent) }
     }
 }
@@ -114,23 +114,23 @@ private fun WatchScreen(state: WatchState, connected: Boolean, onMic: () -> Unit
         verticalArrangement = Arrangement.Center,
     ) {
         when {
-            !connected -> Message("Open Pistio on your phone")
-            !state.signedIn -> Message("Sign in on your phone")
+            !connected -> Message(state.t("Open Pistio on your phone", "Deschide Pistio pe telefon"))
+            !state.signedIn -> Message(state.t("Sign in on your phone", "Intră în cont pe telefon"))
             state.navigating -> Navigating(state)
             state.groupWaiting -> Group(state)
             else -> Idle(state, onAction)
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallButton(Icons.Filled.Mic, "Speak", BrandBlue, onMic)
+            SmallButton(Icons.Filled.Mic, state.t("Speak", "Vorbește"), BrandBlue, onMic)
             if (connected && state.signedIn && !state.navigating) {
-                if (state.groupWaiting) SmallButton(Icons.Filled.GroupOff, "Stop waiting", Color.DarkGray) { onAction("GROUP_STOP") }
-                else SmallButton(Icons.Filled.Groups, "Wait for the group", BrandNavy) { onAction("GROUP_START") }
+                if (state.groupWaiting) SmallButton(Icons.Filled.GroupOff, state.t("Stop waiting", "Nu mai aștepta"), Color.DarkGray) { onAction("GROUP_STOP") }
+                else SmallButton(Icons.Filled.Groups, state.t("Wait for the group", "Așteaptă grupul"), BrandNavy) { onAction("GROUP_START") }
             }
             when {
-                state.navigating -> SmallButton(Icons.Filled.Close, "Stop navigation", Color.DarkGray) { onAction("STOP_NAVIGATION") }
-                state.recording -> SmallButton(Icons.Filled.Stop, "Stop recording", Color(0xFFD32F2F)) { onAction("STOP_RECORDING") }
-                connected && state.signedIn -> SmallButton(Icons.Filled.FiberManualRecord, "Record", BrandNavy) { onAction("START_RECORDING") }
+                state.navigating -> SmallButton(Icons.Filled.Close, state.t("Stop navigation", "Oprește navigația"), Color.DarkGray) { onAction("STOP_NAVIGATION") }
+                state.recording -> SmallButton(Icons.Filled.Stop, state.t("Stop recording", "Oprește înregistrarea"), Color(0xFFD32F2F)) { onAction("STOP_RECORDING") }
+                connected && state.signedIn -> SmallButton(Icons.Filled.FiberManualRecord, state.t("Record", "Înregistrează"), BrandNavy) { onAction("START_RECORDING") }
             }
         }
     }
@@ -142,10 +142,10 @@ private fun Message(text: String) = Text(text, textAlign = TextAlign.Center, sty
 @Composable
 private fun Navigating(s: WatchState) {
     if (s.offRoute) {
-        Text("Off route", color = Color(0xFFFFB300), fontWeight = FontWeight.Bold)
+        Text(s.t("Off route", "Ai ieșit de pe traseu"), color = Color(0xFFFFB300), fontWeight = FontWeight.Bold)
         return
     }
-    if (s.rerouting) Text("Rerouting…", color = Color(0xFFFFB300), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.caption1)
+    if (s.rerouting) Text(s.t("Rerouting…", "Recalculez…"), color = Color(0xFFFFB300), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.caption1)
     // Following a friend's shared ride: who, and where to.
     s.following?.let { Text(it, color = BrandTeal, textAlign = TextAlign.Center, maxLines = 2, style = MaterialTheme.typography.caption3) }
     Icon(turnIcon(s.nextTurn), contentDescription = null, tint = BrandTeal, modifier = Modifier.size(40.dp))
@@ -153,29 +153,29 @@ private fun Navigating(s: WatchState) {
         Text("${VoiceGuide.roundDistance(it)} m", fontSize = 22.sp, fontWeight = FontWeight.Bold)
     }
     Text(
-        s.nextShort ?: s.nextText ?: "Follow the route",
+        s.nextShort ?: s.nextText ?: s.t("Follow the route", "Urmează traseul"),
         textAlign = TextAlign.Center,
         maxLines = 2,
         style = MaterialTheme.typography.caption1,
         modifier = Modifier.fillMaxWidth(),
     )
     s.remainingSeconds?.let {
-        Text("${(it / 60).roundToInt().coerceAtLeast(1)} min to ${s.destination ?: "go"}", style = MaterialTheme.typography.caption3, color = Color.LightGray)
+        Text("${(it / 60).roundToInt().coerceAtLeast(1)} min " + (s.destination?.let { d -> s.t("to ", "până la ") + d } ?: s.t("to go", "rămase")), style = MaterialTheme.typography.caption3, color = Color.LightGray)
     }
     // Only what's still ahead: lines drop off as they're done.
     s.upcoming.drop(1).take(3).forEach {
-        Text("then $it", style = MaterialTheme.typography.caption3, color = Color.LightGray, maxLines = 1, textAlign = TextAlign.Center)
+        Text(s.t("then ", "apoi ") + it, style = MaterialTheme.typography.caption3, color = Color.LightGray, maxLines = 1, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun Group(s: WatchState) {
     Text(
-        if (s.groupHere == s.groupTotal) "Everyone's here" else "${s.groupHere} of ${s.groupTotal} here",
+        if (s.groupHere == s.groupTotal) s.t("Everyone's here", "Sunteți toți aici") else s.t("${s.groupHere} of ${s.groupTotal} here", "${s.groupHere} din ${s.groupTotal} aici"),
         fontWeight = FontWeight.Bold, color = BrandTeal,
     )
     s.groupTogetherIn?.takeIf { it > 0 }?.let {
-        Text("All in ~${(it / 60).roundToInt().coerceAtLeast(1)} min", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(s.t("All in", "Toți în") + " ~${(it / 60).roundToInt().coerceAtLeast(1)} min", fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
     s.groupConcern?.let { Text(it, color = Color(0xFFFF8A80), textAlign = TextAlign.Center, style = MaterialTheme.typography.caption1) }
 }
@@ -188,17 +188,17 @@ private fun Idle(s: WatchState, onAction: (String) -> Unit) {
             // On a lift: that lift's icon (a gondola, a chair…), the same outline as on the phone's map.
             s.lift?.let { Icon(liftIcon(LiftKind.fromKey(it)), contentDescription = null, tint = BrandTeal, modifier = Modifier.size(18.dp)) }
             Text(
-                s.status ?: if (s.paused) "Paused" else when (s.activity) { "LIFT" -> "On the lift"; "SKIING" -> "Skiing"; else -> "Recording" },
+                s.status ?: if (s.paused) s.t("Paused", "Pauză") else when (s.activity) { "LIFT" -> s.t("On the lift", "Pe telescaun"); "SKIING" -> s.t("Skiing", "Pe pârtie"); else -> s.t("Recording", "Se înregistrează") },
                 style = MaterialTheme.typography.caption1,
             )
         }
-        Text("${s.runs} runs · ${"%.1f".format(s.skiedMetres / 1000)} km", style = MaterialTheme.typography.body2)
-        Text("↓ ${s.verticalMetres.roundToInt()} m · Top ${(s.topSpeed * 3.6).roundToInt()} km/h", style = MaterialTheme.typography.caption3, color = Color.LightGray)
+        Text("${s.runs} ${if (s.runs == 1) s.t("run", "coborâre") else s.t("runs", "coborâri")} · ${"%.1f".format(s.skiedMetres / 1000)} km", style = MaterialTheme.typography.body2)
+        Text("↓ ${s.verticalMetres.roundToInt()} m · ${s.t("Top", "Max")} ${(s.topSpeed * 3.6).roundToInt()} km/h", style = MaterialTheme.typography.caption3, color = Color.LightGray)
         Spacer(Modifier.height(4.dp))
-        if (s.paused) SmallButton(Icons.Filled.PlayArrow, "Resume recording", BrandNavy) { onAction("RESUME_RECORDING") }
-        else SmallButton(Icons.Filled.Pause, "Pause recording", Color.DarkGray) { onAction("PAUSE_RECORDING") }
+        if (s.paused) SmallButton(Icons.Filled.PlayArrow, s.t("Resume recording", "Continuă înregistrarea"), BrandNavy) { onAction("RESUME_RECORDING") }
+        else SmallButton(Icons.Filled.Pause, s.t("Pause recording", "Pune pauză"), Color.DarkGray) { onAction("PAUSE_RECORDING") }
     } else {
-        Text("Say “take me to slope 32”", textAlign = TextAlign.Center, style = MaterialTheme.typography.caption2, color = Color.LightGray)
+        Text(s.t("Say “take me to slope 32”", "Spune „du-mă la pârtia 32”"), textAlign = TextAlign.Center, style = MaterialTheme.typography.caption2, color = Color.LightGray)
     }
 }
 

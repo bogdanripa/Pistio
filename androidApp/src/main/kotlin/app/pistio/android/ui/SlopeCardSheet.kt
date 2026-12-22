@@ -135,7 +135,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         Text(SlopeCard.kicker(d.facts), color = Brand.Teal, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold,
                             fontSize = 12.sp, letterSpacing = 1.6.sp)
                         WholeWordsTitle(d.title.uppercase())
-                        if (names.isNotEmpty()) Text(sp.t("You call it ", "Îi spuneți ") + names.joinToString(", ") { "“${it.phrase}”" },
+                        if (names.isNotEmpty()) Text(sp.t("You call it ", "Îi zici ") + names.joinToString(", ") { "“${it.phrase}”" },
                             color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -245,7 +245,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         if (i > 0) HorizontalDivider(Modifier.padding(start = 14.dp))
                         Row(Modifier.fillMaxWidth().clickable { onPoi(p) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(p.name ?: p.displayName, style = MaterialTheme.typography.titleSmall)
+                                Text(sp.poiName(p, vm.map), style = MaterialTheme.typography.titleSmall)
                                 Text(listOfNotNull(
                                     if (p.servesFood) sp.t("food", "mâncare") else if (p.servesDrinks) sp.t("drinks", "băuturi") else null,
                                     when {

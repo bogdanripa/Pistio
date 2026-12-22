@@ -79,7 +79,7 @@ struct WaySheet: View {
                         .accessibilityAddTraits(.isHeader)
                     let names = sp.aliases?.forWay(wayId: way.id) ?? []
                     if !names.isEmpty {
-                        Text(sp.t(en: "You call it ", ro: "Îi spuneți ") + names.map { "“\($0.phrase)”" }.joined(separator: ", "))
+                        Text(sp.t(en: "You call it ", ro: "Îi zici ") + names.map { "“\($0.phrase)”" }.joined(separator: ", "))
                             .font(.body(13, .semibold)).foregroundStyle(.white.opacity(0.8)).fitLines(nil)
                     }
                 }
@@ -281,7 +281,7 @@ struct WaySheet: View {
                         Button { onPoi(p) } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(p.name ?? p.displayName).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(2)
+                                    Text(sp.poiName(poi: p, map: model.map)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(2)
                                     Text([p.servesFood ? sp.t(en: "food", ro: "mâncare") : (p.servesDrinks ? sp.t(en: "drinks", ro: "băuturi") : nil),
                                           p.toiletsAtSlopeLevel ? sp.t(en: "WC at slope level", ro: "WC la nivelul pârtiei") : (p.hasToilets ? "WC" : nil)]
                                         .compactMap { $0 }.joined(separator: " · "))

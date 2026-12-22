@@ -1,6 +1,7 @@
 package app.pistio.core.routing
 
 import app.pistio.core.Coordinate
+import app.pistio.core.i18n.Speech
 import app.pistio.core.map.LiftType
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.PisteDifficulty
@@ -44,9 +45,9 @@ data class ItineraryLeg(
      * "~6 min wait · live · ride 6 min", "~8 min wait · usual at 11:00 · ride 6 min" or "~4 min wait · typical ·
      * ride 6 min" for a lift line; null for slopes and walks. [zone]: the resort's time zone, for the clock.
      */
-    fun rideLine(sp: app.pistio.core.i18n.Speech): String? = rideLine(sp, kotlinx.datetime.TimeZone.currentSystemDefault())
+    fun rideLine(sp: Speech): String? = rideLine(sp, kotlinx.datetime.TimeZone.currentSystemDefault())
 
-    fun rideLine(sp: app.pistio.core.i18n.Speech, zone: kotlinx.datetime.TimeZone): String? {
+    fun rideLine(sp: Speech, zone: kotlinx.datetime.TimeZone): String? {
         if (kind != LegKind.RIDE) return null
         if (steps.any { it.riding }) {
             val left = kotlin.math.max(1, kotlin.math.round(duration / 60).toInt())
@@ -92,7 +93,10 @@ object Itinerary {
     private class Draft(val kind: LegKind, val key: String?) { val steps = mutableListOf<RouteStep>() }
 
     /** Take a lift, ski a run, ski the next run, take a lift… — never a walk on its own line. */
-    fun legs(route: Route, ways: Map<String, MapWay>): List<ItineraryLeg> {
+    fun legs(route: Route, ways: Map<String, MapWay>): List<ItineraryLeg> = legs(route, ways, Speech.EN)
+
+    /** The same with its titles in the skier's language: "Ia telegondola 37 Spinale", "Coboară pe roșie 73 Spinale". */
+    fun legs(route: Route, ways: Map<String, MapWay>, sp: Speech): List<ItineraryLeg> {
         val drafts = mutableListOf<Draft>()
         // Walks, skating and unnamed slope bits waiting for a home, each run with the index of the draft before it.
         val loose = mutableListOf<Pair<Int, MutableList<RouteStep>>>()
@@ -154,17 +158,22 @@ object Itinerary {
                 ordered.removeAt(i)
             } else i++
         }
-        val legs = ordered.map { leg(it, ways) }
+        val legs = ordered.map { leg(it, ways, sp) }
         // A run with no name of its own says where it goes: "Ski red towards drag lift 2 Baby", never "Unnamed".
         return legs.mapIndexed { k, leg ->
             val next = legs.getOrNull(k + 1)
             if (leg.kind != LegKind.SKI || leg.via.isNotEmpty() || next == null || next.kind == LegKind.WALK) leg
-            else leg.copy(title = "${leg.title} towards ${towards(next)}")
+            else leg.copy(title = "${leg.title} ${sp.t("towards", "spre")} ${towards(next, sp)}")
         }
     }
 
     /** "drag lift 2 Baby", "red 12 Busa del Vigo": the next line's title without its verb. */
-    private fun towards(leg: ItineraryLeg): String = leg.title.substringAfter(' ')
+    private fun towards(leg: ItineraryLeg, sp: Speech): String =
+        if (sp.isRomanian) leg.title.removePrefix(RO_SKI).removePrefix(RO_TAKE).trim() else leg.title.substringAfter(' ')
+
+    private const val RO_SKI = "Coboară pe"
+    private const val RO_TAKE = "Ia"
+    private const val RO_RIDE = "Urcă cu"
 
     /** Runs shorter than this are folded into the step next to them (m). */
     const val SHORT_RUN = 80.0
@@ -182,7 +191,7 @@ object Itinerary {
         return listOf(r, n).filter { it.isNotEmpty() }.joinToString(" ")
     }
 
-    private fun leg(d: Draft, ways: Map<String, MapWay>): ItineraryLeg {
+    private fun leg(d: Draft, ways: Map<String, MapWay>, sp: Speech): ItineraryLeg {
         val steps = d.steps
         val distance = steps.sumOf { it.distance }
         val duration = steps.sumOf { it.duration }
@@ -193,13 +202,14 @@ object Itinerary {
             val way = ways[step.wayId]
             val type = way?.liftType?.displayName ?: "lift"
             val name = if (way != null) label(way.ref, way.name, drop = type) else step.title
-            val verb = if (step.riding) "Ride" else "Take"
-            return ItineraryLeg(LegKind.RIDE, listOf("$verb $type", name, if (step.riding) "to the top" else "").filter { it.isNotBlank() }.joinToString(" "),
+            val verb = if (step.riding) sp.t("Ride", RO_RIDE) else sp.t("Take", RO_TAKE)
+            val noun = sp.t(type, Speech.roLiftNoun(way?.liftType))
+            return ItineraryLeg(LegKind.RIDE, listOf("$verb $noun", name, if (step.riding) sp.t("to the top", "până sus") else "").filter { it.isNotBlank() }.joinToString(" "),
                 emptyList(), distance, duration, start, end, null, way?.liftType, steps)
         }
         val pistes = steps.filter { it.type == WayType.PISTE }
         if (d.kind == LegKind.WALK || pistes.isEmpty()) {
-            return ItineraryLeg(LegKind.WALK, "Walk", emptyList(), distance, duration, start, end, null, null, steps)
+            return ItineraryLeg(LegKind.WALK, sp.t("Walk", "Pe jos"), emptyList(), distance, duration, start, end, null, null, steps)
         }
         // The run's own pieces give its colours, in order ("blue/red"); unnamed bits only when that's all there is.
         val own = pistes.filter { runKey(ways[it.wayId]) == d.key }.ifEmpty { pistes }
@@ -209,7 +219,10 @@ object Itinerary {
         val main = own.maxBy { it.distance }
         val way = ways[main.wayId]
         val name = if (d.key != null && way != null) label(way.ref, way.name) else ""
-        val title = listOf("Ski", colourText, name).filter { it.isNotBlank() }.joinToString(" ")
+        val roColour = colours.map { Speech.roColour(it) }.distinct().joinToString("/")
+        // "Coboară pe roșie 73", but "Coboară pe pârtia 73" when the colour is unknown or is not one ("de freeride").
+        val ro = if (roColour.isEmpty() || roColour.startsWith("de ")) "pârtia $roColour".trim() else roColour
+        val title = (if (sp.isRomanian) listOf(RO_SKI, ro, name) else listOf("Ski", colourText, name)).filter { it.isNotBlank() }.joinToString(" ")
         val hardest = own.mapNotNull { ways[it.wayId]?.signedDifficulty }.maxByOrNull { it.ordinal }
         return ItineraryLeg(LegKind.SKI, title, listOfNotNull(name.ifBlank { null }), distance, duration, start, end, hardest, null, steps)
     }

@@ -3,6 +3,8 @@ package app.pistio.core.i18n
 import app.pistio.core.map.LiftType
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.PisteDifficulty
+import app.pistio.core.map.PointOfInterest
+import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
 import app.pistio.core.map.capitalizeFirst
 import app.pistio.core.social.AliasBook
@@ -61,6 +63,35 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
                 if (label.isEmpty()) noun else "$noun $label"
             }
             WayType.CONNECTOR -> way.name ?: "Potecă"
+        }
+    }
+
+    /** What it is, in lower case: "red slope", "chairlift" / "pârtie roșie", "telescaun". */
+    fun kindLabel(way: MapWay): String {
+        if (lang == Lang.EN) return way.kindLabel
+        return when (way.type) {
+            WayType.PISTE -> way.signedDifficulty?.let { "pârtie ${roColour(it)}" } ?: "pârtie (dificultate necunoscută)"
+            WayType.LIFT -> roLiftKind(way.liftType)
+            WayType.CONNECTOR -> "potecă"
+        }
+    }
+
+    /**
+     * A place's name for a label. Without a name, what it is ("mountain restaurant" / "restaurant"). [map] puts
+     * the lift stations Pistio names itself ("Chairlift 5 Vigo (bottom)") in the skier's language.
+     */
+    fun poiName(poi: PointOfInterest, map: ResortMap?): String {
+        if (lang == Lang.EN) return poi.displayName
+        val lift = if (poi.id.startsWith(PointOfInterest.LIFT_BOTTOM)) map?.ways?.get(poi.id.removePrefix(PointOfInterest.LIFT_BOTTOM)) else null
+        if (lift != null) return "${shortName(lift)} (jos)"
+        return poi.name ?: when (poi.kind) {
+            PointOfInterest.Kind.RESTAURANT -> "restaurant"
+            PointOfInterest.Kind.BAR -> "bar"
+            PointOfInterest.Kind.TOILETS -> "toalete"
+            PointOfInterest.Kind.LIFT_STATION -> "stație"
+            PointOfInterest.Kind.MEETING_POINT -> "punct de întâlnire"
+            PointOfInterest.Kind.JUNCTION -> "intersecție"
+            PointOfInterest.Kind.OTHER -> "loc"
         }
     }
 

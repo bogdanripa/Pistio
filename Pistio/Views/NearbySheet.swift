@@ -47,11 +47,11 @@ struct NearbySheet: View {
                 Button { model.navigator.nearbyPanel = nil } label: {
                     Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary)
                 }
-                .accessibilityLabel("Close")
+                .accessibilityLabel(tr("Close", "Închide"))
             }
             if panel.away {
                 Text(sp.t(en: "You're not in \(panel.area) yet, so times are from the middle of the area.",
-                          ro: "Nu sunteți încă în \(panel.area), așa că timpii sunt din mijlocul domeniului."))
+                          ro: "Încă nu ești în \(panel.area), așa că timpii sunt din mijlocul domeniului."))
                     .font(.footnote)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
             }

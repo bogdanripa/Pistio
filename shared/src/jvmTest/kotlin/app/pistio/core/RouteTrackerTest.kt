@@ -275,7 +275,7 @@ class OnTheChairTest {
         val ms = app.pistio.core.guidance.ManeuverBuilder.build(r, map)
         assertTrue(ms.first().text.startsWith("Ride ") && ms.first().text.endsWith(" to the top."), ms.first().text)
         val ro = app.pistio.core.guidance.ManeuverBuilder.build(r, map, app.pistio.core.i18n.Speech.RO)
-        assertTrue(ro.first().text.startsWith("Urcați cu ") && ro.first().text.endsWith(" până sus."), ro.first().text)
+        assertTrue(ro.first().text.startsWith("Urcă cu ") && ro.first().text.endsWith(" până sus."), ro.first().text)
         assertTrue(ms.getOrNull(1)?.text?.startsWith("At the top") == true, ms.getOrNull(1)?.text)
         assertTrue(Itinerary.legs(r, map.ways).first().title.let { it.startsWith("Ride ") && it.endsWith(" to the top") })
     }

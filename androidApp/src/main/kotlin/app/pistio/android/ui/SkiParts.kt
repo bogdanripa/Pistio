@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -127,10 +128,10 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                     route.previewArea != null -> {
                         Text(route.title, style = MaterialTheme.typography.titleMedium)
-                        Text("Directions start once you're at ${route.previewArea}.", style = MaterialTheme.typography.bodyMedium)
+                        Text(sp.t("Directions start once you're at ${route.previewArea}.", "Indicațiile pornesc când ajungi la ${route.previewArea}."), style = MaterialTheme.typography.bodyMedium)
                     }
-                    route.state == RouteProgress.State.ARRIVED -> Text("Arrived: ${route.title}", style = MaterialTheme.typography.titleMedium)
-                    route.state == RouteProgress.State.OFF_ROUTE -> Text("Off route — no way back found", style = MaterialTheme.typography.titleMedium)
+                    route.state == RouteProgress.State.ARRIVED -> Text(sp.t("Arrived", "Ai ajuns") + ": ${route.title}", style = MaterialTheme.typography.titleMedium)
+                    route.state == RouteProgress.State.OFF_ROUTE -> Text(sp.t("Off route. No way back found", "Ai ieșit de pe traseu. Nu găsesc drum înapoi"), style = MaterialTheme.typography.titleMedium)
                     route.rerouting -> Text(sp.t("Rerouting…", "Recalculez…"), style = MaterialTheme.typography.titleMedium, color = Brand.Blue)
                     next != null -> {
                         route.distanceToNext?.let { Text(Format.distance(it), style = MaterialTheme.typography.labelLarge, color = Brand.Blue) }
@@ -142,7 +143,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                 if (route.awaitingStart) {
                     androidx.compose.material3.Button(onClick = { vm.startRoute() }, Modifier.padding(top = 6.dp),
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
-                        Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Go")
+                        Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.t("Go", "Pornim"))
                     }
                 } else androidx.compose.runtime.key(tick) {
                     Text("${route.title} · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
@@ -151,9 +152,9 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             }
             IconButton(onClick = { vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {
                 Icon(if (settings.voiceGuidance) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                    if (settings.voiceGuidance) "Mute voice guidance" else "Turn voice guidance on")
+                    if (settings.voiceGuidance) sp.t("Mute voice guidance", "Oprește vocea") else sp.t("Turn voice guidance on", "Pornește vocea"))
             }
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "End route") }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, sp.t("End route", "Oprește traseul")) }
         }
     }
     val reports by vm.contributions.all.collectAsStateWithLifecycle()
@@ -203,7 +204,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
     }
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val bubble = when {
-            listening -> heard ?: "Listening… try \"let's go to slope 32\""
+            listening -> heard ?: tr("Listening… try \"let's go to slope 32\"", "Te ascult… zi „du-mă la pârtia 32”")
             reply != null -> reply
             asked -> spoken?.announcement?.text
             else -> null
@@ -222,14 +223,18 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
             },
             containerColor = if (listening) Brand.Teal else Brand.Blue,
             contentColor = Color.White,
-        ) { Icon(Icons.Filled.Mic, if (listening) "Stop listening" else "Voice command") }
+        ) { Icon(Icons.Filled.Mic, if (listening) tr("Stop listening", "Oprește ascultarea") else tr("Voice command", "Vorbește cu Pistio")) }
     }
     LaunchedEffect(spoken?.id) {
         if (asked && !listening) { kotlinx.coroutines.delay(6000); asked = false }
     }
 }
 
-internal enum class SearchFilter(val label: String) { ALL("All"), SLOPES("Slopes"), LIFTS("Lifts") }
+internal enum class SearchFilter(private val en: String, private val ro: String) {
+    ALL("All", "Toate"), SLOPES("Slopes", "Pârtii"), LIFTS("Lifts", "Instalații");
+
+    val label: String get() = tr(en, ro)
+}
 
 /** Search slopes and lifts by name, number or colour; picking one opens its details. */
 @Composable
@@ -240,7 +245,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(SearchFilter.ALL) }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("Name, number or colour") }, singleLine = true)
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Name, number or colour", "Nume, număr sau culoare")) }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchFilter.entries.forEach { f -> FilterChip(filter == f, { filter = f }, { Text(f.label) }) }
         }
@@ -250,8 +255,9 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
         LazyColumn(Modifier.fillMaxWidth()) {
             items(results, key = { it.id }) { way -> WayRow(way, Modifier.fillMaxWidth().clickable { onShow(way) }); HorizontalDivider() }
             item {
-                Text("${(map.namedCoverage * 100).toInt()}% of slopes and lifts have a name or number. Coverage is incomplete — " +
-                    "tap a slope or lift to name or correct it.\n${map.attribution}",
+                Text(tr("${(map.namedCoverage * 100).toInt()}% of slopes and lifts have a name or number. Know a missing one? Tap it to add it.",
+                    "${(map.namedCoverage * 100).toInt()}% din pârtii și instalații au nume sau număr. Știi vreunul care lipsește? Atinge pârtia și adaugă-l.") +
+                    "\n${map.attribution}",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp).navigationBarsPadding())
             }
         }
@@ -433,7 +439,7 @@ private fun MyPhotoRow(vm: AppViewModel) {
         }
         Column(Modifier.padding(start = 14.dp)) {
             TextButton(onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                Text(if (picture == null) "Add a photo" else "Change photo")
+                Text(if (picture == null) tr("Add a photo", "Pune o poză") else tr("Change photo", "Schimbă poza"))
             }
             if (custom) TextButton(onClick = {
                 busy = true
@@ -441,8 +447,8 @@ private fun MyPhotoRow(vm: AppViewModel) {
                     picture = runCatching { vm.container.server.deletePhoto() }.getOrNull()
                     custom = false; busy = false
                 }
-            }) { Text("Use my Google photo") }
-            if (failed) Text("Couldn't upload. Check your connection.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }) { Text(tr("Use my Google photo", "Pune poza de la Google")) }
+            if (failed) Text(tr("Couldn't upload. Check your connection.", "Nu s-a încărcat. Verifică netul."), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
