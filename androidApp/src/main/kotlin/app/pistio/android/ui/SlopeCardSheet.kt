@@ -120,8 +120,10 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                 }
                 // Not at the largest font sizes: the name then runs into the stripes' corner.
                 if (!large) {
-                    stripe(accent.copy(alpha = 0.9f), -110f, -40f, 160f)
-                    stripe(Color.White.copy(alpha = 0.9f), 56f, -60f, 14f)
+                    // A long name takes more lines, down where the stripes lean in: then they stand further right.
+                    val aside = if (d.title.length > 20) 50f else 0f
+                    stripe(accent.copy(alpha = 0.9f), -110f - aside, -40f, 160f)
+                    stripe(Color.White.copy(alpha = 0.9f), 56f - aside, -60f, 14f)
                 }
             }) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -212,10 +214,10 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                 }
                 val haptic = LocalHapticFeedback.current
                 SlopeCard.reportOrder.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { k ->
                             val on = LiveReports.mine(all, vm.userId, map.id, way.id, k, now) != null
-                            ReportLine(k, sp, on = on, modifier = Modifier.weight(1f)) {
+                            ReportLine(k, sp, on = on, modifier = Modifier.weight(1f).fillMaxHeight()) {
                                 if (!on) {
                                     vm.submit(k, way, "")
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)

@@ -422,7 +422,13 @@ struct NicknameSheet: View {
         let groups = model.social.activeGroups
         NavigationStack {
             Form {
-                TextField(sp.texts.n1TheYellowBubble, text: $phrase)
+                // The question is a heading, not the bar's title: there a slope's name never fits.
+                Section {
+                    TextField(sp.texts.n1TheYellowBubble, text: $phrase)
+                } header: {
+                    Text(sp.texts.whatDoYouCall(shortName: sp.shortName(way: way)))
+                        .font(.body(17, .heavy)).foregroundStyle(CardColor.ink).textCase(nil).fitLines(nil)
+                }
                 Picker(sp.texts.whoUsesThisName, selection: $groupId) {
                     Text(sp.texts.justMeTitle).tag(String?.none)
                     ForEach(groups, id: \.id) { g in Text(g.name).tag(Optional(g.id)) }
@@ -434,7 +440,6 @@ struct NicknameSheet: View {
                     }
                 }
             }
-            .navigationTitle(sp.texts.whatDoYouCall(shortName: sp.shortName(way: way)))
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 if !chosen { groupId = groups.max { $0.createdAt < $1.createdAt }?.id; chosen = true }
@@ -455,6 +460,7 @@ struct NicknameSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
     }
 }
 

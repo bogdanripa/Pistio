@@ -615,6 +615,24 @@ struct TileRows<Tile: View>: View {
     }
 }
 
+/// Two by two, each pair as tall as its taller one (a `LazyVGrid` leaves the shorter one short).
+struct EvenPairs<Tile: View>: View {
+    let count: Int
+    @ViewBuilder let tile: (Int) -> Tile
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(Array(stride(from: 0, to: count, by: 2)), id: \.self) { i in
+                HStack(spacing: 10) {
+                    tile(i)
+                    if i + 1 < count { tile(i + 1) } else { Color.clear }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 struct TileLabel: View {
     let symbol: String
     let label: String
