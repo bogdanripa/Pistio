@@ -75,6 +75,7 @@ final class ResortStore {
             isLoading = false; loadingName = nil; loadingSince = nil
             Diag.log("area", "load", ["id": info.id, "source": "memory", "ms": 0])
             show(map, info)
+            refreshIfOld(info)
             return
         }
         let t0 = Date()
@@ -97,10 +98,11 @@ final class ResortStore {
             #endif
             if forceRefresh || !FileManager.default.fileExists(atPath: file.path) {
                 let t1 = Date()
-                let (data, from) = try await download(info)
+                let (data, from, etag) = try await download(info)
                 source = from
                 downloadMs = Int(Date().timeIntervalSince(t1) * 1000)
                 try data.write(to: file, options: .atomic)
+                checked(info.id, etag: etag)
                 if !downloaded.contains(info) {
                     downloaded.append(info)
                     FileStore.writeText(PistioJson.shared.encodeResorts(list: downloaded), to: indexURL)
@@ -122,6 +124,7 @@ final class ResortStore {
             // one wins, this map stays cached only.
             guard loadToken == token else { Diag.log("area", "load_superseded", ["id": info.id]); return }
             show(map, info)
+            refreshIfOld(info)
         } catch {
             Diag.error("area", "load_failed", error, ["id": info.id, "name": info.name, "source": source, "ms": Int(Date().timeIntervalSince(t0) * 1000)])
             failed = info
@@ -186,8 +189,9 @@ final class ResortStore {
         let file = dir.appendingPathComponent("\(info.id).json")
         do {
             if !FileManager.default.fileExists(atPath: file.path) {
-                let (data, _) = try await download(info)
+                let (data, _, etag) = try await download(info)
                 try data.write(to: file, options: .atomic)
+                checked(info.id, etag: etag)
                 if !downloaded.contains(info) {
                     downloaded.append(info)
                     FileStore.writeText(PistioJson.shared.encodeResorts(list: downloaded), to: indexURL)
@@ -211,12 +215,84 @@ final class ResortStore {
         }
     }
 
-    /// Pistio's server keeps a copy of each ski area's map; the public OpenStreetMap servers are the fallback.
-    private func download(_ info: ResortInfo) async throws -> (Data, String) {
+    /// The area's ready-made file first, then Pistio's server; the public OpenStreetMap servers are the last resort.
+    /// Also says where it came from, and the file's version.
+    private func download(_ info: ResortInfo) async throws -> (Data, String, String?) {
+        if case .map(let data, let etag) = await fromFiles(info, etag: nil) { return (data, "file", etag) }
         let query = OsmImporter.shared.overpassQuery(box: info.box)
-        if let data = await fromPistio(info, query: query) { return (data, "server") }
+        if let data = await fromPistio(info, query: query) { return (data, "server", nil) }
         Diag.log("area", "server_miss", ["id": info.id], level: "warn")
-        return (try await overpass(query, timeout: 180), "overpass")
+        return (try await overpass(query, timeout: 180), "overpass", nil)
+    }
+
+    private enum FileAnswer { case map(Data, etag: String?), unchanged, noFile, failed }
+
+    /// The ready-made map (`MapFiles`), only if it isn't the version the phone has.
+    private func fromFiles(_ info: ResortInfo, etag: String?) async -> FileAnswer {
+        guard let url = MapFiles.shared.url(id: info.id).flatMap({ URL(string: $0) }) else { return .noFile }
+        if Connectivity.forcedOffline { return .failed }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        if let etag { req.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        guard let (data, response) = try? await URLSession.shared.data(for: req),
+              let http = response as? HTTPURLResponse else { return .failed }
+        switch http.statusCode {
+        case 200 where data.first == UInt8(ascii: "{"): return .map(data, etag: http.value(forHTTPHeaderField: "ETag"))
+        case 304: return .unchanged
+        case 404: return .noFile
+        default: return .failed
+        }
+    }
+
+    private var versionsURL: URL { dir.appendingPathComponent("versions.json") }
+    @ObservationIgnored private lazy var versions = MapFiles.shared.decode(s: FileStore.readText(versionsURL))
+
+    private func checked(_ id: String, etag: String?) {
+        versions = versions.checked(id: id, etag: etag, now: Date().epoch)
+        FileStore.writeText(MapFiles.shared.encode(v: versions), to: versionsURL)
+    }
+
+    /// When a newer map was last looked for without an answer.
+    @ObservationIgnored private var lookedAt: [String: Date] = [:]
+
+    /// A saved map a week old: looks for a newer one, quietly. The map on screen stays as it is (a route may be
+    /// running on it); the new one shows the next time the area opens.
+    private func refreshIfOld(_ info: ResortInfo) {
+        let id = info.id
+        let file = dir.appendingPathComponent("\(id).json")
+        guard Connectivity.shared.online,
+              let saved = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date,
+              versions.due(id: id, savedAt: saved.epoch, now: Date().epoch),
+              Date().timeIntervalSince(lookedAt[id] ?? .distantPast) > MapFiles.shared.RETRY_AFTER else { return }
+        lookedAt[id] = Date()
+        Task(priority: .utility) {
+            var found: (Data, String?)?
+            switch await fromFiles(info, etag: versions.etag(id: id)) {
+            case .map(let data, let etag): found = (data, etag)
+            case .unchanged:
+                checked(id, etag: versions.etag(id: id))
+                Diag.log("area", "refresh", ["id": id, "result": "same"])
+                return
+            case .noFile: found = await fromPistio(info, query: OsmImporter.shared.overpassQuery(box: info.box)).map { ($0, nil) }
+            case .failed: break
+            }
+            guard let (data, etag) = found, let text = String(data: data, encoding: .utf8) else {
+                Diag.log("area", "refresh", ["id": id, "result": "failed"], level: "warn")
+                return
+            }
+            let name = info.name
+            // Only a map that opens and has slopes or lifts replaces the saved one.
+            let map = await Task.detached(priority: .utility) {
+                try? PistioCore.shared.buildMap(id: id, name: name, overpassJson: text)
+            }.value
+            guard let map, !map.ways.isEmpty, (try? data.write(to: file, options: .atomic)) != nil else {
+                Diag.log("area", "refresh", ["id": id, "result": "unusable"], level: "warn")
+                return
+            }
+            checked(id, etag: etag)
+            if recent[id] != nil { recent[id] = map }
+            Diag.log("area", "refresh", ["id": id, "result": "new", "ways": map.ways.count])
+        }
     }
 
     private func fromPistio(_ info: ResortInfo, query: String) async -> Data? {
