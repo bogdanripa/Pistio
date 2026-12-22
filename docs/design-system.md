@@ -152,6 +152,16 @@ Like a friend on the lift: short, warm, a bit cheeky, never corporate.
 
 Every build that touches UI passes this before shipping. Open each changed screen on the smallest phone, light and dark, iOS and Android. A failure blocks that screen, not the build.
 
+### Screen tour: every build, before upload
+
+Every build, whatever changed in it, gets the screen tour: pictures of every tab, main sheet, dialog and empty state, on a small and a regular iPhone and Android phone, in English and Romanian. No build is uploaded until someone has looked at every page and the tour passes.
+
+- On GitHub: the `screens` workflow, by itself on a pull request that changes what people see, or by hand on any branch. The pages are its artifacts.
+- On the Mac: `tools/screens/ios.sh` and, with an emulator running, `tools/screens/android.sh`.
+- The tour fails by itself on cut-off text, on buttons side by side with different heights, and on a screen it can't reach. The rest takes eyes: uneven lines and edges, wrapped labels with room to spare, things on top of each other, the wrong language, empty areas.
+- A new screen, sheet or empty state joins the tour in the pull request that adds it (`ScreenTourUITests.swift`, `ScreenTourTest.kt`).
+
+- [ ] The screen tour passes and someone has looked at every page.
 - [ ] No text truncated with "..." at default and largest text size.
 - [ ] No control repeats the name shown in the header.
 - [ ] The screen has a hero element, not only rows.
