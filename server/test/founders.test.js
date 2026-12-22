@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import pg from 'pg';
 import http from 'node:http';
 import { createApp, migrate } from '../server.js';
-import { attributeSignup, founderProgress, recordVerifiedDay, checkRecording, syncBadgeDay } from '../founders.js';
+import { attributeSignup, founderProgress, recordVerifiedDay, checkRecording, syncBadgeDay, badgeStep } from '../founders.js';
 
 const boxes = new Map([['poiana-brasov', [45.565,25.52,45.61,25.58]]]);
 const start = Math.floor(Date.now()/1000) - 300;
@@ -135,4 +135,45 @@ test('founder attribution, activation, sequential awards and the final slot', { 
   assert.equal((await progress('a')).remaining, 0);
   await pool.query("DELETE FROM users WHERE id='a1'");
   assert.equal((await progress('a')).badge, 1);
+});
+
+test('a badge step is tried twice and never throws', async t => {
+  const events = [];
+  t.mock.method(console, 'log', line => events.push(JSON.parse(line)));
+  let calls = 0;
+  assert.equal(await badgeStep('day', async () => { if (++calls === 1) throw Object.assign(new Error('private detail'), { code: '40P01' }); return 'done'; }), 'done');
+  assert.deepEqual(events, [{ category: 'founders', event: 'step_failed', step: 'day', attempt: 1, code: '40P01' }]);
+  calls = 0;
+  assert.equal(await badgeStep('day', async () => { calls++; throw new Error('down'); }), undefined);
+  assert.equal(calls, 2);
+});
+
+test('badges failing never fails an accepted invite or a stored backup', { skip: !url }, async t => {
+  const schema = 'founder_down_' + process.pid;
+  const pool = new pg.Pool({ connectionString: url, options: '-c search_path=' + schema });
+  await pool.query('CREATE SCHEMA ' + schema);
+  t.after(async () => { await pool.query('DROP SCHEMA ' + schema + ' CASCADE'); await pool.end(); });
+  await migrate(pool);
+  const stored = [];
+  const app = createApp({ pool, backupStore: { async put(key) { stored.push(key); }, async list() { return []; } }, verify: async token => ({ id: token, name: token }),
+    dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 } });
+  const server = http.createServer(app);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port + '/api';
+  await pool.query("INSERT INTO users (id,name) VALUES ('host','host')");
+  await pool.query("INSERT INTO invites(id,from_id,expires_at) VALUES ('link','host',extract(epoch FROM now()) + 600)");
+  const { token } = await (await fetch(base + '/session', { method: 'POST', body: JSON.stringify({ idToken: 'guest' }) })).json();
+  const headers = { authorization: 'Bearer ' + token };
+  await pool.query('ALTER TABLE founder_referrals RENAME TO broken_referrals');
+
+  const accepted = await fetch(base + '/invites/link/accept', { method: 'POST', headers });
+  assert.equal(accepted.status, 200);
+  assert.equal((await accepted.json()).joined, true);
+  assert.equal((await pool.query('SELECT 1 FROM friendships')).rowCount, 2);
+
+  const upload = await fetch(base + '/backup/days/day/1-2-00000000', { method: 'PUT',
+    headers: { ...headers, 'x-pistio-badges': '1' }, body: zlib.deflateRawSync(JSON.stringify(recording)) });
+  assert.equal(upload.status, 200);
+  assert.equal(stored.length, 1);
 });

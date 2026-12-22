@@ -36,6 +36,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS founder_tracks ON founder_days(track_hash);`;
 
 const log = (event, data) => console.log(JSON.stringify({ category: 'founders', event, ...data }));
 
+/**
+ * Badges come second: an error here must never fail the request that triggered it. Both steps are safe to
+ * repeat, so one more try covers a brief database error. After that the credit is lost, and the log says so.
+ */
+export async function badgeStep(step, work) {
+  for (const attempt of [1, 2]) {
+    try { return await work(); } catch (e) { log('step_failed', { step, attempt, code: e.code || 'unknown' }); }
+  }
+}
+
 // Called only for a newly created account with its acquisition invite. An existing friendship,
 // an invitation sent, or a later group membership is never sufficient evidence by itself.
 export async function attributeSignup(db, skier, inviteId) {
