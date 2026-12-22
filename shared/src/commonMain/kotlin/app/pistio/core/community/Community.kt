@@ -46,7 +46,6 @@ enum class ContributionKind(val label: String, val isTemporary: Boolean, /** Sec
     companion object {
         /** One-tap live reports, most common first (the order of the report grid). */
         val liveReports = listOf(CROWDING, LONG_QUEUE, ACCIDENT, ICY, CLOSURE, FOG, GREAT_SNOW, HAZARD)
-        val quickReports = liveReports
     }
 }
 
@@ -347,13 +346,6 @@ class ContributionBook(initial: List<Contribution> = emptyList(), val policy: Mo
         refresh(now)
         diagnostics.merged(sent, snapshot, before != items, elapsedMs)
         return before != items
-    }
-
-    /** What still has to go to the server once it exists, oldest first. */
-    fun outbox(): List<Contribution> = items.filter { it.syncedAt == null }.sortedBy { it.createdAt }
-
-    fun markSynced(ids: Collection<String>, at: Double) {
-        for (i in items.indices) if (items[i].id in ids) items[i] = items[i].copy(syncedAt = at)
     }
 
     fun confirm(id: String, user: String, now: Double) =

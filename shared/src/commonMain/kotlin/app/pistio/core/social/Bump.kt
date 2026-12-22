@@ -84,6 +84,7 @@ object Bump {
     /** Only the phone with the larger id registers an invite; the other accepts it (one server call each). */
     fun registersInvite(meId: String, peerId: String): Boolean = meId > peerId
 
+    /** Swift sees it as `doNewInviteId` (Objective-C keeps names that start with "new" for itself). */
     fun newInviteId(): String = Uuid.random().toString()
     fun inviteExpiry(now: Double): Double = now + INVITE_TTL_S
 }

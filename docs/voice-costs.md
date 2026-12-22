@@ -23,18 +23,14 @@ As an **optional fallback** for what the rules don't understand:
 - "Where can we get lunch with a view that Ana can reach too?"
 - "Which lift has the shortest queue right now?"
 
-`AssistantPolicy` (`shared/…/assistant/Assistant.kt`) already decides, request by request:
+Request by request, it would go like this (not built; nothing is sent anywhere today):
 
-- **LOCAL**: the parser understood it. Free, always used first.
-- **CLOUD**: not understood, the plan allows the cloud, and the phone is online. Goes to the Pistio
-  backend, which calls the LLM.
-- **OFFLINE / LIMIT_REACHED / UNAVAILABLE**: the skier gets the local answer ("try 'take me to slope 32'"),
-  plus an upgrade offer when the allowance is used up.
+- Understood on the phone: free, always used first.
+- Not understood, the plan allows the cloud, and the phone is online: goes to the Pistio backend, which calls the LLM.
+- Offline, or the allowance is used up: the skier gets the local answer ("try 'take me to slope 32'").
 
-**Metering is already on.** Both apps count, per month, how many requests were handled locally and how
-many *would have needed* the LLM (`AssistantUsage.wouldNeedCloud`). Today's plan is `LOCAL_ONLY`, so
-nothing is sent. Before building the cloud fallback, collect these counts in the pilot. If almost
-everything is understood locally, the LLM is a small cost, or not needed yet.
+Before building it, look at how many `voice` / `command` diagnostic events weren't understood. If almost everything is
+understood on the phone, the LLM isn't needed yet.
 
 ## Estimated LLM cost per request
 
@@ -73,7 +69,7 @@ consented pilot requests. Start with the cheapest model that passes.
 
 ## The plan
 
-1. **Now: local only, metered.** Plan `LOCAL_ONLY`. Ship, and collect `wouldNeedCloud` counts in the pilot.
+1. **Now: local only.** Ship, and watch how many `voice` / `command` events were not understood.
 2. **Launch: Pistio covers it.** Plan `LAUNCH`: the cloud fallback is on, unlimited for users, everything
    metered (requests and tokens per user). The backend enforces what the app can't:
    - Verify the Google ID token on every call; no anonymous use.

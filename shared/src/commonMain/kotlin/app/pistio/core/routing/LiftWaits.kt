@@ -44,10 +44,6 @@ object LiftWaits {
     /** The lift type's default, moved toward this skier's own measured waits ([SkierProfile.liftDeadTime]). */
     fun typical(t: LiftType, profile: SkierProfile): Double = profile.liftDeadTime[t.osmValue] ?: t.boardingTime
 
-    /** Expected wait at [way]'s bottom station (s) for a skier setting off now. */
-    fun deadTime(way: MapWay, t: LiftType, profile: SkierProfile, conditions: RoutingConditions): Double =
-        estimate(way, t, profile, conditions, 0.0).seconds
-
     /**
      * Expected wait at [way]'s bottom station for a skier reaching it [elapsed] seconds after
      * [RoutingConditions.departAt]: live (fading with age and distance) → usual for that half hour →

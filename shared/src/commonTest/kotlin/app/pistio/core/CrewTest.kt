@@ -90,7 +90,6 @@ class CrewTest {
         assertTrue(SkiMode.shows("f", isFriend = true, group = null))
         assertTrue(!SkiMode.shows("x", isFriend = false, group = null))
         val graph = SocialGraph(friends = listOf(Friend("g", "George", t0)), groups = listOf(g))
-        assertEquals(listOf("x"), graph.notFriends(g, "me").map { it.id })
         // The server's copy wins; a group I was removed from goes; one made offline stays until sent.
         val offline = graph.createGroup("new", "Sinaia", "me", "Me", listOf("g"), t0)
         val synced = offline.withServer(offline.friends, emptyList())

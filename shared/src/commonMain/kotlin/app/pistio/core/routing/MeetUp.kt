@@ -24,7 +24,6 @@ data class MeetUpPlan(
     val unreachable: List<String>,
     /** Seconds until the last person arrives — what the planner minimises. */
     val latestArrival: Double,
-    val totalTravel: Double,
 )
 
 /** Smart Meet Up: individual routes for the whole group to one meeting point. */
@@ -84,7 +83,7 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
             if (r != null) routes[p.id] = r else unreachable += p.id
         }
         val durations = routes.values.map { it.duration }
-        return MeetUpPlan(node, name, routes, unreachable, durations.maxOrNull() ?: 0.0, durations.sum())
+        return MeetUpPlan(node, name, routes, unreachable, durations.maxOrNull() ?: 0.0)
     }
 }
 

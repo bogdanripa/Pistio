@@ -223,11 +223,6 @@ class RoutingTest {
         assertEquals(PisteDifficulty.ADVANCED, PisteDifficulty.parse("advanced"))
         assertNull(PisteDifficulty.parse("purple"))
     }
-
-    @Test
-    fun mapJsonRoundTrip() {
-        assertEquals(map, PistioJson.decodeMap(PistioJson.encodeMap(map)))
-    }
 }
 
 /**

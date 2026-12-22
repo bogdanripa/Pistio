@@ -141,10 +141,10 @@ class DayInsightsTest {
         assertTrue(DayInsights.subtitle(rows[1], sp).contains("top 36 km/h"), DayInsights.subtitle(rows[1], sp))
         assertTrue(DayInsights.label(rows[1], sp).startsWith("Black 7 · "))
 
-        val runPieces = insights.piecesOf(1)
+        val runPieces = insights.pieces.filter { it.entry == 1 }
         assertTrue(runPieces.isNotEmpty())
         assertTrue(runPieces.any { it.color == PisteMapStyle.pisteColor(black.difficulty) })
-        assertTrue(insights.piecesOf(0).all { it.dashed && it.color == DayInsights.LIFT })
+        assertTrue(insights.pieces.filter { it.entry == 0 }.all { it.dashed && it.color == DayInsights.LIFT })
 
         assertEquals("Fortini", assertNotNull(insights.favouriteLift).way.name)
         assertEquals("7", assertNotNull(insights.mostSkiedSlope).way.ref)

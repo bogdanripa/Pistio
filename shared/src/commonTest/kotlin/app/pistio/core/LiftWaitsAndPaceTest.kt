@@ -31,10 +31,11 @@ class LiftWaitsAndPaceTest {
         assertEquals(120.0, LiftType.T_BAR.boardingTime)
         val p = SkierProfile.INTERMEDIATE
         val t = ursul.liftType!!
-        assertEquals(t.boardingTime, LiftWaits.deadTime(ursul, t, p, RoutingConditions(now)))
+        fun deadTime(c: RoutingConditions) = LiftWaits.estimate(ursul, t, p, c, 0.0).seconds
+        assertEquals(t.boardingTime, deadTime(RoutingConditions(now)))
         // A short reported queue doesn't make it shorter than usual; a long one replaces it, plus getting on.
-        assertEquals(t.boardingTime, LiftWaits.deadTime(ursul, t, p, RoutingConditions(now, queueDelay = mapOf(ursul.id to 30.0))))
-        assertEquals(660.0, LiftWaits.deadTime(ursul, t, p, RoutingConditions(now, queueDelay = mapOf(ursul.id to 600.0))))
+        assertEquals(t.boardingTime, deadTime(RoutingConditions(now, queueDelay = mapOf(ursul.id to 30.0))))
+        assertEquals(660.0, deadTime(RoutingConditions(now, queueDelay = mapOf(ursul.id to 600.0))))
     }
 
     @Test

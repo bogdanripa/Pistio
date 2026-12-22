@@ -253,9 +253,6 @@ class Navigator(
         if (settings.current.voiceGuidance) speaker.speak(a.text)
     }
 
-    /** Called with every understood-or-not request, for usage metering (see docs/voice-costs.md). */
-    var onVoiceParsed: ((app.pistio.core.voice.VoiceCommand) -> Unit)? = null
-
     /** Set by the regroup controller: answers "where is everyone?". */
     var groupStatus: (() -> String)? = null
 
@@ -391,7 +388,6 @@ class Navigator(
         val asked = askedEnd
         askedEnd = null
         val cmd = asked?.let { VoiceCommands.answerEnd(text, it, s) } ?: VoiceCommands.parse(text, map, s)
-        onVoiceParsed?.invoke(cmd)
         Diag.log("voice", "command", mapOf("text" to text, "intent" to cmd.intent.name, "way" to cmd.way?.id, "askEnd" to cmd.askEnd, "dest" to cmd.destinationName))
         val notFollowing = s.t("You're not following a route.", "Nu urmați niciun traseu.")
         val reply: String = when (cmd.intent) {

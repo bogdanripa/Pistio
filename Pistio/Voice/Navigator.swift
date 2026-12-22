@@ -435,7 +435,6 @@ final class Navigator {
         askedEnd = nil
         let cmd = asked.flatMap { VoiceCommands.shared.answerEnd(text: text, way: $0, s: sp) }
             ?? PistioCore.shared.parseVoice(text: text, map: model.map, speech: sp)
-        recordUsage(cmd)
         Diag.log("voice", "command", ["text": text, "intent": cmd.intent.name, "way": cmd.way?.id, "askEnd": cmd.askEnd, "dest": cmd.destinationName])
         let notFollowing = sp.t(en: "You're not following a route.", ro: "Nu urmați niciun traseu.")
         let reply: String
@@ -506,18 +505,6 @@ final class Navigator {
             } else { answer(reply) }
         } else { lastReply = reply }
         return reply
-    }
-
-    /// Voice usage per month: handled on the phone vs. would need the (future, paid) cloud
-    /// assistant. See docs/voice-costs.md.
-    private func recordUsage(_ cmd: VoiceCommand) {
-        let d = UserDefaults.standard
-        let old = d.string(forKey: "assistantUsage").flatMap { try? PistioJson.shared.decodeUsage(s: $0) }
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM"
-        f.locale = Locale(identifier: "en_US_POSIX")
-        let new = PistioCore.shared.recordVoiceUsage(usage: old, command: cmd, month: f.string(from: Date()))
-        d.set(PistioJson.shared.encodeUsage(usage: new), forKey: "assistantUsage")
     }
 
     private func whereAmI(_ sp: Speech) -> String {
