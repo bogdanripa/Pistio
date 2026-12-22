@@ -358,8 +358,6 @@ final class PistioServer {
         _ = try await call("PUT", "/api/notifications", ["friendDays": friendDays])
     }
 
-    func pauseLocation() async throws { _ = try await call("PUT", "/api/location", ["paused": true]) }
-
     func wayReports(area: String, vote: WayVote?) async throws -> String {
         if let vote {
             let body = try JSONSerialization.jsonObject(with: Data(vote.body().utf8)) as? [String: Any]

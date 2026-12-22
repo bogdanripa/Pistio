@@ -295,8 +295,6 @@ class PistioServer(context: Context) {
     /** Whether I hear when friends start skiing. */
     suspend fun setNotifications(friendDays: Boolean) { call("PUT", "/api/notifications", JSONObject().put("friendDays", friendDays)) }
 
-    suspend fun pauseLocation() { call("PUT", "/api/location", JSONObject().put("paused", true)) }
-
     suspend fun wayReports(area: String, vote: app.pistio.core.community.WayVote?): String {
         val path = "/api/community/reports"
         return if (vote == null) call("GET", "$path?area=${enc(area)}").toString()

@@ -496,6 +496,11 @@ class AppContainer(app: Application) {
         // The automatic ski day: while recording, the usual presence check every 10 minutes (leaving the area stops
         // a day that started by itself); starting or stopping changes what the phone is asked for.
         tracker.listeners += { p -> if (tracker.state.value.isRecording) presence.onRecordingFix(p) }
+        // Here and not with the screens: a day that started by itself has none, and friends should see it too.
+        tracker.listeners += { p ->
+            if (settings.current.shareLiveLocation) friends.publish(p, tracker.state.value.activity)
+            if (tracker.state.value.isRecording) social.skied()
+        }
         scope.launch {
             tracker.state.map { it.isRecording }.distinctUntilChanged().collect { rec -> runCatching { presence.recordingChanged(rec) } }
         }
