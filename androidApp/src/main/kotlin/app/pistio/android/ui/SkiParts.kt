@@ -439,7 +439,7 @@ private fun MyPhotoRow(vm: AppViewModel) {
         }
         Column(Modifier.padding(start = 14.dp)) {
             TextButton(onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                Text(if (picture == null) tr("Add a photo", "Pune o poză") else tr("Change photo", "Schimbă poza"))
+                Text(if (picture == null) tr("Add a photo", "Adaugă o poză") else tr("Change photo", "Schimbă poza"))
             }
             if (custom) TextButton(onClick = {
                 busy = true
@@ -447,8 +447,8 @@ private fun MyPhotoRow(vm: AppViewModel) {
                     picture = runCatching { vm.container.server.deletePhoto() }.getOrNull()
                     custom = false; busy = false
                 }
-            }) { Text(tr("Use my Google photo", "Pune poza de la Google")) }
-            if (failed) Text(tr("Couldn't upload. Check your connection.", "Nu s-a încărcat. Verifică netul."), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }) { Text(tr("Use my Google photo", "Folosește poza de la Google")) }
+            if (failed) Text(tr("Couldn't upload. Check your connection.", "N-a mers încărcarea. Verifică netul."), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

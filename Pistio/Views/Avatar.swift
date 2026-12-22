@@ -33,7 +33,7 @@ struct Avatar: View {
     }
 }
 
-/// Settings row: my picture (from Google sign-in by default), with tr("Change photo", "Schimbă poza") and "Use Google photo".
+/// Settings row: my picture (from Google sign-in by default), with "Change photo" and "Use Google photo".
 struct MyPhotoRow: View {
     @Environment(AppModel.self) private var model
     @State private var picture: String?
