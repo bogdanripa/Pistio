@@ -26,7 +26,7 @@ import { TESTFLIGHT_SCHEMA, createBudget, createNotifier, createRateLimiter, val
 import { createPlaces } from './places.js';
 import { SESSIONS_SCHEMA, createSessions } from './sessions.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
-import { testConfig, testKeyMatches, testUser } from './testaccounts.js';
+import { testConfig, testKeyMatches, testUser, isSandbox } from './testaccounts.js';
 import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, cleanHeading, fixTime, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
 import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
 import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
@@ -325,7 +325,7 @@ export function createApp({
 }) {
   const q = (text, params) => pool.query(text, params);
 
-  const sessions = createSessions({ q, HttpError, readJson, str, hash: sha256 });
+  const sessions = createSessions({ q, HttpError, readJson, str, hash: sha256, testOn: () => testConfig(env) !== null });
   const { auth } = sessions;
 
   async function social(me) {
@@ -664,12 +664,14 @@ export function createApp({
         `SELECT i.id, i.from_id, i.group_id, i.group_link, i.expires_at, u.name, ${PIC('u')} AS picture
            FROM invites i JOIN users u ON u.id = i.from_id WHERE i.id = $1`, [params.id]);
       const inv = r.rows[0];
-      if (!inv) throw new HttpError(404, 'unknown_invite');
+      // Store reviewers, test accounts and real people never meet: across worlds an invite doesn't exist.
+      if (!inv || !sameWorld(me, inv.from_id)) throw new HttpError(404, 'unknown_invite');
       const t = now();
       if (t > inv.expires_at) throw new HttpError(410, 'expired');
       let group = null;
       if (inv.group_id) {
-        group = (await q(`SELECT id FROM ski_groups g WHERE id = $1 AND ${ACTIVE('g', '$2')}`, [inv.group_id, t])).rows[0];
+        group = (await q(`SELECT id, owner_id FROM ski_groups g WHERE id = $1 AND ${ACTIVE('g', '$2')}`, [inv.group_id, t])).rows[0];
+        if (group && !sameWorld(me, group.owner_id)) throw new HttpError(404, 'unknown_invite');
         if (!group && inv.group_link) throw new HttpError(410, 'expired');
         // Whoever sent a personal invite must still be in the group: once they're out, it only makes us friends.
         if (group && !inv.group_link && !(await inGroup(group.id, inv.from_id))) group = null;
@@ -801,7 +803,8 @@ export function createApp({
       if (!queueLimit(me)) throw new HttpError(429, 'slow_down');
       const { area, samples } = cleanSamples(await readJson(req), now());
       if (!area) throw new HttpError(400, 'no_area');
-      if (!samples.length) return { ok: true, stored: 0 };
+      // Store reviewers and test accounts never feed the waits real skiers see.
+      if (!samples.length || isSandbox(me)) return { ok: true, stored: 0 };
       // The crowd's usual ride per lift, to judge rides sent without the lift's length (apps before build 12).
       const t = now();
       const hist = await q('SELECT lift_id, ride_s, measured_at FROM queue_samples WHERE area = $1 AND lift_id = ANY($2) AND ride_s IS NOT NULL AND measured_at > $3',

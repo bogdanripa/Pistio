@@ -3,6 +3,7 @@
 // them ("Add Dan?", or a list when several shook at once). The friendship is made only when both
 // pick each other. Shakes and picks are kept in memory only: they live for seconds, and the server
 // is a single container. Nothing here is a continuous location: one position per shake.
+import { worldOf } from './testaccounts.js';
 
 const R = 6371000;
 export function distanceM(a, b) {
@@ -56,7 +57,8 @@ export function createShakeMatcher({
     for (const s of shakes.filter((s) => s.user === user)) { settle(s); }
     shakes = shakes.filter((s) => s.user !== user);
 
-    const others = shakes.filter((s) => !s.done && !friends.has(s.user) && !s.friends.has(user));
+    // Store reviewers, test accounts and real people never match each other (testaccounts.js).
+    const others = shakes.filter((s) => !s.done && !friends.has(s.user) && !s.friends.has(user) && worldOf(s.user) === worldOf(user));
     const close = others.filter((s) => near(s.pos, pos) === true);
     const unknown = others.filter((s) => near(s.pos, pos) === null);
     // With positions on both sides they must be close. Without, only a lone shake in the window counts.

@@ -11,6 +11,7 @@
 //   skied there get a silent push; the phone shows "35 cm of fresh snow at Sinaia" only if it is within 250 km
 //   (it knows where it is; the server never asks). At most once every 3 days per area and person.
 // All of it daytime only (07:00–20:00 UTC), never to store-review accounts.
+import { isSandbox } from './testaccounts.js';
 
 import { quietHours } from './versions.js';
 import { NOTIFY_TYPES, allows } from './notifyprefs.js';
@@ -95,7 +96,7 @@ export function reengageRoutes({ q, HttpError, readJson, str, now, push, snowAt 
   /** From PUT /api/location while recording: notes today's visit to this ski area. */
   async function visited(me, b, t) {
     const area = str(b.area, 80);
-    if (!area || typeof b.dayStart !== 'number' || me.startsWith('review:')) return;
+    if (!area || typeof b.dayStart !== 'number' || isSandbox(me)) return; // reviewers and test accounts never count as visits
     const lat = Number(b.lat); const lon = Number(b.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
     await q(`INSERT INTO ski_visits (user_id, area, area_name, lat, lon, alt, day, season, first_at)
