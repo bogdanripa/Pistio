@@ -470,7 +470,7 @@ class SkiExploreTest {
             T.c.weather.showForTest(v.conditionsQuery(info), ResortConditions(webcams = listOf(
                 Webcam("test-cam", "Test cam", info.box.center.latitude, info.box.center.longitude, pageUrl = "https://example.com/cam"))))
         }
-        // The chip under the search bar: "Conditions, forecast and webcams", or "1 cam" once a webcam is known.
+        // The chip under the search bar: "Weather and webcams", or "1 cam" once a webcam is known.
         rule.onAllNodes(hasText("Conditions", substring = true) or hasText("1 cam", substring = true)).onFirst().performClick()
         rule.waitText("All conditions, forecast and webcams")
         rule.waitText("Test cam")

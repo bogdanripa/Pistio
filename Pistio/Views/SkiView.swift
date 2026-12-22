@@ -38,6 +38,9 @@ struct SkiView: View {
     @State private var spotlight: String?
     @State private var showConditions = false
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var largeText: Bool { typeSize.isAccessibilitySize }
+
     var body: some View { trackedBody.tracked("SkiView") }
 
     @ViewBuilder private var trackedBody: some View {
@@ -51,7 +54,16 @@ struct SkiView: View {
         ZStack(alignment: .bottom) {
             map.ignoresSafeArea(edges: .top)
             VStack(spacing: 8) {
-                if model.map != nil, !drawerFull { HStack { Spacer(); VoiceButton() }.padding(.horizontal) }
+                // At the largest text sizes the search bar and the cards leave no room for two buttons one above the
+                // other: "my location" sits beside the microphone instead of under it.
+                if !drawerFull, model.map != nil || largeText {
+                    HStack(spacing: 4) {
+                        Spacer()
+                        if largeText { locationButton }
+                        if model.map != nil { VoiceButton() }
+                    }
+                    .padding(.horizontal)
+                }
                 if !drawerFull { VStack(spacing: 8) {
                     if let offer = model.rideShares.offer { RideShareOfferCard(share: offer) }
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
@@ -83,7 +95,7 @@ struct SkiView: View {
             // still cut names. Sheets, lists and settings follow every size.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
-        .overlay(alignment: .topTrailing) { if !drawerFull { locationButton } }
+        .overlay(alignment: .topTrailing) { if !drawerFull, !largeText { locationButton } }
         #if DEBUG
         .overlay(alignment: .bottomLeading) {
             Text("\(spanKm)").font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
@@ -304,13 +316,14 @@ struct SkiView: View {
                         .foregroundStyle(model.map == nil ? Color.secondary : Color.brandInk).fitLines(2, scale: 0.85)
                     if let m = model.map {
                         Text(AreaCounts.companion.of(map: m).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
+                        OfflineBadge()
                     }
                 }
                 Spacer()
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(.regularMaterial, in: Capsule())
-            .contentShape(Capsule())
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28))
+            .contentShape(RoundedRectangle(cornerRadius: 28))
             .onTapGesture {
                 // An area open: its slopes and lifts. None (away): Explore, typing straight away.
                 if model.map != nil { showSearch = true }
@@ -357,7 +370,6 @@ struct SkiView: View {
                 }
                 .scrollClipDisabled()
             }
-            OfflineBadge()
             if model.resorts.loadingName != nil || model.resorts.failed != nil, model.map != nil || model.autoResort.browsing {
                 AreaLoadingChip()
             }
@@ -380,11 +392,11 @@ struct SkiView: View {
         Button {
             let live = model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away && !model.autoResort.browsing)
             Diag.log("ui", "tap", ["control": "map_locate", "mode": live ? "follow" : (model.autoResort.browsing ? "explore" : "away")])
-            if live { withAnimation { camera = .userLocation(followsHeading: false, fallback: camera) } }
+            if live, model.recorder.allowed { withAnimation { camera = .userLocation(followsHeading: false, fallback: camera) } }
             else { backToMe() }
         } label: {
             Image(systemName: "location.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.brandBlue)
-                .frame(width: 44, height: 44).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                .frame(width: 48, height: 48).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         }
         .accessibilityLabel(model.speech.t(en: "My location", ro: "Locația mea"))
         .accessibilityIdentifier("mapLocate")
@@ -629,8 +641,10 @@ struct StartPanel: View {
                 } else {
                     FriendsSkiingRow(skiing: skiing, onTap: onSkiingTap).padding(.vertical, 2)
                 }
-                if model.settings.skiDayReminders {
-                    Label(sp.t(en: "We'll remind you if you forget", ro: "Îți amintim dacă uiți"), systemImage: "bell.fill")
+                // Only what will really happen: both need location "Always".
+                if model.presence.monitoring {
+                    Label(model.settings.autoStartDay ? sp.t(en: "Starts by itself on your first lift", ro: "Pornește singură la primul teleschi")
+                            : sp.t(en: "We'll remind you if you forget", ro: "Îți amintim dacă uiți"), systemImage: "bell.fill")
                         .font(.body(13, .bold)).foregroundStyle(Color.brandTeal)
                 }
                 if model.recorder.authorization == .denied {
@@ -706,10 +720,11 @@ struct LiveStat: View {
 /// Recording: a red dot that breathes.
 struct PulsingDot: View {
     @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         Circle().fill(Color.brandSignal).frame(width: 10, height: 10)
             .background(Circle().fill(Color.brandSignal.opacity(0.4)).scaleEffect(on ? 2.2 : 1).opacity(on ? 0 : 1))
-            .onAppear { withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { on = true } }
+            .onAppear { if !still { withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { on = true } } }
             .accessibilityHidden(true)
     }
 }
@@ -774,6 +789,10 @@ struct RecordingPanel: View {
                     LiveStat(value: Format.distanceNumber(stats.downhillDistance), unit: Format.distanceUnit(stats.downhillDistance), label: sp.t(en: "Skied", ro: "Schiat"))
                 }
             }
+            // The run just finished, readable at a glance on the lift, whatever the drawer's height.
+            if stop != .full, let last = DayTimeline.shared.lastRun(runs: recorder.liveRuns, skiing: recorder.liveState == .skiing, sp: sp) {
+                Text(last).font(.body(14, .bold)).foregroundStyle(.white.opacity(0.85)).accessibilityIdentifier("lastRun")
+            }
             if stop != .peek {
                 if stats.runs > 0 {
                     HStack(alignment: .top, spacing: 8) {
@@ -830,9 +849,10 @@ struct RecordingPanel: View {
                         .buttonStyle(.plain)
                     }
                     Button { confirm = true } label: {
-                        Text(sp.t(en: "Finish ski day", ro: "Încheie ziua de schi")).font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
-                            .overlay(Capsule().stroke(Color.brandSignal, lineWidth: 1))
-                            .foregroundStyle(Color.brandSignal)
+                        // Once a day, and never by accident: plain words beside Pause, not a second loud button.
+                        Text(sp.t(en: "Finish ski day", ro: "Încheie ziua")).font(.body(16, .bold)).multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+                            .foregroundStyle(.white.opacity(0.85))
                     }
                     .buttonStyle(.plain)
                 }
@@ -961,10 +981,13 @@ struct ResortPickerPrompt: View {
                 AreaLoadingChip()
             } else {
                 Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
-                Text(model.speech.t(en: "You're not at a ski area.", ro: "Nu ești într-o zonă de schi."))
+                // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
+                let allowed = model.recorder.allowed
+                Text(allowed ? model.speech.t(en: "You're not at a ski area.", ro: "Nu ești într-o zonă de schi.") : LocationWords.shared.title(sp: model.speech))
                     .font(.body(17, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
-                Text(model.speech.t(en: "Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
-                                    ro: "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure."))
+                Text(allowed ? model.speech.t(en: "Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
+                                              ro: "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure.")
+                     : LocationWords.shared.why(sp: model.speech))
                     .font(.body(14)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
                 if let n = model.autoResort.nearest {
                     Label(n.label(s: model.speech), systemImage: "mountain.2")
@@ -983,7 +1006,25 @@ struct ResortPickerPrompt: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("exploreResorts")
                 if let snow = FreshSnow.latest { FreshSnowRow(snow: snow) }
-                if model.recorder.lastPoint == nil {
+                if !allowed {
+                    let blocked = model.recorder.authorization != .notDetermined
+                    if blocked {
+                        Text(LocationWords.shared.off(sp: model.speech)).font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
+                    }
+                    Button {
+                        Diag.log("ui", "tap", ["control": "find_me", "blocked": blocked])
+                        model.locateMe()
+                    } label: {
+                        Label(blocked ? LocationWords.shared.openSettings(sp: model.speech) : LocationWords.shared.findMe(sp: model.speech),
+                              systemImage: "location.fill")
+                            .font(.body(16, .heavy)).foregroundStyle(Color.brandLink)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.brandLink, lineWidth: 2))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("findMe")
+                } else if model.recorder.lastPoint == nil {
                     Text(model.speech.t(en: "Waiting for your location…", ro: "Se așteaptă locația…"))
                         .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
@@ -1027,7 +1068,7 @@ struct ExploringBar: View {
                     model.fitMeAndArea = nil
                     if let box = model.resorts.currentInfo?.box { model.frameArea = box }
                 } label: {
-                    Image(systemName: "mountain.2.fill").font(.title3).frame(width: 44, height: 44)
+                    Image(systemName: "mountain.2.fill").font(.title3).frame(width: 48, height: 48)
                         .background(Color.white.opacity(0.15), in: Circle())
                 }
                 .foregroundStyle(.white).accessibilityLabel(sp.t(en: "Show the slopes", ro: "Arată pârtiile"))
@@ -1036,7 +1077,7 @@ struct ExploringBar: View {
                     Diag.log("ui", "tap", ["control": "explore_info", "area": model.resorts.currentInfo?.id ?? ""])
                     if let info = model.resorts.currentInfo { model.resortPage = info }
                 } label: {
-                    Image(systemName: "info").font(.title3.weight(.bold)).frame(width: 44, height: 44)
+                    Image(systemName: "info").font(.title3.weight(.bold)).frame(width: 48, height: 48)
                         .background(Color.white.opacity(0.15), in: Circle())
                 }
                 .foregroundStyle(.white).accessibilityLabel(sp.t(en: "Conditions", ro: "Condiții"))

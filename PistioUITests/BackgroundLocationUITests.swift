@@ -34,6 +34,7 @@ final class BackgroundLocationUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-devSignIn", "YES", "-splashSeconds", "0.1", "-nameConfirmed", "YES"] + extra
         app.launch()
+        LocationForTests.allow(app)
     }
 
     func see(_ id: String, _ timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {

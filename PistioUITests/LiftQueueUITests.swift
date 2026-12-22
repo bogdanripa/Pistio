@@ -42,6 +42,7 @@ final class LiftQueueUITests: XCTestCase {
         app.launchArguments = ["-devSignIn", "YES", "-splashSeconds", "0.1", "-nameConfirmed", "YES", "-discardDay", "YES",
                                "-importTrack", path, "-openLatestDay", "YES"]
         app.launch()
+        LocationForTests.allow(app)
 
         // The day opens at its summary; the timeline is further down (a lazy list: rows exist once scrolled to).
         let day = app.collectionViews.firstMatch

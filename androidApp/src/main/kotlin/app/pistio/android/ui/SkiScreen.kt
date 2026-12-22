@@ -29,7 +29,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.heightIn
 
 import android.Manifest
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -141,6 +140,7 @@ import app.pistio.core.map.PointOfInterest
 import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.WayDetails
+import app.pistio.core.presence.LocationWords
 import app.pistio.core.routing.Need
 import app.pistio.core.community.LiveReportStyle
 import app.pistio.core.community.QueueTimes
@@ -179,7 +179,9 @@ fun PistioRoot(vm: AppViewModel) {
                         icon = {
                             if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp) }) { Icon(icon, null) }
                             else Icon(icon, null)
-                        }, label = { Text(label) })
+                        },
+                        // One line, always whole: at the largest text sizes it shrinks to its quarter of the bar.
+                        label = { FitText(label, maxLines = 1, minScale = 0.4f) })
                 }
             }
         },
@@ -388,9 +390,11 @@ fun SkiScreen(vm: AppViewModel) {
         areaNames.filter { it.id != map?.id }.forEach { add(MapItem.Area(it.box.center, it.name, it.id)) }
     }
 
+    val locationAsk = rememberLocationAsk(vm, "map_button")
     /** Out of Explore, to where I am: the away card again (it may have been closed), one fix, me at street zoom. */
     fun backToMe() {
         locateJob?.cancel()
+        if (!vm.tracker.hasPermission) { locationAsk.ask { backToMe() }; return }
         if (browsing) auto.endExplore()
         awayDismissed = false
         locateJob = uiScope.launch { focus = locateWhileExploring(vm, context, null) ?: focus }
@@ -409,6 +413,7 @@ fun SkiScreen(vm: AppViewModel) {
                 // No area open: the pill searches ski areas (Explore, typing).
                 title = map?.name ?: sp.t("Search ski areas", "Caută zone de schi"),
                 placeholder = map == null,
+                status = { SearchStatus(vm, sp) },
                 hint = if (map != null) remember(map.id) { app.pistio.core.conditions.AreaCounts.of(map) }.label(sp) else null,
                 onClick = {
                     if (map != null) showSearch = true
@@ -425,7 +430,6 @@ fun SkiScreen(vm: AppViewModel) {
                     else focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
-            OfflineBadge(vm, sp)
             val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
             if (map != null && !drawerFull) openInfo?.let { info -> ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true } }
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
@@ -575,7 +579,8 @@ fun SkiScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLocate: () -> Unit, placeholder: Boolean = false) {
+private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLocate: () -> Unit, placeholder: Boolean = false,
+                       status: @Composable () -> Unit = {}) {
     Surface(Modifier.fillMaxWidth().testTag("top_search").clickable(onClick = onClick), shape = RoundedCornerShape(28.dp), shadowElevation = 6.dp,
         color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -586,6 +591,7 @@ private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLoca
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 else Text(title, style = MaterialTheme.typography.titleMedium, color = Brand.Navy, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                status()
             }
             IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, "Show where I am", tint = Brand.Blue) }
         }
@@ -678,10 +684,7 @@ private fun StartPanel(
             Box(Modifier.size(112.dp).background(Brand.Teal.copy(alpha = 0.16f), CircleShape).padding(8.dp)) {
                 Box(Modifier.fillMaxSize().background(Brand.glow, CircleShape).clickable {
                     if (vm.tracker.hasPermission) start()
-                    else ask.launch(buildList {
-                        add(Manifest.permission.ACCESS_FINE_LOCATION); add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                    }.toTypedArray())
+                    else ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 }, contentAlignment = Alignment.Center) {
                     Text("START", fontFamily = PistioType.Display, fontSize = 26.sp, letterSpacing = 1.5.sp, color = Color.White)
                 }
@@ -734,7 +737,7 @@ private fun ExploringBar(vm: AppViewModel, sp: Speech, name: String, toSlopes: (
 
 @Composable
 private fun ExploringRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, tag: String, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick).testTag(tag)
+    Box(Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick).testTag(tag)
         .semantics { contentDescription = description; role = androidx.compose.ui.semantics.Role.Button },
         contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
@@ -853,6 +856,12 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
             LiveStat(Format.speedNumber(st.topSpeed), "km/h", sp.t("Top speed", "Viteză max"), Modifier.weight(1f), Brand.Teal)
             LiveStat(Format.distanceNumber(st.downhillDistance), Format.distanceUnit(st.downhillDistance), sp.t("Skied", "Schiat"), Modifier.weight(1f))
         }
+        // The run just finished, readable at a glance on the lift, whatever the drawer's height.
+        if (stop < 2) app.pistio.core.activity.DayTimeline.lastRun(s.runs, s.state == app.pistio.core.activity.ActivityKind.SKIING, sp)?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.testTag("last_run"))
+        }
         if (stop >= 1) {
             Spacer(Modifier.height(10.dp))
             if (st.runs > 0) Row {
@@ -897,17 +906,17 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Pause saves battery (low-power location, nothing recorded); an automatic pause resumes on its own.
-                if (!s.demo) OutlinedButton(onClick = { app.pistio.android.Usage.tap(if (s.isPaused) "resume" else "pause"); if (s.isPaused) vm.tracker.resume() else vm.tracker.pause() }, Modifier.weight(1f),
+                if (!s.demo) OutlinedButton(onClick = { app.pistio.android.Usage.tap(if (s.isPaused) "resume" else "pause"); if (s.isPaused) vm.tracker.resume() else vm.tracker.pause() }, Modifier.weight(1f).heightIn(min = 52.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Teal),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Teal)) {
                     Icon(if (s.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(if (s.isPaused) sp.t("Resume", "Reia") else sp.t("Pause", "Pauză"))
                 }
-                OutlinedButton(onClick = { confirm = true }, Modifier.weight(1f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Signal),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Signal)) {
-                    Text(sp.t("Finish ski day", "Încheie ziua de schi"), maxLines = 1)
+                // Once a day, and never by accident: plain words beside Pause, not a second loud button.
+                TextButton(onClick = { confirm = true }, Modifier.weight(1f).heightIn(min = 52.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White.copy(alpha = 0.85f))) {
+                    FitText(sp.t("Finish ski day", "Încheie ziua"), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
@@ -1006,15 +1015,28 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
                 return@Column
             }
             Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(36.dp))
-            Text(sp.t("You're not at a ski area.", "Nu ești într-o zonă de schi."),
+            // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
+            val location = rememberLocationAsk(vm, "away_card")
+            Text(if (location.granted) sp.t("You're not at a ski area.", "Nu ești într-o zonă de schi.") else LocationWords.title(sp),
                 style = MaterialTheme.typography.titleMedium, color = Brand.Navy, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Text(sp.t("Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
-                "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure."),
+            Text(if (location.granted) sp.t("Pistio wakes up when you get to the slopes: the map, lifts and your friends open by themselves.",
+                "Pistio se trezește când ajungi pe pârtie: harta, teleschiurile și prietenii se deschid singure.") else LocationWords.why(sp),
                 style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             val nearest by vm.container.autoResort.nearest.collectAsStateWithLifecycle()
             nearest?.let { Text(it.label(sp), style = MaterialTheme.typography.titleSmall, color = Brand.Navy,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-            if (rec.lastPoint == null) Text(sp.t("Waiting for your location…", "Se așteaptă locația…"),
+            if (!location.granted) {
+                if (location.blocked) Text(LocationWords.off(sp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
+                OutlinedButton(onClick = {
+                    app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "find_me", "blocked" to location.blocked))
+                    location.ask {}
+                }, Modifier.heightIn(min = 52.dp).fillMaxWidth().testTag("find_me"), shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(2.dp, Brand.Blue)) {
+                    Icon(Icons.Filled.MyLocation, null, Modifier.size(20.dp), tint = Brand.Blue)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (location.blocked) LocationWords.openSettings(sp) else LocationWords.findMe(sp), color = Brand.Blue, fontWeight = FontWeight.ExtraBold)
+                }
+            } else if (rec.lastPoint == null) Text(sp.t("Waiting for your location…", "Se așteaptă locația…"),
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
             val context = androidx.compose.ui.platform.LocalContext.current
             remember { app.pistio.android.data.FreshSnow.latest(context) }?.let { FreshSnowRow(vm, it, sp) }

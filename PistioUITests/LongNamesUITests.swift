@@ -39,6 +39,7 @@ final class LongNamesUITests: XCTestCase {
                                "-truncationProbe", "YES", "-longNames", "YES", "-language", lang,
                                "-displayName", Self.longMe] + extra
         app.launch()
+        LocationForTests.allow(app)
     }
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id] }

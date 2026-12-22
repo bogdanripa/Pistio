@@ -20,6 +20,7 @@ final class GroupChatUITests: XCTestCase {
         app.launchArguments = ["-devSignIn", "YES", "-splashSeconds", "0.1", "-nameConfirmed", "YES", "-discardDay", "YES", "-language", "en",
                                "-displayName", "Tester", "-demoGroup", "YES", "-messageRulesAgreed", "YES"] + extra
         app.launch()
+        LocationForTests.allow(app)
     }
 
     private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }

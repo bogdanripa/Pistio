@@ -43,6 +43,7 @@ final class ExploreUITests: XCTestCase {
         // No ski day left over from another test (a restored day changes everything here).
         app.launchArguments = ["-devSignIn", "YES", "-splashSeconds", "0.1", "-nameConfirmed", "YES", "-discardDay", "YES"] + extra
         app.launch()
+        LocationForTests.allow(app)
         // (no tap on the map here: a map tap can swallow the next tap on a control)
     }
 
@@ -294,5 +295,23 @@ final class ExploreUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Friends see this name."].exists)
         app.buttons["Done"].tap()
         see("mapLocate")
+    }
+}
+
+/// Nothing asks for location at launch: on a phone that never answered, tap "Find me" on the away card and allow it.
+/// Once per test run (the answer stays), so the tests that need a position call this after every launch.
+@MainActor enum LocationForTests {
+    static var done = false
+    static func allow(_ app: XCUIApplication) {
+        if done { return }
+        done = true
+        let find = app.buttons["findMe"]
+        guard find.waitForExistence(timeout: 12) else { return }
+        find.tap()
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for title in ["Allow While Using App", "Permite cât timp folosești aplicația"] {
+            let b = board.buttons[title]
+            if b.waitForExistence(timeout: 5) { b.tap(); return }
+        }
     }
 }

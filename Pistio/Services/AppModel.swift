@@ -451,6 +451,8 @@ final class AppModel {
     /// Explore's location button: one fix, then the map frames me and the area.
     var fitMeAndArea: Date?
     func locateMe() {
+        // Location is asked for here ("Find me", the map's button), never at launch.
+        guard recorder.allowed else { recorder.askForLocation(then: { [weak self] in self?.locateMe() }); return }
         fitMeAndArea = Date()
         recorder.locateOnce()
     }
@@ -623,7 +625,6 @@ final class AppModel {
         guard !started else { return }
         started = true
         pollLiveWaits()
-        recorder.requestAuthorization()
         recorder.startMonitoring()
         observePlace()
         logbook.load()

@@ -3,6 +3,7 @@ import CoreLocation
 import CoreMotion
 import Observation
 import Shared
+import UIKit
 
 /// Background GPS recording. Keeps working without reception (GPS needs no network) and
 /// saves in-progress points to disk so a crash or force-quit doesn't lose the day.
@@ -180,8 +181,20 @@ final class LocationRecorder: NSObject {
         analyse(force: true)
     }
 
-    func requestAuthorization() {
-        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+    /// Pistio may use location (while in use or always).
+    var allowed: Bool { authorization == .authorizedWhenInUse || authorization == .authorizedAlways }
+    @ObservationIgnored private var onAllowed: (() -> Void)?
+
+    /// Someone tapped something that needs location: the system's question, or Pistio's settings when it was refused
+    /// before (iOS asks only once). `then` runs if it's allowed.
+    func askForLocation(then: (() -> Void)? = nil) {
+        Diag.log("permission", "location_ask", ["status": "\(authorization.rawValue)"])
+        if authorization == .notDetermined {
+            onAllowed = then
+            manager.requestWhenInUseAuthorization()
+        } else if !allowed, let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
     }
 
     /// Whether the map wants GPS while nothing records: not on the sign-in screen, which has no map (battery).
@@ -302,6 +315,8 @@ final class LocationRecorder: NSObject {
         Diag.log("ui", "day_start", ["auth": "\(manager.authorizationStatus.rawValue)"])
         // "Always" lets iOS relaunch us; when-in-use plus the background indicator also works.
         if manager.authorizationStatus == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
+        // Started by Siri before the map ever asked.
+        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
         points = []
         liveStats = .empty
         liveSegments = []
@@ -548,6 +563,8 @@ final class LocationRecorder: NSObject {
         if (status == .authorizedWhenInUse || status == .authorizedAlways) && ((appActive && mapWantsLocation()) || isRecording) {
             startMonitoring()
         }
+        if allowed { let then = onAllowed; onAllowed = nil; then?() }
+        else if status != .notDetermined { onAllowed = nil }
     }
 }
 

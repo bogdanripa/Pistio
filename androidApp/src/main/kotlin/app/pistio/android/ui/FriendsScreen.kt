@@ -83,6 +83,11 @@ fun FriendsScreen(vm: AppViewModel) {
     val openGroup by vm.groupChat.collectAsStateWithLifecycle()
     val mode by vm.social.mode.collectAsStateWithLifecycle()
     friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
+    // Requests and messages arrive as notifications: asked for once, when there's someone they can come from.
+    val requests by vm.social.requests.collectAsStateWithLifecycle()
+    val askNotifications = rememberNotificationsAsk("friends", once = true)
+    val reachable = graph.friends.isNotEmpty() || groups.isNotEmpty() || !requests.isEmpty
+    androidx.compose.runtime.LaunchedEffect(reachable) { if (reachable) askNotifications() }
     if (meetUp) { MeetUpScreen(vm, onBack = { meetUp = false }); return }
     // Screenshots, debug builds only: `adb shell setprop debug.pistio.demogroup 1`.
     androidx.compose.runtime.LaunchedEffect(Unit) {

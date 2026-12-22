@@ -1,10 +1,8 @@
 package app.pistio.android
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -12,7 +10,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
@@ -36,13 +33,6 @@ class MainActivity : ComponentActivity() {
         override fun onLocationResult(result: LocationResult) {
             if (locationMode == 1) result.locations.forEach { vm.tracker.ingestCoarse(it) } else vm.tracker.ingest(result.locations)
         }
-    }
-
-    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        Diag.log("permission", "launch_result", mapOf("fine" to r[Manifest.permission.ACCESS_FINE_LOCATION],
-            "coarse" to r[Manifest.permission.ACCESS_COARSE_LOCATION], "notifications" to r[Manifest.permission.POST_NOTIFICATIONS]))
-        vm.container.presence.refresh("permission")
-        startForegroundUpdates()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,12 +65,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        val wanted = buildList {
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        if (!vm.tracker.hasPermission) { Diag.log("permission", "launch_prompt", mapOf("asked" to wanted.size)); permissions.launch(wanted.toTypedArray()) }
         // Signing in (or out) while on screen: the map's GPS follows (signed out there's no map, so no GPS).
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
@@ -125,6 +109,21 @@ class MainActivity : ComponentActivity() {
             if (vm.container.autoResort.away.value || vm.container.autoResort.browsing.value) return@launch
             vm.container.weather.load(vm.conditionsQuery(info))
         }
+    }
+
+    /** Location allowed when we last looked: null before the first look. */
+    private var locationAllowed: Boolean? = null
+
+    override fun onResume() {
+        super.onResume()
+        // Back from the system's question or from Settings: the map's location follows the answer.
+        val now = vm.tracker.hasPermission
+        if (locationAllowed != null && locationAllowed != now) {
+            Diag.log("permission", "location_changed", mapOf("granted" to now))
+            vm.container.presence.refresh("permission")
+            startForegroundUpdates()
+        }
+        locationAllowed = now
     }
 
     override fun onStop() {

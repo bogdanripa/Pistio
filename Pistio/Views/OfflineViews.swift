@@ -2,8 +2,8 @@ import SwiftUI
 import MapKit
 import Shared
 
-/// On the search bar: this ski area works with no signal ("Available offline"), or there is no signal right now and
-/// what still works ("Offline · map on phone · 2 to sync").
+/// In the search bar, under the counts: this ski area works with no signal ("Available offline"), or there is no
+/// signal right now and what still works ("Offline · map on phone · 2 to sync"). Quiet while all is well.
 struct OfflineBadge: View {
     @Environment(AppModel.self) private var model
 
@@ -14,12 +14,9 @@ struct OfflineBadge: View {
             let ok = state == .availableOffline || state == .offlineReady
             Label(state.label(sp: model.speech, pending: Int32(model.uploads.pending)),
                   systemImage: online ? (ok ? "checkmark.icloud.fill" : "icloud.and.arrow.down") : "wifi.slash")
-                .font(.caption2.weight(.bold))
+                .font(.caption.weight(online ? .regular : .bold))
                 .fitLines(2, scale: 0.85)
-                .foregroundStyle(online ? Color.brandTeal : (ok ? Color.brandInk : .orange))
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(.regularMaterial, in: Capsule())
-                .overlay(Capsule().stroke(online ? Color.brandTeal.opacity(0.5) : Color.orange.opacity(0.6), lineWidth: 1))
+                .foregroundStyle(online ? Color.secondary : (ok ? Color.brandInk : .orange))
                 .accessibilityIdentifier("offlineBadge")
         }
     }
