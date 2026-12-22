@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import { sameWorld } from './rideshare.js';
 import { NOT_BLOCKED } from './moderation.js';
 import { allows } from './notifyprefs.js';
+import { badgeCount } from './groupchat.js';
 
 export const FRIEND_REQUEST_SCHEMA = `
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_hash text;
@@ -148,14 +149,16 @@ export function friendRequestRoutes(ctx) {
   async function notify(userId, kind, name, data) {
     if (userId.startsWith('review:')) return;
     try {
-      const tokens = (await q(`SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1 AND ${allows('requests')}`, [userId])).rows;
+      const tokens = (await q(`SELECT token, platform, env, lang, chat FROM push_tokens WHERE user_id = $1 AND ${allows('requests')}`, [userId])).rows;
       if (!tokens.length) return;
       const loc = (await q('SELECT activity, paused, updated_at FROM locations WHERE user_id = $1', [userId])).rows[0];
       const quiet = isSkiing(loc, now());
+      // The app icon's number: a request waiting counts too (groupchat.js).
+      const badge = tokens.some((x) => x.chat) ? await badgeCount(q, userId, now()) : undefined;
       let gone = [];
       for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
         const out = await push.send(tokens.filter((x) => (x.lang || 'en') === lang),
-          { ...pushText(kind, name, lang), quiet, data: { kind: `friend_${kind}`, name, ...data } });
+          { ...pushText(kind, name, lang), quiet, badge, data: { kind: `friend_${kind}`, name, ...data } });
         gone = gone.concat(out.gone);
       }
       if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
@@ -315,13 +318,13 @@ export function friendRequestRoutes(ctx) {
         const lang = b.lang === 'ro' ? 'ro' : 'en';
         // Which build and store this phone runs (see versions.js): an update push goes to older ones only.
         const build = Number.isInteger(b.build) && b.build > 0 ? b.build : null;
-        // [texts]: this app shows typed messages (messages.js).
+        // [texts]: this app shows typed messages (messages.js). [chat]: it has group chat and clears the icon's number (groupchat.js).
         const channel = ['appstore', 'testflight', 'play', 'apk'].includes(b.channel) ? b.channel : null;
-        await q(`INSERT INTO push_tokens (token, user_id, platform, env, lang, updated_at, app_build, channel, texts) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        await q(`INSERT INTO push_tokens (token, user_id, platform, env, lang, updated_at, app_build, channel, texts, chat) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                  ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, env = EXCLUDED.env,
-                   lang = EXCLUDED.lang, updated_at = EXCLUDED.updated_at, texts = EXCLUDED.texts,
+                   lang = EXCLUDED.lang, updated_at = EXCLUDED.updated_at, texts = EXCLUDED.texts, chat = EXCLUDED.chat,
                    app_build = COALESCE(EXCLUDED.app_build, push_tokens.app_build), channel = COALESCE(EXCLUDED.channel, push_tokens.channel)`,
-          [token, me, platform, env, lang, now(), build, channel, b.texts === true]);
+          [token, me, platform, env, lang, now(), build, channel, b.texts === true, b.chat === true]);
         // A handful of phones per person at most.
         await q(`DELETE FROM push_tokens WHERE user_id = $1 AND token NOT IN
                    (SELECT token FROM push_tokens WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 5)`, [me]);

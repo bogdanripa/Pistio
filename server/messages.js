@@ -17,6 +17,7 @@ import { LINKED } from './groups.js';
 import { distanceM } from './shake.js';
 import { allows } from './notifyprefs.js';
 import { refused } from './moderation.js';
+import { badgeCount } from './groupchat.js';
 
 export const MESSAGE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS quick_messages (
@@ -63,7 +64,7 @@ export const MAX_TEXT = 140;
 /** Always rings, even mid-run. */
 export const URGENT = new Set(['need_help']);
 const PLACE_KINDS = new Set(['hut', 'lift_bottom', 'lift_top', 'way']);
-const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+export const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 /** " at the bottom of Fortini" / " la baza Fortini" (empty without a place). */
 function at(place, kind, ro) {
@@ -128,7 +129,7 @@ export function cleanText(v) {
   return s && [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(s)].length <= MAX_TEXT && s.length <= MAX_TEXT * 8 ? s : null;
 }
 
-function clean(b) {
+export function clean(b) {
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   const s = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
   const lat = num(b.lat), lon = num(b.lon);
@@ -145,7 +146,7 @@ function clean(b) {
 }
 
 export function messageJson(r) {
-  const o = { id: r.id, fromId: r.from_id, toId: r.to_id, code: r.code, at: r.at };
+  const o = { id: r.id, fromId: r.from_id, toId: r.to_id, code: r.code, at: r.at, createdAt: r.created_at };
   if (r.place) o.place = r.place;
   if (r.place_kind) o.placeKind = r.place_kind;
   if (r.lat !== null && r.lat !== undefined) { o.lat = r.lat; o.lon = r.lon; }
@@ -165,7 +166,7 @@ export function messageRoutes(ctx) {
     try {
       const urgent = URGENT.has(row.code);
       // "Need help" always rings; the rest follow the person's Quick messages switch.
-      const tokens = (await q(`SELECT token, platform, env, lang, texts FROM push_tokens WHERE user_id = $1${urgent ? '' : ` AND ${allows('messages')}`}`,
+      const tokens = (await q(`SELECT token, platform, env, lang, texts, chat FROM push_tokens WHERE user_id = $1${urgent ? '' : ` AND ${allows('messages')}`}`,
         [row.to_id])).rows;
       if (!tokens.length) return;
       const loc = (await q('SELECT activity, paused, updated_at FROM locations WHERE user_id = $1', [row.to_id])).rows[0];
@@ -173,6 +174,8 @@ export function messageRoutes(ctx) {
       // Data values: strings only (FCM), and nothing that's empty.
       const data = Object.fromEntries(Object.entries({ kind: 'friend_message', name: fromName, ...messageJson(row), urgent: urgent ? '1' : undefined })
         .filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, String(v)]));
+      // The app icon's number, for phones that can clear it (groupchat.js).
+      const badge = tokens.some((x) => x.chat) ? await badgeCount(q, row.to_id, now()) : undefined;
       let gone = [];
       for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
         const mine = tokens.filter((x) => (x.lang || 'en') === lang);
@@ -180,7 +183,7 @@ export function messageRoutes(ctx) {
         const old = row.code === TEXT ? mine.filter((x) => x.platform === 'android' && !x.texts) : [];
         for (const [to, d] of [[mine.filter((x) => !old.includes(x)), data], [old, { kind: 'friend_day', name: fromName }]]) {
           if (!to.length) continue;
-          const out = await push.send(to, { title: fromName, body: messageText(row, lang), quiet, data: d });
+          const out = await push.send(to, { title: fromName, body: messageText(row, lang), quiet, data: d, badge });
           gone = gone.concat(out.gone);
         }
       }
@@ -191,16 +194,18 @@ export function messageRoutes(ctx) {
   }
 
   /**
-   * Messages to or from me in the last MESSAGE_SYNC_S, oldest first (for GET /api/social). Typed ones apart, in
+   * Messages to or from me in the last MESSAGE_SYNC_S, and older ones I haven't read, oldest first (for GET /api/social). Typed ones apart, in
    * `texts`: apps from before them would show an empty bubble.
    */
   async function recent(me, t = now()) {
     const r = await q(
       `SELECT m.* FROM quick_messages m
-        WHERE (m.to_id = $1 OR m.from_id = $1) AND m.created_at > $2
+         JOIN users u ON u.id = $1 LEFT JOIN chat_reads r ON r.user_id = $1 AND r.chat = 'u:' || m.from_id
+        WHERE (m.to_id = $1 OR m.from_id = $1)
+          AND (m.created_at > $2 OR (m.to_id = $1 AND u.unread_from IS NOT NULL AND m.created_at > GREATEST(r.read_at, u.unread_from)))
           AND ${LINKED('$1::text', 'CASE WHEN m.to_id = $1 THEN m.from_id ELSE m.to_id END', '$3')}
-        ORDER BY m.at, m.created_at LIMIT 300`, [me, t - MESSAGE_SYNC_S, t]);
-    const all = r.rows.map(messageJson);
+        ORDER BY m.at DESC, m.created_at DESC LIMIT 300`, [me, t - MESSAGE_SYNC_S, t]);
+    const all = r.rows.reverse().map(messageJson);
     return { messages: all.filter((m) => m.code !== TEXT), texts: all.filter((m) => m.code === TEXT) };
   }
 

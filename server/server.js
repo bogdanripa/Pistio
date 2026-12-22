@@ -36,6 +36,7 @@ import { WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
 import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
+import { GROUP_CHAT_SCHEMA, groupChatRoutes } from './groupchat.js';
 import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
 
 const GOOGLE_WEB_CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
@@ -381,6 +382,7 @@ export function createApp({
   });
 
   const messages = messageRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
+  const groupChat = groupChatRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
   const versions = versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey: env.RELEASE_KEY, ...(versionTiming.quiet ? { quiet: versionTiming.quiet } : {}) });
 
   const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
@@ -395,6 +397,7 @@ export function createApp({
     ...backup.routes,
     ...groups.routes,
     ...messages.routes,
+    ...groupChat.routes,
     ...moderation.routes,
     ...dayStarts.routes,
     ...versions.routes,
@@ -647,8 +650,10 @@ export function createApp({
     },
 
     /** Friends, groups, and friend requests waiting for an answer ({ incoming, outgoing }). */
-    'GET /api/social': async (_req, me) => ({
+    'GET /api/social': async (req, me) => ({
       ...(await social(me)), ...(await requests.pending(me)), skiing: await dayStarts.notices(me), ...(await messages.recent(me)), blocked: await moderation.blocked(me),
+      // Group chat and what's read, for the apps that have it (they ask with ?chat=1).
+      ...(new URL(req.url, 'http://x').searchParams.get('chat') === '1' ? await groupChat.sync(me) : {}),
     }),
 
     /**
@@ -1071,6 +1076,7 @@ export function createApp({
   handle.versions = versions;
   handle.moderation = moderation;
   handle.groups = groups;
+  handle.groupChat = groupChat;
   handle.reengage = reengage;
   handle.conditions = conditions;
   handle.briefing = briefing;
@@ -1088,7 +1094,7 @@ export async function migrate(pool) {
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
-  await pool.query(MODERATION_SCHEMA);
+  await pool.query(MODERATION_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA);
 }
 
@@ -1140,9 +1146,10 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const purgeShares = () => pool.query('DELETE FROM ride_shares WHERE COALESCE(ended_at, ends_at) < $1',
       [Date.now() / 1000 - SHARE_RETENTION_S]).catch(() => {});
     purgeShares(); setInterval(purgeShares, 6 * 3600 * 1000).unref();
-    // Messages between friends are kept 14 days.
-    const purgeMessages = () => pool.query('DELETE FROM quick_messages WHERE created_at < $1',
-      [Date.now() / 1000 - MESSAGE_RETENTION_S]).catch(() => {});
+    // Messages, one-to-one and in groups, are kept 14 days.
+    const purgeMessages = () => Promise.all([
+      pool.query('DELETE FROM quick_messages WHERE created_at < $1', [Date.now() / 1000 - MESSAGE_RETENTION_S]), handle.groupChat.purge(),
+    ]).catch((e) => console.error('message cleanup:', e.message));
     purgeMessages(); setInterval(purgeMessages, 24 * 3600 * 1000).unref();
     // Backed-up days of deleted accounts that R2 didn't delete at the time.
     const purgeBackups = () => handle.backup.purge().catch((e) => console.error('backup purge', e.message));
