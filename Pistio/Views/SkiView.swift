@@ -220,7 +220,8 @@ struct SkiView: View {
                     selectedPoi = poi
                 }
                 .presentationDetents([.medium, .large])
-                .presentationBackground(Color(uiColor: .systemBackground))
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Color(uiColor: .systemGroupedBackground))
             }
         }
         .onChange(of: model.selectedWay?.id) { _, _ in

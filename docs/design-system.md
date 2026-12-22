@@ -107,6 +107,7 @@ Both first class. Dark is Night/Navy with teal glows, not grey.
 - **Chip**: pill, 36 pt, icon + word.
 - **Live strip**: horizontal scroll of recent nearby reports (icon, word, age: "Icy · 4 min").
 - **Sheet**: 24 radius, grabber, hero header first, max three sections (what is here, what you can do, details). Secondary links (nickname, fix the map, report a bug) as a compact row of small text buttons at the end.
+- **Slope card** (approved Dec 22, mockup https://claude.ai/artifact/5KUjAJcAajHFetBtkqAGF1): the sheet a tap on a slope or lift opens. Night-navy header with bottom radius 28, a slope-coloured diagonal stripe plus a thin white one, 72 pt badge with a white border, teal kicker ("RED SLOPE · 2.5 KM"), name in Anton 30 uppercase (wraps, never cut), and a live line on dark glass (#1A2338 at 82%) so text never sits on the white stripe. Then TAKE ME TO (two 104 pt tiles, Anton 28), HOW IS IT RIGHT NOW? (eight one-line report tiles: 36 pt colour icon square + Anton 18 label, ≥ 60 pt tall; sent = filled colour, dark border, ✓), what's at the bottom as chips, huts, and the quiet footer row. Section titles Anton 20. Words in `SlopeCard` (shared).
 - **Map overlays**: friend bubbles with colored ring, piste badges, lift icons. No new floating map buttons.
 - **Empty state**: illustration or big icon, Anton one-liner, one action.
 - **Lists**: Settings, logbook history, long search results only. Rows ≥ 56 pt, leading icon or badge on every row.

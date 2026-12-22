@@ -1,7 +1,9 @@
 import SwiftUI
 import Shared
 
-/// A tapped slope or lift: what it is, where it leads, huts on it, and what you can do.
+/// A tapped slope or lift: the slope card (approved mockup, Dec 22). A dark header in the slope's colour with its
+/// name and a live line, TAKE ME TO (only on location), "How is it right now?" one-tap tiles (only on location),
+/// what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
 struct WaySheet: View {
     @Environment(AppModel.self) private var model
     let way: MapWay
@@ -11,38 +13,143 @@ struct WaySheet: View {
     @State private var correcting = false
     @State private var problem = false
     @State private var thanks: String?
+    /// The tile just sent from this card (filled, with a ✓).
+    @State private var sent: ContributionKind?
 
     var body: some View { trackedBody.tracked("WaySheet") }
+
+    /// Header stripe and badge colour: the slope's colour; lifts in brand blue (their grey reads as "off").
+    private var accent: Color { way.isLift ? .brandBlue : way.color }
 
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let d = WayDetails.companion.of(way: way, map: map, speech: sp)
-        NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 14) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 12).fill(way.color).frame(width: 48, height: 48)
-                            if let ref = way.ref, !way.isLift {
-                                Text(ref).font(.title3.weight(.black)).foregroundStyle(.white)
-                            } else if way.isLift {
-                                LiftIcon(kind: .of(way.liftType), size: 30).foregroundStyle(.white)
-                            } else {
-                                Image(systemName: way.symbol).foregroundStyle(.white)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header(d, sp: sp)
+                VStack(alignment: .leading, spacing: 22) {
+                    liftInfo(sp)
+                    // Top or bottom? Each with how long it takes from here. Only when I'm there (not exploring).
+                    if model.onLocation {
+                        VStack(alignment: .leading, spacing: 10) {
+                            CardHeading(text: SlopeCard.shared.takeMeTo(sp: sp))
+                            EndChoice(way: way) { end in
+                                model.navigator.navigate(to: way, end: end)
+                                model.selectedWay = nil
                             }
                         }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(d.title).font(.title3.bold())
-                            Text(d.facts).font(.subheadline).foregroundStyle(.secondary)
-                            let names = sp.aliases?.forWay(wayId: way.id) ?? []
-                            if !names.isEmpty {
-                                Text(sp.t(en: "You call it ", ro: "Îi spuneți ") + names.map { "“\($0.phrase)”" }.joined(separator: ", "))
-                                    .font(.caption).foregroundStyle(Color.brandLink)
-                            }
-                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("takeMeTo")
                     }
+                    if model.canReport { reportGrid(sp) }
                     NearbyReports(wayID: way.id, limit: 8, title: sp.t(en: "Skier reports", ro: "Raportări de la schiori"))
-                    let queueNow = way.isLift ? PistioCore.shared.queueEstimate(contributions: model.contributions.all, liftId: way.id, now: Date().epoch) : nil
+                    links(d.leadsToLabel, d.leadsTo)
+                    links(d.reachedFromLabel, d.reachedFrom)
+                    huts(d, sp: sp)
+                    footer(sp)
+                }
+                .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 24)
+            }
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .sheet(isPresented: $naming) { NicknameSheet(way: way) }
+        .sheet(isPresented: $problem) { ReportProblemSheet(way: way) }
+        .sheet(isPresented: $correcting) {
+            CorrectionForm(way: way) { kind, value in
+                model.submit(kind, way: way, value: value)
+                thanks = sp.t(en: "Thanks! It changes the map once others confirm.", ro: "Mulțumim! Harta se schimbă după ce confirmă și alții.")
+            }
+        }
+    }
+
+    // MARK: header
+
+    private func header(_ d: WayDetails, sp: Speech) -> some View {
+        let now = Date().epoch
+        let reports = model.contributions.all
+        let live = SlopeCard.shared.hasLive(way: way, reports: reports, now: now)
+        return VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 14) {
+                badge
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(SlopeCard.shared.kicker(facts: d.facts)).font(.body(12, .heavy)).tracking(1.6)
+                        .foregroundStyle(Color.brandTeal).fitLines(2, scale: 0.8)
+                    Text(d.title.uppercased()).font(.display(30)).foregroundStyle(.white)
+                        .fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    let names = sp.aliases?.forWay(wayId: way.id) ?? []
+                    if !names.isEmpty {
+                        Text(sp.t(en: "You call it ", ro: "Îi spuneți ") + names.map { "“\($0.phrase)”" }.joined(separator: ", "))
+                            .font(.body(13, .semibold)).foregroundStyle(.white.opacity(0.8)).fitLines(nil)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, 36)
+            }
+            // The live line: the newest report on it, or an invitation. Dark glass so the stripe never sits behind white text.
+            HStack(spacing: 10) {
+                Circle().fill(live ? Color.brandTeal : Color.white.opacity(0.4)).frame(width: 10, height: 10)
+                Text(SlopeCard.shared.liveLine(way: way, reports: reports, now: now, canReport: model.canReport, sp: sp))
+                    .font(.body(14, .semibold)).foregroundStyle(.white).fitLines(nil)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .background(Color(red: 26 / 255, green: 35 / 255, blue: 56 / 255).opacity(0.82), in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("slopeLiveLine")
+        }
+        .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .topTrailing) {
+            // Snowboard-graphic stripes: the slope's colour, then a thin white one.
+            ZStack(alignment: .topTrailing) {
+                Rectangle().fill(accent.opacity(0.9)).frame(width: 160, height: 320).rotationEffect(.degrees(28)).offset(x: 110, y: -40)
+                Rectangle().fill(.white.opacity(0.9)).frame(width: 14, height: 320).rotationEffect(.degrees(28)).offset(x: -56, y: -60)
+            }
+            .accessibilityHidden(true)
+        }
+        .background(Color.brandNight)
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28))
+        .overlay(alignment: .topTrailing) {
+            Button { model.selectedWay = nil } label: {
+                Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 32, height: 32).background(Circle().fill(Color.brandNight.opacity(0.6)))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(SlopeCard.shared.close(sp: sp))
+            .accessibilityIdentifier("wayClose")
+            .padding(.top, 8).padding(.trailing, 8)
+        }
+    }
+
+    private var badge: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 18).fill(accent)
+            RoundedRectangle(cornerRadius: 18).stroke(.white, lineWidth: 3)
+            if let ref = way.ref, !way.isLift {
+                Text(ref).font(.display(ref.count > 2 ? 28 : 40)).foregroundStyle(.white).minimumScaleFactor(0.5).lineLimit(1).padding(4)
+            } else if way.isLift {
+                LiftIcon(kind: .of(way.liftType), size: 40).foregroundStyle(.white)
+            } else {
+                Image(systemName: way.symbol).font(.system(size: 30, weight: .bold)).foregroundStyle(.white)
+            }
+        }
+        .frame(width: 72, height: 72)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: lift waits
+
+    @ViewBuilder private func liftInfo(_ sp: Speech) -> some View {
+        if way.isLift {
+            let queueNow = PistioCore.shared.queueEstimate(contributions: model.contributions.all, liftId: way.id, now: Date().epoch)
+            // The wait the router counts on here (live, usual for this half hour, or your own usual),
+            // and while a day is recording, your measured rides on it today.
+            let info = LiftWaitInfo.companion.of(way: way, profile: model.routingProfile, conditions: model.conditions,
+                                                 today: model.recorder.isRecording ? model.todayQueues : nil, sp: sp)
+            let busy = model.conditions.busyLine(liftId: way.id, sp: sp)
+            if queueNow != nil || !info.isEmpty || busy != nil {
+                VStack(alignment: .leading, spacing: 8) {
                     if let e = queueNow {
                         // "Typical queue now", from skiers' measured waits and reports in the last half hour.
                         HStack(spacing: 8) {
@@ -55,94 +162,164 @@ struct WaySheet: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    if way.isLift {
-                        // The wait the router counts on here (live, usual for this half hour, or your own usual),
-                        // and while a day is recording, your measured rides on it today.
-                        let info = LiftWaitInfo.companion.of(way: way, profile: model.routingProfile, conditions: model.conditions,
-                                                             today: model.recorder.isRecording ? model.todayQueues : nil, sp: sp)
-                        if !info.isEmpty {
-                            LiftWaitRows(info: info, showExpected: !(queueNow != nil && info.source == "live"),
-                                         title: sp.t(en: "Your rides today", ro: "Urcările tale azi"))
-                        }
+                    if !info.isEmpty {
+                        LiftWaitRows(info: info, showExpected: !(queueNow != nil && info.source == "live"),
+                                     title: sp.t(en: "Your rides today", ro: "Urcările tale azi"))
                     }
-                    // Top or bottom? Each with how long it takes from here. Only when I'm there (not exploring).
-                    if model.onLocation {
-                        EndChoice(way: way) { end in
-                            model.navigator.navigate(to: way, end: end)
-                            model.selectedWay = nil
-                        }
-                        .accessibilityIdentifier("takeMeTo")
-                    }
-                    Button(sp.t(en: "Give it a nickname", ro: "Dă-i o poreclă")) { naming = true }.buttonStyle(.borderless)
-                }
-                links(d.leadsToLabel, d.leadsTo)
-                links(d.reachedFromLabel, d.reachedFrom)
-                if !d.huts.isEmpty {
-                    Section(sp.t(en: "Huts and bars on the way", ro: "Cabane și baruri pe drum")) {
-                        ForEach(d.huts.prefix(5), id: \.id) { p in
-                            Button { onPoi(p) } label: {
-                                VStack(alignment: .leading) {
-                                    Text(p.name ?? p.displayName)
-                                    Text([p.servesFood ? sp.t(en: "food", ro: "mâncare") : (p.servesDrinks ? sp.t(en: "drinks", ro: "băuturi") : nil),
-                                          p.toiletsAtSlopeLevel ? sp.t(en: "WC at slope level", ro: "WC la nivelul pârtiei") : (p.hasToilets ? "WC" : nil)]
-                                        .compactMap { $0 }.joined(separator: " · "))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+                    // "Busier than usual today (×1.4)", from today's waits against the usual ones.
+                    if let busy {
+                        Label(busy, systemImage: "person.3.fill").font(.body(14, .semibold)).foregroundStyle(Color.brandInk)
                     }
                 }
-                if model.canReport { Section {
-                    ForEach(ContributionKind.companion.quickReports, id: \.self) { k in
-                        Button(LiveReportStyle.shared.title(kind: k, sp: sp)) {
-                            model.submit(k, way: way, value: k == .longQueue ? "15 min" : "")
-                            thanks = sp.t(en: "Saved. Waiting for community confirmation.", ro: "Salvat. Așteptăm confirmarea comunității.")
-                        }
-                    }
-                    if let thanks { Text(thanks).font(.caption).foregroundStyle(Color.brandLink) }
-                } header: {
-                    Text(sp.t(en: "Report", ro: "Raportează"))
-                } }
-                Section {
-                    Button(sp.t(en: "Something wrong? Correct it", ro: "Ceva greșit? Corectează")) { correcting = true }
-                    Button { problem = true } label: {
-                        Label(sp.t(en: "Report a problem", ro: "Raportează o problemă"), systemImage: "flag")
-                    }
-                } footer: {
-                    Text(sp.t(en: "Source: ", ro: "Sursa: ") + source(sp))
-                }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button(sp.t(en: "Done", ro: "Gata")) { model.selectedWay = nil } }
-        }
-        .sheet(isPresented: $naming) { NicknameSheet(way: way) }
-        .sheet(isPresented: $problem) { ReportProblemSheet(way: way) }
-        .sheet(isPresented: $correcting) {
-            CorrectionForm(way: way) { kind, value in
-                model.submit(kind, way: way, value: value)
-                thanks = sp.t(en: "Thanks! It changes the map once others confirm.", ro: "Mulțumim! Harta se schimbă după ce confirmă și alții.")
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
             }
         }
     }
 
-    /// Several unnamed blue slopes read as one row ("Blue slope ×3").
+    // MARK: how is it right now
+
+    private func reportGrid(_ sp: Speech) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                CardHeading(text: SlopeCard.shared.howIsIt(sp: sp))
+                Spacer(minLength: 8)
+                Text(SlopeCard.shared.oneTap(sp: sp)).font(.body(12, .bold)).foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(SlopeCard.shared.reportOrder, id: \.self) { k in reportTile(k, sp: sp) }
+            }
+            if let thanks {
+                HStack(spacing: 12) {
+                    Text("+1").font(.display(24)).foregroundStyle(Color.brandTeal)
+                    Text(thanks).font(.body(14, .semibold)).foregroundStyle(.white).fitLines(nil)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
+                .transition(.scale(scale: 0.95).combined(with: .opacity))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("reportThanks")
+            }
+        }
+        .sensoryFeedback(.success, trigger: sent) { _, new in new != nil }
+    }
+
+    /// One line: colour icon square + name; once sent it fills with its colour and shows a ✓.
+    private func reportTile(_ k: ContributionKind, sp: Speech) -> some View {
+        let on = sent == k
+        return Button {
+            guard sent != k else { return }
+            model.submit(k, way: way, value: k == .longQueue ? "15 min" : "")
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                sent = k
+                thanks = SlopeCard.shared.thanks(way: way, sp: sp)
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: k.reportSymbol).font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(k.onReportColor)
+                    .frame(width: 36, height: 36)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(on ? Color.white.opacity(0.25) : k.reportColor))
+                Text(LiveReportStyle.shared.title(kind: k, sp: sp).uppercased()).font(.display(18))
+                    .frame(maxWidth: .infinity, alignment: .leading).fitLines(2, scale: 0.7)
+                if on { Text("✓").font(.body(16, .heavy)).accessibilityHidden(true) }
+            }
+            .foregroundStyle(on ? k.onReportColor : Color.brandInk)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .background(on ? k.reportColor : Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.brandNight, lineWidth: on ? 3 : 0))
+            .shadow(color: Color.brandNavy.opacity(0.12), radius: 0, x: 0, y: 2)
+            .scaleEffect(on ? 1.03 : 1)
+        }
+        .buttonStyle(TilePress())
+        .accessibilityLabel(LiveReportStyle.shared.title(kind: k, sp: sp))
+        .accessibilityValue(on ? sp.t(en: "sent", ro: "trimis") : "")
+        .accessibilityIdentifier("slopeReport.\(k.name)")
+    }
+
+    // MARK: links, huts, footer
+
+    /// "AT THE BOTTOM": chips with the way's colour badge. Several unnamed blue slopes read as one ("Blue slope ×3").
     @ViewBuilder private func links(_ title: String, _ ways: [MapWay]) -> some View {
         if !ways.isEmpty {
             let sp = model.speech
             let groups = Dictionary(grouping: ways) { sp.shortName(way: $0) }
             let names = ways.map { sp.shortName(way: $0) }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-            Section(title) {
-                ForEach(names, id: \.self) { name in
-                    let same = groups[name] ?? []
-                    Button { model.selectedWay = same.first } label: {
-                        HStack {
-                            Circle().fill(same.first?.color ?? .gray).frame(width: 12, height: 12)
-                            Text(same.count > 1 ? "\(name) ×\(same.count)" : name)
+            VStack(alignment: .leading, spacing: 10) {
+                CardHeading(text: title.uppercased())
+                ChipFlow(spacing: 8) {
+                    ForEach(names, id: \.self) { name in
+                        let same = groups[name] ?? []
+                        Button { model.selectedWay = same.first } label: {
+                            HStack(spacing: 8) {
+                                if let w = same.first { MiniBadge(way: w) }
+                                Text(same.count > 1 ? "\(name) ×\(same.count)" : name).font(.body(14, .bold))
+                                    .foregroundStyle(Color.brandInk).fitLines(2, scale: 0.85).multilineTextAlignment(.leading)
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 10)
+                            .frame(minHeight: 44)
+                            .background(Capsule().fill(Color(uiColor: .secondarySystemGroupedBackground)))
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
         }
+    }
+
+    @ViewBuilder private func huts(_ d: WayDetails, sp: Speech) -> some View {
+        if !d.huts.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                CardHeading(text: sp.t(en: "Huts and bars on the way", ro: "Cabane și baruri pe drum").uppercased())
+                VStack(spacing: 0) {
+                    ForEach(Array(d.huts.prefix(5).enumerated()), id: \.element.id) { i, p in
+                        if i > 0 { Divider().padding(.leading, 14) }
+                        Button { onPoi(p) } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(p.name ?? p.displayName).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(2)
+                                    Text([p.servesFood ? sp.t(en: "food", ro: "mâncare") : (p.servesDrinks ? sp.t(en: "drinks", ro: "băuturi") : nil),
+                                          p.toiletsAtSlopeLevel ? sp.t(en: "WC at slope level", ro: "WC la nivelul pârtiei") : (p.hasToilets ? "WC" : nil)]
+                                        .compactMap { $0 }.joined(separator: " · "))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 8)
+                                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
+                            }
+                            .padding(14).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+            }
+        }
+    }
+
+    private func footer(_ sp: Speech) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Divider()
+            ChipFlow(spacing: 8) {
+                footerButton(SlopeCard.shared.nickname(sp: sp)) { naming = true }
+                footerButton(SlopeCard.shared.fixMap(sp: sp)) { correcting = true }
+                footerButton(SlopeCard.shared.problem(sp: sp)) { problem = true }
+            }
+            if let thanks, sent == nil {
+                Text(thanks).font(.caption).foregroundStyle(Color.brandLink)
+            }
+            Text(sp.t(en: "Map: ", ro: "Hartă: ") + source(sp)).font(.body(12)).foregroundStyle(.secondary)
+        }
+    }
+
+    private func footerButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.body(14, .bold)).foregroundStyle(Color.brandLink)
+                .padding(.vertical, 10).padding(.horizontal, 4).frame(minHeight: 44)
+        }
+        .buttonStyle(.plain)
     }
 
     private func source(_ sp: Speech) -> String {
@@ -151,6 +328,58 @@ struct WaySheet: View {
         case .community: return sp.t(en: "Pistio community", ro: "comunitatea Pistio")
         case .inferred: return sp.t(en: "inferred, not verified", ro: "dedus, neverificat")
         default: return "OpenStreetMap"
+        }
+    }
+}
+
+/// Section titles on the slope card: Anton, navy (white in dark mode).
+struct CardHeading: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.display(20)).tracking(0.6).foregroundStyle(Color.brandInk)
+            .fitLines(2, scale: 0.8).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A way's small badge: its number on its colour, or a lift icon.
+struct MiniBadge: View {
+    let way: MapWay
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6).fill(way.isLift ? Color.brandBlue : way.color)
+            if let ref = way.ref, !way.isLift {
+                Text(ref).font(.display(13)).foregroundStyle(.white).minimumScaleFactor(0.5).lineLimit(1).padding(2)
+            } else if way.isLift {
+                LiftIcon(kind: .of(way.liftType), size: 14).foregroundStyle(.white)
+            }
+        }
+        .frame(width: 22, height: 22)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Wraps chips onto as many rows as they need (names are never cut).
+struct ChipFlow: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            if x > 0 && x + s.width > width { y += row + spacing; x = 0; row = 0 }
+            x += s.width + spacing; row = max(row, s.height); widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            if x > bounds.minX && x + s.width > bounds.maxX { y += row + spacing; x = bounds.minX; row = 0 }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: min(s.width, bounds.width), height: s.height))
+            x += s.width + spacing; row = max(row, s.height)
         }
     }
 }
@@ -193,7 +422,8 @@ struct LiftWaitRows: View {
     static func color(_ level: QueueLevel) -> Color { Color(argb: LiveReportStyle.shared.queueColor(level: level)) }
 }
 
-/// "Take me to…": the top or the bottom of a slope, a lift's bottom or top station, each with its time.
+/// "Take me to…": two big tiles, the top or the bottom of a slope (a lift's bottom or top station), each with its
+/// time from here. The likely pick (a slope's top, a lift's bottom) is filled.
 struct EndChoice: View {
     @Environment(AppModel.self) private var model
     let way: MapWay
@@ -202,31 +432,28 @@ struct EndChoice: View {
 
     var body: some View {
         let sp = model.speech
-        VStack(alignment: .leading, spacing: 6) {
-            // "Busier than usual today (×1.4)", from today's waits against the usual ones.
-            if way.isLift, let busy = model.conditions.busyLine(liftId: way.id, sp: sp) {
-                Label(busy, systemImage: "person.3.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
-            }
-            Text(sp.t(en: "TAKE ME TO…", ro: "DU-MĂ LA…")).font(.caption.weight(.bold)).tracking(1.2).foregroundStyle(Color.brandBlue)
-            HStack(spacing: 8) {
-                ForEach([WayEnd.top, WayEnd.bottom], id: \.self) { end in
-                    let o = options.first { $0.end == end }
-                    let primary = way.isLift ? end == .bottom : end == .top
-                    Button { go(end) } label: {
-                        VStack(spacing: 2) {
-                            Text(o?.label ?? WayEnds.shared.label(way: way, end: end, sp: sp)).font(.subheadline.weight(.bold))
-                                .multilineTextAlignment(.center).fitLines(2, scale: 0.8)
-                            Text(o?.route.map { RouteAdvice.shared.about(seconds: $0.duration) }
-                                 ?? (options.isEmpty ? "…" : sp.t(en: "from the lifts", ro: "de la instalații")))
-                                .font(.caption).multilineTextAlignment(.center).fitLines(2, scale: 0.8)
-                        }
-                        .padding(.vertical, 6).padding(.horizontal, 4)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .foregroundStyle(primary ? .white : Color.brandBlue)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(primary ? Color.brandBlue : Color.brandBlue.opacity(0.1)))
+        HStack(alignment: .top, spacing: 10) {
+            ForEach([WayEnd.top, WayEnd.bottom], id: \.self) { end in
+                let o = options.first { $0.end == end }
+                let primary = way.isLift ? end == .bottom : end == .top
+                Button { go(end) } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Image(systemName: end == .top ? "mountain.2.fill" : "arrow.down.right")
+                            .font(.system(size: 22, weight: .bold))
+                        Text((o?.label ?? WayEnds.shared.label(way: way, end: end, sp: sp)).uppercased()).font(.display(28))
+                            .fitLines(2, scale: 0.6).multilineTextAlignment(.leading)
+                        Text(o?.route.map { RouteAdvice.shared.about(seconds: $0.duration) }
+                             ?? (options.isEmpty ? "…" : SlopeCard.shared.fromTheLifts(sp: sp)))
+                            .font(.body(13, .semibold)).opacity(0.85).fitLines(2, scale: 0.8)
                     }
-                    .buttonStyle(.plain)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+                    .foregroundStyle(primary ? Color.white : Color.brandBlue)
+                    .background(RoundedRectangle(cornerRadius: 20).fill(primary ? Color.brandBlue : Color(uiColor: .secondarySystemGroupedBackground)))
+                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.brandBlue, lineWidth: primary ? 0 : 2))
                 }
+                .buttonStyle(TilePress())
+                .accessibilityIdentifier(end == .top ? "takeMeTop" : "takeMeBottom")
             }
         }
         .task(id: way.id) {

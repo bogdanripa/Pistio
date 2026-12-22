@@ -118,9 +118,14 @@ final class LongNamesUITests: XCTestCase {
             show.tap()
             XCTAssertTrue(el("takeMeTo").waitForExistence(timeout: 15), "the slope card's TAKE ME TO")
             assertNothingCut("slope card", mustFit: ["Rastkogel"])
-            // Up to the large detent, then down the list to TAKE ME TO and the links.
-            let list = app.collectionViews.firstMatch
-            list.swipeUp(); list.swipeUp()
+            // Up to the large detent, then down the card to the report tiles, the links and the footer.
+            let list = app.scrollViews.firstMatch
+            XCTAssertTrue(el("slopeLiveLine").exists, "the slope card's live line")
+            list.swipeUp()
+            // The one-tap report tiles (not tapped: a tap sends a real report).
+            XCTAssertTrue(el("slopeReport.GREAT_SNOW").waitForExistence(timeout: 5), "the slope card's report tiles")
+            XCTAssertTrue(el("slopeReport.ACCIDENT").exists)
+            list.swipeUp()
             assertNothingCut("slope card, scrolled")
         }
     }

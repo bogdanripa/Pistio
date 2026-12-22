@@ -111,7 +111,7 @@ class SkiExploreTest {
         val map = T.c.mapState.value?.first ?: error("no map open")
         val way = map.ways.values.first { it.type == app.pistio.core.map.WayType.PISTE }
         s.onActivity { a -> androidx.lifecycle.ViewModelProvider(a)[AppViewModel::class.java].selectedWay.value = way }
-        rule.waitText("Give it a nickname", 10_000)
+        rule.waitText("Nickname it", 10_000)
     }
 
     /** Build 35: exploring from afar, no "do something here" actions: no Take me to, no Report / Toilets chips. */

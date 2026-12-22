@@ -76,6 +76,10 @@ class LongNamesTest {
         s.onActivity { a -> ViewModelProvider(a)[AppViewModel::class.java].selectedWay.value = way }
         rule.waitFor(hasTestTag("take_me_to"), 15_000)
         rule.waitForIdle()
+        // The slope card: live line and the eight one-tap report tiles (not tapped: a tap sends a real report).
+        rule.waitFor(hasTestTag("slope_live_line"), 5_000)
+        rule.waitFor(hasTestTag("slope_report_GREAT_SNOW"), 5_000)
+        rule.waitFor(hasTestTag("slope_report_ACCIDENT"), 5_000)
         T.shot("longnames-slope-$lang")
         rule.assertNothingCut("slope sheet ${way.name} ($lang)")
         s.close()

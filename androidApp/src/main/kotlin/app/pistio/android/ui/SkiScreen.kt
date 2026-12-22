@@ -498,7 +498,14 @@ fun SkiScreen(vm: AppViewModel) {
         }
     }
     selectedWay?.let { way ->
-        if (map != null) ModalBottomSheet(onDismissRequest = { vm.selectedWay.value = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)) {
+        if (map != null) ModalBottomSheet(onDismissRequest = { vm.selectedWay.value = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+            containerColor = Brand.Powder,
+            // The slope card's dark header starts right under the grabber, so the grabber sits on night navy too.
+            dragHandle = {
+                Box(Modifier.fillMaxWidth().background(Brand.Night).padding(top = 10.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 40.dp, height = 5.dp).background(Color.White.copy(alpha = 0.35f), RoundedCornerShape(3.dp)))
+                }
+            }) {
             WaySheet(vm, sp, way, map,
                 onPick = { other -> vm.selectedWay.value = other; focus = BoundingBox.enclosing(other.geometry) },
                 onPoi = { vm.selectedWay.value = null; vm.selectedPoi.value = it },
@@ -1012,151 +1019,6 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
     } }
 }
 
-
-/** A tapped slope or lift: what it is, where it leads, huts on it, and what you can do. */
-@Composable
-private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.core.map.ResortMap,
-                     onPick: (MapWay) -> Unit, onPoi: (PointOfInterest) -> Unit, onDone: () -> Unit) {
-    TrackScreen("way_sheet")
-    val d = remember(way.id, map) { WayDetails.of(way, map, sp) }
-    val rec by vm.tracker.state.collectAsStateWithLifecycle()
-    val aliases by vm.social.aliases.collectAsStateWithLifecycle()
-    var naming by remember { mutableStateOf(false) }
-    var correcting by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf(false) }
-    var thanks by remember(way.id) { mutableStateOf<String?>(null) }
-    val names = remember(aliases, way.id) { sp.aliases?.forWay(way.id).orEmpty() }
-
-    Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState()).navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).background(way.color, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                if (way.ref != null && !way.isLift) Text(way.ref!!, color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                else Icon(way.icon, null, tint = Color.White)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(d.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(d.facts, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (names.isNotEmpty()) Text(sp.t("You call it ", "Îi spuneți ") + names.joinToString(", ") { "“${it.phrase}”" },
-                    style = MaterialTheme.typography.bodySmall, color = Brand.Blue)
-            }
-        }
-        NearbyReports(vm, sp, sp.t("Skier reports", "Raportări de la schiori"), way.id)
-        if (way.isLift) {
-            val all by vm.contributions.all.collectAsStateWithLifecycle()
-            val now = app.pistio.core.Time.now()
-            QueueTimes.estimate(all, way.id, now)?.let { e ->
-                val level = app.pistio.core.activity.QueueLevel.of(e.seconds)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).background(level.color, CircleShape))
-                    Spacer(Modifier.width(8.dp))
-                    Text(sp.t("Queue now: ", "Coada acum: ") + LiveReportStyle.wait(e.seconds, sp), style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.width(8.dp))
-                    Text(LiveReportStyle.age(now - e.latestAt, sp) + if (e.samples > 1) sp.t(" · ${e.samples} skiers", " · ${e.samples} schiori") else "",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        LiftQueueInfo(vm, way, sp)
-        // "Busier than usual today (×1.4)", from today's waits against the usual ones.
-        if (way.type == app.pistio.core.map.WayType.LIFT) vm.conditions().busyLine(way.id, sp)?.let {
-            Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        }
-        // Top or bottom? Each with how long it takes from here.
-        val ends by produceState(emptyList<app.pistio.core.routing.EndOption>(), way.id) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.navigator.endOptions(way) }
-        }
-        // Taking me there: only when I'm here (exploring from afar, there's no "from here").
-        val here by vm.onLocation.collectAsStateWithLifecycle()
-        if (here) Text(sp.t("Take me to…", "Du-mă la…").uppercase(), style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold, color = Brand.Blue, letterSpacing = 1.2.sp, modifier = Modifier.testTag("take_me_to"))
-        if (here) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (end in listOf(app.pistio.core.routing.WayEnd.TOP, app.pistio.core.routing.WayEnd.BOTTOM)) {
-                val o = ends.firstOrNull { it.end == end }
-                val primary = if (way.isLift) end == app.pistio.core.routing.WayEnd.BOTTOM else end == app.pistio.core.routing.WayEnd.TOP
-                val label = o?.label ?: app.pistio.core.routing.WayEnds.label(way, end, sp)
-                val time = o?.route?.let { app.pistio.core.routing.RouteAdvice.about(it.duration) }
-                val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(label, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        Text(time ?: if (ends.isEmpty()) "…" else sp.t("from the lifts", "de la instalații"), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                val m = Modifier.weight(1f).heightIn(min = 60.dp)
-                val go = { vm.navigateTo(way, end); onDone() }
-                if (primary) Button(onClick = go, modifier = m, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue), content = content)
-                else OutlinedButton(onClick = go, modifier = m, content = content)
-            }
-        }
-        TextButton(onClick = { naming = true }) { Text(sp.t("Give it a nickname", "Dă-i o poreclă")) }
-
-        listOf(d.leadsToLabel to d.leadsTo, d.reachedFromLabel to d.reachedFrom).filter { it.second.isNotEmpty() }.forEach { (label, ways) ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // Several unnamed blue slopes read as one chip ("Blue slope ×3").
-                    ways.groupBy { sp.shortName(it) }.forEach { (name, same) ->
-                        val w = same.first()
-                        AssistChip(onClick = { onPick(w) }, label = { Text(if (same.size > 1) "$name ×${same.size}" else name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            leadingIcon = { Box(Modifier.size(12.dp).background(w.color, CircleShape)) })
-                    }
-                }
-            }
-        }
-        if (d.huts.isNotEmpty()) {
-            Text(sp.t("Huts and bars on the way", "Cabane și baruri pe drum"), style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            d.huts.take(5).forEach { p ->
-                ListItem(headlineContent = { Text(p.name ?: p.displayName) },
-                    supportingContent = { Text(listOfNotNull(
-                        if (p.servesFood) sp.t("food", "mâncare") else if (p.servesDrinks) sp.t("drinks", "băuturi") else null,
-                        when {
-                            p.toiletsAtSlopeLevel -> sp.t("WC at slope level", "WC la nivelul pârtiei")
-                            p.hasToilets -> "WC"
-                            else -> null
-                        }).joinToString(" · ")) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
-                    modifier = Modifier.clickable { onPoi(p) })
-            }
-        }
-
-        HorizontalDivider()
-        val canReport = remember(rec.lastPoint, map.id) { vm.canReport() }
-        if (canReport) Text(sp.t("Report", "Raportează"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (canReport) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ContributionKind.quickReports.forEach { k ->
-                OutlinedButton(onClick = {
-                    vm.submit(k, way, if (k == ContributionKind.LONG_QUEUE) "15 min" else "")
-                    thanks = sp.t("Saved. Waiting for community confirmation.", "Salvat. Așteptăm confirmarea comunității.")
-                }) { Text(LiveReportStyle.title(k, sp)) }
-            }
-        }
-        thanks?.let { Text(it, color = Brand.Blue, style = MaterialTheme.typography.bodySmall) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(sp.t("Source: ", "Sursa: ") + when (way.provenance) {
-                Provenance.OPEN_STREET_MAP -> "OpenStreetMap"; Provenance.OFFICIAL -> sp.t("resort", "stațiunea")
-                Provenance.COMMUNITY -> sp.t("Pistio community", "comunitatea Pistio"); Provenance.INFERRED -> sp.t("inferred, not verified", "dedus, neverificat")
-            }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = { correcting = true }) {
-                Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(sp.t("Fix it", "Corectează"))
-            }
-        }
-        TextButton(onClick = { problem = true }) {
-            Icon(Icons.Filled.Flag, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(sp.t("Report a problem", "Raportează o problemă"))
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-    if (naming) NicknameDialog(vm, sp, way) { naming = false }
-    if (problem) ModalBottomSheet(onDismissRequest = { problem = false }) { ReportProblemSheet(vm, way = way) { problem = false } }
-    if (correcting) AlertDialog(
-        onDismissRequest = { correcting = false },
-        title = { Text(sp.t("Correct ${sp.shortName(way)}", "Corectează ${sp.shortName(way)}")) },
-        text = { CorrectionForm(way) { kind, value -> vm.submit(kind, way, value); correcting = false
-            thanks = sp.t("Thanks! It changes the map once others confirm.", "Mulțumim! Harta se schimbă după ce confirmă și alții.") } },
-        confirmButton = {}, dismissButton = { TextButton(onClick = { correcting = false }) { Text(sp.t("Cancel", "Anulează")) } },
-    )
-}
 
 /** Everything that isn't skiing: reminders, improving the map, settings. */
 @Composable
