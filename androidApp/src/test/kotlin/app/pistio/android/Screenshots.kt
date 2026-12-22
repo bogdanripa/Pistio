@@ -99,7 +99,7 @@ class Screenshots {
         val files = dir.walkTopDown().filter { it.isFile && (it.extension == "skiz" || it.extension == "gpx") }
             .map { ImportFile(it.name, it.readBytes()) }.toList()
         val results = TrackImporter().importFiles(files, emptySet(), Time.now())
-        vm.logbook.add(results.flatMap { it.days })
+        kotlinx.coroutines.runBlocking { vm.logbook.add(results.flatMap { it.days }) }
     }
 
     private fun way(test: (MapWay) -> Boolean) = vm.mapState.value!!.first.ways.values.first(test)

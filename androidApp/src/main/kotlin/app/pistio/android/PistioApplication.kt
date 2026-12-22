@@ -57,6 +57,7 @@ import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.activity.SkiDay
+import app.pistio.core.activity.TrackSource
 import app.pistio.core.routing.PaceBook
 import app.pistio.core.telemetry.Telemetry
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,6 +81,7 @@ import org.osmdroid.config.Configuration
 import app.pistio.android.data.Connectivity
 import app.pistio.android.data.TilePrefetch
 import app.pistio.android.data.UploadStore
+import app.pistio.android.data.DayBackupStore
 import app.pistio.core.net.UploadQueue
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.social.HeadingTo
@@ -177,6 +179,10 @@ class AppContainer(app: Application) {
     )
     /** Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live. */
     val uploads = UploadStore(app, server, scope)
+    /** Ski days backed up once a day, and brought back after sign-in. */
+    val backup = DayBackupStore(app, server, logbook, scope,
+        user = { account.account.value?.userId?.takeUnless { account.isGuest || account.isReview } },
+        recording = { tracker.state.value.isRecording })
     /** The ski area's relief map, saved for offline on Wi-Fi (once per area). */
     val tiles = TilePrefetch(app)
     val presence = PresenceManager(app)
@@ -297,6 +303,8 @@ class AppContainer(app: Application) {
             val ok = server.signIn(token, settings.current.displayName.takeIf { it != "Me" } ?: a.firstName)
             Diag.log("auth", "server_session", mapOf("ok" to ok), if (ok) "info" else "warn")
             if (!ok) return
+            // Just signed in: this account's ski days come back (not waited for).
+            scope.launch { backup.sync("sign_in") }
         }
         social.sync(settings.current.displayName.takeIf { it != "Me" })
         push.register()
@@ -470,7 +478,7 @@ class AppContainer(app: Application) {
                 nearby.check(me, sightings, active, s.activity == ActivityKind.SKIING, speech())
             }
         }
-        tracker.onDayFinished = { day ->
+        tracker.onDayFinished = { day, track ->
             presence.cancelNotification()
             // The day is over: whatever waited for a connection goes now (or as soon as there is one).
             uploads.finishDay()
@@ -478,12 +486,15 @@ class AppContainer(app: Application) {
             val map = mapState.value?.first
             scope.launch {
                 val full = withContext(Dispatchers.Default) { PistioCore.withLiftQueues(day, map) }
-                logbook.add(listOf(full))
-                Diag.log("recording", "day_finished", mapOf("points" to day.points.size, "runs" to day.stats.runs,
+                // The recorder's copy goes only once the Logbook has the day on disk.
+                val filed = logbook.add(listOf(full))
+                if (filed) withContext(Dispatchers.IO) { track.delete() }
+                Diag.log("recording", "day_finished", mapOf("filed" to filed, "points" to day.points.size, "runs" to day.stats.runs,
                     "segments" to day.segments.groupingBy { it.kind.name }.eachCount().toString(), "queues" to full.liftQueues.size,
                     "skiing" to day.stats.skiingTime, "lift" to day.stats.liftTime, "top" to day.stats.topSpeed))
                 if (!tracker.state.value.demo) learnPace(full)
                 friendNudge.dayFinished()
+                backup.syncIfDue("finish")
             }
         }
         // Not chatty while skiing: a pending friend nudge is cancelled when a day starts and worked out again
@@ -496,6 +507,14 @@ class AppContainer(app: Application) {
         Diag.area = { mapState.value?.first?.id }
         tracker.currentMap = { mapState.value?.first }
         tracker.resumeRestored()
+        // Days that were finished but never reached the Logbook (the process died, or the disk was full): filed now.
+        scope.launch {
+            for ((file, points) in withContext(Dispatchers.IO) { tracker.unfiledDays() }) {
+                val filed = logbook.add(listOf(withContext(Dispatchers.Default) { SkiDay.create(null, TrackSource.RECORDED, null, points) }))
+                if (filed) withContext(Dispatchers.IO) { file.delete() }
+                Diag.log("logbook", "unfiled_day", mapOf("filed" to filed, "points" to points.size), "warn")
+            }
+        }
         // A ski area opened: save its relief map for offline once, on Wi-Fi (now, or when Wi-Fi comes back).
         scope.launch {
             combine(mapState.map { it?.first }.distinctUntilChanged { a, b -> a?.id == b?.id }, Connectivity.online) { m, _ -> m }.collect { m ->

@@ -25,6 +25,8 @@ final class AppModel {
     let settings = AppSettings()
     let recorder = LocationRecorder()
     let logbook = LogbookStore()
+    /// Ski days backed up once a day, and brought back after sign-in.
+    let backup: DayBackupStore
     /// The skier routes are planned for: level and colours from Settings, speed from the last recorded days (PersonalPace).
     var routingProfile: SkierProfile {
         let recent = logbook.days.sorted { $0.start > $1.start }.prefix(10).map(\.stats)
@@ -147,6 +149,9 @@ final class AppModel {
     private init() {
         ConditionsText.shared.fahrenheit = StayReporter.fahrenheit
         importer = ImportCoordinator(logbook: logbook)
+        // Before anything can finish a day: a background relaunch may file one without the UI ever starting.
+        logbook.load()
+        backup = DayBackupStore(server: server, logbook: logbook)
         weather = ConditionsStore(server: server)
         notificationSettings = NotificationSettings(server: server)
         friends = ServerFriendsService(server: server)
@@ -155,6 +160,10 @@ final class AppModel {
         social = SocialStore(server: server)
         account.server = server
         let account = self.account
+        backup.user = {
+            account.account.flatMap { a in ["guest-", "dev-", "review:"].contains { a.id.hasPrefix($0) } ? nil : a.userId }
+        }
+        backup.recording = { [weak self] in self?.recorder.isRecording ?? false }
         // The server forgot this phone's session (expired, or revoked by an account change elsewhere).
         // Polls have stopped already (no token). The store reviewer has no Google or Apple account behind
         // the session, so they see the sign-in screen again; everyone else gets one quiet attempt to open
@@ -195,7 +204,7 @@ final class AppModel {
             self?.watch.push()
             self?.liveActivity.refresh()
         }
-        recorder.onFinishDay = { [weak self] day in
+        recorder.onFinishDay = { [weak self] day, track in
             self?.presence.clearNotifications()
             // The day is over: whatever waited for a connection goes now (or as soon as there is one).
             self?.uploads.finishDay()
@@ -205,11 +214,14 @@ final class AppModel {
             Task.detached(priority: .utility) {
                 let measured = PistioCore.shared.withLiftQueues(day: day, map: map)
                 await MainActor.run {
-                    self?.logbook.add([measured])
-                    Diag.log("recording", "day_finished", ["points": day.points.count, "runs": Int(day.stats.runs),
+                    // The recorder's copy goes only once the Logbook has the day on disk.
+                    let filed = self?.logbook.add([measured]) ?? false
+                    if filed { FileStore.remove(track) }
+                    Diag.log("recording", "day_finished", ["filed": filed, "points": day.points.count, "runs": Int(day.stats.runs),
                         "queues": measured.liftQueues.count, "skiing": day.stats.skiingTime, "lift": day.stats.liftTime, "top": day.stats.topSpeed])
                     if self?.recorder.isDemo == false { self?.learnPace(measured) }
                     self?.friendNudge.dayFinished()
+                    Task { await self?.backup.syncIfDue("finish") }
                 }
             }
         }
@@ -305,7 +317,8 @@ final class AppModel {
     /// or the silent restore at launch for one), then syncs friends and groups.
     func connectServer() async {
         guard let a = account.account, !isGuest else { return }
-        if !server.hasSession {
+        let fresh = !server.hasSession
+        if fresh {
             let name = settings.displayName == "Me" ? a.firstName : settings.displayName
             if account.isApple {
                 guard let ap = account.apple,
@@ -316,6 +329,8 @@ final class AppModel {
                 guard await server.signIn(idToken: token, name: name) else { return }
             }
         }
+        // Just signed in: this account's ski days come back (not waited for).
+        if fresh { Task { await backup.sync("sign_in") } }
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
         // Friend requests reach this iPhone while Pistio is closed (when the server has an APNs key).
         if server.hasSession, !askedForPushToken {
@@ -363,6 +378,7 @@ final class AppModel {
         social.putOff = []
         Task { await connectServer() }
         Task { await update.check() }
+        Task { await backup.syncIfDue("open") }
         // At a ski area: its conditions, once (fresh for 20 minutes; never polled).
         if let info = resorts.currentInfo, !autoResort.away, !autoResort.browsing {
             Task { await weather.load(conditionsQuery(info)) }
@@ -537,7 +553,8 @@ final class AppModel {
     func deleteAccount() async {
         navigator.stop()
         messages.clear()
-        if recorder.isRecording { recorder.stopRecording() }
+        // Everything on this phone goes, today's track too.
+        if recorder.isRecording { recorder.discardRecording() }
         liveActivity.end()
         presence.clearNotifications()
         await account.deleteAccount()
@@ -563,6 +580,7 @@ final class AppModel {
         recorder.startMonitoring()
         observePlace()
         logbook.load()
+        fileUnfiledDays()
         #if DEBUG || PISTIO_REPLAY
         // `-importTrack <.skiz|.gpx>`: imports a day into the Logbook (screenshots of past days, tools/replay).
         if let path = UserDefaults.standard.string(forKey: "importTrack") { importer.enqueue(urls: [URL(fileURLWithPath: path)]) }
@@ -610,6 +628,20 @@ final class AppModel {
             }
         }
         await resorts.loadLastResort()
+    }
+
+    /// Days that were finished but never reached the Logbook (the app was ended, or the disk was full): filed now.
+    private func fileUnfiledDays() {
+        for (file, points) in recorder.unfiledDays() {
+            Task.detached(priority: .utility) { [weak self] in
+                let day = PistioCore.shared.recordedDay(points: points)
+                await MainActor.run {
+                    let filed = self?.logbook.add([day]) ?? false
+                    if filed { FileStore.remove(file) }
+                    Diag.log("logbook", "unfiled_day", ["filed": filed, "points": points.count], level: "warn")
+                }
+            }
+        }
     }
 
     // MARK: Language, nicknames, invites

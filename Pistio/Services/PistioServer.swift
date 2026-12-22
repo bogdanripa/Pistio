@@ -427,6 +427,37 @@ final class PistioServer {
         return status
     }
 
+    // MARK: Backup of ski days (server/backup.js). Statuses: the server's, 0 when there was no answer, 401 without a session.
+
+    func backupListing() async -> (status: Int, listing: BackupListing?) {
+        let (s, data) = await bytes("GET", "/api/backup")
+        guard let data, let text = String(data: data, encoding: .utf8) else { return (s, nil) }
+        return (s, BackupMemory.companion.decodeListing(s: text))
+    }
+
+    func backupPut(_ id: String, _ rev: String, _ body: Data) async -> Int { await bytes("PUT", Self.backupPath(id, rev), body).status }
+
+    func backupGet(_ id: String, _ rev: String) async -> (status: Int, data: Data?) { await bytes("GET", Self.backupPath(id, rev)) }
+
+    func backupDelete(_ id: String, _ rev: String) async -> Int { await bytes("DELETE", Self.backupPath(id, rev)).status }
+
+    private static func backupPath(_ id: String, _ rev: String) -> String { "/api/backup/days/\(escape(id))/\(escape(rev))" }
+
+    /// Data only with a 2xx.
+    private func bytes(_ method: String, _ path: String, _ body: Data? = nil) async -> (status: Int, data: Data?) {
+        guard let token else { return (401, nil) }
+        if Connectivity.forcedOffline { return (0, nil) }
+        var req = URLRequest(url: URL(string: path, relativeTo: Self.base)!)
+        req.httpMethod = method
+        req.timeoutInterval = 60
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let body { req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type"); req.httpBody = body }
+        guard let (data, resp) = try? await URLSession.shared.data(for: req) else { return (0, nil) }
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 { sessionLost() }
+        return (status, (200..<300).contains(status) ? data : nil)
+    }
+
     // MARK: Telemetry
 
     /// Diagnostic logs: with the session when there is one, without before sign-in. True once stored.

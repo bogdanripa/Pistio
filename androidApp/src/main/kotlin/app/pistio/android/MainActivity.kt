@@ -118,6 +118,7 @@ class MainActivity : ComponentActivity() {
         val activity = this
         lifecycleScope.launch { vm.container.connectServer(activity) }
         lifecycleScope.launch { vm.container.update.check() }
+        vm.container.scope.launch { vm.container.backup.syncIfDue("open") }
         // At a ski area: its conditions, once (kept 20 minutes, never polled).
         lifecycleScope.launch {
             val info = vm.resorts.info.value ?: return@launch
