@@ -315,8 +315,13 @@ struct SkiView: View {
                         .font(.body(17, model.map == nil ? .regular : .bold))
                         .foregroundStyle(model.map == nil ? Color.secondary : Color.brandInk).fitLines(2, scale: 0.85)
                     if let m = model.map {
-                        Text(AreaCounts.companion.of(map: m).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
-                        OfflineBadge()
+                        // Counts and the offline badge on one line when they fit: a taller search bar pushed itself
+                        // under the status bar on the iPhone SE (build 41).
+                        let counts = Text(AreaCounts.companion.of(map: m).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { counts.lineLimit(1).fixedSize(); OfflineBadge().lineLimit(1).fixedSize() }
+                            VStack(alignment: .leading, spacing: 0) { counts; OfflineBadge() }
+                        }
                     }
                 }
                 Spacer()
@@ -638,6 +643,7 @@ struct StartPanel: View {
                 if skiing.isEmpty {
                     Text(sp.texts.runsLiftsSpeedAndWhere)
                         .font(.body(15)).foregroundStyle(.white.opacity(0.72))
+                        .fixedSize(horizontal: false, vertical: true) // wraps, never "…" (iPhone SE, build 41)
                 } else {
                     FriendsSkiingRow(skiing: skiing, onTap: onSkiingTap).padding(.vertical, 2)
                 }
@@ -646,6 +652,7 @@ struct StartPanel: View {
                     Label(model.settings.autoStartDay ? sp.texts.startsByItselfOnYour
                             : sp.texts.wellRemindYouIfYou, systemImage: "bell.fill")
                         .font(.body(13, .bold)).foregroundStyle(Color.brandTeal)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if model.recorder.authorization == .denied {
                     Text(sp.texts.locationIsOffAllowItIn)
