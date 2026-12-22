@@ -36,7 +36,7 @@
     <ul>
       <li>Your ski days live <b>on your phone</b>. When you're signed in, we keep a <b>private backup copy</b>, so you get them back on a new phone. Only you can see it, and it goes when you delete the day or your account.</li>
       <li>Pistio uses your location in the background <b>only if you turn on</b> ski-day reminders or friend alerts, and you can turn them off at any time.</li>
-      <li>Your live location goes only to <b>your Pistio friends and crew who are at the same ski area as you</b>, and only while you're recording or at a ski area. It's on by default, because finding each other is the point, and one tap turns it off.</li>
+      <li>Your live location goes only to <b>your Pistio friends and crew who are at the same ski area as you</b>, and nobody else sees it. From build 40 of the app, it's sent only while you're inside a ski area, and not at all if you have no friends on Pistio. It's on by default, because finding each other is the point, and one tap turns it off.</li>
       <li>No ads. We don't sell your data, and we don't track you across other apps or websites.</li>
     </ul>
   </div>
@@ -64,11 +64,23 @@
   <h3>3. Sharing your location with friends</h3>
   <p>Pistio shares your live location with your Pistio friends and the trip groups ("crews") you join. <b>This is on by default</b> once you sign in, and Pistio tells you so when you set it up. While sharing is on, we send your <b>position, the slope or lift you're on, your phone's battery level and when you were last updated</b> through our servers to those friends <b>who are at the same ski area as you at that moment</b>, so they can see you on the map, use Regroup ("where is everyone?") and get nearby alerts.</p>
   <ul>
-    <li>It is shared <b>only while you are recording a ski day or are at a ski area</b>. At home, at work or on the road, nothing is shared.</li>
-    <li>Only people who are your Pistio friends or in a group with you can see it, and <b>only while they are at the same ski area as you</b>. Joining a group (picked by a member, or through the group's link) means its members see you at the same ski area even if you aren't friends; leave the group and they no longer do. Choosing a group on the Ski screen only changes who <i>you</i> see. Our servers check this every time: a friend at home or at another resort gets nothing, not even "location paused". If you have no friends on Pistio, nobody sees it.</li>
+    <li><b>From build 40 of the app</b> (on iPhone, the number in brackets next to the version in Settings), it is sent <b>only while you are inside a ski area</b>. At home, at work or on the road, nothing is sent, and when Pistio sees that you've left the ski area, our servers drop your last position. <b>Older builds</b> also send your latest position when you open the app elsewhere, and when you have no friends on Pistio; no friend at another place sees it. Update the app, or turn sharing off, to stop that.</li>
+    <li>Also from build 40: if you have <b>no friends on Pistio and nobody else in your groups</b>, your live location is not sent at all. While sharing is on, we then receive <b>one position per ski day</b>, so we know which ski area you skied at that day. We use it to suggest people you skied near, and for the fresh snow and season opening notifications. Only if you send a "How is it?" report do we also get where you were at that moment.</li>
+    <li>Only people who are your Pistio friends or in a group with you can see it, and <b>only while they are at the same ski area as you</b>. Joining a group (picked by a member, or through the group's link) means its members see you at the same ski area even if you aren't friends; leave the group and they no longer do. Choosing a group on the Ski screen only changes who <i>you</i> see. Our servers check this every time: a friend at home or at another resort gets nothing, not even "location paused".</li>
     <li>You can <b>turn sharing off with one tap</b> in the Friends tab, at any time. Your friends then see "location paused", not your position.</li>
-    <li>Our servers keep your shared location only as long as needed to show it to your friends. We also count how many people are skiing at each area right now, to decide how many skiers must confirm a report; that is a number only. Personal invite links expire after 7 days. A group's link works until the group's creator turns it off or replaces it, or the group ends.</li>
+    <li>Our servers keep your shared location only as long as needed to show it to your friends. We also count how many people sharing live are skiing at each area right now, to decide how many skiers must confirm a report; that is a number only. Personal invite links expire after 7 days. A group's link works until the group's creator turns it off or replaces it, or the group ends.</li>
     <li>Group members get a notification when someone joins, leaves or is removed (with that person's name and the group's name).</li>
+  </ul>
+
+  <h3 id="messages">Messages to friends and groups</h3>
+  <p>You can send friends and group members one-tap messages ("Lunch?", "Wait for me") and short messages you type. They go through our servers to that person's phone, or to the phones of everyone in the group, and the notification goes through Apple or Google.</p>
+  <ul>
+    <li>We store who sent what to whom, the words, when, and the place if the message names one, for <b>14 days</b>, then delete it. Your phone keeps the same 14 days.</li>
+    <li><b>Group chats.</b> Everyone in the group can read what you write there, friends or not. Someone who joins later sees only messages written after they joined.</li>
+    <li>To show how many messages you haven't seen, on all your phones, we keep the time up to which you've read each chat. It goes after 14 days too, and nobody else sees it: there are no read receipts.</li>
+    <li>Typed messages pass an automatic filter that refuses a short list of abusive words. Nobody at Pistio reads your messages, <b>unless someone reports you</b>.</li>
+    <li><b>Reporting.</b> When you report someone, we keep a copy of the last messages they typed to you or in a group you're both in (up to 10), so we can read them and stop abuse. We delete that copy 30 days after we deal with the report, and within 12 months at most.</li>
+    <li><b>Blocking.</b> When you block someone, we keep that fact for as long as the block lasts, so that neither of you sees or can message the other. We don't tell them.</li>
   </ul>
 
   <h3 id="backup">4. Your ski days (logbook) and their backup</h3>
@@ -105,7 +117,7 @@
   <p>To fix bugs and make routes and arrival times more accurate, the apps send us usage and technical logs: what happened (for example "route calculated", "ski area loaded", "sign-in failed"), which screens and features you use, errors and crash reports, when, the app version and device type, a random ID for your installation, and your account ID when you're signed in. Logs about routes include the slopes and lifts involved and the estimated and actual times. They <b>don't contain your GPS track</b>; where a position is needed it is rounded to about 100 metres. They never contain passwords, sign-in tokens or your email address. Logs are kept for <b>14 days</b> and then deleted, and are seen only by the Pistio team.</p>
 
   <h3>10. Notifications</h3>
-  <p>If you allow notifications, Pistio uses them for start and finish reminders, welcomes, friend alerts and your live recording. Those are created by the app on your phone. The 7 AM weather notification and friend, group, snow and season notices come from our servers through Apple or Google.</p>
+  <p>If you allow notifications, Pistio uses them for start and finish reminders, welcomes, friend alerts and your live recording. Those are created by the app on your phone. The 7 AM weather notification and friend, message, group, snow and season notices come from our servers through Apple or Google.</p>
 
   <h3>11. This website</h3>
   <p>This site sets no cookies and has no ads or trackers. Our host counts visits using a cookieless, salted hash of your IP address and browser type, so we can see how many people visit without identifying you. The site's fonts and images may be delivered by the jsDelivr content network, which receives your IP address to send them (<a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net">jsDelivr privacy policy</a>).</p>
@@ -124,7 +136,7 @@
     <li><b>GitHub</b>: hosts the Android beta download, and receives your IP address when you download it. <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</li>
     <li><b>Email delivery</b>: beta requests reach us by email, so our email provider handles the address you gave us.</li>
     <li><b>Cloudflare</b>: stores the backup copies of your ski days (R2 storage), serves the ski-area maps the apps download, and carries the traffic between the apps and our servers. When you open a ski area, it receives your IP address and which ski area's map is being downloaded. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
-    <li><b>Our hosting provider</b>: runs the servers that store your account, friends, groups, shared location and contributions.</li>
+    <li><b>Our hosting provider</b>: runs the servers that store your account, friends, groups, messages, shared location and contributions.</li>
   </ul>
   <p>We don't use advertising networks or third-party analytics in the apps, and we don't sell or rent your personal data.</p>
 
@@ -133,14 +145,15 @@
     <li><b>Contract</b>: to provide the features you use (your account, recording, the backup of your ski days, navigation, and sharing your location with your Pistio friends while you ski, which you can turn off).</li>
     <li><b>Consent</b>: background location, microphone and notifications, which your phone asks you to allow. You can withdraw it at any time in the app or your phone's settings.</li>
     <li><b>Your request</b>: the beta sign-up, which we use only to invite you.</li>
-    <li><b>Legitimate interests</b>: live lift waits (you can switch this off), diagnostic logs, moderating contributions, preventing abuse and fixing problems you report.</li>
+    <li><b>Legitimate interests</b>: live lift waits (you can switch this off), diagnostic logs, moderating contributions and reported messages, preventing abuse and fixing problems you report.</li>
   </ul>
 
   <h2>How long we keep it</h2>
   <ul>
     <li>Data on your phone stays until you delete it or uninstall the app.</li>
     <li>Your account, friends and groups stay until you delete your account.</li>
-    <li>Shared live locations are kept only while needed to show them to your friends.</li>
+    <li>Shared live locations are kept only while needed to show them to your friends: just the latest one, never a history. The one position per ski day and ski area stays with your account, until you delete it.</li>
+    <li>Messages are deleted after 14 days. Copies in a report are deleted 30 days after we deal with it, and within 12 months at most.</li>
     <li>Backup copies of your ski days stay until you delete the day or your account. If our storage can't be reached at that moment, we try again every day until they are gone.</li>
     <li>Map contributions may stay on the map after you leave, because others rely on them, but they are no longer linked to you.</li>
     <li>Live reports are deleted within about a day of expiring.</li>

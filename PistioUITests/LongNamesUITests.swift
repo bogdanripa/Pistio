@@ -138,10 +138,38 @@ final class LongNamesUITests: XCTestCase {
         tab.tap()
         sleep(2)
         assertNothingCut("friends", mustFit: ["Mayrhofen Hippach Freeride"])
-        let friend = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Constantinescu")).firstMatch
+        // The group's chat and its members page.
+        app.buttons["groupRow"].firstMatch.tap()
+        XCTAssertTrue(el("groupMembers").waitForExistence(timeout: 10), "the group's chat")
+        assertNothingCut("group chat", mustFit: ["Mayrhofen Hippach Freeride"])
+        el("groupMembers").tap()
+        XCTAssertTrue(app.buttons["groupMember"].firstMatch.waitForExistence(timeout: 10), "the members page")
+        assertNothingCut("group members")
+        app.swipeUp()
+        assertNothingCut("group members, below")
+        app.buttons["back"].firstMatch.tap()
+        XCTAssertTrue(el("groupMembers").waitForExistence(timeout: 10))
+        app.buttons["back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["groupRow"].firstMatch.waitForExistence(timeout: 10), "back in Friends")
+        let friend = app.buttons.matching(NSPredicate(format: "identifier == 'friendRow' AND label CONTAINS[c] %@", "Constantinescu")).firstMatch
+        if !friend.isHittable { app.swipeUp() }
         if friend.waitForExistence(timeout: 5) {
             friend.tap()
             assertNothingCut("friend sheet", mustFit: ["CONSTANTINESCU"])
+            // "Write your own": the rules once, then the box; the words land in the conversation as written.
+            let write = el("writeYourOwn")
+            if !write.isHittable { app.scrollViews.firstMatch.swipeUp() }
+            write.tap()
+            let agree = app.alerts.firstMatch.buttons.element(boundBy: 0)
+            if agree.waitForExistence(timeout: 5) { agree.tap() }
+            let box = el("messageBox")
+            XCTAssertTrue(box.waitForExistence(timeout: 5), "the box to type in")
+            box.tap(); box.typeText("Got us a table by the window")
+            assertNothingCut("friend sheet, writing")
+            el("sendMessage").tap()
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Got us a table by the window'")).firstMatch
+                .waitForExistence(timeout: 5), "the typed message in the conversation")
+            assertNothingCut("friend sheet, conversation")
         }
         app.tabBars.buttons.element(boundBy: 2).tap()
         assertNothingCut("logbook")

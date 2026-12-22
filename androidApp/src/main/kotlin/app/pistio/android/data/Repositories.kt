@@ -18,6 +18,7 @@ import app.pistio.core.importing.ImportFile
 import app.pistio.core.importing.ImportItemResult
 import app.pistio.core.importing.ImportStatus
 import app.pistio.core.importing.TrackImporter
+import app.pistio.core.map.MapFiles
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.ResortMap
@@ -373,6 +374,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             _current.value = map
             _info.value = info
             onLoaded(info)
+            refreshIfOld(info)
             return@launch
         }
         loading.value = true
@@ -391,10 +393,11 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
                 val file = File(dir, "${info.id}.json")
                 if (forceRefresh || !file.exists()) {
                     val t1 = System.currentTimeMillis()
-                    val (text, from) = download(info)
+                    val (text, from, etag) = download(info)
                     source = from
                     downloadMs = System.currentTimeMillis() - t1
                     file.writeText(text)
+                    checked(info.id, etag)
                     if (_downloaded.value.none { it.id == info.id }) {
                         _downloaded.value = _downloaded.value + info
                         downloadedFile.writeText(PistioJson.encodeResorts(_downloaded.value))
@@ -416,6 +419,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             busy.value = null
             busyTries = 0
             onLoaded(info)
+            refreshIfOld(info)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             error.value = "Couldn't load ${info.name}. ${describe(e)}"
@@ -446,7 +450,9 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             val map = withContext(Dispatchers.IO) {
                 val file = File(dir, "${info.id}.json")
                 if (!file.exists()) {
-                    file.writeText(download(info).first)
+                    val (text, _, etag) = download(info)
+                    file.writeText(text)
+                    checked(info.id, etag)
                     if (_downloaded.value.none { it.id == info.id }) {
                         _downloaded.value = _downloaded.value + info
                         downloadedFile.writeText(PistioJson.encodeResorts(_downloaded.value))
@@ -464,12 +470,84 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /** Pistio's server keeps a copy of each ski area's map; the public OpenStreetMap servers are the fallback. */
-    private fun download(info: ResortInfo): Pair<String, String> {
+    /** A downloaded map, where it came from, and the version of the ready-made file if it was one. */
+    private data class Download(val text: String, val from: String, val etag: String?)
+
+    /** The area's ready-made file first, then Pistio's server; the public OpenStreetMap servers are the last resort. */
+    private fun download(info: ResortInfo): Download {
+        (fromFiles(info, null) as? FileAnswer.Map)?.let { return Download(it.text, "file", it.etag) }
         val query = OsmImporter.overpassQuery(info.box)
-        fromPistio(info, query)?.let { return it to "server" }
+        fromPistio(info, query)?.let { return Download(it, "server", null) }
         app.pistio.android.Diag.log("area", "server_miss", mapOf("id" to info.id), "warn")
-        return overpass(query, 180_000) to "overpass"
+        return Download(overpass(query, 180_000), "overpass", null)
+    }
+
+    private sealed interface FileAnswer {
+        class Map(val text: String, val etag: String?) : FileAnswer
+        data object Unchanged : FileAnswer
+        data object NoFile : FileAnswer
+        data object Failed : FileAnswer
+    }
+
+    /** The ready-made map ([MapFiles]), only if it isn't the version the phone has. */
+    private fun fromFiles(info: ResortInfo, etag: String?): FileAnswer {
+        val url = MapFiles.url(info.id) ?: return FileAnswer.NoFile
+        if (Connectivity.forcedOffline) return FileAnswer.Failed
+        return runCatching {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.connectTimeout = 5_000
+            conn.readTimeout = 15_000
+            conn.useCaches = false
+            conn.setRequestProperty("User-Agent", USER_AGENT)
+            if (etag != null) conn.setRequestProperty("If-None-Match", etag)
+            when (conn.responseCode) {
+                200 -> conn.inputStream.bufferedReader().use { it.readText() }.takeIf { it.startsWith("{") }
+                    ?.let { FileAnswer.Map(it, conn.getHeaderField("ETag")) } ?: FileAnswer.Failed
+                304 -> FileAnswer.Unchanged
+                404 -> FileAnswer.NoFile
+                else -> FileAnswer.Failed
+            }
+        }.getOrDefault(FileAnswer.Failed)
+    }
+
+    private val versionsFile = File(dir, "versions.json")
+    @Volatile private var versions = MapFiles.decode(runCatching { versionsFile.readText() }.getOrNull())
+
+    @Synchronized private fun checked(id: String, etag: String?) {
+        versions = versions.checked(id, etag, Time.now())
+        versionsFile.writeWhole(MapFiles.encode(versions))
+    }
+
+    /** When a newer map was last looked for without an answer. */
+    private val lookedAt = java.util.concurrent.ConcurrentHashMap<String, Double>()
+
+    /**
+     * A saved map a week old: looks for a newer one, quietly. The map on screen stays as it is (a route may be running
+     * on it); the new one shows the next time the area opens.
+     */
+    private fun refreshIfOld(info: ResortInfo) {
+        val id = info.id
+        val file = File(dir, "$id.json")
+        val now = Time.now()
+        if (!Connectivity.isOnline || !file.exists() || !versions.due(id, file.lastModified() / 1000.0, now) ||
+            now - (lookedAt[id] ?: 0.0) < MapFiles.RETRY_AFTER) return
+        lookedAt[id] = now
+        fun log(result: String, level: String = "info") = app.pistio.android.Diag.log("area", "refresh", mapOf("id" to id, "result" to result), level)
+        scope.launch(Dispatchers.IO) {
+            val etag = versions.etag(id)
+            val found = when (val a = fromFiles(info, etag)) {
+                is FileAnswer.Map -> a
+                FileAnswer.Unchanged -> { checked(id, etag); log("same"); return@launch }
+                FileAnswer.NoFile -> fromPistio(info, OsmImporter.overpassQuery(info.box))?.let { FileAnswer.Map(it, null) }
+                FileAnswer.Failed -> null
+            } ?: run { log("failed", "warn"); return@launch }
+            // Only a map that opens and has slopes or lifts replaces the saved one.
+            val map = runCatching { OsmImporter.build(id, info.name, found.text) }.getOrNull()?.takeIf { it.ways.isNotEmpty() }
+            if (map == null || !file.writeWhole(found.text)) { log("unusable", "warn"); return@launch }
+            checked(id, found.etag)
+            synchronized(recent) { if (recent.containsKey(id)) recent[id] = map }
+            log("new")
+        }
     }
 
     private fun fromPistio(info: ResortInfo, query: String): String? = if (Connectivity.forcedOffline) null else runCatching {

@@ -59,6 +59,7 @@ data class SkiGroup(
 ) {
     fun isActive(now: Double): Boolean = expiresAt == null || now < expiresAt
     fun isOwner(meId: String): Boolean = ownerId == meId
+    fun withMembers(list: List<GroupMember>): SkiGroup = copy(members = list)
     fun nameOf(id: String): String? = members.firstOrNull { it.id == id }?.name
 }
 

@@ -17,8 +17,10 @@ final class AppModel {
     var showFriendOnMap: String?
     /// A tapped message notification: the Ski tab opens this friend's sheet (their conversation), then clears it.
     var openFriendSheet: String?
-    /// The friend whose sheet is on screen (their messages need no banner).
-    @ObservationIgnored var visibleFriendSheet: String?
+    /// A tapped group message: Friends opens this group's chat, then clears it.
+    var openGroupChat: String?
+    /// The chat on screen (`ChatKey`): its messages need no banner.
+    @ObservationIgnored var visibleChat: String?
     /// The slope or lift whose details are open on the Ski tab.
     var selectedWay: MapWay?
 
@@ -253,6 +255,8 @@ final class AppModel {
         social.onSocialReply = { [weak self] raw in self?.messages.merge(socialReply: raw) }
         messages.meId = { [weak self] in self?.userId ?? "" }
         messages.friendIds = { [weak self] in self?.social.linkedIds ?? [] }
+        messages.groupIds = { [weak self] in Set(self?.social.activeGroups.map(\.id) ?? []) }
+        messages.onRead = { [weak self] in self?.chatsRead(stillUnread: $0) }
         // Friends mode or group mode: what the map shows of who the server sent.
         friends.shows = { [weak self] f in
             SkiMode.shared.shows(id: f.id, isFriend: f.isFriend, group: self?.social.skiGroup)
@@ -264,20 +268,26 @@ final class AppModel {
             guard let r = self?.recorder, r.isRecording, r.isPaused, !r.isDemo else { return nil }
             return r.lastPoint
         }
-        friends.currentArea = { [weak self] in self?.map?.id }
+        friends.hasAudience = { [weak self] in
+            guard let self else { return false }
+            return LiveSharing.shared.hasAudience(graph: self.social.graph, meId: self.userId, now: Date().epoch)
+        }
+        friends.areaAt = { [weak self] c in self?.autoResort.areaAt(c) }
+        friends.checkFriends = { [weak self] in await self?.social.sync(meName: nil) }
         // Before my day starts: where I am now, so friends already skiing here show up (no extra fixes asked).
         friends.here = { [weak self] in
             guard let self, !self.recorder.isRecording else { return nil }
             return self.autoResort.hereInArea(other: self.presence.lastFix).map { ($0.0, $0.1) }
         }
-        friends.currentAreaName = { [weak self] in self?.map?.name }
         friends.dayStart = { [weak self] in
             guard let r = self?.recorder, r.isRecording, !r.isDemo else { return nil }
             return r.points.first?.time
         }
         friends.afterPoll = { [weak self] in
+            await self?.rideShares.poll()
+        }
+        friends.everyRound = { [weak self] in
             guard let self else { return }
-            await self.rideShares.poll()
             if let map = self.resorts.current {
                 await self.contributions.syncReports(map: map, currentUser: { self.userId }, server: self.server,
                                                      foreground: self.friends.foreground)
@@ -514,12 +524,39 @@ final class AppModel {
         }
     }
 
+    /// On the app's icon and the Friends tab: messages I haven't seen and requests to answer (the server counts the same
+    /// for its pushes).
+    var waiting: Int { social.requests.incoming.count + messages.unreadTotal }
+
+    /// No notifications left from chats I've read since, here or on another phone.
+    private func chatsRead(stillUnread: Set<String>) {
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { list in
+            let read = list.filter { n in
+                let info = n.request.content.userInfo
+                switch info["kind"] as? String {
+                case "friend_message": return (info["fromId"] as? String).map { !stillUnread.contains("u:\($0)") } ?? false
+                case "group_message": return (info["groupId"] as? String).map { !stillUnread.contains("g:\($0)") } ?? false
+                default: return false
+                }
+            }
+            if !read.isEmpty { center.removeDeliveredNotifications(withIdentifiers: read.map(\.request.identifier)) }
+        }
+    }
+
     /// A tapped friend-request notification: straight to Friends (the prompt shows there).
     func openedFriendNotification(kind: String = "", userInfo: [AnyHashable: Any] = [:]) {
         // A message: into the thread, and the friend's sheet opens on the map with the conversation.
         if kind == "friend_message", let m = messages.received(userInfo) {
             selectedTab = .ski
             openFriendSheet = m.fromId
+            Task { await connectServer() }
+            return
+        }
+        // A message in a group: its chat.
+        if kind == "group_message", let g = messages.received(userInfo)?.groupId {
+            selectedTab = .friends
+            openGroupChat = g
             Task { await connectServer() }
             return
         }
@@ -546,6 +583,7 @@ final class AppModel {
     @ObservationIgnored private var lastQueueCheck = Date.distantPast
 
     static let privacyURL = URL(string: "https://pistioapp.com/privacy.html")!
+    static let termsURL = URL(string: "https://pistioapp.com/terms.html")!
 
     /// "Delete account" (App Store 5.1.1(v)): the friends server forgets the account (friendships,
     /// groups, shared location), Google access is revoked, everything running stops, and all data on
@@ -607,7 +645,7 @@ final class AppModel {
         social.load()
         #if DEBUG || PISTIO_REPLAY
         // `-demoGroup YES`: a group with two friends and one member who isn't a friend, for screenshots.
-        if UserDefaults.standard.bool(forKey: "demoGroup") { social.debugGroup(meId: userId, meName: settings.displayName); selectedTab = .friends }
+        if UserDefaults.standard.bool(forKey: "demoGroup") { social.debugGroup(meId: userId, meName: settings.displayName); messages.seedDemoGroup(); selectedTab = .friends }
         #endif
         #if DEBUG
         // Screenshots: -fakeFriendRequests YES -fakeFriendScene friends|day (see SocialStore.load).
@@ -943,6 +981,10 @@ final class AppSettings {
     var nameConfirmed: Bool {
         didSet { UserDefaults.standard.set(nameConfirmed, forKey: "nameConfirmed") }
     }
+    /// Agreed to the rules for typed messages (asked once, before the first one).
+    var messageRulesAgreed: Bool {
+        didSet { UserDefaults.standard.set(messageRulesAgreed, forKey: "messageRulesAgreed") }
+    }
     var displayName: String {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }
     }
@@ -996,6 +1038,7 @@ final class AppSettings {
         ability = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         displayName = d.string(forKey: "displayName") ?? "Me"
         nameConfirmed = d.bool(forKey: "nameConfirmed")
+        messageRulesAgreed = d.bool(forKey: "messageRulesAgreed")
         shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
         notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true

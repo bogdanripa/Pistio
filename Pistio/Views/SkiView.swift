@@ -182,7 +182,7 @@ struct SkiView: View {
             }
         }
         .sheet(item: $friendSheet) { f in
-            FriendSheet(friendId: f.id).presentationDetents([.medium, .large]).presentationBackground(Color(uiColor: .systemBackground))
+            FriendSheet(friendId: f.id)
         }
         .sheet(isPresented: $showConditions) {
             if let info = model.resorts.currentInfo { ConditionsPanel(info: info).presentationDetents([.medium, .large]) }

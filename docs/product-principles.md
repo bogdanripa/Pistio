@@ -23,7 +23,7 @@ Pistio stands on eleven words. Every feature, screen and notification has to liv
 Friends are the reason Pistio exists. When a feature competes with friends for space or attention, friends win.
 
 - **See each other.** At the same resort, friends see each other live on the map: position, status, where they’re heading and when they’ll arrive, battery.
-- **Reach each other easily.** One-tap quick messages (“Wait for me”, “Lunch?”) and a route to any friend. “Need help” always gets through, in every mode.
+- **Reach each other easily.** One-tap quick messages (“Wait for me”, “Lunch?”), a short typed one when those don’t fit, and a route to any friend. “Need help” always gets through, in every mode.
 - **Ski as a crew.** Groups are long-lived crews (the yearly trip). One reusable group link works in WhatsApp; anyone invites, only the creator removes. Members see each other even if they aren’t friends. One active group at a time; after 3 days without skiing, back to friends mode.
 - **Adding friends is effortless.** Shake phones together (iOS and Android), scan a QR code, or send the invite link. All three always stay available.
 - **Friendship is mutual.** Always two-way, only after both accept. Never “following”.
@@ -79,6 +79,7 @@ Private by default; sharing is something you choose, and it stays local.
 - Live location goes only to friends at the same resort at the same time. Friends at home see nothing except quick messages you send on purpose.
 - Friendships always go both ways, only after both accept. Never “following”.
 - Group members see each other only in group mode, only at the resort.
+- Nobody to see it, nothing sent: with no friend and nobody else in your groups, the live location isn't sent and friends' locations aren't asked for. One position per ski day remains, for "you skied near", fresh snow and season opening. Live location never leaves the phone outside a ski area.
 - One position per shake when adding a friend, never continuous location.
 
 ## Contagious

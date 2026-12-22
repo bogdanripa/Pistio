@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -89,11 +90,20 @@ class LongNamesTest {
         T.shell("setprop debug.pistio.demogroup 1")
         val s = start(lang)
         rule.tapText(if (lang == "ro") "Prieteni" else "Friends")
-        rule.waitText("Constantinescu", 20_000)
-        Thread.sleep(3_500) // the demo group is set again after the launch sync
+        rule.waitFor(hasTestTag("group_row"), 20_000)
+        Thread.sleep(7_000) // the demo group is set again after the launch sync
+        T.shot("longnames-friends-$lang")
+        // (The rows cut a long message on purpose, so the list itself isn't checked.)
+        rule.onAllNodes(hasTestTag("group_row"))[0].performClick()
+        rule.waitFor(hasTestTag("conversation"), 10_000)
         rule.waitForIdle()
         T.shot("longnames-group-$lang")
-        rule.assertNothingCut("group ($lang)")
+        rule.assertNothingCut("group chat ($lang)")
+        rule.onNode(hasTestTag("group_members")).performClick()
+        rule.waitText("Constantinescu", 10_000)
+        rule.waitForIdle()
+        T.shot("longnames-members-$lang")
+        rule.assertNothingCut("group members ($lang)")
         s.close()
     }
 }

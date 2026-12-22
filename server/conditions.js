@@ -1,7 +1,8 @@
 // Conditions at a ski area: the "Conditions" line on the Ski tab and the resort page (Explore too).
 //
-// - Weather at two on-mountain points the phone names from its map (top: e.g. the gondola top at ~2,000 m; base),
-//   from Open-Meteo at those elevations, plus a 7-day forecast at the top. Cached per point, so a busy resort makes
+// - Weather from Open-Meteo at three points of the area, each at its own elevation: the middle of the skiing (where
+//   most slopes and lifts are), the highest lift station and the lowest (areapoints.js). Areas we have no map of use
+//   the stations the phone names from its own. Plus 7 days of forecast. Cached per point, so a busy resort makes
 //   one weather call every 20 minutes, whatever the number of phones.
 // - Skier reports, Waze style ("sunny", "fog", "icy"...): only from someone who is at the ski area right now
 //   (their last position, sent while recording, is fresh and close). Shown for 3 hours.
@@ -97,7 +98,7 @@ export async function openMeteoPoint({ lat, lon, alt }, fetchImpl = fetch) {
   };
 }
 
-export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt = openMeteoPoint, notifyAdmin = async () => {}, adminKey, log = console }) {
+export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt = openMeteoPoint, areaPoints = async () => null, notifyAdmin = async () => {}, adminKey, log = console }) {
   const cache = new Map();
   async function weather(p) {
     const key = `${p.lat.toFixed(3)},${p.lon.toFixed(3)},${Number.isFinite(p.alt) ? Math.round(p.alt / 25) * 25 : ''}`;
@@ -154,25 +155,32 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
 
   const routes = {
     /**
-     * GET /api/conditions?lat=&lon=&top=lat,lon,alt&base=lat,lon,alt -> { top, base, forecast, reports, webcams, skiersToday }.
+     * GET /api/conditions?lat=&lon=&top=lat,lon,alt&base=lat,lon,alt&area=id -> { mid?, top, base, forecast, reports, webcams, skiersToday }.
      * lat/lon: the ski area (its middle); r: its radius in metres (from its outline, 1-20 km, default 6 km).
-     * top/base: the phone's reference points from its map (optional).
+     * top/base: the phone's reference points from its map (optional), for areas we don't know the stations of.
+     * area: the catalog id. Apps that send it (build 40 on) get mid, and the forecast there. Older ones call the
+     * forecast's height the top's, so theirs stays at the top.
      */
     'GET /api/conditions': async (req, me) => {
       const s = new URL(req.url, 'http://x').searchParams;
       const center = point(s.get('lat'), s.get('lon'));
       if (!center) throw new HttpError(400, 'bad_location');
       const parse = (v) => { if (!v) return null; const [la, lo, al] = v.split(','); return point(la, lo, al); };
-      const topP = parse(s.get('top')) || center; const baseP = parse(s.get('base'));
       const r = s.get('r') ? Number(s.get('r')) : NaN;
       const near = Number.isFinite(r) ? Math.max(1000, Math.min(20000, r)) : NEAR_M;
       const t = now();
-      const [top, base] = await Promise.all([weather(topP), baseP ? weather(baseP) : null]);
+      const id = str(s.get('area'), 80); const sent = parse(s.get('top'));
+      const known = await areaPoints({ id, center, r, top: sent }).catch((e) => { log.error('area points', e.message); return null; });
+      const topP = known?.top || sent || center;
+      // A base close to the top says nothing new.
+      const baseP = known ? (known.top.alt - known.base.alt >= 150 ? known.base : null) : parse(s.get('base'));
+      const [top, base, mid] = await Promise.all([weather(topP), baseP ? weather(baseP) : null, known ? weather(known.mid) : null]);
+      const main = mid || top;
       const brief = (w) => (w ? { alt: w.alt, tempC: w.tempC, code: w.code, windKmh: w.windKmh, snowCm: w.days?.[0]?.snowCm ?? null } : null);
       return {
-        top: brief(top), base: brief(base), forecast: top?.days || [],
-        // Today's skiing hours next to yesterday's, at the top (the 7 AM briefing in full).
-        compare: top?.compare ? { ...top.compare, alt: top.alt } : undefined,
+        mid: id && mid ? brief(mid) : undefined, top: brief(top), base: brief(base), forecast: (id ? main : top)?.days || [],
+        // Today's skiing hours next to yesterday's, where the 7 AM briefing takes them (this is it in full).
+        compare: main?.compare ? { ...main.compare, alt: main.alt } : undefined,
         reports: await reports(center, t, near), webcams: await webcams(center, me, near), skiersToday: await skiersToday(center, t, near),
       };
     },
@@ -183,7 +191,7 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
       if (!REPORT_KINDS.includes(b.kind)) throw new HttpError(400, 'bad_kind');
       const t = now();
       const loc = (await q('SELECT lat, lon, alt, updated_at, paused, day_start FROM locations WHERE user_id = $1', [me])).rows[0];
-      if (!loc || loc.paused || loc.day_start === null || loc.updated_at < t - HERE_S) throw new HttpError(403, 'not_on_the_slopes');
+      if (!loc || loc.paused || loc.day_start === null || loc.updated_at < t - HERE_S || (loc.lat === 0 && loc.lon === 0)) throw new HttpError(403, 'not_on_the_slopes');
       const recent = (await q('SELECT 1 FROM condition_reports WHERE user_id = $1 AND kind = $2 AND at > $3', [me, b.kind, t - REPORT_EVERY_S])).rowCount;
       if (!recent) await q('INSERT INTO condition_reports (user_id, lat, lon, alt, kind, at) VALUES ($1, $2, $3, $4, $5, $6)', [me, loc.lat, loc.lon, loc.alt, b.kind, t]);
       return { ok: true };

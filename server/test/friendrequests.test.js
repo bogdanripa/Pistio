@@ -230,3 +230,21 @@ test('push tokens: registered, moved on re-sign-in, dead ones dropped, bad ones 
   await call('DELETE', '/api/push-token', sergiu, { token: 'shared-phone' });
   assert.equal((await pool.query(`SELECT 1 FROM push_tokens WHERE token = 'shared-phone'`)).rowCount, 0);
 });
+
+test('one position per ski day is enough: "skied near", and a request lands quietly', async () => {
+  const t = Date.now() / 1000;
+  const una = await signIn('solo-una', 'Una', 'una@example.com');
+  const dan = await signIn('solo-dan', 'Dan', 'dan@example.com');
+  // One each, an hour ago; nothing live since.
+  for (const tok of [una, dan]) {
+    const r = await call('PUT', '/api/location', tok, { lat: 45.6, lon: 25.55, area: 'solo-area', activity: 'SKIING', dayStart: t - 3700, at: t - 3600 });
+    assert.equal(r.status, 200);
+  }
+  const people = async () => (await call('GET', '/api/friend-requests/people', una)).body.people.map((p) => p.name);
+  assert.deepEqual(await people(), ['Dan']);
+  // Left the ski area: the position is gone, the ski day still counts.
+  await call('PUT', '/api/location', una, { away: true });
+  await call('PUT', '/api/location', dan, { away: true });
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM locations WHERE user_id LIKE 'google:solo-%' AND (lat <> 0 OR area IS NOT NULL)`)).rows[0].n, 0);
+  assert.deepEqual(await people(), ['Dan']);
+});

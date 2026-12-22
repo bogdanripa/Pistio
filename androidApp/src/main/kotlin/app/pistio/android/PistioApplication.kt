@@ -166,8 +166,8 @@ class AppContainer(app: Application) {
         battery = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)
             ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } },
         charging = { (app.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager)?.isCharging },
-        currentArea = { mapState.value?.first?.id },
-        currentAreaName = { mapState.value?.first?.name },
+        areaAt = { c -> autoResort.areaAt(c) },
+        prefs = app.getSharedPreferences("livePosition", android.content.Context.MODE_PRIVATE),
         dayStart = { tracker.state.value.takeIf { it.isRecording && !it.demo }?.startedAt },
         pausedAt = { tracker.state.value.takeIf { it.isRecording && it.isPaused && !it.demo }?.lastPoint },
         // Before my day starts: where I am now, so friends already skiing here show up (no extra fixes asked).
@@ -260,16 +260,16 @@ class AppContainer(app: Application) {
 
     val social = SocialRepository(app.filesDir, server, scope)
     /** One-tap messages with friends ("You OK?", "Wait for me"): sent through [uploads], received by push. */
-    val messages = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.linkedIds() })
-        .also { m -> social.onSocialReply = { m.merge(it) } }
-    /** The friend whose sheet is on screen (their messages need no notification). */
-    @Volatile var visibleFriendSheet: String? = null
+    val messages = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.linkedIds() }, { social.activeGroupIds().toSet() })
+        .also { m -> social.onSocialReply = { m.merge(it) }; m.onRead = { push.messagesRead(it) } }
+    /** The chat on screen ([app.pistio.core.social.ChatKey]; its messages need no notification). */
+    @Volatile var visibleChat: String? = null
     /** A newer build on this install's channel (asked when the app comes to the front). */
     val update = AppUpdate(app)
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
     val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
-        onMessage = { messages.received(it) }, visibleFriend = { visibleFriendSheet },
+        onMessage = { messages.received(it) }, visibleChat = { visibleChat }, unread = { messages.unread()[it] ?: 0 },
         lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() },
         stayingAt = { Stays.shows(stays.memory, it) })
     /** The ski area I'm staying at, for the 7 AM weather briefing. */
@@ -417,8 +417,10 @@ class AppContainer(app: Application) {
 
     init {
         social.onNewFriends = ::announceNewFriends
-        friends.afterPoll = {
-            rideShares.poll()
+        friends.hasAudience = { app.pistio.core.social.LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
+        friends.checkFriends = { connectServer(null) }
+        friends.afterPoll = { rideShares.poll() }
+        friends.everyRound = {
             resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
         }
         // Friends mode or group mode: what the map shows of who the server sent.

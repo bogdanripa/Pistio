@@ -519,3 +519,25 @@ test('shared rides: the store reviewer and real people never see each other', as
   assert.equal((await call('POST', `/api/shares/${realShare}/follow`, reviewer)).status, 404);
   assert.equal((await call('POST', `/api/shares/${reviewShare}/follow`, real)).status, 404);
 });
+
+test('locations: leaving the ski area ends seeing each other, and an earlier fix does not bring it back', async () => {
+  const a = await signIn('away-a', 'Ana');
+  const b = await signIn('away-b', 'Bogdan');
+  await pool.query(`INSERT INTO friendships (user_id, friend_id, since, via_invite)
+    VALUES ('google:away-a', 'google:away-b', 0, 'x'), ('google:away-b', 'google:away-a', 0, 'x')`);
+  const t = Date.now() / 1000;
+  const here = { lat: 46.23, lon: 10.83, area: 'madonna-di-campiglio', activity: 'SKIING', dayStart: t - 600 };
+  const seenBy = async (tok) => (await call('GET', '/api/locations', tok)).body.friends.map((f) => f.name);
+  await call('PUT', '/api/location', a, here);
+  await call('PUT', '/api/location', b, here);
+  assert.deepEqual(await seenBy(a), ['Bogdan']);
+  assert.equal((await call('PUT', '/api/location', b, { away: true })).status, 200);
+  assert.deepEqual(await seenBy(a), []);
+  assert.deepEqual(await seenBy(b), []);
+  assert.equal((await call('POST', '/api/conditions/reports', b, { kind: 'icy' })).status, 403);
+  await call('PUT', '/api/location', b, { ...here, at: t - 300 });
+  assert.deepEqual(await seenBy(a), []);
+  // Back the next morning.
+  await call('PUT', '/api/location', b, { ...here, at: t + 30 });
+  assert.deepEqual(await seenBy(a), ['Bogdan']);
+});

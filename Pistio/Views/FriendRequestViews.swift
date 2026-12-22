@@ -223,7 +223,7 @@ struct FindFriendSheet: View {
                             Text(p.name).fontWeight(.medium)
                             Spacer()
                             if p.requested || sentTo.contains(p.id) {
-                                Text(sp.t(en: "Requested", ro: "Cerere trimisă")).font(.caption).foregroundStyle(.secondary)
+                                Text(FriendCard.shared.requestSent(sp: sp)).font(.caption).foregroundStyle(.secondary)
                             } else {
                                 Button(sp.t(en: "Add", ro: "Adaugă")) { send(toId: p.id, email: nil, name: p.name) }
                                     .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
@@ -277,6 +277,7 @@ struct FindFriendSheet: View {
 struct ManageFriendsView: View {
     @Environment(AppModel.self) private var model
     @State private var removing: Shared.Friend?
+    @State private var unblockFailed = false
 
     var body: some View { trackedBody.tracked("ManageFriendsView") }
 
@@ -319,6 +320,23 @@ struct ManageFriendsView: View {
             } footer: {
                 Text(sp.t(en: "Removing someone stops you seeing each other on the map. You can add each other again anytime.",
                           ro: "Dacă ștergi pe cineva, nu vă mai vedeți pe hartă. Vă puteți adăuga din nou oricând."))
+            }
+            let blocked = model.social.blocked
+            if !blocked.isEmpty {
+                Section {
+                    ForEach(blocked, id: \.id) { p in
+                        HStack(spacing: 12) {
+                            Avatar(name: p.name, picture: p.picture, size: 34, ring: .gray, ringWidth: 2)
+                            Text(p.name)
+                            Spacer()
+                            Button(FriendCard.shared.unblock(sp: sp)) { Task { unblockFailed = !(await model.social.unblock(p)) } }.buttonStyle(.borderless)
+                        }
+                    }
+                } header: {
+                    Text(FriendCard.shared.blockedTitle(sp: sp) + " · \(blocked.count)")
+                } footer: {
+                    Text(unblockFailed ? FriendCard.shared.offline(sp: sp) : FriendCard.shared.unblockNote(sp: sp))
+                }
             }
         }
         .navigationTitle(sp.t(en: "Manage friends", ro: "Gestionează prietenii"))
