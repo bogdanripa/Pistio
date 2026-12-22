@@ -179,7 +179,7 @@ object ConditionsText {
 
     /** "Sunny · wind 25 km/h". */
     fun detail(w: WeatherNow, lang: Lang): String? {
-        val parts = listOfNotNull(Sky.of(w.code)?.label(lang), w.windKmh?.let { (if (lang == Lang.RO) "vânt " else "wind ") + "${it.roundToInt()} km/h" })
+        val parts = listOfNotNull(Sky.of(w.code)?.label(lang), w.windKmh?.let { (if (lang == Lang.RO) "vânt " else "wind ") + "${it.roundToInt()}\u00A0km/h" })
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 

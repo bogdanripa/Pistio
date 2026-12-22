@@ -75,7 +75,7 @@ final class LongNamesUITests: XCTestCase {
             launch(lang, size: size, ["-demoBriefing", "YES"])
             XCTAssertTrue(el("dayCompare").waitForExistence(timeout: 30), "today next to yesterday (\(lang), \(size))")
             assertNothingCut("briefing \(lang) \(size)")
-            for i in 1...2 {
+            for i in 1...4 {
                 app.swipeUp()
                 assertNothingCut("briefing \(lang) \(size), below \(i)")
             }

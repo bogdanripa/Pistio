@@ -3,6 +3,8 @@ package app.pistio.android
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.pistio.android.data.PushRegistrar
@@ -59,6 +61,11 @@ class BriefingTest {
         rule.waitForIdle()
         T.shot("briefing-$lang-${scale.replace(".", "")}")
         rule.assertNothingCut("briefing ($lang, $scale)")
+        // Down to "Weather now", which is off the first screen at the largest text.
+        rule.tag("day_compare").performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.7f - 1700f, durationMillis = 1200) }
+        rule.waitForIdle()
+        T.shot("briefing-$lang-${scale.replace(".", "")}-below")
+        rule.assertNothingCut("briefing below ($lang, $scale)")
         s.close()
     }
 

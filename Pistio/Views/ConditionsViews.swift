@@ -199,22 +199,27 @@ struct DayCompareCard: View {
 /// "Skiers say: sunny, icy." · "3 reports, last 12 min ago" · How is it?
 struct ReportsBlock: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     let c: ResortConditions
     let info: ResortInfo
     @State private var asking = false
 
     var body: some View {
         let sp = model.speech
-        HStack(spacing: 12) {
+        let large = type.isAccessibilitySize
+        // Large text: the button goes under the words, which then get the full width.
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(ConditionsWords.shared.reportsLine(r: c.reports, now: Date().epoch, s: sp) ?? sp.t(en: "What's it like up there?", ro: "Cum e sus?"))
                     .font(.body(15, .semibold)).foregroundStyle(Color.brandInk)
                 Text(ConditionsWords.shared.reportsDetail(r: c.reports, now: Date().epoch, s: sp)).font(.body(12)).foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
+            if !large { Spacer(minLength: 0) }
             Button(sp.t(en: "How is it?", ro: "Cum e?")) { Analytics.tap("how_is_it"); asking = true }
                 .font(.body(14, .bold)).buttonStyle(.borderedProminent).tint(Color.brandBlue)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
         .sheet(isPresented: $asking) { HowIsItSheet(info: info).presentationDetents([.medium]) }
     }
