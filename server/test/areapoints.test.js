@@ -40,6 +40,11 @@ test('goods lifts, zip lines, disused lifts and a neighbour over the edge are no
   assert.equal(await areaPoints([{ type: 'node', id: 1, lat: 45, lon: 25 }], null, hill), null);
 });
 
+test('skiing above every mapped lift: the top is the highest slope, never below the middle', async () => {
+  const p = await areaPoints([...slope([45.09, 25], [45.03, 25]), ...lift([45.02, 25], [45.03, 25])], null, hill);
+  assert.equal(p.top.alt, 1900); assert.equal(p.base.alt, 1200); assert.ok(p.mid.alt < 1900);
+});
+
 test("a station's mapped height is used, unless it can't be true", async () => {
   const p = await areaPoints(way({ aerialway: 'gondola' }, [[45.02, 25], [45.05, 25]], ['12', '1,540 m']), null, hill);
   assert.equal(p.top.alt, 1540); assert.equal(p.base.alt, 1200);
