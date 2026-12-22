@@ -12,6 +12,8 @@ struct ReportProblemSheet: View {
     @State private var kind: ProblemKind?
     @State private var text = ""
     @State private var sent = false
+    /// Sent without signal: it waits on this phone and goes out once there's a connection.
+    @State private var sentOffline = false
 
     private var kinds: [ProblemKind] {
         let c = ProblemReport.companion
@@ -52,7 +54,7 @@ struct ReportProblemSheet: View {
                             .symbolEffect(.bounce, value: sent)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(sp.texts.thanksCaps).font(.display(24)).foregroundStyle(.white)
-                            Text(sp.texts.reportsLikeThisKeepPistio)
+                            Text(sentOffline ? sp.texts.savedOfflineWellSendIt : sp.texts.reportsLikeThisKeepPistio)
                                 .font(.body(14)).foregroundStyle(.white.opacity(0.85))
                         }
                     }
@@ -69,18 +71,27 @@ struct ReportProblemSheet: View {
                         .lineLimit(3...6).font(.body(16))
                         .padding(14)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-                    Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { send() } } label: {
-                        Text(sp.texts.sendReport).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
-                    }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
-                    .disabled(kind == nil)
-                    .sensoryFeedback(.success, trigger: sent)
                     Text(sp.texts.yourLocationIsAttachedSo)
                         .font(.body(12)).foregroundStyle(.secondary)
                 }
             }
             .padding(20)
         }
+        .scrollDismissesKeyboard(.interactively)
+        // Send stays above the keyboard while typing (build 41: the keyboard hid it).
+        .safeAreaInset(edge: .bottom) {
+            if !sent {
+                Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { send() } } label: {
+                    Text(sp.texts.sendReport).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
+                .disabled(kind == nil)
+                .accessibilityIdentifier("sendReport")
+                .padding(.horizontal, 20).padding(.vertical, 10)
+                .background(Color(.systemGroupedBackground))
+            }
+        }
+        .sensoryFeedback(.success, trigger: sent)
         .background(Color(.systemGroupedBackground))
         .onAppear { if contributionId != nil { kind = .badReport } }
     }
@@ -95,6 +106,7 @@ struct ReportProblemSheet: View {
         if let contributionId, kind == .offensive || kind == .badReport {
             model.contributions.dispute(contributionId, by: model.userId)
         }
+        sentOffline = !Connectivity.shared.online
         sent = true
     }
 }
