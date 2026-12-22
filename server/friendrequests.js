@@ -6,8 +6,9 @@
 //
 // Finding someone, without an open directory of everyone on Pistio:
 //  - "People you skied near": someone whose app was at the same ski area on the same day as yours in
-//    the last 14 days (diagnostic logs, lift-queue samples, last shared position), or who's in one of
-//    your trip groups. Only their display name and photo are shown, never where or when.
+//    the last 14 days, or who's in one of your trip groups. Yours counts from a position you shared there
+//    (a ski visit), never from what the app merely says about itself (logs, lift waits); theirs from a
+//    shared position or a lift they rode. Only their display name and photo are shown, never where or when.
 //  - An exact email: the address someone signed in with (Google, or Apple, which may be a private relay
 //    address). Only a salted hash is stored. The answer says only "request sent" or "no match"; lookups
 //    are rate-limited so nobody can test a list of addresses.
@@ -39,7 +40,7 @@ CREATE INDEX IF NOT EXISTS logs_user_ts ON logs (user_id, ts) WHERE user_id IS N
 CREATE INDEX IF NOT EXISTS logs_area_ts ON logs (area, ts) WHERE area IS NOT NULL;
 `;
 
-/** How far back "skied near you" looks (diagnostic logs are kept this long too). */
+/** How far back "skied near you" looks. */
 export const NEARBY_DAYS = 14;
 /** At most this many requests waiting for an answer, per sender. */
 export const MAX_OUTGOING = 30;
@@ -99,19 +100,11 @@ export function friendRequestRoutes(ctx) {
     const t = now();
     const r = await q(
       `WITH mine AS (
-         SELECT DISTINCT area, (ts AT TIME ZONE 'UTC')::date AS d FROM logs
-          WHERE user_id = $1 AND area IS NOT NULL AND ts > now() - make_interval(days => $3)
-         UNION SELECT DISTINCT area, (to_timestamp(measured_at) AT TIME ZONE 'UTC')::date FROM queue_samples
-          WHERE user_id = $1 AND measured_at > $2
-         UNION SELECT area, (to_timestamp(updated_at) AT TIME ZONE 'UTC')::date FROM locations
+         SELECT area, (to_timestamp(updated_at) AT TIME ZONE 'UTC')::date AS d FROM locations
           WHERE user_id = $1 AND area IS NOT NULL AND updated_at > $2
          UNION SELECT area, day::date FROM ski_visits WHERE user_id = $1 AND first_at > $2
        ), near AS (
-         SELECT l.user_id, max(l.ts) AS last FROM logs l
-           JOIN mine m ON m.area = l.area AND (l.ts AT TIME ZONE 'UTC')::date = m.d
-          WHERE l.user_id IS NOT NULL AND l.area IS NOT NULL AND l.ts > now() - make_interval(days => $3) GROUP BY l.user_id
-         UNION ALL
-         SELECT s.user_id, max(to_timestamp(s.measured_at)) FROM queue_samples s
+         SELECT s.user_id, max(to_timestamp(s.measured_at)) AS last FROM queue_samples s
            JOIN mine m ON m.area = s.area AND (to_timestamp(s.measured_at) AT TIME ZONE 'UTC')::date = m.d
           WHERE s.user_id IS NOT NULL AND s.measured_at > $2 GROUP BY s.user_id
          UNION ALL
@@ -133,7 +126,7 @@ export function friendRequestRoutes(ctx) {
           AND ${NOT_BLOCKED('$1', 'u.id')}
         GROUP BY u.id
         ORDER BY max(n.last) DESC
-        LIMIT 200`, [me, t - NEARBY_DAYS * 86400, NEARBY_DAYS]);
+        LIMIT 200`, [me, t - NEARBY_DAYS * 86400]);
     return r.rows.filter((u) => sameWorld(me, u.id));
   }
 

@@ -21,12 +21,13 @@ import { createMaps, createMapStore, mapAreas, MAPS_SCHEMA } from './maps.js';
 import { readFileSync } from 'node:fs';
 import { createApkResolver } from './apk.js';
 import { serve, exitOnSignals } from './lifecycle.js';
-import { TESTFLIGHT_SCHEMA, createNotifier, createRateLimiter, validEmail } from './testflight.js';
+import { TESTFLIGHT_SCHEMA, createBudget, createNotifier, createRateLimiter, validEmail } from './testflight.js';
+import { createPlaces } from './places.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
 import { RIDESHARE_SCHEMA, SHARE_TTL_S, ENDED_GRACE_S, SHARE_RETENTION_S, cleanDestination, cleanHeading, fixTime, sameArea, sameWorld, visibleShare, isLive, shareJson } from './rideshare.js';
 import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendrequests.js';
 import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
-import { GROUP_SCHEMA, ACTIVE, groupRoutes } from './groups.js';
+import { GROUP_SCHEMA, ACTIVE, MAX_MEMBERS, groupRoutes } from './groups.js';
 import { PUSH_SCHEMA, createPush } from './push.js';
 import { VERSION_SCHEMA, versionRoutes } from './versions.js';
 import { REENGAGE_SCHEMA, reengageRoutes } from './reengage.js';
@@ -38,7 +39,7 @@ import { ACTIVE_S } from './daystart.js';
 import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
 import { GROUP_CHAT_SCHEMA, groupChatRoutes } from './groupchat.js';
-import { TELEMETRY_SCHEMA, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S, QUEUE_RETENTION_DAYS, LOG_RETENTION_DAYS } from './telemetry.js';
+import { TELEMETRY_SCHEMA, forgetTelemetry, purgeTelemetry, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S } from './telemetry.js';
 
 const GOOGLE_WEB_CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
 const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
@@ -48,6 +49,8 @@ const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ||
 
 /** Friends' locations older than this are not handed out at all. */
 const LOCATION_MAX_AGE_S = 12 * 3600;
+/** ...and not older than this to someone who only says they're at the ski area and shares no position there. */
+const LOOKING_MAX_AGE_S = 3 * 3600;
 /**
  * A friend counts as skiing (recording a day) while their phone has shared a position this recently. Recording
  * phones send one every 10 s while moving and every minute while paused; this leaves room for a lift with no signal.
@@ -289,6 +292,15 @@ export function createApp({
   testflightLimit = createRateLimiter({ max: 5, windowMs: 3600 * 1000 }),
   queueLimit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }),
   logLimit = createRateLimiter({ max: 240, windowMs: 3600 * 1000 }),
+  // Logs come in without signing in too, so what a day of them may take is capped: per account, and for everyone
+  // who isn't signed in together (December 2026: about 2 MB a day).
+  logBudget = createBudget({ max: 20 * 1024 * 1024 }),
+  anonLogBudget = createBudget({ max: 40 * 1024 * 1024 }),
+  // Maps: asking is cheap when we have the map; each one we don't have goes to the shared public map servers.
+  areaLimit = createRateLimiter({ max: 600, windowMs: 3600 * 1000 }),
+  areaFetchLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  areaFetchTotal = createRateLimiter({ max: 40, windowMs: 3600 * 1000 }),
+  places = createPlaces(),
   reviewLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
   friendRequestLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
   emailLookupLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
@@ -568,9 +580,12 @@ export function createApp({
       return RAW;
     },
 
-    /** Removes the account and everything tied to it (friendships, groups, location, invites, backed-up ski days). */
+    /** Removes the account and everything tied to it (friendships, groups, location, invites, logs, lift waits, backed-up ski days). */
     'DELETE /api/me': async (_req, me) => {
       await backup.forget(me);
+      await groups.forget(me);
+      await forgetTelemetry(q, me);
+      await q('UPDATE webcams SET added_by = NULL WHERE added_by = $1', [me]);
       const u = await q('DELETE FROM users WHERE id = $1 RETURNING apple_refresh_token', [me]);
       const refresh = u.rows[0]?.apple_refresh_token;
       if (refresh) await apple.revoke(refresh);
@@ -587,6 +602,9 @@ export function createApp({
       const expiresAt = num(b.expiresAt);
       if (!id || !expiresAt) throw new HttpError(400, 'bad_invite');
       const groupId = str(b.groupId, 64);
+      // Before anything is stored: an invite into a group works only from someone who is in it.
+      const g = groupId ? (await q('SELECT 1 FROM ski_groups WHERE id = $1', [groupId])).rowCount > 0 : false;
+      if (g && !(await inGroup(groupId, me))) throw new HttpError(403, 'not_in_group');
       const r = await q(
         `INSERT INTO invites (id, from_id, group_id, group_name, group_expires_at, expires_at)
          VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING RETURNING from_id`,
@@ -595,16 +613,10 @@ export function createApp({
         const ex = await q('SELECT from_id FROM invites WHERE id = $1', [id]);
         if (ex.rows[0]?.from_id !== me) throw new HttpError(409, 'invite_taken');
       }
-      if (groupId) {
-        const g = await q('SELECT owner_id FROM ski_groups WHERE id = $1', [groupId]);
-        if (!g.rowCount) {
-          await q(`INSERT INTO ski_groups (id, name, owner_id, expires_at, created_at) VALUES ($1, $2, $3, $4, $5)`,
-            [groupId, str(b.groupName, 80) || 'Crew', me, num(b.groupExpiresAt), now()]);
-        } else {
-          const member = await q('SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2', [groupId, me]);
-          if (!member.rowCount) throw new HttpError(403, 'not_in_group');
-        }
-        await q('INSERT INTO group_members (group_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [groupId, me]);
+      if (groupId && !g) {
+        const made = await q(`INSERT INTO ski_groups (id, name, owner_id, expires_at, created_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+          [groupId, str(b.groupName, 80) || 'Crew', me, num(b.groupExpiresAt), now()]);
+        if (made.rowCount) await q('INSERT INTO group_members (group_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [groupId, me]);
       }
       return { ok: true };
     },
@@ -625,6 +637,15 @@ export function createApp({
       if (inv.group_id) {
         group = (await q(`SELECT id FROM ski_groups g WHERE id = $1 AND ${ACTIVE('g', '$2')}`, [inv.group_id, t])).rows[0];
         if (!group && inv.group_link) throw new HttpError(410, 'expired');
+        // Whoever sent a personal invite must still be in the group: once they're out, it only makes us friends.
+        if (group && !inv.group_link && !(await inGroup(group.id, inv.from_id))) group = null;
+        if (group && !(await inGroup(group.id, me))) {
+          const n = (await q('SELECT count(*)::int AS n FROM group_members WHERE group_id = $1', [group.id])).rows[0].n;
+          if (n >= MAX_MEMBERS) {
+            if (inv.group_link) throw new HttpError(409, 'group_full');
+            group = null;
+          }
+        }
       }
       if (inv.from_id === me && !(inv.group_link && group)) throw new HttpError(409, 'own_invite');
       if (!inv.group_link) {
@@ -715,13 +736,20 @@ export function createApp({
       const b = await readJson(req);
       const box = validBox(b.bbox);
       if (!box) throw new HttpError(400, 'bad_bbox');
+      const ip = clientIp(req);
+      if (!areaLimit(ip)) throw new HttpError(429, 'slow_down');
       try {
         const file = await maps?.get(box);
         if (file) { sendRaw(req, res, file, { 'x-pistio-cache': 'file' }); return RAW; }
+        if (overpass.has && !(await overpass.has(box))) {
+          if (!areaFetchLimit(ip) || !areaFetchTotal('all')) throw new HttpError(429, 'slow_down');
+          setImmediate(() => overpass.prune().catch((e) => console.error('area cleanup', e.message)));
+        }
         const { body, cache } = await overpass.area(box);
         sendRaw(req, res, body, { 'x-pistio-cache': cache });
         return RAW;
       } catch (e) {
+        if (e instanceof HttpError) throw e;
         console.error('area', str(b.id, 80), e.message);
         throw new HttpError(502, 'overpass_unavailable');
       }
@@ -777,15 +805,16 @@ export function createApp({
 
     /**
      * Diagnostic logs from the apps, in batches. Works before sign-in too (the token is optional);
-     * rate-limited per device and capped in size.
+     * rate-limited per account (or address) and capped in size.
      */
     'POST /api/logs': async (req) => {
       let me = null;
       if ((req.headers.authorization || '').startsWith('Bearer ')) me = await auth(req).catch(() => null);
-      const b = await readJson(req, 256 * 1024);
-      const key = me || str(b.deviceId, 80) || req.socket.remoteAddress || 'anon';
-      if (!logLimit(key)) throw new HttpError(429, 'slow_down');
-      const events = cleanLogs(b, now());
+      // Without an account the limit goes by address: the device id is whatever the phone says it is.
+      if (!logLimit(me || `ip:${clientIp(req)}`)) throw new HttpError(429, 'slow_down');
+      const events = cleanLogs(await readJson(req, 256 * 1024), now());
+      const bytes = events.reduce((n, e) => n + 200 + (e.data?.length || 0), 0);
+      if (!(me ? logBudget(me, bytes) : anonLogBudget('all', bytes))) throw new HttpError(429, 'slow_down');
       let stored = 0;
       for (const e of events) {
         // An event this device already sent (same id) is skipped: the apps may resend after a lost reply.
@@ -829,6 +858,8 @@ export function createApp({
       const battery = num(b.battery);
       const at = fixTime(b.at, t, LOCATION_MAX_AGE_S);
       const heading = cleanHeading(b.heading, t);
+      // One place too many for a day (places.js): my friends still get the position, but it opens no ski area to me.
+      const here = places(me, { lat, lon });
       // When my ski day started (sent while recording): a new one tells friends at the same area.
       const before = (await q('SELECT day_start, lat, lon, activity, paused, still_since FROM locations WHERE user_id = $1', [me])).rows[0];
       const prev = before?.day_start ?? null;
@@ -844,10 +875,10 @@ export function createApp({
            day_start = COALESCE(EXCLUDED.day_start, locations.day_start), still_since = EXCLUDED.still_since
          WHERE locations.updated_at <= EXCLUDED.updated_at`,
         [me, lat, lon, num(b.alt), str(b.activity, 20), str(b.way, 120),
-          battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), at, str(b.area, 80),
+          battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))), at, here ? str(b.area, 80) : null,
           heading ? JSON.stringify(heading) : null, typeof b.charging === 'boolean' ? b.charging : null, dayStart, still]);
       await dayStarts.located(me, b, prev, t);
-      if (r.rowCount > 0 && dayStart !== null) await reengage.visited(me, b, at);
+      if (here && r.rowCount > 0 && dayStart !== null) await reengage.visited(me, b, at);
       return { ok: true, stored: r.rowCount > 0 };
     },
 
@@ -861,6 +892,7 @@ export function createApp({
       const lat = num(b.lat), lon = num(b.lon);
       if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new HttpError(400, 'bad_location');
       const mine = { lat, lon, area: str(b.area, 80) };
+      if (!places(me, mine)) return { skiing: [] };
       const t = now();
       const r = await q(
         `SELECT u.id, u.name, l.lat, l.lon, l.area, l.day_start FROM friendships f
@@ -879,6 +911,9 @@ export function createApp({
      * Before my own day starts my last shared position is old (it's only sent while recording), so
      * the app may say where it is now: ?lat=&lon=&area=. It's used for the same-area check only, never
      * stored or shown to anyone, and not when I've paused sharing: no sharing, no friends.
+     *
+     * The phone's word is all there is for where it is, so it gets a few places a day (places.js), and until I
+     * share a position at the ski area myself I see friends' last hours there, not their whole day.
      */
     'GET /api/locations': async (req, me) => {
       const t = now();
@@ -886,7 +921,8 @@ export function createApp({
       const here = placeFrom(new URL(req.url, 'http://x').searchParams);
       const mine = stored?.paused ? null
         : here ?? (stored && stored.updated_at >= t - LOCATION_MAX_AGE_S ? stored : null);
-      if (!mine || (mine.lat === 0 && mine.lon === 0)) return { friends: [] };
+      if (!mine || (mine.lat === 0 && mine.lon === 0) || !places(me, mine)) return { friends: [] };
+      const sharing = stored && stored.updated_at >= t - LOCATION_MAX_AGE_S && sameArea(mine, stored, SAME_AREA_M);
       const r = await q(
         `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading, l.charging, l.still_since,
                 EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = $1 AND f.friend_id = p.id) AS friend
@@ -896,7 +932,7 @@ export function createApp({
                    JOIN ski_groups g ON g.id = m.group_id
                   WHERE m.user_id = $1 AND m2.user_id <> $1 AND ${ACTIVE('g', '$3')}) p
            JOIN locations l ON l.user_id = p.id JOIN users u ON u.id = p.id
-          WHERE l.updated_at > $2 AND ${NOT_BLOCKED('$1', 'p.id')}`, [me, t - LOCATION_MAX_AGE_S, t]);
+          WHERE l.updated_at > $2 AND ${NOT_BLOCKED('$1', 'p.id')}`, [me, t - (sharing ? LOCATION_MAX_AGE_S : LOOKING_MAX_AGE_S), t]);
       return {
         friends: r.rows.filter((l) => sameArea(mine, l, SAME_AREA_M)).map((l) => (l.paused
           ? { id: l.id, name: l.name, paused: true, skiing: false, updatedAt: l.updated_at, friend: l.friend }
@@ -952,7 +988,8 @@ export function createApp({
                  AND EXISTS (SELECT 1 FROM ride_share_followers f WHERE f.share_id = s.id AND f.user_id = $1))
           ORDER BY s.created_at DESC`, [me, t, ENDED_GRACE_S]);
       const viewerLoc = r.rowCount ? (await q('SELECT lat, lon, area, paused, updated_at FROM locations WHERE user_id = $1', [me])).rows[0] : null;
-      const shares = r.rows.filter((s) => sameWorld(me, s.owner_id) && (s.following || visibleShare({
+      const here = viewerLoc && !(viewerLoc.lat === 0 && viewerLoc.lon === 0) && places(me, viewerLoc);
+      const shares = r.rows.filter((s) => sameWorld(me, s.owner_id) && (s.following || here && visibleShare({
         viewerId: me, viewerLoc, ownerId: s.owner_id,
         ownerLoc: s.updated_at == null ? null : { lat: s.lat, lon: s.lon, area: s.loc_area, paused: s.paused, updated_at: s.updated_at },
         share: s, t, maxAgeS: LOCATION_MAX_AGE_S, maxM: SAME_AREA_M,
@@ -975,7 +1012,7 @@ export function createApp({
       if (!s || !sameWorld(me, s.owner_id)) throw new HttpError(404, 'unknown_share');
       if (!isLive(s, t)) throw new HttpError(410, 'ended');
       const viewerLoc = (await q('SELECT lat, lon, area, paused, updated_at FROM locations WHERE user_id = $1', [me])).rows[0];
-      const ok = visibleShare({ viewerId: me, viewerLoc, ownerId: s.owner_id,
+      const ok = viewerLoc && places(me, viewerLoc) && visibleShare({ viewerId: me, viewerLoc, ownerId: s.owner_id,
         ownerLoc: s.updated_at == null ? null : { lat: s.lat, lon: s.lon, area: s.loc_area, paused: s.paused, updated_at: s.updated_at },
         share: s, t, maxAgeS: LOCATION_MAX_AGE_S, maxM: SAME_AREA_M });
       if (!ok) throw new HttpError(404, 'unknown_share');
@@ -1001,6 +1038,10 @@ export function createApp({
     },
 
   };
+
+  async function inGroup(groupId, user) {
+    return (await q('SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2', [groupId, user])).rowCount > 0;
+  }
 
   async function person(id) {
     const u = (await q(`SELECT id, name, ${PIC('users')} AS picture FROM users WHERE id = $1`, [id])).rows[0];
@@ -1129,7 +1170,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     } catch (e) { console.error('maps:', e.message); }
     handle = createApp({ pool, overpass, maps });
     // Keep the areas outside the catalog that people open warm (and the presets, without the bucket): now and daily.
-    const warm = () => overpass.warm({ presets: !maps }).catch(() => {});
+    const warm = () => overpass.warm({ presets: !maps }).then(() => overpass.prune()).catch(() => {});
     warm(); setInterval(warm, 24 * 3600 * 1000).unref();
     if (maps) {
       const publish = () => maps.run().catch((e) => console.error('maps:', e.message));
@@ -1151,12 +1192,12 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       setTimeout(refreshMetrics, next.getTime() - Date.now()).unref();
     };
     void refreshMetrics();
-    // Diagnostic logs 14 days, raw lift-queue samples 30 days.
-    const purgeTelemetry = () => Promise.all([
-      pool.query(`DELETE FROM logs WHERE ts < now() - interval '${LOG_RETENTION_DAYS} days'`),
-      pool.query('DELETE FROM queue_samples WHERE measured_at < $1', [Date.now() / 1000 - QUEUE_RETENTION_DAYS * 86400]),
-    ]).catch(() => {});
-    purgeTelemetry(); setInterval(purgeTelemetry, 24 * 3600 * 1000).unref();
+    // Diagnostic logs 14 days, raw lift-queue samples 120 days, a last shared position 2 days.
+    const cleanup = () => purgeTelemetry((text, params) => pool.query(text, params))
+      .then(() => pool.query(`UPDATE locations SET lat = 0, lon = 0, alt = NULL, way = NULL, heading = NULL, still_since = NULL
+        WHERE updated_at < $1 AND NOT (lat = 0 AND lon = 0)`, [Date.now() / 1000 - 2 * 86400]))
+      .catch((e) => console.error('telemetry cleanup:', e.message));
+    cleanup(); setInterval(cleanup, 24 * 3600 * 1000).unref();
     // Shared rides (and who followed them) are kept two days after they end.
     const purgeShares = () => pool.query('DELETE FROM ride_shares WHERE COALESCE(ended_at, ends_at) < $1',
       [Date.now() / 1000 - SHARE_RETENTION_S]).catch(() => {});
