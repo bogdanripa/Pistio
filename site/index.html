@@ -178,31 +178,53 @@ if(/^ro\b/i.test(navigator.language)&&!document.referrer.startsWith(location.ori
 </section>
 
 <section id="founders" class="founders">
+  <div class="founders-stripes" aria-hidden="true"></div>
   <div class="wrap">
-    <div class="founders-panel reveal">
-      <div>
+    <div class="founders-top">
+      <div class="reveal">
         <div class="kicker">Founding Skiers</div>
-        <h2 class="display">The first 10,000 ride <span class="glow-text">free for life.</span></h2>
-        <p class="founders-lead">Pistio is free today. Earn a Founding Skier badge and it stays free for you, for good. Each badge has its own number, and once 10,000 are taken, that’s it.</p>
+        <h2 class="display"><span>First 10,000.</span><span class="glow-text">Free for life.</span></h2>
+        <p class="founders-lead">Pistio is free today. Earn your Founding Skier badge and it stays free for you, for good. Every badge has its own number. Once 10,000 are taken, that’s it.</p>
+        <div class="cta"><a class="btn btn-glow" href="#download" data-download>Claim your number</a><a class="btn btn-ghost" href="support.html#founders">See the rules</a></div>
       </div>
-      <div class="founder-badge" role="img" aria-label="A Founding Skier badge with its number still blank">
-        <div aria-hidden="true">
-          <svg viewBox="0 0 120 44"><path d="M4 42 L34 12 L50 27 L70 4 L116 42 Z" fill="#fff"/><path d="M70 4 L84 16 L73 14 L66 21 L60 15 Z M34 12 L42 20 L34 18 L27 22 Z" fill="#00D8CC"/></svg>
-          <span class="display">Founding<br>Skier</span>
-          <span class="founder-no"><i>No.</i>Yours?</span>
-          <small>Free for life</small>
-        </div>
-      </div>
-      <ol class="founders-steps">
-        <li><div><h3>Ski 3 days</h3><p>Record them with Pistio. A day counts from 3 runs and 300 m of descent.</p></div></li>
-        <li><div><h3>Bring 3 friends</h3><p>Send your invite link. A friend counts once they join Pistio through it and ski a day of their own.</p></div></li>
-        <li><div><h3>Get your number</h3><p>The next free one is yours, from 1 to 10,000. Lower number, bigger bragging rights.</p></div></li>
-      </ol>
-      <div class="founders-end">
-        <div class="cta"><a class="btn btn-glow" href="#download" data-download>Start earning yours</a><a class="btn btn-ghost" href="support.html#founders">How it works in detail</a></div>
-        <p>Follow your progress under <b>My badges</b> in Settings. It arrives with the next app update, and days count from then on, so keep Pistio up to date.</p>
-      </div>
+      <button type="button" class="pin" aria-label="Founding Skier badge, its number waiting for you">
+        <span class="pin-tilt">
+          <svg viewBox="0 0 400 400" aria-hidden="true">
+            <defs>
+              <linearGradient id="pin-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8cff"/><stop offset=".28" stop-color="#0045FB"/><stop offset=".5" stop-color="#D9F9F6"/><stop offset=".62" stop-color="#00D8CC"/><stop offset="1" stop-color="#0045FB"/></linearGradient>
+              <linearGradient id="pin-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020B22"/><stop offset=".6" stop-color="#0A2F9E"/><stop offset="1" stop-color="#00D8CC"/></linearGradient>
+              <linearGradient id="pin-snow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c5d8ff"/></linearGradient>
+              <clipPath id="pin-in"><circle cx="200" cy="200" r="138"/></clipPath>
+              <path id="pin-up" d="M200 200 m-156 0 a156 156 0 0 1 312 0"/>
+              <path id="pin-down" d="M200 200 m-174 0 a174 174 0 0 0 348 0"/>
+            </defs>
+            <circle cx="200" cy="200" r="198" fill="url(#pin-rim)"/>
+            <circle cx="200" cy="200" r="188" fill="#020B22"/>
+            <g font-family="Anton" fill="#fff" text-anchor="middle">
+              <text font-size="33" letter-spacing="3.5"><textPath href="#pin-up" startOffset="50%">FOUNDING SKIER</textPath></text>
+              <text font-size="22" letter-spacing="4" fill="#00D8CC"><textPath href="#pin-down" startOffset="50%">FREE FOR LIFE</textPath></text>
+            </g>
+            <circle cx="200" cy="200" r="143" fill="url(#pin-rim)"/>
+            <g clip-path="url(#pin-in)">
+              <rect x="60" y="60" width="280" height="280" fill="url(#pin-sky)"/>
+              <g fill="#fff"><circle cx="118" cy="128" r="2"/><circle cx="160" cy="92" r="1.6"/><circle cx="286" cy="112" r="2.2"/><circle cx="262" cy="84" r="1.4"/><circle cx="306" cy="158" r="1.6"/><circle cx="96" cy="172" r="1.5"/></g>
+              <path d="M40 262 L112 168 L150 206 L188 158 L250 236 L296 176 L372 262 L372 345 L40 345Z" fill="#0A2A8A"/>
+              <path d="M58 345 L206 104 L236 146 L252 134 L352 345Z" fill="url(#pin-snow)"/>
+              <path d="M206 104 L236 146 L252 134 L352 345 L236 345 L262 268 L218 226 L232 176Z" fill="#7fa4f7"/>
+              <path d="M210 128 C176 168 232 184 196 216 S132 246 176 290" fill="none" stroke="#00D8CC" stroke-width="7" stroke-linecap="round"/>
+            </g>
+          </svg>
+          <span class="pin-plate"><i>#</i><b data-no>YOURS?</b></span>
+          <span class="pin-shine" aria-hidden="true"></span>
+        </span>
+      </button>
     </div>
+    <ol class="founders-steps">
+      <li class="reveal blue"><span class="big">3</span><div><h3>Ski days</h3><p>Record them with Pistio. A day counts from 3 runs and 300 m of descent.</p></div></li>
+      <li class="reveal red"><span class="big">3</span><div><h3>Friends</h3><p>They join through your invite link and ski a day of their own.</p></div></li>
+      <li class="reveal black"><span class="big">1</span><div><h3>Number, all yours</h3><p>You get the next free one. The lower it is, the bigger the bragging rights.</p></div></li>
+    </ol>
+    <p class="founders-fine">Watch it fill up under <b>My badges</b> in Settings. Keep Pistio up to date so every day counts.</p>
   </div>
 </section>
 
@@ -278,6 +300,25 @@ if(/^ro\b/i.test(navigator.language)&&!document.referrer.startsWith(location.ori
 <script>
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+// The founder badge leans towards the pointer, and its number spins when it scrolls into view or gets a tap.
+(()=>{
+  const pin=document.querySelector('.pin'),no=pin.querySelector('[data-no]'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let spinning=false;
+  const spin=()=>{if(spinning||still)return;spinning=true;pin.classList.add('spin');const t0=performance.now();let last=0;
+    const step=t=>{const p=(t-t0)/1300;
+      if(p>=1){no.textContent='YOURS?';pin.classList.remove('spin');spinning=false;return}
+      if(t-last>40+p*p*160){last=t;no.textContent=String(1+Math.floor(Math.random()*10000)).padStart(5,'0')}
+      requestAnimationFrame(step)};requestAnimationFrame(step)};
+  new IntersectionObserver((es,o)=>{if(es.some(e=>e.isIntersecting)){o.disconnect();pin.classList.add('in');spin()}},{threshold:.5}).observe(pin);
+  pin.addEventListener('click',spin);
+  if(still)return;
+  const area=document.getElementById('founders');
+  area.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const r=pin.getBoundingClientRect();
+    const c=v=>Math.max(-1,Math.min(1,v)),x=c((e.clientX-r.left-r.width/2)/r.width),y=c((e.clientY-r.top-r.height/2)/r.height);
+    pin.style.setProperty('--x',x);pin.style.setProperty('--y',y)});
+  area.addEventListener('pointerleave',()=>{pin.style.setProperty('--x',0);pin.style.setProperty('--y',0)});
+})();
 
 // Download dialog: iPhone goes straight to the App Store; Android gets a Google Play test request or
 // the latest APK.

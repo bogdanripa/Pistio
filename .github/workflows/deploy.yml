@@ -203,6 +203,10 @@ jobs:
       - name: Package the bundle
         run: |
           cd site
+          # Browsers keep style.css for hours, so new HTML could meet an old
+          # stylesheet. A new address on every deploy makes them fetch it.
+          sed -i -E "s#(href=\"/?style\.css)\"#\1?v=${GITHUB_SHA::8}\"#" *.html
+          grep -L "style.css?v=${GITHUB_SHA::8}" *.html | { ! grep .; }
           zip -qr "$GITHUB_WORKSPACE/site.zip" . \
             -i '*.html' '*.htm' '*.css' '*.js' '*.mjs' \
                '*.map' '*.json' '*.txt' '*.xml' '*.svg' \
