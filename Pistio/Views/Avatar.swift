@@ -47,9 +47,9 @@ struct MyPhotoRow: View {
             Avatar(name: model.settings.displayName, picture: picture, size: 56)
                 .overlay { if busy { ProgressView() } }
             VStack(alignment: .leading, spacing: 6) {
-                PhotosPicker(selection: $item, matching: .images) { Text(picture == nil ? "Add a photo" : "Change photo") }
-                if custom { Button("Use my Google photo") { reset() }.font(.callout) }
-                if failed { Text("Couldn't upload. Check your connection.").font(.caption).foregroundStyle(.red) }
+                PhotosPicker(selection: $item, matching: .images) { Text(picture == nil ? SettingsWords.shared.addPhoto(sp: model.speech) : SettingsWords.shared.changePhoto(sp: model.speech)) }
+                if custom { Button(SettingsWords.shared.googlePhoto(sp: model.speech)) { reset() }.font(.callout) }
+                if failed { Text(SettingsWords.shared.photoFailed(sp: model.speech)).font(.caption).foregroundStyle(.red) }
             }
             .buttonStyle(.borderless)
         }

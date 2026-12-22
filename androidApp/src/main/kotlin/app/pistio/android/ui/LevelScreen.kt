@@ -52,6 +52,7 @@ import app.pistio.core.routing.SlopeChoice
 internal fun RoutePrefsRows(vm: AppViewModel) {
     val s by vm.settings.state.collectAsStateWithLifecycle()
     val p = s.routePrefs
+    val sp = vm.container.speech()
     @Composable
     fun row(title: String, colour: Color, value: SlopeChoice, set: (SlopeChoice) -> Unit) {
         Column(Modifier.padding(vertical = 6.dp)) {
@@ -61,14 +62,14 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 SlopeChoice.entries.forEachIndexed { i, c ->
-                    SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size)) { Text(c.en) }
+                    SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size)) { Text(sp.t(c.en, c.ro)) }
                 }
             }
         }
     }
-    row("Blue slopes", Color(0xFF1565C0), p.blue) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(blue = c)) } }
-    row("Red slopes", Color(0xFFD32F2F), p.red) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(red = c)) } }
-    row("Black slopes", Color.Black, p.black) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(black = c)) } }
+    row(app.pistio.core.i18n.SettingsWords.blue(sp), Color(0xFF1565C0), p.blue) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(blue = c)) } }
+    row(app.pistio.core.i18n.SettingsWords.red(sp), Color(0xFFD32F2F), p.red) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(red = c)) } }
+    row(app.pistio.core.i18n.SettingsWords.black(sp), Color.Black, p.black) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(black = c)) } }
 }
 
 /** First run, after sign-in: "How do you ski?" so Pistio never sends a beginner down a black. */

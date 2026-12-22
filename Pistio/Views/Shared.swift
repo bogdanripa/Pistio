@@ -564,23 +564,22 @@ struct StatTile: View {
 }
 
 struct StatsGrid: View {
+    @Environment(AppModel.self) private var model
     let stats: SkiDayStats
+
     var body: some View {
+        let rows: [[(DayStat, String)]] = [
+            [(.downhill, Format.distance(stats.downhillDistance)), (.vertical, Format.distance(stats.verticalDescent)), (.topSpeed, Format.speed(stats.topSpeed))],
+            [(.runs, "\(stats.runs)"), (.lifts, "\(stats.liftRides)"), (.typicalSpeed, Format.speed(stats.averageSpeed))],
+            [(.skiing, Format.duration(stats.skiingTime)), (.breaks, Format.duration(stats.breakTime)), (.maxAltitude, Format.altitude(stats.maxAltitude?.doubleValue))],
+        ]
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
-            GridRow {
-                StatTile(title: "Downhill", value: Format.distance(stats.downhillDistance))
-                StatTile(title: "Vertical", value: Format.distance(stats.verticalDescent))
-                StatTile(title: "Top speed", value: Format.speed(stats.topSpeed))
-            }
-            GridRow {
-                StatTile(title: "Runs", value: "\(stats.runs)")
-                StatTile(title: "Lifts", value: "\(stats.liftRides)")
-                StatTile(title: "Typical speed", value: Format.speed(stats.averageSpeed))
-            }
-            GridRow {
-                StatTile(title: "Skiing", value: Format.duration(stats.skiingTime))
-                StatTile(title: "Breaks", value: Format.duration(stats.breakTime))
-                StatTile(title: "Max altitude", value: Format.altitude(stats.maxAltitude?.doubleValue))
+            ForEach(rows.indices, id: \.self) { r in
+                GridRow {
+                    ForEach(rows[r].indices, id: \.self) { c in
+                        StatTile(title: LogbookWords.shared.stat(s: rows[r][c].0, sp: model.speech), value: rows[r][c].1)
+                    }
+                }
             }
         }
     }

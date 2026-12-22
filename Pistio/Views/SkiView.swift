@@ -872,7 +872,7 @@ struct RecordingPanel: View {
                 }
             })
         .confirmationDialog(sp.t(en: "Finish your ski day?", ro: "Închei ziua de schi?"), isPresented: $confirm, titleVisibility: .visible) {
-            Button(sp.t(en: "Finish and save", ro: "Închei și salvezi")) { recorder.stopRecording() }
+            Button(sp.t(en: "Finish and save", ro: "Închei și salvezi")) { model.finishByHand() }
             Button(sp.t(en: "Keep recording", ro: "Continui"), role: .cancel) {}
         }
     }

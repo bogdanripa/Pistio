@@ -103,6 +103,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
     val canReport = remember(rec.lastPoint, map.id) { vm.canReport() }
     val accent = if (way.isLift) Brand.Blue else way.color
     val now = Time.now()
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
 
     Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         // Header: night navy, the slope's colour stripe and a thin white one, badge, name, live line.
@@ -115,13 +116,13 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     rotate(28f, pivot = Offset(x + w / 2, y + h / 2)) { drawRect(color, Offset(x, y), Size(w, h)) }
                 }
                 // Not at the largest font sizes: the name then runs into the stripes' corner.
-                if (fontScale < 1.3f) {
+                if (!large) {
                     stripe(accent.copy(alpha = 0.9f), -110f, -40f, 160f)
                     stripe(Color.White.copy(alpha = 0.9f), 56f, -60f, 14f)
                 }
             }) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
+                val badge: @Composable () -> Unit = {
                     Box(Modifier.size(72.dp).background(accent, RoundedCornerShape(18.dp)).border(3.dp, Color.White, RoundedCornerShape(18.dp)),
                         contentAlignment = Alignment.Center) {
                         val ref = way.ref
@@ -129,13 +130,28 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                             fontSize = if (ref.length > 2) 26.sp else 40.sp, maxLines = 1, softWrap = false)
                         else Icon(way.icon, null, tint = Color.White, modifier = Modifier.size(38.dp))
                     }
+                }
+                val facts: @Composable () -> Unit = {
+                    Text(SlopeCard.kicker(d.facts), color = Brand.Teal, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp, letterSpacing = 1.6.sp)
+                }
+                val called: @Composable () -> Unit = {
+                    if (names.isNotEmpty()) Text(sp.t("You call it ", "Îi spuneți ") + names.joinToString(", ") { "“${it.phrase}”" },
+                        color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                }
+                // Large text: the name gets the card's whole width, under the badge (and clear of Close), and comes first.
+                if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    badge()
+                    WholeWordsTitle(d.title.uppercase())
+                    facts()
+                    called()
+                } else Row(verticalAlignment = Alignment.Top) {
+                    badge()
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f).padding(end = 60.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { // clear of the white stripe
-                        Text(SlopeCard.kicker(d.facts), color = Brand.Teal, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp, letterSpacing = 1.6.sp)
+                        facts()
                         WholeWordsTitle(d.title.uppercase())
-                        if (names.isNotEmpty()) Text(sp.t("You call it ", "Îi spuneți ") + names.joinToString(", ") { "“${it.phrase}”" },
-                            color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        called()
                     }
                 }
                 val live = SlopeCard.hasLive(way, all, now)

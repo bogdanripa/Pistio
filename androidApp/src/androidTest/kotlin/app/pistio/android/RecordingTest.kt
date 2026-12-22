@@ -88,10 +88,11 @@ class RecordingTest {
         rule.tapText("Finish ski day")
         rule.waitText("Finish your ski day?")
         rule.onNode(hasText("Finish", substring = false)).performClick()
-        rule.waitFor(hasTestTag("start_panel"), 30_000)
+        // The finished day opens by itself.
+        rule.waitFor(hasContentDescription("Full-screen map"), 60_000)
         assertFalse(T.c.tracker.state.value.isRecording)
-
-        rule.tapText("Logbook")
+        T.shot("finished-day")
+        rule.onNode(hasContentDescription("Back")).performClick()
         rule.waitFor(hasTestTag("logbook_day"), 30_000)
         assertEquals(1, T.c.logbook.days.value.size)
         T.shot("logbook-list")

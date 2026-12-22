@@ -167,7 +167,7 @@ private fun GroupMembersScreen(vm: AppViewModel, g: SkiGroup, onPerson: (String)
     var leaving by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<GroupMember?>(null) }
     var meeting by remember { mutableStateOf(false) }
-    if (meeting) { MeetUpScreen(vm, onBack = { meeting = false }); return }
+    if (meeting) { MeetUpScreen(vm, crew = group.memberIds.toSet(), onBack = { meeting = false }); return }
     fun share(reset: Boolean) {
         scope.launch {
             val text = vm.social.groupLinkMessage(g, reset, sp.lang) ?: return@launch

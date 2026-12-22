@@ -70,21 +70,25 @@ struct WaySheet: View {
         let reports = model.contributions.all
         let live = SlopeCard.shared.hasLive(way: way, reports: reports, now: now)
         return VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .top, spacing: 14) {
-                badge
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(SlopeCard.shared.kicker(facts: d.facts)).font(.body(12, .heavy)).tracking(1.6)
-                        .foregroundStyle(Color.brandTeal).fitLines(2, scale: 0.8)
-                    WholeWordsTitle(text: d.title.uppercased())
-                        .accessibilityAddTraits(.isHeader)
-                    let names = sp.aliases?.forWay(wayId: way.id) ?? []
-                    if !names.isEmpty {
-                        Text(sp.t(en: "You call it ", ro: "Îi spuneți ") + names.map { "“\($0.phrase)”" }.joined(separator: ", "))
-                            .font(.body(13, .semibold)).foregroundStyle(.white.opacity(0.8)).fitLines(nil)
-                    }
+            // Large text: the name gets the card's whole width, under the badge (and clear of Close), and comes first.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    badge
+                    title(d)
+                    facts(d)
+                    called(sp)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.trailing, 60) // clear of the white stripe
+            } else {
+                HStack(alignment: .top, spacing: 14) {
+                    badge
+                    VStack(alignment: .leading, spacing: 4) {
+                        facts(d)
+                        title(d)
+                        called(sp)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.trailing, 60) // clear of the white stripe
+                }
             }
             // The live line: the newest report on it, or an invitation. Dark glass so the stripe never sits behind white text.
             HStack(spacing: 10) {
@@ -115,11 +119,28 @@ struct WaySheet: View {
             Button { model.selectedWay = nil } label: {
                 Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 32, height: 32).background(Circle().fill(Color.brandNight.opacity(0.6)))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 48, height: 48)
             }
             .accessibilityLabel(SlopeCard.shared.close(sp: sp))
             .accessibilityIdentifier("wayClose")
             .padding(.top, 8).padding(.trailing, 8)
+        }
+    }
+
+    private func facts(_ d: WayDetails) -> some View {
+        Text(SlopeCard.shared.kicker(facts: d.facts)).font(.body(12, .heavy)).tracking(1.6)
+            .foregroundStyle(Color.brandTeal).fitLines(2, scale: 0.8)
+    }
+
+    private func title(_ d: WayDetails) -> some View {
+        WholeWordsTitle(text: d.title.uppercased()).accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private func called(_ sp: Speech) -> some View {
+        let names = sp.aliases?.forWay(wayId: way.id) ?? []
+        if !names.isEmpty {
+            Text(sp.t(en: "You call it ", ro: "Îi spuneți ") + names.map { "“\($0.phrase)”" }.joined(separator: ", "))
+                .font(.body(13, .semibold)).foregroundStyle(.white.opacity(0.8)).fitLines(nil)
         }
     }
 

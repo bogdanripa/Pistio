@@ -67,6 +67,7 @@ import app.pistio.core.activity.ProfileSample
 import app.pistio.core.activity.StatsCalculator
 import app.pistio.core.i18n.Speech
 import app.pistio.core.activity.Logbook
+import app.pistio.core.activity.LogbookWords
 import app.pistio.core.activity.SkiDay
 import app.pistio.core.activity.TrackSource
 import app.pistio.core.importing.ImportStatus
@@ -77,6 +78,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -111,8 +113,9 @@ fun LogbookScreen(vm: AppViewModel) {
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val sp = vm.container.speech()
     val exportFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) scope.launch { message = "Exported ${vm.logbook.exportAll(context, uri)} days as GPX" }
+        if (uri != null) scope.launch { message = LogbookWords.exported(vm.logbook.exportAll(context, uri), sp) }
     }
 
     LaunchedEffect(importState.isImporting) { if (importState.isImporting) showImport = true }
@@ -134,6 +137,16 @@ fun LogbookScreen(vm: AppViewModel) {
                     .invoke(null, "debug.pistio.openlatestday") as String == "1"
             }.getOrDefault(false)) openDay = days.first()
     }
+    // Finished by hand a moment ago: that day opens. "Who did you ski with?" waits until it's closed.
+    val finished by vm.container.finishedDay.collectAsStateWithLifecycle()
+    var justFinished by remember { mutableStateOf(false) }
+    LaunchedEffect(finished, days) {
+        val d = days.firstOrNull { it.id == finished } ?: return@LaunchedEffect
+        openDay = d; justFinished = true; vm.container.finishedDay.value = null
+    }
+    if (justFinished) androidx.compose.runtime.DisposableEffect(openDay?.id) {
+        onDispose { justFinished = false; vm.container.friendNudge.dayFinished() }
+    }
     openDay?.let { summary ->
         BackHandler { openDay = null }
         DayDetail(vm, summary, onBack = { openDay = null })
@@ -142,50 +155,44 @@ fun LogbookScreen(vm: AppViewModel) {
 
     val life = remember(days) { Logbook.lifetime(days) }
     Column(Modifier.fillMaxSize()) {
-        HeroHeader(if (days.size == 1) "1 day on snow" else "${days.size} days on snow", "Logbook", trailing = {
+        HeroHeader(if (days.isEmpty()) "Pistio" else LogbookWords.daysOnSnow(days.size, sp), LogbookWords.title(sp), trailing = {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More", tint = Color.White) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, LogbookWords.more(sp), tint = Color.White) }
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text("Import tracks") }, { menu = false; showImport = true })
-                    DropdownMenuItem({ Text("Export all as GPX") }, { menu = false; exportFolder.launch(null) })
-                    DropdownMenuItem({ Text("Recalculate statistics") }, { menu = false; scope.launch { vm.logbook.recomputeAll(vm.map) } })
+                    DropdownMenuItem({ Text(LogbookWords.importTracks(sp)) }, { menu = false; showImport = true })
+                    DropdownMenuItem({ Text(LogbookWords.exportAll(sp)) }, { menu = false; exportFolder.launch(null) })
+                    DropdownMenuItem({ Text(LogbookWords.recalculate(sp)) }, { menu = false; scope.launch { vm.logbook.recomputeAll(vm.map) } })
                 }
             }
         }) {
             if (days.isNotEmpty()) Row(Modifier.padding(top = 14.dp)) {
                 val label = Color.White.copy(alpha = 0.6f)
-                BigStat(Format.distance(life.verticalDescent), "Vertical", Modifier.weight(1f), Color.White, label)
-                BigStat("${life.runs}", "Runs", Modifier.weight(0.7f), Color.White, label)
-                BigStat(Format.speed(life.topSpeed), "Top speed", Modifier.weight(1f), Brand.Teal, label)
+                BigStat(Format.distance(life.verticalDescent), LogbookWords.vertical(sp), Modifier.weight(1f), Color.White, label)
+                BigStat("${life.runs}", LogbookWords.runsLabel(sp), Modifier.weight(0.7f), Color.White, label)
+                BigStat(Format.speed(life.topSpeed), LogbookWords.topSpeed(sp), Modifier.weight(1f), Brand.Teal, label)
             }
         }
         message?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary) }
         if (days.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("NO SKI DAYS YET", style = MaterialTheme.typography.headlineSmall, color = Brand.Navy)
-                    Text("Press Start on the Ski tab, or bring your whole history from Ski Tracks or any GPX app.")
-                    Button(onClick = { showImport = true }) { Text("Import past tracks") }
-                }
-            }
+            EmptyLogbook(vm, sp) { showImport = true }
         } else {
             val seasons = remember(days) { Logbook.seasons(days) }
             LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 seasons.forEach { season ->
                     item(key = season.label) {
-                        SectionTitle("${season.label} · ${season.days.size} ${if (season.days.size == 1) "day" else "days"} · ${Format.distance(season.totals.verticalDescent)} vertical")
+                        SectionTitle(LogbookWords.season(season.label, season.days.size, season.totals.verticalDescent, sp))
                     }
-                    items(season.days, key = { it.id }) { d -> DayRow(d, Modifier.testTag("logbook_day").clickable { openDay = d }) }
+                    items(season.days, key = { it.id }) { d -> DayRow(d, sp, Modifier.testTag("logbook_day").clickable { openDay = d }) }
                 }
                 item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
-    if (showImport) ModalBottomSheet(onDismissRequest = { showImport = false }) { ImportSheet(vm) }
+    if (showImport) ModalBottomSheet(onDismissRequest = { showImport = false }) { ImportSheet(vm, sp) }
 }
 
 @Composable
-private fun DayRow(d: DaySummary, modifier: Modifier) {
+private fun DayRow(d: DaySummary, sp: Speech, modifier: Modifier) {
     val date = java.time.Instant.ofEpochMilli((d.start * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     androidx.compose.material3.Card(modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.White)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -193,21 +200,20 @@ private fun DayRow(d: DaySummary, modifier: Modifier) {
             Column(Modifier.width(54.dp).background(Brand.hero, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${date.dayOfMonth}", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                Text(date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()).uppercase(),
+                Text(date.month.getDisplayName(java.time.format.TextStyle.SHORT, if (sp.isRomanian) java.util.Locale.forLanguageTag("ro") else java.util.Locale.getDefault()).uppercase(),
                     style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(d.name ?: Format.day(d.start), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${d.stats.runs} runs · ${Format.distance(d.stats.downhillDistance)} · ${Format.distance(d.stats.verticalDescent)} vertical" +
-                    if (d.queueTime >= 60) " · ${Format.duration(d.queueTime)} in queues" else "",
+                Text(LogbookWords.day(d, sp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (d.source != TrackSource.RECORDED) Text(d.source.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = Brand.Blue)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(Format.speed(d.stats.topSpeed).substringBefore(' '), style = MaterialTheme.typography.headlineSmall, color = Brand.Blue)
-                Text("KM/H TOP", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(sp.t("KM/H TOP", "KM/H MAX"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -240,7 +246,7 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
     }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(Format.day(summary.start)) },
+            title = {},
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.t("Back", "Înapoi")) } },
             actions = { IconButton(onClick = { vm.logbook.delete(summary.id); onBack() }) { Icon(Icons.Filled.Delete, sp.t("Delete day", "Șterge ziua")) } },
         )
@@ -251,6 +257,11 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
             return@Column
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            // Where and when, together.
+            val place = summary.name ?: resort?.name
+            FitText((place ?: Format.day(summary.start)).uppercase(), style = MaterialTheme.typography.headlineMedium, color = Brand.Navy, maxLines = 3, minScale = 0.6f)
+            if (place != null) Text(Format.day(summary.start), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
             // The day's map: tap anywhere on it (or the expand button) for the full-screen map.
             Box(Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(22.dp))) {
                 DayMap(resort, ins, selected, Modifier.fillMaxSize())
@@ -262,8 +273,9 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
                 }
             }
             if (ins.speedLines.isNotEmpty()) SpeedLegend(ins.speedScale, sp, Modifier.padding(top = 8.dp, start = 4.dp))
+            ins.longestRun?.let { best -> BestRun(best, sp) { selected = ins.entries.indexOf(best) } }
             SectionTitle(sp.t("Stats", "Statistici"), Modifier.padding(top = 16.dp))
-            StatsGrid(ins.stats)
+            StatsGrid(ins.stats, sp)
             HighlightsCard(ins, sp, onOpen = { selected = it })
             SectionTitle(sp.t("Timeline", "Cronologie"), Modifier.padding(top = 16.dp))
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(22.dp)).padding(vertical = 6.dp)) {
@@ -280,6 +292,38 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
     }
     val full = insights
     if (fullscreen && full != null) FullScreenDay(resort, full, summary, sp, selected, { selected = it }) { fullscreen = false }
+}
+
+/** The day's longest run, above the numbers: tapped, it lights up on the map. */
+@Composable
+private fun BestRun(e: DayEntry, sp: Speech, onClick: () -> Unit) {
+    Column(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brand.hero)
+        .clickable(onClickLabel = LogbookWords.bestRunHint(sp), onClick = onClick).testTag("best_run").padding(18.dp)) {
+        Text(LogbookWords.bestRun(sp).uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal)
+        FitText(DayInsights.title(e, sp).uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 3, minScale = 0.6f)
+        Text(DayInsights.subtitle(e, sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Nothing recorded yet: what will land here and the way to it; an old history can still be imported. */
+@Composable
+private fun EmptyLogbook(vm: AppViewModel, sp: Speech, onImport: () -> Unit) {
+    val here by vm.onLocation.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("logbook_empty"),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Spacer(Modifier.height(16.dp))
+        Icon(Icons.Filled.DownhillSkiing, null, Modifier.size(56.dp), tint = Brand.Blue)
+        Text(LogbookWords.emptyTitle(sp).uppercase(), style = MaterialTheme.typography.headlineSmall, color = Brand.Navy,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(LogbookWords.emptyText(here, sp), style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Button(onClick = {
+            vm.tab.value = app.pistio.android.Tab.SKI
+            if (!here) vm.showExplore.value = true
+        }, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("logbook_go")) {
+            Text(if (here) LogbookWords.goToStart(sp) else LogbookWords.explore(sp), fontWeight = FontWeight.Bold)
+        }
+        TextButton(onClick = onImport, Modifier.heightIn(min = 48.dp)) { Text(LogbookWords.importPast(sp)) }
+    }
 }
 
 /** The track on the resort: runs coloured by speed (yellow → red) with a white edge, lifts dark and dashed; one entry can be picked out. */
@@ -604,7 +648,7 @@ private fun HighlightTile(value: String, label: String, name: String?, color: Co
 }
 
 @Composable
-private fun ImportSheet(vm: AppViewModel) {
+private fun ImportSheet(vm: AppViewModel, sp: Speech) {
     val s by vm.importer.state.collectAsStateWithLifecycle()
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.importer.importUris(uris)
@@ -613,35 +657,34 @@ private fun ImportSheet(vm: AppViewModel) {
         if (uri != null) vm.importer.importTree(uri)
     }
     Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding()) {
-        Text("Import history", style = MaterialTheme.typography.titleLarge)
+        Text(LogbookWords.importTitle(sp), style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
-            Button(onClick = { pickFiles.launch(arrayOf("*/*")) }) { Text("Choose files") }
-            OutlinedButton(onClick = { pickFolder.launch(null) }) { Text("Choose a folder") }
+            Button(onClick = { pickFiles.launch(arrayOf("*/*")) }) { Text(LogbookWords.chooseFiles(sp)) }
+            OutlinedButton(onClick = { pickFolder.launch(null) }) { Text(LogbookWords.chooseFolder(sp)) }
         }
-        Text("Supports Ski Tracks .skiz files and timestamped .gpx files — hundreds at once. Original dates and tracks " +
-            "are kept; re-importing the same files is safe. From Ski Tracks, export your backup, unzip it, then choose the folder.",
+        Text(LogbookWords.importHelp(sp),
             style = MaterialTheme.typography.bodySmall)
         if (s.isImporting) {
             Spacer(Modifier.height(12.dp))
-            Text("Importing ${s.processed} of ${s.total}…")
+            Text(LogbookWords.importing(s.processed, s.total, sp))
             LinearProgressIndicator(progress = { s.processed.toFloat() / maxOf(s.total, 1) }, modifier = Modifier.fillMaxWidth())
         }
         if (s.results.isNotEmpty()) {
-            SectionTitle("${s.imported} days imported · ${s.duplicates} duplicates · ${s.failed} failed")
+            SectionTitle(LogbookWords.imported(s.imported, s.duplicates, s.failed, sp))
             LazyColumn(Modifier.height(240.dp)) {
                 items(s.results) { r ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Text(r.fileName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         when (r.status) {
-                            ImportStatus.IMPORTED -> Text("${r.dayCount} day(s)", color = Color(0xFF2E7D32))
-                            ImportStatus.DUPLICATE -> Text("Already imported", color = Color.Gray)
-                            ImportStatus.FAILED -> Text(r.message ?: "Failed", color = Color(0xFFD32F2F), maxLines = 2,
+                            ImportStatus.IMPORTED -> Text(LogbookWords.days(r.dayCount, sp), color = Color(0xFF2E7D32))
+                            ImportStatus.DUPLICATE -> Text(LogbookWords.already(sp), color = Color.Gray)
+                            ImportStatus.FAILED -> Text(if (sp.isRomanian) LogbookWords.unreadable(sp) else r.message ?: LogbookWords.unreadable(sp), color = Color(0xFFD32F2F), maxLines = 2,
                                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         }
                     }
                 }
             }
-            if (s.failed > 0) TextButton(onClick = { vm.importer.retryFailed() }) { Text("Retry failed files") }
+            if (s.failed > 0) TextButton(onClick = { vm.importer.retryFailed() }) { Text(LogbookWords.retryFailed(sp)) }
         }
         Spacer(Modifier.height(16.dp))
     }

@@ -95,6 +95,7 @@ import app.pistio.android.Tab
 import app.pistio.android.data.Ability
 import app.pistio.core.BoundingBox
 import app.pistio.core.account.AccountDeletion
+import app.pistio.core.i18n.SettingsWords
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.Provenance
@@ -263,61 +264,60 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
     val s by vm.settings.state.collectAsStateWithLifecycle()
     val downloaded by vm.resorts.downloaded.collectAsStateWithLifecycle()
     val info by vm.resorts.info.collectAsStateWithLifecycle()
+    val sp = vm.container.speech()
     Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         header()
-        SectionTitle("You")
+        SectionTitle(SettingsWords.you(sp))
         MyPhotoRow(vm)
-        OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text("Display name") })
+        OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text(SettingsWords.displayName(sp)) })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(a.label) }) }
+            Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(SettingsWords.level(a.name, sp)) }) }
         }
-        SectionTitle("Slopes on my routes")
+        SectionTitle(SettingsWords.slopes(sp))
         RoutePrefsRows(vm)
-        Text("\"Avoid\" keeps a colour off your routes unless there's no other way (then Pistio warns you). \"Rather not\" takes it only when it saves a lot of time.",
+        Text(SettingsWords.slopesHelp(sp),
             style = MaterialTheme.typography.bodySmall)
-        SectionTitle("Your pace")
+        SectionTitle(SettingsWords.pace(sp))
         val pace by vm.container.pace.collectAsStateWithLifecycle()
-        val lines = pace.summary(vm.container.speech())
-        if (lines.isEmpty()) Text("Pistio learns how fast you ski each colour, walk, and wait at lifts from the days you record, so times fit you. Record a day to start.",
+        val lines = pace.summary(sp)
+        if (lines.isEmpty()) Text(SettingsWords.paceEmpty(sp),
             style = MaterialTheme.typography.bodySmall)
         else {
             lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
-            Text("Learned from your recorded days; recent days count most.", style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { vm.container.resetPace() }) { Text("Reset my pace") }
+            Text(SettingsWords.paceHelp(sp), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { vm.container.resetPace() }) { Text(SettingsWords.paceReset(sp)) }
         }
-        SectionTitle("Ski area")
+        SectionTitle(SettingsWords.area(sp))
         // The ski area follows where you are; nothing to pick.
-        Text(info?.name ?: "Not at a ski area", Modifier.padding(vertical = 6.dp))
-        info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }) { Text("Refresh map data") } }
-        Text("Lifts close at ${s.liftsCloseHour}:00")
+        Text(info?.name ?: SettingsWords.notAtArea(sp), Modifier.padding(vertical = 6.dp))
+        info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }) { Text(SettingsWords.refreshMap(sp)) } }
+        Text(SettingsWords.liftsClose(s.liftsCloseHour, sp))
         Slider(s.liftsCloseHour.toFloat(), { v -> vm.settings.update { it.copy(liftsCloseHour = v.toInt()) } }, valueRange = 12f..22f, steps = 9)
-        Text("Pistio opens the ski area you're in by itself. Areas you've been to work offline. ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
-        SectionTitle("Voice")
-        Text("Language · Limba")
+        Text("${SettingsWords.areaHelp(sp)} ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
+        SectionTitle(SettingsWords.voice(sp))
+        Text(SettingsWords.LANGUAGE)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("system" to "Phone default", "en" to "English", "ro" to "Română").forEach { (tag, label) ->
+            listOf("system" to SettingsWords.phoneDefault(sp), "en" to "English", "ro" to "Română").forEach { (tag, label) ->
                 FilterChip(s.language == tag, { vm.settings.update { it.copy(language = tag) } }, { Text(label) })
             }
         }
-        ToggleRow("Spoken turn-by-turn guidance", s.voiceGuidance) { v -> vm.settings.update { it.copy(voiceGuidance = v) } }
-        Text("Quiet until a junction or lift is close. Ask with the mic button or your watch: " +
-            "\"let's go to slope 32\", \"what's next\", \"how long\", \"stop navigation\". " +
-            "With the screen off, a headset button press repeats the next step.", style = MaterialTheme.typography.bodySmall)
-        val fsp = vm.container.speech()
-        SectionTitle(fsp.t("Friends", "Prieteni"))
-        ManageFriendsRow(vm, fsp)
-        ToggleRow(app.pistio.core.social.FriendDayStart.settingTitle(fsp.lang), s.notifyFriendDays) { v ->
+        ToggleRow(SettingsWords.guidance(sp), s.voiceGuidance) { v -> vm.settings.update { it.copy(voiceGuidance = v) } }
+        Text(SettingsWords.voiceHelp(sp) + " " + sp.t("With the screen off, a headset button press repeats the next step.",
+            "Cu ecranul stins, butonul de la căști repetă pasul următor."), style = MaterialTheme.typography.bodySmall)
+        SectionTitle(sp.t("Friends", "Prieteni"))
+        ManageFriendsRow(vm, sp)
+        ToggleRow(app.pistio.core.social.FriendDayStart.settingTitle(sp.lang), s.notifyFriendDays) { v ->
             vm.settings.update { it.copy(notifyFriendDays = v) }
             vm.container.scope.launch { vm.container.syncFriendDaysSetting() }
         }
-        SectionTitle("Privacy")
-        ToggleRow("Share my live location with friends", s.shareLiveLocation) { v ->
+        SectionTitle(SettingsWords.privacy(sp))
+        ToggleRow(SettingsWords.shareLocation(sp), s.shareLiveLocation) { v ->
             app.pistio.android.Diag.log("sharing", "toggled", mapOf("on" to v))
             vm.settings.update { it.copy(shareLiveLocation = v) }
         }
-        ToggleRow("Share my lift waits", s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
-        Text("While you ski, friends at the same ski area as you see where you are. Lift waits help everyone avoid the queues and never show your name.", style = MaterialTheme.typography.bodySmall)
-        SectionTitle("Account")
+        ToggleRow(SettingsWords.shareWaits(sp), s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
+        Text(SettingsWords.privacyHelp(sp), style = MaterialTheme.typography.bodySmall)
+        SectionTitle(SettingsWords.account(sp))
         val account by vm.account.account.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
         account?.let { a -> Text(listOfNotNull(a.name, a.email).joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
@@ -325,7 +325,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             androidx.compose.runtime.key(vm.userId) { FounderCard(vm) }
         }
         val deleting by vm.account.deleting.collectAsStateWithLifecycle()
-        TextButton(onClick = { scope.launch { vm.account.signOut() } }, enabled = !deleting) { Text("Sign out") }
+        TextButton(onClick = { scope.launch { vm.account.signOut() } }, enabled = !deleting) { Text(SettingsWords.signOut(sp)) }
         DeleteAccountButton(vm)
         Spacer(Modifier.padding(12.dp))
     }
@@ -406,6 +406,7 @@ fun DeleteAccountButton(vm: AppViewModel) {
 /** My picture (from Google sign-in by default), with "Change photo" and "Use my Google photo". */
 @Composable
 private fun MyPhotoRow(vm: AppViewModel) {
+    val sp = vm.container.speech()
     val context = androidx.compose.ui.platform.LocalContext.current
     val s by vm.settings.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -433,7 +434,7 @@ private fun MyPhotoRow(vm: AppViewModel) {
         }
         Column(Modifier.padding(start = 14.dp)) {
             TextButton(onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                Text(if (picture == null) "Add a photo" else "Change photo")
+                Text(if (picture == null) SettingsWords.addPhoto(sp) else SettingsWords.changePhoto(sp))
             }
             if (custom) TextButton(onClick = {
                 busy = true
@@ -441,8 +442,8 @@ private fun MyPhotoRow(vm: AppViewModel) {
                     picture = runCatching { vm.container.server.deletePhoto() }.getOrNull()
                     custom = false; busy = false
                 }
-            }) { Text("Use my Google photo") }
-            if (failed) Text("Couldn't upload. Check your connection.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }) { Text(SettingsWords.googlePhoto(sp)) }
+            if (failed) Text(SettingsWords.photoFailed(sp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -479,32 +480,30 @@ private fun FounderCard(vm: AppViewModel) {
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(sp.t("MY BADGES", "INSIGNELE MELE"), style = MaterialTheme.typography.labelMedium)
+            Text(SettingsWords.badges(sp).uppercase(), style = MaterialTheme.typography.labelMedium)
             if (failed) TextButton(onClick = { attempt++ }) { Text(sp.t("Retry loading badges", "Reîncearcă încărcarea")) }
             else if (item == null) Text(sp.t("Loading…", "Se încarcă…"))
             item?.let { b ->
                 val earned = b.badge != null
                 val title = b.title + (b.badge?.let { " #$it" } ?: "")
                 Text("⛷  $title", style = MaterialTheme.typography.titleLarge)
-                if (earned) Text(sp.t("Free for life", "Gratuit pe viață") + " · " + b.earnedOn)
+                if (earned) Text(SettingsWords.badgeFree(sp) + " · " + b.earnedOn)
                 else {
-                    Text(sp.t("Recorded ski days", "Zile de schi înregistrate") + "  ${b.days} / ${b.requiredDays}")
-                    Text(sp.t("New skiers invited", "Schiori noi invitați") + "  ${b.activated} / ${b.requiredFriends}")
-                    Text(sp.t("Each must record one ski day. Only synced recordings count. No imports.",
-                        "Fiecare trebuie să schieze o zi. Contează doar înregistrările sincronizate, fără importuri."))
-                    Text(sp.t("A day counts with at least 3 runs and 300 m of descent.",
-                        "O zi contează de la 3 coborâri și 300 m diferență de nivel."))
-                    Text(sp.t("${b.remaining} places left · Free for life", "${b.remaining} locuri rămase · Gratuit pe viață"))
+                    Text(SettingsWords.badgeDays(sp) + "  ${b.days} / ${b.requiredDays}")
+                    Text(SettingsWords.badgeFriends(sp) + "  ${b.activated} / ${b.requiredFriends}")
+                    Text(SettingsWords.badgeRule(sp), style = MaterialTheme.typography.bodySmall)
+                    Text(SettingsWords.badgePlaces(b.remaining, sp))
                 }
                 if (shareError) Text(sp.t("Couldn't create the link. Try again.", "Link indisponibil. Încearcă din nou."))
-                if (earned || b.remaining > 0) TextButton(enabled = !sharing, onClick = {
+                // Showing the badge off and inviting someone are two things: a button each.
+                fun share(withBadge: Boolean) {
                     sharing = true
                     shareError = false
                     scope.launch {
                         try {
                             val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id)
                             server.prepareBadgeShare(r.invite)
-                            val text = (if (earned) "Pistio · $title · ${b.earnedOn}\n" else "") +
+                            val text = (if (withBadge) "Pistio · $title · ${b.earnedOn}\n" else "") +
                                 sp.t("Ski with me on Pistio! Open this link again after installing.",
                                     "Hai la schi cu Pistio! Redeschide linkul după instalare.") + "\n" + r.link
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
@@ -513,9 +512,11 @@ private fun FounderCard(vm: AppViewModel) {
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (_: Exception) { shareError = true }
                         finally { sharing = false }
-                        app.pistio.android.Diag.log("badges", "share_sheet", mapOf("ok" to !shareError, "earned" to earned))
+                        app.pistio.android.Diag.log("badges", "share_sheet", mapOf("ok" to !shareError, "earned" to earned, "badge" to withBadge))
                     }
-                }) { Text(if (earned) sp.t("Share badge & invite", "Trimite insigna și invitația") else sp.t("Invite friends", "Invită prieteni")) }
+                }
+                if (earned) TextButton(enabled = !sharing, onClick = { share(true) }) { Text(SettingsWords.shareBadge(sp)) }
+                if (earned || b.remaining > 0) TextButton(enabled = !sharing, onClick = { share(false) }) { Text(SettingsWords.inviteFriends(sp)) }
             }
         }
     }

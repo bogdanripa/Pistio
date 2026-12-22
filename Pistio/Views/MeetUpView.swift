@@ -7,7 +7,10 @@ import Shared
 /// moves silently — the group is told and a new point is only proposed.
 struct MeetUpView: View {
     @Environment(AppModel.self) private var model
+    /// The group it was opened from (nil: Friends): already picked when it opens.
+    var crew: [String]? = nil
     @State private var selected: Set<String> = []
+    @State private var picked = false
     @State private var destination: String = Self.recommend
     @State private var options: [MeetUpPlan] = []
     @State private var plan: MeetUpPlan?
@@ -34,6 +37,12 @@ struct MeetUpView: View {
             }
             .navigationTitle("Meet Up")
             .task(id: plan?.meetingNode) { await liveUpdates() }
+            // Whoever is out here with me is picked already; tap someone to leave them out.
+            .onChange(of: model.friends.friends.isEmpty, initial: true) { _, none in
+                guard !none, !picked else { return }
+                picked = true
+                for f in model.friends.friends where !f.isStale() && (crew?.contains(f.id) ?? true) { selected.insert(f.id) }
+            }
         }
     }
 

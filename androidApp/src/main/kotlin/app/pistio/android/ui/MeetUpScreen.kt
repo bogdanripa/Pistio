@@ -65,10 +65,10 @@ private val palette = listOf(Brand.Teal, Color(0xFF7B1FA2), Color(0xFFEF6C00), C
 
 /**
  * Smart Meet Up: pick friends and a meeting point (or get one recommended); everyone gets their own
- * ordered slopes/lifts and ETA. The plan refreshes live; the agreed point never moves silently.
+ * ordered slopes/lifts and ETA. [crew]: the group it was opened from (null: Friends), already picked when it opens. The plan refreshes live; the agreed point never moves silently.
  */
 @Composable
-fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
+fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Unit)? = null) {
     TrackScreen("meet_up")
     onBack?.let { androidx.activity.compose.BackHandler(onBack = it) }
     val mapState by vm.mapState.collectAsStateWithLifecycle()
@@ -81,6 +81,13 @@ fun MeetUpScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     var plan by remember { mutableStateOf<MeetUpPlan?>(null) }
     var alerts by remember { mutableStateOf<List<String>>(emptyList()) }
     val map = mapState?.first
+    // Whoever is out here with me is picked already; tap someone to leave them out.
+    var picked by remember { mutableStateOf(false) }
+    LaunchedEffect(friends.isNotEmpty()) {
+        if (picked || friends.isEmpty()) return@LaunchedEffect
+        picked = true
+        selected.addAll(friends.filter { (crew == null || it.id in crew) && !it.isStale() && it.id !in selected }.map { it.id })
+    }
 
     fun participants(): List<Participant> = buildList {
         rec.lastPoint?.let { add(Participant(ME, settings.displayName, it.coordinate, settings.profile, it.time)) }

@@ -124,6 +124,10 @@ object GroupChat {
     /** The button in the chat's header, when the map doesn't show this group. */
     fun showOnMap(sp: Speech) = sp.t("Show group on map", "Arată grupul pe hartă")
     fun onTheMap(sp: Speech) = sp.t("On the map", "Pe hartă")
+    /** Large text: the two likeliest answers show whole, the rest behind this. */
+    const val LIKELIEST = 2
+    fun moreReplies(sp: Speech) = sp.t("More replies", "Mai multe")
+    fun fewerReplies(sp: Speech) = sp.t("Fewer replies", "Mai puține")
     fun membersButton(sp: Speech) = sp.t("Members", "Membri")
     fun members(n: Int, sp: Speech) = if (n == 1) sp.t("1 member", "1 membru") else sp.t("$n members", "$n membri")
     fun empty(sp: Speech) = sp.t("No messages yet", "Niciun mesaj încă")

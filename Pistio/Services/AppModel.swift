@@ -13,6 +13,16 @@ final class AppModel {
     enum Tab: Hashable { case ski, friends, logbook, more }
 
     var selectedTab: Tab = .ski
+    /// The day just finished on the screen, for the Logbook to open; nil once it has.
+    var finishedDay: String?
+    @ObservationIgnored private var finishedByHand = false
+
+    /// "Finish" on the live day: saved, then shown. (The watch, Siri and automatic finishes only save.)
+    func finishByHand() {
+        finishedByHand = true
+        recorder.stopRecording()
+        finishedByHand = false
+    }
     /// "Show on map" from a friend's sheet: the Ski map frames this friend, then clears it.
     var showFriendOnMap: String?
     /// A tapped message notification: the Ski tab opens this friend's sheet (their conversation), then clears it.
@@ -208,6 +218,7 @@ final class AppModel {
         }
         recorder.onFinishDay = { [weak self] day, track in
             self?.presence.clearNotifications()
+            let byHand = self?.finishedByHand ?? false
             // The day is over: whatever waited for a connection goes now (or as soon as there is one).
             self?.uploads.finishDay()
             Task { await Diag.flush() }
@@ -222,7 +233,14 @@ final class AppModel {
                     Diag.log("recording", "day_finished", ["filed": filed, "points": day.points.count, "runs": Int(day.stats.runs),
                         "queues": measured.liftQueues.count, "skiing": day.stats.skiingTime, "lift": day.stats.liftTime, "top": day.stats.topSpeed])
                     if self?.recorder.isDemo == false { self?.learnPace(measured) }
-                    self?.friendNudge.dayFinished()
+                    // The Logbook opens it (and asks about friends once it's closed). A day continued after a restart
+                    // is filed under the first part's id.
+                    if filed, byHand, let self, let saved = self.logbook.days.first(where: { $0.start <= measured.start + 1 && $0.end >= measured.end - 1 }) {
+                        self.finishedDay = saved.id
+                        self.selectedTab = .logbook
+                    } else {
+                        self?.friendNudge.dayFinished()
+                    }
                     Task { await self?.backup.syncIfDue("finish") }
                 }
             }

@@ -163,6 +163,9 @@ fun PistioRoot(vm: AppViewModel) {
     val messages by vm.container.messages.version.collectAsStateWithLifecycle()
     val unread = remember(messages) { vm.container.messages.unread().values.sum() }
     val groupChat by vm.groupChat.collectAsStateWithLifecycle()
+    // A day finished on the screen opens in the Logbook.
+    val finishedDay by vm.container.finishedDay.collectAsStateWithLifecycle()
+    LaunchedEffect(finishedDay) { if (finishedDay != null) vm.tab.value = Tab.LOGBOOK }
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -926,7 +929,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
         onDismissRequest = { confirm = false },
         title = { Text(sp.t("Finish your ski day?", "Închei ziua de schi?")) },
         text = { Text(sp.t("It's saved to your logbook.", "Se salvează în jurnal.")) },
-        confirmButton = { TextButton(onClick = { app.pistio.android.Usage.tap("finish", mapOf("points" to vm.tracker.state.value.pointCount)); confirm = false; vm.tracker.stopRecording() }) { Text(sp.t("Finish", "Închei")) } },
+        confirmButton = { TextButton(onClick = { app.pistio.android.Usage.tap("finish", mapOf("points" to vm.tracker.state.value.pointCount)); confirm = false; vm.container.finishByHand() }) { Text(sp.t("Finish", "Închei")) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.t("Keep recording", "Continui")) } },
     )
 }
