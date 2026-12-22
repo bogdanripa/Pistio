@@ -47,7 +47,7 @@ Account deletion: More > Delete account (in-app) and the privacy page (web).
 ## Typed messages (user-generated content), from the build with the new friend card
 - App Store 1.2 and Play's UGC policy: rules agreed before the first typed message ("Keep it friendly"), a word filter on
   the server, "Report or block" on every person's card, unblock in Manage friends, contact on the support page. Reports
-  reach us on Telegram; read and close them with `/api/message-reports/:id` (server/moderation.js).
+  reach us by email (ADMIN_NOTIFY_TO, else TESTFLIGHT_NOTIFY_TO); read and close them with `/api/message-reports/:id` (server/moderation.js).
 - App Store Connect: add the Messages row to App Privacy, and answer the age rating questionnaire again (Messaging and
   Chat: yes). Play Console: Data safety (Other in-app messages) and the content rating questionnaire (users can interact).
 - Review notes: "Friends can send each other short typed messages. Open a friend (Friends tab > Elena), Write your own.

@@ -66,7 +66,7 @@ export function catalogBox(minLat, minLon, maxLat, maxLon, pad = 1000) {
 /** Catalog rows (`id, name, country, minLat, minLon, maxLat, maxLon` TSV), biggest areas first. */
 export function parseCatalog(tsv) {
   return tsv.split('\n').slice(1).map((l) => l.split('\t')).filter((f) => f.length >= 7)
-    .map((f) => ({ id: 'ska-' + f[0], box: catalogBox(+f[3], +f[4], +f[5], +f[6]) }))
+    .map((f) => ({ id: 'ska-' + f[0], box: catalogBox(+f[3], +f[4], +f[5], +f[6]), core: [+f[3], +f[4], +f[5], +f[6]] }))
     .filter((a) => a.box.every(Number.isFinite) && validBox(a.box))
     .sort((x, y) => (y.box[2] - y.box[0]) * (y.box[3] - y.box[1]) - (x.box[2] - x.box[0]) * (x.box[3] - x.box[1]));
 }
