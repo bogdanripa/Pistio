@@ -23,11 +23,13 @@ final class PistioServer {
     /// already forgotten, so every poll stops on its own; the app re-establishes the session once or shows
     /// signed-out.
     var onSessionLost: (() -> Void)?
+    private var deletingAccount = false
 
     private func sessionLost() {
         guard token != nil else { return }
         token = nil
-        onSessionLost?()
+        // While the account is being deleted, a new session would only bring it back.
+        if !deletingAccount { onSessionLost?() }
     }
 
     /// The HTTP status behind a failed call: the server's, 0 when there was no answer at all (timeout,
@@ -74,9 +76,25 @@ final class PistioServer {
 
     func setName(_ name: String) async throws { _ = try await call("PUT", "/api/me", ["name": name]) }
 
-    func deleteAccount() async {
-        _ = try? await call("DELETE", "/api/me")
-        token = nil
+    /// Asks the server to forget the account. The session is dropped only once it confirmed (or was gone already).
+    /// [renew] opens a new session when this one isn't valid any more; the deletion is then asked once more.
+    func deleteAccount(renew: @MainActor () async -> Bool) async -> AccountDeletion.Outcome {
+        deletingAccount = true
+        defer { deletingAccount = false }
+        var r = await askDeletion()
+        if r == .signedOut, await renew() { r = await askDeletion() }
+        if r == .confirmed { token = nil }
+        Diag.log("account", "delete", ["result": r.name], level: r == .confirmed ? "info" : "warn")
+        return r
+    }
+
+    private func askDeletion() async -> AccountDeletion.Outcome {
+        do {
+            // Longer than usual: the server clears a lot, and a lost answer means asking again.
+            let data = try await raw("DELETE", "/api/me", nil, auth: true, timeout: 40)
+            let ok = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["ok"] as? Bool ?? false
+            return AccountDeletion.shared.result(status: 200, ok: ok)
+        } catch { return AccountDeletion.shared.result(status: Int32(Self.status(of: error)), ok: false) }
     }
 
     struct Badge: Decodable {

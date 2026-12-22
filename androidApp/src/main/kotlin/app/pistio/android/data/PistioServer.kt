@@ -2,6 +2,7 @@ package app.pistio.android.data
 
 import android.content.Context
 import app.pistio.core.Coordinate
+import app.pistio.core.account.AccountDeletion
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.social.Friend as SocialFriend
 import app.pistio.core.social.Invite
@@ -35,6 +36,7 @@ class PistioServer(context: Context) {
      * shows signed-out.
      */
     @Volatile var onSessionLost: (() -> Unit)? = null
+    @Volatile private var deletingAccount = false
 
     suspend fun signIn(idToken: String, name: String?): Boolean = runCatching {
         val r = call("POST", "/api/session", JSONObject().put("idToken", idToken).apply { if (name != null) put("name", name) }, auth = false)
@@ -58,7 +60,33 @@ class PistioServer(context: Context) {
 
     suspend fun setName(name: String) { call("PUT", "/api/me", JSONObject().put("name", name)) }
 
-    suspend fun deleteAccount() { runCatching { call("DELETE", "/api/me") }; token = null }
+    /**
+     * Asks the server to forget the account. The session is dropped only once it confirmed (or was gone
+     * already). [renew] opens a new session when this one isn't valid any more; the deletion is then
+     * asked once more.
+     */
+    suspend fun deleteAccount(renew: suspend () -> Boolean): AccountDeletion.Outcome {
+        deletingAccount = true
+        try {
+            var r = askDeletion()
+            if (r == AccountDeletion.Outcome.SIGNED_OUT && renew()) r = askDeletion()
+            if (r == AccountDeletion.Outcome.CONFIRMED) token = null
+            app.pistio.android.Diag.log("account", "delete", mapOf("result" to r.name),
+                if (r == AccountDeletion.Outcome.CONFIRMED) "info" else "warn")
+            return r
+        } finally {
+            deletingAccount = false
+        }
+    }
+
+    private suspend fun askDeletion(): AccountDeletion.Outcome = try {
+        // Longer than usual: the server clears a lot, and a lost answer means asking again.
+        AccountDeletion.result(200, call("DELETE", "/api/me", timeoutMs = 40_000).optBoolean("ok"))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AccountDeletion.result(status(e), ok = false)
+    }
 
     data class Badge(val title: String, val days: Int, val requiredDays: Int, val activated: Int,
                      val requiredFriends: Int, val remaining: Int, val badge: Int?, val earnedOn: String?)
@@ -496,7 +524,8 @@ class PistioServer(context: Context) {
     private fun sessionLost() {
         if (token == null) return
         token = null
-        onSessionLost?.invoke()
+        // While the account is being deleted, a new session would only bring it back.
+        if (!deletingAccount) onSessionLost?.invoke()
     }
 
     companion object {

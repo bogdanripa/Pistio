@@ -11,6 +11,7 @@ import app.pistio.android.BuildConfig
 import app.pistio.core.PistioJson
 import app.pistio.core.Time
 import app.pistio.core.account.Account
+import app.pistio.core.account.AccountDeletion
 import app.pistio.core.account.GoogleIdToken
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -169,15 +170,42 @@ class AccountRepository(private val context: Context) {
         _account.value = null
     }
 
+    private val _deleting = MutableStateFlow(false)
+    /** Waiting for the server to confirm the account's deletion. */
+    val deleting: StateFlow<Boolean> = _deleting.asStateFlow()
+
+    private val _deletionProblem = MutableStateFlow<AccountDeletion.Outcome?>(null)
+    /** Why the last deletion wasn't confirmed (nothing was erased); shown in Settings until dismissed. */
+    val deletionProblem: StateFlow<AccountDeletion.Outcome?> = _deletionProblem.asStateFlow()
+
+    fun dismissDeletionProblem() { _deletionProblem.value = null }
+
     /**
-     * Deletes the account from this phone: signs out of Google, then wipes everything Pistio stored
-     * (logbook, friends, crew, outbox, settings, map cache, scheduled work). Android kills the app
-     * when the wipe completes, so it starts fresh. The friends server forgets the account first
-     * (friendships, groups, shared location); see the privacy policy ([PRIVACY_URL]).
+     * Deletes the account once the friends server confirmed it forgot it (friendships, groups, shared
+     * location, backups). Without that nothing on the phone changes and [deletionProblem] says why.
+     * [activityContext] and [name] are for opening a new session if this one isn't valid any more.
      */
-    suspend fun deleteAccount() {
-        // Friends, groups and shared location on the server go first, while there's still a session.
-        server?.deleteAccount()
+    suspend fun deleteAccount(activityContext: Context, name: String?) {
+        if (!_deleting.compareAndSet(expect = false, update = true)) return
+        try {
+            _deletionProblem.value = null
+            // Local profiles (emulator only) have nothing on the server.
+            val result = if (isGuest) AccountDeletion.Outcome.CONFIRMED else server?.deleteAccount {
+                silentIdToken(activityContext)?.let { server?.signIn(it, name) } ?: false
+            } ?: AccountDeletion.Outcome.SERVER_ERROR
+            if (result == AccountDeletion.Outcome.CONFIRMED) erase() else _deletionProblem.value = result
+        } finally {
+            _deleting.value = false
+        }
+    }
+
+    /**
+     * Takes the account off this phone: signs out of Google, then wipes everything Pistio stored
+     * (logbook, friends, crew, outbox, settings, map cache, scheduled work). Android kills the app
+     * when the wipe completes, so it starts fresh. Only after the server confirmed the deletion;
+     * see the privacy policy ([PRIVACY_URL]).
+     */
+    private suspend fun erase() {
         signOut()
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         if (!am.clearApplicationUserData()) {
