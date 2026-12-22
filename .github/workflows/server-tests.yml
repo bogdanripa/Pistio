@@ -1,0 +1,47 @@
+name: server tests
+# Called by checks.yml (every pull request) and deploy.yml (before anything goes live).
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      # One database per test file: the files share table names, so on one database they trip over each other.
+      - name: Tests
+        run: |
+          cat > /tmp/one.sh <<'SH'
+          db="t_$(basename "$1" .test.js | tr -c 'a-z0-9\n' _)"
+          psql -q -h localhost -U postgres -c "CREATE DATABASE $db" || exit 1
+          log="/tmp/$db.log"
+          if TEST_DATABASE_URL="postgres://postgres@localhost:5432/$db" node --test "$1" > "$log" 2>&1
+          then echo "ok   $1"; else echo "FAIL $1"; cat "$log"; exit 1; fi
+          SH
+          ls test/*.test.js | xargs -P 4 -n 1 bash /tmp/one.sh
+      # Every server file must be copied into the image by hand (Dockerfile): one that's missing only shows on the Pi.
+      - name: Image has every server file
+        run: |
+          for f in *.js; do grep -q "server/$f" ../Dockerfile || { echo "Dockerfile doesn't copy server/$f"; missing=1; }; done
+          exit ${missing:-0}
