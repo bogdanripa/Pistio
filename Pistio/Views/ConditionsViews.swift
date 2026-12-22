@@ -5,7 +5,7 @@ import Shared
 // Conditions at a ski area (the Ski tab's line and panel, the resort page) and Explore (any ski area, offline).
 // Data: ConditionsStore, asked only when a panel or page opens (or the app comes to the front at a ski area).
 
-/// "−6° at 2,000 m · 12 cm new · 4 cams ›" under the resort name on the Ski tab. Tap: the Conditions panel.
+/// "−6°C at 2,000 m · 12 cm new · 4 cams ›" under the resort name on the Ski tab. Tap: the Conditions panel.
 struct ConditionsLine: View {
     @Environment(AppModel.self) private var model
     let info: ResortInfo
@@ -151,19 +151,19 @@ struct DayCompareCard: View {
     let c: DayCompare
 
     var body: some View {
-        let sp = model.speech, f = StayReporter.fahrenheit, words = BriefingWords.shared
+        let sp = model.speech, words = BriefingWords.shared
         // Large text: the difference goes under today's value, which then keeps its full size.
         let value = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         VStack(alignment: .leading, spacing: 10) {
             Text(words.title(c: c, s: sp)).font(.body(11, .bold)).tracking(1).foregroundStyle(Color.brandTeal).fitLines(2, scale: 0.7)
-            if let h = words.headline(c: c, f: f, s: sp) {
+            if let h = words.headline(c: c, s: sp) {
                 Text(h.uppercased()).font(.display(28)).fitLines(3, scale: 0.6)
             }
             HStack(alignment: .top, spacing: 12) {
                 column(words.todayTitle(s: sp)).font(.body(13, .bold))
                 if c.yesterday != nil { column(words.yesterdayTitle(s: sp)).font(.body(13)).foregroundStyle(.white.opacity(0.8)) }
             }
-            ForEach(words.rows(c: c, f: f, s: sp), id: \.key) { r in
+            ForEach(words.rows(c: c, s: sp), id: \.key) { r in
                 Rectangle().fill(.white.opacity(0.14)).frame(height: 1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(r.label).font(.body(13)).foregroundStyle(.white.opacity(0.8))

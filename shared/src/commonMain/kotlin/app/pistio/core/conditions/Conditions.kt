@@ -149,11 +149,9 @@ enum class ReportKind(val wire: String) {
 object ConditionsText {
     private const val MINUS = "\u2212"
 
-    /** °F on a phone set to a region that uses it. The app sets it once at launch, so every screen shows the same unit. */
-    var fahrenheit = false
-
+    /** Always °C, wherever the phone is from: the whole app is metric (m, km/h, cm), so weather is too. */
     fun temp(c: Double): String {
-        val r = (if (fahrenheit) c * 1.8 + 32 else c).roundToInt()
+        val r = c.roundToInt()
         return if (r < 0) "$MINUS${abs(r)}°" else "$r°"
     }
 
@@ -163,12 +161,12 @@ object ConditionsText {
         return if (h.length > 3) h.dropLast(3) + lang.texts.thousandsSeparator + h.takeLast(3) else h
     }
 
-    /** "−6° at 2,000 m · 12 cm new · 4 cams" (parts with no data are left out); null when there's nothing. */
+    /** "−6°C at 2,000 m · 12 cm new · 4 cams" (parts with no data are left out); null when there's nothing. */
     fun line(c: ResortConditions, lang: Lang): String? {
         val parts = mutableListOf<String>()
         val w = c.main
         w?.tempC?.let { t ->
-            parts += temp(t) + (w.alt?.let { (lang.texts.at) + height(it, lang) + " m" } ?: "")
+            parts += temp(t) + "C" + (w.alt?.let { (lang.texts.at) + height(it, lang) + " m" } ?: "")
         }
         val snow = w?.snowCm ?: c.forecast.firstOrNull()?.snowCm
         if (snow != null && snow >= 1.0) parts += "${snow.roundToInt()} cm " + (lang.texts.aNew)

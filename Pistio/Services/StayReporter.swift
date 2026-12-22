@@ -81,7 +81,7 @@ final class StayReporter {
     private func send(_ token: String, _ area: ResortInfo, _ m: StayMemory) async {
         guard let p = Stays.shared.parse(point: m.point) else { return }
         do {
-            try await model.server.putStay(token, area: area, top: p, fahrenheit: Self.fahrenheit, monitored: m.monitored, seenAt: m.seenAt)
+            try await model.server.putStay(token, area: area, top: p, monitored: m.monitored, seenAt: m.seenAt)
             memory = m
             Diag.log("briefing", "stay", ["area": area.id, "monitored": m.monitored, "alt": p.alt?.doubleValue ?? -1])
         } catch {
@@ -101,7 +101,4 @@ final class StayReporter {
             Diag.log("briefing", "left_failed", ["status": PistioServer.status(of: error)], level: "warn")
         }
     }
-
-    /// Settings > General > Language & Region > Temperature.
-    static var fahrenheit: Bool { UnitTemperature(forLocale: .current) == .fahrenheit }
 }

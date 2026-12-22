@@ -8,7 +8,6 @@ import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.pistio.android.data.PushRegistrar
-import app.pistio.core.conditions.ConditionsText
 import app.pistio.core.conditions.DayCompare
 import app.pistio.core.conditions.ResortConditions
 import app.pistio.core.conditions.SkiHours
@@ -32,9 +31,8 @@ class BriefingTest {
     @get:Rule val failShot = FailShot()
 
     private val phoneLocale = Locale.getDefault()
-    private val phoneUnit = ConditionsText.fahrenheit
 
-    @After fun normalText() { T.shell("settings put system font_scale 1.0"); Locale.setDefault(phoneLocale); ConditionsText.fahrenheit = phoneUnit }
+    @After fun normalText() { T.shell("settings put system font_scale 1.0"); Locale.setDefault(phoneLocale) }
 
     @Test fun todayNextToYesterday_en() = page("en", "1.0")
     @Test fun todayNextToYesterday_ro() = page("ro", "1.0")
@@ -48,8 +46,7 @@ class BriefingTest {
         val s = T.launch()
         val area = ResortInfo.presets.first { it.id == "madonna-di-campiglio" }
         s.onActivity { a ->
-            Locale.setDefault(Locale.forLanguageTag("$lang-RO")) // °C, also on an emulator set to the US
-            ConditionsText.fahrenheit = false
+            Locale.setDefault(Locale.forLanguageTag("$lang-US")) // still °C: the whole app is metric
             val vm = ViewModelProvider(a)[AppViewModel::class.java]
             T.c.weather.showForTest(vm.conditionsQuery(area), ResortConditions(top = WeatherNow(2504, -4.0, 0, 12.0),
                 compare = DayCompare(LocalDate.now().toString(), ZoneId.systemDefault().rules.getOffset(Instant.now()).totalSeconds, 2504,

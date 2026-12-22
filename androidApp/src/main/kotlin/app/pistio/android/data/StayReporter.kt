@@ -6,7 +6,6 @@ import app.pistio.android.Diag
 import app.pistio.core.Coordinate
 import app.pistio.core.PistioJson
 import app.pistio.core.Time
-import app.pistio.core.conditions.BriefingWords
 import app.pistio.core.conditions.ConditionsAsk
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.ResortMap
@@ -17,7 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.Locale
 import java.util.TimeZone
 
 /**
@@ -86,7 +84,7 @@ class StayReporter(
     private suspend fun send(token: String, r: ResortInfo, m: StayMemory) {
         val p = Stays.parse(m.point) ?: return
         runCatching {
-            server.putStay(token, r, p, TimeZone.getDefault().id, BriefingWords.usesFahrenheit(Locale.getDefault().country), m.monitored, m.seenAt)
+            server.putStay(token, r, p, TimeZone.getDefault().id, m.monitored, m.seenAt)
         }.onSuccess { memory = m; Diag.log("briefing", "stay", mapOf("area" to r.id, "monitored" to m.monitored, "alt" to p.alt)) }
             // Not told: nothing kept, so the next fix tries again.
             .onFailure { Diag.log("briefing", "stay_failed", mapOf("status" to PistioServer.status(it)), "warn") }
