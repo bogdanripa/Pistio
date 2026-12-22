@@ -4,6 +4,7 @@ import app.pistio.core.Coordinate
 import app.pistio.core.Geo
 import app.pistio.core.TrackPoint
 import app.pistio.core.activity.ActivityKind
+import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.PointOfInterest
@@ -74,7 +75,7 @@ object QuickPlaceKind {
 data class QuickMessage(
     val id: String,
     val fromId: String,
-    val toId: String,
+    val toId: String = "",
     val code: String,
     val place: String? = null,
     val placeKind: String? = null,
@@ -87,6 +88,10 @@ data class QuickMessage(
     val state: String? = null,
     /** What someone typed ([QuickCode.TEXT] only). */
     val text: String? = null,
+    /** Written to this group ([toId] is empty then). */
+    val groupId: String? = null,
+    /** When the server got it, by its clock: what "read up to" compares with. Null until the server has it. */
+    val createdAt: Double? = null,
 ) {
     val quickCode: QuickCode? get() = QuickCode.of(code)
     val pin: Coordinate? get() = if (lat != null && lon != null) Coordinate(lat, lon).takeIf { it.isValid } else null
@@ -94,6 +99,12 @@ data class QuickMessage(
     val isFailed: Boolean get() = state == FAILED || state == REFUSED
     val isTyped: Boolean get() = code == QuickCode.TEXT.wire
     fun other(meId: String): String = if (fromId == meId) toId else fromId
+
+    /** The same, written to a group instead of one person. */
+    fun toGroup(id: String): QuickMessage = copy(toId = "", groupId = id)
+
+    /** The conversation it belongs to ([ChatKey]). */
+    fun chat(meId: String): String = groupId?.let { ChatKey.group(it) } ?: ChatKey.person(other(meId))
 
     companion object {
         const val PENDING = "pending"
@@ -254,8 +265,29 @@ object QuickMessages {
         QuickCode.TEXT -> sp.t("Message", "Mesaj")
     }
 
-    fun text(m: QuickMessage, sp: Speech): String =
-        if (m.isTyped) m.text.orEmpty() else m.quickCode?.let { text(it, m.place, m.placeKind, m.etaMin, sp) } ?: ""
+    fun text(m: QuickMessage, sp: Speech): String = when {
+        m.isTyped -> m.text.orEmpty()
+        m.groupId != null -> m.quickCode?.let { groupText(it, m.place, m.placeKind, m.etaMin, sp) } ?: ""
+        else -> m.quickCode?.let { text(it, m.place, m.placeKind, m.etaMin, sp) } ?: ""
+    }
+
+    /** The same words said to several people: Romanian has its own forms (server/messages.js groupText). */
+    fun groupText(code: QuickCode, place: String?, placeKind: String?, etaMin: Int?, sp: Speech): String {
+        val one = text(code, place, placeKind, etaMin, sp)
+        if (sp.lang != Lang.RO) return one
+        return when (code) {
+            QuickCode.YOU_OK -> "Sunteți bine? 🙂"
+            QuickCode.HAD_LUNCH -> "Ați mâncat?"
+            QuickCode.WHICH_LIFT -> "Pe ce teleschi sunteți?"
+            QuickCode.ETA -> "În cât timp ajungeți?"
+            QuickCode.WHERE -> "Unde sunteți?"
+            QuickCode.GO_AHEAD -> "Mergeți, nu mă așteptați"
+            QuickCode.ON_MY_WAY -> one.replace("Vin spre tine", "Vin spre voi")
+            QuickCode.WAIT_FOR_ME -> one.replace("Așteaptă-mă", "Așteptați-mă")
+            QuickCode.ILL_WAIT -> one.replace("Te aștept", "Vă aștept")
+            else -> one
+        }
+    }
 
     /** Under a message of mine: "Waiting for signal" / "Not sent". Null once it's sent. */
     fun stateLine(m: QuickMessage, sp: Speech): String? = when (m.state) {
@@ -464,6 +496,30 @@ object QuickMessages {
         return out
     }
 
+    /**
+     * The buttons in a group: replies to the last thing someone else wrote, then what's worth telling everyone
+     * (lunch at lunch time, "Wait for me", "On my way", "Where are you?"). Nobody's position is looked at.
+     */
+    fun suggestGroup(
+        map: ResortMap?, me: QuickMeNow, thread: List<QuickMessage>, meId: String, now: Double, zone: TimeZone, sp: Speech,
+    ): List<QuickSuggestion> {
+        val nobody = QuickFriendNow(null, null, false, null, null)
+        val replies = suggest(map, me, nobody, thread, meId, now, zone, sp).filter { it.isReply }
+        val recent = thread.filter { it.fromId == meId && now - it.at < REPEAT_S }.mapNotNull { it.quickCode }.toSet()
+        val m = minuteOfDay(now, zone)
+        val prompts = listOfNotNull(
+            QuickCode.HAD_LUNCH.takeIf { m in HAD_LUNCH_FROM until LUNCH_TO } ?: QuickCode.LUNCH.takeIf { m in LUNCH_FROM until LUNCH_TO },
+            QuickCode.APRES.takeIf { m in APRES_FROM until APRES_TO },
+            QuickCode.WAIT_FOR_ME, QuickCode.ON_MY_WAY, QuickCode.WHERE, QuickCode.MEET_AT,
+        ).filter { it !in recent }.map { QuickSuggestion(it, "") }
+        return (replies + prompts).distinctBy { it.code }.take(MAX)
+            .map { it.copy(label = groupText(it.code, it.spot?.name?.takeIf { n -> n.isNotBlank() }, it.spot?.kind, it.etaMin, sp)) }
+    }
+
+    /** For Swift (see [suggest]). */
+    fun suggestGroup(map: ResortMap?, me: QuickMeNow, thread: List<QuickMessage>, meId: String, now: Double, sp: Speech): List<QuickSuggestion> =
+        suggestGroup(map, me, thread, meId, now, TimeZone.currentSystemDefault(), sp)
+
     /** For Swift, which can't use kotlinx TimeZone easily: the phone's time zone. */
     fun suggest(map: ResortMap?, me: QuickMeNow, friend: QuickFriendNow, thread: List<QuickMessage>, meId: String, now: Double, sp: Speech): List<QuickSuggestion> =
         suggest(map, me, friend, thread, meId, now, TimeZone.currentSystemDefault(), sp)
@@ -500,10 +556,10 @@ object QuickMessages {
         return QuickMessage(id = id, fromId = fromId, toId = toId, code = QuickCode.TEXT.wire, at = now, state = QuickMessage.PENDING, text = s)
     }
 
-    /** POST /api/messages body. */
+    /** POST /api/messages body (POST /api/group-messages for a group's). */
     fun body(m: QuickMessage): String = json.encodeToString(JsonObject.serializer(), buildJsonObject {
         put("id", m.id)
-        put("toId", m.toId)
+        if (m.groupId != null) put("groupId", m.groupId) else put("toId", m.toId)
         put("code", m.code)
         m.place?.takeIf { it.isNotBlank() }?.let { put("place", it) }
         m.placeKind?.let { put("placeKind", it) }
@@ -521,38 +577,51 @@ object QuickMessages {
     }.getOrNull()
 
     @Serializable
-    private data class Reply(val messages: List<QuickMessage> = emptyList(), val texts: List<QuickMessage> = emptyList())
+    private data class Reply(val messages: List<QuickMessage> = emptyList(), val texts: List<QuickMessage> = emptyList(),
+        val groupMessages: List<QuickMessage> = emptyList())
 
-    /** The `messages` (one-tap) and `texts` (typed) of GET /api/social. */
+    /** The `messages` (one-tap), `texts` (typed) and `groupMessages` of GET /api/social. */
     fun decodeServer(s: String?): List<QuickMessage> =
-        s?.let { runCatching { json.decodeFromString(Reply.serializer(), it).let { r -> r.messages + r.texts } }.getOrNull() }.orEmpty()
+        s?.let { runCatching { json.decodeFromString(Reply.serializer(), it).let { r -> r.messages + r.texts + r.groupMessages } }.getOrNull() }.orEmpty()
 
-    /** A `friend_message` push's data (all strings), or null when it isn't one. */
+    /** A `friend_message` or `group_message` push's data (all strings), or null when it's neither. */
     fun fromPush(data: Map<String, String>): QuickMessage? {
-        if (data["kind"] != "friend_message") return null
+        val group = data["kind"] == "group_message"
+        if (!group && data["kind"] != "friend_message") return null
         val id = data["id"] ?: return null
         val from = data["fromId"] ?: return null
-        val to = data["toId"] ?: return null
+        val to = if (group) "" else data["toId"] ?: return null
+        val groupId = if (group) data["groupId"] ?: return null else null
         val code = data["code"]?.takeIf { QuickCode.of(it) != null } ?: return null
         val text = data["text"]?.takeIf { it.isNotBlank() }
         if (code == QuickCode.TEXT.wire && text == null) return null
         return QuickMessage(id, from, to, code, data["place"], data["placeKind"], data["lat"]?.toDoubleOrNull(), data["lon"]?.toDoubleOrNull(),
-            data["etaMin"]?.toDoubleOrNull()?.toInt(), data["replyTo"], data["at"]?.toDoubleOrNull() ?: 0.0, QuickMessage.SENT, text)
+            data["etaMin"]?.toDoubleOrNull()?.toInt(), data["replyTo"], data["at"]?.toDoubleOrNull() ?: 0.0, QuickMessage.SENT, text,
+            groupId, data["createdAt"]?.toDoubleOrNull())
     }
 }
 
 /**
- * The messages on this phone: mine waiting for a connection (sent through the app's UploadQueue, kind
- * [KIND]) and everything the server or a push brought. Saved with [encode]; not thread-safe.
+ * The messages on this phone, one-to-one and in groups: mine waiting for a connection (sent through the app's
+ * UploadQueue, kind [KIND] or [GROUP_KIND]) and everything the server or a push brought. Also up to where I've read
+ * each chat, so the red numbers are right without asking the server. Saved with [encode]; not thread-safe.
  */
 class QuickInbox {
     private val list = mutableListOf<QuickMessage>()
+    /** [ChatKey] to the [QuickMessage.createdAt] I've read up to. */
+    private val reads = mutableMapOf<String, Double>()
+    /** Nothing from before this counts as unread (the server's `unreadFrom`); null until the first sync. */
+    private var unreadFrom: Double? = null
 
     val all: List<QuickMessage> get() = list.toList()
 
     /** The conversation with [friendId], oldest first, the last [limit]. */
     fun thread(friendId: String, meId: String, limit: Int = 30): List<QuickMessage> =
-        list.filter { it.other(meId) == friendId }.sortedBy { it.at }.takeLast(limit)
+        list.filter { it.groupId == null && it.other(meId) == friendId }.sortedBy { it.at }.takeLast(limit)
+
+    /** What was written in the group, oldest first, the last [limit]. */
+    fun groupThread(groupId: String, limit: Int = 100): List<QuickMessage> =
+        list.filter { it.groupId == groupId }.sortedBy { it.at }.takeLast(limit)
 
     /** A message I just tapped (pending until the server has it). */
     fun add(m: QuickMessage) { list.removeAll { it.id == m.id }; list += m }
@@ -570,42 +639,90 @@ class QuickInbox {
     /** The server answered [status] and will never take it: 422 is "not these words". */
     fun failed(id: String, status: Int) = mark(id, if (status == 422) QuickMessage.REFUSED else QuickMessage.FAILED)
 
-    /** I blocked [friendId]: the conversation goes from this phone. */
-    fun forget(friendId: String, meId: String) { list.removeAll { it.other(meId) == friendId } }
+    /** I blocked [friendId]: the conversation goes from this phone, and what they wrote in groups. */
+    fun forget(friendId: String, meId: String) { list.removeAll { if (it.groupId == null) it.other(meId) == friendId else it.fromId == friendId } }
 
     private fun mark(id: String, state: String) {
         val i = list.indexOfFirst { it.id == id }
         if (i >= 0) list[i] = list[i].copy(state = state)
     }
 
+    // Unread.
+
+    private fun stamp(m: QuickMessage): Double = m.createdAt ?: m.at
+
+    private fun isUnread(m: QuickMessage, meId: String): Boolean {
+        val from = unreadFrom ?: return false
+        return m.fromId != meId && stamp(m) > max(from, reads[m.chat(meId)] ?: 0.0)
+    }
+
+    /** [ChatKey] to how many messages I haven't seen; chats with none aren't in it. */
+    fun unread(meId: String): Map<String, Int> = list.filter { isUnread(it, meId) }.groupingBy { it.chat(meId) }.eachCount()
+
+    /** The first message of [chat] I haven't seen ("3 new" goes above it). */
+    fun firstUnread(chat: String, meId: String): String? =
+        list.filter { it.chat(meId) == chat && isUnread(it, meId) }.minByOrNull { it.at }?.id
+
+    /** I'm looking at [chat]: nothing in it is unread. Returns up to where, for the server, or null when nothing was. */
+    fun read(chat: String, meId: String): Double? {
+        val upTo = list.filter { it.chat(meId) == chat && isUnread(it, meId) }.maxOfOrNull { stamp(it) } ?: return null
+        reads[chat] = upTo
+        return upTo
+    }
+
+    // The server's side.
+
     /**
-     * What the server said (GET /api/social): the truth for the last 3 days. Mine still waiting stay; anything
-     * else older than [QuickMessages.KEEP_S] goes, and a friend who's no longer a friend takes their thread along.
+     * What the server said ([raw] GET /api/social): the truth for the last 3 days, and what I've read on another phone.
+     * Mine still waiting stay; what's older than [QuickMessages.KEEP_S] goes, and so do the conversations with
+     * someone who's no longer a friend and in groups I'm no longer in.
      */
-    fun merge(server: List<QuickMessage>, friendIds: Set<String>, meId: String, now: Double) {
+    fun merge(raw: String, friendIds: Set<String>, groupIds: Set<String>, meId: String, now: Double) {
+        runCatching { json.decodeFromString(Marks.serializer(), raw) }.getOrNull()?.let { m ->
+            m.unreadFrom?.let { unreadFrom = it }
+            m.reads.forEach { (chat, at) -> reads[chat] = max(at, reads[chat] ?: 0.0) }
+        }
+        merge(QuickMessages.decodeServer(raw), friendIds, meId, now, groupIds)
+    }
+
+    fun merge(server: List<QuickMessage>, friendIds: Set<String>, meId: String, now: Double, groupIds: Set<String> = emptySet()) {
         val byId = server.associateBy { it.id }
         val kept = list.filter { it.id !in byId }
         list.clear()
         list += kept + server.map { it.copy(state = QuickMessage.SENT) }
-        prune(friendIds, meId, now)
+        prune(friendIds, meId, now, groupIds)
     }
 
-    fun prune(friendIds: Set<String>, meId: String, now: Double) {
-        list.removeAll { now - it.at > QuickMessages.KEEP_S || it.other(meId) !in friendIds }
+    fun prune(friendIds: Set<String>, meId: String, now: Double, groupIds: Set<String> = emptySet()) {
+        list.removeAll { now - it.at > QuickMessages.KEEP_S || if (it.groupId != null) it.groupId !in groupIds else it.other(meId) !in friendIds }
         if (list.size > MAX) { val drop = list.sortedBy { it.at }.take(list.size - MAX).map { it.id }.toSet(); list.removeAll { it.id in drop } }
+        reads.entries.removeAll { now - it.value > QuickMessages.KEEP_S }
     }
 
-    fun encode(): String = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(QuickMessage.serializer()), list)
+    fun encode(): String = json.encodeToString(Saved.serializer(), Saved(list.toList(), reads.toMap(), unreadFrom))
 
+    /** What [encode] wrote, or the plain list of messages older versions saved. */
     fun load(s: String?) {
-        val l = s?.takeIf { it.isNotBlank() }?.let { runCatching { json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(QuickMessage.serializer()), it) }.getOrNull() } ?: return
-        list.clear(); list += l
+        if (s.isNullOrBlank()) return
+        val saved = runCatching { json.decodeFromString(Saved.serializer(), s) }.getOrNull()
+            ?: runCatching { Saved(json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(QuickMessage.serializer()), s)) }.getOrNull() ?: return
+        list.clear(); list += saved.messages
+        reads.clear(); reads += saved.reads
+        unreadFrom = saved.unreadFrom
     }
+
+    @Serializable
+    private data class Saved(val messages: List<QuickMessage>, val reads: Map<String, Double> = emptyMap(), val unreadFrom: Double? = null)
+
+    @Serializable
+    private data class Marks(val reads: Map<String, Double> = emptyMap(), val unreadFrom: Double? = null)
 
     companion object {
-        /** UploadQueue kind: POST /api/messages. */
+        /** UploadQueue kinds: POST /api/messages, /api/group-messages and /api/chat-reads. */
         const val KIND = "messages"
-        const val MAX = 500
+        const val GROUP_KIND = "group-messages"
+        const val READ_KIND = "chat-reads"
+        const val MAX = 1000
         private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     }
 }

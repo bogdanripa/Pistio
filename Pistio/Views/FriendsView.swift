@@ -1,8 +1,8 @@
 import SwiftUI
 import Shared
 
-/// Friends, Life360-style but for a ski day: invite with a link (friends the moment they open it),
-/// trip groups that can end tonight, everyone's last update, and the names your group uses for lifts.
+/// Friends (approved mockup, Dec 22): add a friend or meet up, groups with their last message (a tap opens the chat),
+/// friends with an unseen message or where they are, and the names your group uses for lifts.
 struct FriendsView: View {
     @Environment(AppModel.self) private var model
     @State private var newGroup = false
@@ -13,7 +13,6 @@ struct FriendsView: View {
     private var sp: Speech { model.speech }
 
     @State private var meetUp = false
-    @State private var showAll = false
 
     private var crew: SkiGroup? { model.social.skiGroup }
     @State private var openGroup: GroupRef?
@@ -30,7 +29,7 @@ struct FriendsView: View {
     @ViewBuilder private var trackedBody: some View {
         NavigationStack {
             List {
-                Section { CrewHero(crew: crew) }
+                Section { FriendsHero { meetUp = true } }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
 
                 // No friends yet: the friendly empty state comes first, with the three ways to add someone.
@@ -57,30 +56,28 @@ struct FriendsView: View {
                     .listRowBackground(Color.brandIce)
                 }
 
-                // Meeting up is something you do with friends, so it lives here, one tap away.
                 Section {
-                    Button { meetUp = true } label: {
-                        Label {
-                            VStack(alignment: .leading) {
-                                Text(sp.t(en: "Plan where to meet", ro: "Alege unde vă întâlniți")).foregroundStyle(Color.brandLink)
-                                Text(sp.t(en: "A hut or lift everyone reaches at about the same time",
-                                          ro: "O cabană sau instalație la care ajungeți toți cam în același timp"))
-                                    .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
-                            }
-                        } icon: { Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.brandLink) }
+                    let groups = model.social.activeGroups.sorted { $0.name < $1.name }
+                    if groups.isEmpty {
+                        Text(sp.t(en: "Your crew for the trip, or every year: pick friends, share the group's link, and on the slopes see only them.",
+                                  ro: "Gașca de tură sau de fiecare an: alegi prieteni, trimiți linkul grupului și pe pârtie îi vezi doar pe ei."))
+                            .font(.body(14)).foregroundStyle(CardColor.muted)
                     }
-                }
-
-                Section {
-                    ForEach(model.social.activeGroups.sorted { $0.name < $1.name }, id: \.id) { g in
-                        Button { openGroup = GroupRef(id: g.id) } label: { GroupRow(group: g) }.buttonStyle(.plain)
+                    ForEach(groups, id: \.id) { g in
+                        Button { openGroup = GroupRef(id: g.id) } label: { GroupRow(group: g) }.buttonStyle(.plain).accessibilityIdentifier("groupRow")
                     }
-                    Button(sp.t(en: "New group", ro: "Grup nou")) { newGroup = true }
+                    .listRowInsets(EdgeInsets()).listRowBackground(CardColor.tile)
                 } header: {
-                    Text(sp.t(en: "Groups", ro: "Grupuri"))
-                } footer: {
-                    Text(sp.t(en: "Your crew for the trip, or every year: pick friends, share the group's link, and on the slopes see only them.",
-                              ro: "Gașca de tură sau de fiecare an: alegi prieteni, trimiți linkul grupului și pe pârtie îi vezi doar pe ei."))
+                    HStack {
+                        FriendCardHeading(text: sp.t(en: "Groups", ro: "Grupuri"))
+                        Spacer()
+                        Button { newGroup = true } label: {
+                            Text(sp.t(en: "New group", ro: "Grup nou")).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
+                                .frame(minHeight: 48).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .textCase(nil)
                 }
 
                 Section {
@@ -92,20 +89,17 @@ struct FriendsView: View {
                                                         ro: " Până atunci, schiorii de pe hartă (\(demo)) sunt prieteni demo, ca să poți încerca regruparea.")))
                             .font(.callout).foregroundStyle(.secondary)
                     }
-                    if crew == nil || showAll {
-                        ForEach(model.social.graph.friends.sorted { $0.name < $1.name }, id: \.id) { f in
+                    ForEach(friendsInOrder, id: \.id) { f in
+                        Button { friendSheet = FriendID(id: f.id) } label: {
                             FriendRow(friend: f, live: model.friends.friends.first { $0.id == f.id })
-                                .contentShape(Rectangle())
-                                .onTapGesture { friendSheet = FriendID(id: f.id) }
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("friendRow")
                     }
+                    .listRowInsets(EdgeInsets()).listRowBackground(CardColor.tile)
                 } header: {
-                    HStack {
-                        Text(sp.t(en: "All friends", ro: "Toți prietenii") + " · \(model.social.graph.friends.count)")
-                        Spacer()
-                        if crew != nil, !model.social.graph.friends.isEmpty {
-                            Button(showAll ? sp.t(en: "Hide", ro: "Ascunde") : sp.t(en: "Show", ro: "Arată")) { showAll.toggle() }.font(.caption)
-                        }
+                    if !model.social.graph.friends.isEmpty || !model.friendNudge.shows(.friends) {
+                        FriendCardHeading(text: sp.t(en: "Friends", ro: "Prieteni")).textCase(nil)
                     }
                 }
 
@@ -147,19 +141,34 @@ struct FriendsView: View {
                               ro: "Cât schiezi, prietenii din aceeași zonă de schi văd unde ești. Oprește oricând: vor vedea „locație pe pauză”."))
                 }
             }
+            .scrollContentBackground(.hidden).background(CardColor.page)
             .refreshable { await model.refreshFriends() }
             .onAppear { if !model.social.requests.isEmpty { model.askForNotificationsIfNeeded() } }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
             .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id) }
             .sheet(isPresented: $newGroup) { NewGroupSheet { id in openGroup = GroupRef(id: id) } }
-            .navigationDestination(item: $openGroup) { GroupDetailView(groupId: $0.id) }
+            .navigationDestination(item: $openGroup) { GroupChatView(groupId: $0.id).id($0.id) }
+            // A tapped group message.
+            .onChange(of: model.openGroupChat, initial: true) { _, id in
+                guard let id else { return }
+                friendSheet = nil
+                openGroup = GroupRef(id: id)
+                model.openGroupChat = nil
+            }
             #if DEBUG || PISTIO_REPLAY
             .task { if UserDefaults.standard.bool(forKey: "demoGroup"), UserDefaults.standard.bool(forKey: "openGroup") { openGroup = GroupRef(id: "demo-group") } }
             #endif
             .sheet(isPresented: $picking) { GroupWayPicker { picking = false; naming = $0 } }
             .sheet(item: Binding(get: { naming.map(IdentifiedWay.init) }, set: { naming = $0?.way })) { NicknameSheet(way: $0.way) }
         }
+    }
+
+    /// Who wrote to me first, then by name.
+    private var friendsInOrder: [Shared.Friend] {
+        let unread = model.messages.unread
+        func waits(_ f: Shared.Friend) -> Bool { unread[ChatKey.shared.person(id: f.id)] != nil }
+        return model.social.graph.friends.sorted { waits($0) != waits($1) ? waits($0) : $0.name < $1.name }
     }
 
     private var myAliases: [Alias] {
@@ -181,63 +190,29 @@ private struct IdentifiedWay: Identifiable {
     var id: String { way.id }
 }
 
-/// The big blue card: one tap to send an invite link through any messaging app.
-/// Night-sky header: the crew you're skiing with this trip (not all 100 friends), and Invite.
-struct CrewHero: View {
+/// Night-sky header: add a friend, or pick where to meet.
+private struct FriendsHero: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let crew: SkiGroup?
+    let meetUp: () -> Void
 
     var body: some View {
         let sp = model.speech
-        let now = Date()
-        let members = (crew?.memberIds ?? []).filter { $0 != model.userId }.compactMap { id in model.social.person(id) }
-        HeroHeader(eyebrow: crew?.name ?? sp.t(en: "Friends", ro: "Prieteni"),
-                   title: crew != nil ? sp.t(en: "Your crew", ro: "Gașca ta") : sp.t(en: "Ski together", ro: "Schiați împreună")) {
-            VStack(alignment: .leading, spacing: 12) {
-                if crew != nil {
-                    // Side by side under the avatars; at the accessibility text sizes one per row (72 pt columns cut
-                    // "Alexandru-Co…" and "nu partaj…").
-                    let rows = typeSize.isAccessibilitySize
-                    let layout = rows ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
-                    layout {
-                        ForEach(members.prefix(6), id: \.id) { f in
-                            let l = model.friends.friends.first { $0.id == f.id }
-                            let on = l.map { !$0.sharingPaused && !$0.isStale(now: now) } ?? false
-                            let first = f.name.components(separatedBy: " ").first ?? f.name
-                            let status = on ? (l?.currentWay ?? "live") : l == nil ? sp.t(en: "not sharing", ro: "nu partajează") : sp.t(en: "paused", ro: "pauză")
-                            if rows {
-                                HStack(spacing: 12) {
-                                    Avatar(name: f.name, picture: f.picture, size: 44, ring: on ? .brandTeal : .white.opacity(0.3))
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        Text(first).font(.body(12, .bold)).foregroundStyle(.white).fitLines(nil)
-                                        Text(status).font(.body(11, .bold)).foregroundStyle(on ? Color.brandTeal : .white.opacity(0.55)).fitLines(nil)
-                                    }
-                                    .fixedSize(horizontal: false, vertical: true)
-                                }
-                            } else {
-                                VStack(spacing: 2) {
-                                    Avatar(name: f.name, picture: f.picture, size: 50, ring: on ? .brandTeal : .white.opacity(0.3))
-                                    Text(first).font(.body(12, .bold)).foregroundStyle(.white)
-                                        .multilineTextAlignment(.center).fitLines(2, scale: 0.7).frame(maxWidth: 72)
-                                    Text(status)
-                                        .font(.body(11, .bold)).foregroundStyle(on ? Color.brandTeal : .white.opacity(0.55)).multilineTextAlignment(.center).fitLines(2, scale: 0.8).frame(maxWidth: 72)
-                                }
-                            }
-                        }
-                    }
-                    Text(sp.t(en: "The map, regroup and “nearby” alerts follow this group, not all your friends. Switch on the Ski screen.",
-                              ro: "Harta, regruparea și alertele „prin apropiere” urmăresc grupul, nu toți prietenii. Schimbi din ecranul Schi."))
-                        .font(.body(13)).foregroundStyle(.white.opacity(0.75))
-                } else {
-                    Text(sp.t(en: "Send a link on WhatsApp, Messenger or SMS. You're friends the moment they open it: no requests to accept.",
-                              ro: "Trimite un link pe WhatsApp, Messenger sau SMS. Sunteți prieteni din clipa în care îl deschid, fără cereri de acceptat."))
-                        .font(.body(15)).foregroundStyle(.white.opacity(0.85))
-                }
-                InviteButton(group: nil, prominent: true)
+        HeroHeader(eyebrow: nil, title: sp.t(en: "Ski together", ro: "Schiați împreună")) {
+            // Side by side, or one under the other when the words don't fit.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { buttons(sp) }
+                VStack(alignment: .leading, spacing: 10) { buttons(sp) }
             }
+            .controlSize(.large)
             .padding(.top, 14)
         }
+    }
+
+    @ViewBuilder private func buttons(_ sp: Speech) -> some View {
+        InviteButton(group: nil, prominent: true)
+        Button(action: meetUp) { Label(GroupChat.shared.meetUp(sp: sp), systemImage: "mappin.and.ellipse").fontWeight(.bold) }
+            .buttonStyle(.borderedProminent).tint(CardColor.sent).foregroundStyle(.white)
+            .accessibilityIdentifier("meetUp")
     }
 }
 
@@ -297,41 +272,78 @@ struct ShareSheet: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }
 
+/// Name, a line under it (bold while it's a message I haven't seen) and the red number.
+private struct ChatRow<Picture: View, Title: View>: View {
+    let detail: String?
+    let unread: Int
+    @ViewBuilder var picture: Picture
+    @ViewBuilder var title: Title
+
+    var body: some View {
+        HStack(spacing: 12) {
+            picture
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                // A long message ends in "…": the whole one is a tap away.
+                if let detail {
+                    Text(detail).font(.body(14, unread > 0 ? .heavy : .semibold)).foregroundStyle(unread > 0 ? CardColor.ink : CardColor.muted).lineLimit(2)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if unread > 0 { RedBadge(count: unread, size: 26) }
+        }
+        .padding(.leading, 12).padding(.trailing, 14).padding(.vertical, 10)
+        .frame(minHeight: 72)
+        .contentShape(Rectangle())
+    }
+}
+
+/// A group: two of its people, its name, the last message and how many I haven't seen.
 private struct GroupRow: View {
     @Environment(AppModel.self) private var model
     let group: SkiGroup
 
     var body: some View {
         let sp = model.speech
-        let names = group.memberIds.compactMap { id in
-            id == model.userId ? sp.t(en: "you", ro: "tu") : model.social.person(id)?.name
-        }
-        let skiing = model.social.skiGroup?.id == group.id
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(group.name).fontWeight(.medium).foregroundStyle(Color.brandInk)
-                    if skiing {
-                        Text(sp.t(en: "On the map", ro: "Pe hartă")).font(.caption2.weight(.bold))
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Color.brandTeal.opacity(0.25), in: Capsule()).foregroundStyle(Color.brandNavy)
-                    }
+        let others = model.social.named(group, meName: model.settings.displayName).members.filter { $0.id != model.userId }
+        let last = model.messages.groupThread(group.id).last
+        let detail = last.map { m in
+            GroupChat.shared.preview(m: m, meId: model.userId, name: (others.first { $0.id == m.fromId } ?? model.social.person(m.fromId))?.name, sp: sp)
+        } ?? GroupChat.shared.members(n: Int32(group.memberIds.count), sp: sp)
+        ChatRow(detail: detail, unread: model.messages.unread[ChatKey.shared.group(id: group.id)] ?? 0) {
+            ZStack {
+                if let a = others.first { Avatar(name: a.name, picture: a.picture, size: 32).frame(width: 56, height: 50, alignment: .topLeading) }
+                if others.count > 1 {
+                    Avatar(name: others[1].name, picture: others[1].picture, size: 30)
+                        .padding(2).background(CardColor.tile, in: Circle()).frame(width: 56, height: 50, alignment: .bottomTrailing)
                 }
-                Text([sp.names(list: Array(names.prefix(6))) + (names.count > 6 ? " +\(names.count - 6)" : ""),
-                      group.expiresAt.map { sp.t(en: "until ", ro: "până la ") + Format.time(Date(timeIntervalSince1970: $0.doubleValue)) }]
-                    .compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
-            Spacer()
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            .frame(width: 56, height: 50)
+            .accessibilityHidden(true)
+        } title: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { name(1); chip(sp) }
+                VStack(alignment: .leading, spacing: 2) { name(nil); chip(sp) }
+            }
         }
-        .contentShape(Rectangle())
-        .swipeActions { Button(sp.t(en: "Leave", ro: "Ieși"), role: .destructive) { model.social.leaveGroup(group.id) } }
+    }
+
+    private func name(_ lines: Int?) -> some View {
+        Text(group.name).font(.body(16, .heavy)).foregroundStyle(CardColor.ink).fitLines(lines)
+    }
+
+    @ViewBuilder private func chip(_ sp: Speech) -> some View {
+        if model.social.skiGroup?.id == group.id {
+            Text(GroupChat.shared.onTheMap(sp: sp)).font(.body(12, .heavy)).foregroundStyle(Color.brandNavy)
+                .padding(.horizontal, 8).padding(.vertical, 2).background(Color.brandIce, in: Capsule())
+        }
     }
 }
 
 struct GroupRef: Identifiable, Hashable { let id: String }
 
+/// A friend: photo with a teal ring while live, then their unseen message or where they are.
 private struct FriendRow: View {
     @Environment(AppModel.self) private var model
     let friend: Shared.Friend
@@ -340,29 +352,26 @@ private struct FriendRow: View {
     var body: some View {
         let sp = model.speech
         let now = Date()
-        let fresh = live.map { !$0.sharingPaused && !$0.isStale(now: now) } ?? false
-        HStack(spacing: 12) {
-            Avatar(name: friend.name, picture: friend.picture, size: 38, ring: fresh ? .brandTeal : .gray, ringWidth: 2)
-            VStack(alignment: .leading) {
-                Text(friend.name).fontWeight(.medium)
-                Text(status(sp, now)).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if let l = live, let b = l.battery, !l.sharingPaused {
-                BatteryGlyph(percent: b, charging: l.charging, updatedAt: l.updatedAt, size: 11)
-            }
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        let on = live.map { !$0.sharingPaused && !$0.isStale(now: now) } ?? false
+        let unread = model.messages.unread[ChatKey.shared.person(id: friend.id)] ?? 0
+        let said = unread > 0 ? model.messages.thread(with: friend.id).last { $0.fromId == friend.id } : nil
+        ChatRow(detail: said.map { GroupChat.shared.preview(m: $0, meId: model.userId, name: friend.name, sp: sp) } ?? status(sp, now), unread: unread) {
+            Avatar(name: friend.name, picture: friend.picture, size: 48, ring: on ? .brandTeal : CardColor.batteryEmpty)
+                .accessibilityHidden(true)
+        } title: {
+            Text(friend.name).font(.body(16, .heavy)).foregroundStyle(CardColor.ink).fitLines(nil)
         }
     }
 
     private func status(_ sp: Speech, _ now: Date) -> String {
-        let since = Date(timeIntervalSince1970: friend.since)
-        guard let l = live else { return sp.t(en: "Friends since \(Format.day(since))", ro: "Prieteni din \(Format.day(since))") }
-        let ago = sp.minutes(seconds: KotlinDouble(value: now.timeIntervalSince(l.updatedAt)))
-        if l.sharingPaused { return sp.t(en: "Location paused", ro: "Locație pe pauză") }
-        if l.isStale(now: now) { return sp.t(en: "Last seen \(ago) ago", ro: "Ultima dată acum \(ago)") }
-        return [l.currentWay, sp.t(en: "updated \(ago) ago", ro: "actualizat acum \(ago)")]
-            .compactMap { $0 }.joined(separator: " · ")
+        guard let l = live else {
+            let since = Format.day(friend.since)
+            return sp.t(en: "Friends since \(since)", ro: "Prieteni din \(since)")
+        }
+        if l.sharingPaused { return FriendCard.shared.paused(sp: sp) }
+        if l.isStale(now: now) { return FriendCard.shared.kicker(updatedAt: l.updatedAt.epoch, now: now.epoch, stale: true, sp: sp) }
+        return FriendCard.shared.placeWords(way: l.currentWay, activity: l.activity, sp: sp) + " · "
+            + FriendLive.shared.ago(seconds: now.timeIntervalSince(l.updatedAt), sp: sp)
     }
 }
 

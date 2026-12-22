@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import Shared
 
 /// Only for the APNs device token (SwiftUI has no hook for it).
@@ -117,7 +118,7 @@ struct RootView: View {
                 .tag(AppModel.Tab.ski)
             FriendsView()
                 .tabItem { Label(sp.t(en: "Friends", ro: "Prieteni"), systemImage: "person.2") }
-                .badge(model.social.requests.incoming.count)
+                .badge(model.waiting)
                 .tag(AppModel.Tab.friends)
             LogbookView()
                 .tabItem { Label(sp.t(en: "Logbook", ro: "Jurnal"), systemImage: "book.closed") }
@@ -126,6 +127,7 @@ struct RootView: View {
                 .tabItem { Label(sp.t(en: "More", ro: "Mai mult"), systemImage: "ellipsis.circle") }
                 .tag(AppModel.Tab.more)
         }
+        .onChange(of: model.waiting, initial: true) { _, n in UNUserNotificationCenter.current().setBadgeCount(n) }
         // A newer build: a banner at the top, over any tab.
         .overlay(alignment: .top) { UpdateBanner().animation(.spring, value: model.update.available) }
         .modifier(InviteWelcomeModifier())

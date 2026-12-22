@@ -54,11 +54,14 @@ object FriendCard {
     fun away(sp: Speech) = sp.t("away", "distanță")
 
     /** The slope or lift they're on, or what they're doing. */
-    fun place(way: String?, activity: ActivityKind, sp: Speech): String = (way?.takeIf { it.isNotBlank() } ?: when (activity) {
+    fun place(way: String?, activity: ActivityKind, sp: Speech): String = placeWords(way, activity, sp).uppercase()
+
+    /** The same, not in capitals: "Red 77", "On a lift". */
+    fun placeWords(way: String?, activity: ActivityKind, sp: Speech): String = way?.takeIf { it.isNotBlank() } ?: when (activity) {
         ActivityKind.SKIING -> sp.t("Skiing", "Schiază")
         ActivityKind.LIFT -> sp.t("On a lift", "Pe teleschi")
         else -> sp.t("Stopped", "Pe loc")
-    }).uppercase()
+    }
 
     /** Under [place]: "skiing now", "on the lift", "stopped here"; an old position says so. */
     fun placeLabel(way: String?, activity: ActivityKind, stale: Boolean, sp: Speech): String = when {
@@ -134,6 +137,6 @@ object FriendCard {
         "Deblocarea nu vă face din nou prieteni: trimite o cerere sau o invitație.")
     fun offline(sp: Speech) = sp.t("Couldn't reach Pistio. Try again when you have signal.", "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal.")
 
-    /** Is there something typed by them that could be reported? */
-    fun canReport(thread: List<QuickMessage>, meId: String): Boolean = thread.any { it.isTyped && it.fromId != meId }
+    /** Is there something typed by [fromId], to me or in a group, that could be reported? */
+    fun canReport(messages: List<QuickMessage>, fromId: String): Boolean = messages.any { it.isTyped && it.fromId == fromId }
 }

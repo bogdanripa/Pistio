@@ -96,7 +96,8 @@ final class PistioServer {
 
     /// Friends, groups and the friend requests waiting for an answer, in one call.
     func socialAndRequests() async throws -> (graph: SocialGraph, requests: FriendRequests, raw: String) {
-        let s = try await text("GET", "/api/social", nil)
+        // With group messages and what I have read (server/groupchat.js).
+        let s = try await text("GET", "/api/social?chat=1", nil)
         return (try PistioJson.shared.decodeServerSocial(s: s), PistioJson.shared.decodeFriendRequests(s: s), s)
     }
 
@@ -135,7 +136,7 @@ final class PistioServer {
     /// channel (App Store or TestFlight), so a newer build is announced once.
     func putPushToken(_ token: String, sandbox: Bool, lang: String) async throws {
         var body: [String: Any] = ["token": token, "platform": "ios", "env": sandbox ? "sandbox" : "production", "lang": lang,
-                                   "build": AppUpdate.build, "texts": true]
+                                   "build": AppUpdate.build, "texts": true, "chat": true]
         if let c = AppUpdate.channel { body["channel"] = c }
         _ = try await call("PUT", "/api/push-token", body)
     }

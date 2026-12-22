@@ -121,7 +121,11 @@ export function moderationRoutes(ctx) {
       const them = str(b.userId, 200);
       if (!id || !them || them === me) throw new HttpError(400, 'bad_report');
       if ((await q('SELECT 1 FROM message_reports WHERE id = $1', [id])).rowCount) return { ok: true };
+      // To me, and in groups we're both in (since I joined).
       const texts = (await q(`SELECT id, text, at FROM quick_messages WHERE from_id = $1 AND to_id = $2 AND code = 'text'
+                               UNION ALL
+                              SELECT m.id, m.text, m.at FROM group_messages m JOIN group_members gm ON gm.group_id = m.group_id AND gm.user_id = $2
+                               WHERE m.from_id = $1 AND m.code = 'text' AND m.created_at >= COALESCE(gm.joined_at, 0)
                                ORDER BY at DESC LIMIT ${REPORTED_MESSAGES}`, [them, me])).rows.reverse();
       if (!texts.length) throw new HttpError(404, 'nothing_to_report');
       if (!limit(me)) throw new HttpError(429, 'slow_down');

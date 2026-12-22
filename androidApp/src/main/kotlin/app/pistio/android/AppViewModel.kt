@@ -62,6 +62,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val showFriendOnMap = MutableStateFlow<String?>(null)
     /** A tapped message notification: the Ski tab opens this friend's sheet (their conversation), then clears it. */
     val openFriendSheet = MutableStateFlow<String?>(null)
+    /** The group whose chat is open in Friends (full screen, no tabs). */
+    val groupChat = MutableStateFlow<String?>(null)
 
     /** A ski area's page (conditions, forecast, webcams), from Explore, the Conditions panel or a snow notification. */
     val resortPage = MutableStateFlow<app.pistio.core.map.ResortInfo?>(null)

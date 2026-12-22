@@ -15,6 +15,7 @@ import app.pistio.android.MainActivity
 import app.pistio.android.PistioApplication
 import app.pistio.android.R
 import app.pistio.core.i18n.Speech
+import app.pistio.core.social.ChatKey
 import app.pistio.core.social.FriendRequestPrompt
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -44,8 +45,10 @@ class PushRegistrar(
     private val onMessage: (Map<String, String>) -> app.pistio.core.social.QuickMessage? = { null },
     /** Where this phone was last seen (fresh-snow pushes show only within their radius). */
     private val lastPlace: () -> Pair<app.pistio.core.Coordinate, Double>? = { null },
-    /** The friend whose sheet is on screen: their messages show there, no notification. */
-    private val visibleFriend: () -> String? = { null },
+    /** The chat on screen ([app.pistio.core.social.ChatKey]): its messages show there, no notification. */
+    private val visibleChat: () -> String? = { null },
+    /** How many messages of a chat I haven't seen: the number on its notification, and so on the app's icon. */
+    private val unread: (String) -> Int = { 0 },
     /** This phone still counts itself at that ski area (the 7 AM briefing shows only then). */
     private val stayingAt: (String?) -> Boolean = { false },
 ) {
@@ -113,12 +116,14 @@ class PushRegistrar(
 
     /**
      * "Sergiu: You OK? 🙂": the server's words (in my language). Silent mid-run (the server says quiet), except
-     * "Need help", which rings on its own channel. Tap: their sheet, with the conversation.
+     * "Need help", which rings on its own channel. Tap: their sheet, with the conversation; for a group's message
+     * ("Dolomites crew", "Ioana: Lunch?") the group's chat.
      */
     private fun message(data: Map<String, String>, sp: app.pistio.core.i18n.Speech) {
         val m = onMessage(data) ?: return
         val urgent = data["urgent"] == "1"
-        if (visibleFriend() == m.fromId && !urgent) return
+        val chat = m.groupId?.let { ChatKey.group(it) } ?: ChatKey.person(m.fromId)
+        if (visibleChat() == chat && !urgent) return
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) return
         val title = data["title"] ?: data["name"] ?: return
@@ -129,13 +134,15 @@ class PushRegistrar(
             nm.createNotificationChannel(NotificationChannel(channel, app.pistio.core.social.QuickMessages.channelName(sp, urgent),
                 if (urgent) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT))
         }
-        val open = PendingIntent.getActivity(context, ("msg-" + m.fromId).hashCode(),
-            Intent(context, MainActivity::class.java).putExtra(EXTRA_FRIEND_ID, m.fromId).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        val open = PendingIntent.getActivity(context, chat.hashCode(),
+            Intent(context, MainActivity::class.java).putExtra(if (m.groupId != null) EXTRA_GROUP_ID else EXTRA_FRIEND_ID, m.groupId ?: m.fromId).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        nm.notify(("msg-" + m.fromId).hashCode(),
+        // One per chat, tagged with it so it goes when the chat is read ([messagesRead]).
+        nm.notify(chat, MESSAGE_ID,
             NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_stat_ski)
                 .setContentTitle(title).setContentText(body)
+                .setNumber(unread(chat).coerceAtLeast(1))
                 // A typed message can be longer than one line.
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(open).setAutoCancel(true)
@@ -143,6 +150,12 @@ class PushRegistrar(
                 .setPriority(if (urgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
                 .setSilent(!urgent && (recording() || data["quiet"] == "1"))
                 .build())
+    }
+
+    /** Notifications of chats I've read since go, and with them their part of the number on the app's icon. */
+    fun messagesRead(stillUnread: Set<String>) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        runCatching { nm.activeNotifications.filter { it.id == MESSAGE_ID && it.tag != null && it.tag !in stillUnread }.forEach { nm.cancel(it.tag, it.id) } }
     }
 
     /** "New Pistio version": tap opens where it's installed from (Google Play or the website's APK). */
@@ -241,6 +254,10 @@ class PushRegistrar(
                 != PackageManager.PERMISSION_GRANTED) return
             group(data); return
         }
+        if (kind == "group_message") {
+            Diag.log("push", "received", mapOf("kind" to kind))
+            message(data, speech()); return
+        }
         if (!kind.startsWith("friend_")) return
         Diag.log("push", "received", mapOf("kind" to kind))
         // A message carries itself: nothing to fetch.
@@ -286,6 +303,10 @@ class PushRegistrar(
         const val HELP_CHANNEL = "friend-help"
         /** Opens this friend's sheet (a tapped message). */
         const val EXTRA_FRIEND_ID = "app.pistio.FRIEND_ID"
+        /** Opens this group's chat. */
+        const val EXTRA_GROUP_ID = "app.pistio.GROUP_ID"
+        /** Message notifications: this id, tagged with the chat. */
+        const val MESSAGE_ID = 40
     }
 }
 

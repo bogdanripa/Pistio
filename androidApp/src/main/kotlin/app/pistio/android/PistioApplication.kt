@@ -260,16 +260,16 @@ class AppContainer(app: Application) {
 
     val social = SocialRepository(app.filesDir, server, scope)
     /** One-tap messages with friends ("You OK?", "Wait for me"): sent through [uploads], received by push. */
-    val messages = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.linkedIds() })
-        .also { m -> social.onSocialReply = { m.merge(it) } }
-    /** The friend whose sheet is on screen (their messages need no notification). */
-    @Volatile var visibleFriendSheet: String? = null
+    val messages = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.linkedIds() }, { social.activeGroupIds().toSet() })
+        .also { m -> social.onSocialReply = { m.merge(it) }; m.onRead = { push.messagesRead(it) } }
+    /** The chat on screen ([app.pistio.core.social.ChatKey]; its messages need no notification). */
+    @Volatile var visibleChat: String? = null
     /** A newer build on this install's channel (asked when the app comes to the front). */
     val update = AppUpdate(app)
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
     val push = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
-        onMessage = { messages.received(it) }, visibleFriend = { visibleFriendSheet },
+        onMessage = { messages.received(it) }, visibleChat = { visibleChat }, unread = { messages.unread()[it] ?: 0 },
         lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() },
         stayingAt = { Stays.shows(stays.memory, it) })
     /** The ski area I'm staying at, for the 7 AM weather briefing. */

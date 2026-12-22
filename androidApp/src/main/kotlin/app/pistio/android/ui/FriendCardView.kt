@@ -132,14 +132,14 @@ data class FriendCardState(
 )
 
 private val Glass = Color(0xD11A2338)
-private val OnNight = Color(0xFFC5D0E6)
+internal val OnNight = Color(0xFFC5D0E6)
 private val Muted = Color(0xFF4A5670)
 private val Line = Color(0xFFD5DCE8)
 private val BatteryEmpty = Color(0xFF8E9BB5)
 
 /** "Quick message", "Get together": Anton 20, like the slope card's section titles. */
 @Composable
-private fun FriendCardHeading(text: String) = Text(text.uppercase(), color = Brand.Navy, fontFamily = PistioType.Display, fontSize = 20.sp,
+internal fun FriendCardHeading(text: String) = Text(text.uppercase(), color = Brand.Navy, fontFamily = PistioType.Display, fontSize = 20.sp,
     lineHeight = 26.sp, letterSpacing = 0.6.sp, modifier = Modifier.semantics { heading() })
 
 /**
@@ -170,7 +170,7 @@ fun FriendCardView(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (s.messages.isEmpty()) FriendCardHeading(QuickMessages.sectionTitle(sp))
                 Tiles(s.suggestions, onSend)
-                if (writing) WriteBox(s.name, sp, onSendText) { setWriting(false) }
+                if (writing) WriteBox(FriendCard.placeholder(s.name, sp), sp, onSendText) { setWriting(false) }
                 else Tile(Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxWidth().testTag("write_your_own")) { if (canWrite()) setWriting(true) }
             }
             if (s.canShowOnMap) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -193,7 +193,7 @@ fun FriendCardView(
 }
 
 /** Above this text size the pairs of tiles and buttons go one under the other, so no word gets squeezed. */
-private const val BIG_TEXT = 1.3f
+internal const val BIG_TEXT = 1.3f
 
 @Composable
 private fun Header(s: FriendCardState, sp: Speech, onAddFriend: () -> Unit, avatar: @Composable () -> Unit) {
@@ -313,7 +313,7 @@ private fun Conversation(messages: List<QuickMessage>, meId: String, sp: Speech,
 
 /** One message. Slide it to see when it was sent; a pinned one opens the way there. */
 @Composable
-private fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, onPin: (QuickMessage, Coordinate) -> Unit) {
+internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, onPin: (QuickMessage, Coordinate) -> Unit) {
     val max = with(LocalDensity.current) { 64.dp.toPx() * fontScale.coerceAtMost(1.5f) }
     val dx = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -351,17 +351,20 @@ private fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, onP
 private val FailedInk = Color(0xFFC22F14)
 
 @Composable
-private fun Tiles(list: List<QuickSuggestion>, onSend: (QuickSuggestion) -> Unit) {
+internal fun Tiles(list: List<QuickSuggestion>, onSend: (QuickSuggestion) -> Unit) {
     val columns = if (LocalDensity.current.fontScale > BIG_TEXT) 1 else 2
     list.chunked(columns).forEach { pair ->
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             pair.forEach { q ->
-                Tile(icon(q.code), q.label, q.isReply, Modifier.weight(1f).fillMaxHeight().testTag("quick_suggestion")) { onSend(q) }
+                QuickTile(q, Modifier.weight(1f).fillMaxHeight().testTag("quick_suggestion")) { onSend(q) }
             }
             if (pair.size < columns) Spacer(Modifier.weight(1f))
         }
     }
 }
+
+@Composable
+internal fun QuickTile(q: QuickSuggestion, modifier: Modifier, onClick: () -> Unit) = Tile(icon(q.code), q.label, q.isReply, modifier, onClick)
 
 private fun icon(c: QuickCode): ImageVector = when (c) {
     QuickCode.YOU_OK, QuickCode.IM_OK -> Icons.Filled.SentimentSatisfied
@@ -401,7 +404,7 @@ private val SentNavy = Color(0xFF22376B)
 
 /** One tap sends it: icon square and words. Replies to their question are teal. */
 @Composable
-private fun Tile(icon: ImageVector, label: String, reply: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun Tile(icon: ImageVector, label: String, reply: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val taps = remember { MutableInteractionSource() }
     val pressed by taps.collectIsPressedAsState()
@@ -422,7 +425,7 @@ private fun Tile(icon: ImageVector, label: String, reply: Boolean, modifier: Mod
 
 /** "Write your own", open: a box (up to [QuickMessages.MAX_TEXT] characters) and a send button. */
 @Composable
-private fun WriteBox(name: String, sp: Speech, onSendText: (String) -> Boolean, onDone: () -> Unit) {
+internal fun WriteBox(placeholder: String, sp: Speech, onSendText: (String) -> Boolean, onDone: () -> Unit) {
     var draft by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val haptic = LocalHapticFeedback.current
@@ -433,12 +436,12 @@ private fun WriteBox(name: String, sp: Speech, onSendText: (String) -> Boolean, 
         .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val style = TextStyle(color = Brand.Navy, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 21.sp)
         BasicTextField(draft, { draft = QuickMessages.limit(it) },
-            Modifier.weight(1f).focusRequester(focus).testTag("message_box").semantics { contentDescription = FriendCard.placeholder(name, sp) },
+            Modifier.weight(1f).focusRequester(focus).testTag("message_box").semantics { contentDescription = placeholder },
             textStyle = style, cursorBrush = SolidColor(Brand.Blue), maxLines = 5,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (ready) send() }),
             decorationBox = { field ->
-                Box { if (draft.isEmpty()) Text(FriendCard.placeholder(name, sp), style = style, color = Muted); field() }
+                Box { if (draft.isEmpty()) Text(placeholder, style = style, color = Muted); field() }
             })
         Box(Modifier.padding(start = 8.dp).size(48.dp).clip(RoundedCornerShape(16.dp)).background(if (ready) Brand.Blue else Line)
             .clickable(enabled = ready, role = Role.Button) { send() }.testTag("send_message").semantics { contentDescription = FriendCard.send(sp) },

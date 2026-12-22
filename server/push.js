@@ -68,7 +68,7 @@ function apnsHttp2(host, path, headers, body) {
 }
 
 /**
- * send(tokens, { title, body, data, quiet?, silent?, ttlS? }) where tokens are rows { token, platform, env }. Resolves
+ * send(tokens, { title, body, data, quiet?, silent?, ttlS?, badge? }) where tokens are rows { token, platform, env }. Resolves
  * { sent, gone: [token…], skipped } and never throws. [apnsRequest] and [fetchImpl] are for tests.
  */
 export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest = apnsHttp2, log = console } = {}) {
@@ -116,6 +116,8 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
       : {
         // Quiet (no sound, straight to the list) while they're on a run or a lift: not chatty while skiing.
         aps: { alert: { title: msg.title, body: msg.body }, 'thread-id': msg.data?.kind || 'pistio',
+          // The icon's number, only where the app can clear it (groupchat.js).
+          ...(t.chat && Number.isInteger(msg.badge) ? { badge: msg.badge } : {}),
           ...(msg.quiet ? { 'interruption-level': 'passive' } : { sound: 'default' }) },
         ...(msg.data || {}),
       });
