@@ -1,6 +1,7 @@
 package app.pistio.android
 
 import app.pistio.android.data.AppLanguage
+import app.pistio.core.conditions.ConditionsAsk
 import app.pistio.core.i18n.Lang
 import app.pistio.core.social.LiveSharing
 
@@ -331,6 +332,10 @@ class AppContainer(app: Application) {
             if (!ok) return
             // Just signed in: this account's ski days come back (not waited for).
             scope.launch { backup.sync("sign_in") }
+            // The open area's conditions were asked for before there was a session: ask now.
+            resorts.info.value?.let { info ->
+                scope.launch { weather.load(ConditionsAsk.of(info, resorts.current.value?.takeIf { it.id == info.id })) }
+            }
         }
         server.sendSignOuts()
         problems.flush()

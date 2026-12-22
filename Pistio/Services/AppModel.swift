@@ -372,6 +372,8 @@ final class AppModel {
         if fresh {
             askedForPushToken = false
             Task { await backup.sync("sign_in") }
+            // The open area's conditions were asked for before there was a session: ask now.
+            if let info = resorts.currentInfo { Task { await weather.load(conditionsQuery(info)) } }
         }
         await server.sendSignOuts()
         problems.flush()

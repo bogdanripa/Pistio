@@ -179,7 +179,8 @@ fun ConditionsPanel(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
         if (c != null) {
             WeatherTiles(c, sp)
             ReportsBlock(vm, c, info, sp)
-            ForecastStrip(c, 5, sp)
+            // The height the line above the map shows too, so it isn't mistaken for the top's.
+            if (c.forecast.isNotEmpty()) PageSection(ConditionsWords.forecastTitle(c, minOf(5, c.forecast.size), sp)) { ForecastStrip(c, 5, sp) }
             WebcamCarousel(vm, c, sp)
         } else ConditionsPlaceholder(vm, q.key in loading, sp)
         Surface(onClick = { onClose(); vm.resortPage.value = info }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.10f)) {

@@ -30,8 +30,8 @@ struct ConditionsLine: View {
         .buttonStyle(.plain)
         .accessibilityHint(sp.texts.opensTheConditions)
         .accessibilityIdentifier("conditionsLine")
-        // Once per area opened (cached 20 minutes); never polled.
-        .task(id: info.id) { await model.weather.load(q) }
+        // Once per area opened (cached 20 minutes); never polled. By key, not area: it changes when the map opens.
+        .task(id: q.key) { await model.weather.load(q) }
     }
 }
 
@@ -66,7 +66,14 @@ struct ConditionsPanel: View {
                     if let c = model.weather.cached(q) {
                         WeatherTiles(c: c)
                         ReportsBlock(c: c, info: info)
-                        ForecastStrip(c: c, days: 5)
+                        // The height the line above the map shows too, so it isn't mistaken for the top's.
+                        if !c.forecast.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(ConditionsWords.shared.forecastTitle(c: c, days: Int32(min(5, c.forecast.count)), s: sp))
+                                    .font(.body(12, .heavy)).tracking(1.2).foregroundStyle(.secondary)
+                                ForecastStrip(c: c, days: 5)
+                            }
+                        }
                         WebcamCarousel(c: c, info: info)
                     } else {
                         ConditionsPlaceholder(loading: model.weather.loading.contains(q.key))
@@ -91,7 +98,7 @@ struct ConditionsPanel: View {
             .toolbar { Button(sp.texts.done) { dismiss() } }
             .refreshable { await model.weather.load(q, force: true) }
         }
-        .task { await model.weather.load(q) }
+        .task(id: q.key) { await model.weather.load(q) }
     }
 }
 
@@ -515,7 +522,7 @@ struct ResortPageView: View {
         }
         .background(Color(uiColor: .systemBackground))
         .refreshable { await model.weather.load(q, force: true) }
-        .task { await model.weather.load(q) }
+        .task(id: q.key) { await model.weather.load(q) }
         .sheet(isPresented: $suggesting) { SuggestWebcamSheet(info: info) }
         .navigationBarTitleDisplayMode(.inline)
     }
