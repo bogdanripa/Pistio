@@ -32,6 +32,18 @@ final class GroupChatUITests: XCTestCase {
         add(s)
     }
 
+    /// The card stops at half height on its way down, so one swipe may not close it (and a tap above a half-open card
+    /// only closes the card).
+    private func closeCard() {
+        let card = el("reportOrBlock")
+        for y in [0.12, 0.55, 0.55] where card.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)), withVelocity: .fast, thenHoldForDuration: 0)
+            _ = card.waitForNonExistence(timeout: 2)
+        }
+        XCTAssertFalse(card.exists, "the card closes")
+    }
+
     func test01_unread_reply_members() {
         launch()
         let row = app.buttons["groupRow"].firstMatch
@@ -63,7 +75,9 @@ final class GroupChatUITests: XCTestCase {
         // A member's card, over the page.
         app.buttons.matching(NSPredicate(format: "identifier == 'groupMember' AND label CONTAINS 'George'")).firstMatch.tap()
         XCTAssertTrue(el("reportOrBlock").waitForExistence(timeout: 10), "George's card")
-        app.swipeDown(velocity: .fast)
+        closeCard()
+        shot("members, card closed")
+        XCTAssertTrue(app.staticTexts["4 MEMBERS"].isHittable, "the members page again, nothing over it")
 
         app.buttons["back"].firstMatch.tap()
         XCTAssertTrue(el("groupMembers").waitForExistence(timeout: 10))
