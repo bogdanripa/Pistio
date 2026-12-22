@@ -4,7 +4,8 @@
 //         and half below, the spot on a slope with the least total distance to everything skiable. Always on a real
 //         slope, never on a peak nobody skis or in the gap between two sectors, and not in the valley the sectors of a
 //         big area share (on the map alone, the middle of Les 3 Vallées is the village of Méribel).
-// - top, base: the highest and lowest lift stations.
+// - top, base: the highest and lowest lift stations. Where the skiing is above every mapped lift (closed or missing
+//         ones), the ends of the slopes count too.
 //
 // Heights are the terrain's, from the public Terrain Tiles on AWS (about 27 m a pixel in the Alps; credits on the site's
 // terms page), or OpenStreetMap's own for a station that has one. Not from Open-Meteo: its free tier counts every point as
@@ -38,7 +39,7 @@ const inside = ([a, b, c, d], p) => p.lat >= a && p.lat <= c && p.lon >= b && p.
 const ele = (v) => { const n = Number(String(v ?? '').trim().replace(/\s*m$/i, '').replace(',', '') || NaN); return Number.isFinite(n) ? n : null; };
 
 /**
- * { samples, stations } from an Overpass answer's elements; null without a slope or lift. [core]: the area without the
+ * { samples, stations, ends } from an Overpass answer's elements; null without a slope or lift. [core]: the area without the
  * margin its map is fetched with, so a neighbour's lift just over the edge isn't this area's top.
  */
 export function mapPoints(elements, core = null) {
@@ -74,8 +75,8 @@ export function mapPoints(elements, core = null) {
   if (!samples.length) samples.push({ ...ways[0].pts[0], kind: ways[0].kind });
 
   const lifts = ways.filter((w) => w.kind === 'lift');
-  const stations = (lifts.length ? lifts : ways).flatMap((w) => [w.pts[0], w.pts.at(-1)]).map((n) => ({ lat: n.lat, lon: n.lon, ele: ele(n.tags?.ele) }));
-  return { samples, stations };
+  const both = (list) => list.flatMap((w) => [w.pts[0], w.pts.at(-1)]).map((n) => ({ lat: n.lat, lon: n.lon, ele: ele(n.tags?.ele) }));
+  return { samples, stations: both(lifts), ends: both(ways.filter((w) => w.kind === 'slope')) };
 }
 
 /** The median of [samples] ({ lat, lon, alt, kind }) in height and on the map. */
@@ -158,11 +159,13 @@ export function createTerrain(fetchImpl = fetch) {
 export async function areaPoints(elements, core, heightsAt) {
   const m = mapPoints(elements, core);
   if (!m) return null;
-  const all = await heightsAt([...m.stations, ...m.samples]);
-  const ground = all.slice(0, m.stations.length);
-  const mid = middle(m.samples.map((s, i) => ({ ...s, alt: all[m.stations.length + i] })));
+  const high = async (list) => { const ground = await heightsAt(list); return list.map((p, i) => ({ ...p, alt: ground[i] })); };
+  const mid = middle(await high(m.samples));
   const at = (p, h) => ({ lat: Math.round(p.lat * 1e5) / 1e5, lon: Math.round(p.lon * 1e5) / 1e5, alt: Math.round(h) });
-  const stations = m.stations.map((s, i) => at(s, s.ele !== null && Math.abs(s.ele - ground[i]) <= ELE_TRUST_M ? s.ele : ground[i])).sort((a, b) => a.alt - b.alt);
+  const heights = async (list) => (await high(list)).map((s) => at(s, s.ele !== null && Math.abs(s.ele - s.alt) <= ELE_TRUST_M ? s.ele : s.alt));
+  let stations = await heights(m.stations);
+  if (!stations.some((s) => s.alt >= mid.alt)) stations = stations.concat(await heights(m.ends));
+  stations.sort((a, b) => a.alt - b.alt);
   return { mid: at(mid, mid.alt), top: stations.at(-1), base: stations[0] };
 }
 
