@@ -1,5 +1,6 @@
 import SwiftUI
 import MetricKit
+import Shared
 
 /// Product analytics on top of Diag (same batches, same ids, no positions): which screens people open and for how
 /// long, the controls they use, one summary per visit, and crash/hang reports from MetricKit.
