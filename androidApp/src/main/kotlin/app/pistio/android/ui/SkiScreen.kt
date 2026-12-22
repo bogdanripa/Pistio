@@ -1122,8 +1122,9 @@ private fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio.
         }
 
         HorizontalDivider()
-        Text(sp.t("Report", "Raportează"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val canReport = remember(rec.lastPoint, map.id) { vm.canReport() }
+        if (canReport) Text(sp.t("Report", "Raportează"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (canReport) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ContributionKind.quickReports.forEach { k ->
                 OutlinedButton(onClick = {
                     vm.submit(k, way, if (k == ContributionKind.LONG_QUEUE) "15 min" else "")

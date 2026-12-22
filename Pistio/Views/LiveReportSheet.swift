@@ -156,14 +156,15 @@ struct NearbyReports: View {
                                                                  at: wayID == nil ? here : nil, now: now)
             .filter { wayID == nil || $0.wayId == wayID }.prefix(limit))
         if !reports.isEmpty {
+            let canVote = model.canReport
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel(text: title ?? sp.t(en: "Reported near you", ro: "Raportat lângă tine"))
-                ForEach(reports) { c in card(c, sp: sp, now: now) }
+                ForEach(reports) { c in card(c, sp: sp, now: now, canVote: canVote) }
             }
         }
     }
 
-    private func card(_ c: Contribution, sp: Speech, now: Double) -> some View {
+    private func card(_ c: Contribution, sp: Speech, now: Double, canVote: Bool) -> some View {
         let way = c.wayId.flatMap { model.map?.ways[$0] }
         let mine = c.authorId == model.userId
         return VStack(alignment: .leading, spacing: 12) {
@@ -183,7 +184,7 @@ struct NearbyReports: View {
                     Label("\(evidence.confirmations)", systemImage: "person.2.fill").font(.body(12, .bold)).foregroundStyle(.secondary)
                 }
             }
-            HStack(spacing: 8) {
+            if mine || canVote { HStack(spacing: 8) {
                 Text(mine ? sp.t(en: "Your report", ro: "Raportul tău") : sp.t(en: "Still true?", ro: "Încă e așa?"))
                     .font(.body(13, .bold)).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
@@ -202,7 +203,7 @@ struct NearbyReports: View {
                         .background(Capsule().stroke(Color.brandNavy.opacity(0.25), lineWidth: 1.5)).foregroundStyle(Color.brandNavy)
                 }
                 .buttonStyle(.plain)
-            }
+            } }
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 20).fill(.white))
@@ -242,8 +243,8 @@ struct LiveReportSheet: View {
                 }
                 ReportTiles(onSent: { dismiss() })
                 NearbyReports()
-                Text(sp.t(en: "Slope and lift reports sync when your ski day and resort can be verified.",
-                          ro: "Raportările se sincronizează când ziua de schi și stațiunea pot fi verificate."))
+                Text(sp.t(en: "Shared with skiers at this resort, without your name or position. No signal? It's sent later.",
+                          ro: "Se văd de schiorii din stațiune, fără numele sau poziția ta. Fără semnal? Se trimite mai târziu."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(20)

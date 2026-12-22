@@ -44,6 +44,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         tracker.state, resorts.current, container.autoResort.away, container.autoResort.browsing,
     ) { rec, map, away, browsing -> rec.isRecording || (map != null && !away && !browsing) }
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
+    /**
+     * My own GPS puts me at the open ski area: only then can I report there or vote on others' reports. Stricter than
+     * [onLocation], which stays true while a day records and I browse another resort.
+     */
+    fun canReport(): Boolean = tracker.state.value.lastPoint.let {
+        app.pistio.core.community.LiveReports.onSite(map, it?.coordinate, it?.time ?: 0.0, Time.now())
+    }
     val social = container.social
 
     /** An invite link opened before signing in; handled once the Google account is known. */
@@ -172,6 +180,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val p = tracker.state.value.lastPoint ?: run {
             Diag.log("report", "no_position", mapOf("kind" to kind.name), "warn")
             return ReportResult(false, null, sp.t("Waiting for your position. Try again in a few seconds.", "Aștept poziția. Încercați din nou în câteva secunde."))
+        }
+        if (!canReport()) {
+            Diag.log("report", "not_on_site", mapOf("kind" to kind.name), "warn")
+            return ReportResult(false, null, sp.t("You can report once you're at this ski area.", "Puteți raporta când sunteți în această zonă de schi."))
         }
         val way = app.pistio.core.community.LiveReports.pin(map, p.coordinate)
         val key = "${map.id}|${kind.name}|${way?.id ?: "spot"}"

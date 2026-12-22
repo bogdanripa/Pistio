@@ -51,3 +51,76 @@ object RouteAdvice {
         return sp.t("Faster route", "Traseu mai rapid") + (via?.let { sp.t(" via ", " prin ") + it } ?: "") + sp.t(", saves $m min", ", câștigi $m min")
     }
 }
+
+/** Another way offered while guiding: [line] is the banner, [reason] ("faster" or "closure") and [saved] seconds are for the logs. */
+data class RouteOffer(val line: String, val reason: String, val saved: Double)
+
+/**
+ * Decides, while guiding, when to look for another way and whether to offer it. Two reasons: it is clearly faster
+ * ([RouteAdvice.savings]), or skiers confirmed that a slope or lift still ahead is closed, and then the other way is
+ * offered even if it takes longer. Offered only: the skier taps to take it. One per navigator; not thread-safe.
+ */
+class RouteOffers {
+    private var checkedAt = 0.0
+    private var mutedUntil = 0.0
+    private val dismissedClosures = mutableSetOf<String>()
+    private var offeredFor: String? = null
+
+    /** Time for the once-a-minute check? Cheap: ask on every fix. */
+    fun due(now: Double): Boolean {
+        if (now - checkedAt < EVERY) return false
+        checkedAt = now
+        return true
+    }
+
+    /**
+     * Is it worth planning another way? [offered] is the banner already showing: it stays, unless it leads into a
+     * closure too. "Not now" quiets faster ways for 10 minutes, and that one closure for good.
+     */
+    fun wanted(now: Double, current: Route, remaining: Route?, offered: Route?, closed: Set<String>): Boolean {
+        if (offered != null && offered.steps.none { it.wayId in closed }) return false
+        return now >= mutedUntil || newClosure(current, remaining, closed) != null
+    }
+
+    /** What to offer for [alternative], or null when it isn't worth it. */
+    fun offer(now: Double, remainingSeconds: Double, current: Route, remaining: Route?, alternative: Route, closed: Set<String>, sp: Speech): RouteOffer? {
+        val saved = remainingSeconds - alternative.duration
+        val via = RouteAdvice.via(current, alternative)
+        val closure = newClosure(current, remaining, closed)
+        if (closure != null && alternative.steps.none { it.wayId in closed }) {
+            offeredFor = closure.wayId
+            val line = sp.t("${closure.title} reported closed. New route", "${closure.title}: raportat închis. Traseu nou") +
+                (via?.let { sp.t(" via ", " prin ") + it } ?: "")
+            return RouteOffer(line, "closure", saved)
+        }
+        if (now < mutedUntil || RouteAdvice.savings(remainingSeconds, current, alternative) == null) return null
+        offeredFor = null
+        return RouteOffer(RouteAdvice.fasterLine(saved, via, sp), "faster", saved)
+    }
+
+    /** "Not now" on the banner. */
+    fun dismissed(now: Double) {
+        offeredFor?.let { dismissedClosures += it }
+        offeredFor = null
+        mutedUntil = now + 600
+    }
+
+    private fun newClosure(current: Route, remaining: Route?, closed: Set<String>): RouteStep? =
+        closedAhead(current, remaining, closed.minus(dismissedClosures))
+
+    companion object {
+        const val EVERY = 60.0
+        /** Already this far (m) down a closed slope, or up a closed lift: finishing it is the way out. */
+        private const val COMMITTED = 50.0
+
+        /** The first step still ahead on a way in [closed]. [remaining] is what's left of [current] (null: all of it). */
+        fun closedAhead(current: Route, remaining: Route?, closed: Set<String>): RouteStep? {
+            if (closed.isEmpty()) return null
+            val left = remaining ?: current
+            val first = left.steps.firstOrNull() ?: return null
+            val whole = current.steps.getOrNull(current.steps.size - left.steps.size)
+            val committed = first.riding || (whole != null && whole.wayId == first.wayId && whole.distance - first.distance > COMMITTED)
+            return left.steps.drop(if (committed) 1 else 0).firstOrNull { it.wayId in closed }
+        }
+    }
+}

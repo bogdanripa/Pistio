@@ -83,6 +83,13 @@ final class AppModel {
         recorder.isRecording || (resorts.currentInfo != nil && !autoResort.away && !autoResort.browsing)
     }
 
+    /// My own GPS puts me at the open ski area: only then can I report there or vote on others' reports. Stricter than
+    /// `onLocation`, which stays true while a day records and I browse another resort.
+    var canReport: Bool {
+        guard let p = recorder.lastPoint else { return false }
+        return PistioCore.shared.liveReportOnSite(map: map, at: p.coordinate, fixTime: p.time, now: Date().epoch)
+    }
+
     /// Explore opens with its search field focused (the top bar's "Search ski areas", away from the slopes).
     var exploreSearch = false
     let friends: ServerFriendsService
@@ -255,7 +262,14 @@ final class AppModel {
             guard let r = self?.recorder, r.isRecording, !r.isDemo else { return nil }
             return r.points.first?.time
         }
-        friends.afterPoll = { [weak self] in await self?.rideShares.poll() }
+        friends.afterPoll = { [weak self] in
+            guard let self else { return }
+            await self.rideShares.poll()
+            if let map = self.resorts.current {
+                await self.contributions.syncReports(map: map, currentUser: { self.userId }, server: self.server,
+                                                     foreground: self.friends.foreground)
+            }
+        }
         friends.heading = { [weak self] in self?.headingTo }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
@@ -582,14 +596,6 @@ final class AppModel {
             }
         }
         await resorts.loadLastResort()
-        Task { [weak self] in
-            while !Task.isCancelled {
-                if let self, self.friends.foreground, let map = self.resorts.current {
-                    await self.contributions.syncReports(map: map, currentUser: { self.userId }, server: self.server)
-                }
-                try? await Task.sleep(for: .seconds(15))
-            }
-        }
     }
 
     // MARK: Language, nicknames, invites
@@ -642,6 +648,10 @@ final class AppModel {
         guard let p = recorder.lastPoint else {
             Diag.log("report", "no_position", ["kind": kind.name], level: "warn")
             return (false, nil, sp.t(en: "Waiting for your position. Try again in a few seconds.", ro: "Aștept poziția. Încercați din nou în câteva secunde."))
+        }
+        guard canReport else {
+            Diag.log("report", "not_on_site", ["kind": kind.name], level: "warn")
+            return (false, nil, sp.t(en: "You can report once you're at this ski area.", ro: "Puteți raporta când sunteți în această zonă de schi."))
         }
         let way = PistioCore.shared.liveReportPin(map: map, at: p.coordinate)
         // The same report twice in ten minutes is a double tap, not news.
