@@ -5,16 +5,20 @@ import zlib from 'node:zlib';
 import pg from 'pg';
 import http from 'node:http';
 import { createApp, migrate } from '../server.js';
-import { attributeSignup, founderProgress, recordVerifiedDay, checkRecording, syncBadgeDay } from '../founders.js';
+import { attributeSignup, founderProgress, recordVerifiedDay, checkRecording, syncBadgeDay, badgeStep } from '../founders.js';
 
 const boxes = new Map([['poiana-brasov', [45.565,25.52,45.61,25.58]]]);
-const start = Math.floor(Date.now()/1000) - 300;
-const recording = {
-  id: 'day', source: 'RECORDED', resortId: 'poiana-brasov',
-  points: Array.from({ length: 31 }, (_, i) => ({ time: start + 3*i, altitude: 1600 - 2*i,
-    coordinate: { latitude: 45.57 + 0.00015*i, longitude: 25.55 + Math.sin(i)*0.00002 } })),
-  segments: [{ kind: 'SKIING', startIndex: 0, endIndex: 30 }],
-};
+const start = Math.floor(Date.now()/1000) - 400;
+/** Laps on the same piste: 31 fixes down, then a lift back to the top. */
+const laps = (n, drop, climb = drop) => ({
+  points: Array.from({ length: n * 31 }, (_, k) => {
+    const lap = Math.floor(k / 31), i = k % 31;
+    return { time: start + lap*110 + 3*i, altitude: 1800 - lap*(drop - climb) - drop/30*i,
+      coordinate: { latitude: 45.57 + 0.00015*i, longitude: 25.55 + Math.sin(k)*0.00002 } };
+  }),
+  segments: Array.from({ length: n }, (_, lap) => ({ kind: 'SKIING', startIndex: lap*31, endIndex: lap*31 + 30 })),
+});
+const recording = { id: 'day', source: 'RECORDED', resortId: 'poiana-brasov', ...laps(3, 120) };
 
 test('sync requires genuine downhill motion in a ski area, independent of the sharing setting', () => {
   const check = changes => checkRecording({ ...recording, ...changes }, boxes, start+300);
@@ -29,6 +33,15 @@ test('sync requires genuine downhill motion in a ski area, independent of the sh
   assert.equal(check({ points: recording.points.map(p => ({ ...p, altitude: 1500 })) }), 'motion');
   assert.equal(check({ points: recording.points.map(p => ({ ...p, time: p.time+500 })) }), 'time');
   assert.equal(check({ points: recording.points.map(p => ({ ...p, coordinate: { ...p.coordinate, longitude: 0 } })) }), 'motion');
+});
+
+test('a day needs three runs and 300 m of descent in all', () => {
+  const check = (...args) => checkRecording({ ...recording, ...laps(...args) }, boxes, start+400);
+  assert.equal(check(3, 101), 'qualified');
+  assert.equal(check(3, 99), 'short_day');
+  assert.equal(check(2, 200), 'short_day');
+  // One long descent with two stops on the way is a single run.
+  assert.equal(check(3, 120, 0), 'short_day');
 });
 
 test('sync diagnostics contain reasons and timing without track or account details', async t => {
@@ -135,4 +148,45 @@ test('founder attribution, activation, sequential awards and the final slot', { 
   assert.equal((await progress('a')).remaining, 0);
   await pool.query("DELETE FROM users WHERE id='a1'");
   assert.equal((await progress('a')).badge, 1);
+});
+
+test('a badge step is tried twice and never throws', async t => {
+  const events = [];
+  t.mock.method(console, 'log', line => events.push(JSON.parse(line)));
+  let calls = 0;
+  assert.equal(await badgeStep('day', async () => { if (++calls === 1) throw Object.assign(new Error('private detail'), { code: '40P01' }); return 'done'; }), 'done');
+  assert.deepEqual(events, [{ category: 'founders', event: 'step_failed', step: 'day', attempt: 1, code: '40P01' }]);
+  calls = 0;
+  assert.equal(await badgeStep('day', async () => { calls++; throw new Error('down'); }), undefined);
+  assert.equal(calls, 2);
+});
+
+test('badges failing never fails an accepted invite or a stored backup', { skip: !url }, async t => {
+  const schema = 'founder_down_' + process.pid;
+  const pool = new pg.Pool({ connectionString: url, options: '-c search_path=' + schema });
+  await pool.query('CREATE SCHEMA ' + schema);
+  t.after(async () => { await pool.query('DROP SCHEMA ' + schema + ' CASCADE'); await pool.end(); });
+  await migrate(pool);
+  const stored = [];
+  const app = createApp({ pool, backupStore: { async put(key) { stored.push(key); }, async list() { return []; } }, verify: async token => ({ id: token, name: token }),
+    dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 } });
+  const server = http.createServer(app);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port + '/api';
+  await pool.query("INSERT INTO users (id,name) VALUES ('host','host')");
+  await pool.query("INSERT INTO invites(id,from_id,expires_at) VALUES ('link','host',extract(epoch FROM now()) + 600)");
+  const { token } = await (await fetch(base + '/session', { method: 'POST', body: JSON.stringify({ idToken: 'guest' }) })).json();
+  const headers = { authorization: 'Bearer ' + token };
+  await pool.query('ALTER TABLE founder_referrals RENAME TO broken_referrals');
+
+  const accepted = await fetch(base + '/invites/link/accept', { method: 'POST', headers });
+  assert.equal(accepted.status, 200);
+  assert.equal((await accepted.json()).joined, true);
+  assert.equal((await pool.query('SELECT 1 FROM friendships')).rowCount, 2);
+
+  const upload = await fetch(base + '/backup/days/day/1-2-00000000', { method: 'PUT',
+    headers: { ...headers, 'x-pistio-badges': '1' }, body: zlib.deflateRawSync(JSON.stringify(recording)) });
+  assert.equal(upload.status, 200);
+  assert.equal(stored.length, 1);
 });

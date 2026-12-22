@@ -36,6 +36,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS founder_tracks ON founder_days(track_hash);`;
 
 const log = (event, data) => console.log(JSON.stringify({ category: 'founders', event, ...data }));
 
+/**
+ * Badges come second: an error here must never fail the request that triggered it. Both steps are safe to
+ * repeat, so one more try covers a brief database error. After that the credit is lost, and the log says so.
+ */
+export async function badgeStep(step, work) {
+  for (const attempt of [1, 2]) {
+    try { return await work(); } catch (e) { log('step_failed', { step, attempt, code: e.code || 'unknown' }); }
+  }
+}
+
 // Called only for a newly created account with its acquisition invite. An existing friendship,
 // an invitation sent, or a later group membership is never sufficient evidence by itself.
 export async function attributeSignup(db, skier, inviteId) {
@@ -123,6 +133,10 @@ export async function badgeShare(pool, me, id) {
 }
 
 // Only examine the incoming upload in memory. Day IDs, filenames and claimed totals are not evidence.
+// Free for life is a real prize, so a day needs real skiing: this many runs, and this much descent over the whole day.
+// A new run starts only after climbing back up, so stopping halfway down doesn't make two.
+const DAY_RUNS = 3, DAY_DESCENT = 300, RUN_DESCENT = 30;
+
 export function checkRecording(day, boxes, now) {
   if (day.source !== 'RECORDED' || day.importedAt != null || day.originalFileName != null) return 'source';
   if (day.demo || day.synthetic || day.replay || day.simulated) return 'simulation';
@@ -136,6 +150,7 @@ export function checkRecording(day, boxes, now) {
   if (!box) return 'resort';
   let seconds = 0, metres = 0, descent = 0, samples = 0, last = -1;
   let firstStep, variable = false;
+  let runs = 0, drop = 0, low = Infinity;
   for (const segment of segments) {
     if (segment?.kind !== 'SKIING') continue;
     const { startIndex: a, endIndex: b } = segment;
@@ -156,11 +171,20 @@ export function checkRecording(day, boxes, now) {
       seconds += dt;
       metres += d;
       descent += p.altitude - q.altitude;
+      if (p.altitude - low >= RUN_DESCENT) {
+        if (drop >= RUN_DESCENT) runs++;
+        drop = 0;
+        low = Infinity;
+      }
+      drop += p.altitude - q.altitude;
+      low = Math.min(low, q.altitude);
       samples++;
     }
   }
   if (samples >= 10 && !variable) return 'simulation';
-  return samples >= 10 && seconds >= 60 && metres >= 150 && descent >= 30 ? 'qualified' : 'motion';
+  if (drop >= RUN_DESCENT) runs++;
+  if (samples < 10 || seconds < 60 || metres < 150 || descent < RUN_DESCENT) return 'motion';
+  return runs >= DAY_RUNS && descent >= DAY_DESCENT ? 'qualified' : 'short_day';
 }
 
 export async function syncBadgeDay(pool, me, day, boxes, now) {

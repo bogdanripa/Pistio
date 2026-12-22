@@ -9,7 +9,7 @@
 
 import { createShakeMatcher } from './shake.js';
 import crypto from 'node:crypto';
-import { FOUNDER_SCHEMA, founderProgress, attributeSignup, syncBadgeDay, badges, badgeShare } from './founders.js';
+import { FOUNDER_SCHEMA, founderProgress, attributeSignup, syncBadgeDay, badgeStep, badges, badgeShare } from './founders.js';
 import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { dashboard, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
 import pg from 'pg';
@@ -407,7 +407,7 @@ export function createApp({
   const briefing = briefingRoutes({ q, areaPoints, HttpError, readJson, str, now, push, weather: conditions.weather, ...briefingTiming });
 
   const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore,
-    onRecording: (me, day) => syncBadgeDay(pool, me, day, resortBoxes, now()) });
+    onRecording: (me, day) => badgeStep('day', () => syncBadgeDay(pool, me, day, resortBoxes, now())) });
 
   const routes = {
     ...requests.routes,
@@ -663,7 +663,7 @@ export function createApp({
         if (await moderation.blockedBy(me, inv.from_id)) throw new HttpError(410, 'expired');
         await moderation.unblock(me, inv.from_id);
       }
-      if (inv.from_id !== me) await attributeSignup(pool, me, inv.id);
+      if (inv.from_id !== me) await badgeStep('attribution', () => attributeSignup(pool, me, inv.id));
       const made = inv.group_link ? { rowCount: 0 } : await q(
         `INSERT INTO friendships (user_id, friend_id, since, via_invite)
          VALUES ($1, $2, $3, $4), ($2, $1, $3, $4) ON CONFLICT DO NOTHING`, [me, inv.from_id, t, inv.id]);
