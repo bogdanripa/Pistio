@@ -12,6 +12,7 @@ struct SkiView: View {
     @State private var showSearch = false
     @State private var showRoute = false
     @State private var zoom: Double = 14
+    @State private var stretch = LineNet.stretch(zoom: 14)
     @State private var metresPerPoint: Double = 10
     /// UI tests: east–west kilometres the map shows (DEBUG only).
     @State private var spanKm = 0
@@ -26,7 +27,7 @@ struct SkiView: View {
     @State private var friendSheet: FriendID?
     @State private var settle: Task<Void, Never>?
     @State private var awayDismissed = false
-    /// Around the visible map: lines and labels outside it aren't drawn when zoomed in.
+    /// Around the visible map: labels outside it aren't drawn.
     @State private var viewBox: ViewBox?
     @State private var track = LiveTrackLayer()
     /// The live drawer's height; pulled all the way up it covers the search bar and the cards.
@@ -410,7 +411,7 @@ struct SkiView: View {
                 }
                 let tracking = model.recorder.isRecording && model.recorder.liveSegments.contains { $0.kind != .stopped }
                 if let resort = model.map, let layers = MapLayerCache.shared.layers(for: resort) {
-                    ResortOverlay(layers: layers, zoom: zoom, faded: tracking, view: viewBox)
+                    ResortOverlay(layers: layers, zoom: zoom, faded: tracking, stretch: stretch, view: viewBox)
                     PisteLabels(labels: layers.labels(zoom: zoom, view: viewBox)) { id in
                         selectedPoi = resort.pointsOfInterest.first { $0.id == id }
                     } onWay: { id in
@@ -422,13 +423,18 @@ struct SkiView: View {
                 }
                 mapExtras
             }
+            .onMapCameraChange(frequency: .continuous) { _ in MapMotion.shared.moved() }
             .onMapCameraChange(frequency: .onEnd) { ctx in
                 Perf.count("camera.end")
+                MapMotion.shared.zoom = MapZoom.of(ctx.region, width: geo.size.width)
+                MapMotion.shared.lines = model.map.flatMap { MapLayerCache.shared.layers(for: $0)?.lineCount } ?? 0
                 // In quarter steps: a pan (same zoom, give or take rounding) then changes nothing on the map.
                 let z = (MapZoom.of(ctx.region, width: geo.size.width) * 4).rounded() / 4
                 if z != zoom { zoom = z }
-                // Lines and labels within a screen of the view either way: panning that far needs no redraw.
-                let box = ViewBox(ctx.region, grow: 1)
+                let s = LineNet.stretch(zoom: MapZoom.of(ctx.region, width: geo.size.width))
+                if s != stretch { stretch = s }
+                // Labels within half a screen of the view either way: panning that far needs no redraw.
+                let box = ViewBox(ctx.region, grow: 0.5)
                 if !(viewBox?.covers(ctx.region) ?? false) { viewBox = box }
                 #if DEBUG
                 spanKm = Int((ctx.region.span.longitudeDelta * 111.32 * cos(ctx.region.center.latitude * .pi / 180)).rounded())

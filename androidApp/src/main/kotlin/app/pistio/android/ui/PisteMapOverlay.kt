@@ -199,8 +199,11 @@ class PisteMapOverlay(
         val zoom = mapView.zoomLevelDouble
         val p = mapView.projection
         val d = density
+        // Off-screen labels are skipped, with room for a long name whose middle is just outside.
+        val margin = 160 * d
         for (l in visible(zoom)) {
             val pt = project(p, l.at.latitude, l.at.longitude)
+            if (pt.x < -margin || pt.y < -margin || pt.x > mapView.width + margin || pt.y > mapView.height + margin) continue
             val x = pt.x.toFloat()
             val y = pt.y.toFloat() + PisteMapStyle.offsetY(l.symbol).toFloat() * d
             when (l.symbol) {

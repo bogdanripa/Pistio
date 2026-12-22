@@ -3,6 +3,7 @@ package app.pistio.core.map
 import app.pistio.core.Coordinate
 import kotlin.math.PI
 import kotlin.math.atan2
+import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -88,6 +89,9 @@ object PisteMapStyle {
     fun liftWidth(zoom: Double): Double = (0.55 * (zoom - 11.0)).coerceIn(1.2, 3.0)
     fun casingWidth(zoom: Double): Double = if (zoom < 13) 1.0 else 2.0
 
+    /** Station blocks show from here: further out they're specks, and a huge area has hundreds of them. */
+    const val STATION_ZOOM = 14.5
+
     /** Everything to write on [map], unfiltered. Recompute when the map changes, not on every frame. */
     fun labels(map: ResortMap): List<MapLabel> {
         val out = mutableListOf<MapLabel>()
@@ -132,7 +136,7 @@ object PisteMapStyle {
             for (end in listOf(lift.geometry.first(), lift.geometry.last())) {
                 if (stations.any { it.distanceTo(end) < 25 }) continue
                 stations += end
-                out += MapLabel("station-${lift.id}-${stations.size}", MapSymbol.STATION, "", end, 13.5, wayId = lift.id)
+                out += MapLabel("station-${lift.id}-${stations.size}", MapSymbol.STATION, "", end, STATION_ZOOM, wayId = lift.id)
             }
         }
 
@@ -185,7 +189,15 @@ object PisteMapStyle {
      * both apps get the same answer without a platform projection.
      */
     fun visible(labels: List<MapLabel>, zoom: Double): List<MapLabel> {
-        val placed = mutableListOf<DoubleArray>() // x0, y0, x1, y1
+        // Boxes already placed (x0, y0, x1, y1), by the grid cells they touch: a huge area has a thousand labels,
+        // and comparing each with all the others would take longer than a frame.
+        val placed = HashMap<Long, MutableList<DoubleArray>>()
+        fun cells(b: DoubleArray): List<Long> {
+            val out = ArrayList<Long>()
+            for (cx in floor(b[0] / CELL).toLong()..floor(b[2] / CELL).toLong())
+                for (cy in floor(b[1] / CELL).toLong()..floor(b[3] / CELL).toLong()) out += (cx shl 32) xor cy
+            return out
+        }
         val out = mutableListOf<MapLabel>()
         for (l in labels.filter { zoom >= it.minZoom }.sortedBy { priority(it) }) {
             val (x, y0) = pixel(l.at, zoom)
@@ -194,12 +206,15 @@ object PisteMapStyle {
             val box = doubleArrayOf(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
             // Station blocks are small and drawn underneath: always shown, never in the way.
             if (l.symbol == MapSymbol.STATION) { out += l; continue }
-            if (placed.any { overlaps(it, box) }) continue
-            placed += box
+            val cells = cells(box)
+            if (cells.any { c -> placed[c]?.any { overlaps(it, box) } == true }) continue
+            for (c in cells) placed.getOrPut(c) { mutableListOf() } += box
             out += l
         }
         return out
     }
+
+    private const val CELL = 128.0
 
     /** Lower is placed first. Huts come before lift names: on a ski map, lunch matters. */
     private fun priority(l: MapLabel): Int = when (l.symbol) {
