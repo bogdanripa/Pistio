@@ -56,6 +56,7 @@ import app.pistio.android.watch.WatchBridge
 import app.pistio.core.PistioCore
 import app.pistio.core.PistioJson
 import app.pistio.core.Time
+import app.pistio.core.social.SocialPoll
 import app.pistio.core.community.applying
 import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.Router
@@ -472,9 +473,9 @@ class AppContainer(app: Application) {
         scope.launch {
             var last = Time.now()
             while (true) {
-                kotlinx.coroutines.delay((app.pistio.core.social.SocialPoll.QUICK_S * 1000).toLong())
+                kotlinx.coroutines.delay((SocialPoll.QUICK_S * 1000).toLong())
                 val now = Time.now()
-                if (friends.foreground && now - last >= app.pistio.core.social.SocialPoll.intervalS(social.graph.value, now) - 1) {
+                if (friends.foreground && now - last >= SocialPoll.intervalS(social.graph.value, now) - 1) {
                     last = now
                     runCatching { connectServer(null) }
                 }
