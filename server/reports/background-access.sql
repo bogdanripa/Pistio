@@ -5,10 +5,10 @@
 -- legacy events for accounts with no snapshot. Settings counts cover snapshots only.
 -- "Not granted" includes never asked. "Enabled" describes the monitoring gate,
 -- not successful geofence registration, notification delivery or ski-day activation.
-WITH recent AS (
+WITH bounds AS (SELECT now() AS cutoff), recent AS (
     SELECT user_id, platform, ts, id, category, event, data
-    FROM logs
-    WHERE ts >= now() - interval '168 hours' AND ts < now()
+    FROM logs CROSS JOIN bounds
+    WHERE ts >= cutoff - interval '168 hours' AND ts < cutoff
       AND user_id IS NOT NULL AND user_id <> ''
       AND platform IN ('ios', 'android')
       AND ((category = 'ui' AND event = 'screen')
@@ -54,5 +54,6 @@ SELECT platform, count(*) AS active_users,
     count(*) FILTER (WHERE event = 'access' AND data->'reminders' = 'true'::jsonb) AS reminders,
     count(*) FILTER (WHERE event = 'access' AND data->'arrival' = 'true'::jsonb) AS arrival,
     count(*) FILTER (WHERE event = 'access' AND data->>'notifications' = 'granted') AS notifications_granted,
-    count(*) FILTER (WHERE event = 'access' AND data->>'notifications' = 'provisional') AS notifications_provisional
+    count(*) FILTER (WHERE event = 'access' AND data->>'notifications' = 'provisional') AS notifications_provisional,
+    count(*) FILTER (WHERE event = 'access' AND data->>'notifications' = 'not_granted') AS notifications_off
 FROM states GROUP BY platform ORDER BY platform;

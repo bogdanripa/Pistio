@@ -740,13 +740,13 @@ class PresenceManager(private val context: Context) {
             sp.t("Ski day", "Ziua de schi"), NotificationManager.IMPORTANCE_HIGH))
     }
 
-    private fun open(extra: String, code: Int, friendId: String? = null) = PendingIntent.getActivity(context, code,
-        Intent(context, MainActivity::class.java).putExtra(extra, true).apply { friendId?.let { putExtra(EXTRA_SHOW_FRIEND, it) } }
+    private fun open(extra: String, code: Int, friendId: String? = null, notice: String? = null) = PendingIntent.getActivity(context, code,
+        Intent(context, MainActivity::class.java).putExtra(extra, true).putExtra(EXTRA_NOTICE, notice).apply { friendId?.let { putExtra(EXTRA_SHOW_FRIEND, it) } }
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    private fun broadcast(action: String, code: Int) = PendingIntent.getBroadcast(context, code,
-        Intent(context, PresenceReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun broadcast(action: String, code: Int, notice: String? = null) = PendingIntent.getBroadcast(context, code,
+        Intent(context, PresenceReceiver::class.java).setAction(action).putExtra(EXTRA_NOTICE, notice), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private val canNotify get() = Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)
 
@@ -774,17 +774,23 @@ class PresenceManager(private val context: Context) {
             .setContentTitle(title).setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
+        val notice = if (kind == NudgeKind.FINISH) null else java.util.UUID.randomUUID().toString()
         when (kind) {
-            NudgeKind.START -> b.setContentIntent(open(EXTRA_START, 1))
-                .addAction(0, sp.t("Start", "Pornește"), open(EXTRA_START, 2))
-                .addAction(0, sp.t("Not today", "Nu azi"), broadcast(ACTION_NOT_TODAY, 3))
-            NudgeKind.WELCOME -> b.setContentIntent(open(EXTRA_WELCOME, 7))
-            NudgeKind.FRIENDS -> b.setContentIntent(open(EXTRA_WELCOME, 8, friendId))
+            NudgeKind.START -> b.setContentIntent(open(EXTRA_START, 1, notice = notice))
+                .addAction(0, sp.t("Start", "Pornește"), open(EXTRA_START, 2, notice = notice))
+                .addAction(0, sp.t("Not today", "Nu azi"), broadcast(ACTION_NOT_TODAY, 3, notice))
+            NudgeKind.WELCOME -> b.setContentIntent(open(EXTRA_WELCOME, 7, notice = notice))
+            NudgeKind.FRIENDS -> b.setContentIntent(open(EXTRA_WELCOME, 8, friendId, notice))
             NudgeKind.FINISH -> b.setContentIntent(open(EXTRA_FINISH, 4))
                 .addAction(0, sp.t("Finish", "Închei"), open(EXTRA_FINISH, 5))
                 .addAction(0, sp.t("Keep going", "Continui"), broadcast(ACTION_DISMISS, 6))
         }
-        context.getSystemService(NotificationManager::class.java).notify(if (kind == NudgeKind.FRIENDS) NOTIFICATION + 1 else NOTIFICATION, b.build())
+        try {
+            context.getSystemService(NotificationManager::class.java).notify(if (kind == NudgeKind.FRIENDS) NOTIFICATION + 1 else NOTIFICATION, b.build())
+            if (notice != null) Diag.log("presence", "scheduled", mapOf("kind" to kind.name.lowercase(), "noticeId" to notice))
+        } catch (_: SecurityException) {
+            Diag.log("presence", "failed", mapOf("kind" to kind.name.lowercase()))
+        }
     }
 
     companion object {
@@ -795,6 +801,15 @@ class PresenceManager(private val context: Context) {
         const val EXTRA_AUTO = "pistio.auto"
         /** "Bogdan is also skiing here" tapped: the map, on him. */
         const val EXTRA_SHOW_FRIEND = "pistio.showFriend"
+        private const val EXTRA_NOTICE = "app.pistio.NOTICE_ID"
+
+        fun interaction(intent: Intent, kind: String, action: String) {
+            val id = intent.getStringExtra(EXTRA_NOTICE) ?: return
+            intent.removeExtra(EXTRA_NOTICE)
+            if (runCatching { java.util.UUID.fromString(id) }.isSuccess)
+                Diag.log("presence", "interaction", mapOf("noticeId" to id, "kind" to kind, "action" to action))
+        }
+
         const val ACTION_GEOFENCE = "app.pistio.GEOFENCE"
         const val ACTION_WATCH = "app.pistio.WATCH_FIX"
         const val ACTION_LIFT_FENCE = "app.pistio.LIFT_FENCE"
@@ -836,7 +851,7 @@ class PresenceReceiver : BroadcastReceiver() {
         val container = (context.applicationContext as PistioApplication).container
         val presence = container.presence
         when (intent.action) {
-            PresenceManager.ACTION_NOT_TODAY -> { Diag.log("ui", "notification_action", mapOf("type" to "start", "action" to "not_today")); presence.notTodayPressed(); return }
+            PresenceManager.ACTION_NOT_TODAY -> { PresenceManager.interaction(intent, "start", "decline"); Diag.log("ui", "notification_action", mapOf("type" to "start", "action" to "not_today")); presence.notTodayPressed(); return }
             PresenceManager.ACTION_DISMISS -> { Diag.log("ui", "notification_action", mapOf("type" to "finish", "action" to "keep_going")); presence.cancelNotification(); return }
             PresenceManager.ACTION_UNDO -> { Diag.log("ui", "notification_action", mapOf("type" to "auto_start", "action" to "undo")); presence.undoAutoStart(); return }
         }

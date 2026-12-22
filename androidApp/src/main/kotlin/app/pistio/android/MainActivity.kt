@@ -201,6 +201,8 @@ class MainActivity : ComponentActivity() {
         }
         // From the ski-day reminder: "Start" / "Finish".
         if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME, false) == true) {
+            app.pistio.android.data.PresenceManager.interaction(intent,
+                if (intent.hasExtra(app.pistio.android.data.PresenceManager.EXTRA_SHOW_FRIEND)) "friends" else "welcome", "open")
             intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_WELCOME)
             Diag.log("ui", "notification_opened", mapOf("type" to if (intent.hasExtra(app.pistio.android.data.PresenceManager.EXTRA_SHOW_FRIEND)) "friends_here" else "welcome"))
             vm.container.presence.cancelNotification()
@@ -230,6 +232,7 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.getBooleanExtra(app.pistio.android.data.PresenceManager.EXTRA_START, false) == true) {
             Diag.log("ui", "notification_opened", mapOf("type" to "start"))
+            app.pistio.android.data.PresenceManager.interaction(intent, "start", "start")
             intent.removeExtra(app.pistio.android.data.PresenceManager.EXTRA_START)
             vm.container.presence.cancelNotification()
             vm.tab.value = Tab.SKI

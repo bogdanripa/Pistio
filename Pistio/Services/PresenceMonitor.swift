@@ -493,7 +493,15 @@ final class PresenceMonitor: NSObject {
             content.sound = .default
             content.categoryIdentifier = Self.friendsCategory
             content.userInfo = ["friendId": skiing[0].id]
-            try? await center.add(UNNotificationRequest(identifier: "pistio.presence.friends", content: content, trigger: nil))
+            let id = UUID().uuidString
+            content.userInfo["noticeId"] = id
+            content.userInfo["noticeKind"] = "friends"
+            do {
+                try await center.add(UNNotificationRequest(identifier: "pistio.presence.friends", content: content, trigger: nil))
+                Diag.log("presence", "scheduled", ["noticeId": id, "kind": "friends"])
+            } catch {
+                Diag.log("presence", "failed", ["noticeId": id, "kind": "friends"])
+            }
         }
     }
 
@@ -507,7 +515,23 @@ final class PresenceMonitor: NSObject {
         case .welcome: content.categoryIdentifier = Self.welcomeCategory
         default: content.categoryIdentifier = Self.startCategory
         }
-        center.add(UNNotificationRequest(identifier: "pistio.presence", content: content, trigger: nil))
+        if n.kind == .finish {
+            center.add(UNNotificationRequest(identifier: "pistio.presence", content: content, trigger: nil))
+        } else {
+            schedule(content, identifier: "pistio.presence", kind: n.kind == .welcome ? "welcome" : "start")
+        }
+    }
+
+    private func schedule(_ content: UNMutableNotificationContent, identifier: String, kind: String) {
+        let id = UUID().uuidString
+        content.userInfo["noticeId"] = id
+        content.userInfo["noticeKind"] = kind
+        center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil)) { error in
+            let event = error == nil ? "scheduled" : "failed"
+            Task { @MainActor in
+                Diag.log("presence", event, ["noticeId": id, "kind": kind])
+            }
+        }
     }
 
     func clearNotifications() {
@@ -621,6 +645,11 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         let kind = info["kind"] as? String ?? ""
         await MainActor.run {
+            if let id = info["noticeId"] as? String, UUID(uuidString: id) != nil,
+               let notice = info["noticeKind"] as? String, ["welcome", "start", "friends"].contains(notice) {
+                let choice = action == "notToday" ? "decline" : action == "start" ? "start" : "open"
+                Diag.log("presence", "interaction", ["noticeId": id, "kind": notice, "action": choice])
+            }
             Diag.log("ui", "notification_open", ["kind": kind, "category": category, "action": action])
             // A friend request (or its answer) pushed by the server: open Friends, where the prompt is.
             if kind.hasPrefix("friend_") { self.model.openedFriendNotification(kind: kind, userInfo: info); return }

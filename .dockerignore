@@ -1,7 +1,6 @@
 *
 !server/package.json
 !server/package-lock.json
-!server/server.js
-!server/overpass.js
-!server/shake.js
+!server/*.js
+!server/reports/*.sql
 !shared/catalog/skiareas.tsv

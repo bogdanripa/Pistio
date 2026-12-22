@@ -9,6 +9,7 @@
 
 import { createShakeMatcher } from './shake.js';
 import crypto from 'node:crypto';
+import { dashboard, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
 import pg from 'pg';
 import nodemailer from 'nodemailer';
 import zlib from 'node:zlib';
@@ -1007,6 +1008,9 @@ export function createApp({
     try {
       if (req.method === 'GET' && path === '/.well-known/apple-app-site-association') return send(res, 200, AASA);
       if (req.method === 'GET' && path === '/.well-known/assetlinks.json') return send(res, 200, ASSETLINKS);
+      if (req.method === 'GET' && path === '/api/admin/reactivation') {
+        return await dashboard(req, res, q, env.ANALYTICS_PASSWORD);
+      }
       for (const r of compiled) {
         const m = r.re.exec(path);
         if (!m) continue;
@@ -1036,6 +1040,7 @@ export function createApp({
 
 export async function migrate(pool) {
   await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
+  await pool.query(REACTIVATION_SCHEMA);
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
@@ -1067,6 +1072,15 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     // Beta sign-ups are kept at most 12 months (privacy policy, section 12).
     const purge = () => pool.query(`DELETE FROM testflight_requests WHERE created_at < now() - interval '12 months'`).catch(() => {});
     purge(); setInterval(purge, 24 * 3600 * 1000).unref();
+    // Refresh completed UTC days at startup and shortly after each UTC midnight.
+    const refreshMetrics = async () => {
+      try { await rollup(pool); }
+      catch (e) { console.error('reactivation:', e.message); }
+      const next = new Date();
+      next.setUTCHours(24, 5, 0, 0);
+      setTimeout(refreshMetrics, next.getTime() - Date.now()).unref();
+    };
+    void refreshMetrics();
     // Diagnostic logs 14 days, raw lift-queue samples 30 days.
     const purgeTelemetry = () => Promise.all([
       pool.query(`DELETE FROM logs WHERE ts < now() - interval '${LOG_RETENTION_DAYS} days'`),
