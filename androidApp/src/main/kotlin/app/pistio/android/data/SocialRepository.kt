@@ -45,6 +45,10 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     /** Called with every GET /api/social reply (quick messages ride along with it). */
     var onSocialReply: (String) -> Unit = {}
     private var synced = false
+
+    private val _blocked = MutableStateFlow<List<RequestPerson>>(emptyList())
+    /** People I blocked, as the server last said (Manage friends lists them, to unblock). */
+    val blocked: StateFlow<List<RequestPerson>> = _blocked.asStateFlow()
     private val aliasFile = File(dir, "aliases.json")
 
     private val _graph = MutableStateFlow(read(graphFile) { PistioJson.decodeSocial(it) } ?: SocialGraph())
@@ -207,6 +211,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
                 // The first sync after launch only catches up (no "new friend" for everyone already there).
                 if (synced && fresh.isNotEmpty()) onNewFriends(fresh)
                 synced = true
+                PistioJson.decodeBlocked(raw)?.let { _blocked.value = it }
                 onSocialReply(raw)
             }
         }
@@ -337,6 +342,49 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
         app.pistio.android.Usage.tap("friend_remove", emptyMap())
         save(_graph.value.removeFriend(id))
         scope.launch { runCatching { server.removeFriend(id) } }
+    }
+
+    /** Block [person] on the server, then here. False when the server couldn't be reached (nothing changes then). */
+    suspend fun block(person: RequestPerson): Boolean = blockCall("block", person) { server.block(person.id) }.also { ok ->
+        if (ok) withContext(Dispatchers.Main) { save(_graph.value.removeFriend(person.id)) }
+    }
+
+    /** Takes the block back. It doesn't make us friends again. */
+    suspend fun unblock(person: RequestPerson): Boolean = blockCall("unblock", person) { server.unblock(person.id) }
+
+    private suspend fun blockCall(what: String, person: RequestPerson, call: suspend () -> String): Boolean {
+        app.pistio.android.Usage.tap("friend_$what")
+        // Demo friends live on this phone only.
+        if (person.id.startsWith("demo-")) {
+            _blocked.value = _blocked.value.filter { it.id != person.id } + (if (what == "block") listOf(person) else emptyList())
+            return true
+        }
+        return try {
+            PistioJson.decodeBlocked(call())?.let { _blocked.value = it }
+            app.pistio.android.Diag.log("friends", "${what}ed")
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            app.pistio.android.Diag.log("friends", "${what}_failed", mapOf("status" to PistioServer.status(e)), "warn")
+            false
+        }
+    }
+
+    /** Report what [userId] typed to me. False when the server couldn't be reached. */
+    suspend fun reportMessages(userId: String): Boolean {
+        app.pistio.android.Usage.tap("friend_report")
+        if (userId.startsWith("demo-")) return true
+        return try {
+            server.reportMessages(app.pistio.core.social.QuickMessages.newId(), userId)
+            app.pistio.android.Diag.log("messages", "reported")
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            app.pistio.android.Diag.log("messages", "report_failed", mapOf("status" to PistioServer.status(e)), "warn")
+            false
+        }
     }
 
     /** Testing and demos only: make someone a friend directly. */

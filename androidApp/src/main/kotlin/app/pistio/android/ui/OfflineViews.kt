@@ -2,20 +2,15 @@ package app.pistio.android.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +45,6 @@ import app.pistio.core.activity.ActivityKind
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.BatteryGauge
 import app.pistio.core.social.FriendLive
-import app.pistio.core.social.HeadingTo
 import app.pistio.core.social.OfflineState
 
 /**
@@ -73,24 +67,6 @@ fun OfflineBadge(vm: AppViewModel, sp: Speech) {
             Modifier.size(16.dp), tint = tint)
         Spacer(Modifier.width(6.dp))
         Text(state.label(sp, pending), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = tint, maxLines = 2)
-    }
-}
-
-/** In a friend's sheet: where they're heading and when they should get there, as their phone last said. */
-@Composable
-fun FriendHeadingRow(heading: HeadingTo, updatedAt: Double, sp: Speech) {
-    var now by remember { mutableStateOf(Time.now()) }
-    LaunchedEffect(heading) { while (true) { now = Time.now(); kotlinx.coroutines.delay(30_000) } }
-    Row(Modifier.fillMaxWidth().testTag("friendHeading").clip(RoundedCornerShape(20.dp))
-        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Flag, null, Modifier.size(36.dp).clip(CircleShape).background(Brand.Blue.copy(alpha = 0.12f)).padding(8.dp), tint = Brand.Blue)
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(FriendLive.headingTitle(heading, sp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2)
-            Text(listOfNotNull(FriendLive.etaText(heading, now, sp),
-                sp.t("said ${FriendLive.ago(now - updatedAt, sp)}", "spus ${FriendLive.ago(now - updatedAt, sp)}")).joinToString(" · "),
-                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
@@ -163,18 +139,4 @@ fun batteryColor(tone: BatteryGauge.Tone): Color = when (tone) {
     BatteryGauge.Tone.LOW -> Color(0xFFF59E12)
     BatteryGauge.Tone.CRITICAL -> Color(0xFFE02E29)
     BatteryGauge.Tone.STALE -> Color.Gray
-}
-
-/** "Show on map" on a friend's sheet: off when there's no position to show; says how old an old one is. */
-@Composable
-fun ShowOnMapButton(enabled: Boolean, stale: Boolean, ago: String, sp: Speech, onClick: () -> Unit) {
-    androidx.compose.material3.OutlinedButton(onClick = onClick, enabled = enabled,
-        modifier = Modifier.fillMaxWidth().testTag("showOnMap"),
-        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Brand.Blue)) {
-        Icon(Icons.Filled.Map, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(sp.t("Show on map", "Arată pe hartă"), fontWeight = FontWeight.Bold)
-        if (enabled && stale) Text("  · " + sp.t("last seen $ago ago", "văzut acum $ago"),
-            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-    }
 }

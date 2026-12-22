@@ -257,6 +257,8 @@ class QuickMessagesTest {
         assertEquals("Got us a table ☕", QuickMessages.text(m, ro))
         assertTrue(m.isPending && m.isTyped)
         assertTrue(QuickMessages.body(m).contains("\"code\":\"text\"") && QuickMessages.body(m).contains("\"text\":\"Got us a table ☕\""))
+        assertEquals(140, QuickMessages.limit("a".repeat(200)).length)
+        assertEquals(139, QuickMessages.limit("a".repeat(139) + "🙂").length)
         // One-tap messages carry no text at all.
         assertFalse(QuickMessages.body(msg("a", me, QuickCode.ETA, 1.0)).contains("\"text\""))
         val push = mapOf("kind" to "friend_message", "id" to "abcdefgh1", "fromId" to sergiu, "toId" to me, "code" to "text", "text" to "Hi", "at" to "1000")

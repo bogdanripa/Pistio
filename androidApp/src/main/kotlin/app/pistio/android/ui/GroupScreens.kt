@@ -45,11 +45,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.core.Time
 import app.pistio.core.i18n.Speech
+import app.pistio.core.social.FriendCard
 import app.pistio.core.social.GroupMember
 import app.pistio.core.social.SkiGroup
 import app.pistio.core.social.SkiMode
@@ -76,6 +78,9 @@ fun GroupScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
     var renaming by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var requested by remember { mutableStateOf(setOf<String>()) }
+    // A tap on someone opens their card (friend or not: "Add friend" is there too).
+    var card by remember { mutableStateOf<String?>(null) }
+    card?.let { id -> FriendSheet(vm, id, onDismiss = { card = null }) }
     fun share(reset: Boolean) {
         val group = g ?: return
         scope.launch {
@@ -112,7 +117,8 @@ fun GroupScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
                 val me = m.id == vm.userId
                 val friend = graph.isFriend(m.id)
                 val pending = m.id in requested || requests.outgoing.any { it.to?.id == m.id }
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().then(if (me) Modifier else Modifier.clickable { card = m.id }).testTag("group_member").padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     PersonAvatar(m.name, m.picture ?: graph.friends.firstOrNull { it.id == m.id }?.picture, 38)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(if (me) sp.t("${m.name} (you)", "${m.name} (tu)") else m.name, fontWeight = FontWeight.Medium)
@@ -120,14 +126,14 @@ fun GroupScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (!me && !friend) {
-                        if (pending) Text(sp.t("Requested", "Cerere trimisă"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (pending) Text(FriendCard.requestSent(sp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else TextButton(onClick = {
                             requested = requested + m.id
                             scope.launch {
                                 val (ok, text) = vm.social.sendRequest(m.id, null, "", sp.lang)
                                 if (!ok) { requested = requested - m.id; vm.social.groupNote.value = text }
                             }
-                        }) { Text(sp.t("Add friend", "Adaugă prieten")) }
+                        }) { Text(FriendCard.addFriend(sp)) }
                     }
                     if (owner && !me) TextButton(onClick = { vm.social.removeMember(g, m.id, sp.lang) }) {
                         Text(sp.t("Remove", "Scoate"), color = MaterialTheme.colorScheme.error)

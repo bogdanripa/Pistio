@@ -487,9 +487,15 @@ object QuickMessages {
 
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
+    /** What fits in the box: [MAX_TEXT] long, one line, never half an emoji. */
+    fun limit(text: String): String {
+        val s = text.replace('\n', ' ')
+        return if (s.length <= MAX_TEXT) s else s.take(MAX_TEXT).let { if (it.last().isHighSurrogate()) it.dropLast(1) else it }
+    }
+
     /** What I typed, as a message to [toId]: one line, nothing around it. Null when there's nothing to send. */
     fun typed(text: String, id: String, fromId: String, toId: String, now: Double): QuickMessage? {
-        val s = text.trim().replace(Regex("\\s+"), " ")
+        val s = limit(text).trim().replace(Regex("\\s+"), " ")
         if (s.isEmpty()) return null
         return QuickMessage(id = id, fromId = fromId, toId = toId, code = QuickCode.TEXT.wire, at = now, state = QuickMessage.PENDING, text = s)
     }

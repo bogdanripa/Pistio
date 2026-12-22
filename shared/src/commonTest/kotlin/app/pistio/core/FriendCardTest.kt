@@ -3,7 +3,13 @@ package app.pistio.core
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
+import app.pistio.core.social.Bond
 import app.pistio.core.social.CardNumber
+import app.pistio.core.social.Friend
+import app.pistio.core.social.FriendRequest
+import app.pistio.core.social.FriendRequests
+import app.pistio.core.social.RequestPerson
+import app.pistio.core.social.SocialGraph
 import app.pistio.core.social.FriendCard
 import app.pistio.core.social.QuickMessage
 import kotlin.test.Test
@@ -43,9 +49,19 @@ class FriendCardTest {
     }
 
     @Test
+    fun addFriendFromTheCard() {
+        val matei = RequestPerson("m", "Matei Dobre")
+        val graph = SocialGraph()
+        assertEquals(Bond.NOT_YET, FriendCard.bond("m", graph, FriendRequests()))
+        assertEquals(Bond.ASKED, FriendCard.bond("m", graph, FriendRequests(outgoing = listOf(FriendRequest("r", to = matei)))))
+        val asked = FriendRequests(incoming = listOf(FriendRequest("r", from = matei)))
+        assertEquals(Bond.THEY_ASKED, FriendCard.bond("m", graph, asked))
+        assertEquals(Bond.NOT_YET, FriendCard.bond("other", graph, asked))
+        assertEquals(Bond.FRIENDS, FriendCard.bond("m", SocialGraph(friends = listOf(Friend("m", "Matei Dobre", 1.0))), asked))
+    }
+
+    @Test
     fun reportAndBlock() {
-        assertEquals("""{"userId":"google:1"}""", FriendCard.blockBody("google:1"))
-        assertEquals("""{"id":"r1","userId":"google:1"}""", FriendCard.reportBody("google:1", "r1"))
         val typed = QuickMessage("a", "them", "me", "text", at = 1.0, text = "hi")
         assertTrue(FriendCard.canReport(listOf(typed), "me"))
         // Mine, or a one-tap one of theirs: nothing to report.

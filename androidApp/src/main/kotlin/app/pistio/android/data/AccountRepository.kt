@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * account from the system sheet; no password ever touches Pistio.
  */
 const val PRIVACY_URL = "https://pistioapp.com/privacy.html"
+const val TERMS_URL = "https://pistioapp.com/terms.html"
 
 class AccountRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)

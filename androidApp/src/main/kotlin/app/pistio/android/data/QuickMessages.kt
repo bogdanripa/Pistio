@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
 /**
- * One-tap messages with friends (Shared [QuickMessages] / [QuickInbox], server/messages.js).
+ * Messages with friends, one-tap and typed (Shared [QuickMessages] / [QuickInbox], server/messages.js).
  *
  * Battery first: nothing polls. A message I tap goes through the offline [UploadStore] right away when there's signal
  * (one POST), or waits there until there is. Theirs arrive by push (added from the push itself, no fetch), and the
@@ -35,7 +35,7 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
             if (u.kind == QuickInbox.KIND) QuickMessages.idOf(u.body)?.let { id ->
                 when (UploadQueue.outcome(status)) {
                     UploadOutcome.SENT -> change { inbox.sent(id) }
-                    UploadOutcome.DROPPED -> change { inbox.failed(id) }
+                    UploadOutcome.DROPPED -> change { inbox.failed(id, status) }
                     else -> {}
                 }
             }
@@ -50,8 +50,15 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
     }
 
     /** One tap: shown at once (pending), sent now when online, otherwise when the connection is back. */
-    fun send(s: QuickSuggestion, to: String) {
-        val m = s.message(QuickMessages.newId(), meId(), to, Time.now())
+    fun send(s: QuickSuggestion, to: String) = send(s.message(QuickMessages.newId(), meId(), to, Time.now()), to)
+
+    /** "Write your own". False when there was nothing to send. */
+    fun sendText(text: String, to: String): Boolean {
+        send(QuickMessages.typed(text, QuickMessages.newId(), meId(), to, Time.now()) ?: return false, to)
+        return true
+    }
+
+    private fun send(m: QuickMessage, to: String) {
         change { inbox.add(m) }
         Diag.log("messages", "sent", mapOf("code" to m.code, "reply" to (m.replyTo != null), "online" to Connectivity.isOnline))
         if (to.startsWith("demo-")) { change { inbox.sent(m.id) }; return }
@@ -67,12 +74,15 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
         return m
     }
 
-    /** The `messages` part of GET /api/social (the sync the app does when it opens). */
+    /** The messages in GET /api/social (the sync the app does when it opens). */
     fun merge(raw: String) {
         if (!raw.contains("\"messages\"")) return
         val server = QuickMessages.decodeServer(raw)
         change { inbox.merge(server, friendIds(), meId(), Time.now()) }
     }
+
+    /** I blocked them: the conversation goes from this phone too. */
+    fun forget(friendId: String) = change { inbox.forget(friendId, meId()) }
 
     fun clear() = change { inbox.load("[]") }
 

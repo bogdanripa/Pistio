@@ -3,15 +3,18 @@ package app.pistio.core.social
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
+import app.pistio.core.routing.Route
+import app.pistio.core.routing.RouteAdvice
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** `blocked` in the server's replies (server/moderation.js). */
 @Serializable
 data class BlockedPeople(val blocked: List<RequestPerson>? = null)
+
+/** [FriendCard.bond]. */
+enum class Bond { FRIENDS, NOT_YET, ASKED, THEY_ASKED }
 
 /** A big number with its small unit: "1.1" "KM". */
 data class CardNumber(val value: String, val unit: String)
@@ -58,9 +61,25 @@ object FriendCard {
         else -> sp.t("stopped here", "stă aici")
     }
 
+    /** For screen readers: "Battery 64%". */
+    fun batteryName(sp: Speech) = sp.t("Battery", "Baterie")
+
     /** Under the battery: "battery", or its age when the reading is old. */
     fun batteryLabel(updatedAt: Double, now: Double, sp: Speech): String =
         if (BatteryGauge.isStale(updatedAt, now)) FriendLive.ago(now - updatedAt, sp) else sp.t("battery", "baterie")
+
+    // Someone from a group who isn't my friend (yet).
+
+    /** Where the two of us stand: a request I sent, one they sent, or neither. */
+    fun bond(id: String, graph: SocialGraph, requests: FriendRequests): Bond = when {
+        graph.isFriend(id) -> Bond.FRIENDS
+        requests.incoming.any { it.from?.id == id } -> Bond.THEY_ASKED
+        requests.outgoing.any { it.to?.id == id } -> Bond.ASKED
+        else -> Bond.NOT_YET
+    }
+    fun addFriend(sp: Speech) = sp.t("Add friend", "Adaugă prieten")
+    fun requestSent(sp: Speech) = sp.t("Request sent", "Cerere trimisă")
+    fun acceptRequest(sp: Speech) = sp.t("Accept friend request", "Acceptă cererea de prietenie")
 
     // The conversation.
 
@@ -83,6 +102,11 @@ object FriendCard {
 
     fun getTogether(sp: Speech) = sp.t("Get together", "Vedeți-vă").uppercase()
     fun takeMeThere(sp: Speech) = sp.t("Take me there", "Du-mă acolo")
+    /** Under it: "≈ 9 min · 1 lift". */
+    fun wayLine(route: Route, sp: Speech): String {
+        val n = RouteAdvice.lifts(route)
+        return RouteAdvice.about(route.duration) + when (n) { 0 -> ""; 1 -> " · 1 lift"; else -> sp.t(" · $n lifts", " · $n lifturi") }
+    }
     fun showOnMap(sp: Speech) = sp.t("Show on map", "Arată pe hartă")
 
     // Report or block.
@@ -91,21 +115,16 @@ object FriendCard {
     fun report(sp: Speech) = sp.t("Report messages", "Raportează mesajele")
     fun block(name: String, sp: Speech) = FriendsSkiing.firstName(name).let { sp.t("Block $it", "Blochează pe $it") }
     fun blockText(sp: Speech) = sp.t(
-        "You'll stop being friends. Neither of you can see or message the other, even in a group. They aren't told. Reporting sends us the last messages they typed to you.",
-        "Nu mai sunteți prieteni. Niciunul nu îl mai vede și nu îi mai scrie celuilalt, nici într-un grup. Nu află de la noi. Dacă raportezi, primim ultimele mesaje pe care ți le-a scris.")
+        "Blocking ends the friendship. Neither of you can see or message the other, even in a group. We don't tell them.",
+        "Dacă blochezi, nu mai sunteți prieteni. Nu vă mai vedeți și nu vă mai puteți scrie, nici într-un grup. Nu îi spunem.")
+    fun reportText(sp: Speech) = sp.t("Reporting sends us the last messages they typed to you.",
+        "Dacă raportezi, primim ultimele mesaje pe care ți le-a scris.")
     fun reported(sp: Speech) = sp.t("Reported. Thanks, we'll read it.", "Raportat. Mulțumim, citim ce a scris.")
     fun blockedTitle(sp: Speech) = sp.t("Blocked", "Blocați")
-    fun blockedLine(name: String, sp: Speech) = FriendsSkiing.firstName(name).let { sp.t("You blocked $it.", "$it: persoană blocată.") }
     fun unblock(sp: Speech) = sp.t("Unblock", "Deblochează")
     fun unblockNote(sp: Speech) = sp.t("Unblocking doesn't make you friends again: send a request or an invite.",
         "Deblocarea nu vă face din nou prieteni: trimite o cerere sau o invitație.")
     fun offline(sp: Speech) = sp.t("Couldn't reach Pistio. Try again when you have signal.", "Nu am putut ajunge la Pistio. Încearcă din nou când ai semnal.")
-
-    /** UploadQueue kinds: both wait for a signal like messages do. */
-    const val KIND_BLOCK = "blocks"
-    const val KIND_REPORT = "message-reports"
-    fun blockBody(userId: String): String = buildJsonObject { put("userId", userId) }.toString()
-    fun reportBody(userId: String, id: String): String = buildJsonObject { put("id", id); put("userId", userId) }.toString()
 
     /** Is there something typed by them that could be reported? */
     fun canReport(thread: List<QuickMessage>, meId: String): Boolean = thread.any { it.isTyped && it.fromId != meId }
