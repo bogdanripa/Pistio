@@ -390,20 +390,10 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         try {
             val map = withContext(Dispatchers.IO) {
                 if (forceBusyLoads > 0) { forceBusyLoads--; throw OverpassBusy() } // debug hook (tests)
-                val file = File(dir, "${info.id}.json")
-                if (forceRefresh || !file.exists()) {
-                    val t1 = System.currentTimeMillis()
-                    val (text, from, etag) = download(info)
-                    source = from
-                    downloadMs = System.currentTimeMillis() - t1
-                    file.writeText(text)
-                    checked(info.id, etag)
-                    if (_downloaded.value.none { it.id == info.id }) {
-                        _downloaded.value = _downloaded.value + info
-                        downloadedFile.writeText(PistioJson.encodeResorts(_downloaded.value))
-                    }
-                }
-                OsmImporter.build(info.id, info.name, file.readText())
+                val loaded = load(info, fresh = forceRefresh)
+                source = loaded.source
+                downloadMs = loaded.downloadMs
+                loaded.map
             }
             if (map.ways.isEmpty()) throw IllegalStateException("no slopes or lifts found here")
             synchronized(recent) { recent[info.id] = map }
@@ -447,19 +437,8 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         val info = (_downloaded.value + ResortInfo.presets).firstOrNull { it.box.contains(c) } ?: ResortInfo.around(c)
         synchronized(recent) { recent[info.id] }?.let { return it }
         return try {
-            val map = withContext(Dispatchers.IO) {
-                val file = File(dir, "${info.id}.json")
-                if (!file.exists()) {
-                    val (text, _, etag) = download(info)
-                    file.writeText(text)
-                    checked(info.id, etag)
-                    if (_downloaded.value.none { it.id == info.id }) {
-                        _downloaded.value = _downloaded.value + info
-                        downloadedFile.writeText(PistioJson.encodeResorts(_downloaded.value))
-                    }
-                }
-                OsmImporter.build(info.id, info.name, file.readText())
-            }
+            // An area known to have no slopes or lifts isn't downloaded again for every day skied there.
+            val map = withContext(Dispatchers.IO) { load(info, emptyIsFine = true).map }
             if (map.ways.isEmpty()) return null
             synchronized(recent) { recent[info.id] = map }
             app.pistio.android.Diag.log("area", "load_for_day", mapOf("id" to info.id))
@@ -468,6 +447,39 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             app.pistio.android.Diag.error("area", "load_for_day_failed", e, mapOf("id" to info.id))
             null
         }
+    }
+
+    private class Loaded(val map: ResortMap, val source: String, val downloadMs: Long)
+
+    /**
+     * The area's map from this phone, else downloaded and saved. Only a map that opens is ever saved, and a saved one
+     * that doesn't open any more is thrown away and downloaded again. Blocking: call it off the main thread.
+     */
+    private fun load(info: ResortInfo, fresh: Boolean = false, emptyIsFine: Boolean = false): Loaded {
+        val file = File(dir, "${info.id}.json")
+        if (!fresh && file.exists()) {
+            val text = file.readText()
+            try {
+                val map = OsmImporter.build(info.id, info.name, text)
+                if (emptyIsFine || map.ways.isNotEmpty()) return Loaded(map, "disk", 0)
+            } catch (e: Exception) {
+                app.pistio.android.Diag.error("area", "saved_map_unusable", e, mapOf("id" to info.id, "bytes" to file.length()))
+                file.delete()
+            }
+        }
+        val t = System.currentTimeMillis()
+        val (text, source, etag) = download(info)
+        val downloadMs = System.currentTimeMillis() - t
+        val map = OsmImporter.build(info.id, info.name, text)
+        // An answer with nothing in it never replaces a map I have.
+        if ((map.ways.isNotEmpty() || !file.exists()) && file.writeWhole(text)) {
+            checked(info.id, etag)
+            if (_downloaded.value.none { it.id == info.id }) {
+                _downloaded.value = _downloaded.value + info
+                downloadedFile.writeWhole(PistioJson.encodeResorts(_downloaded.value))
+            }
+        }
+        return Loaded(map, source, downloadMs)
     }
 
     /** A downloaded map, where it came from, and the version of the ready-made file if it was one. */
