@@ -271,7 +271,7 @@ struct GroupChatView: View {
         } else {
             VStack(spacing: 10) {
                 TileRows(labels: shown.map(\.label)) { tile($0) }
-                write
+                write.fixedSize(horizontal: false, vertical: true) // as tall as its words, not all the room left
             }
             .padding(.horizontal, 16)
         }

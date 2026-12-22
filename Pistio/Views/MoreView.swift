@@ -37,13 +37,13 @@ struct MoreView: View {
                         Label(sp.texts.notifications, systemImage: "bell.badge")
                     }
                     Button { showContribute = true } label: {
-                        Label(sp.texts.improveTheMap, systemImage: "map")
+                        row(sp.texts.improveTheMap, "map")
                     }
                     Button { showProblem = true } label: {
-                        Label(sp.texts.reportAProblem, systemImage: "flag")
+                        row(sp.texts.reportAProblem, "flag")
                     }
                     Button { showSettings = true } label: {
-                        Label(sp.texts.settings, systemImage: "gearshape")
+                        row(sp.texts.settings, "gearshape")
                     }
                 }
             }
@@ -52,5 +52,15 @@ struct MoreView: View {
         .sheet(isPresented: $showContribute) { ContributeView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showProblem) { ReportProblemSheet() }
+    }
+
+    /// Looks like the `NavigationLink` above it: all four rows lead somewhere, so all four read the same.
+    private func row(_ title: String, _ symbol: String) -> some View {
+        HStack {
+            Label { Text(title).foregroundStyle(Color.primary) } icon: { Image(systemName: symbol) }
+            Spacer()
+            Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
     }
 }

@@ -651,6 +651,8 @@ struct StartPanel: View {
                     .font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                 Text((name ?? sp.texts.letsGo).uppercased())
                     .font(.display(32)).foregroundStyle(.white).fitLines(2, scale: 0.6)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1) // bigger, a long name leaves no map on a small phone
                 if skiing.isEmpty {
                     Text(sp.texts.runsLiftsSpeedAndWhere)
                         .font(.body(15)).foregroundStyle(.white.opacity(0.72))
