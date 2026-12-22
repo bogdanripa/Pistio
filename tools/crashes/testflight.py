@@ -62,9 +62,12 @@ def one_line(s, n):
 
 
 def crashed_thread(log, n=25):
-    """The exception lines and the start of the thread that crashed."""
+    """The exception lines, where an uncaught exception came from (when there is one) and the start of the crashed thread."""
     head = [l for l in log.splitlines() if re.match(r"(Exception Type|Exception Codes|Termination Reason|Triggered by Thread):", l)]
     m = re.search(r"^Thread \d+(?: name:.*\nThread \d+)? Crashed:.*\n((?:.+\n?)*)", log, re.M)
+    e = re.search(r"^Last Exception Backtrace:\s*\n((?:.+\n?)*)", log, re.M)
+    if e:
+        head += ["Last Exception Backtrace:"] + e.group(1).splitlines()[:n] + ["Crashed thread:"]
     return head + (m.group(1).splitlines()[:n] if m else [])
 
 
@@ -116,6 +119,8 @@ def main():
         sys.exit(f"Apple answered {e.code}: {one_line(e.read().decode(errors='replace'), 500)}")
     except subprocess.CalledProcessError as e:
         sys.exit(f"openssl couldn't sign with that key: {one_line(e.stderr.decode(errors='replace'), 300)}")
+    if count:
+        print("\nTrust a Pistio function name only on lines whose library is Pistio: Apple also puts them on system libraries' lines.")
     print(f"\n{count} TestFlight crash report(s) in the last {a.hours:g} hours.")
 
 

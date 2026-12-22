@@ -5,7 +5,7 @@
 
 Reads the `stack` or `trace` of a `crash` log event. Understands `Pistio +123456` (MetricKit) and
 `3  Pistio  0x0000000102f4c1a8 Pistio + 123456` (our own handler). Only Pistio's frames change. The symbols come from
-that build's .xcarchive, looked for in Xcode's Archives folder and ~/.pistio/archives, or from --dsym.
+that build's .xcarchive, looked for where the ship scripts and Xcode leave them (ARCHIVES), or from --dsym.
 """
 import argparse
 import pathlib
@@ -15,7 +15,8 @@ import subprocess
 import sys
 
 HOME = pathlib.Path.home()
-ARCHIVES = [HOME / "Library/Developer/Xcode/Archives", HOME / ".pistio/archives"]
+ARCHIVES = [HOME / "Library/Developer/Xcode/Archives", HOME / ".pistio/archives",
+            HOME / "git/Pistio/build", HOME / "git/Pistio-reports/build"]
 FRAME = re.compile(r"^(?:\d+\s+)?Pistio\s+(?:0x[0-9a-fA-F]+\s+Pistio\s+)?\+\s*(\d+)")
 BASE = 0x100000000  # where an iOS app's code starts before it's moved around in memory
 
