@@ -14,6 +14,7 @@
 
 import { quietHours } from './versions.js';
 import { NOTIFY_TYPES, allows } from './notifyprefs.js';
+import { texts } from './texts.js';
 
 export { NOTIFY_TYPES, allows };
 
@@ -63,20 +64,17 @@ export const SNOW_RADIUS_KM = 250;
 export const OPENING_AHEAD_DAYS = 3;
 
 export function seasonText(kind, areaName, opensOn, lang) {
-  const ro = lang === 'ro';
+  const t = texts(lang);
   if (kind === 'announced') {
-    const day = new Date(`${opensOn}T12:00:00Z`).toLocaleDateString(ro ? 'ro-RO' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-    return ro ? { title: `${areaName} se deschide ${day}`, body: 'Începe sezonul. Pistio te așteaptă pe pârtie.' }
-      : { title: `${areaName} opens on ${day}`, body: 'The season is starting. Pistio is ready when you are.' };
+    const day = new Date(`${opensOn}T12:00:00Z`).toLocaleDateString(t('locale'), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    return { title: t('areaOpensOn', { place: areaName, day }), body: t('areaOpensBody') };
   }
-  return ro ? { title: `A început sezonul la ${areaName}`, body: 'Primii schiori sunt deja pe pârtie.' }
-    : { title: `The season is on at ${areaName}`, body: 'The first skiers are on the slopes today.' };
+  return { title: t('seasonOn', { place: areaName }), body: t('seasonOnBody') };
 }
 
 export function snowText(cm, areaName, lang) {
-  return lang === 'ro'
-    ? { title: `${cm} cm de zăpadă proaspătă la ${areaName}`, body: 'Pârtiile te așteaptă.' }
-    : { title: `${cm} cm of fresh snow at ${areaName}`, body: 'The slopes are waiting.' };
+  const t = texts(lang);
+  return { title: t('freshSnow', { cm, place: areaName }), body: t('freshSnowBody') };
 }
 
 /** Open-Meteo: snowfall in cm over the last day at a point (and its elevation, if known). */

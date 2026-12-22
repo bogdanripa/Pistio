@@ -288,6 +288,8 @@ language stops the build.
   reports a phone's language if the app declares it, so it also goes in `CFBundleLocalizations` in `project.yml`, with
   its permission prompts in `Resources/<lang>.lproj/InfoPlist.strings`.
 
+The server's notifications work the same way, from `server/strings/en.json` and `ro.json` (`server/texts.js`).
+
 ## Watches
 
 Both watch apps are companions. The phone does GPS, routing and speech; the watch shows the next

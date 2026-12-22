@@ -11,6 +11,7 @@
 
 import { allows } from './notifyprefs.js';
 import { onlyDayPosition, DAY_POSITION_QUIET_S } from './friendrequests.js';
+import { texts } from './texts.js';
 
 export const VERSION_SCHEMA = `
 CREATE TABLE IF NOT EXISTS app_builds (
@@ -64,10 +65,10 @@ export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseK
       [t - RECORDING_WINDOW_S, t - DAY_POSITION_QUIET_S]);
     let sent = 0;
     for (const row of r.rows) {
-      const ro = row.lang === 'ro';
+      const say = texts(row.lang);
       const out = await push.send([row], {
-        title: ro ? 'Versiune nouă Pistio' : 'New Pistio version',
-        body: ro ? `Pistio ${row.version} (${row.build}) e gata de instalat.` : `Pistio ${row.version} (${row.build}) is ready to install.`,
+        title: say('updateTitle'),
+        body: say('updateBody', { version: row.version, build: row.build }),
         data: { kind: 'update', channel: row.channel, build: String(row.build), url: CHANNEL_URLS[row.channel] },
         quiet: true,
       });

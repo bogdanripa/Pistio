@@ -12,6 +12,7 @@
 //   weather-model estimate, not a station reading; whatever is missing is left out, never guessed.
 
 import { allows } from './notifyprefs.js';
+import { texts } from './texts.js';
 
 export const BRIEFING_SCHEMA = `
 CREATE TABLE IF NOT EXISTS resort_stays (
@@ -124,20 +125,16 @@ export function reliable(stay, t) {
 }
 
 const EMOJI = { clear: '☀️', partly: '🌤️', cloudy: '☁️', fog: '🌫️', drizzle: '🌧️', rain: '🌧️', snow: '🌨️', storm: '⛈️' };
-const SKY = {
-  en: { clear: 'sunny', partly: 'partly cloudy', cloudy: 'overcast', fog: 'foggy', drizzle: 'drizzle', rain: 'rain', snow: 'snow', storm: 'thunderstorms' },
-  ro: { clear: 'senin', partly: 'parțial noros', cloudy: 'înnorat', fog: 'ceață', drizzle: 'burniță', rain: 'ploaie', snow: 'ninsoare', storm: 'furtună' },
-};
 
 /**
  * The push. "Good morning, Madonna di Campiglio! ☀️" / "Warmer and sunnier than yesterday. Forecast: −3°C (+4°), feels
  * like −6°C (+5°), sunny (yesterday snow), 7 h of sun (+5 h)." Without yesterday: just the forecast.
  */
 export function briefingText(c, areaName, lang, fahrenheit) {
-  const ro = lang === 'ro'; const L = ro ? 'ro' : 'en';
+  const say = texts(lang);
   const deg = (v) => Math.round(fahrenheit ? v * 1.8 + 32 : v);
   const num = (v) => (v < 0 ? `−${Math.abs(v)}` : `${v}`);
-  const diff = (v, unit) => (v === 0 ? (ro ? 'la fel' : 'same') : `${v > 0 ? '+' : '−'}${Math.abs(v)}${unit}`);
+  const diff = (v, unit) => (v === 0 ? say('same') : `${v > 0 ? '+' : '−'}${Math.abs(v)}${unit}`);
   const t = c.today; const y = c.yesterday || {};
   const both = (k) => t[k] !== null && t[k] !== undefined && y[k] !== null && y[k] !== undefined;
   const vs = (text) => (text === null ? '' : ` (${text})`);
@@ -147,22 +144,22 @@ export function briefingText(c, areaName, lang, fahrenheit) {
   const dSun = both('sunH') ? Math.round(t.sunH) - Math.round(y.sunH) : null;
   const unit = fahrenheit ? '°F' : '°C';
   const parts = [`${num(deg(t.tempC))}${unit}${vs(dTemp === null ? null : diff(dTemp, '°'))}`];
-  if (t.feelsC !== null) parts.push(`${ro ? 'se simt ca' : 'feels like'} ${num(deg(t.feelsC))}${unit}${vs(dFeels === null ? null : diff(dFeels, '°'))}`);
+  if (t.feelsC !== null) parts.push(`${say('feelsLike', { temp: `${num(deg(t.feelsC))}${unit}` })}${vs(dFeels === null ? null : diff(dFeels, '°'))}`);
   const sky = skyOf(t.code); const was = skyOf(y.code);
-  if (sky) parts.push(`${SKY[L][sky]}${vs(!was ? null : sky === was ? (ro ? 'la fel' : 'same') : `${ro ? 'ieri' : 'yesterday'} ${SKY[L][was]}`)}`);
-  if (t.sunH !== null) parts.push(`${Math.round(t.sunH)} h ${ro ? 'de soare' : 'of sun'}${vs(dSun === null ? null : diff(dSun, ' h'))}`);
+  if (sky) parts.push(`${say(`sky_${sky}`)}${vs(!was ? null : sky === was ? say('same') : say('yesterdayWas', { sky: say(`sky_${was}`) }))}`);
+  if (t.sunH !== null) parts.push(`${say('hoursOfSun', { h: Math.round(t.sunH) })}${vs(dSun === null ? null : diff(dSun, ' h'))}`);
 
   const words = [];
-  if (dTemp) words.push(dTemp > 0 ? (ro ? 'mai cald' : 'warmer') : (ro ? 'mai frig' : 'colder'));
-  if (dSun) words.push(dSun > 0 ? (ro ? 'mai mult soare' : 'sunnier') : (ro ? 'mai mulți nori' : 'cloudier'));
+  if (dTemp) words.push(say(dTemp > 0 ? 'warmer' : 'colder'));
+  if (dSun) words.push(say(dSun > 0 ? 'sunnier' : 'cloudier'));
   let head = '';
   if (words.length) {
-    const s = words.join(ro ? ' și ' : ' and ');
-    head = `${s[0].toUpperCase()}${s.slice(1)} ${ro ? 'decât ieri' : 'than yesterday'}. `;
-  } else if (dTemp === 0 && dSun === 0) head = ro ? 'Cam ca ieri. ' : 'Much like yesterday. ';
+    const s = say('thanYesterday', { change: words.length > 1 ? say('and', { first: words[0], last: words[1] }) : words[0] });
+    head = `${s[0].toUpperCase()}${s.slice(1)} `;
+  } else if (dTemp === 0 && dSun === 0) head = `${say('likeYesterday')} `;
   return {
-    title: `${ro ? 'Bună dimineața' : 'Good morning'}, ${areaName}!${sky ? ` ${EMOJI[sky]}` : ''}`,
-    body: `${head}${ro ? 'Prognoza' : 'Forecast'}: ${parts.join(', ')}.`,
+    title: `${say('goodMorning', { place: areaName })}${sky ? ` ${EMOJI[sky]}` : ''}`,
+    body: `${head}${say('forecast', { parts: parts.join(', ') })}`,
   };
 }
 

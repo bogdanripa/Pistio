@@ -18,6 +18,7 @@ import { distanceM } from './shake.js';
 import { allows } from './notifyprefs.js';
 import { refused } from './moderation.js';
 import { badgeCount } from './groupchat.js';
+import { texts } from './texts.js';
 
 export const MESSAGE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS quick_messages (
@@ -66,68 +67,27 @@ export const URGENT = new Set(['need_help']);
 const PLACE_KINDS = new Set(['hut', 'lift_bottom', 'lift_top', 'way']);
 export const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
-/** " at the bottom of Fortini" / " la baza Fortini" (empty without a place). */
-function at(place, kind, ro) {
-  if (!place) return '';
-  if (kind === 'lift_bottom') return ro ? ` la baza ${place}` : ` at the bottom of ${place}`;
-  if (kind === 'lift_top') return ro ? ` sus la ${place}` : ` at the top of ${place}`;
-  if (kind === 'way') return ro ? ` pe ${place}` : ` on ${place}`;
-  return ro ? ` la ${place}` : ` at ${place}`;
+/** The words, as both apps show them (keep in step with QuickMessages.text). [to]: 'message' for one friend, 'group' for several. */
+function words(m, lang, to) {
+  if (m.code === TEXT) return m.text || '';
+  const t = texts(lang);
+  // Romanian speaks to several people in its own forms, for the messages that have them.
+  const key = (k) => (to === 'group' && t.has(`group_${k}`) ? `group_${k}` : `message_${k}`);
+  if (typeof m.code !== 'string' || !t.has(`message_${m.code}`)) return '';
+  const place = m.place || null;
+  const kind = m.placeKind || m.place_kind || null;
+  const eta = m.etaMin ?? m.eta_min;
+  if (place && t.has(`message_${m.code}_at`)) {
+    return t(key(`${m.code}_at`), { place, at: t(`at_${PLACE_KINDS.has(kind) ? kind : 'hut'}`, { place }) });
+  }
+  if (m.code === 'eta_min' && Number.isInteger(eta)) return t('message_eta_min_in', { eta });
+  return t(key(m.code)) + (m.code === 'on_my_way' && Number.isInteger(eta) ? ` · ~${eta} min` : '');
 }
 
-/** The words, as both apps show them (keep in step with QuickMessages.text). */
-export function messageText(m, lang) {
-  const ro = lang === 'ro';
-  const p = m.place || null;
-  const k = m.placeKind || m.place_kind || null;
-  const eta = Number.isInteger(m.etaMin ?? m.eta_min) ? (m.etaMin ?? m.eta_min) : null;
-  const t = (en, r) => (ro ? r : en);
-  switch (m.code) {
-    case 'you_ok': return t('You OK? 🙂', 'Ești bine? 🙂');
-    case 'lunch': return p ? t(`Lunch${at(p, k, false)}?`, `Mâncăm${at(p, k, true)}?`) : t('Lunch?', 'Mâncăm?');
-    case 'had_lunch': return t('Had lunch?', 'Ai mâncat?');
-    case 'which_lift': return t('Which lift?', 'Pe ce teleschi ești?');
-    case 'eta': return t('ETA?', 'În cât timp ajungi?');
-    case 'on_my_way': return t('On my way', 'Vin spre tine') + (eta !== null ? ` · ~${eta} min` : '');
-    case 'apres': return t('Après?', 'Après-ski?');
-    case 'meet_at': return p ? t(`Meet${at(p, k, false)}?`, `Ne vedem${at(p, k, true)}?`) : t('Meet up?', 'Ne vedem?');
-    case 'wait_for_me': return t('Wait for me', 'Așteaptă-mă') + at(p, k, ro);
-    case 'ill_wait': return t("I'll wait for you", 'Te aștept') + at(p, k, ro);
-    case 'where': return t('Where are you?', 'Unde ești?');
-    case 'im_ok': return t("I'm OK 👍", 'Sunt bine 👍');
-    case 'need_help': return t('Need help', 'Am nevoie de ajutor');
-    case 'yes': return t('Yes', 'Da');
-    case 'not_yet': return t('Not yet', 'Încă nu');
-    case 'not_now': return t('Not now', 'Nu acum');
-    case 'eta_min': return eta !== null ? t(`In ~${eta} min`, `În ~${eta} min`) : t('Soon', 'Imediat');
-    case 'ok_waiting': return t('OK, waiting 👍', 'OK, aștept 👍');
-    case 'go_ahead': return t("Go ahead, don't wait", 'Mergi, nu mă aștepta');
-    case 'see_you': return t('See you there 👍', 'Ne vedem acolo 👍');
-    case 'on_lift': return p ? t(`On ${p}`, `Pe ${p}`) : t('On a lift', 'Pe teleschi');
-    case 'here': return p ? t(`I'm${at(p, k, false)}`, `Sunt${at(p, k, true)}`) : t("Here's where I am 📍", 'Uite unde sunt 📍');
-    case 'ok': return 'OK 👍';
-    case TEXT: return m.text || '';
-    default: return '';
-  }
-}
+export const messageText = (m, lang) => words(m, lang, 'message');
 
-/** The same words said to a group: Romanian has its own forms (keep in step with QuickMessages.groupText). */
-export function groupText(m, lang) {
-  const one = messageText(m, lang);
-  if (lang !== 'ro') return one;
-  switch (m.code) {
-    case 'you_ok': return 'Sunteți bine? 🙂';
-    case 'had_lunch': return 'Ați mâncat?';
-    case 'which_lift': return 'Pe ce teleschi sunteți?';
-    case 'eta': return 'În cât timp ajungeți?';
-    case 'where': return 'Unde sunteți?';
-    case 'go_ahead': return 'Mergeți, nu mă așteptați';
-    case 'on_my_way': return one.replace('Vin spre tine', 'Vin spre voi');
-    case 'wait_for_me': return one.replace('Așteaptă-mă', 'Așteptați-mă');
-    case 'ill_wait': return one.replace('Te aștept', 'Vă aștept');
-    default: return one;
-  }
-}
+/** The same words said to a group (keep in step with QuickMessages.groupText). */
+export const groupText = (m, lang) => words(m, lang, 'group');
 
 /**
  * Since when a phone has stood still: the earlier still_since while it stays STOPPED within STILL_RADIUS_M of
