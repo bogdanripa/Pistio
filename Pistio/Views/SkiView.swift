@@ -40,6 +40,12 @@ struct SkiView: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var largeText: Bool { typeSize.isAccessibilitySize }
+    /// A short phone (the iPhone SE's 667 pt; a 13 mini is 812): the friends nudge and the Start card together don't
+    /// fit, and the search bar at the largest text sizes pushed itself under the status bar (build 41). The screen's
+    /// height, not a measured frame: frames settle in steps, and the map's was under 680 pt even on an 18 Pro.
+    private var compactHeight: Bool {
+        ((UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 1_000) < 700
+    }
 
     var body: some View { trackedBody.tracked("SkiView") }
 
@@ -73,8 +79,9 @@ struct SkiView: View {
                     }
                     // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
                     // Friends already skiing (on the Start card) say it better: then no nudge.
+                    // A short screen with the Start card leaves no room for it: it waits for another open.
                     if !awayPrompt, !model.recorder.isRecording, model.rideShares.offer == nil, model.navigator.route == nil,
-                       model.regroup.summary == nil, skiing.isEmpty, model.friendNudge.shows(.home) {
+                       model.regroup.summary == nil, skiing.isEmpty, !(compactHeight && here), model.friendNudge.shows(.home) {
                         FriendNudgeCard().transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
@@ -95,6 +102,10 @@ struct SkiView: View {
             // still cut names. Sheets, lists and settings follow every size.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
+        // Pinned to the bottom: cards that are too tall for a small screen grow under the search bar, never push it
+        // (and the whole screen) up under the status bar. minHeight 0 makes the frame take the space it's offered
+        // even when the cards want more (without it, a flexible frame grows to its content).
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
         .overlay(alignment: .topTrailing) { if !drawerFull, !largeText { locationButton } }
         #if DEBUG
         .overlay(alignment: .bottomLeading) {
@@ -112,7 +123,7 @@ struct SkiView: View {
         }
         #endif
         .safeAreaInset(edge: .top) {
-            if !drawerFull { topBar.dynamicTypeSize(...DynamicTypeSize.accessibility1).transition(.move(edge: .top).combined(with: .opacity)) }
+            if !drawerFull { topBar.dynamicTypeSize(...(compactHeight ? DynamicTypeSize.xLarge : .accessibility1)).transition(.move(edge: .top).combined(with: .opacity)) }
         }
         .sheet(isPresented: $showSearch) {
             SlopeSearchView { way in
@@ -315,8 +326,13 @@ struct SkiView: View {
                         .font(.body(17, model.map == nil ? .regular : .bold))
                         .foregroundStyle(model.map == nil ? Color.secondary : Color.brandInk).fitLines(2, scale: 0.85)
                     if let m = model.map {
-                        Text(AreaCounts.companion.of(map: m).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
-                        OfflineBadge()
+                        // Counts and the offline badge on one line when they fit: a taller search bar pushed itself
+                        // under the status bar on the iPhone SE (build 41).
+                        let counts = Text(AreaCounts.companion.of(map: m).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { counts.lineLimit(1).fixedSize(); OfflineBadge().lineLimit(1).fixedSize() }
+                            VStack(alignment: .leading, spacing: 0) { counts; OfflineBadge() }
+                        }
                     }
                 }
                 Spacer()
@@ -638,6 +654,7 @@ struct StartPanel: View {
                 if skiing.isEmpty {
                     Text(sp.texts.runsLiftsSpeedAndWhere)
                         .font(.body(15)).foregroundStyle(.white.opacity(0.72))
+                        .fixedSize(horizontal: false, vertical: true) // wraps, never "…" (iPhone SE, build 41)
                 } else {
                     FriendsSkiingRow(skiing: skiing, onTap: onSkiingTap).padding(.vertical, 2)
                 }
@@ -646,6 +663,7 @@ struct StartPanel: View {
                     Label(model.settings.autoStartDay ? sp.texts.startsByItselfOnYour
                             : sp.texts.wellRemindYouIfYou, systemImage: "bell.fill")
                         .font(.body(13, .bold)).foregroundStyle(Color.brandTeal)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if model.recorder.authorization == .denied {
                     Text(sp.texts.locationIsOffAllowItIn)
