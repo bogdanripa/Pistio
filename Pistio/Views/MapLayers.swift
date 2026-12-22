@@ -20,6 +20,9 @@ struct ViewBox: Equatable {
             && maxLon - minLon <= r.span.longitudeDelta * 4
     }
 
+    func intersects(_ l: MapLayers.Line) -> Bool {
+        l.maxLat >= minLat && l.minLat <= maxLat && l.maxLon >= minLon && l.minLon <= maxLon
+    }
     func contains(_ c: CLLocationCoordinate2D) -> Bool {
         c.latitude >= minLat && c.latitude <= maxLat && c.longitude >= minLon && c.longitude <= maxLon
     }
@@ -29,6 +32,10 @@ struct ViewBox: Equatable {
 /// zooming a huge area freeze (Les 3 Vallées: 2,300 overlays restyled at every zoom step). A polygon can have any
 /// number of rings, so each line is a ring that runs to its end and back: it has no inside, and its outline is the line.
 final class LineNet: MKPolygon {
+    /// The outline widths ([stretch]) are measured on iOS 27 only. Older versions keep one overlay per line
+    /// ([MapLayers.Line]): slow in a huge area, but known to look right.
+    static let supported: Bool = { if #available(iOS 27, *) { true } else { false } }()
+
     /// Around all the lines: MapKit would take the first ring's box and clip the rest.
     private var whole = MKMapRect.null
     override var boundingMapRect: MKMapRect { whole }
@@ -70,6 +77,14 @@ final class LineNet: MKPolygon {
 /// with small integer ids, so that SwiftUI's Map never walks Kotlin geometry or hashes Kotlin strings while
 /// panning or when a GPS fix arrives. The lines are a handful of overlays ([LineNet]) however big the area is.
 final class MapLayers: @unchecked Sendable {
+    /// One line as an overlay of its own, where [LineNet] isn't [LineNet.supported].
+    struct Line: Identifiable {
+        let id: Int
+        let color: Color
+        let levels: [[CLLocationCoordinate2D]]
+        let minLat, minLon, maxLat, maxLon: Double
+    }
+
     /// All slopes of one colour, as one overlay.
     struct Slopes: Identifiable {
         let id: String
@@ -104,16 +119,25 @@ final class MapLayers: @unchecked Sendable {
     }
 
     let levels: [Level]
+    /// Empty where [LineNet] is supported.
+    let pistes: [Line]
+    let lifts: [Line]
     let lineCount: Int
     let pointCount: Int
     let labelSet: LabelSet
 
     init(map: ResortMap, labels: [MapLabel]) {
         let built = PisteLayers.companion.build(map: map)
+        func convert(_ l: LayerLine) -> Line {
+            Line(id: Int(l.index), color: Color(argb: l.color), levels: l.levels.map { $0.map(\.cl) },
+                 minLat: l.box.minLatitude, minLon: l.box.minLongitude, maxLat: l.box.maxLatitude, maxLon: l.box.maxLongitude)
+        }
+        pistes = LineNet.supported ? [] : built.pistes.map(convert)
+        lifts = LineNet.supported ? [] : built.lifts.map(convert)
         // Slopes come in drawing order, so the colours do too.
         var colors: [Int64] = []
         for p in built.pistes where !colors.contains(p.color) { colors.append(p.color) }
-        levels = (0..<Int(PisteLayers.companion.LEVEL_MAX_ZOOM.size)).map { i in
+        levels = !LineNet.supported ? [] : (0..<Int(PisteLayers.companion.LEVEL_MAX_ZOOM.size)).map { i in
             let slopes = built.pistes.map { (color: $0.color, line: $0.levels[i].map(\.cl)) }
             return Level(
                 id: i,
@@ -128,7 +152,17 @@ final class MapLayers: @unchecked Sendable {
         labelSet = LabelSet(labels)
     }
 
-    /// The lines to draw at [zoom].
+    /// One overlay per line: those to draw at [zoom], simplified for it, and (zoomed in) only those near [view].
+    func lines(_ all: [Line], zoom: Double, view: ViewBox?) -> [(id: Int, color: Color, coords: [CLLocationCoordinate2D])] {
+        let level = Int(PisteLayers.companion.level(zoom: zoom))
+        let cull = level >= 2 ? view : nil
+        return all.compactMap { l in
+            if let cull, !cull.intersects(l) { return nil }
+            return (l.id, l.color, l.levels[min(level, l.levels.count - 1)])
+        }
+    }
+
+    /// The lines to draw at [zoom]. Only where [LineNet] is supported.
     func level(zoom: Double) -> Level { levels[min(Int(PisteLayers.companion.level(zoom: zoom)), levels.count - 1)] }
 
     /// Labels that fit at [zoom], near [view]. Main thread only.

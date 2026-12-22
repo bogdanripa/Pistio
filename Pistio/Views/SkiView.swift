@@ -411,7 +411,7 @@ struct SkiView: View {
                 }
                 let tracking = model.recorder.isRecording && model.recorder.liveSegments.contains { $0.kind != .stopped }
                 if let resort = model.map, let layers = MapLayerCache.shared.layers(for: resort) {
-                    ResortOverlay(layers: layers, zoom: zoom, faded: tracking, stretch: stretch)
+                    ResortOverlay(layers: layers, zoom: zoom, faded: tracking, stretch: stretch, view: viewBox)
                     PisteLabels(labels: layers.labels(zoom: zoom, view: viewBox)) { id in
                         selectedPoi = resort.pointsOfInterest.first { $0.id == id }
                     } onWay: { id in

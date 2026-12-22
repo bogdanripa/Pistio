@@ -234,12 +234,38 @@ struct ResortOverlay: MapContent {
     var faded: Bool = false
     /// [LineNet.stretch] at the map's exact zoom: divided out, so lines are as wide as asked.
     let stretch: Double
+    /// Around the visible map, for leaving out lines where each is an overlay of its own.
+    var view: ViewBox? = nil
 
     private var style: PisteMapStyle { PisteMapStyle.shared }
 
     var body: some MapContent {
         let _ = Perf.count("resortOverlay.body")
         let _ = Perf.once("first.overlay")
+        if LineNet.supported { nets } else { lines }
+    }
+
+    /// Before iOS 27: two overlays per slope and lift.
+    @MapContentBuilder private var lines: some MapContent {
+        let k = faded ? 0.6 : 1.0, a = faded ? 0.4 : 1.0
+        let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
+        let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
+        let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
+        let pistes = layers.lines(layers.pistes, zoom: zoom, view: view)
+        let lifts = layers.lines(layers.lifts, zoom: zoom, view: view)
+        ForEach(pistes, id: \.id) { l in
+            MapPolyline(coordinates: l.coords).stroke(casing, style: round(pw + 2 * cw))
+        }
+        ForEach(pistes, id: \.id) { l in
+            MapPolyline(coordinates: l.coords).stroke(l.color.opacity(a), style: round(pw))
+        }
+        ForEach(lifts, id: \.id) { l in
+            MapPolyline(coordinates: l.coords).stroke(casing, style: round(lw + 2 * cw))
+            MapPolyline(coordinates: l.coords).stroke(lift, lineWidth: lw)
+        }
+    }
+
+    @MapContentBuilder private var nets: some MapContent {
         let k = (faded ? 0.6 : 1.0) / stretch, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
         let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
