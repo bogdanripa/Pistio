@@ -716,7 +716,8 @@ class PresenceManager(private val context: Context) {
      * skiing here", a separate notification from POST /api/arrival (5 s at most; nothing offline). Once per area a day.
      */
     suspend fun announceFriendsHere(r: ResortInfo, at: Coordinate) {
-        if (!container.notificationSettings.current.value.arrival || !container.settings.current.shareLiveLocation || !container.server.hasSession) return
+        if (!container.notificationSettings.current.value.arrival || !container.settings.current.shareLiveLocation || !container.server.hasSession ||
+            !container.friends.hasAudience()) return
         val p = context.getSharedPreferences("arrivalAnnounced", Context.MODE_PRIVATE)
         val key = r.id + "|" + LocalDate.now()
         if (p.getBoolean(key, false)) return

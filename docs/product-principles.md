@@ -79,6 +79,7 @@ Private by default; sharing is something you choose, and it stays local.
 - Live location goes only to friends at the same resort at the same time. Friends at home see nothing except quick messages you send on purpose.
 - Friendships always go both ways, only after both accept. Never “following”.
 - Group members see each other only in group mode, only at the resort.
+- Nobody to see it, nothing sent: with no friend and nobody else in your groups, the live location isn't sent and friends' locations aren't asked for. One position per ski day remains, for "you skied near", fresh snow and season opening. Live location never leaves the phone outside a ski area.
 - One position per shake when adding a friend, never continuous location.
 
 ## Contagious

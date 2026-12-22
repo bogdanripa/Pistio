@@ -785,9 +785,19 @@ export function createApp({
      * My latest position, or `paused: true` when I've turned sharing off. `at` is when the fix was taken (a phone
      * that was offline sends its latest one late); an older fix than the one stored is ignored. `heading`
      * ({ name, lat, lon, kind?, ref?, etaAt? }) is where I'm navigating to; null or missing clears it.
+     *
+     * Apps send it live only from inside a ski area and only when a friend or group-mate could see it. With nobody
+     * to see it they send one position per ski day, for the visit noted below. `away: true` (no position) says I've
+     * left the ski area: the position is dropped, so I and my friends there stop seeing each other. updated_at stays,
+     * so a fix taken before I left can't bring it back as new.
      */
     'PUT /api/location': async (req, me) => {
       const b = await readJson(req);
+      if (b.away === true) {
+        await q(`UPDATE locations SET lat = 0, lon = 0, alt = NULL, area = NULL, way = NULL, heading = NULL, still_since = NULL
+                  WHERE user_id = $1`, [me]);
+        return { ok: true };
+      }
       const paused = b.paused === true;
       const lat = num(b.lat), lon = num(b.lon);
       const t = now();

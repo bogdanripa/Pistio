@@ -303,6 +303,7 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
                             sending = true
                             scope.launch {
                                 try {
+                                    vm.container.friends.locateForReport()
                                     vm.container.server.reportCondition(k)
                                     message = sp.t("Thanks! Others see it now.", "Mulțumim! Ceilalți văd acum.")
                                     vm.container.weather.load(vm.conditionsQuery(info), force = true)

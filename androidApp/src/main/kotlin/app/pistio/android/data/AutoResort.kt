@@ -79,6 +79,10 @@ class AutoResort(
         return c to open.id
     }
 
+    /** The ski area [c] is in, whatever the map shows (null: not at one). */
+    fun areaAt(c: Coordinate): ResortInfo? = app.pistio.core.social.LiveSharing.areaAt(c, resorts.info.value, known(),
+        runCatching { catalog() }.getOrNull() ?: app.pistio.core.map.SkiAreaCatalog.EMPTY)
+
     fun known(): List<ResortInfo> = (resorts.downloaded.value + ResortInfo.presets).distinctBy { it.id }
     private fun listed(): List<ResortInfo> = tiles.values.flatten()
 
