@@ -438,8 +438,8 @@ fun SkiScreen(vm: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!drawerFull) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
                 if (map != null) {
-                    Text(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
-                        fontSize = 9.sp, color = Color(0xFF444444), maxLines = 2,
+                    FitText(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.sp, color = Color(0xFF444444), maxLines = 3, minScale = 0.6f,
                         modifier = Modifier.weight(1f).background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
                 } else Spacer(Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
@@ -634,15 +634,16 @@ private fun StartPanel(
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) start() else denied = true
     }
-    NightPanel {
-        Row(Modifier.testTag("start_panel"), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    // At the largest text sizes the words need the card's whole width: START goes under them.
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    val words: @Composable (Modifier) -> Unit = { mod ->
+            Column(mod, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val name = welcome ?: resortName
                 Text((if (welcome != null) sp.t("Welcome to", "Bun venit la") else if (name != null) sp.t("Today at", "Azi la")
                     else sp.t("Ready to ride?", "Gata de pârtie?")).uppercase(),
                     style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
-                Text((name ?: sp.t("Let's go", "Hai pe pârtie")).uppercase(), style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                FitText((name ?: sp.t("Let's go", "Hai pe pârtie")).uppercase(), style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White, maxLines = 2, minScale = 0.6f)
                 if (skiing.isEmpty()) Text(sp.t("Runs, lifts, speed, and where your crew is.", "Coborâri, instalații, viteză și unde e gașca."),
                     style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
                 else FriendsSkiingRow(skiing, sp, pictureOf) { onSkiingTap(skiing) }
@@ -654,8 +655,9 @@ private fun StartPanel(
                 if (denied) Text(sp.t("Location is off. Allow it in system settings to record.", "Locația e oprită. Permite-o din setări ca să înregistrezi."),
                     color = Brand.Signal, style = MaterialTheme.typography.bodySmall)
             }
-            Spacer(Modifier.width(14.dp))
-            // A glowing ring around a gradient disc: the one thing to press.
+    }
+    // A glowing ring around a gradient disc: the one thing to press.
+    val button: @Composable () -> Unit = {
             Box(Modifier.size(112.dp).background(Brand.Teal.copy(alpha = 0.16f), CircleShape).padding(8.dp)) {
                 Box(Modifier.fillMaxSize().background(Brand.glow, CircleShape).clickable {
                     if (vm.tracker.hasPermission) start()
@@ -667,6 +669,16 @@ private fun StartPanel(
                     Text("START", fontFamily = PistioType.Display, fontSize = 26.sp, letterSpacing = 1.5.sp, color = Color.White)
                 }
             }
+    }
+    NightPanel {
+        if (stacked) Column(Modifier.testTag("start_panel").fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            words(Modifier.fillMaxWidth())
+            button()
+        } else Row(Modifier.testTag("start_panel"), verticalAlignment = Alignment.CenterVertically) {
+            words(Modifier.weight(1f))
+            Spacer(Modifier.width(14.dp))
+            button()
         }
     }
 }

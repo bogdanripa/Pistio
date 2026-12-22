@@ -104,6 +104,9 @@ class AutoResort(
         // Well away from it (driving home): the map stays, the card says you're not at a ski area.
         if (open != null && !open.box.expanded(15_000.0).contains(c)) leaveArea("far")
         ResortFinder.known(c, known())?.let { open(it); return }
+        // The bundled list of ski areas next (no network): the public map servers are only asked about places it lacks.
+        runCatching { catalog()?.near(c, 5_000.0) }.getOrNull()
+            ?.firstOrNull { it.box.expanded(ResortFinder.MARGIN).contains(c) }?.let { open(it); return }
         val last = lastLookup
         if (last != null && last.first.distanceTo(c) < 3_000 && now - last.second < 30 * 60) return
         lastLookup = c to now
