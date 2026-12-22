@@ -71,7 +71,7 @@
   if (!inv || !inv.fromName) {
     $('kicker').textContent = ro ? 'Invitație' : 'Invite';
     $('title').innerHTML = ro ? 'Link <span class="glow-text">incomplet.</span>' : 'Broken <span class="glow-text">link.</span>';
-    $('lead').textContent = ro ? 'Linkul de invitație pare tăiat. Cere-i prietenului tău să-l trimită din nou.'
+    $('lead').textContent = ro ? 'Linkul nu e întreg. Roagă-ți prietenul să-l trimită încă o dată.'
                                : 'This invite link looks cut off. Ask your friend to send it again.';
     $('open').classList.add('hidden'); $('hint').classList.add('hidden');
     return;
@@ -84,7 +84,7 @@
   if (expired) {
     $('kicker').textContent = ro ? 'Invitație expirată' : 'Invite expired';
     $('title').innerHTML = ro ? 'Prea <span class="glow-text">târziu.</span>' : 'This one <span class="glow-text">melted.</span>';
-    $('lead').innerHTML = ro ? 'Invitația a expirat. Cere-i lui ' + name + ' una nouă.' : 'This invite has expired. Ask ' + name + ' for a new one.';
+    $('lead').innerHTML = ro ? 'Invitația a expirat. ' + name + ' îți poate trimite alta.' : 'This invite has expired. Ask ' + name + ' for a new one.';
     $('open').classList.add('hidden'); $('hint').classList.add('hidden');
     return;
   }
@@ -95,13 +95,13 @@
     $('title').innerHTML = ro ? 'Schiază cu <span class="glow-text">' + name + '</span>' : 'Ski with <span class="glow-text">' + name + '</span>';
   }
   $('lead').textContent = ro
-    ? 'Deschide invitația în Pistio și sunteți prieteni pe loc: vă vedeți pe hartă și vă regăsiți ușor pe munte.'
+    ? 'Deschide invitația în Pistio și gata, sunteți prieteni: vă vedeți în Pistio și vă găsiți ușor pe munte.'
     : "Open it in Pistio and you're friends straight away: see each other on the map and regroup easily.";
   if (ro) {
     $('open').textContent = 'Deschide în Pistio';
     $('ios').textContent = 'Instalează Pistio pentru iPhone';
     $('android').textContent = 'Android: în curând pe Google Play';
-    $('hint').innerHTML = 'Nu ai aplicația? Instaleaz-o, apoi revino aici și apasă <b>Deschide în Pistio</b>.';
+    $('hint').innerHTML = 'N-ai Pistio? Instalează-l, apoi revino aici și apasă <b>Deschide în Pistio</b>.';
   }
 })();
 </script>
