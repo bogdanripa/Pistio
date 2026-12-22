@@ -19,7 +19,8 @@ import Shared
 ///   those bursts);
 /// - while recording, `LocationRecorder` already has continuous GPS; we only watch for the end of the
 ///   day to offer "Finish and save".
-/// The decisions (when to nudge, once a day, "Not today") are the shared `PresencePolicy`.
+/// The decisions are shared with Android: `PresencePolicy` (when to nudge, once a day, "Not today") and `AutoStart`
+/// (when to watch the lifts, when a burst may run, when the day starts or ends by itself).
 /// Needs "Always" location; without it nothing runs and More explains why.
 @MainActor
 final class PresenceMonitor: NSObject {
@@ -35,9 +36,16 @@ final class PresenceMonitor: NSObject {
 
     init(model: AppModel) {
         self.model = model
-        super.init()
+        // Saved: iOS closes the app overnight or for memory, and a lift fence then starts it from nothing.
         // Before the delegate: iOS answers it at once, and that arms the regions again.
-        loadLiftFences()
+        let store = UserDefaults.standard
+        let auto = AutoStart(saved: store.string(forKey: Self.autoStartKey)) { UserDefaults.standard.set($0, forKey: PresenceMonitor.autoStartKey) }
+        // Builds up to 42 kept these in keys of their own.
+        if let day = store.string(forKey: "autoStartedDay") { auto.started(day: day) }
+        ["autoStartedDay", "presenceLiftFences", "presenceLastBurst"].forEach { store.removeObject(forKey: $0) }
+        self.auto = auto
+        super.init()
+        if let area = auto.area { Diag.log("presence", "lift_fences_restored", ["count": auto.fences.count, "area": area]) }
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         manager.showsBackgroundLocationIndicator = false
@@ -91,15 +99,23 @@ final class PresenceMonitor: NSObject {
     static let friendsCategory = "pistio.friendsHere"
     /// "Started your ski day at Sinaia" (Undo) and "Saved your ski day".
     static let autoCategory = "pistio.auto"
-    private static let autoDayKey = "autoStartedDay"
+    nonisolated private static let autoStartKey = "presenceAutoStart"
 
-    /// A burst is running (since when).
-    private var watchingSince: Date?
-    private let detector = SkiStartDetector()
+    /// Every decision about starting (and ending) the day by itself.
+    private let auto: AutoStart
     private var lastHandled: Date?
-    private var autoStartedDay: String? {
-        get { UserDefaults.standard.string(forKey: Self.autoDayKey) }
-        set { UserDefaults.standard.set(newValue, forKey: Self.autoDayKey) }
+
+    /// yyyy-mm-dd where the skier is.
+    private static func localDay(_ date: Date) -> String {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// What `auto` decides with.
+    private var moment: AutoStart.Moment {
+        let now = Date()
+        return AutoStart.Moment(time: now.timeIntervalSince1970, day: Self.localDay(now), hour: Int32(Calendar.current.component(.hour, from: now)),
+                                enabled: model.settings.autoStartDay && monitoring, recording: model.recorder.isRecording, quietDay: memory.quietDay)
     }
 
     /// Presets and downloaded areas.
@@ -172,13 +188,28 @@ final class PresenceMonitor: NSObject {
         // Significant-change monitoring keeps the status-bar location arrow on all the time: never used (build 29).
         manager.stopMonitoringSignificantLocationChanges()
         guard model.settings.skiDayReminders, hasAlwaysPermission else {
+            endBurst("none")
+            _ = auto.disarm()
             manager.monitoredRegions.forEach { manager.stopMonitoring(for: $0) }
             Diag.log("presence", "off", ["reminders": model.settings.skiDayReminders, "always": hasAlwaysPermission])
             return
         }
         armRegions(near: memory.last?.coordinate)
         Self.scheduleRefresh()
+        if UIApplication.shared.applicationState == .active { checkHere() }
     }
+
+    /// The app came on screen (or was just allowed to know where I am): where am I? iOS says when I enter a circle, not
+    /// that I'm already in one, so someone who opens Pistio at the ski area would get no lift fences for hours. The
+    /// map's GPS is on by now, so this costs nothing more.
+    func checkHere() {
+        guard monitoring else { return }
+        if let t = lastAsked, Date().timeIntervalSince(t) < 60 { return }
+        lastAsked = Date()
+        Diag.log("presence", "check_here")
+        oneFix(coarse: false)
+    }
+    private var lastAsked: Date?
 
     // MARK: Background refresh (about every 6 h)
 
@@ -192,9 +223,10 @@ final class PresenceMonitor: NSObject {
         }
     }
 
-    static func scheduleRefresh() {
+    /// The next check: in about 6 hours, or [at] a time (one request at a time: this replaces the last).
+    static func scheduleRefresh(at date: Date? = nil) {
         let r = BGAppRefreshTaskRequest(identifier: refreshTask)
-        r.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 3600)
+        r.earliestBeginDate = date ?? Date(timeIntervalSinceNow: 6 * 3600)
         do { try BGTaskScheduler.shared.submit(r) } catch { Diag.log("presence", "refresh_schedule_failed", ["error": "\(error)"], level: "warn") }
     }
 
@@ -221,7 +253,7 @@ final class PresenceMonitor: NSObject {
     /// A single fix for a decision (region entry, the "moved away" exit, a refresh): coarse when only the
     /// rough place matters.
     private func oneFix(coarse: Bool) {
-        guard watchingMode == nil else { return }
+        guard !bursting else { return }
         manager.desiredAccuracy = coarse ? kCLLocationAccuracyKilometer : kCLLocationAccuracyHundredMeters
         manager.requestLocation()
     }
@@ -246,8 +278,8 @@ final class PresenceMonitor: NSObject {
         stale.forEach { manager.stopMonitoring(for: $0) }
         Diag.log("presence", "regions_cleaned", ["removed": stale.count])
         // The lift bases of the ski area I'm at (before the day starts), then the ski areas around with what's left.
-        for b in liftBases {
-            let region = CLCircularRegion(center: b.center, radius: LiftBases.shared.RADIUS_METRES, identifier: b.id)
+        for b in auto.fences {
+            let region = CLCircularRegion(center: b.center.cl, radius: LiftBases.shared.RADIUS_METRES, identifier: b.id)
             region.notifyOnEntry = true
             region.notifyOnExit = true
             manager.startMonitoring(for: region)
@@ -258,7 +290,7 @@ final class PresenceMonitor: NSObject {
         let regions = PresencePolicy(resorts: areas.filter { seen.insert($0.id).inserted }).regions().sorted { a, b in
             guard let here else { return false }
             return here.distanceTo(other: a.center) < here.distanceTo(other: b.center)
-        }.prefix(max(0, (here == nil ? 20 : 19) - liftBases.count))
+        }.prefix(max(0, (here == nil ? 20 : 19) - auto.fences.count))
         for r in regions {
             let region = CLCircularRegion(center: r.center.cl, radius: min(r.radius, manager.maximumRegionMonitoringDistance), identifier: r.id)
             region.notifyOnEntry = true
@@ -274,46 +306,17 @@ final class PresenceMonitor: NSObject {
             armedAround = here
         }
         let nearestKm = here.flatMap { h in regions.first.map { Int(h.distanceTo(other: $0.center) / 1000) } }
-        Diag.log("presence", "armed", ["regions": regions.count, "lifts": liftBases.count, "movedAway": here != nil, "nearestKm": nearestKm ?? -1])
+        Diag.log("presence", "armed", ["regions": regions.count, "lifts": auto.fences.count, "movedAway": here != nil, "nearestKm": nearestKm ?? -1])
     }
 
     // MARK: Lift-base fences (before the day starts, instead of background GPS)
 
-    /// A lift base being watched.
-    private struct LiftFence: Codable {
-        let id: String, latitude: Double, longitude: Double
-        var center: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
-    }
-    private struct LiftFences: Codable { let area: String, day: String, bases: [LiftFence] }
-    private static let liftFencesKey = "presenceLiftFences", lastBurstKey = "presenceLastBurst"
-
-    /// The lift bases being watched (at most 14: iOS watches 20 circles in all), the area they're in and the day they
-    /// were set up. Saved, because iOS closes the app overnight or for memory and a fence then starts it from nothing.
-    private var liftBases: [LiftFence] = []
-    private var liftArea: String?
-    private var liftDay: String?
-    /// The last burst per fence and direction: getting to a lift and riding away from it each count, a fence's edge
-    /// flapping doesn't (no new one within 10 minutes).
-    private var lastBurst: [String: Double] {
-        get { UserDefaults.standard.dictionary(forKey: Self.lastBurstKey) as? [String: Double] ?? [:] }
-        set { UserDefaults.standard.set(newValue, forKey: Self.lastBurstKey) }
-    }
-    private static let maxLiftFences = 14
-
-    private func loadLiftFences() {
-        guard let data = UserDefaults.standard.data(forKey: Self.liftFencesKey),
-              let f = try? JSONDecoder().decode(LiftFences.self, from: data) else { return }
-        (liftArea, liftDay, liftBases) = (f.area, f.day, f.bases)
-        Diag.log("presence", "lift_fences_restored", ["count": f.bases.count, "area": f.area])
-    }
+    /// At most this many: iOS watches 20 circles in all.
+    private static let maxLiftFences: Int32 = 14
 
     /// Watch [area]'s lift bases. Its map may still be loading (just arrived): wait for it a little, else no fences
-    /// (then only the "Skiing? Start" notification).
+    /// (then only the "Skiing? Start" notification) until the next check.
     private func armLiftFences(_ area: ResortInfo, near here: Coordinate) {
-        let day = Date().formatted(.iso8601.year().month().day())
-        guard liftArea != area.id || liftDay != day else { return }
-        liftArea = area.id
-        liftDay = day
         let task = UIApplication.shared.beginBackgroundTask(withName: "liftFences")
         Task { @MainActor in
             defer { UIApplication.shared.endBackgroundTask(task) }
@@ -322,58 +325,42 @@ final class PresenceMonitor: NSObject {
                 try? await Task.sleep(for: .seconds(1))
                 map = self.model.resorts.loadedMap(area.id)
             }
-            guard self.liftArea == area.id else { return }
-            guard let map else {
-                Diag.log("presence", "lift_fences", ["count": 0, "area": area.id, "why": "no_map"])
-                self.liftArea = nil // the next check tries again
-                return
+            guard let arming = self.auto.arm(area: area.id, map: map, near: here, max: Self.maxLiftFences, now: self.moment) else { return }
+            if let why = arming.why {
+                Diag.log("presence", "lift_fences", ["count": 0, "area": area.id, "why": why])
+            } else {
+                Diag.log("presence", "lift_fences", ["count": arming.fences.count, "area": area.id, "main": Int(arming.mainLifts)])
             }
-            // Started, silenced or left for a recording while the map loaded.
-            guard self.autoStartWanted else { self.disarmLiftFences(reason: "not_wanted"); return }
-            self.liftBases = LiftBases.shared.of(map: map, near: here, max: Int32(Self.maxLiftFences)).map {
-                LiftFence(id: $0.id, latitude: $0.center.latitude, longitude: $0.center.longitude)
-            }
-            self.lastBurst = [:]
-            UserDefaults.standard.set(try? JSONEncoder().encode(LiftFences(area: area.id, day: day, bases: self.liftBases)), forKey: Self.liftFencesKey)
-            Diag.log("presence", "lift_fences", ["count": self.liftBases.count, "area": area.id])
+            guard self.auto.area == area.id else { return }
             self.armRegions(near: here)
+            // Standing at a lift already counts as getting there: iOS won't say so for a new fence I'm inside of.
+            if let at = arming.fences.first(where: { $0.center.distanceTo(other: here) <= LiftBases.shared.RADIUS_METRES }) {
+                self.liftFence(at.id, entered: true)
+            }
         }
     }
 
     private func disarmLiftFences(reason: String) {
-        guard liftArea != nil || !liftBases.isEmpty else { return }
-        Diag.log("presence", "lift_fences_off", ["reason": reason])
-        liftArea = nil
-        liftDay = nil
-        liftBases = []
-        UserDefaults.standard.removeObject(forKey: Self.liftFencesKey)
+        guard let area = auto.disarm() else { return }
+        Diag.log("presence", "lift_fences_off", ["area": area, "reason": reason])
         armRegions(near: memory.last?.coordinate)
-    }
-
-    /// Still worth a burst now: the morning at the ski area, nothing recording, not started or silenced today.
-    private var autoStartWanted: Bool {
-        let now = Date()
-        let day = now.formatted(.iso8601.year().month().day())
-        let hour = Calendar.current.component(.hour, from: now)
-        return model.settings.autoStartDay && model.settings.skiDayReminders && !model.recorder.isRecording
-            && (7..<15).contains(hour) && autoStartedDay != day && memory.quietDay != day
     }
 
     /// Got to or left a lift's bottom station: a short precise look for a lift ride or a run.
     private func liftFence(_ id: String, entered: Bool) {
-        guard liftBases.contains(where: { $0.id == id }) else { return }
-        guard autoStartWanted else { disarmLiftFences(reason: "not_wanted"); return }
-        let key = "\(id)|\(entered ? "enter" : "exit")", now = Date().timeIntervalSince1970
-        if let t = lastBurst[key], now - t < 10 * 60 { return }
-        guard watchingMode == nil else { return }
-        lastBurst[key] = now
-        watchingSince = Date()
-        Diag.log("presence", "burst_start", ["reason": entered ? "enter" : "exit", "fence": id])
-        setWatch(.confirm)
+        let now = moment, reason = entered ? "enter" : "exit"
+        let lift = String(id.dropFirst(LiftBases.shared.PREFIX.count))
+        if let why = auto.fence(id: id, entered: entered, now: now) {
+            Diag.log("presence", "burst_skip", ["reason": reason, "fence": lift, "why": why])
+            if auto.blocked(now: now) != nil { disarmLiftFences(reason: why) }
+            return
+        }
+        Diag.log("presence", "burst_start", ["reason": reason, "fence": lift])
+        startBurst()
     }
 
     /// GPS on outside a recording: only a burst. For the background check.
-    var bursting: Bool { watchingMode != nil }
+    var bursting: Bool { auto.bursting }
 
     private static let movedAwayId = "pistio.movedAway"
     private static let movedAwayRadius: CLLocationDistance = 30_000
@@ -381,7 +368,7 @@ final class PresenceMonitor: NSObject {
 
     private func handle(_ location: CLLocation) {
         let cal = Calendar.current
-        let day = location.timestamp.formatted(.iso8601.year().month().day())
+        let day = Self.localDay(location.timestamp)
         let sample = PresenceSample(time: location.timestamp.timeIntervalSince1970, coordinate: Coordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
                                     altitude: location.verticalAccuracy >= 0 ? KotlinDouble(value: location.altitude) : nil,
                                     speed: location.speed >= 0 ? KotlinDouble(value: location.speed) : nil)
@@ -391,23 +378,38 @@ final class PresenceMonitor: NSObject {
                                      speech: model.speech, remindersOn: model.settings.skiDayReminders)
         memory = decision.memory
         lastHandled = Date()
-        let hour = cal.component(.hour, from: location.timestamp)
-        // Started by itself today and now well away from the ski area: stop and save, and say so.
-        if model.recorder.isRecording, autoStartedDay == day, decision.place == .far {
-            Diag.log("presence", "auto_stop", ["reason": "left_area"])
+        let step = auto.atCheck(d: decision, now: moment)
+        switch step.action {
+        case .stopDay:
+            // Started by itself today and now well away from the ski area: stop and save, and say so.
+            Diag.log("presence", "auto_stop", ["reason": step.reason])
             model.recorder.stopRecording()
-            autoStartedDay = nil
+            auto.stopped()
             notifyAuto(title: model.speech.texts.savedYourSkiDay,
                        body: model.speech.texts.youLeftTheSkiArea, undo: false)
             return
+        case .arm:
+            if let area = decision.resort { armLiftFences(area, near: sample.coordinate) }
+        case .disarm:
+            endBurst("none")
+            disarmLiftFences(reason: step.reason)
+        default: break
         }
-        watchForSkiing(decision, hour: hour, day: day, at: sample.coordinate)
+        // At the ski area before skiing hours: look again when they start, not in 6 hours.
+        if step.checkAtStart, let start = cal.date(bySettingHour: Int(AutoStart.companion.FIRST_HOUR), minute: 1, second: 0, of: Date()) {
+            Self.scheduleRefresh(at: start)
+        }
         if let n = decision.nudge {
             // "Welcome to Sinaia" is an arrival notice: More > Notifications can turn it off (start reminders stay).
-            if n.kind != .welcome || model.notificationSettings.prefs.arrival { notify(n) }
+            // With the app on screen there's no need to say it: the area is open, with its START button.
+            let onScreen = n.kind != .finish && UIApplication.shared.applicationState == .active
+            let shown = !onScreen && (n.kind != .welcome || model.notificationSettings.prefs.arrival)
+            if shown { notify(n) }
+            Diag.log("presence", "nudge", ["kind": n.kind.name.lowercased(), "area": n.resortId, "shown": shown])
             // Arriving: get the piste map ready before the app is even opened.
             if n.kind != .finish, let r = decision.resort {
-                model.autoResort.open(r)
+                // Not over an area being explored on screen.
+                if !(onScreen && model.autoResort.browsing) { model.autoResort.open(r) }
                 announceFriendsHere(at: r, from: sample.coordinate)
             }
         }
@@ -422,35 +424,19 @@ final class PresenceMonitor: NSObject {
         finishRefresh("place=\(decision.place)")
     }
 
-    /// A burst at a lift base: precise GPS for a few minutes, the only location use outside a recording.
-    enum WatchMode: String { case confirm }
-    private var watchingMode: WatchMode?
-    private var confirmSince: Date?
+    // MARK: The burst at a lift base: precise GPS for a few minutes, the only location use outside a recording
+
+    /// Ends it on time even if no fix comes.
+    private var burstTimeout: Task<Void, Never>?
     /// A burst ends after this long with no lift ride or run (`-burstSeconds` shortens it in DEBUG tests).
-    private static var confirmFor: TimeInterval {
+    private static var burstSeconds: Double {
         #if DEBUG
         let t = UserDefaults.standard.double(forKey: "burstSeconds"); if t > 0 { return t }
         #endif
-        return 5 * 60
+        return AutoStart.companion.BURST_S
     }
 
-    /// At the ski area in the morning, not recording, automatic start on: fences around the lifts' bottom stations
-    /// (no location updates until one wakes the app for a short burst). Otherwise none.
-    private func watchForSkiing(_ d: PresenceDecision, hour: Int, day: String, at c: Coordinate) {
-        let wanted = model.settings.autoStartDay && model.settings.skiDayReminders && !model.recorder.isRecording
-            && d.place == .atResort && (7..<15).contains(hour) && autoStartedDay != day && memory.quietDay != day
-        if wanted, let area = d.resort {
-            armLiftFences(area, near: c)
-        } else if !wanted {
-            if watchingSince != nil { stopWatching(reason: model.recorder.isRecording ? "recording" : "not_wanted") }
-            disarmLiftFences(reason: model.recorder.isRecording ? "recording" : "not_wanted")
-        }
-    }
-
-    private func setWatch(_ mode: WatchMode) {
-        watchingMode = mode
-        confirmSince = Date()
-        detector.reset()
+    private func startBurst() {
         manager.activityType = .fitness
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = false
@@ -458,46 +444,35 @@ final class PresenceMonitor: NSObject {
         manager.distanceFilter = 10
         manager.pausesLocationUpdatesAutomatically = false
         manager.startUpdatingLocation()
-        // Ends on time even if no fix comes.
-        let since = confirmSince
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(Self.confirmFor + 5))
-            if self.watchingMode != nil, self.confirmSince == since {
-                Diag.log("presence", "burst_end", ["result": "timeout"])
-                self.stopWatching(reason: "burst_timeout")
-            }
+        burstTimeout = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.burstSeconds))
+            if !Task.isCancelled { self.endBurst("timeout") }
         }
     }
 
-    private func stopWatching(reason: String) {
-        if watchingSince != nil { Diag.log("presence", "watch_stop", ["reason": reason]) }
-        watchingSince = nil
-        watchingMode = nil
-        confirmSince = nil
+    /// The burst ends: lift | run (the day starts) | none (started by hand, not today, left) | timeout.
+    private func endBurst(_ result: String) {
+        guard let b = auto.endBurst(time: Date().timeIntervalSince1970) else { return }
+        burstTimeout?.cancel()
+        Diag.log("presence", "burst_end", ["result": result, "reason": b.transition, "fence": String(b.fence.dropFirst(LiftBases.shared.PREFIX.count)),
+                                           "fixes": Int(b.fixes), "s": Int(b.seconds)])
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         manager.distanceFilter = kCLDistanceFilterNone
     }
 
-    /// One fix while watching.
-    private func watched(_ location: CLLocation) {
-        guard watchingSince != nil else { return }
-        if model.recorder.isRecording { stopWatching(reason: "recording"); return }
-        if let c = confirmSince, Date().timeIntervalSince(c) > Self.confirmFor {
-            Diag.log("presence", "burst_end", ["result": "none"])
-            stopWatching(reason: "burst_none"); return
-        }
-        guard location.verticalAccuracy >= 0, location.verticalAccuracy < 30, location.horizontalAccuracy < 50 else { return }
+    /// One fix during a burst: a lift ride or a run starts the day.
+    private func burstFix(_ location: CLLocation) {
+        guard bursting else { return }
+        if model.recorder.isRecording { endBurst("none"); return }
         let sample = PresenceSample(time: location.timestamp.timeIntervalSince1970,
                                     coordinate: Coordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
                                     altitude: KotlinDouble(value: location.altitude), speed: nil)
-        let sign = detector.add(s: sample)
+        let sign = auto.burstFix(s: sample, accuracy: location.horizontalAccuracy, altitudeAccuracy: location.verticalAccuracy)
         guard sign != SkiStartDetector.Sign.none else { return }
-        Diag.log("presence", "burst_end", ["result": sign == SkiStartDetector.Sign.lift ? "lift" : "run"])
-        stopWatching(reason: "auto_start")
-        let day = location.timestamp.formatted(.iso8601.year().month().day())
-        autoStartedDay = day
+        endBurst(sign == SkiStartDetector.Sign.lift ? "lift" : "run")
+        auto.started(day: Self.localDay(Date()))
         disarmLiftFences(reason: "auto_started")
         model.selectedTab = .ski
         model.recorder.startRecording()
@@ -606,7 +581,7 @@ final class PresenceMonitor: NSObject {
             if action == "undo" {
                 // Not skiing after all: drop the recording, and no more automatic start (or reminders) today.
                 model.recorder.discardRecording()
-                memory = policy.quietToday(memory: memory, localDay: Date().formatted(.iso8601.year().month().day()))
+                memory = policy.quietToday(memory: memory, localDay: Self.localDay(Date()))
             } else { model.selectedTab = .ski }
             center.removeDeliveredNotifications(withIdentifiers: ["pistio.presence.auto"])
             return
@@ -622,7 +597,11 @@ final class PresenceMonitor: NSObject {
         }
         switch action {
         case "notToday", "keep":
-            if action == "notToday" { memory = policy.quietToday(memory: memory, localDay: Date().formatted(.iso8601.year().month().day())) }
+            if action == "notToday" {
+                memory = policy.quietToday(memory: memory, localDay: Self.localDay(Date()))
+                endBurst("none")
+                disarmLiftFences(reason: "not_today")
+            }
         case "finish":
             model.selectedTab = .ski
             if model.recorder.isRecording { model.recorder.stopRecording() }
@@ -640,8 +619,8 @@ extension PresenceMonitor: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let last = locations.last else { return }
         Task { @MainActor in
-            if self.watchingSince != nil {
-                for l in locations { self.watched(l) }
+            if self.bursting {
+                for l in locations { self.burstFix(l) }
                 // Fixes keep coming during a burst: the usual check every 5 minutes is plenty.
                 if let t = self.lastHandled, Date().timeIntervalSince(t) < 300 { return }
             }
