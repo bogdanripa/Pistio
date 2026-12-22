@@ -86,6 +86,6 @@ object SettingsWords {
     fun badgeRule(sp: Speech) = sp.t("A day counts when it's recorded with Pistio (not imported), backed up, and has at least 3 runs and 300 m of descent.",
         "O zi contează dacă e înregistrată cu Pistio (nu importată), salvată online și are cel puțin 3 coborâri și 300 m diferență.")
     fun badgePlaces(n: Int, sp: Speech) = sp.t("$n places left · Free for life", "$n locuri rămase · Gratuit pe viață")
-    fun shareBadge(sp: Speech) = sp.t("Share my badge", "Arată-mi insigna")
+    fun shareBadge(sp: Speech) = sp.t("Share my badge", "Arată-ți insigna")
     fun inviteFriends(sp: Speech) = sp.t("Invite friends", "Invită prieteni")
 }

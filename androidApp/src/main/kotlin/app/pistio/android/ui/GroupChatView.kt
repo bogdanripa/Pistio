@@ -169,12 +169,11 @@ fun GroupChatView(
                 if (writing) Box(side) { WriteBox(GroupChat.placeholder(sp), sp, onSendText) { setWriting(false) } }
                 else if (big) Column(side.heightIn(max = most).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tiles(if (more) s.suggestions else s.suggestions.take(GroupChat.LIKELIEST)) { more = false; onSend(it) }
-                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (s.suggestions.size > GroupChat.LIKELIEST) Tile(if (more) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            if (more) GroupChat.fewerReplies(sp) else GroupChat.moreReplies(sp), false,
-                            Modifier.weight(1f).fillMaxHeight().testTag("more_replies")) { more = !more }
-                        Tile(Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.weight(1f).fillMaxHeight().testTag("write_your_own"), write)
-                    }
+                    // Side by side they'd split words ("replie/s").
+                    if (s.suggestions.size > GroupChat.LIKELIEST) Tile(if (more) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        if (more) GroupChat.fewerReplies(sp) else GroupChat.moreReplies(sp), false,
+                        Modifier.fillMaxWidth().testTag("more_replies")) { more = !more }
+                    Tile(Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxWidth().testTag("write_your_own"), write)
                 }
                 else if (tight) Row(Modifier.horizontalScroll(rememberScrollState()).then(side).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     s.suggestions.forEach { q -> QuickTile(q, Modifier.fillMaxHeight().testTag("quick_suggestion")) { onSend(q) } }

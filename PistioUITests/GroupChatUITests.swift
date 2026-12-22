@@ -84,6 +84,14 @@ final class GroupChatUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(el("conversation").waitForExistence(timeout: 10))
         shot("chat, largest text")
+        // Two answers whole; the others open below them.
+        let few = app.buttons.matching(identifier: "quickSuggestion").count
+        XCTAssertLessThanOrEqual(few, 2)
+        if el("moreReplies").exists {
+            el("moreReplies").tap()
+            XCTAssertGreaterThan(app.buttons.matching(identifier: "quickSuggestion").count, few)
+            shot("chat, largest text, more replies")
+        }
         el("groupMembers").tap()
         XCTAssertTrue(app.buttons["groupMember"].firstMatch.waitForExistence(timeout: 10))
         shot("members, largest text")

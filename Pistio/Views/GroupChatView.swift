@@ -104,6 +104,7 @@ struct GroupChatView: View {
     @State private var writing = false
     /// Large text: the answers past the two likeliest are open.
     @State private var moreReplies = false
+    @State private var repliesHeight: CGFloat = 0
     @State private var askRules = false
     @State private var members = false
     /// A tap on someone opens their card (friend or not: "Add friend" is there too).
@@ -254,9 +255,10 @@ struct GroupChatView: View {
                 write
             }
             .padding(.horizontal, 16).padding(.bottom, 2)
-            ViewThatFits(in: .vertical) { stack; ScrollView { stack } }
-                .frame(maxHeight: height * 0.5)
-                .fixedSize(horizontal: false, vertical: !moreReplies)
+            // As tall as its tiles, up to half the screen; past that it scrolls.
+            ScrollView { stack.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { repliesHeight = $0 } }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(max(repliesHeight, 1), height * 0.5))
         } else if tight {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) { Group { tiles; write }.frame(width: 175) }

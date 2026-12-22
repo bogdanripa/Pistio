@@ -1,6 +1,6 @@
 # Pistio badges
 
-The initial catalog contains Founding Skier. A signed-in skier can see their own progress in Settings. Sharing opens the native share sheet with a personal friend invitation and, after qualification, the award number and date. The recipient should reopen the same link after installation. No public profile is created.
+The initial catalog contains Founding Skier. A signed-in skier can see their own progress in Settings. "Invite friends" opens the native share sheet with a personal friend invitation. After qualification a second button, "Share my badge", shares the same invitation with the award number and date. The recipient should reopen the same link after installation. No public profile is created.
 
 ## Qualification
 

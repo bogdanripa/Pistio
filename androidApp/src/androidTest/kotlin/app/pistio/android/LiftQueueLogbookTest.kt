@@ -46,6 +46,7 @@ class LiftQueueLogbookTest {
         rule.waitFor(hasTestTag("logbook_day"), 30_000)
         rule.onAllNodes(hasTestTag("logbook_day"), useUnmergedTree = true)[0].performClickSafe()
         rule.waitFor(hasContentDescription("Full-screen map"), 60_000)
+        rule.waitFor(hasTestTag("best_run"), 10_000)
         rule.waitFor(hasTestTag("timeline_lift"), 60_000)
         // The day screen has no lift-queue card (its whole column is composed, so nothing hides below the fold).
         assertFalse(rule.has("Lift queues"))
