@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -340,7 +341,9 @@ private fun CardHeading(text: String) {
 /** A way's small badge: its number on its colour, or a lift icon. */
 @Composable
 private fun MiniBadge(way: MapWay) {
-    Box(Modifier.size(22.dp).background(if (way.isLift) Brand.Blue else way.color, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+    // Grows with the text at large font sizes, so the number is never cut.
+    Box(Modifier.defaultMinSize(22.dp, 22.dp).background(if (way.isLift) Brand.Blue else way.color, RoundedCornerShape(6.dp))
+        .padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
         val ref = way.ref
         if (ref != null && !way.isLift) Text(ref, color = Color.White, fontFamily = PistioType.Display, fontSize = if (ref.length > 2) 9.sp else 13.sp, maxLines = 1, softWrap = false)
         else Icon(way.icon, null, tint = Color.White, modifier = Modifier.size(14.dp))
