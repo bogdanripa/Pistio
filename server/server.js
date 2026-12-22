@@ -1104,7 +1104,9 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     if (maps) {
       const publish = () => maps.run().catch((e) => console.error('maps:', e.message));
       setTimeout(publish, 60_000).unref();
-      setTimeout(() => maps.fillPoints().catch((e) => console.error('maps: points', e.message)), 5_000).unref();
+      const points = () => maps.fillPoints().catch((e) => console.error('maps: points', e.message));
+      setTimeout(points, 5_000).unref();
+      setInterval(points, 24 * 3600 * 1000).unref();
       setInterval(publish, 24 * 3600 * 1000).unref();
     }
     // Beta sign-ups are kept at most 12 months (privacy policy, section 12).

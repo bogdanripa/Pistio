@@ -5,8 +5,11 @@
 //         between two sectors, as the middle of the area's box can be.
 // - top, base: the highest and lowest lift stations.
 //
-// Heights are the terrain's (Open-Meteo's elevation service), or OpenStreetMap's own for a station that has one. Only
-// ski-area coordinates are sent there, never a skier's.
+// Heights are the terrain's, from the public Terrain Tiles on AWS (about 27 m a pixel in the Alps; credits on the site's
+// terms page), or OpenStreetMap's own for a station that has one. Not from Open-Meteo: its free tier counts every point as
+// a call, and thousands of areas would eat the weather's share.
+
+import zlib from 'node:zlib';
 
 export const POINTS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS area_points (
@@ -22,8 +25,7 @@ const LIFTS = new Set(['chair_lift', 'gondola', 'cable_car', 'mixed_lift', 'drag
 const SPACING_M = 50, SAMPLES = 1500;
 /** A mapped station height further than this from the terrain is a typo. */
 const ELE_TRUST_M = 100;
-/** Open-Meteo takes this many points a call. */
-const PER_CALL = 100;
+const TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium', ZOOM = 12, KEPT_TILES = 40;
 
 const metres = (a, b) => {
   const r = Math.PI / 180;
@@ -80,23 +82,65 @@ export function mapPoints(elements, core = null) {
   return { mid: { lat: mid.lat, lon: mid.lon }, stations };
 }
 
-/** The terrain's height (m) at each point, from Open-Meteo. */
-export async function terrain(points, fetchImpl = fetch) {
-  const out = [];
-  for (let i = 0; i < points.length; i += PER_CALL) {
-    const some = points.slice(i, i + PER_CALL);
-    const list = (k) => some.map((p) => p[k].toFixed(5)).join(',');
-    const r = await fetchImpl(`https://api.open-meteo.com/v1/elevation?latitude=${list('lat')}&longitude=${list('lon')}`, { signal: AbortSignal.timeout(10000) });
-    if (!r.ok) throw new Error(`open-meteo elevation ${r.status}`);
-    const { elevation } = await r.json();
-    if (elevation?.length !== some.length || !elevation.every(Number.isFinite)) throw new Error('open-meteo elevation: bad answer');
-    out.push(...elevation);
+/** An 8-bit RGB PNG (what the terrain tiles are) as { width, rgb }. */
+export function readPng(png) {
+  const idat = []; let width = 0;
+  for (let i = 8; i < png.length;) {
+    const n = png.readUInt32BE(i), type = png.toString('latin1', i + 4, i + 8), data = png.subarray(i + 8, i + 8 + n);
+    if (type === 'IHDR') { width = data.readUInt32BE(0); if (data[8] !== 8 || data[9] !== 2 || data[12] !== 0) throw new Error('terrain: not a plain RGB tile'); }
+    if (type === 'IDAT') idat.push(data);
+    i += n + 12;
   }
-  return out;
+  const raw = zlib.inflateSync(Buffer.concat(idat)), row = width * 3, rows = raw.length / (row + 1), rgb = Buffer.alloc(row * rows);
+  for (let y = 0; y < rows; y++) {
+    const filter = raw[y * (row + 1)];
+    for (let x = 0; x < row; x++) {
+      const at = y * row + x;
+      const left = x >= 3 ? rgb[at - 3] : 0, up = y ? rgb[at - row] : 0, corner = x >= 3 && y ? rgb[at - row - 3] : 0;
+      let guess = 0;
+      if (filter === 1) guess = left;
+      else if (filter === 2) guess = up;
+      else if (filter === 3) guess = (left + up) >> 1;
+      else if (filter === 4) {
+        const p = left + up - corner, a = Math.abs(p - left), b = Math.abs(p - up), c = Math.abs(p - corner);
+        guess = a <= b && a <= c ? left : b <= c ? up : corner;
+      }
+      rgb[at] = raw[y * (row + 1) + 1 + x] + guess;
+    }
+  }
+  return { width, rgb };
+}
+
+/** heightsAt(points) -> metres, from the public terrain tiles; the last few tiles are kept, neighbours share them. */
+export function createTerrain(fetchImpl = fetch) {
+  const kept = new Map();
+  async function tile(x, y) {
+    const key = `${x}/${y}`;
+    let t = kept.get(key);
+    if (!t) {
+      const r = await fetchImpl(`${TILES}/${ZOOM}/${key}.png`, { signal: AbortSignal.timeout(20000) });
+      if (!r.ok) throw new Error(`terrain ${r.status}`);
+      t = readPng(Buffer.from(await r.arrayBuffer()));
+      if (kept.size >= KEPT_TILES) kept.delete(kept.keys().next().value);
+      kept.set(key, t);
+    }
+    return t;
+  }
+  return async (points) => {
+    const out = [];
+    for (const p of points) {
+      const n = 2 ** ZOOM, s = Math.sin(p.lat * Math.PI / 180);
+      const x = (p.lon + 180) / 360 * n, y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+      const { width, rgb } = await tile(Math.floor(x), Math.floor(y));
+      const at = (Math.floor((y % 1) * width) * width + Math.floor((x % 1) * width)) * 3;
+      out.push(rgb[at] * 256 + rgb[at + 1] + rgb[at + 2] / 256 - 32768);
+    }
+    return out;
+  };
 }
 
 /** { mid, top, base }, each { lat, lon, alt }, or null. */
-export async function areaPoints(elements, core, heightsAt = terrain) {
+export async function areaPoints(elements, core, heightsAt) {
   const m = mapPoints(elements, core);
   if (!m) return null;
   const [alt, ...ground] = await heightsAt([m.mid, ...m.stations]);

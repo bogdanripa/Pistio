@@ -9,7 +9,7 @@
 
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
-import { areaPoints, findArea, terrain } from './areapoints.js';
+import { areaPoints, createTerrain, findArea } from './areapoints.js';
 import { createStore } from './backup.js';
 import { mapQuery, parseCatalog, PRESETS, queryKey, roundBox } from './overpass.js';
 
@@ -25,7 +25,7 @@ const DAY = 86400;
 const OPENED_DAYS = 6, OTHER_DAYS = 30;
 const PAUSE_MS = 45_000;
 /** Between two areas whose weather points are worked out from a file that's already there. */
-const POINTS_PAUSE_MS = 3_000;
+const POINTS_PAUSE_MS = 500;
 
 export const MAPS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS map_files (
@@ -58,7 +58,7 @@ export function tidy(body) {
   return { text, ways };
 }
 
-export function createMaps({ pool, overpass, store, areas, heightsAt = terrain, log = console, now = () => Date.now() / 1000 }) {
+export function createMaps({ pool, overpass, store, areas, heightsAt = createTerrain(), log = console, now = () => Date.now() / 1000 }) {
   const byBox = new Map();
   for (const a of areas) { const k = roundBox(a.box).join(); if (!byBox.has(k)) byBox.set(k, a); }
   const q = (text, params) => pool.query(text, params);
@@ -127,7 +127,10 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = terrain, 
     return row?.points ?? null;
   }
 
-  /** The points of every area published before they were worked out. */
+  /**
+   * The background job for every area whose map was published before its points were worked out, or whose terrain
+   * couldn't be read then. New and refreshed maps get theirs in publish().
+   */
   async function fillPoints({ pauseMs = POINTS_PAUSE_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
     const ids = (await q('SELECT id FROM map_files m WHERE NOT EXISTS (SELECT 1 FROM area_points p WHERE p.id = m.id) ORDER BY opened_at DESC NULLS LAST, ways DESC')).rows;
     let n = 0;
