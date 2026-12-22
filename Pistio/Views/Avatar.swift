@@ -47,9 +47,9 @@ struct MyPhotoRow: View {
             Avatar(name: model.settings.displayName, picture: picture, size: 56)
                 .overlay { if busy { ProgressView() } }
             VStack(alignment: .leading, spacing: 6) {
-                PhotosPicker(selection: $item, matching: .images) { Text(picture == nil ? "Add a photo" : "Change photo") }
-                if custom { Button("Use my Google photo") { reset() }.font(.callout) }
-                if failed { Text("Couldn't upload. Check your connection.").font(.caption).foregroundStyle(.red) }
+                PhotosPicker(selection: $item, matching: .images) { Text(picture == nil ? tr("Add a photo", "Adaugă o poză") : tr("Change photo", "Schimbă poza")) }
+                if custom { Button(tr("Use my Google photo", "Folosește poza de la Google")) { reset() }.font(.callout) }
+                if failed { Text(tr("Couldn't upload. Check your connection.", "N-a mers încărcarea. Verifică netul.")).font(.caption).foregroundStyle(.red) }
             }
             .buttonStyle(.borderless)
         }

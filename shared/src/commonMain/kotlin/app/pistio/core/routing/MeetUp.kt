@@ -67,7 +67,7 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
             if (picked.size >= limit) break
             if (picked.all { it.coordinate.distanceTo(s.poi.coordinate) >= minSeparation }) picked += s.poi
         }
-        return picked.map { makePlan(group, trees, it.nodeId, it.displayName) }
+        return picked.map { makePlan(group, trees, it.nodeId, router.speech.poiName(it, router.map)) }
     }
 
     fun staleParticipants(group: List<Participant>): List<Participant> =

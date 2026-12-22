@@ -559,7 +559,7 @@ class RecordingService : LifecycleService() {
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.recording_channel), NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Ski day recording", "Înregistrarea zilei de schi"), NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val st = tracker.state.value
@@ -571,7 +571,7 @@ class RecordingService : LifecycleService() {
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         if (!st.isRecording) {
-            return b.setContentTitle(getString(if (tracker.isNavigating) R.string.guiding_title else R.string.regroup_title)).build()
+            return b.setContentTitle(if (tracker.isNavigating) tr("Guiding you down the mountain", "Te duc pe munte") else tr("Waiting for your group", "Îți aștept grupul")).build()
         }
         val sp = container.speech()
         val stats = st.liveStats

@@ -15,7 +15,7 @@ struct PoiSheet: View {
         case .restaurant: return t("Mountain restaurant", "Restaurant pe munte")
         case .bar: return t("Bar / café", "Bar / cafenea")
         case .toilets: return t("Toilets", "Toalete")
-        default: return poi.displayName
+        default: return sentence(model.speech.poiName(poi: poi, map: model.map))
         }
     }
 
@@ -36,13 +36,13 @@ struct PoiSheet: View {
 
     @ViewBuilder private var trackedBody: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(poi.name ?? poi.displayName.capitalized).font(.title2.bold())
+            Text(sentence(model.speech.poiName(poi: poi, map: model.map))).font(.title2.bold())
             Text(kind).foregroundStyle(.secondary)
             Text(toiletLine.0).font(.headline).foregroundStyle(toiletLine.1)
             // Directions only when I'm there (not exploring from afar).
             if model.onLocation {
                 Button {
-                    model.navigator.navigate(to: poi.coordinate, name: poi.name ?? poi.displayName, overview: true)
+                    model.navigator.navigate(to: poi.coordinate, name: model.speech.poiName(poi: poi, map: model.map), overview: true)
                     dismiss()
                 } label: {
                     Text(t("Take me there", "Du-mă acolo")).frame(maxWidth: .infinity)
@@ -50,7 +50,7 @@ struct PoiSheet: View {
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("takeMeThere")
             }
-            Text(t("Been to the toilets here?", "Ați fost la toaleta de aici?")).font(.subheadline.weight(.semibold))
+            Text(t("Been to the toilets here?", "Ai fost la toaleta de aici?")).font(.subheadline.weight(.semibold))
             HStack {
                 Button(t("Slope level", "La nivel")) { model.reportToilets(at: poi, level: .slopeLevel) }
                 Button(t("Stairs", "Scări")) { model.reportToilets(at: poi, level: .stairs) }

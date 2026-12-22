@@ -54,6 +54,10 @@ data class WatchState(
     val announcementId: Long = 0,
     /** Following a friend's shared ride: "Following Bogdan → Rifugio Graffer" (or its "ended" line). */
     val following: String? = null,
+    /** The app's language ("en", "ro"), so the watch speaks it too; null from older phones (then the watch's own). */
+    val lang: String? = null,
+    /** [lastAnnouncement] says the skier has arrived: the watch taps differently. */
+    val arrived: Boolean = false,
 )
 
 object WatchPaths {

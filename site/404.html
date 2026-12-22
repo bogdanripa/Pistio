@@ -20,5 +20,13 @@
   </div>
 </section>
 </main>
+<script>
+if(/^ro\b/i.test(navigator.language)){
+  document.documentElement.lang='ro';
+  document.querySelector('h1').innerHTML='Ai ieșit <span class="glow-text">de pe pârtie.</span>';
+  document.querySelector('.wrap p').textContent='Pagina asta nu există. Hai înapoi la lift.';
+  const a=document.querySelector('.btn');a.textContent='Înapoi la Pistio';a.href='/index.ro.html';
+}
+</script>
 </body>
 </html>

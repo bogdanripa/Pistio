@@ -81,7 +81,7 @@ final class RideShareStore {
                 model.navigator.reply(model.speech.t(en: "Shared with friends here. They can follow you.", ro: "Trimis prietenilor de aici. Te pot urma."))
             } catch {
                 Diag.error("share", "create_failed", error)
-                model.navigator.reply(model.speech.t(en: "Couldn't share the ride. Check your connection.", ro: "Nu am putut partaja drumul. Verificați conexiunea."))
+                model.navigator.reply(model.speech.t(en: "Couldn't share the ride. Check your connection.", ro: "Nu am putut partaja drumul. Verifică netul."))
             }
         }
     }

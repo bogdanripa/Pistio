@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -417,7 +418,7 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tr("Close", "Închide")) }
                     Text(android.net.Uri.parse(url).host.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 }

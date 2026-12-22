@@ -67,7 +67,7 @@ data class WayDetails(
                     parts += length
                 }
                 WayType.LIFT -> {
-                    parts += way.liftType?.displayName?.replaceFirstChar(Char::uppercaseChar) ?: s.t("Lift", "Teleferic")
+                    parts += s.t(way.liftType?.displayName ?: "lift", Speech.roLiftKind(way.liftType)).replaceFirstChar(Char::uppercaseChar)
                     way.occupancy?.let { parts += s.t("$it seats", "$it locuri") }
                     if (way.bubble == true) parts += s.t("bubble", "cu cupolă")
                     parts += length

@@ -9,8 +9,15 @@ struct SlopeSearchView: View {
     var onShow: (MapWay) -> Void
 
     enum Filter: String, CaseIterable, Identifiable {
-        case all = "All", slopes = "Slopes", lifts = "Lifts"
+        case all, slopes, lifts
         var id: String { rawValue }
+        @MainActor var label: String {
+            switch self {
+            case .all: return tr("All", "Toate")
+            case .slopes: return tr("Slopes", "Pârtii")
+            case .lifts: return tr("Lifts", "Instalații")
+            }
+        }
     }
 
     var body: some View { trackedBody.tracked("SlopeSearchView") }
@@ -24,20 +31,21 @@ struct SlopeSearchView: View {
                             NavigationLink { SlopeDetailView(way: way, onShow: onShow) } label: { SlopeRow(way: way) }
                         }
                     } footer: {
-                        Text("\(Int(map.namedCoverage * 100))% of slopes and lifts have a name or number. "
-                             + "Coverage is incomplete — help fill it in from the Contribute tab.\n\(map.attribution)")
+                        Text(tr("\(Int(map.namedCoverage * 100))% of slopes and lifts have a name or number. Know a missing one? Add it from the Contribute tab.",
+                                "\(Int(map.namedCoverage * 100))% din pârtii și instalații au nume sau număr. Știi vreunul care lipsește? Adaugă-l din Contribuie.")
+                             + "\n\(map.attribution)")
                     }
                 }
             }
-            .searchable(text: $query, prompt: "Name, number or colour")
+            .searchable(text: $query, prompt: tr("Name, number or colour", "Nume, număr sau culoare"))
             .safeAreaInset(edge: .top) {
-                Picker("Type", selection: $filter) {
-                    ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
+                Picker(tr("Type", "Tip"), selection: $filter) {
+                    ForEach(Filter.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
             }
-            .navigationTitle("Slopes & lifts")
+            .navigationTitle(tr("Slopes & lifts", "Pârtii și instalații"))
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -66,13 +74,13 @@ struct SlopeRow: View {
                     .background(RoundedRectangle(cornerRadius: 7).fill(way.color))
             }
             VStack(alignment: .leading) {
-                Text(way.displayName)
-                Text("\(way.kindLabel) · \(Format.distance(way.length))")
+                Text(AppModel.shared.speech.shortName(way: way))
+                Text("\(AppModel.shared.speech.kindLabel(way: way)) · \(Format.distance(way.length))")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             if way.status == OperatingStatus.closed {
-                Text("Closed").font(.caption.bold()).foregroundStyle(.red)
+                Text(tr("Closed", "Închis")).font(.caption.bold()).foregroundStyle(.red)
             }
         }
     }
@@ -91,23 +99,23 @@ struct SlopeDetailView: View {
         List {
             Section {
                 SlopeRow(way: way)
-                LabeledContent("Status", value: way.status.name.capitalized)
-                LabeledContent("Source", value: sourceLabel)
-                if let ref = way.ref { LabeledContent("Number", value: ref) }
+                LabeledContent(tr("Status", "Stare"), value: statusLabel)
+                LabeledContent(tr("Source", "Sursă"), value: sourceLabel)
+                if let ref = way.ref { LabeledContent(tr("Number", "Număr"), value: ref) }
             }
             Section {
                 let sp = model.speech
                 let names = sp.aliases?.forWay(wayId: way.id) ?? []
                 if !names.isEmpty {
-                    LabeledContent(sp.t(en: "You call it", ro: "Îi spuneți"), value: names.map { "“\($0.phrase)”" }.joined(separator: ", "))
+                    LabeledContent(sp.t(en: "You call it", ro: "Îi zici"), value: names.map { "“\($0.phrase)”" }.joined(separator: ", "))
                 }
                 Button(sp.t(en: "Add a name", ro: "Adaugă un nume")) { naming = true }
             } footer: {
                 Text(model.speech.t(en: "Then say “take me to N1” and guidance says “Take N1, the Fortini chairlift”.",
-                                    ro: "Apoi spuneți „du-mă la N1” și ghidarea spune „Luați N1, telescaunul Fortini”."))
+                                    ro: "Apoi zi „du-mă la N1” și ghidarea spune „Ia N1, telescaunul Fortini”."))
             }
             Section {
-                Button("Show on map") { onShow(way) }
+                Button(tr("Show on map", "Arată pe hartă")) { onShow(way) }
                 if model.onLocation {
                     EndChoice(way: way) { end in
                         model.navigator.navigate(to: way, end: end)
@@ -115,19 +123,29 @@ struct SlopeDetailView: View {
                     }
                 }
             } footer: {
-                Text("Routes respect your ability (\(model.settings.ability.label)) and avoid closed slopes and lifts. "
-                     + "Always follow on-mountain signage and closures.")
+                Text(tr("Routes respect your ability (\(model.settings.ability.label)) and avoid closed slopes and lifts. "
+                        + "Always follow on-mountain signage and closures.",
+                        "Traseele țin cont de nivelul tău (\(model.settings.ability.label)) și ocolesc ce e închis. "
+                        + "Pe munte, semnele și închiderile au mereu ultimul cuvânt."))
             }
         }
-        .navigationTitle(way.displayName)
+        .navigationTitle(model.speech.shortName(way: way))
         .sheet(isPresented: $naming) { NicknameSheet(way: way) }
+    }
+
+    private var statusLabel: String {
+        switch way.status {
+        case OperatingStatus.open: return tr("Open", "Deschis")
+        case OperatingStatus.closed: return tr("Closed", "Închis")
+        default: return tr("Unknown", "Nu știm")
+        }
     }
 
     private var sourceLabel: String {
         switch way.provenance {
-        case .official: return "Resort"
-        case .community: return "Pistio community (verified)"
-        case .inferred: return "Inferred — not verified"
+        case .official: return tr("Resort", "Stațiune")
+        case .community: return tr("Pistio community (verified)", "Comunitatea Pistio (verificat)")
+        case .inferred: return tr("Inferred — not verified", "Dedus, neverificat")
         default: return "OpenStreetMap"
         }
     }

@@ -7,6 +7,7 @@ import app.pistio.core.guidance.ManeuverBuilder
 import app.pistio.core.guidance.VoiceGuide
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.PointOfInterest
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
@@ -57,8 +58,8 @@ class SocialAndLanguageTest {
     fun romanianGuidance() {
         val route = router.route(SampleResort.bottom, map.nearestNode(SampleResort.ursulBottom)!!, SkierProfile.INTERMEDIATE, RoutingConditions(now))!!
         val ms = ManeuverBuilder.build(route, map, Speech.RO)
-        assertEquals("Luați telescaunul Fortini, drept înainte.", ms[0].text)
-        assertEquals("Sus, virați la dreapta pe pârtia albastră 12.", ms[1].text)
+        assertEquals("Ia telescaunul Fortini, drept înainte.", ms[0].text)
+        assertEquals("Sus, fă la dreapta pe pârtia albastră 12.", ms[1].text)
         assertEquals("Urcare înainte · Telescaun Fortini", ms[0].short)
         val guide = VoiceGuide.create(route, map, "Ursul", Speech.RO)
         assertTrue(guide.start().text.startsWith("Traseu spre Ursul. Aproximativ"), guide.start().text)
@@ -220,5 +221,26 @@ class SocialAndLanguageTest {
         assertEquals("inv", st.friends.single().viaInvite)
         assertEquals(listOf("google:1", "google:2"), st.groups.single().memberIds)
         assertNull(st.groups.single().expiresAt)
+    }
+
+    @Test
+    fun listsSayWhatThingsAreInRomanian() {
+        val red = map.catalog.first { it.ref == "53" }
+        assertEquals("pârtie roșie", Speech.RO.kindLabel(red))
+        assertEquals("telescaun", Speech.RO.kindLabel(fortini))
+        assertEquals("red slope", Speech.EN.kindLabel(red))
+        val at = Coordinate(45.0, 25.0)
+        val hut = PointOfInterest("h", PointOfInterest.Kind.RESTAURANT, null, at, 0)
+        assertEquals("restaurant", Speech.RO.poiName(hut, null))
+        assertEquals("mountain restaurant", Speech.EN.poiName(hut, null))
+        val station = PointOfInterest(PointOfInterest.LIFT_BOTTOM + fortini.id, PointOfInterest.Kind.LIFT_STATION, "Chairlift Fortini (bottom)", at, 0)
+        assertEquals("Telescaun Fortini (jos)", Speech.RO.poiName(station, map))
+        assertEquals("Chairlift Fortini (bottom)", Speech.EN.poiName(station, map))
+    }
+
+    @Test
+    fun theWatchHintsAreUnderstood() {
+        assertEquals(VoiceIntent.GROUP_STATUS, VoiceCommands.parse("unde sunt toți", null, Speech.RO).intent)
+        assertEquals(VoiceIntent.STOP_NAVIGATION, VoiceCommands.parse("oprește navigația", null, Speech.RO).intent)
     }
 }

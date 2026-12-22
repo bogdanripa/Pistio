@@ -260,18 +260,21 @@ Matching ignores case, Romanian diacritics, articles, and "N 1" vs "N1".
 
 ## Languages
 
-Everything Pistio **says** is in English or Romanian: turn-by-turn guidance, regroup, and replies to voice
-requests. It follows the phone's language, or the choice in Settings → Voice → Language. Romanian uses
-the formal imperative, as car navigation does:
+Pistio is in **English and Romanian**, both what it says and what it shows: the apps, the watches, the
+permission prompts and the website. It follows the phone's language, or the choice in Settings → Voice → Language.
+Romanian talks like a friend: always "tu", short, and with the English words skiers use anyway (friends, live, offline):
 
-> "În 200 de metri, luați telescaunul Fortini, pe stânga. Are 6 locuri și cupolă."
-> "Sus, țineți stânga spre pârtia roșie 53, Lupului."
+> "În 200 de metri, ia telescaunul Fortini, pe stânga. Are 6 locuri și cupolă."
+> "Sus, ține stânga spre pârtia roșie 53, Lupului."
 > "Ultima locație de la Dan: acum 11 minute, pe pârtia roșie 53, Lupului."
 
 Text-to-speech uses a Romanian voice (`ro-RO`), and recognition listens in the chosen language. Commands are
-understood in both languages either way. The new screens (Friends, invites, nicknames, group card) are
-bilingual too; the older screens are still English only. Moving them to Android string resources and an iOS
-String Catalog is the next step.
+understood in both languages either way. Siri has no Romanian, so its phrases are English only.
+
+Every text on screen is written in both languages where it is used, as `tr("Close", "Închide")`
+(iOS `Services/Language.swift`, Android `data/Language.kt`), or `t(en, ro)` where a language is passed in (shared
+code, watches). iOS only reports a phone's language if the app declares it, so a new language also goes in
+`CFBundleLocalizations` in `project.yml`, with its permission prompts in `Resources/<lang>.lproj/InfoPlist.strings`.
 
 ## Watches
 
@@ -381,7 +384,7 @@ rate-limited the build machine. Either works; reorder if you prefer.
 | One-tap slope and lift reports | Shared across a resort with confirmation, dispute, withdrawal and expiry |
 | “What is this called?” prompts, corrections, verification queue | Local only |
 | Google sign-in (only method) | ✅ both apps — needs your OAuth clients; ⚠️ backend token verification still to build |
-| Voice guidance (Waze-style), voice requests, headset button, Siri | ✅ guidance, replies and regroup in English + Romanian; ⚠️ older screens' UI text still English |
+| Voice guidance (Waze-style), voice requests, headset button, Siri | ✅ English + Romanian |
 | Invites (friends straight away), trip groups, nicknames for lifts/slopes | ✅ on the device; ⚠️ the inviter's side, signed links and group-nickname sync need the backend |
 | Wear OS + Apple Watch companions | ✅ instruction, haptics, dictation, record/stop |
 | Regroup: everyone coming, wrong turns, long stops, lost signal, time until together | ✅ logic + UI on phones and watches; ⚠️ demo friends until the live-location backend exists |

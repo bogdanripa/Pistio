@@ -128,10 +128,10 @@ object ManeuverBuilder {
                 val sameSlope = !isLift && prevWay != null && prevWay.type == WayType.PISTE && named != null &&
                     (named.name ?: named.ref) != null && named.name == prevWay.name && named.ref == prevWay.ref
                 val text = when {
-                    step.riding -> speech.t("Ride $name to the top.", "Urcați cu $name până sus.")
-                    i == 0 && !isLift -> speech.t("Start down $name.", "Porniți pe $name.") + (way?.hint?.let { speech.t(" Look for $it.", " Reper: $it.") } ?: "")
+                    step.riding -> speech.t("Ride $name to the top.", "Urcă cu $name până sus.")
+                    i == 0 && !isLift -> speech.t("Start down $name.", "Ia-o pe $name.") + (way?.hint?.let { speech.t(" Look for $it.", " Reper: $it.") } ?: "")
                     sameSlope && turn != Turn.STRAIGHT -> capitalize(speech.t("${verbOf(turn, false).substringBefore(" onto")} to stay on $name.",
-                        "${verbOf(turn, true).substringBefore(" spre").substringBefore(" pe")} ca să rămâneți pe $name."))
+                        "${verbOf(turn, true).substringBefore(" spre").substringBefore(" pe")} ca să rămâi pe $name."))
                     sameSlope -> null // just a new OSM segment of the same slope
                     else -> phrase(turn, isLift, atLiftTop, name, way, liftNeighbours(map, way, step), ro)
                 }
@@ -167,7 +167,7 @@ object ManeuverBuilder {
         val lift = map.ways.values.firstOrNull { it.isLift && it.geometry.size >= 2 && it.geometry.last().distanceTo(at) < 1.0 }
         val m = ((metres / 10).roundToInt() * 10)
         val fromSlope = before?.type == WayType.PISTE
-        val lead = if (fromSlope) speech.t("Leave the slope and walk", "Ieșiți de pe pârtie și mergeți pe jos") else speech.t("Walk", "Mergeți pe jos")
+        val lead = if (fromSlope) speech.t("Leave the slope and walk", "Ieși de pe pârtie și mergi pe jos") else speech.t("Walk", "Mergi pe jos")
         val text = if (lift != null) speech.t("$lead the last $m m to the top station of ${speech.name(lift)}.",
             "$lead ultimii $m m, până la stația de sus: ${speech.name(lift)}.")
             else speech.t("$lead the last $m m to your destination.", "$lead ultimii $m m, până la destinație.")
@@ -195,7 +195,7 @@ object ManeuverBuilder {
             val look = way?.hint?.let {
                 if (ro) " Reper: $it." else " It's the one with ${it.removePrefix("the one with ").removePrefix("with ")}."
             } ?: if (neighbours && way != null) describe(way, ro)?.let { if (ro) " $it" else " It's the $it." } else null
-            return capitalize("$prefix${if (ro) "luați" else "take"} $name$where.") + (look ?: "")
+            return capitalize("$prefix${if (ro) "ia" else "take"} $name$where.") + (look ?: "")
         }
         val verb = verbOf(turn, ro)
         val look = way?.hint?.let { if (ro) " Reper: $it." else " Look for $it." } ?: ""
@@ -203,11 +203,11 @@ object ManeuverBuilder {
     }
 
     private fun verbOf(turn: Turn, ro: Boolean) = if (ro) when (turn) {
-        Turn.STRAIGHT -> "continuați pe"
-        Turn.KEEP_LEFT -> "țineți stânga spre"
-        Turn.KEEP_RIGHT -> "țineți dreapta spre"
-        Turn.LEFT -> "virați la stânga pe"
-        Turn.RIGHT -> "virați la dreapta pe"
+        Turn.STRAIGHT -> "mergi înainte pe"
+        Turn.KEEP_LEFT -> "ține stânga spre"
+        Turn.KEEP_RIGHT -> "ține dreapta spre"
+        Turn.LEFT -> "fă la stânga pe"
+        Turn.RIGHT -> "fă la dreapta pe"
     } else when (turn) {
         Turn.STRAIGHT -> "continue onto"
         Turn.KEEP_LEFT -> "keep left onto"
@@ -250,8 +250,8 @@ object ManeuverBuilder {
         }
         else -> when (turn) {
             Turn.STRAIGHT -> "Înainte"
-            Turn.KEEP_LEFT -> "Țineți stânga"
-            Turn.KEEP_RIGHT -> "Țineți dreapta"
+            Turn.KEEP_LEFT -> "Ține stânga"
+            Turn.KEEP_RIGHT -> "Ține dreapta"
             Turn.LEFT -> "Stânga"
             Turn.RIGHT -> "Dreapta"
         }
@@ -382,7 +382,7 @@ class VoiceGuide(val route: Route, val maneuvers: List<Maneuver>, val destinatio
         progress = project(position)
         if (total - progress < 40 || position.distanceTo(route.geometry.lastOrNull() ?: position) < 40) {
             arrived = true
-            return Announcement(speech.t("You've arrived at $destinationName.", "Ați ajuns la $destinationName."), Announcement.Kind.ARRIVE)
+            return Announcement(speech.t("You've arrived at $destinationName.", "Ai ajuns la $destinationName."), Announcement.Kind.ARRIVE)
         }
         val v = max(speed ?: 5.0, 3.0)
         val prepareAt = (v * 20).coerceIn(120.0, 350.0)
@@ -408,7 +408,7 @@ class VoiceGuide(val route: Route, val maneuvers: List<Maneuver>, val destinatio
 
     /** "What's next?" on request. */
     fun repeat(): Announcement {
-        val m = next ?: return Announcement(speech.t("Keep going to $destinationName.", "Continuați spre $destinationName."), Announcement.Kind.INFO)
+        val m = next ?: return Announcement(speech.t("Keep going to $destinationName.", "Mergi mai departe spre $destinationName."), Announcement.Kind.INFO)
         val d = m.distanceAlong - progress
         return Announcement(speech.t("In ", "În ") + speech.distance(d) + ", " + m.text.replaceFirstChar { it.lowercaseChar() }, Announcement.Kind.INFO, m.turn, m.short)
     }

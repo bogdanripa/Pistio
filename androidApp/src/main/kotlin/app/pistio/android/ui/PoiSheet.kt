@@ -14,23 +14,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.pistio.core.i18n.Lang
+import app.pistio.core.i18n.Speech
 import app.pistio.core.map.PisteMapStyle
 import app.pistio.core.map.PointOfInterest
 import app.pistio.core.map.Provenance
+import app.pistio.core.map.ResortMap
 import app.pistio.core.map.ToiletLevel
 
 /** A hut, bar or WC: what it is, whether the toilets need stairs, and a one-tap report to fix that. */
 @Composable
-fun PoiSheet(poi: PointOfInterest, ro: Boolean, onGo: (() -> Unit)?, onReport: (ToiletLevel?) -> Unit, onProblem: () -> Unit = {}) {
+fun PoiSheet(poi: PointOfInterest, ro: Boolean, map: ResortMap?, onGo: (() -> Unit)?, onReport: (ToiletLevel?) -> Unit, onProblem: () -> Unit = {}) {
     TrackScreen("poi_sheet")
     fun t(en: String, r: String) = if (ro) r else en
+    val name = Speech.of(if (ro) Lang.RO else Lang.EN).poiName(poi, map)
     Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(poi.name ?: poi.displayName.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
+        Text(name.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
         Text(when (poi.kind) {
             PointOfInterest.Kind.RESTAURANT -> t("Mountain restaurant", "Restaurant pe munte")
             PointOfInterest.Kind.BAR -> t("Bar / café", "Bar / cafenea")
             PointOfInterest.Kind.TOILETS -> t("Toilets", "Toalete")
-            else -> poi.displayName
+            else -> name.replaceFirstChar { it.uppercase() }
         }, style = MaterialTheme.typography.bodyMedium)
         val (line, colour) = when {
             poi.toilets == false -> t("No toilets", "Fără toalete") to Color.Gray
@@ -44,7 +48,7 @@ fun PoiSheet(poi: PointOfInterest, ro: Boolean, onGo: (() -> Unit)?, onReport: (
         Text(line, color = colour, style = MaterialTheme.typography.titleSmall)
         // Null when I'm not here (exploring another area): nothing to take me there from.
         onGo?.let { go -> Button(onClick = go, modifier = Modifier.fillMaxWidth()) { Text(t("Take me there", "Du-mă acolo")) } }
-        Text(t("Been to the toilets here?", "Ați fost la toaleta de aici?"), style = MaterialTheme.typography.labelLarge)
+        Text(t("Been to the toilets here?", "Ai fost la toaleta de aici?"), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { onReport(ToiletLevel.SLOPE_LEVEL) }) { Text(t("Slope level", "La nivel")) }
             OutlinedButton(onClick = { onReport(ToiletLevel.STAIRS) }) { Text(t("Stairs", "Scări")) }

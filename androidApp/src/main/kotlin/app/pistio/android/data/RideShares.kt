@@ -111,7 +111,7 @@ class RideShareController(
                 }
                 .onFailure {
                     Diag.error("share", "create_failed", it)
-                    navigator.reply(speech().t("Couldn't share the ride. Check your connection.", "Nu am putut partaja drumul. Verificați conexiunea."))
+                    navigator.reply(speech().t("Couldn't share the ride. Check your connection.", "Nu am putut partaja drumul. Verifică netul."))
                 }
         }
     }

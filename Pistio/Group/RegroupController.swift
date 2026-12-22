@@ -25,8 +25,8 @@ final class RegroupController {
     @discardableResult
     func start() -> String {
         let sp = model.speech
-        guard let map = model.map, let router = model.router else { return sp.t(en: "That works once you're at a ski area.", ro: "Merge când sunteți într-o zonă de schi.") }
-        guard let me = model.recorder.lastPoint?.coordinate else { return sp.t(en: "I don't know where you are yet. Wait for GPS.", ro: "Încă nu știu unde sunteți. Așteptați semnalul GPS.") }
+        guard let map = model.map, let router = model.router else { return sp.t(en: "That works once you're at a ski area.", ro: "Merge când ești într-o zonă de schi.") }
+        guard let me = model.recorder.lastPoint?.coordinate else { return sp.t(en: "I don't know where you are yet. Wait for GPS.", ro: "Încă nu știu unde ești. Așteaptă semnalul GPS.") }
         stop()
         let now = Date().epoch
         let r = Regroup(router: router, meetingPoint: me, meetingName: placeName(map, me, sp), startedAt: now, speech: sp)
@@ -87,13 +87,13 @@ final class RegroupController {
     private func placeName(_ map: ResortMap, _ p: Coordinate, _ sp: Speech) -> String {
         if let poi = map.pointsOfInterest.filter({ $0.coordinate.distanceTo(other: p) < 80 })
             .min(by: { $0.coordinate.distanceTo(other: p) < $1.coordinate.distanceTo(other: p) }) {
-            return poi.displayName
+            return sp.poiName(poi: poi, map: map)
         }
         let lifts = map.catalog.filter { $0.isLift && ($0.geometry.first?.distanceTo(other: p) ?? .infinity) < 100 }
         if let lift = lifts.min(by: { $0.geometry.first!.distanceTo(other: p) < $1.geometry.first!.distanceTo(other: p) }) {
             return sp.t(en: "the bottom of \(sp.nickname(way: lift) ?? sp.shortName(way: lift))",
                         ro: "baza \(sp.nickname(way: lift) ?? sp.officialName(way: lift))")
         }
-        return sp.t(en: "your position", ro: "poziția dumneavoastră")
+        return sp.t(en: "your position", ro: "poziția ta")
     }
 }

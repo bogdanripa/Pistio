@@ -1,6 +1,4 @@
+<!-- Texts are in the code as tr(en, ro) or Speech.t(en, ro): the language can be picked in the app. -->
 <resources>
     <string name="app_name">Pistio</string>
-    <string name="recording_channel">Ski day recording</string>
-    <string name="guiding_title">Guiding you down the mountain</string>
-    <string name="regroup_title">Waiting for your group</string>
 </resources>

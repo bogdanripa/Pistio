@@ -80,6 +80,7 @@ struct PistioApp: App {
                     model.openPendingInvite()
                 }
             }
+            .onChange(of: model.settings.language) { _, _ in model.router?.speech = model.speech }
             .onChange(of: model.settings.autoStartDay) { _, _ in model.presence.logAccess() }
             .onChange(of: model.notificationSettings.prefs.arrival) { _, _ in model.presence.logAccess() }
             .onChange(of: model.notificationSettings.prefs.briefing) { _, _ in model.stays.refresh() }

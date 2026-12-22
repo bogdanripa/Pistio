@@ -1,5 +1,7 @@
 package app.pistio.android
 
+import app.pistio.android.data.AppLanguage
+import app.pistio.core.i18n.Lang
 import app.pistio.core.social.LiveSharing
 
 import app.pistio.android.data.StayReporter
@@ -138,7 +140,7 @@ class PistioApplication : Application() {
 
 class AppContainer(app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val settings = Settings(app)
+    val settings = Settings(app).also { AppLanguage.lang = Lang.fromTag(it.current.languageTag()) }
     val tracker = LocationTracker(app, scope)
     val logbook = LogbookRepository(app.filesDir, scope)
     val resorts = ResortRepository(app, scope)
@@ -204,7 +206,7 @@ class AppContainer(app: Application) {
         combine(resorts.current, contributions.all.map { list -> list.filterNot { it.kind.isTemporary } }.distinctUntilChanged()) { base, all ->
             base?.let {
                 val m = it.applying(all.filter { c -> c.resortId == it.id }, Time.now())
-                m to Router(m)
+                m to Router(m).also { r -> r.speech = AppLanguage.speech }
             }
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -326,6 +328,12 @@ class AppContainer(app: Application) {
         runCatching { server.setNotifications(want) }.onSuccess { prefs.edit().putBoolean("synced", want).apply() }
     }
 
+    /** After the language setting, or the phone's language, changed. */
+    fun languageChanged() {
+        AppLanguage.lang = Lang.fromTag(settings.current.languageTag())
+        mapState.value?.second?.speech = AppLanguage.speech
+    }
+
     /** How Pistio talks to this skier: their language and their (and their groups') nicknames. */
     fun speech(): Speech = PistioCore.speech(settings.current.languageTag(), social.aliases.value, userId, social.activeGroupIds())
 
@@ -445,7 +453,12 @@ class AppContainer(app: Application) {
         }
         voiceInput.languageTag = { settings.current.languageTag() }
         voiceOutput.languageTag = settings.current.languageTag()
-        scope.launch { settings.state.collect { voiceOutput.languageTag = it.languageTag() } }
+        scope.launch {
+            settings.state.collect {
+                voiceOutput.languageTag = it.languageTag()
+                languageChanged()
+            }
+        }
         navigator.onTeach = { cmd ->
             // A group nickname goes to the group I'm skiing with (the most recent active one).
             val group = social.skiGroup() ?: social.graph.value.activeGroups(Time.now()).maxByOrNull { it.createdAt }

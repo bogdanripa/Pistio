@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import app.pistio.android.data.tr
 import kotlinx.coroutines.tasks.await
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -363,7 +364,7 @@ fun SkiScreen(vm: AppViewModel) {
         route?.let { r -> addAll(routeItems(r.shown, map?.ways.orEmpty(), focusedLeg)) }
         // The friend whose sheet is open: their way to where they're heading.
         (friendSheet ?: shownFriend)?.let { id -> friends.firstOrNull { it.id == id }?.let { addAll(headingItems(vm, it)) } }
-        nearbyPanel?.options?.forEachIndexed { i, o -> add(MapItem.Numbered(o.poi.coordinate, i + 1, o.poi.name ?: o.poi.displayName)) }
+        nearbyPanel?.options?.forEachIndexed { i, o -> add(MapItem.Numbered(o.poi.coordinate, i + 1, sp.poiName(o.poi, map))) }
         val g = group
         if (g != null) {
             g.members.forEach { m -> m.route?.let { add(MapItem.Line(it.geometry, Brand.Navy.copy(alpha = 0.35f), 6f)) } }
@@ -376,7 +377,7 @@ fun SkiScreen(vm: AppViewModel) {
                     id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId || f.id == spotlight,
                     liftKind = app.pistio.core.activity.LiveStatus.friendLiftKind(f.activity, mapState?.first, f.position))) }
         }
-        rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, "You", 5.0)) }
+        rec.lastPoint?.let { add(MapItem.Dot(it.coordinate, Brand.Blue, tr("You", "Tu"), 5.0)) }
         if (contributions.isNotEmpty()) {
             val now = app.pistio.core.Time.now()
             vm.contributions.activeReports(map?.id).forEach {
@@ -520,7 +521,7 @@ fun SkiScreen(vm: AppViewModel) {
     selectedPoi?.let { poi ->
         val current = map?.pointsOfInterest?.firstOrNull { it.id == poi.id } ?: poi
         ModalBottomSheet(onDismissRequest = { vm.selectedPoi.value = null }) {
-            PoiSheet(current, sp.isRomanian,
+            PoiSheet(current, sp.isRomanian, map,
                 onGo = if (onLocation) ({ vm.navigateTo(current); vm.selectedPoi.value = null }) else null,
                 onReport = { level -> vm.reportToilets(current, level) },
                 onProblem = { problemPoi = current; vm.selectedPoi.value = null })
@@ -562,7 +563,7 @@ fun SkiScreen(vm: AppViewModel) {
                 RouteSteps(r.shown, map?.ways.orEmpty(), focusedLeg, sp) { leg ->
                     focusedLeg = leg
                     // That part of the way above the sheet; tapped again, the whole way.
-                    val pts = leg?.let { i -> app.pistio.core.routing.Itinerary.legs(r.shown, map?.ways.orEmpty()).getOrNull(i) }
+                    val pts = leg?.let { i -> app.pistio.core.routing.Itinerary.legs(r.shown, map?.ways.orEmpty(), sp).getOrNull(i) }
                         ?.let { l -> r.shown.geometry.subList(l.startIndex, minOf(l.endIndex + 1, r.shown.geometry.size)) } ?: r.shown.geometry
                     BoundingBox.enclosing(pts)?.let { b ->
                         val dLat = maxOf(b.maxLatitude - b.minLatitude, 0.003)
@@ -587,7 +588,7 @@ private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLoca
                 else Text(title, style = MaterialTheme.typography.titleMedium, color = Brand.Navy, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, "Show where I am", tint = Brand.Blue) }
+            IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, tr("Show where I am", "Arată unde sunt"), tint = Brand.Blue) }
         }
     }
 }

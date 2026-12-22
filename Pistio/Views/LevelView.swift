@@ -8,9 +8,9 @@ struct RoutePrefsRows: View {
     var body: some View {
         @Bindable var settings = model.settings
         let p = settings.routePrefs
-        row("Blue slopes", .blue, p.blue) { settings.routePrefs = p.doCopy(blue: $0, red: p.red, black: p.black) }
-        row("Red slopes", .red, p.red) { settings.routePrefs = p.doCopy(blue: p.blue, red: $0, black: p.black) }
-        row("Black slopes", .black, p.black) { settings.routePrefs = p.doCopy(blue: p.blue, red: p.red, black: $0) }
+        row(tr("Blue slopes", "Pârtii albastre"), .blue, p.blue) { settings.routePrefs = p.doCopy(blue: $0, red: p.red, black: p.black) }
+        row(tr("Red slopes", "Pârtii roșii"), .red, p.red) { settings.routePrefs = p.doCopy(blue: p.blue, red: $0, black: p.black) }
+        row(tr("Black slopes", "Pârtii negre"), .black, p.black) { settings.routePrefs = p.doCopy(blue: p.blue, red: p.red, black: $0) }
     }
 
     private func row(_ title: String, _ colour: Color, _ value: SlopeChoice, _ set: @escaping (SlopeChoice) -> Void) -> some View {
@@ -26,7 +26,7 @@ struct RoutePrefsRows: View {
     }
 }
 
-/// First run, after sign-in: "How do you ski?" so Pistio never sends a beginner down a black.
+/// First run, after sign-in: "How do you ski?", so Pistio never sends a beginner down a black.
 struct LevelView: View {
     @Environment(AppModel.self) private var model
     @State private var name = ""
@@ -37,8 +37,8 @@ struct LevelView: View {
         let settings = model.settings
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("How do you ski?").font(.title.bold()).foregroundStyle(Color.brandInk)
-                Text("Pistio picks routes you'll enjoy. You can change this any time in Settings.")
+                Text(tr("How do you ski?", "Cum schiezi?")).font(.title.bold()).foregroundStyle(Color.brandInk)
+                Text(tr("Pistio picks routes you'll enjoy. You can change this any time in Settings.", "Pistio îți alege trasee pe gustul tău. Schimbi oricând din Setări."))
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
                 ForEach(AppSettings.Ability.allCases) { a in
                     Button { settings.setLevel(a) } label: {
@@ -58,15 +58,15 @@ struct LevelView: View {
                     .buttonStyle(.plain)
                 }
                 NameField(name: $name).padding(.top, 6)
-                Text("Slopes on my routes").font(.headline).foregroundStyle(Color.brandInk).padding(.top, 6)
+                Text(tr("Slopes on my routes", "Pârtii pe traseele mele")).font(.headline).foregroundStyle(Color.brandInk).padding(.top, 6)
                 RoutePrefsRows()
                 Button { model.confirmName(name); settings.askedLevel = true } label: {
-                    Text("Done").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                    Text(tr("Done", "Gata")).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Color.brandBlue)
                 .padding(.top, 8)
-                Button("Skip") { model.confirmName(name); settings.askedLevel = true }
+                Button(tr("Skip", "Sari peste")) { model.confirmName(name); settings.askedLevel = true }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
             }
@@ -77,9 +77,9 @@ struct LevelView: View {
 
     private func blurb(_ a: AppSettings.Ability) -> String {
         switch a {
-        case .beginner: return "Blue slopes. No blacks, reds only if there's no other way."
-        case .intermediate: return "Blues and reds. Blacks only when they save a lot of time."
-        case .advanced: return "Any colour. The quickest way."
+        case .beginner: return tr("Blue slopes. No blacks, reds only if there's no other way.", "Pârtii albastre. Fără negre, iar roșii doar dacă nu e altă cale.")
+        case .intermediate: return tr("Blues and reds. Blacks only when they save a lot of time.", "Albastre și roșii. Negre doar când scapi mult mai repede.")
+        case .advanced: return tr("Any colour. The quickest way.", "Orice culoare. Drumul cel mai rapid.")
         }
     }
 }

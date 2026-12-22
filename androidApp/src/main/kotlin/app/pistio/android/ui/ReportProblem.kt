@@ -87,7 +87,7 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
                 Text(sp.t("About", "Despre"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)); WayBadge(way, sp)
             } else poi?.let {
-                Text(sp.t("About ", "Despre ") + (it.name ?: it.displayName), style = MaterialTheme.typography.bodyMedium,
+                Text(sp.t("About ", "Despre ") + sp.poiName(it, vm.map), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

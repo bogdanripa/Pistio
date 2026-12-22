@@ -2,6 +2,8 @@
 
 Metadata files: `fastlane/metadata/android/en-US` (Google Play, `fastlane supply` layout) and
 `fastlane/metadata/ios/en-US` (App Store, `fastlane deliver` layout). Live URLs:
+- Romanian: App Store text in `fastlane/metadata/ios/ro`, linking to the `.ro.html` pages of the site. Google Play has
+  none yet: any listing change restarts Google's first review, so it waits until that is approved.
 - Marketing: https://pistioapp.com/
 - Privacy policy: https://pistioapp.com/privacy.html (Play: App content > Privacy policy)
 - Support: https://pistioapp.com/support.html, email support@pistioapp.com (both stores)
