@@ -232,7 +232,7 @@ private struct WhoIsGoing: View {
             .navigationTitle(model.speech.texts.eventFriendsGoingTitle).navigationBarTitleDisplayMode(.inline)
             .toolbar { Button(model.speech.texts.done) { dismiss() } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large]).presentationBackground(Color(.systemGroupedBackground)) // else the page's buttons shine through the glass
     }
 }
 
