@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.core.Time
+import app.pistio.core.community.ClosedAnswer
+import app.pistio.core.community.ClosedForGood
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.community.LiveReportStyle
 import app.pistio.core.community.LiveReports
@@ -235,6 +237,16 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
             }
 
             NearbyReports(vm, sp, sp.texts.skierReports, way.id)
+
+            // Said under "Report a problem"; here only once someone has, so that others can agree and I can undo.
+            val said = all.filter { it.resortId == map.id }
+            if (ClosedForGood.about(way, said) != null) {
+                val online by app.pistio.android.data.Connectivity.online.collectAsStateWithLifecycle()
+                val tick = LocalHapticFeedback.current
+                fun say(what: ClosedAnswer) { vm.closedForGood(way, what); tick.performHapticFeedback(HapticFeedbackType.LongPress) }
+                ClosedForGoodView(ClosedForGood.card(way, said, online, now, sp),
+                    onClosed = { say(ClosedAnswer.CLOSED) }, onRuns = { say(ClosedAnswer.RUNS) }, onUndo = { say(ClosedAnswer.UNDO) })
+            }
 
             listOf(d.leadsToLabel to d.leadsTo, d.reachedFromLabel to d.reachedFrom).filter { it.second.isNotEmpty() }.forEach { (label, ways) ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

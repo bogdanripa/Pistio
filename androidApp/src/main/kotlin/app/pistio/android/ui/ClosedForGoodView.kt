@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pistio.core.community.ClosedForGoodCard
 
-/** "Closed for good?" under "Report a problem", from anywhere: what's known, "It's closed" / "It still runs", and Undo. */
+/** "Closed for good?" under "Report a problem", from anywhere, and on the slope card once someone said so: what's known, "It's closed" / "It still runs", and Undo. */
 @Composable
 internal fun ClosedForGoodView(card: ClosedForGoodCard, onClosed: () -> Unit, onRuns: () -> Unit, onUndo: () -> Unit) {
     val ink = if (card.off) Color.White else MaterialTheme.colorScheme.onSurface

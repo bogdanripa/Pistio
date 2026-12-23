@@ -44,6 +44,15 @@ struct WaySheet: View {
                     }
                     if model.canReport { reportGrid(sp) }
                     NearbyReports(wayID: way.id, limit: 8, title: sp.texts.skierReports)
+                    // Said under "Report a problem"; here only once someone has, so that others can agree and I can undo.
+                    let said = model.contributions.items(for: map.id)
+                    if ClosedForGood.shared.about(way: way, all: said) != nil {
+                        ClosedForGoodView(card: ClosedForGood.shared.card(way: way, all: said, online: Connectivity.shared.online,
+                                                                          now: Date().epoch, sp: sp)) { answer in
+                            withAnimation(.snappy) { model.closedForGood(way, answer) }
+                            taps += 1
+                        }
+                    }
                     links(d.leadsToLabel, d.leadsTo)
                     links(d.reachedFromLabel, d.reachedFrom)
                     huts(d, sp: sp)
@@ -349,7 +358,7 @@ struct WaySheet: View {
     }
 }
 
-/// "Closed for good?" under "Report a problem": what's known, "It's closed" / "It still runs", and Undo.
+/// "Closed for good?" under "Report a problem", and on the slope card once someone said so: what's known, "It's closed" / "It still runs", and Undo.
 struct ClosedForGoodView: View {
     let card: ClosedForGoodCard
     let say: (ClosedAnswer) -> Void

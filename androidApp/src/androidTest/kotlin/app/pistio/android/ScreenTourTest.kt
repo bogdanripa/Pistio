@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
@@ -354,7 +355,7 @@ class ScreenTourTest {
             tapTag("send_report")
             rule.waitFor(hasTestTag("closed_for_good_undo"))
             shot("11-closed-for-good-sent-largest-text")
-            tapTag("closed_for_good_undo")
+            rule.onAllNodes(hasTestTag("closed_for_good_undo"), useUnmergedTree = true).onLast().performClickSafe() // the card under it has one too
             rule.waitFor(hasTestTag("closed_for_good_choice"))
             T.device.pressBack()
         }
