@@ -554,10 +554,14 @@ class AppContainer(app: Application) {
             tracker.state.collect { s -> s.lastPoint?.let { autoResort.onLocation(it.coordinate) } }
         }
         // Staying at a ski area (the 7 AM weather briefing): from the same fixes, and when its switch changes.
-        scope.launch {
+        // Dispatchers.Main, not the scope's Main.immediate: these first run after onCreate has set the container,
+        // which the stay's checks read (PresenceManager.monitoring); run here, in the middle of building it, they crashed.
+        scope.launch(Dispatchers.Main) {
             tracker.state.collect { s -> if (!s.demo) s.lastPoint?.let { stays.passing(it.coordinate, it.time) } }
         }
-        scope.launch { notificationSettings.current.map { it.briefing }.distinctUntilChanged().collect { stays.refresh() } }
+        scope.launch(Dispatchers.Main) {
+            notificationSettings.current.map { it.briefing }.distinctUntilChanged().collect { stays.refresh() }
+        }
         // Arrived (the app opened an area because you're there): who of my friends is already skiing here.
         scope.launch {
             autoResort.welcome.collect { name ->
