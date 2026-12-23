@@ -181,4 +181,27 @@ class AutoStartTest {
         saved = "not json"
         assertNull(engine().area)
     }
+
+    @Test
+    fun undoIsOfferedForHalfAnHour() {
+        val a = engine()
+        assertEquals(AutoStart.Undo.HIDDEN, a.undo(1000.0, null), "nothing started by itself")
+        a.started(day, 1000.0)
+        assertEquals(AutoStart.Undo.AT_ONCE, a.undo(1000.0, null), "no point yet")
+        assertEquals(AutoStart.Undo.AT_ONCE, a.undo(1299.0, 1002.0))
+        assertEquals(AutoStart.Undo.ASK, a.undo(1300.0, 1002.0))
+        assertEquals(AutoStart.Undo.ASK, engine().undo(2799.0, 1002.0), "after the app was closed too")
+        assertEquals(AutoStart.Undo.HIDDEN, a.undo(2800.0, 1002.0))
+        assertEquals(AutoStart.Undo.HIDDEN, a.undo(2000.0, 1900.0), "a later one, started by hand")
+        a.undone()
+        assertEquals(AutoStart.Undo.HIDDEN, a.undo(1100.0, 1002.0))
+        assertTrue(a.startedToday(day), "no second automatic start today")
+    }
+
+    @Test
+    fun aRefusedStartHasNoUndo() {
+        val a = engine()
+        a.started(day)
+        assertEquals(AutoStart.Undo.HIDDEN, a.undo(1000.0, null))
+    }
 }

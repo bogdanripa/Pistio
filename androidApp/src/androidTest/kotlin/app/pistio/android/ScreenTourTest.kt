@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.pistio.android.data.PresenceManager
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Texts
 import org.junit.After
@@ -42,6 +43,8 @@ class ScreenTourTest {
     @After fun switchesOff() {
         used.forEach { T.shell("setprop debug.pistio.$it 0") }
         T.shell("settings put system font_scale 1.0")
+        PresenceManager.forceUndo = false
+        PresenceManager.forceAccuracyOff = false
     }
 
     @Test fun t01_firstOpen() {
@@ -137,6 +140,45 @@ class ScreenTourTest {
         }
     }
 
+    /** A day that started by itself: Undo in the drawer, closed and half way up, and its question. */
+    @Test fun t04b_dayStartedByItself() {
+        PresenceManager.forceUndo = true
+        start(mayrhofen)
+        step("started by itself") {
+            rule.waitFor(hasTestTag("start_panel"), 120_000)
+            rule.tapText(texts.start)
+            rule.waitFor(hasTestTag("started_by_itself"))
+            shot("04-started-by-itself")
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            T.inst.runOnMainSync { T.c.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(map, mayrhofen, app.pistio.core.Time.now()), isDemo = false) }
+            Thread.sleep(4_000)
+            shot("04-started-by-itself-runs"); tapTag("drawer_handle"); shot("04-started-by-itself-next")
+        }
+        step("undo") {
+            tapTag("undo_auto_start")
+            rule.waitText(texts.dropThisRecording)
+            shot("04-undo-question")
+            rule.tapText(texts.dropIt)
+            rule.waitFor(hasTestTag("start_panel"), 20_000)
+        }
+    }
+
+    @Test fun t04c_dayStartedByItselfLargestText() {
+        T.shell("settings put system font_scale 2.0")
+        PresenceManager.forceUndo = true
+        start(mayrhofen)
+        step("started by itself, largest text") {
+            rule.waitFor(hasTestTag("start_panel"), 120_000)
+            T.inst.runOnMainSync { T.c.tracker.startRecording() }
+            rule.waitFor(hasTestTag("started_by_itself"))
+            shot("04-started-by-itself-largest-text")
+            tapTag("undo_auto_start")
+            rule.waitText(texts.dropThisRecording)
+            shot("04-undo-question-largest-text")
+            rule.tapText(texts.dropIt)
+        }
+    }
+
     @Test fun t05_friends() {
         start(T.AWAY, "demogroup")
         step("friends") { friends(); shot("05-friends", rowsMayCut = true); down(); shot("05-friends-below", rowsMayCut = true); up() }
@@ -203,6 +245,13 @@ class ScreenTourTest {
             repeat(5) { down(); shot("09-more-${it + 1}") }
         }
         step("notifications") { reopenMore(); rule.tapText(texts.notifications); shot("09-notifications"); down(); shot("09-notifications-below") }
+        step("location accuracy off") {
+            PresenceManager.forceAccuracyOff = true
+            T.grantLocation(background = true)
+            reopenMore(); rule.tapText(texts.notifications)
+            rule.waitFor(hasTestTag("accuracy_on"))
+            shot("09-notifications-accuracy-off")
+        }
         step("improve the map") { reopenMore(); rule.tapText(texts.improveTheMap); shot("09-improve-the-map"); down(); shot("09-improve-the-map-below") }
         step("report a problem") { reopenMore(); rule.tapText(texts.reportAProblem); shot("09-report-a-problem"); T.device.pressBack() }
         step("delete account") { reopenMore(); rule.tapText(texts.deleteAccount); shot("09-delete-question"); rule.tapText(texts.cancel) }

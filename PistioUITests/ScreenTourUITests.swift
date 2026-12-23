@@ -126,6 +126,39 @@ final class ScreenTourUITests: XCTestCase {
         shot("logbook")
     }
 
+    /// A day that started by itself: Undo in the drawer, closed and half way up, and its question.
+    func test04b_day_started_by_itself() {
+        startedByItself()
+        XCTAssertTrue(el("startedByItself").exists, "Undo isn't in the drawer")
+        shot("started-by-itself")
+        _ = tap(id: "drawerHandle")
+        shot("started-by-itself-next")
+        guard tap(id: "undoAutoStart") else { return }
+        shot("undo-question")
+        guard tap("dropIt") else { return }
+        XCTAssertTrue(el("startButton").waitForExistence(timeout: 10), "the recording is still there")
+    }
+
+    func test04c_day_started_by_itself_largest_text() {
+        startedByItself(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        shot("started-by-itself-largest-text")
+        guard tap(id: "undoAutoStart") else { return }
+        shot("undo-question-largest-text")
+        _ = tap("dropIt")
+    }
+
+    private func startedByItself(_ extra: [String] = []) {
+        launch(["-demoDay", "YES", "-demoKeep", "YES", "-forceUndo", "YES"] + extra)
+        guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
+        sleep(3)
+        el("startButton").tap()
+        sleep(3)
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let keep = system.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
+        if keep.waitForExistence(timeout: 5) { keep.tap() }
+        sleep(3)
+    }
+
     func test05_friends() {
         launch(["-demoGroup", "YES"])
         tab(1)
