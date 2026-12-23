@@ -455,6 +455,20 @@ final class ScreenTourUITests: XCTestCase {
         shot("my-messages-group-above\(suffix)")
     }
 
+    /// The webcams on a resort's page, a camera's page, and a page that doesn't open.
+    func test14_webcams() {
+        launch(["-demoBriefing", "YES"])
+        _ = el("dayCompare").waitForExistence(timeout: 30)
+        for (id, name) in [("webcam_tour", "webcam-page"), ("webcam_tour-offline", "webcam-offline")] {
+            guard tap(id: id) else { return }
+            if name == "webcam-page" { shot("webcam-loading", checked: false) }
+            sleep(12)
+            shot(name, checked: false) // the page's own buttons are the site's business
+            close()
+            shot("webcams")
+        }
+    }
+
     // MARK: getting around
 
     private func launch(_ extra: [String] = [], at place: CLLocation = LongNamesUITests.mayrhofen, signedIn: Bool = true, name: String = "Tester") {
@@ -578,7 +592,7 @@ final class ScreenTourUITests: XCTestCase {
 
     private var count = 0
 
-    private func shot(_ screen: String) {
+    private func shot(_ screen: String, checked: Bool = true) {
         sleep(1) // layout settles (sheets animate in)
         let picture = app.screenshot()
         let kept = XCTAttachment(screenshot: picture)
@@ -592,7 +606,7 @@ final class ScreenTourUITests: XCTestCase {
             try? picture.pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent(file))
         }
         count += 1
-        check(screen)
+        if checked { check(screen) }
     }
 
     private func check(_ screen: String) {

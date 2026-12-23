@@ -51,7 +51,10 @@ final class ConditionsStore {
         let json = """
         {"top":{"alt":2504,"tempC":-4,"code":0,"windKmh":12},"base":{"alt":1520,"tempC":1,"code":1,"windKmh":5},
          "compare":{"day":"\(f.string(from: Date()))","utcOffsetS":\(TimeZone.current.secondsFromGMT()),"alt":2504,
-          "today":{"tempC":-3,"feelsC":-6,"code":0,"sunH":7},"yesterday":{"tempC":-7,"feelsC":-11,"code":73,"sunH":2}}}
+          "today":{"tempC":-3,"feelsC":-6,"code":0,"sunH":7},"yesterday":{"tempC":-7,"feelsC":-11,"code":73,"sunH":2}},
+         "webcams":[
+          {"id":"tour","name":"Grostè, Campiglio","lat":46.23,"lon":10.82,"pageUrl":"https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-clabucet/"},
+          {"id":"tour-offline","name":"Carosello 3000","lat":46.23,"lon":10.82,"pageUrl":"https://webcam.invalid/"}]}
         """
         guard let c = PistioJson.shared.decodeConditions(s: json) else { return }
         cache[q.key] = CachedConditions(c: c, fetchedAt: Date().epoch)
