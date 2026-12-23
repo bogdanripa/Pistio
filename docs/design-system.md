@@ -155,7 +155,7 @@ Every build that touches UI passes this before shipping. Open each changed scree
 
 ### Screen tour: every build, before upload
 
-Every build, whatever changed in it, gets the screen tour: pictures of every tab, main sheet, dialog and empty state, on a small and a regular iPhone and Android phone, in English and Romanian; the regular iPhone in Romanian is in dark mode. On iPhone it is one walk per phone: each screen is photographed in both languages while it is open. No build is uploaded until someone has looked at every page and the tour passes.
+Every build, whatever changed in it, gets the screen tour: pictures of every tab, main sheet, dialog and empty state, on a small and a regular iPhone and Android phone, in English and Romanian; the regular iPhone in Romanian is in dark mode. On iPhone it is one walk per phone: each screen is photographed in both languages while it is open. For the build's tour two machines share each phone's walk (artifacts end in `-part1` and `-part2`: look at both). No build is uploaded until someone has looked at every page and the tour passes.
 
 - On GitHub: the `screens` workflow. Everything, by itself, when a new version number (`project.yml`) lands on main: that is the build's tour. A pull request that changes what people see gets all four Android pairs, and iPhone SE. The pages are its artifacts.
 - One thing to look at, on any branch: `gh api -X POST repos/bogdanripa/pistio/actions/workflows/screens.yml/dispatches -f ref=<branch> -f 'inputs[phones]=iphone-17' -f 'inputs[lang]=en' -f 'inputs[only]=05 09b'`. Phones: all, iphone, iphone-se, iphone-17, android. After a fix, run only the stops it changes, on the phone where it showed, not the whole tour.

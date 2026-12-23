@@ -452,7 +452,7 @@ final class ScreenTourUITests: XCTestCase {
         row.tap()
         guard tap("showOnMap") else { return }
         shot("slope-card-largest-text")
-        for i in 1...8 { pageDown(x: 0.02); shot("slope-card-largest-text-\(i)") } // beside the buttons: a slow drag on one sent a report
+        for i in 1...8 { pageDown(x: 0.06); shot("slope-card-largest-text-\(i)") } // beside the buttons: a slow drag on one sent a report
         for _ in 0..<8 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
         guard tap(id: "closedForGood.closed") else { return }
         sleep(1)
@@ -463,7 +463,7 @@ final class ScreenTourUITests: XCTestCase {
         for _ in 0..<8 where !snow.isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
         if tap(id: "slopeReport.GREAT_SNOW") {
             sleep(1)
-            for i in 1...4 { pageDown(x: 0.02); shot("slope-card-reported-largest-text-\(i)") }
+            for i in 1...4 { pageDown(x: 0.06); shot("slope-card-reported-largest-text-\(i)") }
         }
         closeCard()
     }

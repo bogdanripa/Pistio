@@ -5,6 +5,7 @@
 #   PHONES="iPhone SE (3rd generation)" LANGS=ro tools/screens/ios.sh
 #   AT_ONCE=1 tools/screens/ios.sh                # both phones together: half the time, on a Mac with memory to spare
 #   ONLY="05 09b" tools/screens/ios.sh            # some stops, by number
+#   PART=1 tools/screens/ios.sh                   # the first half of the stops; PART=2 the rest (two machines per phone)
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
@@ -21,6 +22,13 @@ for o in ${ONLY:-}; do
   [ -n "$names" ] || { echo "No stop $o in the tour"; exit 2; }
   for n in $names; do TESTS+=("-only-testing:PistioUITests/ScreenTourUITests/$n"); done
 done
+if [ -n "${PART:-}" ] && [ ${#TESTS[@]} -eq 0 ]; then
+  # About as long each. A stop goes to one of them by its name, so a new one is never left out.
+  for n in $(grep -oE "func test[A-Za-z0-9_]+" PistioUITests/ScreenTourUITests.swift | sed 's/func //'); do
+    if [[ $n < test09b ]]; then half=1; else half=2; fi
+    if [ "$half" = "$PART" ]; then TESTS+=("-only-testing:PistioUITests/ScreenTourUITests/$n"); fi
+  done
+fi
 [ ${#TESTS[@]} -gt 0 ] || TESTS=("-only-testing:PistioUITests/ScreenTourUITests")
 if [ -z "${SKIP_BUILD:-}" ]; then
   xcodebuild build-for-testing -project Pistio.xcodeproj -scheme Pistio -configuration Debug -derivedDataPath "$DERIVED" \
