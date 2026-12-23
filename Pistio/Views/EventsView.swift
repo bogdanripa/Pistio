@@ -23,6 +23,8 @@ struct EventsView: View {
                     HeroHeader(eyebrow: sp.texts.eventsEyebrow, title: sp.texts.events) {
                         if let next = page.next { NextEvent(event: next, words: words) { path = [next.slug] }.padding(.top, 14) }
                     }
+                    // A card under the clock, like the other tabs.
+                    .clipShape(RoundedRectangle(cornerRadius: 28)).padding(.horizontal, 16).padding(.top, 8)
                     VStack(alignment: .leading, spacing: 20) {
                         if page.askCountry { CountryQuestion(picking: $picking) }
                         if page.old { note(sp.texts.eventsOffline, "wifi.slash") }
