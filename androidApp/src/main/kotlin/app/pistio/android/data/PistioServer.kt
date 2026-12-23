@@ -172,6 +172,7 @@ class PistioServer(context: Context) {
                      val requiredFriends: Int, val remaining: Int, val badge: Int?, val earnedOn: String?)
 
     suspend fun founderBadge(): Badge {
+        if (DemoSwitch.demoBadge) return Badge("Founding Skier", 3, 3, 2, 2, 900, 42, "2026-12-20")
         val list = call("GET", "/api/badges").getJSONArray("badges")
         val b = (0 until list.length()).map { list.getJSONObject(it) }.first { it.getString("kind") == "founding_skier" }
         return Badge(b.getString("title"), b.getInt("days"), b.getInt("requiredDays"), b.getInt("activated"),
@@ -180,6 +181,7 @@ class PistioServer(context: Context) {
     }
 
     suspend fun prepareBadgeShare(i: Invite) {
+        if (DemoSwitch.demoBadge) return
         registerInvite(i)
         call("POST", "/api/badges/share", JSONObject().put("id", i.id))
     }

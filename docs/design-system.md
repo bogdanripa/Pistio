@@ -141,7 +141,7 @@ Like a friend on the lift: short, warm, a bit cheeky, never corporate.
 ## Layout, platforms and accessibility
 
 - Main action in the bottom half (one-thumb zone).
-- Targets ≥ 48 pt; on-slope actions ≥ 64 pt.
+- Targets ≥ 48 pt; on-slope actions ≥ 64 pt. Off the slope a button beside another is 48 pt, not more (Bogdan, Dec 23: Friends header at 64 pt was "too big").
 - Contrast ≥ 4.5:1; key numbers and map labels ≥ 7:1.
 - Design and screenshot at iPhone SE / 360 dp width first.
 - iOS and Android share tokens; a look change ships on both in the same build. Native only for sheets, back, share, permission prompts.

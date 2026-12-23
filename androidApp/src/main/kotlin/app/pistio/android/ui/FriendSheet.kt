@@ -7,15 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -156,6 +153,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
     var writing by rememberSaveable(friendId) { mutableStateOf(false) }
     var askRules by remember { mutableStateOf(false) }
     var reporting by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
     val settings by vm.container.settings.state.collectAsStateWithLifecycle()
     val time = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
 
@@ -196,6 +194,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
                     vm.showFriendOnMap.value = friendId
                 },
                 onReportOrBlock = { reporting = true },
+                onRemove = if (saved != null) ({ removing = true }) else null,
                 avatar = { PersonAvatar(name, picture, 76, if (fresh) Brand.Teal else Color.White.copy(alpha = 0.3f), 4) })
         }
     }
@@ -204,6 +203,13 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         askRules = false
         writing = true
     }, onCancel = { askRules = false })
+    if (removing) AlertDialog(onDismissRequest = { removing = false },
+        title = { Text(sp.texts.removeQuestion(name)) },
+        text = { Text(sp.texts.youllStopSeeingEachOther) },
+        confirmButton = {
+            TextButton(onClick = { vm.social.removeFriend(friendId); removing = false; onDismiss() }) { Text(sp.texts.removeFriend, color = Color(0xFFC22F14)) }
+        },
+        dismissButton = { TextButton(onClick = { removing = false }) { Text(FriendCard.cancel(sp)) } })
     if (reporting) ReportOrBlockDialog(vm, RequestPerson(friendId, name, picture), vm.container.messages.canReport(friendId), sp,
         onBlocked = { reporting = false; onDismiss() }, onClose = { reporting = false })
 }

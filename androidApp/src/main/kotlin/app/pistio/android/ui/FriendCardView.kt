@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -85,7 +86,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -144,8 +144,9 @@ internal fun FriendCardHeading(text: String) = Text(text.uppercase(), color = Br
 
 /**
  * The friend card (approved mockup, Dec 22): dark header with who, how far, where and battery; the conversation;
- * one-tap messages as tiles and "Write your own"; GET TOGETHER; and a quiet "Report or block".
+ * one-tap messages as tiles and "Write your own"; GET TOGETHER; and a quiet "Remove friend" and "Report or block".
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun FriendCardView(
     s: FriendCardState, meId: String, sp: Speech, time: (Double) -> String,
@@ -158,6 +159,8 @@ fun FriendCardView(
     onAddFriend: () -> Unit,
     onPin: (QuickMessage, Coordinate) -> Unit,
     onTakeMe: () -> Unit, onShowOnMap: () -> Unit, onReportOrBlock: () -> Unit,
+    /** Null: not a friend, nothing to remove. */
+    onRemove: (() -> Unit)?,
     avatar: @Composable () -> Unit,
 ) {
     Column {
@@ -183,14 +186,20 @@ fun FriendCardView(
                 if (stack) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { buttons(Modifier.fillMaxWidth()) }
                 else Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { buttons(Modifier.weight(1f).fillMaxHeight()) }
             }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(FriendCard.reportOrBlock(sp), color = Muted, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                    textAlign = TextAlign.Center, modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onReportOrBlock)
-                        .testTag("report_or_block").heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
+            // Side by side, or one under the other when the words don't fit.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                onRemove?.let { QuietButton(sp.texts.removeFriend, "remove_friend", it) }
+                QuietButton(FriendCard.reportOrBlock(sp), "report_or_block", onReportOrBlock)
             }
         }
     }
 }
+
+@Composable
+private fun QuietButton(title: String, tag: String, onClick: () -> Unit) =
+    Text(title, color = Muted, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+        textAlign = TextAlign.Center, modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick)
+            .testTag(tag).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
 
 /** Above this text size the pairs of tiles and buttons go one under the other, so no word gets squeezed. */
 internal const val BIG_TEXT = 1.3f

@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
@@ -90,8 +92,19 @@ class ScreenTourTest {
             vm { it.selectedWay.value = way }
             rule.waitFor(hasTestTag("take_me_to"), 15_000)
             shot("03-slope-card"); down(); shot("03-slope-card-below"); down(); shot("03-slope-card-end")
-            vm { it.selectedWay.value = null }
         }
+        step("nickname") {
+            rule.tapText(texts.nicknameIt)
+            shot("03-nickname")
+            rule.onNode(hasTestTag("nickname")).performTextInput("N1")
+            rule.tapText(texts.save)
+            // Saved: now it's listed, to change or remove.
+            rule.tapText(texts.nicknameIt)
+            shot("03-nickname-saved")
+            check(rule.has("“N1”")) { "the saved nickname isn't listed" }
+            rule.tapText(texts.cancel)
+        }
+        vm { it.selectedWay.value = null }
         step("lift") {
             val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift } ?: error("no lift")
             vm { it.selectedWay.value = lift }
@@ -181,7 +194,7 @@ class ScreenTourTest {
 
     @Test fun t05_friends() {
         start(T.AWAY, "demogroup")
-        step("friends") { friends(); shot("05-friends", rowsMayCut = true); down(); shot("05-friends-below", rowsMayCut = true); up() }
+        step("friends") { friends(); shot("05-friends", rowsMayCut = true); down(); shot("05-friends-below", rowsMayCut = true); down(); shot("05-friends-end", rowsMayCut = true); up(); up() }
         step("add a friend") {
             rule.tapText(texts.addAFriend, substring = true)
             rule.waitText(texts.noFindThemOnPistio)
@@ -189,6 +202,11 @@ class ScreenTourTest {
             rule.tapText(texts.noFindThemOnPistio)
             shot("05-find-a-friend")
             T.device.pressBack()
+        }
+        step("send a link") {
+            rule.tapText(texts.addAFriend, substring = true)
+            rule.tapText(texts.noSendALink)
+            shareSheetStays("05-share-friend-link")
         }
         step("shake") {
             rule.tapText(texts.addAFriend, substring = true)
@@ -200,6 +218,9 @@ class ScreenTourTest {
         step("friend card") {
             tapTag("friend_row")
             shot("05-friend-card"); down(); shot("05-friend-card-below")
+            tapTag("remove_friend")
+            shot("05-remove-friend-question")
+            rule.tapText(app.pistio.core.social.FriendCard.cancel(T.c.speech()))
             tapTag("report_or_block")
             shot("05-report-or-block")
             closeCard()
@@ -254,6 +275,13 @@ class ScreenTourTest {
         step("improve the map") { reopenMore(); rule.tapText(texts.improveTheMap); shot("09-improve-the-map"); down(); shot("09-improve-the-map-below") }
         step("report a problem") { reopenMore(); rule.tapText(texts.reportAProblem); shot("09-report-a-problem"); T.device.pressBack() }
         step("delete account") { reopenMore(); rule.tapText(texts.deleteAccount); shot("09-delete-question"); rule.tapText(texts.cancel) }
+    }
+
+    /** Both share buttons of the Founding Skier card, with an earned badge. */
+    @Test fun t09b_foundingSkierShare() {
+        start(T.AWAY, "demobadge")
+        step("share badge") { reopenMore(); rule.tapText(texts.shareMyBadge); shareSheetStays("09-share-badge") }
+        step("invite friends") { reopenMore(); rule.waitText(texts.inviteFriends); rule.onNode(hasText(texts.inviteFriends)).performScrollTo(); shot("09-founding-skier"); rule.tapText(texts.inviteFriends); shareSheetStays("09-share-invite") }
     }
 
     @Test fun t10_offline() {
@@ -328,6 +356,16 @@ class ScreenTourTest {
 
     private fun down() = swipe(0.75, 0.25)
     private fun up() = swipe(0.3, 0.8)
+
+    /** The phone's own share sheet opens and is still there a few seconds later. */
+    private fun shareSheetStays(name: String) {
+        Thread.sleep(4_000)
+        T.shot(name)
+        val front = T.device.currentPackageName
+        T.device.pressBack()
+        Thread.sleep(1_000)
+        check(front != T.PKG) { "the share sheet closed by itself" }
+    }
 
     private fun closeKeyboard() {
         if (T.shell("dumpsys input_method").contains("mInputShown=true")) T.device.pressBack()
