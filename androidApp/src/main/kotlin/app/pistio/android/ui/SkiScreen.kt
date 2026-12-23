@@ -588,7 +588,7 @@ fun SkiScreen(vm: AppViewModel) {
         LiveReportSheet(vm, sp)
     }
     problemPoi?.let { p ->
-        ModalBottomSheet(onDismissRequest = { problemPoi = null }) { ReportProblemSheet(vm, poi = p) { problemPoi = null } }
+        ModalBottomSheet(onDismissRequest = { problemPoi = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { ReportProblemSheet(vm, poi = p) { problemPoi = null } }
     }
     // A route picked on screen opens as an itinerary first (time, distance, steps, Go).
     LaunchedEffect(route?.awaitingStart) { if (route?.awaitingStart == true) showRoute = true }
@@ -1171,7 +1171,7 @@ fun MoreScreen(vm: AppViewModel) {
             HorizontalDivider()
         }
     }
-    if (problem) ModalBottomSheet(onDismissRequest = { problem = false }) { ReportProblemSheet(vm) { problem = false } }
+    if (problem) ModalBottomSheet(onDismissRequest = { problem = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { ReportProblemSheet(vm) { problem = false } }
 }
 
 /**
