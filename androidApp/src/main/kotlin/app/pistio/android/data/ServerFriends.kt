@@ -78,6 +78,18 @@ class ServerFriendsService(
 
     /** The mode changed: show who it says, from the last answer (no call). */
     fun refilter() { if (!isGuest()) _friends.value = everyone.filter(shows) }
+
+    /** Signed out: nobody's place stays on the map, and none of mine waits to be sent. */
+    fun clear() {
+        everyone = emptyList()
+        _friends.value = emptyList()
+        _loadedAt.value = null
+        lastFix = null
+        hadAudience = false
+        channel.clear()
+        day.clear()
+    }
+
     override val isDemo: Boolean get() = isGuest()
 
     /** When the server last answered (epoch s): [friends] is what it said then. */

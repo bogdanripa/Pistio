@@ -25,6 +25,11 @@ final class AccountStore {
     /// The friends server, told about sign-out and account deletion.
     @ObservationIgnored var server: PistioServer?
 
+    /// The account just left this phone, whichever way: what was only its (friends, chats) goes too.
+    @ObservationIgnored var onSignedOut: () -> Void = {}
+    /// Someone is signing in; called before the app shows them.
+    @ObservationIgnored var onSigningIn: (Account) -> Void = { _ in }
+
     private static let key = "account"
 
     init() {
@@ -188,6 +193,7 @@ final class AccountStore {
         for k in ["serverPushToken", "pushTokenSent"] { UserDefaults.standard.removeObject(forKey: k) }
         account = nil
         UserDefaults.standard.removeObject(forKey: Self.key)
+        onSignedOut()
     }
 
     /// Waiting for the server to sign out every phone.
@@ -265,6 +271,7 @@ final class AccountStore {
     }
 
     private func save(_ a: Account) {
+        onSigningIn(a)
         account = a
         UserDefaults.standard.set(PistioJson.shared.encodeAccount(account: a), forKey: Self.key)
     }

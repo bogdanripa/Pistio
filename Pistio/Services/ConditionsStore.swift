@@ -39,6 +39,7 @@ final class ConditionsStore {
             byKey[key] = c
             save()
         } catch {
+            if Task.isCancelled { return } // the view moved on (its map opened, or it closed): not a failure
             Diag.log("conditions", "load_failed", ["status": PistioServer.status(of: error)], level: "warn")
         }
     }

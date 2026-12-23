@@ -62,6 +62,14 @@ class RideShareController(
         scope.launch { navigator.active.collect { onRoute(it) } }
     }
 
+    /** Signed out: friends' rides (and mine) go. */
+    fun clear() {
+        followingId = null
+        lastReply = RideSharesReply()
+        memory = RideShareMemory()
+        _view.value = RideShareView()
+    }
+
     /** Called right after friends' locations are fetched. */
     suspend fun poll() {
         val reply = if (!isGuest() && server.hasSession) {

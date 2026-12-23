@@ -276,6 +276,21 @@ final class AppModel {
             if let r = ProblemReport.companion.correction(c: c, client: ProblemReport.client) { self?.problems.submit(r) }
         }
         problems.post = { [weak self] path, body in await self?.server.post(path: path, body: body) ?? 0 }
+        // The name on this phone is the account's: someone else signing in starts with theirs (and confirms it).
+        if let id = account.account?.id { settings.nameOwner = id }
+        account.onSigningIn = { [weak self] a in
+            guard let self else { return }
+            if !SignOut.shared.keepsName(owner: self.settings.nameOwner, id: a.id) {
+                self.settings.displayName = "Me"
+                self.settings.nameConfirmed = false
+            }
+            self.settings.nameOwner = a.id
+        }
+        account.onSignedOut = { [weak self] in
+            self?.forgetPeople()
+            // Friends' names and messages in Notification Center.
+            UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        }
         social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
         social.onChange = { [weak self] in self?.friendNudgeIfReady?.refresh() }
         social.onSocialReply = { [weak self] raw in self?.messages.merge(socialReply: raw) }
@@ -372,6 +387,8 @@ final class AppModel {
         if fresh {
             askedForPushToken = false
             Task { await backup.sync("sign_in") }
+            // The open area's conditions were asked for before there was a session: ask now.
+            if let info = resorts.currentInfo { Task { await weather.load(conditionsQuery(info)) } }
         }
         await server.sendSignOuts()
         problems.flush()
@@ -583,6 +600,7 @@ final class AppModel {
     /// A tapped friend-request notification: straight to Friends (the prompt shows there).
     func openedFriendNotification(kind: String = "", userInfo: [AnyHashable: Any] = [:]) {
         // A message: into the thread, and the friend's sheet opens on the map with the conversation.
+        guard account.account != nil else { return }
         if kind == "friend_message", let m = messages.received(userInfo) {
             selectedTab = .ski
             openFriendSheet = m.fromId
@@ -621,6 +639,18 @@ final class AppModel {
     static let privacyURL = URL(string: "https://pistioapp.com/privacy.html")!
     static let termsURL = URL(string: "https://pistioapp.com/terms.html")!
 
+    /// No account on this phone: friends, groups, chats and shared rides go. Ski days, maps and settings stay.
+    private func forgetPeople() {
+        social.clear()
+        messages.clear()
+        friends.clear()
+        rideShares.clear()
+        nearby.clear()
+        openFriendSheet = nil
+        // The next account hears about "When friends start skiing" again.
+        UserDefaults.standard.removeObject(forKey: "notifyFriendDaysSynced")
+    }
+
     /// "Delete account" (App Store 5.1.1(v)): the friends server forgets the account (friendships,
     /// groups, shared location), Google access is revoked, everything running stops, and all data on
     /// this iPhone is erased (logbook, friends, crew, outbox, contributions, settings, caches).
@@ -629,7 +659,6 @@ final class AppModel {
         guard await account.deleteOnServer(name: settings.displayName == "Me" ? account.account?.firstName : settings.displayName)
         else { return }
         navigator.stop()
-        messages.clear()
         // Everything on this phone goes, today's track too.
         if recorder.isRecording { recorder.discardRecording() }
         liveActivity.end()
@@ -686,6 +715,8 @@ final class AppModel {
         #endif
         contributions.load()
         social.load()
+        // Signed out with a version that left them here.
+        if account.account == nil { forgetPeople() }
         #if DEBUG || PISTIO_REPLAY
         // `-demoGroup YES`: a group with two friends and one member who isn't a friend, for screenshots.
         if UserDefaults.standard.bool(forKey: "demoGroup") { social.debugGroup(meId: userId, meName: settings.displayName); messages.seedDemoGroup(); selectedTab = .friends }
@@ -1037,6 +1068,11 @@ final class AppSettings {
     /// Agreed to the rules for typed messages (asked once, before the first one).
     var messageRulesAgreed: Bool {
         didSet { UserDefaults.standard.set(messageRulesAgreed, forKey: "messageRulesAgreed") }
+    }
+    /// The account `displayName` belongs to; kept after signing out, so the same person gets it back.
+    var nameOwner: String? {
+        get { UserDefaults.standard.string(forKey: "nameOwner") }
+        set { UserDefaults.standard.set(newValue, forKey: "nameOwner") }
     }
     var displayName: String {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }

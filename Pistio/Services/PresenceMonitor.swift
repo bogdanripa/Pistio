@@ -737,6 +737,8 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
             // Straight into the thread (no fetch). That chat open: it's on screen already. Mid-run: just the list
             // (the server made it silent), except "Need help", which shows and rings.
             return await MainActor.run { () -> UNNotificationPresentationOptions in
+                // Signed out without signal: the server may not have heard yet.
+                guard self.model.account.account != nil else { return [] }
                 let m = self.model.messages.received(info)
                 let urgent = (info["urgent"] as? String) == "1"
                 if let m, self.model.visibleChat == m.chat(meId: self.model.userId), !urgent { return [] }

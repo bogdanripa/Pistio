@@ -72,6 +72,12 @@ class UploadQueue(
         return u
     }
 
+    /** Signed out: these [kinds] were the account's and must not go out under the next one. */
+    fun drop(kinds: Set<String>) { items.removeAll { it.kind in kinds } }
+
+    /** Still waiting? One dropped while a batch was going out must not be sent any more. */
+    fun has(u: Upload): Boolean = items.any { it.id == u.id }
+
     /** "Finish day": send everything at the next chance, without waiting for the hour. */
     fun requestFlush() { flushRequested = true }
 

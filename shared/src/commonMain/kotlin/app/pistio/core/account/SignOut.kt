@@ -31,6 +31,12 @@ object SignOut {
     /** Someone signed in here again and gets notifications on this phone: an older sign-out must not stop them. */
     fun keepPush(pending: List<PendingSignOut>): List<PendingSignOut> = pending.map { it.copy(push = null) }
 
+    /**
+     * Does the name on this phone still fit whoever just signed in ([id])? Only when it's the same account as before
+     * ([owner]): anyone else starts with their own name. Local test profiles have a new id every time.
+     */
+    fun keepsName(owner: String?, id: String): Boolean = owner == id || id.startsWith("dev-") || id.startsWith("guest-")
+
     /** The server has it: it said so, or the token doesn't work there any more. */
     fun done(status: Int): Boolean = status in 200..299 || status == 401
 

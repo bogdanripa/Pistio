@@ -29,6 +29,14 @@ class SignOutTest {
         assertEquals(listOf(PendingSignOut("t1")), SignOut.keepPush(SignOut.add(emptyList(), "t1", "push1")))
 
     @Test
+    fun onlyTheSameAccountKeepsTheNameOnThePhone() {
+        assertTrue(SignOut.keepsName("ana", "ana"))
+        assertFalse(SignOut.keepsName("ana", "mihai"))
+        assertFalse(SignOut.keepsName(null, "mihai"))
+        assertTrue(SignOut.keepsName(null, "dev-1234"))
+    }
+
+    @Test
     fun aFailedSignOutEverywhereNeverSoundsDone() {
         for (s in listOf(0, 401, 500, -1)) {
             assertTrue("signed out" in SignOut.failedMessage(s, Speech(Lang.EN, null)), "$s")
