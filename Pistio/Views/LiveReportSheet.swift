@@ -41,6 +41,7 @@ struct WayBadge: View {
         .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color.brandPowder))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.brandNavy.opacity(0.08)))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // bigger, "Gspielkopfabfahrt" is wider than a small phone and breaks
     }
 }
 
