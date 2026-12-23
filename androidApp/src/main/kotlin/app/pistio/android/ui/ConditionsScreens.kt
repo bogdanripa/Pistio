@@ -338,9 +338,9 @@ fun ForecastStrip(c: ResortConditions, days: Int, sp: Speech) {
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 FitText(ConditionsWords.dayLabel(d.day, i, sp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Muted, maxLines = 1, minScale = 0.5f)
                 Icon(weatherIcon(d.code), null, Modifier.size(20.dp), tint = iconTint(d.code))
-                Text(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink)
-                Text(ConditionsWords.temp(d.loC), style = MaterialTheme.typography.bodySmall, color = Muted)
-                Text(ConditionsWords.daySnow(d), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Brand.Blue)
+                FitText(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, minScale = 0.4f)
+                FitText(ConditionsWords.temp(d.loC), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, minScale = 0.4f)
+                FitText(ConditionsWords.daySnow(d), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Brand.Blue, maxLines = 1, minScale = 0.4f)
             }
         }
     }
