@@ -392,7 +392,7 @@ struct SkiView: View {
                 }
                 .scrollClipDisabled()
             }
-            if model.resorts.loadingName != nil || model.resorts.failed != nil, model.map != nil || model.autoResort.browsing {
+            if model.resorts.isLoading || model.resorts.loading.failed != nil, model.map != nil || model.autoResort.browsing {
                 AreaLoadingChip()
             }
             NearbyBanner()
@@ -1072,7 +1072,7 @@ struct ResortPickerPrompt: View {
 
     private var card: some View {
         VStack(spacing: 12) {
-            if model.resorts.isLoading || model.resorts.failed != nil {
+            if model.resorts.isLoading || model.resorts.loading.failed != nil {
                 AreaLoadingChip()
             } else {
                 Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
@@ -1122,7 +1122,6 @@ struct ResortPickerPrompt: View {
                     Text(model.speech.texts.waitingForYourLocation)
                         .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
-                if let e = model.resorts.lastError { Text(e).font(.caption).foregroundStyle(.red) }
             }
         }
         .padding(24)
@@ -1206,30 +1205,30 @@ struct AreaLoadingChip: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let sp = model.speech, r = model.resorts
+        let sp = model.speech, state = model.resorts.loading
         // Side by side, or stacked at the accessibility text sizes (side by side broke words: "Load / ing / Mayr / hofe…").
         let stack = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let slow = r.loadingSince.map { ctx.date.timeIntervalSince($0) > 20 } ?? false
+            let slow = state.isSlow(now: ctx.date.epoch)
             stack {
-                if let name = r.loadingName {
+                if let name = state.loading?.name {
                     ProgressView().controlSize(.small)
                     Text(slow ? sp.texts.stillLoadingFirstTimeCan(n: name)
                               : sp.texts.loadingWithN(n: name))
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
-                } else if let f = r.failed, r.lastError == ResortStore.describe(OverpassError.busy) {
+                } else if let f = state.failed, state.keepsTrying {
                     // Busy map servers: calm, and it keeps trying by itself.
                     Image(systemName: "hourglass").foregroundStyle(Color.brandInk)
                     Text(sp.texts.mapServersAreBusyWell(name: f.name))
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
                         .accessibilityIdentifier("areaBusy")
-                } else if let f = r.failed {
+                } else if let f = state.failed {
                     Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
                     Text(sp.texts.couldntLoadWithName(name: f.name))
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
                 }
-                if slow || r.failed != nil {
-                    Button(sp.texts.tryAgain) { r.retry() }
+                if slow || state.failed != nil {
+                    Button(sp.texts.tryAgain) { model.resorts.retry() }
                         .font(.subheadline.weight(.bold)).buttonStyle(.borderedProminent).controlSize(.small)
                 }
             }

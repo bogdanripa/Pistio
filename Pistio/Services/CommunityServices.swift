@@ -102,8 +102,7 @@ final class AutoResort {
         busy = true
         Task {
             defer { busy = false }
-            guard let data = try? await resorts.overpass(ResortFinder.shared.query(c: c)),
-                  let json = String(data: data, encoding: .utf8),
+            guard let json = try? await resorts.overpass(ResortFinder.shared.query(c: c)),
                   let found = ResortFinder.shared.parse(json: json, c: c, minWays: 8) else {
                 leaveArea()
                 await findNearest(c)
@@ -118,18 +117,18 @@ final class AutoResort {
         if let last = lastNearestLookup, last.distanceTo(other: c) < 20_000, nearest != nil { return }
         lastNearestLookup = c
         nearest = ResortFinder.shared.nearest(json: nil, c: c, known: known)
-        let data = try? await resorts.overpass(ResortFinder.shared.nearestQuery(c: c))
-        if let data, let json = String(data: data, encoding: .utf8) {
+        if let json = try? await resorts.overpass(ResortFinder.shared.nearestQuery(c: c)) {
             nearest = ResortFinder.shared.nearest(json: json, c: c, known: known)
         }
     }
 
     func open(_ info: ResortInfo) {
         guard resorts.currentInfo?.id != info.id else { away = false; return }
+        guard !resorts.justFailed(info) else { return }
         busy = true
         Task {
             browsing = false
-            await resorts.select(info)
+            await resorts.select(info, byItself: true)
             if resorts.currentInfo?.id == info.id, exploringId == nil { welcome = info.name; nearest = nil; away = false }
             busy = false
         }
@@ -195,6 +194,8 @@ final class AutoResort {
     func endExplore() {
         homeUntil = Date().epoch + 4
         browseUntil = 0
+        // The explored area still loading, or waiting for a retry: it won't be shown when it arrives.
+        if exploringId != nil, !recording() { resorts.cancelLoading() }
         exploringId = nil
         // A search pick also holds the map for 2 h: going home means where I am, now.
         manualUntil = 0
@@ -238,9 +239,9 @@ final class AutoResort {
             tiles[tile] = AreaBrowser.shared.parse(json: text)
             return
         }
-        guard let data = try? await resorts.overpass(AreaBrowser.shared.tileQuery(tile: tile)),
-              let text = String(data: data, encoding: .utf8), text.contains("\"elements\"") else { return }
-        try? data.write(to: file, options: .atomic)
+        guard let text = try? await resorts.overpass(AreaBrowser.shared.tileQuery(tile: tile)),
+              text.contains("\"elements\"") else { return }
+        try? Data(text.utf8).write(to: file, options: .atomic)
         tiles[tile] = AreaBrowser.shared.parse(json: text)
     }
 }
