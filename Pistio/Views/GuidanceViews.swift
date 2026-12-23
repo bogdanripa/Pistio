@@ -164,6 +164,7 @@ struct VoiceButton: View {
                     .shadow(radius: 3)
             }
             .accessibilityLabel(input.listening ? texts.stopListening : texts.speakToPistio)
+            .accessibilityIdentifier("voiceButton")
             .disabled(model.map == nil)
         }
         .animation(.easeInOut, value: input.listening)

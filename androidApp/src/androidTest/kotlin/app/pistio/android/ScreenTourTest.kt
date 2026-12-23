@@ -74,7 +74,7 @@ class ScreenTourTest {
 
     @Test fun t03_skiScreenAndSlope() {
         start(mayrhofen, "friendsskiing")
-        step("start") { rule.waitFor(hasTestTag("start_panel"), 120_000); Thread.sleep(4_000); shot("03-ski-start") }
+        step("start") { rule.waitFor(hasTestTag("start_panel"), 120_000); Thread.sleep(4_000); shot("03-ski-start"); microphone() }
         step("conditions") {
             tapTag("conditions_line")
             shot("03-conditions"); down(); shot("03-conditions-below")
@@ -110,6 +110,7 @@ class ScreenTourTest {
             }
             Thread.sleep(4_000)
             shot("04-recording")
+            microphone()
         }
         step("report") {
             rule.tapText(texts.report)
@@ -239,6 +240,9 @@ class ScreenTourTest {
             runCatching { T.shot("missing-${what.replace(' ', '-')}") }
         }
     }
+
+    /** Voice is on the map at a resort, before and during a day (build 43 nearly shipped without it). */
+    private fun microphone() = rule.waitFor(hasTestTag("voice_button"), 5_000)
 
     private fun vm(change: (AppViewModel) -> Unit) = scenario.onActivity { change(ViewModelProvider(it)[AppViewModel::class.java]) }
 

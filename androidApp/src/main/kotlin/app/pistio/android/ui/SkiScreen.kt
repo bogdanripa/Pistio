@@ -3,6 +3,7 @@
 package app.pistio.android.ui
 
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import app.pistio.android.data.texts
 import kotlinx.coroutines.tasks.await
@@ -477,8 +478,9 @@ fun SkiScreen(vm: AppViewModel) {
                 Spacer(Modifier.width(12.dp))
                 VoiceButton(vm, Modifier)
             }
-            // Its top is also the top of whatever is under it: this column is there even when it's empty.
-            if (!drawerFull) Column(Modifier.fillMaxWidth().onGloballyPositioned { panelStarts = it.boundsInRoot().top }.padding(horizontal = 12.dp),
+            // Its top is also the top of whatever is under it: this column is there even when it's empty (then its bounds
+            // are all zero, so its position is what counts).
+            if (!drawerFull) Column(Modifier.fillMaxWidth().onGloballyPositioned { panelStarts = it.positionInRoot().y }.padding(horizontal = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 shareView.offer?.let { RideShareOfferCard(vm, it) }
                 route?.let { RouteBanner(vm, it, onOpen = { showRoute = true }, onClose = { vm.follow(null, "") }) }
