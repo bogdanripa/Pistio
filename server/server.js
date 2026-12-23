@@ -38,7 +38,7 @@ import { REENGAGE_SCHEMA, reengageRoutes } from './reengage.js';
 import { CONDITIONS_SCHEMA, conditionsRoutes } from './conditions.js';
 import { BRIEFING_SCHEMA, briefingRoutes } from './briefing.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
-import { WEBCAM_SEEDS } from './webcams-seed.js';
+import { WEBCAM_RETIRED, WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
 import { closedWayRoutes } from './closedways.js';
 import { PACE_SCHEMA, paceRoutes } from './pace.js';
@@ -1298,7 +1298,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const purgeBackups = () => handle.backup.purge().catch((e) => console.error('backup purge', e.message));
     purgeBackups(); setInterval(purgeBackups, 24 * 3600 * 1000).unref();
     // Skier weather reports 7 days; the seeded webcams once (never over a moderator's choice).
-    handle.conditions.seed(WEBCAM_SEEDS).catch((e) => console.error('webcam seed:', e.message));
+    handle.conditions.seed(WEBCAM_SEEDS).then(() => handle.conditions.retire(WEBCAM_RETIRED))
+      .catch((e) => console.error('webcam seed:', e.message));
     const purgeReports = () => Promise.all([
       handle.conditions.purge(),
       handle.briefing.purge(),

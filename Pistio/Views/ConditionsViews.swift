@@ -1,5 +1,5 @@
 import SwiftUI
-import SafariServices
+import WebKit
 import Shared
 
 // Conditions at a ski area (the Ski tab's line and panel, the resort page) and Explore (any ski area, offline).
@@ -359,13 +359,14 @@ struct WebcamCarousel: View {
                     ForEach(c.webcams, id: \.id) { w in
                         Button { Analytics.tap("webcam_open", ["id": w.id]); if let u = w.openUrl.flatMap(URL.init(string:)) { open = IdentifiedURL(url: u) } } label: { card(w) }
                             .buttonStyle(.plain)
+                            .accessibilityIdentifier("webcam_\(w.id)")
                             .contextMenu {
                                 Button(sp.texts.reportAProblem, systemImage: "exclamationmark.bubble") { reporting = w }
                             }
                     }
                 }
             }
-            .sheet(item: $open) { SafariView(url: $0.url).ignoresSafeArea() }
+            .sheet(item: $open) { WebcamPage(url: $0.url) }
             .confirmationDialog(sp.texts.whatsWrongWithThisWebcam,
                                 isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
                 ForEach(WebcamProblem.entries, id: \.key) { p in
@@ -398,11 +399,12 @@ struct WebcamCarousel: View {
                     Text("LIVE").font(.body(10, .heavy)).tracking(1).padding(.horizontal, 5).padding(.vertical, 1)
                         .background(Color.brandSignal, in: Capsule()).foregroundStyle(.white)
                 }
-                Text(w.name).font(.body(14, .bold)).foregroundStyle(.white).fitLines(2, scale: 0.7)
+                Text(w.name).font(.body(14, .bold)).foregroundStyle(.white).fitLines(2, scale: 0.6)
             }
             .padding(10)
         }
         .frame(width: 220, height: 132)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1) // the card keeps its size: bigger, the name would be cut
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .combine)
     }
@@ -410,11 +412,95 @@ struct WebcamCarousel: View {
 
 struct IdentifiedURL: Identifiable { let url: URL; var id: String { url.absoluteString } }
 
-/// Webcam pages and the like, inside the app.
-struct SafariView: UIViewControllerRepresentable {
+/// A webcam's page, inside the app, without the ads that push the camera off the screen (`WebcamAds`).
+/// Our own web view, not Safari's: Safari's lets nothing be hidden.
+struct WebcamPage: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     let url: URL
-    func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
-    func updateUIViewController(_ vc: SFSafariViewController, context: Context) {}
+    @State private var loading = true
+    @State private var failed = false
+    @State private var attempt = 0
+
+    var body: some View {
+        let sp = model.speech
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.body(17, .bold)).frame(width: 48, height: 48).contentShape(Rectangle())
+                }
+                .accessibilityLabel(sp.texts.close)
+                Text(url.host() ?? "").font(.body(15, .bold)).fitLines(1, scale: 0.6)
+                Spacer(minLength: 0)
+                if loading { ProgressView().padding(.trailing, 14) }
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 4)
+            if failed {
+                VStack(spacing: 14) {
+                    Image(systemName: "wifi.slash").font(.largeTitle).foregroundStyle(.secondary)
+                    Text(sp.texts.checkYourInternetAndTry).font(.body(16, .bold)).multilineTextAlignment(.center)
+                    Button(sp.texts.tryAgain) { failed = false; loading = true; attempt += 1 }.font(.body(16, .bold)).frame(minHeight: 48)
+                }
+                .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                WebcamWebView(url: url, loading: $loading, failed: $failed).id(attempt).ignoresSafeArea(edges: .bottom)
+            }
+        }
+        .background(Color(uiColor: .systemBackground))
+    }
+}
+
+private struct WebcamWebView: UIViewRepresentable {
+    let url: URL
+    @Binding var loading: Bool
+    @Binding var failed: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true // the camera plays in its page, not full screen by itself
+        config.preferences.isElementFullscreenEnabled = true
+        config.userContentController.addUserScript(
+            WKUserScript(source: WebcamAds.shared.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let v = WKWebView(frame: .zero, configuration: config)
+        v.navigationDelegate = context.coordinator
+        v.uiDelegate = context.coordinator
+        v.allowsBackForwardNavigationGestures = true
+        v.load(URLRequest(url: url))
+        return v
+    }
+
+    func updateUIView(_ v: WKWebView, context: Context) {}
+
+    static func dismantleUIView(_ v: WKWebView, coordinator: Coordinator) {
+        v.navigationDelegate = nil
+        v.uiDelegate = nil
+        v.stopLoading()
+        v.loadHTMLString("", baseURL: nil) // a camera left playing stops with the sheet
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        private let page: WebcamWebView
+        init(_ page: WebcamWebView) { self.page = page }
+
+        func webView(_ v: WKWebView, didFinish navigation: WKNavigation!) { page.loading = false }
+        func webView(_ v: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { page.loading = false }
+        func webView(_ v: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            page.loading = false
+            // Another page took over (a redirect, a second tap), or a link we don't open: the page that's there stays.
+            let e = error as NSError
+            if e.code == NSURLErrorCancelled || e.domain == "WebKitErrorDomain" || v.backForwardList.currentItem != nil { return }
+            page.failed = true
+        }
+        /// A link that asks for a new window opens here.
+        func webView(_ v: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
+                     windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if action.navigationType == .linkActivated { v.load(action.request) }
+            return nil
+        }
+    }
 }
 
 /// "Suggest a webcam": a name and a link (page or picture). Shows to me at once, to others once approved.

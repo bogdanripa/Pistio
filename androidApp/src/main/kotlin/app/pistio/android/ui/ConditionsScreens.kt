@@ -10,8 +10,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.focusRequester
 
 import android.annotation.SuppressLint
+import android.view.ViewGroup
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -115,6 +119,7 @@ import app.pistio.core.conditions.Explore
 import app.pistio.core.notify.NotifyType
 import app.pistio.core.conditions.ReportKind
 import app.pistio.core.conditions.Webcam
+import app.pistio.core.conditions.WebcamAds
 import app.pistio.core.conditions.WebcamProblem
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortInfo
@@ -389,7 +394,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
                     if (w.pending == true) Text(sp.texts.waitingForReview, fontSize = 10.sp, fontWeight = FontWeight.Black, color = Brand.Teal)
                     else Text("LIVE", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.White,
                         modifier = Modifier.background(Brand.Signal, RoundedCornerShape(50)).padding(horizontal = 5.dp))
-                    Text(w.name, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    FitText(w.name, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, minScale = 0.45f)
                 }
             }
         }
@@ -414,10 +419,12 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
         confirmButton = { TextButton(onClick = { reported = false }) { Text("OK") } })
 }
 
-/** Webcam pages, inside the app. */
+/** Webcam pages, inside the app, without the ads that push the camera off the screen ([WebcamAds]). */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun InAppBrowser(url: String, onClose: () -> Unit) {
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
@@ -425,17 +432,37 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = texts.close) }
                     Text(android.net.Uri.parse(url).host.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    if (loading) CircularProgressIndicator(Modifier.padding(end = 14.dp).size(22.dp), strokeWidth = 2.dp)
                 }
-                AndroidView(factory = { ctx ->
-                    WebView(ctx).apply {
+                if (failed) Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Filled.CloudOff, null, Modifier.size(36.dp), tint = Muted)
+                    Text(texts.checkYourInternetAndTry, fontWeight = FontWeight.Bold, color = Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    TextButton(onClick = { loading = true; failed = false }) { Text(texts.tryAgain, fontWeight = FontWeight.Bold) }
+                } else AndroidView<android.view.View>(factory = { ctx ->
+                    // In a frame, at full size: on its own it draws over the header while it loads, and pages measure
+                    // their height as 0 (cookie questions collapse to their buttons, without the text).
+                    val web = WebView(ctx).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.loadWithOverviewMode = true
                         settings.useWideViewPort = true
-                        webViewClient = WebViewClient()
+                        webViewClient = object : WebViewClient() {
+                            // A link into another app (intent://, market://): the camera's page stays.
+                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
+                                request.url.scheme != "http" && request.url.scheme != "https"
+                            // As soon as there's a page to see, and once more when it's all there.
+                            override fun onPageCommitVisible(view: WebView, url: String?) = view.evaluateJavascript(WebcamAds.script, null)
+                            override fun onPageFinished(view: WebView, url: String?) { loading = false; view.evaluateJavascript(WebcamAds.script, null) }
+                            // The page itself didn't open: our words, not the browser's error page.
+                            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                                if (request.isForMainFrame) { loading = false; failed = true }
+                            }
+                        }
                         loadUrl(url)
                     }
-                }, onRelease = { it.destroy() }, modifier = Modifier.fillMaxSize().navigationBarsPadding())
+                    FrameLayout(ctx).apply { addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)) }
+                }, onRelease = { ((it as ViewGroup).getChildAt(0) as WebView).destroy() }, modifier = Modifier.fillMaxSize().navigationBarsPadding())
             }
         }
     }
