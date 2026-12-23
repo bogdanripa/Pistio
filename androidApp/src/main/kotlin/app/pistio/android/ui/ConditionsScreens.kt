@@ -576,7 +576,8 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
     val all by vm.container.weather.byKey.collectAsStateWithLifecycle()
     val here = vm.tracker.state.value.lastPoint?.coordinate ?: vm.container.autoResort.lastHere()
     val sections by produceState<List<Explore.Section>?>(null, query, days.size) {
-        value = withContext(Dispatchers.Default) {
+        // Not the Default threads: opening a map keeps those busy, and the list would wait behind it.
+        value = withContext(Dispatchers.IO) {
             Explore.sections(SkiAreas.catalog(context), here, Explore.visitedCounts(days.map { it.resortId }),
                 vm.container.autoResort.known(), query, sp)
         }
@@ -619,7 +620,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                         }
                         items(s.rows, key = { s.title + it.area.id }) { r ->
                             val t = all[ConditionsAsk.of(r.area).key]?.main?.tempC
-                            Row(Modifier.fillMaxWidth().clickable { app.pistio.android.Usage.tap("explore_pick", mapOf("area" to r.area.id, "section" to s.title, "searched" to query.isNotBlank())); vm.resortPage.value = r.area }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            Row(Modifier.fillMaxWidth().testTag("explore_row").clickable { app.pistio.android.Usage.tap("explore_pick", mapOf("area" to r.area.id, "section" to s.title, "searched" to query.isNotBlank())); vm.resortPage.value = r.area }.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(40.dp).background(Brand.glow, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                                     Text(r.area.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 18.sp, color = Color.White)

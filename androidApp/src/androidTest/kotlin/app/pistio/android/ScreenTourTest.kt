@@ -56,7 +56,12 @@ class ScreenTourTest {
         step("explore") {
             vm { it.showExplore.value = true }
             rule.waitFor(hasTestTag("explore_search"))
-            rule.waitText("Sinaia") // the nearest one: the list is there
+            runCatching { rule.waitFor(hasTestTag("explore_row"), 30_000) }.onFailure { e ->
+                // Which work the list is waiting behind.
+                val busy = Thread.getAllStackTraces().filter { it.key.name.startsWith("DefaultDispatcher") && it.value.any { f -> "pistio" in f.className } }
+                    .map { (t, f) -> t.name + " " + f.filter { "pistio" in it.className }.take(4).joinToString(" < ") }
+                error("no list after 30 s; busy: $busy (${e.message?.lineSequence()?.firstOrNull()})")
+            }
             shot("02-explore-resorts")
         }
         step("resort page") {

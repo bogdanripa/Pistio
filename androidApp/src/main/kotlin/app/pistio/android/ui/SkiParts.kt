@@ -271,6 +271,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {}) {
     val s by vm.settings.state.collectAsStateWithLifecycle()
     val downloaded by vm.resorts.downloaded.collectAsStateWithLifecycle()
@@ -281,7 +282,8 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle(SettingsWords.you(sp))
         MyPhotoRow(vm)
         OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text(SettingsWords.displayName(sp)) })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+        // A level that doesn't fit goes on the next line whole ("Advanced" broke in two on a small phone).
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(SettingsWords.level(a.name, sp)) }) }
         }
         SectionTitle(SettingsWords.slopes(sp))
@@ -307,7 +309,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         Text("${SettingsWords.areaHelp(sp)} ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.voice(sp))
         Text(SettingsWords.LANGUAGE)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("system" to SettingsWords.phoneDefault(sp), "en" to "English", "ro" to "Română").forEach { (tag, label) ->
                 FilterChip(s.language == tag, { vm.settings.update { it.copy(language = tag) } }, { Text(label) })
             }
