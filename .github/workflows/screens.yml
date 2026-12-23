@@ -1,13 +1,11 @@
 name: screens
 # The screen tour (docs/design-system.md): pictures of every tab, sheet, dialog and empty state. Made-up people and places only.
-#   The build that ships: every screen on all four phones, by itself when main gets a new version number (project.yml).
+#   Only the screens a change touches (Bogdan, 23 Dec 2026): a new version number on main runs nothing by itself; the build's
+#   touched stops are run by hand ("only"). The whole tour only when asked for.
 #   A pull request: Android, and the tightest iPhone (smallest phone, longest texts). GitHub gives this repository about
 #   five Macs at a time; with four iPhone tours per push, compile checks and the build itself waited for hours.
 #   By hand, any branch: choose the phones, and which stops (numbers of the tour's tests, e.g. "03 05").
 on:
-  push:
-    branches: [main]
-    paths: ['project.yml']
   pull_request:
     paths:
       - 'Pistio/Views/**'
