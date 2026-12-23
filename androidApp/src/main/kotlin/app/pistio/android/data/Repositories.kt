@@ -259,6 +259,8 @@ class ImportRepository(private val context: Context, private val logbook: Logboo
 /** Downloads OpenStreetMap piste/lift data, caches it for offline use and builds the graph. */
 class ResortRepository(context: Context, private val scope: CoroutineScope) {
     private val appContext = context.applicationContext
+    /** I'm at the open area or recording a day: its map isn't swapped under me. */
+    var inUse: () -> Boolean = { false }
     private val dir = File(context.filesDir, "resorts").apply { mkdirs() }
     private val downloadedFile = File(dir, "downloaded.json")
 
@@ -552,8 +554,9 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     private val lookedAt = java.util.concurrent.ConcurrentHashMap<String, Double>()
 
     /**
-     * A saved map a week old: looks for a newer one, quietly. The map on screen stays as it is (a route may be running
-     * on it); the new one shows the next time the area opens.
+     * A saved map a week old, or from before the maps had what this version shows: looks for a newer one, quietly.
+     * Explored from afar it shows at once; at the ski area the map stays as it is (a route may be running on it) and
+     * the new one shows the next time the area opens.
      */
     private fun refreshIfOld(info: ResortInfo) {
         val id = info.id
@@ -572,10 +575,11 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
                 FileAnswer.Failed -> null
             } ?: run { log("failed", "warn"); return@launch }
             // Only a map that opens and has slopes or lifts replaces the saved one.
-            val map = runCatching { OsmImporter.build(id, info.name, found.text, skiAreas = SkiAreas.catalog(appContext)) }.getOrNull()?.takeIf { it.ways.isNotEmpty() }
+            val map = runCatching { OsmImporter.build(id, info.name, found.text, skiAreas = SkiAreas.catalog(appContext)).prepared() }.getOrNull()?.takeIf { it.ways.isNotEmpty() }
             if (map == null || !file.writeWhole(found.text)) { log("unusable", "warn"); return@launch }
             checked(id, found.etag)
             synchronized(recent) { if (recent.containsKey(id)) recent[id] = map }
+            withContext(Dispatchers.Main) { if (_info.value?.id == id && !loading.value && !inUse()) _current.value = map }
             log("new")
         }
     }

@@ -27,12 +27,20 @@ class MapFilesTest {
     }
 
     @Test fun aMapSavedBeforeVersionsCountsFromItsFile() {
-        assertFalse(MapVersions().due("a", now - 2 * day, now))
         assertTrue(MapVersions().due("a", now - 8 * day, now))
     }
 
     @Test fun aWrongClockDoesNotStopTheChecks() {
         assertTrue(MapVersions().checked("a", null, now + 400 * day).due("a", now, now))
+    }
+
+    /** Build 46 saved Val Thorens hours before the maps had towns: build 47 showed no names for a week. */
+    @Test fun aMapFromBeforeTheLastEditionIsCheckedAtOnceAndOnlyOnce() {
+        val old = MapFiles.decode("{\"areas\":{\"a\":{\"etag\":\"x\",\"checkedAt\":$now}}}")
+        assertEquals("x", old.etag("a"))
+        assertTrue(old.due("a", now, now + 60))
+        assertTrue(MapVersions().due("a", now, now + 60), "saved before versions were kept")
+        assertFalse(MapFiles.decode(MapFiles.encode(old.checked("a", "x", now + 60))).due("a", now, now + 120))
     }
 
     @Test fun survivesTheDiskAndABrokenFile() {

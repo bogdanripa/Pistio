@@ -3,9 +3,12 @@ package app.pistio.core.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The saved map of one area: which version it is (the file's ETag, null when it came another way) and when it was last checked. */
+/**
+ * The saved map of one area: which version it is (the file's ETag, null when it came another way), when it was last
+ * checked, and which [MapFiles.EDITION] the app knew then.
+ */
 @Serializable
-data class MapVersion(val etag: String? = null, val checkedAt: Double)
+data class MapVersion(val etag: String? = null, val checkedAt: Double, val edition: Int = 0)
 
 /** What the phone remembers about its saved ski-area maps, next to them on disk. */
 @Serializable
@@ -13,13 +16,17 @@ data class MapVersions(val areas: Map<String, MapVersion> = emptyMap()) {
     fun etag(id: String): String? = areas[id]?.etag
 
     /** [id]'s saved map was downloaded, or found to be the latest, at [now]. */
-    fun checked(id: String, etag: String?, now: Double) = copy(areas = areas + (id to MapVersion(etag, now)))
+    fun checked(id: String, etag: String?, now: Double) = copy(areas = areas + (id to MapVersion(etag, now, MapFiles.EDITION)))
 
     /**
      * Time to ask for a newer map of [id]: a week after the last check, or after [savedAt] (the file's date) for a map
-     * saved before versions were kept. A date in the future (the phone's clock was wrong) counts as long ago.
+     * saved before versions were kept. A date in the future (the phone's clock was wrong) counts as long ago. A map from
+     * before the last [MapFiles.EDITION] is due at once.
      */
-    fun due(id: String, savedAt: Double, now: Double): Boolean = now - (areas[id]?.checkedAt ?: savedAt) !in 0.0..MapFiles.CHECK_AFTER
+    fun due(id: String, savedAt: Double, now: Double): Boolean =
+        isOldEdition(id) || now - (areas[id]?.checkedAt ?: savedAt) !in 0.0..MapFiles.CHECK_AFTER
+
+    private fun isOldEdition(id: String) = (areas[id]?.edition ?: 0) < MapFiles.EDITION
 }
 
 /**
@@ -28,6 +35,12 @@ data class MapVersions(val areas: Map<String, MapVersion> = emptyMap()) {
  */
 object MapFiles {
     private const val BASE = "https://maps.pistioapp.com/v1/"
+
+    /**
+     * Raise it when the maps start to hold something the app shows, so saved maps are looked up again the next time they
+     * open instead of up to a week later. 1: towns.
+     */
+    const val EDITION = 1
 
     /** A saved map opens as it is; after this long (s) the phone looks for a newer one in the background. */
     const val CHECK_AFTER = 7 * 86_400.0

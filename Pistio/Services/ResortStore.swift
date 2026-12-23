@@ -24,6 +24,8 @@ final class ResortStore {
     private(set) var lastError: String?
 
     @ObservationIgnored var onChange: (() -> Void)?
+    /// I'm at the open area or recording a day: its map isn't swapped under me.
+    @ObservationIgnored var inUse: () -> Bool = { false }
     @ObservationIgnored private var loadToken: UUID?
 
     /// "Try again" on a slow or failed area: starts over (a stuck download is left to time out on its own).
@@ -288,8 +290,9 @@ final class ResortStore {
     /// When a newer map was last looked for without an answer.
     @ObservationIgnored private var lookedAt: [String: Date] = [:]
 
-    /// A saved map a week old: looks for a newer one, quietly. The map on screen stays as it is (a route may be
-    /// running on it); the new one shows the next time the area opens.
+    /// A saved map a week old, or from before the maps had what this version shows: looks for a newer one, quietly.
+    /// Explored from afar it shows at once; at the ski area the map stays as it is (a route may be running on it) and
+    /// the new one shows the next time the area opens.
     private func refreshIfOld(_ info: ResortInfo) {
         let id = info.id
         let file = dir.appendingPathComponent("\(id).json")
@@ -324,6 +327,7 @@ final class ResortStore {
             }
             checked(id, etag: etag)
             if recent[id] != nil { recent[id] = map }
+            if currentInfo?.id == id, !isLoading, !inUse() { show(map, info) }
             Diag.log("area", "refresh", ["id": id, "result": "new", "ways": map.ways.count])
         }
     }
