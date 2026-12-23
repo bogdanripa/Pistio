@@ -197,11 +197,11 @@ private fun NextUp(e: SkiEvent, words: EventWords, sp: Speech, cover: EventCover
         .clickable(role = Role.Button, onClick = open).testTag("next_event")) {
         cover(e, 150.dp, Modifier)
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-            Words(sp.texts.eventsNext.uppercase(), 13, FontWeight.ExtraBold, Brand.Teal, spacing = 1.2.sp)
+            Words(words.headline(e).uppercase(), 13, FontWeight.ExtraBold, Brand.Teal, spacing = 1.2.sp)
             Poster(words.title(e), 30)
             Words(words.whenLine(e), 16, FontWeight.ExtraBold, Color.White)
             Words(words.place(e), 15, color = OnNight)
-            Tag(e, words)
+            if (words.label(e) != words.headline(e)) Tag(e, words)
         }
     }
 

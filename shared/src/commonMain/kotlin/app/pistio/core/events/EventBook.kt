@@ -92,10 +92,17 @@ data class EventBook(
         val kept = savedNow(now).filter { it.id !in listed } // the others carry a tick where they are
         val never = fetchedAt == 0.0
         // Never loaded: what went wrong comes first, the question when there is something to show for it.
-        return EventsPage(mine.firstOrNull(), words.sections(mine.drop(1)), kept, askCountry = home == null && !homeAsked && !never,
+        val next = nextOf(mine, now)
+        return EventsPage(next, words.sections(mine - setOfNotNull(next)), kept, askCountry = home == null && !homeAsked && !never,
             state = if (never && loading) EventsState.LOADING else if (never && failed) EventsState.FAILED else if (never) EventsState.LOADING
                 else if (mine.isEmpty()) EventsState.NOTHING else EventsState.LISTED,
             old = failed && !never, nearbyHint = couldBeNearby(who, now), hasNew = hasNew(mine))
+    }
+    /** Large at the top: what starts next. A festival that's on gives way to its concert tonight, but not to something after it. */
+    private fun nextOf(mine: List<SkiEvent>, now: Double): SkiEvent? {
+        val on = mine.firstOrNull { it.phase(now) == EventPhase.ON_NOW }
+        val ahead = mine.firstOrNull { it.phase(now) == EventPhase.UPCOMING }
+        return if (on == null || ahead != null && ahead.startsAt < on.endsAt) ahead else on
     }
     fun isFresh(now: Double): Boolean = now - fetchedAt in 0.0..FRESH_S
 
@@ -215,6 +222,9 @@ class EventWords(private val lang: Lang, private val now: Double, private val zo
             else if (e.availability == Availability.AVAILABLE) t.eventAvailable else null
     }
 
+    /** Over the large event at the top of the list: "Next up", or "On now". */
+    fun headline(e: SkiEvent): String = if (e.phase(now) == EventPhase.ON_NOW) t.eventOnNow else t.eventsNext
+
     /** This week, This weekend (Friday to Sunday) and Later, by my calendar; parts with nothing in them are left out. */
     fun sections(events: List<SkiEvent>): List<EventSection> {
         val friday = maxOf(today, today.plus(DayOfWeek.FRIDAY.ordinal - today.dayOfWeek.ordinal, DateTimeUnit.DAY))
@@ -250,8 +260,8 @@ class EventWords(private val lang: Lang, private val now: Double, private val zo
 data class EventInMessage(val words: String, val slug: String)
 
 object EventLinks {
-    /** "Add a new community event": the public form. Not under /events/, which opens the app itself. */
-    const val ADD_YOURS = "https://pistioapp.com/add-event"
+    /** "Add a new community event": where partners sign in and add theirs. Not under /events/, which opens the app itself. */
+    const val ADD_YOURS = "https://pistioapp.com/partners/"
     fun web(slug: String): String = "https://pistioapp.com/events/$slug"
 
     /** The event a message ends with, or null for any other message. */

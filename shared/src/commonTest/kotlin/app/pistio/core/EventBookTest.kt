@@ -31,6 +31,18 @@ class EventBookTest {
         assertTrue(book.needsCountry); assertTrue(book.isFresh(now + 60)); assertFalse(book.isFresh(now + 3600)); assertFalse(EventBook().isFresh(now))
     }
 
+    @Test fun aConcertTonightComesBeforeTheFestivalItIsPartOf() {
+        val festival = event("fest", "2026-12-22", ""","endDate":"2026-12-27""""); val concert = event("concert", "2026-12-23", ""","startTime":"20:00","endTime":"23:00"""")
+        fun page(at: Double, vararg e: String) = EventBook().withFeed(list(*e), at)!!.page(home, words(at = at), at, loading = false, failed = false)
+        val both = page(now, festival, concert)
+        assertEquals("concert", both.next?.id); assertEquals(listOf("fest"), both.sections.flatMap { it.events }.map { it.id })
+        assertEquals("Next up", words().headline(both.next!!)); assertEquals("On now", words().label(both.sections[0].events[0]))
+        // Nothing left before it ends: the festival itself.
+        val alone = page(now, festival, event("later", "2027-02-01"))
+        assertEquals("fest", alone.next?.id); assertEquals("On now", words().headline(alone.next!!)); assertEquals("Later", alone.sections.single().title)
+        assertEquals("fest", page(now - 5 * 86400, festival, concert).next?.id) // before it begins, it comes first
+    }
+
     @Test fun theOrganizersMessagesAreThereWhileImGoing() {
         val e = one("a", "2027-01-02")
         val told = EventBook().toggled(e).sent("a", true).withSaved(list(event("a", "2027-01-02", ""","messages":[{"id":"2","at":${now - 3600},"text":"Bring skins"},{"id":"1","at":${now - 86400},"text":"Hi"}]""")))!!

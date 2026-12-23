@@ -206,11 +206,11 @@ private struct NextEvent: View {
             VStack(alignment: .leading, spacing: 0) {
                 Cover(event: event, height: 150)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(model.speech.texts.eventsNext.uppercased()).font(.body(13, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
+                    Text(words.headline(e: event).uppercased()).font(.body(13, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
                     WholeWordsTitle(text: words.title(e: event).uppercased(), size: 30)
                     Text(words.whenLine(e: event)).font(.body(16, .heavy)).foregroundStyle(.white).fitLines(nil)
                     Text(words.place(e: event)).font(.body(15, .semibold)).foregroundStyle(CardColor.onHero).fitLines(nil)
-                    EventTag(event: event, words: words).padding(.top, 4)
+                    if words.label(e: event) != words.headline(e: event) { EventTag(event: event, words: words).padding(.top, 4) }
                 }
                 .multilineTextAlignment(.leading).padding(16).frame(maxWidth: .infinity, alignment: .leading)
             }
