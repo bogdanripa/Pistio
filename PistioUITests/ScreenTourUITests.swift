@@ -241,7 +241,7 @@ final class ScreenTourUITests: XCTestCase {
         }
         guard tap("settings") else { return }
         shot("settings")
-        for i in 1...6 {
+        for i in 1...7 {
             pageDown()
             shot("settings-\(i)")
         }
@@ -333,7 +333,7 @@ final class ScreenTourUITests: XCTestCase {
     private func pageDown() {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
-                   withVelocity: .default, thenHoldForDuration: 0.2) // held at the end: half a screen, no fling
+                   withVelocity: .slow, thenHoldForDuration: 0.5) // held at the end: half a screen, no fling (on a slow machine 0.2 s threw Settings to its end)
     }
 
     private func back() {
