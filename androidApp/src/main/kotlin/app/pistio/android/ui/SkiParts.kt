@@ -304,11 +304,6 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         // The ski area follows where you are; nothing to pick.
         Text(info?.name ?: SettingsWords.notAtArea(sp), Modifier.padding(vertical = 6.dp))
         info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.refreshMap(sp)) } }
-        val mapState by vm.mapState.collectAsStateWithLifecycle()
-        mapState?.first?.let { m ->
-            Text(app.pistio.core.routing.LiftHours.today(m, app.pistio.core.Time.now()).settingsLine(sp),
-                Modifier.padding(vertical = 6.dp).testTag("resort_hours"))
-        }
         Text("${SettingsWords.areaHelp(sp)} ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.voice(sp))
         Text(SettingsWords.LANGUAGE)

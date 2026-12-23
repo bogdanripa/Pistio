@@ -541,12 +541,11 @@ struct ResortPageView: View {
             // A count only, and only when someone is there ("0 skiers" helps nobody).
             if let c, c.skiersToday > 0 { stat("\(c.skiersToday)", c.skiersToday == 1 ? sp.texts.pistioSkierToday : sp.texts.pistioSkiersToday) }
         }
-        if let hours = LiftHours.companion.today(areaId: info.id, map: model.resorts.loadedMap(info.id), now: Date().epoch).resortLine(sp: sp) {
-            Label(hours, systemImage: "clock.fill").font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-                .accessibilityIdentifier("resortHours")
-        }
+        Label(LiftHours.companion.today(areaId: info.id, map: model.resorts.loadedMap(info.id), now: Date().epoch).resortLine(sp: sp), systemImage: "clock.fill")
+            .font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityIdentifier("resortHours")
     }
 
     private func stat(_ value: String, _ label: String) -> some View {

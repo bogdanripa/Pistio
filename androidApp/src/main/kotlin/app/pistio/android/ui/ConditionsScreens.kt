@@ -529,7 +529,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                         }
                         c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.texts.pistioSkiersToday, Modifier.weight(1f)) }
                     }
-                    app.pistio.core.routing.LiftHours.today(info.id, mapState?.first?.takeIf { openInfo?.id == info.id }, Time.now()).resortLine(sp)?.let {
+                    app.pistio.core.routing.LiftHours.today(info.id, mapState?.first?.takeIf { openInfo?.id == info.id }, Time.now()).resortLine(sp).let {
                         Row(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(14.dp)).padding(12.dp).testTag("resort_hours"),
                             verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Schedule, null, tint = Ink, modifier = Modifier.size(20.dp))

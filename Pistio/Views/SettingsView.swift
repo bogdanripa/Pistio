@@ -65,10 +65,6 @@ struct SettingsView: View {
                     if let info = model.resorts.currentInfo {
                         Button(SettingsWords.shared.refreshMap(sp: sp)) { Task { await model.resorts.select(info, forceRefresh: true) } }
                     }
-                    if let map = model.map {
-                        Text(LiftHours.companion.today(map: map, now: Date().epoch).settingsLine(sp: sp))
-                            .accessibilityIdentifier("resortHours")
-                    }
                 } header: {
                     Text(SettingsWords.shared.area(sp: sp))
                 } footer: {

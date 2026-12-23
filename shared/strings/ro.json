@@ -534,7 +534,6 @@
   "liftClosedByTimetable": "Azi e închis, după program",
   "resortLiftsRun": "Instalațiile merg {hours}",
   "resortMostLiftsRun": "Cele mai multe instalații merg {hours}",
-  "resortHoursUnknown": "Încă nu știm programul de aici. Traseele se bazează pe închidere la {time}.",
   "theLiftsOpenAt": "Instalațiile se deschid la {time}: ăsta e drumul pentru atunci.",
   "theLiftsOpenAtFor": "Instalațiile se deschid la {time}. Uite drumul spre {name}, pentru atunci.",
   "theLiftsHaveProbablyClosed": "Probabil că instalațiile s-au închis pe azi: ăsta e drumul pentru când se deschid.",

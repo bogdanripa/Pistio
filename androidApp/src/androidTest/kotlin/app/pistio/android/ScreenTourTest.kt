@@ -226,9 +226,6 @@ class ScreenTourTest {
             }
         }
         step("opening hours, largest text") {
-            reopenMore()
-            repeat(14) { if (!onScreen("resort_hours")) down() }
-            shot("11-settings-hours-largest-text")
             val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift && it.name == "Ahornbahn" } ?: error("no lift")
             vm { it.tab.value = Tab.SKI; it.selectedWay.value = lift }
             rule.waitFor(hasTestTag("lift_hours"), 15_000)
@@ -279,9 +276,6 @@ class ScreenTourTest {
         vm { it.tab.value = Tab.MORE }
         rule.waitText(texts.settingsCommunity)
     }
-
-    private fun onScreen(tag: String): Boolean = rule.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes()
-        .any { it.boundsInWindow.height > 0 && it.boundsInWindow.bottom < T.device.displayHeight * 0.9 }
 
     private fun tapTag(tag: String) {
         rule.waitFor(hasTestTag(tag))

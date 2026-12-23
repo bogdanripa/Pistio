@@ -250,7 +250,7 @@ final class ScreenTourUITests: XCTestCase {
         shot("friends-offline")
     }
 
-    /// Opening hours, where they show: a lift's card, Settings and a resort's page, at the normal and the largest text.
+    /// Opening hours, where they show: a lift's card and a resort's page, at the normal and the largest text.
     func test12_opening_hours() {
         for (size, name) in [([], ""), (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], "-largest-text")] {
             launch(size)
@@ -269,14 +269,6 @@ final class ScreenTourUITests: XCTestCase {
                     app.scrollViews.firstMatch.swipeUp()
                     shot("lift-card-below\(name)")
                 }
-            }
-            launch(size)
-            _ = el("startButton").waitForExistence(timeout: 90) // the map is open: Settings shows its hours
-            tab(3)
-            if tap("settings") {
-                for _ in 0..<12 where !(el("resortHours").exists && el("resortHours").isHittable) { pageDown() }
-                XCTAssertTrue(el("resortHours").exists, "no resort hours in Settings")
-                shot("settings-hours\(name)")
             }
             launch(size, at: Self.bucharest)
             if tap(id: "exploreResorts") {

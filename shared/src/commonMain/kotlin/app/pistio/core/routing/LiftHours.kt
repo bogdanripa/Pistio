@@ -114,19 +114,16 @@ class LiftHours private constructor(
         }
     }
 
-    /** The ski area's line, on its page; null when its hours aren't known. */
-    fun resortLine(sp: Speech): String? {
+    /** The ski area's line, on its page. */
+    fun resortLine(sp: Speech): String {
         val h = resort.hours?.label
         return when {
-            resort.source == HoursSource.UNKNOWN -> null
+            resort.source == HoursSource.UNKNOWN -> sp.texts.liftHoursUnknown
             h == null -> sp.texts.liftClosedByTimetable
             resort.source == HoursSource.RESORT -> sp.texts.resortLiftsRun(h)
             else -> sp.texts.resortMostLiftsRun(h)
         }
     }
-
-    /** In Settings: [resortLine], or what routes count on instead. */
-    fun settingsLine(sp: Speech): String = resortLine(sp) ?: sp.texts.resortHoursUnknown(DayHours.clock(TYPICAL_CLOSE))
 
     /** Lifts with hours of their own, for the logs. */
     val ownCount: Int get() = own.size

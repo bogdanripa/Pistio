@@ -96,9 +96,8 @@ class LiftHoursTest {
     @Test fun unknownHoursAreSaidToBe() {
         val m = campiglio.copy(id = "elsewhere")
         val h = hours(m, "2026-12-28")
-        assertNull(h.resortLine(Speech.EN))
+        assertEquals("Opening hours not known yet", h.resortLine(Speech.EN))
         assertEquals("Opening hours not known yet", h.liftLine(m.lift("Spinale Express"), Speech.EN))
-        assertTrue("16:00" in h.settingsLine(Speech.EN))
     }
 
     private fun route(h: Int, m: Int, map: ResortMap = campiglio): app.pistio.core.routing.Route {

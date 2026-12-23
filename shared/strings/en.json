@@ -530,7 +530,6 @@
   "liftClosedByTimetable": "Closed today, by the timetable",
   "resortLiftsRun": "Lifts run {hours}",
   "resortMostLiftsRun": "Most lifts run {hours}",
-  "resortHoursUnknown": "Lift hours not known here yet. Routes count on lifts closing at {time}.",
   "theLiftsOpenAt": "The lifts open at {time}: this is the way for then.",
   "theLiftsOpenAtFor": "The lifts open at {time}. Here's the way to {name} for then.",
   "theLiftsHaveProbablyClosed": "The lifts have probably closed for today: this is the way for when they open.",
