@@ -104,6 +104,8 @@ test('friends only; delivered by push (quiet mid-run, "Need help" rings); in /ap
   assert.equal(pushes[0].msg.data.id, id);
   assert.equal(pushes[0].msg.data.fromId, 'google:qm-b');
   assert.ok(Object.values(pushes[0].msg.data).every((v) => typeof v === 'string'), 'push data is strings only (FCM)');
+  // How many phones it was for and how many took it: that's how we see that notifications work.
+  assert.ok(logs.some((l) => l.startsWith('push: message') && l.includes('"phones":1,"sent":1,"gone":0,"failed":0')), logs.join(' '));
   // Nothing about where in the logs.
   const mine = logs.filter((l) => l.includes('message:'));
   assert.equal(mine.length, 1);

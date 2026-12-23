@@ -18,6 +18,7 @@ import { distanceM } from './shake.js';
 import { allows } from './notifyprefs.js';
 import { refused } from './moderation.js';
 import { badgeCount } from './groupchat.js';
+import { logPushes } from './push.js';
 import { texts } from './texts.js';
 
 export const MESSAGE_SCHEMA = `
@@ -146,7 +147,7 @@ export function messageRoutes(ctx) {
       // "Need help" always rings; the rest follow the person's Quick messages switch.
       const tokens = (await q(`SELECT token, platform, env, lang, texts, chat, receipts FROM push_tokens WHERE user_id = $1${urgent ? '' : ` AND ${allows('messages')}`}`,
         [row.to_id])).rows;
-      if (!tokens.length) return;
+      if (!tokens.length) { logPushes(log, 'message', 0, []); return; }
       const loc = (await q('SELECT activity, paused, updated_at FROM locations WHERE user_id = $1', [row.to_id])).rows[0];
       const quiet = !urgent && isSkiing(loc, now());
       // Data values: strings only (FCM), and nothing that's empty.
@@ -155,6 +156,7 @@ export function messageRoutes(ctx) {
       // The app icon's number, for phones that can clear it (groupchat.js).
       const badge = tokens.some((x) => x.chat) ? await badgeCount(q, row.to_id, now()) : undefined;
       let gone = [];
+      const outs = [];
       for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
         const mine = tokens.filter((x) => (x.lang || 'en') === lang);
         // Android apps from before typed messages drop a code they don't know: they get it as a plain notice instead.
@@ -163,8 +165,10 @@ export function messageRoutes(ctx) {
           if (!to.length) continue;
           const out = await push.send(to, { title: fromName, body: messageText(row, lang), quiet, data: d, badge, wake: true });
           gone = gone.concat(out.gone);
+          outs.push(out);
         }
       }
+      logPushes(log, 'message', tokens.length, outs, quiet);
       if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
     } catch (e) {
       log.error('message push:', e.message);
