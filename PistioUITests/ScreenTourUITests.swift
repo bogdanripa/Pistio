@@ -24,32 +24,26 @@ final class ScreenTourUITests: XCTestCase {
                                    "-demoPace", "YES", "-demoBadge", "YES", "-demoEvents", "list"]
     private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
     private static let everydayLargest = everyday + ["-demoMine", "YES"] + largest
-    /// What the app that's running now was started with.
-    private static var running: [String]?
+    /// What the app that's running now was started with, and where; nil when a stop leaves it unfit for another.
+    private static var running: (switches: [String], place: CLLocation)?
+    /// The language the app is in right now: another than [lang] only while a picture is taken in it.
+    private static var speaking = lang
     /// The app's own texts, read from the repository: the tour taps buttons by what they say.
-    private static let texts: [String: Any] = {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("shared/strings/\(lang).json")
-        guard let data = try? Data(contentsOf: file) else { return [:] }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    private static let allTexts: [String: [String: Any]] = {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("shared/strings")
+        var all: [String: [String: Any]] = [:]
+        for l in langs {
+            guard let data = try? Data(contentsOf: folder.appendingPathComponent("\(l).json")) else { continue }
+            all[l] = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        }
+        return all
     }()
+    private static var texts: [String: Any] { allTexts[speaking] ?? [:] }
 
     var app: XCUIApplication!
 
     override func setUp() {
         continueAfterFailure = true // one run shows every problem, not just the first
-    }
-
-    /// The stops that share a start come one after the other.
-    override class var defaultTestSuite: XCTestSuite {
-        let suite = XCTestSuite(name: String(describing: self))
-        func group(_ t: XCTest) -> Int {
-            func among(_ stops: [String]) -> Bool { stops.contains { t.name.contains(" \($0)") } }
-            return among(["test03_", "test04_", "test05_", "test09", "test14_events"]) ? 0 : among(["test11_", "test13_"]) ? 1 : 2
-        }
-        let tests = super.defaultTestSuite.tests
-        for n in 0...2 { tests.filter { group($0) == n }.forEach(suite.addTest) }
-        return suite
     }
 
     // MARK: the tour
@@ -62,12 +56,12 @@ final class ScreenTourUITests: XCTestCase {
 
     func test02_away_and_explore() {
         launch(at: Self.bucharest)
-        _ = el("awayCard").waitForExistence(timeout: 20)
+        _ = here(el("awayCard"), 20)
         shot("ski-away")
         guard tap(id: "exploreResorts") else { return }
         shot("explore-resorts")
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exploreRow_'")).firstMatch
-        guard row.waitForExistence(timeout: 10) else { return XCTFail("no resort to open") }
+        guard here(row, 10) else { return XCTFail("no resort to open") }
         row.tap()
         sleep(3)
         shot("resort-page")
@@ -77,12 +71,24 @@ final class ScreenTourUITests: XCTestCase {
         shot("resort-page-end")
     }
 
+    /// Before the stop that saves a day: afterwards the Logbook isn't empty any more.
+    func test02b_logbook_empty() {
+        launch(at: Self.bucharest)
+        tab(2)
+        sleep(1)
+        shot("logbook-empty")
+        if tap("importPastDays", required: false) {
+            shot("import")
+            close()
+        }
+    }
+
     func test03_ski_screen_and_slope() {
         launch(Self.everyday)
-        guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
+        guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
         sleep(4)
         shot("ski-start")
-        XCTAssertTrue(el("voiceButton").waitForExistence(timeout: 5), "the microphone isn't on the map")
+        XCTAssertTrue(here(el("voiceButton"), 5), "the microphone isn't on the map")
         if tap(id: "conditionsLine") {
             shot("conditions")
             app.swipeUp()
@@ -92,17 +98,17 @@ final class ScreenTourUITests: XCTestCase {
         guard tap(id: "topSearch") else { return }
         shot("search")
         let field = app.searchFields.firstMatch
-        guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
+        guard here(field, 5) else { return XCTFail("nothing to type in") }
         field.tap()
         field.typeText("Panorama")
         shot("search-typed")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
-        guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
+        guard here(row, 10) else { return XCTFail("the slope isn't found") }
         row.tap()
         shot("slope-page")
         app.swipeUp()
         guard tap("showOnMap") else { return }
-        _ = el("takeMeTo").waitForExistence(timeout: 15)
+        _ = here(el("takeMeTo"), 15)
         shot("slope-card")
         app.scrollViews.firstMatch.swipeUp()
         shot("slope-card-below")
@@ -131,16 +137,16 @@ final class ScreenTourUITests: XCTestCase {
 
     func test04_recording_day() {
         launch(Self.everyday)
-        guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
+        guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
         sleep(3)
         el("startButton").tap()
         sleep(3)
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard") // "also when you're not using the app?"
         let keep = system.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
-        if keep.waitForExistence(timeout: 5) { keep.tap() }
+        if here(keep, 5) { keep.tap() }
         sleep(3)
         shot("recording")
-        XCTAssertTrue(el("voiceButton").waitForExistence(timeout: 5), "the microphone isn't on the map")
+        XCTAssertTrue(here(el("voiceButton"), 5), "the microphone isn't on the map")
         if tap("report", required: false) {
             shot("live-report")
             app.swipeUp()
@@ -153,9 +159,9 @@ final class ScreenTourUITests: XCTestCase {
             shot("recording-half-way")
         }
         guard tap("finishSkiDay") else { return }
-        shot("finish-question")
+        question("finish-question") { tap("finishSkiDay") }
         guard tap("finishAndSave") else { return }
-        _ = el("bestRun").waitForExistence(timeout: 30)
+        _ = here(el("bestRun"), 30)
         shot("logbook-day")
         for i in 1...3 {
             pageDown()
@@ -174,28 +180,28 @@ final class ScreenTourUITests: XCTestCase {
         _ = tap(id: "drawerHandle")
         shot("started-by-itself-next")
         guard tap(id: "undoAutoStart") else { return }
-        shot("undo-question")
+        question("undo-question") { tap(id: "undoAutoStart") }
         guard tap("dropIt") else { return }
-        XCTAssertTrue(el("startButton").waitForExistence(timeout: 10), "the recording is still there")
+        XCTAssertTrue(here(el("startButton"), 10), "the recording is still there")
     }
 
     func test04c_day_started_by_itself_largest_text() {
         startedByItself(Self.largest)
         shot("started-by-itself-largest-text")
         guard tap(id: "undoAutoStart") else { return }
-        shot("undo-question-largest-text")
+        question("undo-question-largest-text") { tap(id: "undoAutoStart") }
         _ = tap("dropIt")
     }
 
     private func startedByItself(_ extra: [String] = []) {
         launch(["-demoDay", "YES", "-demoKeep", "YES", "-forceUndo", "YES"] + extra)
-        guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
+        guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
         sleep(3)
         el("startButton").tap()
         sleep(3)
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let keep = system.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
-        if keep.waitForExistence(timeout: 5) { keep.tap() }
+        if here(keep, 5) { keep.tap() }
         sleep(3)
     }
 
@@ -212,7 +218,7 @@ final class ScreenTourUITests: XCTestCase {
         shot("friends-end")
         app.swipeDown(velocity: .fast)
         if tap("addAFriend") {
-            shot("add-a-friend")
+            question("add-a-friend") { tap("addAFriend") }
             if tap("noFindThemOnPistio") {
                 shot("find-a-friend")
                 close()
@@ -238,11 +244,11 @@ final class ScreenTourUITests: XCTestCase {
             app.scrollViews.firstMatch.swipeUp()
             shot("friend-card-below")
             if tap(id: "removeFriend") {
-                shot("remove-friend-question")
+                question("remove-friend-question") { tap(id: "removeFriend") }
                 dismissDialog()
             }
             if tap(id: "reportOrBlock", required: false) {
-                shot("report-or-block")
+                question("report-or-block") { tap(id: "reportOrBlock") }
                 dismissDialog()
             }
             close()
@@ -269,20 +275,12 @@ final class ScreenTourUITests: XCTestCase {
         tab(1)
         sleep(2)
         shot("friends-empty")
-        app.terminate()
-        launch(["-fakeFriendRequests", "YES", "-fakeFriendScene", "friends"])
-        sleep(3)
-        shot("friend-requests")
-    }
-
-    func test08_logbook_empty() {
-        launch(at: Self.bucharest)
-        tab(2)
-        sleep(1)
-        shot("logbook-empty")
-        if tap("importPastDays", required: false) {
-            shot("import")
-            close()
+        for lang in Self.langs { // it asks by itself, once, at the start
+            app.terminate()
+            launch(["-fakeFriendRequests", "YES", "-fakeFriendScene", "friends"], lang: lang)
+            if lang == Self.env["TOUR_DARK"], lang != Self.lang { Self.turn("dark") }
+            sleep(3)
+            picture("friend-requests", lang, checked: true)
         }
     }
 
@@ -314,11 +312,11 @@ final class ScreenTourUITests: XCTestCase {
             shot("settings-\(i)")
         }
         if tap("signOutTitle", required: false) {
-            shot("sign-out-question")
+            question("sign-out-question") { tap("signOutTitle") }
             dismissDialog()
         }
         if tap("deleteAccount", required: false) {
-            shot("delete-question")
+            question("delete-question", dismiss: { _ = self.tap("cancel") }) { tap("deleteAccount") }
             _ = tap("cancel", required: false)
         }
     }
@@ -349,16 +347,16 @@ final class ScreenTourUITests: XCTestCase {
     /// Dotted: the slopes and lifts that are closed today, and nothing else. A route's lifts and walks are whole lines.
     func test14_closed_today() {
         launch(["-demoClosed", "YES", "-zoomTo", "47.165,11.805,4500", "-zoomAfter", "20"])
-        guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
+        guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
         sleep(25)
         shot("ski-closed-today")
         guard tap(id: "topSearch") else { return }
         let field = app.searchFields.firstMatch
-        guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
+        guard here(field, 5) else { return XCTFail("nothing to type in") }
         field.tap()
         field.typeText("Rastkogel") // not the Panoramaabfahrt: test03 says that one is closed for good, and it leaves the search
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
-        guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
+        guard here(row, 10) else { return XCTFail("the slope isn't found") }
         row.tap()
         app.swipeUp()
         guard tap("showOnMap"), tap(id: "takeMeTop") else { return }
@@ -373,17 +371,17 @@ final class ScreenTourUITests: XCTestCase {
     func test12_opening_hours() {
         for (size, name) in [([], ""), (Self.largest, "-largest-text")] {
             launch(size)
-            _ = el("startButton").waitForExistence(timeout: 90)
+            _ = here(el("startButton"), 90)
             if tap(id: "topSearch") {
                 let field = app.searchFields.firstMatch
-                _ = field.waitForExistence(timeout: 5)
+                _ = here(field, 5)
                 field.tap()
                 field.typeText("Ahornbahn")
                 let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ahornbahn'")).firstMatch
-                if row.waitForExistence(timeout: 10) { row.tap() } else { XCTFail("the lift isn't found") }
+                if here(row, 10) { row.tap() } else { XCTFail("the lift isn't found") }
                 sleep(1)
                 if tap("showOnMap") {
-                    XCTAssertTrue(el("liftHours").waitForExistence(timeout: 15), "no hours on the lift's card")
+                    XCTAssertTrue(here(el("liftHours"), 15), "no hours on the lift's card")
                     shot("lift-card\(name)")
                     app.scrollViews.firstMatch.swipeUp()
                     shot("lift-card-below\(name)")
@@ -392,12 +390,12 @@ final class ScreenTourUITests: XCTestCase {
             launch(size, at: Self.bucharest)
             if tap(id: "exploreResorts") {
                 let sinaia = el("exploreRow_ska-249b71bbd0")
-                if !name.isEmpty { _ = sinaia.waitForExistence(timeout: 5); shot("explore-resorts\(name)") }
+                if !name.isEmpty { _ = here(sinaia, 5); shot("explore-resorts\(name)") }
                 // Clear of the search bar floating over the list's end: a tap on a row behind it goes to the bar.
                 for _ in 0..<8 where !(sinaia.exists && sinaia.isHittable && sinaia.frame.midY < app.frame.height * 0.75) { pageDown() }
                 if sinaia.exists { sinaia.tap() } else { XCTFail("Sinaia isn't in the list") }
-                XCTAssertTrue(el("openSlopeMap").waitForExistence(timeout: 10), "Sinaia's page didn't open")
-                XCTAssertTrue(el("resortHours").waitForExistence(timeout: 10), "no hours on the resort's page")
+                XCTAssertTrue(here(el("openSlopeMap"), 10), "Sinaia's page didn't open")
+                XCTAssertTrue(here(el("resortHours"), 10), "no hours on the resort's page")
                 shot("resort-page-hours\(name)")
             }
         }
@@ -430,11 +428,11 @@ final class ScreenTourUITests: XCTestCase {
         tab(0)
         guard tap(id: "topSearch") else { return }
         let field = app.searchFields.firstMatch
-        guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
+        guard here(field, 5) else { return XCTFail("nothing to type in") }
         field.tap()
         field.typeText("Rastkogel")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
-        guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
+        guard here(row, 10) else { return XCTFail("the slope isn't found") }
         row.tap()
         guard tap("showOnMap") else { return }
         shot("slope-card-largest-text")
@@ -517,7 +515,7 @@ final class ScreenTourUITests: XCTestCase {
     /// The webcams on a resort's page, a camera's page, and a page that doesn't open.
     func test14_webcams() {
         launch(["-demoBriefing", "YES"])
-        _ = el("dayCompare").waitForExistence(timeout: 30)
+        _ = here(el("dayCompare"), 30)
         for (id, name) in [("webcam_tour", "webcam-page"), ("webcam_tour-offline", "webcam-offline")] {
             guard tap(id: id) else { return }
             if name == "webcam-page" { shot("webcam-loading", checked: false) }
@@ -530,22 +528,23 @@ final class ScreenTourUITests: XCTestCase {
 
     // MARK: getting around
 
-    private func launch(_ extra: [String] = [], at place: CLLocation = LongNamesUITests.mayrhofen, signedIn: Bool = true, name: String = "Tester") {
+    private func launch(_ extra: [String] = [], at place: CLLocation = LongNamesUITests.mayrhofen, signedIn: Bool = true, name: String = "Tester",
+                        lang: String = ScreenTourUITests.lang) {
         app = XCUIApplication()
-        let shared = extra == Self.everyday || extra == Self.everydayLargest
-        if shared, Self.running == extra, app.state == .runningForeground, home() { return }
-        Self.running = shared ? extra : nil
+        if let r = Self.running, r.switches == extra, r.place == place, signedIn, app.state == .runningForeground, home(start: extra.contains("-demoDay")) { return }
+        Self.running = signedIn && lang == Self.lang && (extra.isEmpty || extra.contains("-demoDay")) ? (extra, place) : nil
+        Self.speaking = Self.lang
         XCUIDevice.shared.location = XCUILocation(location: place)
-        let me = signedIn ? ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", name] : ["-AppleLanguages", "(\(Self.lang))"]
+        let me = signedIn ? ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", name] : ["-AppleLanguages", "(\(lang))"]
         app.launchArguments = me + ["-splashSeconds", "0.1", "-discardDay", "YES", "-messageRulesAgreed", "YES",
-                                    "-truncationProbe", "YES", "-tourLang", Self.lang] + extra
+                                    "-truncationProbe", "YES", "-tourLang", lang] + extra
         app.launch()
-        if shared { tab(0) } // the made-up group opens on Friends
+        if extra.contains("-demoGroup") { tab(0) } // the made-up group opens on Friends
         if signedIn { LocationForTests.allow(app) }
     }
 
     /// Back to the Ski tab from wherever the stop before ended; false when it can't be done, or a day is still running.
-    private func home() -> Bool {
+    private func home(start: Bool) -> Bool {
         let ski = app.tabBars.buttons.element(boundBy: 0)
         for _ in 0..<4 where !(ski.exists && ski.isHittable) {
             back()
@@ -558,7 +557,15 @@ final class ScreenTourUITests: XCTestCase {
             t.tap()
             t.tap()
         }
-        return el("startButton").waitForExistence(timeout: 5)
+        return !start || here(el("startButton"), 5)
+    }
+
+    /// The app in [lang] from now on, with that language's look.
+    private func speak(_ lang: String) {
+        Self.speaking = lang
+        Self.turn(lang)
+        if let dark = Self.env["TOUR_DARK"], !dark.isEmpty, dark != Self.lang { Self.turn(lang == dark ? "dark" : "light") }
+        usleep(500_000)
     }
 
     /// Changes the running app (TourSwitches).
@@ -571,23 +578,43 @@ final class ScreenTourUITests: XCTestCase {
 
     private func tab(_ i: Int) {
         let t = app.tabBars.buttons.element(boundBy: i)
-        if t.waitForExistence(timeout: 30) { t.tap() } else { XCTFail("no tab bar") }
+        if here(t, 30) { t.tap() } else { XCTFail("no tab bar") }
+    }
+
+    /// There within [seconds]? `waitForExistence` waits a whole second before its first look, and a tour asks hundreds of times.
+    private func here(_ e: XCUIElement, _ seconds: Double) -> Bool {
+        let until = Date(timeIntervalSinceNow: seconds)
+        while !e.exists {
+            if Date() > until { return false }
+            usleep(200_000)
+        }
+        return true
+    }
+
+    /// On screen, where a finger can reach it. A question that's still opening (or closing) has buttons without a place
+    /// yet, and asking whether one can be tapped then fails the test outright: wait until it has one.
+    private func canTap(_ e: XCUIElement) -> Bool {
+        guard e.exists else { return false }
+        for _ in 0..<20 {
+            let f = e.frame
+            if !f.isEmpty, !f.minX.isInfinite { return e.isHittable }
+            usleep(200_000)
+            if !e.exists { return false }
+        }
+        return false
     }
 
     private func press(_ e: XCUIElement, _ what: String, required: Bool) -> Bool {
-        // A question that's still opening (or closing) has buttons without a place on screen yet, and asking whether one
-        // can be tapped then fails the test outright: wait until it has one.
-        if e.waitForExistence(timeout: 5) {
-            let until = Date(timeIntervalSinceNow: 5)
-            while e.exists, e.frame.isEmpty || e.frame.minX.isInfinite, Date() < until { usleep(200_000) }
+        _ = here(e, required ? 5 : 2)
+        var can = canTap(e)
+        for _ in 0..<12 where !can {
+            pageDown()
+            can = canTap(e)
         }
-        if !e.exists || !e.isHittable {
-            for _ in 0..<12 where !(e.exists && e.isHittable) { pageDown() }
-        }
-        guard e.exists, e.isHittable else {
+        guard can else {
             if required {
                 XCTFail("“\(what)” can't be tapped")
-                shot("missing-\(what)")
+                shot("missing-\(what)", bothLanguages: false)
             }
             return false
         }
@@ -609,7 +636,7 @@ final class ScreenTourUITests: XCTestCase {
     private func pageDown() {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
-                   withVelocity: .slow, thenHoldForDuration: 0.5) // held at the end: half a screen, no fling (on a slow machine 0.2 s threw Settings to its end)
+                   withVelocity: .default, thenHoldForDuration: 0.5) // held at the end: half a screen, no fling (on a slow machine 0.2 s threw Settings to its end)
     }
 
     private func back() {
@@ -679,17 +706,33 @@ final class ScreenTourUITests: XCTestCase {
     private var count = 0
 
     private func shot(_ screen: String, checked: Bool = true, bothLanguages: Bool = true) {
-        usleep(700_000) // layout settles
+        usleep(400_000) // layout settles
         picture(screen, Self.lang, checked: checked)
         for other in Self.langs.dropFirst() where bothLanguages {
-            let dark = other == Self.env["TOUR_DARK"]
-            Self.turn(other)
-            if dark { Self.turn("dark") }
-            usleep(700_000)
+            speak(other)
             picture(screen, other, checked: checked)
-            Self.turn(Self.lang)
-            if dark { Self.turn("light") }
-            usleep(300_000)
+        }
+        if bothLanguages, Self.langs.count > 1 { speak(Self.lang) }
+        count += 1
+    }
+
+    /// An open question keeps the language it was asked in: it's closed and asked again in each, and left open.
+    private func question(_ screen: String, dismiss: (() -> Void)? = nil, ask: () -> Bool) {
+        let away = dismiss ?? dismissDialog
+        usleep(400_000)
+        picture(screen, Self.lang, checked: true)
+        for other in Self.langs.dropFirst() {
+            away()
+            speak(other)
+            if ask() {
+                usleep(400_000)
+                picture(screen, other, checked: true)
+                away()
+            }
+        }
+        if Self.langs.count > 1 {
+            speak(Self.lang)
+            _ = ask()
         }
         count += 1
     }

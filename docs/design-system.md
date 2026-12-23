@@ -155,12 +155,13 @@ Every build that touches UI passes this before shipping. Open each changed scree
 
 ### Screen tour: every build, before upload
 
-Every build, whatever changed in it, gets the screen tour: pictures of every tab, main sheet, dialog and empty state, on a small and a regular iPhone and Android phone, in English and Romanian; the regular iPhone in Romanian is in dark mode. No build is uploaded until someone has looked at every page and the tour passes.
+Every build, whatever changed in it, gets the screen tour: pictures of every tab, main sheet, dialog and empty state, on a small and a regular iPhone and Android phone, in English and Romanian; the regular iPhone in Romanian is in dark mode. On iPhone it is one walk per phone: each screen is photographed in both languages while it is open. No build is uploaded until someone has looked at every page and the tour passes.
 
-- On GitHub: the `screens` workflow. Everything, by itself, when a new version number (`project.yml`) lands on main: that is the build's tour. A pull request that changes what people see gets all four Android pairs, and iPhone SE in Romanian. The pages are its artifacts.
+- On GitHub: the `screens` workflow. Everything, by itself, when a new version number (`project.yml`) lands on main: that is the build's tour. A pull request that changes what people see gets all four Android pairs, and iPhone SE. The pages are its artifacts.
 - One thing to look at, on any branch: `gh api -X POST repos/bogdanripa/pistio/actions/workflows/screens.yml/dispatches -f ref=<branch> -f 'inputs[phones]=iphone-17' -f 'inputs[lang]=en' -f 'inputs[only]=05 09b'`. Phones: all, iphone, iphone-se, iphone-17, android. After a fix, run only the stops it changes, on the phone where it showed, not the whole tour.
-- On the Mac: `tools/screens/ios.sh` (`AT_ONCE=1`: all four iPhones together) and, with an emulator running, `tools/screens/android.sh`. `ONLY="05 09b"` runs some stops.
+- On the Mac: `tools/screens/ios.sh` (`AT_ONCE=1`: both iPhones together) and, with an emulator running, `tools/screens/android.sh`. `ONLY="05 09b"` runs some stops.
 - The tour fails by itself on cut-off text, on buttons side by side with different heights, and on a screen it can't reach. The rest takes eyes: uneven lines and edges, wrapped labels with room to spare, things on top of each other, the wrong language, empty areas, and what is missing: compare each page with the same page on the other platform and in the build before.
+- On iPhone, a question (a dialog) keeps the language it was asked in: photograph it with `question(…)`, everything else with `shot(…)`. Stops started with the same switches share one start of the app.
 - A new screen, sheet or empty state joins the tour in the pull request that adds it (`ScreenTourUITests.swift`, `ScreenTourTest.kt`).
 
 ### Before a release: every touched screen, one by one
