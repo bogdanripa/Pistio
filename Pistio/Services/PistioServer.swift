@@ -209,6 +209,10 @@ final class PistioServer {
     }
 
     func founderBadge() async throws -> Badge {
+        if Self.demoBadge {
+            return Badge(kind: "founding_skier", title: "Founding Skier", days: 3, requiredDays: 3, activated: 2, requiredFriends: 2,
+                         remaining: 900, badge: 42, earnedOn: "2026-12-20")
+        }
         let response = try await call("GET", "/api/badges")
         guard let list = response["badges"] as? [[String: Any]],
               let entry = list.first(where: { $0["kind"] as? String == "founding_skier" })
@@ -216,7 +220,17 @@ final class PistioServer {
         return try JSONDecoder().decode(Badge.self, from: JSONSerialization.data(withJSONObject: entry))
     }
 
+    /// `-demoBadge YES`, debug builds only: an earned badge without the server, for the screen tour.
+    static var demoBadge: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "demoBadge")
+        #else
+        false
+        #endif
+    }
+
     func prepareBadgeShare(_ invite: Invite) async throws {
+        if Self.demoBadge { return }
         try await register(invite)
         _ = try await call("POST", "/api/badges/share", ["id": invite.id])
     }
@@ -241,6 +255,11 @@ final class PistioServer {
         // With group messages and what I have read (server/groupchat.js).
         let s = try await text("GET", "/api/social?chat=1", nil)
         return (try PistioJson.shared.decodeServerSocial(s: s), PistioJson.shared.decodeFriendRequests(s: s), s)
+    }
+
+    /// How far my messages in [chat] have got (server/receipts.js), as it came.
+    func messageReceipts(_ chat: String) async throws -> String {
+        try await text("GET", "/api/message-receipts?chat=\(chat.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")", nil)
     }
 
     // MARK: Friend requests (server/friendrequests.js)
@@ -278,7 +297,7 @@ final class PistioServer {
     /// channel (App Store or TestFlight), so a newer build is announced once.
     func putPushToken(_ token: String, sandbox: Bool, lang: String) async throws {
         var body: [String: Any] = ["token": token, "platform": "ios", "env": sandbox ? "sandbox" : "production", "lang": lang,
-                                   "build": AppUpdate.build, "texts": true, "chat": true]
+                                   "build": AppUpdate.build, "texts": true, "chat": true, "receipts": true]
         if let c = AppUpdate.channel { body["channel"] = c }
         _ = try await call("PUT", "/api/push-token", body)
         if !signOuts.isEmpty { signOuts = SignOut.shared.keepPush(pending: signOuts) }

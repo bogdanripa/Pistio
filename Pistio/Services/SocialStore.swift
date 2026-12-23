@@ -32,7 +32,7 @@ final class SocialStore {
     /// A line to show after sending or answering a request ("Request sent…", "You and Bogdan are now friends.").
     var requestNote: String?
 
-    /// People I blocked, as the server last said (Manage friends lists them, to unblock).
+    /// People I blocked, as the server last said (the Friends tab lists them, to unblock).
     private(set) var blocked: [RequestPerson] = []
 
     @ObservationIgnored let server: PistioServer
@@ -382,6 +382,7 @@ final class SocialStore {
                          expiresAt: nil, members: members, hasLink: true, pending: false)
         graph = SocialGraph(friends: friends, groups: [g], sentInvites: [])
         mode = SkiModeState(groupId: g.id, lastActiveAt: t)
+        blocked = [RequestPerson(id: "demo-blocked", name: "Vlad", picture: nil)]
     }
     #endif
 

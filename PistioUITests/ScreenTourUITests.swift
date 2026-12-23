@@ -85,6 +85,13 @@ final class ScreenTourUITests: XCTestCase {
         shot("slope-card-end")
         for (key, name) in [("nicknameIt", "nickname"), ("fixTheMap", "fix-the-map")] where tap(key, required: false) {
             shot(name)
+            guard name == "nickname" else { close(); continue }
+            // Save one and open it again: now it's listed, to change or remove.
+            el("nickname").tap()
+            app.typeText("N1")
+            guard tap("save"), tap("nicknameIt") else { continue }
+            shot("nickname-saved")
+            if tap(id: "removeNickname") { shot("nickname-removed") }
             close()
         }
     }
@@ -164,8 +171,12 @@ final class ScreenTourUITests: XCTestCase {
         tab(1)
         sleep(3)
         shot("friends")
+        let meetUp = el("meetUp").frame.height
+        XCTAssertTrue((47...56).contains(meetUp), "“Meet up” is \(meetUp) pt high")
         pageDown()
         shot("friends-below")
+        pageDown()
+        shot("friends-end")
         app.swipeDown(velocity: .fast)
         if tap("addAFriend") {
             shot("add-a-friend")
@@ -173,6 +184,9 @@ final class ScreenTourUITests: XCTestCase {
                 shot("find-a-friend")
                 close()
             }
+        }
+        if tap("addAFriend"), tap("noSendALink") {
+            shareSheetStays("share-friend-link", over: "addAFriend")
         }
         if tap(id: "meetUp") {
             shot("meet-up")
@@ -188,6 +202,10 @@ final class ScreenTourUITests: XCTestCase {
             shot("friend-card")
             app.scrollViews.firstMatch.swipeUp()
             shot("friend-card-below")
+            if tap(id: "removeFriend") {
+                shot("remove-friend-question")
+                dismissDialog()
+            }
             if tap(id: "reportOrBlock", required: false) {
                 shot("report-or-block")
                 dismissDialog()
@@ -256,11 +274,7 @@ final class ScreenTourUITests: XCTestCase {
         }
         guard tap("settings") else { return }
         shot("settings")
-        if tap("manageFriends", required: false) {
-            shot("manage-friends")
-            back()
-        }
-        for i in 1...6 {
+        for i in 1...7 {
             pageDown()
             shot("settings-\(i)")
         }
@@ -272,6 +286,17 @@ final class ScreenTourUITests: XCTestCase {
             shot("delete-question")
             _ = tap("cancel", required: false)
         }
+    }
+
+    /// Both share buttons of the Founding Skier card, with an earned badge.
+    func test09b_founding_skier_share() {
+        launch(["-demoBadge", "YES"])
+        tab(3)
+        sleep(1)
+        guard tap("settings"), tap("inviteFriends") else { return }
+        shareSheetStays("share-invite", over: "inviteFriends")
+        guard tap("shareMyBadge") else { return }
+        shareSheetStays("share-badge", over: "shareMyBadge")
     }
 
     func test10_offline() {
@@ -296,6 +321,33 @@ final class ScreenTourUITests: XCTestCase {
             pageDown()
             shot("settings-largest-text-\(i)")
         }
+    }
+
+    func test12_my_messages() {
+        myMessages(["-demoGroup", "YES", "-demoMine", "YES"], "")
+    }
+
+    func test13_my_messages_largest_text() {
+        myMessages(["-demoGroup", "YES", "-demoMine", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
+                   "-largest-text")
+    }
+
+    /// The checkmarks: a friend's chat and a group's, both ending with messages of mine (sent, delivered, read, waiting).
+    private func myMessages(_ switches: [String], _ suffix: String) {
+        launch(switches)
+        tab(1)
+        sleep(3)
+        if tap(id: "friendRow") { // Ana, the first by name
+            shot("my-messages-friend\(suffix)")
+            app.scrollViews.firstMatch.swipeUp()
+            shot("my-messages-friend-below\(suffix)")
+            close()
+        }
+        app.swipeDown(velocity: .fast)
+        guard tap(id: "groupRow") else { return }
+        shot("my-messages-group\(suffix)")
+        app.swipeDown()
+        shot("my-messages-group-above\(suffix)")
     }
 
     // MARK: getting around
@@ -346,7 +398,7 @@ final class ScreenTourUITests: XCTestCase {
     private func pageDown() {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
-                   withVelocity: .default, thenHoldForDuration: 0.2) // held at the end: half a screen, no fling
+                   withVelocity: .slow, thenHoldForDuration: 0.5) // held at the end: half a screen, no fling (on a slow machine 0.2 s threw Settings to its end)
     }
 
     private func back() {
@@ -354,6 +406,27 @@ final class ScreenTourUITests: XCTestCase {
         if own.exists && own.isHittable { own.tap(); return }
         let bar = app.navigationBars.buttons.firstMatch
         if bar.exists && bar.isHittable { bar.tap() }
+    }
+
+    /// The share sheet opens and is still there a few seconds later (it once closed by itself), then goes away.
+    private func shareSheetStays(_ screen: String, over key: String) {
+        sleep(4)
+        shot(screen)
+        let says = Self.texts[key] as? String ?? ""
+        let under = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
+        XCTAssertFalse(under.exists && under.isHittable, "\(screen): the share sheet closed by itself")
+        // Away again: its own Close, a tap above it, a drag down. Which one works depends on the phone.
+        let ways: [() -> Void] = [
+            { let x = self.app.buttons["Close"].firstMatch; if x.exists && x.isHittable { x.tap() } },
+            { self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() },
+            { self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.52))
+                .press(forDuration: 0.05, thenDragTo: self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))) },
+        ]
+        for close in ways where !(under.exists && under.isHittable) {
+            close()
+            sleep(2)
+        }
+        if !(under.exists && under.isHittable) { shot("\(screen)-still-open") }
     }
 
     /// A tap beside a question closes it.

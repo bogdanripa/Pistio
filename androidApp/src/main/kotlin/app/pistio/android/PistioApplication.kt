@@ -291,7 +291,7 @@ class AppContainer(app: Application) {
 
     val social = SocialRepository(app.filesDir, server, scope)
     /** One-tap messages with friends ("You OK?", "Wait for me"): sent through [uploads], received by push. */
-    val messages: QuickMessageRepository = QuickMessageRepository(app.filesDir, uploads, { userId }, { social.linkedIds() }, { social.activeGroupIds().toSet() })
+    val messages: QuickMessageRepository = QuickMessageRepository(app.filesDir, uploads, server, { userId }, { social.linkedIds() }, { social.activeGroupIds().toSet() })
         .also { m -> social.onSocialReply = { m.merge(it) }; m.onRead = { push.messagesRead(it) } }
     /** The chat on screen ([app.pistio.core.social.ChatKey]; its messages need no notification). */
     @Volatile var visibleChat: String? = null

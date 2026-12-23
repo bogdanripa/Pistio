@@ -324,7 +324,6 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         ToggleRow(SettingsWords.guidance(sp), s.voiceGuidance) { v -> vm.settings.update { it.copy(voiceGuidance = v) } }
         Text(SettingsWords.voiceHelp(sp) + " " + sp.texts.withTheScreenOffA, style = MaterialTheme.typography.bodySmall)
         SectionTitle(sp.texts.friends)
-        ManageFriendsRow(vm, sp)
         ToggleRow(app.pistio.core.social.FriendDayStart.settingTitle(sp.lang), s.notifyFriendDays) { v ->
             vm.settings.update { it.copy(notifyFriendDays = v) }
             vm.container.scope.launch { vm.container.syncFriendDaysSetting() }
@@ -339,7 +338,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle(SettingsWords.account(sp))
         val account by vm.account.account.collectAsStateWithLifecycle()
         account?.let { a -> Text(listOfNotNull(a.name, a.email).joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
-        if (account != null && !vm.account.isGuest && !vm.account.isReview) {
+        if (app.pistio.android.data.DemoSwitch.demoBadge || (account != null && !vm.account.isGuest && !vm.account.isReview)) {
             androidx.compose.runtime.key(vm.userId) { FounderCard(vm) }
         }
         val deleting by vm.account.deleting.collectAsStateWithLifecycle()
@@ -545,7 +544,7 @@ private fun FounderCard(vm: AppViewModel) {
                     Text(SettingsWords.badgeDays(sp) + "  ${b.days} / ${b.requiredDays}")
                     Text(SettingsWords.badgeFriends(sp) + "  ${b.activated} / ${b.requiredFriends}")
                     Text(SettingsWords.badgeRule(sp), style = MaterialTheme.typography.bodySmall)
-                    Text(SettingsWords.badgePlaces(b.remaining, sp))
+                    Text(SettingsWords.badgeOffer(b.remaining > 0, sp))
                 }
                 if (shareError) Text(sp.texts.couldntCreateTheLinkTry)
                 // Showing the badge off and inviting someone are two things: a button each.

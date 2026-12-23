@@ -53,6 +53,8 @@ final class UploadStore {
     private let server: PistioServer
     private var file: URL { FileStore.directory("sync").appendingPathComponent("uploads.json") }
     private var draining = false
+    /// The batch on its way.
+    private var drain: Task<Void, Never>?
     /// Each upload's answer (HTTP status, 0 for none), for whoever queued it (quick messages mark theirs sent).
     var onResult: ((Upload, Int) -> Void)?
 
@@ -94,14 +96,15 @@ final class UploadStore {
         guard !draining, server.hasSession, queue.due(now: Date().epoch, online: Connectivity.shared.online) else { return }
         draining = true
         let batch = queue.begin(now: Date().epoch)
-        Task {
-            var sent = 0
+        drain = Task {
+            var sent = 0, through = true
             for u in batch where queue.has(u: u) {
                 let status = await server.post(path: Self.path(u.kind), body: u.body)
                 let go = queue.result(u: u, status: Int32(status), now: Date().epoch)
                 onResult?(u, status)
                 if (200..<300).contains(status) { sent += 1 }
                 if !go {
+                    through = false
                     Diag.log("sync", "upload_paused", ["status": status, "left": Int(queue.size),
                         "retryInS": Int(queue.backoff.waitS(now: Date().epoch))], level: Backoff.companion.isTransient(status: Int32(status)) ? "debug" : "warn")
                     break
@@ -111,7 +114,16 @@ final class UploadStore {
             save()
             draining = false
             if sent > 0 { Diag.log("sync", "uploaded", ["n": sent, "left": Int(queue.size)]) }
+            // A message written while this batch was going out doesn't wait for the next minute.
+            if through { tick() }
         }
+    }
+
+    /// Woken for a push: iOS stops the app again as soon as we say we're done, so wait for what's going out.
+    func settle() async {
+        await drain?.value
+        tick()
+        await drain?.value
     }
 
     private func save() { FileStore.writeText(queue.encode(), to: file) }
