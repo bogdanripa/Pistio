@@ -100,7 +100,7 @@ class EventsRepository(private val context: Context, private val server: PistioS
         keepMaps()
     }
 
-    /** The map of every resort I saved an event at, on this phone. One that didn't come (no signal) is tried again with the next list. */
+    /** The map of every resort I'm going to an event at, on this phone. One that didn't come (no signal) is tried again with the next list. */
     private suspend fun keepMaps() {
         if (demo != null) return
         val coming = book.saved.filter { it.phase(Time.now()) != EventPhase.ENDED }
@@ -112,7 +112,10 @@ class EventsRepository(private val context: Context, private val server: PistioS
     suspend fun event(slug: String): Pair<SkiEvent?, Boolean> {
         if (demo != null) return book.find(slug).let { it to (it == null) }
         return try {
-            EventBook.one(server.event(slug)) to false
+            val found = EventBook.one(server.event(slug))
+            // What the organizer wrote comes with where I'm going, not with the public page.
+            if (found != null && book.isSaved(found.id)) scope.launch { syncAccount(force = true) }
+            found to false
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -159,6 +162,20 @@ class EventsRepository(private val context: Context, private val server: PistioS
         keep(book.toggled(e))
         Diag.log("events", "save", mapOf("on" to book.isSaved(e.id)))
         scope.launch { syncAccount(); keepMaps() }
+    }
+
+    /** "Report" on a message from an organizer: staff look at it. False: it didn't get there. */
+    suspend fun report(messageId: String): Boolean {
+        if (demo != null) return true
+        return try {
+            server.reportEventMessage(messageId)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.log("events", "report_failed", mapOf("status" to PistioServer.status(e)), "warn")
+            false
+        }
     }
 
     /** The list is on screen: no dot for these, and no notice about them any more. */

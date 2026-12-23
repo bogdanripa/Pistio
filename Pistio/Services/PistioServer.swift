@@ -428,6 +428,7 @@ final class PistioServer {
         String(decoding: try await raw("GET", "/api/events/\(Self.escape(slug))", nil, auth: false), as: UTF8.self)
     }
     func savedEvents() async throws -> String { try await text("GET", "/api/event-saves", nil) }
+    func reportEventMessage(_ id: String) async throws { _ = try await call("POST", "/api/event-messages/\(Self.escape(id))/report") }
     func saveEvent(_ id: String, _ on: Bool) async throws { _ = try await call(on ? "PUT" : "DELETE", "/api/event-saves/\(Self.escape(id))") }
     func sawEvents(_ ids: [String]) async throws { _ = try await call("POST", "/api/events/seen", ["ids": ids]) }
     func homeCountry() async throws -> String? { try await call("GET", "/api/home-country")["country"] as? String }

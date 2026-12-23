@@ -24,6 +24,10 @@ data class EventPin(val lat: Double, val lon: Double) {
     val coordinate: Coordinate get() = Coordinate(lat, lon)
 }
 
+/** One message from the organizer to everyone going ([at]: epoch s), as they wrote it. */
+@Serializable
+data class EventMessage(val id: String, val at: Double, val text: String)
+
 /** Whether one can still go. */
 @Serializable
 enum class Availability { @SerialName("unknown") UNKNOWN, @SerialName("available") AVAILABLE, @SerialName("soldOut") SOLD_OUT }
@@ -60,6 +64,8 @@ data class SkiEvent(
     val cover: String? = null,
     val coverAlt: EventText = EventText(),
     val audience: Audience? = null,
+    /** What the organizer wrote to everyone going, newest first: only with the events I'm going to (GET /api/event-saves). */
+    val messages: List<EventMessage> = emptyList(),
 ) {
     val zone: TimeZone get() = TimeZone.of(tz)
     val firstDay: LocalDate get() = LocalDate.parse(startDate)

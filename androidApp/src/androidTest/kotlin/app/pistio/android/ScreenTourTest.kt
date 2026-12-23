@@ -380,8 +380,13 @@ class ScreenTourTest {
         }
         step("event") {
             vm { it.showEvent("demo-race") }
-            rule.waitFor(hasTestTag("save_event"))
+            rule.waitFor(hasTestTag("im_going"))
             shot("14-event"); down(); shot("14-event-below"); up(); up()
+        }
+        step("event I'm going to, with messages") {
+            vm { it.showEvent("demo-week") }
+            rule.waitFor(hasTestTag("event_messages"))
+            shot("14-event-going"); down(); shot("14-event-going-below"); vm { it.showEvent("demo-race") }
         }
         step("event sent to a group") {
             rule.tapText(texts.sendToAGroup)
@@ -391,7 +396,7 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("event_message"))
             shot("14-group-chat-with-event")
             tapTag("event_message")
-            rule.waitFor(hasTestTag("save_event"))
+            rule.waitFor(hasTestTag("im_going"))
         }
         step("events, nothing and not loaded") {
             for (scene in listOf("none", "loading", "failed")) {

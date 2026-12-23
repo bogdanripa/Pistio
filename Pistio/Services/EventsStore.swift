@@ -80,7 +80,7 @@ final class EventsStore {
         await keepMaps()
     }
 
-    /// The map of every resort I saved an event at, on this phone. One that didn't come (no signal) is tried again with
+    /// The map of every resort I'm going to an event at, on this phone. One that didn't come (no signal) is tried again with
     /// the next list.
     private func keepMaps() async {
         guard demo == nil else { return }
@@ -92,7 +92,12 @@ final class EventsStore {
     /// One event by its address: what's on the phone, else asked. Nil with `gone`: it isn't listed any more.
     func event(_ slug: String) async -> (event: SkiEvent?, gone: Bool) {
         if demo != nil { return (book.find(slug: slug), true) }
-        do { return (EventBook.companion.one(body: try await server.event(slug)), false) }
+        do {
+            let found = EventBook.companion.one(body: try await server.event(slug))
+            // What the organizer wrote comes with where I'm going, not with the public page.
+            if let found, book.isSaved(id: found.id) { Task { await syncAccount(force: true) } }
+            return (found, false)
+        }
         catch {
             let status = PistioServer.status(of: error)
             Diag.log("events", "open_failed", ["status": status], level: "warn")
@@ -130,6 +135,13 @@ final class EventsStore {
         keep(book.toggled(e: e))
         Diag.log("events", "save", ["on": book.isSaved(id: e.id)])
         Task { await syncAccount(); await keepMaps() }
+    }
+
+    /// "Report" on a message from an organizer: staff look at it. False: it didn't get there.
+    func report(message id: String) async -> Bool {
+        if demo != nil { return true }
+        do { try await server.reportEventMessage(id); return true }
+        catch { Diag.log("events", "report_failed", ["status": PistioServer.status(of: error)], level: "warn"); return false }
     }
 
     /// The list is on screen: no dot for these, and no notice about them any more.

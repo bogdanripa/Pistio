@@ -354,7 +354,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
 
     private val keeping = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-    /** An event I saved is here: its map comes down now, quietly, so it opens with no signal when I'm there. */
+    /** An event I'm going to is here: its map comes down now, quietly, so it opens with no signal when I'm there. */
     suspend fun keep(info: ResortInfo) {
         if (isSaved(info.id) || !Connectivity.isOnline || !keeping.add(info.id)) return
         try {

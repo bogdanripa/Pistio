@@ -22,6 +22,7 @@ object DemoEvents {
             .copy(price = "50 lei", url = "https://example.com/night-race", pin = EventPin(45.357, 25.52), availability = Availability.AVAILABLE,
                 cover = "https://pistioapp.com/assets/banner.jpg", coverAlt = EventText("A slope under rocky peaks", "O pârtie sub vârfuri de stâncă"))
         val week = event("week", "Snow week with an extraordinarily long name", "Săptămână de schi cu un nume extraordinar de lung", 12, 19, town = "Les Deux Alpes", country = "FR", tz = "Europe/Paris")
+            .copy(messages = listOf(EventMessage("m2", now - 3_600, "The first evening moves to the mountain bar at the top of the gondola. Bring a warm jacket!"), EventMessage("m1", now - 2 * 86_400, "Welcome, everyone! Lift passes are waiting at the hotel.")))
         val party = event("party", "Closing party", "Petrecere de final de sezon", 40, venue = "Mountain bar", town = "Livigno", country = "IT", tz = "Europe/Rome", time = "16:00").copy(free = true, availability = Availability.SOLD_OUT)
         val camp = event("camp", "Freeride camp", "Tabără de freeride", 20, 22, town = "Val Thorens", country = "FR", tz = "Europe/Paris").copy(status = "cancelled")
         return EventBook(events = listOf(race, week, party), saved = listOf(week, camp), fetchedAt = now)

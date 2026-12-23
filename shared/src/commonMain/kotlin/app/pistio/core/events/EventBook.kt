@@ -19,7 +19,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Everything a phone keeps about events, in one piece: the last list, what I saved, what I've seen, and what still has to
+ * Everything a phone keeps about events, in one piece: the last list, where I'm going ([saved]), what I've seen, and what still has to
  * reach the server. It works with no signal; both apps store it as [toJson] and send [unsent] when they can. It belongs to
  * one account: signing out starts a new one.
  */
@@ -50,7 +50,12 @@ data class EventBook(
         copy(saved = (theirs.filter { unsent[it.id] == null } + mine).sortedBy { it.startsAt })
     }
 
+    /** I'm going. */
     fun isSaved(id: String): Boolean = saved.any { it.id == id }
+    /** "I'm going" can be said while there is something to go to, and always taken back. */
+    fun canGo(e: SkiEvent, now: Double): Boolean = isSaved(e.id) || e.phase(now).let { it != EventPhase.ENDED && it != EventPhase.CANCELLED }
+    /** From the organizer, newest first: only while I'm going. */
+    fun messages(id: String): List<EventMessage> = saved.firstOrNull { it.id == id }?.messages.orEmpty()
 
     fun toggled(e: SkiEvent): EventBook = isSaved(e.id).let { was ->
         copy(saved = if (was) saved.filter { it.id != e.id } else (saved + e).sortedBy { it.startsAt }, unsent = unsent + (e.id to !was))
@@ -68,7 +73,7 @@ data class EventBook(
     fun forMe(who: Whereabouts, now: Double): List<SkiEvent> =
         events.filter { it.isDiscoverable(now) && it.audience?.matches(who, it.pin) == Match.YES }.sortedBy { it.startsAt }
 
-    /** What I saved, until it's over. */
+    /** Where I'm going, until it's over. */
     fun savedNow(now: Double): List<SkiEvent> = saved.filter { it.phase(now) != EventPhase.ENDED }
     fun unseen(mine: List<SkiEvent>): Int = mine.count { it.id !in seen && !isSaved(it.id) }
     fun hasNew(mine: List<SkiEvent>): Boolean = unseen(mine) > 0
@@ -84,7 +89,7 @@ data class EventBook(
     /** Everything the Events tab shows. [loading], [failed]: the last try to get the list. */
     fun page(who: Whereabouts, words: EventWords, now: Double, loading: Boolean, failed: Boolean): EventsPage {
         val mine = forMe(who, now); val listed = mine.mapTo(HashSet()) { it.id }
-        val kept = savedNow(now).filter { it.id !in listed } // the others carry a bookmark where they are
+        val kept = savedNow(now).filter { it.id !in listed } // the others carry a tick where they are
         val never = fetchedAt == 0.0
         // Never loaded: what went wrong comes first, the question when there is something to show for it.
         return EventsPage(mine.firstOrNull(), words.sections(mine.drop(1)), kept, askCountry = home == null && !homeAsked && !never,
@@ -191,6 +196,12 @@ class EventWords(private val lang: Lang, private val now: Double, private val zo
         if (e.phase(now) == EventPhase.POSTPONED) return t.eventNoDateYet
         val first = if (!e.isMultiDay && e.firstDay == local(now, e.zone).date) t.today else dates(e)
         return listOfNotNull(first, time(e)).joinToString(", ")
+    }
+
+    /** When a message came, by my clock: "Today, 14:05", "Tue 22 December, 14:05". */
+    fun sentAt(m: EventMessage): String = local(m.at, zone).let { d ->
+        val clock = "${d.hour.toString().padStart(2, '0')}:${d.minute.toString().padStart(2, '0')}"
+        "${if (d.date == today) t.today else "${weekdays[d.dayOfWeek.ordinal]} ${day(d.date, d.year != today.year)}"}, $clock"
     }
 
     fun place(e: SkiEvent): String = listOfNotNull(e.venue, e.locality, e.country.takeIf { it.isNotEmpty() }?.let(country)).filter { it.isNotBlank() }.distinct().joinToString(", ")

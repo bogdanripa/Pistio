@@ -29,12 +29,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pistio.core.Coordinate
 import app.pistio.core.events.Availability
+import app.pistio.core.events.EventMessage
 import app.pistio.core.events.EventWords
 import app.pistio.core.events.EventsPage
 import app.pistio.core.events.EventsState
@@ -147,7 +148,7 @@ data class EventsTab(val page: EventsPage, val saved: Set<String>, val home: Str
 
 class EventsActions(val open: (SkiEvent) -> Unit, val retry: () -> Unit, val add: () -> Unit, val chooseCountry: () -> Unit, val liveIn: (String?) -> Unit, val findMe: () -> Unit)
 
-/** The next event large on the header, the others by when they are, what I saved, and "Add a new community event". */
+/** The next event large on the header, the others by when they are, where I'm going, and "Add a new community event". */
 @Composable
 fun EventsList(s: EventsTab, words: EventWords, sp: Speech, countryName: (String) -> String, cover: EventCover, on: EventsActions) {
     val t = sp.texts; val page = s.page
@@ -169,7 +170,7 @@ fun EventsList(s: EventsTab, words: EventWords, sp: Speech, countryName: (String
             EventsState.NOTHING -> Nothing(Icons.Filled.Event, t.eventsNone)
             EventsState.LISTED -> page.sections.forEach { Part(it.title, it.events, s.saved, words, sp, on.open) }
         }
-        if (page.saved.isNotEmpty()) Part(t.savedEvents, page.saved, s.saved, words, sp, on.open)
+        if (page.saved.isNotEmpty()) Part(t.eventsGoing, page.saved, s.saved, words, sp, on.open)
         if (page.nearbyHint && s.canFindMe) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Note(t.eventsNearby, Icons.Filled.MyLocation)
             WideButton(t.findMe, onClick = on.findMe)
@@ -217,7 +218,7 @@ private fun Part(title: String, events: List<SkiEvent>, saved: Set<String>, word
                     Words(words.place(e), 14, color = Soft)
                     Tag(e, words)
                 }
-                if (e.id in saved) Icon(Icons.Filled.Bookmark, sp.texts.savedEvent, Modifier.padding(start = 10.dp).size(24.dp), tint = Brand.Blue)
+                if (e.id in saved) Icon(Icons.Filled.CheckCircle, sp.texts.eventGoing, Modifier.padding(start = 10.dp).size(24.dp), tint = Brand.Blue)
             }
         }
     }
@@ -240,11 +241,11 @@ private fun CountryQuestion(likely: String?, sp: Speech, countryName: (String) -
 private fun Small(text: String, onClick: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick)
     .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp), Alignment.Center) { Words(text, 15, FontWeight.ExtraBold, Brand.Blue, align = TextAlign.Center) }
 
-/** What an event's page knows besides the event. [resort]: the ski area it's at. [sent]: a group just got it. */
-data class EventExtras(val saved: Boolean, val over: Boolean, val resort: String?, val hasGroups: Boolean, val sent: Boolean)
+/** What an event's page knows besides the event. [saved]: I'm going. [canGo]: "I'm going" is offered. [resort]: the ski area it's at. [sent]: a group just got it. */
+data class EventExtras(val saved: Boolean, val canGo: Boolean, val over: Boolean, val resort: String?, val hasGroups: Boolean, val sent: Boolean, val messages: List<EventMessage> = emptyList(), val reported: Set<String> = emptySet())
 
 class EventPageActions(val back: () -> Unit, val save: () -> Unit, val calendar: () -> Unit, val group: () -> Unit, val share: () -> Unit,
-                       val site: (String) -> Unit, val map: (Coordinate) -> Unit, val resort: () -> Unit)
+                       val site: (String) -> Unit, val map: (Coordinate) -> Unit, val resort: () -> Unit, val report: (String) -> Unit)
 
 /** One event: when, where, what, and what to do about it. */
 @Composable
@@ -266,8 +267,8 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
         }
     }
     Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
-        if (!x.over || x.saved) WideButton(if (x.saved) t.savedEvent else t.saveEvent, Modifier.testTag("save_event").semantics { selected = x.saved },
-            if (x.saved) Brand.Teal else Brand.Blue, if (x.saved) Brand.Night else Color.White, if (x.saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, onClick = on.save)
+        if (x.canGo) WideButton(if (x.saved) t.eventGoing else t.eventImGoing, Modifier.testTag("im_going").semantics { selected = x.saved },
+            if (x.saved) Brand.Teal else Brand.Blue, if (x.saved) Brand.Night else Color.White, if (x.saved) Icons.Filled.CheckCircle else Icons.Filled.DownhillSkiing, onClick = on.save)
         val tiles = listOfNotNull(
             Triple(Icons.Filled.Event, t.addToCalendar, on.calendar).takeIf { !x.over && e.status == "published" },
             if (!x.hasGroups) null else if (x.sent) Triple(Icons.Filled.Check, t.sentToGroup, {}) else Triple(Icons.Filled.Groups, t.sendToAGroup, on.group),
@@ -296,6 +297,21 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
             if (x.resort != null) {
                 if (url != null || pin != null) RowLine()
                 Link(Icons.Filled.WbSunny, t.weatherAndWebcamsAt(name = x.resort), null, Modifier.testTag("event_resort"), on.resort)
+            }
+        }
+        // At the end of the page, newest first.
+        if (x.messages.isNotEmpty()) RowCard(Modifier.testTag("event_messages")) {
+            Words(t.eventFromOrganizer, 13, FontWeight.ExtraBold, Soft, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+            x.messages.forEachIndexed { i, m ->
+                if (i > 0) RowLine()
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 11.dp)) {
+                    Words(m.text, 16, modifier = Modifier.padding(end = 16.dp))
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Words(words.sentAt(m), 13, color = Soft, modifier = Modifier.weight(1f))
+                        if (m.id in x.reported) Words(t.reportedTitle, 15, FontWeight.ExtraBold, Soft, Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
+                        else Small(t.report) { on.report(m.id) }
+                    }
+                }
             }
         }
     }

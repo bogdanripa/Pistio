@@ -343,6 +343,7 @@ class PistioServer(context: Context) {
     suspend fun events(): String = call("GET", "/api/events", auth = false).toString()
     suspend fun event(slug: String): String = call("GET", "/api/events/${enc(slug)}", auth = false).toString()
     suspend fun savedEvents(): String = call("GET", "/api/event-saves").toString()
+    suspend fun reportEventMessage(id: String) { call("POST", "/api/event-messages/${enc(id)}/report") }
     suspend fun saveEvent(id: String, on: Boolean) { call(if (on) "PUT" else "DELETE", "/api/event-saves/${enc(id)}") }
     suspend fun sawEvents(ids: List<String>) { call("POST", "/api/events/seen", JSONObject().put("ids", JSONArray(ids))) }
     suspend fun homeCountry(): String? = call("GET", "/api/home-country").country()

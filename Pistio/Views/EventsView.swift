@@ -42,7 +42,7 @@ struct EventsView: View {
                         default:
                             ForEach(page.sections, id: \.title) { s in list(s.title, s.events, words) }
                         }
-                        if !page.saved.isEmpty { list(sp.texts.savedEvents, page.saved, words) }
+                        if !page.saved.isEmpty { list(sp.texts.eventsGoing, page.saved, words) }
                         if page.nearbyHint, !model.recorder.allowed {
                             VStack(alignment: .leading, spacing: 10) {
                                 note(sp.texts.eventsNearby, "location")
@@ -237,8 +237,8 @@ private struct EventRow: View {
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             if model.events.book.isSaved(id: event.id) {
-                Image(systemName: "bookmark.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.brandLink)
-                    .accessibilityLabel(model.speech.texts.savedEvent)
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.brandLink)
+                    .accessibilityLabel(model.speech.texts.eventGoing)
             }
         }
         .padding(16).background(CardColor.tile, in: RoundedRectangle(cornerRadius: 20))
@@ -356,6 +356,8 @@ struct EventDetailView: View {
     @State private var calendar = false
     @State private var groups = false
     @State private var sent = false
+    @State private var reported: Set<String> = []
+    @State private var notReported = false
 
     private enum Problem { case gone, notLoaded }
 
@@ -434,14 +436,14 @@ struct EventDetailView: View {
                 .background { UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28).fill(Brand.hero).padding(.top, -600) }
 
                 VStack(alignment: .leading, spacing: 16) {
-                    if !over || saved {
+                    if model.events.book.canGo(e: e, now: Date().epoch) {
                         Button { model.events.toggle(e); if !saved { model.askForNotificationsIfNeeded() } } label: {
-                            Label(saved ? sp.texts.savedEvent : sp.texts.saveEvent, systemImage: saved ? "bookmark.fill" : "bookmark")
+                            Label(saved ? sp.texts.eventGoing : sp.texts.eventImGoing, systemImage: saved ? "checkmark.circle.fill" : "figure.skiing.downhill")
                                 .font(.body(17, .heavy)).foregroundStyle(saved ? Color.brandNight : .white)
                                 .frame(maxWidth: .infinity, minHeight: 56).background(saved ? AnyShapeStyle(Color.brandTeal) : AnyShapeStyle(Color.brandBlue), in: Capsule())
                         }
                         .buttonStyle(TilePress()).sensoryFeedback(.success, trigger: saved)
-                        .accessibilityAddTraits(saved ? .isSelected : []).accessibilityIdentifier("saveEvent")
+                        .accessibilityAddTraits(saved ? .isSelected : []).accessibilityIdentifier("imGoing")
                     }
                     tiles(e, over: over, groups: myGroups, sp)
                     Cover(event: e, height: 200).clipShape(RoundedRectangle(cornerRadius: 20))
@@ -468,6 +470,19 @@ struct EventDetailView: View {
                             }
                         }
                     }
+                    // At the end of the page, newest first.
+                    let messages = model.events.book.messages(id: e.id)
+                    if !messages.isEmpty {
+                        RowCard {
+                            Text(sp.texts.eventFromOrganizer).font(.body(13, .bold)).foregroundStyle(CardColor.muted).fitLines(nil)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 12)
+                                .accessibilityIdentifier("eventMessages")
+                            ForEach(messages, id: \.id) { m in
+                                if m.id != messages[0].id { Divider().padding(.leading, 16) }
+                                message(m, words.sentAt(m: m), sp)
+                            }
+                        }
+                    }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 28)
             }
@@ -475,6 +490,7 @@ struct EventDetailView: View {
         .sheet(isPresented: Binding(get: { site != nil }, set: { if !$0 { site = nil } })) { if let site { SafariView(url: site).ignoresSafeArea() } }
         .sheet(isPresented: $sharing) { ShareSheet(items: [words.share(e: e)]).presentationDetents([.medium, .large]) }
         .sheet(isPresented: $calendar) { AddToCalendar(entry: words.calendar(e: e)) { calendar = false }.ignoresSafeArea() }
+        .alert(sp.texts.couldntSendItTryAgain, isPresented: $notReported) { Button(sp.texts.done, role: .cancel) {} }
         .confirmationDialog(sp.texts.sendToAGroup, isPresented: $groups, titleVisibility: .visible) {
             ForEach(myGroups, id: \.id) { g in Button(g.name) { send(e, g, words) } }
             Button(sp.texts.cancel, role: .cancel) {}
@@ -505,6 +521,26 @@ struct EventDetailView: View {
             // Another group can have it too, in a moment.
             Task { try? await Task.sleep(for: .seconds(3)); sent = false }
         }
+    }
+
+    private func message(_ m: EventMessage, _ at: String, _ sp: Speech) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(m.text).font(.body(16)).foregroundStyle(CardColor.ink).fitLines(nil).padding(.trailing, 16)
+            HStack(spacing: 8) {
+                Text(at).font(.body(13)).foregroundStyle(CardColor.muted).fitLines(nil).frame(maxWidth: .infinity, alignment: .leading)
+                Button { report(m.id) } label: {
+                    Text(reported.contains(m.id) ? sp.texts.reportedTitle : sp.texts.report).font(.body(15, .heavy))
+                        .foregroundStyle(reported.contains(m.id) ? CardColor.muted : Color.brandLink)
+                        .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(TilePress()).disabled(reported.contains(m.id))
+            }
+        }
+        .padding(.leading, 16).padding(.top, 11)
+    }
+
+    private func report(_ id: String) {
+        Task { if await model.events.report(message: id) { reported.insert(id) } else { notReported = true } }
     }
 
     private func fact(_ name: String, _ value: String) -> some View {

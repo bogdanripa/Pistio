@@ -199,7 +199,7 @@ final class ResortStore {
 
     @ObservationIgnored private var keeping: Set<String> = []
 
-    /// An event I saved is here: its map comes down now, quietly, so it opens with no signal when I'm there.
+    /// An event I'm going to is here: its map comes down now, quietly, so it opens with no signal when I'm there.
     func keep(_ info: ResortInfo) async {
         guard !isSaved(info.id), Connectivity.shared.online, keeping.insert(info.id).inserted else { return }
         defer { keeping.remove(info.id) }

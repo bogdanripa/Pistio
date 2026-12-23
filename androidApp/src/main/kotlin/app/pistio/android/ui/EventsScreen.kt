@@ -142,6 +142,7 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
     var tries by remember(slug) { mutableIntStateOf(0) }
     var groups by remember(slug) { mutableStateOf(false) }
     var sent by remember(slug) { mutableStateOf(false) }
+    var reported by remember(slug) { mutableStateOf(emptySet<String>()) }
     // What the list says is shown at once; the newest word on it (cancelled, sold out) replaces it.
     LaunchedEffect(slug, tries) {
         problem = null
@@ -168,7 +169,7 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Brand.Powder)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             LightStatusBarIcons()
-            EventPage(e, EventExtras(saved, e.phase(Time.now()) == EventPhase.ENDED, resort?.name, mine.isNotEmpty(), sent), words, sp, Cover, EventPageActions(
+            EventPage(e, EventExtras(saved, s.book.canGo(e, Time.now()), e.phase(Time.now()) == EventPhase.ENDED, resort?.name, mine.isNotEmpty(), sent, s.book.messages(e.id), reported), words, sp, Cover, EventPageActions(
                 back = back,
                 save = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); store.toggle(e); if (!saved) askNotifications() },
                 calendar = { did("calendar"); addToCalendar(context, e, words, sp) },
@@ -180,7 +181,8 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
                 },
                 site = { did("site"); if (it.startsWith("https://") || it.startsWith("http://")) runCatching { uri.openUri(it) } },
                 map = { did("map"); openMap(context, it, e.venue ?: words.title(e)) },
-                resort = { did("resort"); vm.resortPage.value = resort }))
+                resort = { did("resort"); vm.resortPage.value = resort },
+                report = { id -> scope.launch { if (store.report(id)) reported = reported + id else Toast.makeText(context, sp.texts.couldntSendItTryAgain, Toast.LENGTH_LONG).show() } }))
         }
         NightStatusBar(scroll)
     }

@@ -31,6 +31,20 @@ class EventBookTest {
         assertTrue(book.needsCountry); assertTrue(book.isFresh(now + 60)); assertFalse(book.isFresh(now + 3600)); assertFalse(EventBook().isFresh(now))
     }
 
+    @Test fun theOrganizersMessagesAreThereWhileImGoing() {
+        val e = one("a", "2027-01-02")
+        val told = EventBook().toggled(e).sent("a", true).withSaved(list(event("a", "2027-01-02", ""","messages":[{"id":"2","at":${now - 3600},"text":"Bring skins"},{"id":"1","at":${now - 86400},"text":"Hi"}]""")))!!
+        assertEquals(listOf("Bring skins", "Hi"), told.messages("a").map { it.text }); assertEquals(told, EventBook.parse(told.toJson()))
+        assertEquals(listOf("Today, 11:00", "Tue 22 December, 12:00"), told.messages("a").map { words().sentAt(it) })
+        assertTrue(told.toggled(e).messages("a").isEmpty())
+    }
+
+    @Test fun imGoingIsOfferedWhileThereIsSomethingToGoTo() {
+        val called = one("a", "2027-01-02").copy(status = "cancelled"); val past = one("b", "2026-12-20")
+        assertTrue(EventBook().canGo(one("c", "2027-01-02"), now)); assertTrue(EventBook().canGo(called.copy(status = "postponed"), now))
+        assertFalse(EventBook().canGo(called, now)); assertFalse(EventBook().canGo(past, now)); assertTrue(EventBook().toggled(called).canGo(called, now))
+    }
+
     @Test fun aFestivalThatHasBegunStaysUntilItsLastDay() {
         val book = EventBook().withFeed(list(event("a", "2026-12-20", ""","endDate":"2026-12-26""""), event("b", "2026-12-20", ""","endDate":"2026-12-22"""")), now)!!
         val page = book.page(home, words(), now, loading = false, failed = false)
