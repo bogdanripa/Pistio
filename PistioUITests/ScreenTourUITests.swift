@@ -418,6 +418,8 @@ final class ScreenTourUITests: XCTestCase {
         guard tap(id: "nextEvent") else { return }
         shot("event-largest-text")
         for i in 1...2 { pageDown(); shot("event-largest-text-\(i)") }
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        _ = tap(id: "back") // an event's page has no tab bar
         tab(4)
         guard tap("settings") else { return }
         for i in 1...9 {
