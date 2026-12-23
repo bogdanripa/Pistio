@@ -166,8 +166,16 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = cons
       return { ok: true };
     },
 
-    /** Where I live, as I said, for events back home: { country: 'RO' | null }. Never guessed. */
+    /** Where I live, as I said, for events back home: { country: 'RO' | null }. */
     'GET /api/home-country': async (_req, me) => ({ country: (await q('SELECT home_country FROM users WHERE id = $1', [me])).rows[0]?.home_country || null }),
+    /**
+     * The country this request comes from, as Cloudflare says, to fill in the answer to "Where do you live?". The person
+     * confirms it or picks another; this isn't stored or logged.
+     */
+    'GET /api/country-guess': async (req) => {
+      const code = String(req.headers['cf-ipcountry'] || '').toUpperCase();
+      return { country: isCountry(code) ? code : null };
+    },
     'PUT /api/home-country': async (req, me) => {
       const { country } = await readJson(req, 1024);
       if (country !== null && !isCountry(country)) throw new HttpError(400, 'bad_country');

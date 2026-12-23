@@ -39,6 +39,7 @@ import { CONDITIONS_SCHEMA, conditionsRoutes } from './conditions.js';
 import { BRIEFING_SCHEMA, briefingRoutes } from './briefing.js';
 import { EVENTS_SCHEMA, eventRoutes } from './events.js';
 import { eventPageRoutes } from './eventpages.js';
+import { SUBMISSIONS_SCHEMA, eventSubmitRoutes } from './eventsubmit.js';
 import { ADMIN_PATH, eventAdmin } from './eventadmin.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
 import { WEBCAM_SEEDS } from './webcams-seed.js';
@@ -329,6 +330,7 @@ export function createApp({
   conditionsOptions = {},
   resortBoxes = new Map(Object.entries(PRESETS)),
   briefingTiming = {},
+  eventLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
   eventOptions = {},
   env = process.env,
   backupStore = createStore(env),
@@ -415,9 +417,10 @@ export function createApp({
     for (const r of out) if (r.status === 'rejected') console.error('admin notice:', r.reason?.message);
   };
   // Events: the feed, saves and notices; the web page; and the staff page.
-  const eventCtx = { q, pool, HttpError, readJson, now, push, RAW, env, verify, client: GOOGLE_WEB_CLIENT, ...eventOptions };
+  const eventCtx = { q, pool, HttpError, readJson, now, push, RAW, env, verify, client: GOOGLE_WEB_CLIENT, clientIp, limit: eventLimit, notifyAdmin, ...eventOptions };
   const events = eventRoutes(eventCtx);
   const eventPages = eventPageRoutes(eventCtx);
+  const eventForm = eventSubmitRoutes(eventCtx);
   const staffEvents = eventAdmin(eventCtx);
   const moderation = moderationRoutes({ q, HttpError, readJson, str, now, PIC, notifyAdmin, adminKey: env.RELEASE_KEY, limit: reportLimit });
 
@@ -464,6 +467,7 @@ export function createApp({
     ...briefing.routes,
     ...events.routes,
     ...eventPages.routes,
+    ...eventForm.routes,
     ...communityRoutes({ q, readJson, HttpError, now, env }),
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
@@ -1135,7 +1139,7 @@ export function createApp({
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
     return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/auth/test', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
-      'GET /api/message-reports/:id', 'PUT /api/message-reports/:id'].includes(key) || events.open.has(key) || eventPages.open.has(key) };
+      'GET /api/message-reports/:id', 'PUT /api/message-reports/:id'].includes(key) || events.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) };
   });
 
   // Starts waiting for their batch go out once due: a cheap server-side sweep (phones don't poll).
@@ -1209,7 +1213,7 @@ export function createApp({
   handle.conditions = conditions;
   handle.briefing = briefing;
   handle.backup = backup;
-  handle.events = events;
+  handle.events = events; handle.eventForm = eventForm;
   return handle;
 }
 
@@ -1226,7 +1230,7 @@ export async function migrate(pool) {
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
   await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
-  await pool.query(EVENTS_SCHEMA);
+  await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -1302,7 +1306,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       handle.briefing.purge(),
       handle.moderation.purge(),
       handle.problems.purge(),
-      handle.events.purge(),
+      handle.events.purge(), handle.eventForm.purge(),
       pool.query('DELETE FROM way_votes WHERE expires <= $1', [now()]),
     ]).catch(e => console.error('report cleanup:', e.message));
     purgeReports(); setInterval(purgeReports, 24 * 3600 * 1000).unref();

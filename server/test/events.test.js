@@ -14,12 +14,14 @@ const CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleuserco
 const verify = async (x) => { if (x === 'bad') throw Error('bad'); return { id: `google:${x}`, name: x, email: `${x}@example.com`, emailVerified: true, audience: CLIENT }; };
 const at = (s) => Date.parse(s) / 1000;
 const log = { log: (m) => logged.push(m), error: (...m) => logged.push(m.join(' ')) };
+const env = { EVENTS_STAFF: 'staff@example.com, other@example.com' };
+const turnstile = async (_url, o) => { const { response } = JSON.parse(o.body); if (response === 'down') throw Error('down'); return { json: async () => ({ success: response !== 'robot', action: response === 'other-form' ? 'login' : 'add-event' }) }; };
 
 before(async () => {
   pool = new pg.Pool({ connectionString: url });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(pool);
-  app = createApp({ pool, verify, push, overpass: {}, env: { EVENTS_STAFF: 'staff@example.com, other@example.com' }, eventOptions: { sweepMs: 0, now: () => t, log },
+  app = createApp({ pool, verify, push, overpass: {}, env, eventOptions: { sweepMs: 0, now: () => t, log, fetcher: turnstile },
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 }, briefingTiming: { sweepMs: 0 } });
   server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -28,7 +30,7 @@ before(async () => {
 after(async () => { server.close(); await pool.end(); });
 beforeEach(async () => {
   t = at('2026-12-24T10:00:00Z'); fail = false; pushes.length = 0; logged.length = 0;
-  await pool.query('DELETE FROM events'); await pool.query('DELETE FROM users');
+  await pool.query('DELETE FROM events'); await pool.query('DELETE FROM event_submissions'); await pool.query('DELETE FROM users');
 });
 
 async function call(method, path, token, body) {
@@ -196,4 +198,45 @@ test('the preview works out who sees it and what the notices say', async () => {
   assert.deepEqual(p.problems, {}); assert.deepEqual(p.examples.map((x) => x[1]), [true, true, false, false]);
   assert.deepEqual(p.notices.map((n) => n.title), ['Snow Week · 13–20 March 2027', 'Snow Week starts in a week', 'Săptămâna Albă · 13–20 martie 2027', 'Săptămâna Albă începe într-o săptămână']);
   assert.ok((await staff('preview', { data: {} })).body.problems.title);
+});
+
+const CF = { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret' };
+const sentIn = (x = {}) => ({ title: 'Night race', startDate: '2027-02-06', locality: 'Sinaia', country: 'RO', allowed: true, token: 'ok', ...x });
+const send = (b) => call('POST', '/api/event-submissions', null, b);
+
+test('the public form: closed without its keys, asks for little, lets only people in', async () => {
+  assert.equal((await send(sentIn())).body.error, 'closed'); assert.match(await (await fetch(`${base}/add-event`)).text(), /Not open right now/);
+  Object.assign(env, CF);
+  try {
+    const p = await fetch(`${base}/add-event`); assert.match(p.headers.get('content-security-policy'), /frame-src https:\/\/challenges.cloudflare.com/);
+    assert.match(await p.text(), /data-sitekey="site"/);
+    assert.deepEqual(Object.keys((await send({ token: 'ok' })).body.problems).sort(), ['allowed', 'country', 'locality', 'startDate', 'title']);
+    assert.deepEqual(Object.keys((await send(sentIn({ endDate: '2027-02-01', email: 'x', url: 'javascript:alert(1)', startDate: '2027-02-06', startTime: '25:00' }))).body.problems).sort(), ['email', 'endDate', 'startTime', 'url']);
+    assert.ok((await send(sentIn({ startDate: '2026-01-06' }))).body.problems.startDate);
+    for (const token of [undefined, 'robot', 'other-form']) assert.equal((await send(sentIn({ token }))).body.error, 'not_human');
+    assert.equal((await send(sentIn({ token: 'down' }))).body.error, 'check_unavailable');
+    assert.equal((await pool.query('SELECT 1 FROM event_submissions')).rowCount, 0);
+  } finally { for (const k of Object.keys(CF)) delete env[k]; }
+});
+
+test('a sent-in event becomes a draft once, and goes after 180 days', async () => {
+  Object.assign(env, CF);
+  try {
+    assert.deepEqual((await send(sentIn({ url: 'http://race.example.com', email: 'org@example.com', free: true, title: '<b>Night race</b>' }))).body, { ok: true });
+    await send(sentIn({ title: 'Spam' }));
+  } finally { for (const k of Object.keys(CF)) delete env[k]; }
+  assert.equal((await feed()).length, 0); assert.doesNotMatch(logged.join(), /org@example|race.example/);
+  const [a, b] = (await staff('list')).body.submissions; assert.equal(a.data.email, 'org@example.com');
+  const e = (await staff('submission', { id: a.id, use: true })).body.event;
+  assert.equal(e.status, 'draft'); assert.equal(e.data.tz, 'Europe/Bucharest'); assert.equal(e.data.url, 'https://race.example.com/'); assert.equal(e.data.email, undefined); assert.equal(e.data.audience, undefined);
+  assert.equal((await staff('submission', { id: a.id, use: true })).status, 409);
+  await staff('submission', { id: b.id, use: false }); assert.equal((await staff('list')).body.submissions.length, 0);
+  await app.eventForm.purge(t + 181 * 86400); assert.equal((await pool.query('SELECT 1 FROM event_submissions')).rowCount, 0);
+});
+
+test('the country a request comes from is offered, never kept', async () => {
+  const s = await skier('ana');
+  const guess = async (code) => (await (await fetch(`${base}/api/country-guess`, { headers: { authorization: `Bearer ${s}`, 'cf-ipcountry': code } })).json()).country;
+  assert.equal(await guess('RO'), 'RO'); assert.equal(await guess('T1'), null); assert.equal((await call('GET', '/api/country-guess', s)).body.country, null);
+  assert.equal((await call('GET', '/api/home-country', s)).body.country, null);
 });

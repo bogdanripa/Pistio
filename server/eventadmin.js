@@ -7,6 +7,7 @@
 import crypto from 'node:crypto';
 import { html, esc } from './eventpages.js';
 import { noticeText } from './events.js';
+import { draftOf } from './eventsubmit.js';
 import { SNOW_FEST } from './events-seed.js';
 import { AVAILABILITY, CATEGORIES, COUNTRIES, audienceSummary, changedFields, cleanEvent, countryName, dateRange, discoverableUntil, interval, isMaterial, isReschedule,
   localParts, matches, reminder, slugOf } from './eventrules.js';
@@ -99,7 +100,8 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, verify, client, 
     'GET list': async () => {
       const events = (await q(`SELECT e.*, (SELECT count(*)::int FROM event_saves s WHERE s.event_id = e.id) AS saves FROM events e WHERE status <> 'archived' OR updated_at > $1 ORDER BY starts_at DESC NULLS FIRST`,
         [now() - 90 * 86400])).rows.map(row);
-      return { events };
+      const submissions = (await q("SELECT id, at, data FROM event_submissions WHERE status = 'new' ORDER BY at")).rows;
+      return { events, submissions };
     },
     'GET history': async ({ id }) => ({ history: (await q('SELECT at, staff, action, changes FROM event_history WHERE event_id = $1 ORDER BY id DESC LIMIT 200', [id])).rows }),
     'POST preview': async (_p, _email, b) => preview(b.data, now()),
@@ -152,6 +154,13 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, verify, client, 
         return { set, action: b.action, changes };
       });
       return { event, problems };
+    },
+
+    /** { id, use }: a sent-in event becomes a draft, or is put away. */
+    'POST submission': async (_p, email, b) => {
+      const s = (await q("UPDATE event_submissions SET status = $2 WHERE id = $1 AND status = 'new' RETURNING data", [b.id, b.use === true ? 'drafted' : 'dismissed'])).rows[0];
+      if (!s) throw new HttpError(409, 'changed_meanwhile');
+      return { event: b.use === true ? await create(email, draftOf(s.data), { action: 'from the form' }) : null };
     },
 
     /** { id, version, image: base64, rights: true } or { id, version, image: null }. */
@@ -231,11 +240,12 @@ label{display:block;font-weight:700;margin:0 0 14px}label small{font-weight:500;
 .err{color:#a32108;font-weight:700;font-size:14px;display:block}.group{border-left:4px solid #00D8CC;padding:8px 0 4px 12px;margin:0 0 10px}.cond{display:flex;gap:8px;align-items:center;margin:0 0 8px;flex-wrap:wrap}.cond select,.cond input{width:auto;flex:1;min-width:120px;margin:0}
 .bar{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0}table{border-collapse:collapse;width:100%}td{padding:6px 10px 6px 0;vertical-align:top;border-top:1px solid #e3e9f6}td:first-child{font-weight:700;white-space:nowrap}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}.phone{border-radius:18px;overflow:hidden;background:#051840;color:#fff}.phone img{width:100%;height:130px;object-fit:cover;display:block}.phone div{padding:14px}.phone b{display:block;font:400 24px/1.1 Anton,Impact,sans-serif;text-transform:uppercase}
-.push{background:#F3F6FB;border-radius:14px;padding:12px;margin:0 0 8px}.push b{display:block}#message{position:sticky;top:0;z-index:2;background:#051840;color:#fff;border-radius:12px;padding:12px 16px;margin:0 0 14px}
+.push{background:#F3F6FB;border-radius:14px;padding:12px;margin:0 0 8px}.push b{display:block}.sent{border-top:2px solid #e3e9f6;padding:0 0 16px}#message{position:sticky;top:0;z-index:2;background:#051840;color:#fff;border-radius:12px;padding:12px 16px;margin:0 0 14px}
 #signin{position:fixed;inset:0;background:rgba(2,11,34,.94);color:#fff;display:grid;place-items:center;z-index:9;text-align:center}
 </style></head><body>
 <header><b>PISTIO · EVENTS</b><span id="me"></span></header>
 <main><div><section><h2>Listings</h2><div class="bar" style="margin:0 0 14px"><button class="go" id="new">New event</button><button id="seed">Import Snow Fest</button></div><div id="list"></div></section>
+<section id="sentIn" style="margin-top:20px" hidden><h2>Sent in</h2><div id="submissions"></div></section>
 </div>
 <form id="f" hidden novalidate><div id="message" role="status" hidden></div><h2 id="heading"></h2>
 <div class="two"><label>Title (English)<input name="title.en" maxlength="120"></label><label>Title (Romanian)<input name="title.ro" maxlength="120"></label></div>
@@ -286,6 +296,13 @@ async function load(id) {
   $('list').replaceChildren(...state.events.map((e) => { const b = el('button', { type: 'button', className: 'item' + (e.id === (id || current?.id) ? ' on' : ''), onclick: () => open(e) }, el('b', { textContent: e.data.title?.en || 'No title yet' }),
     el('span', { className: 'tag ' + e.status, textContent: e.status }), el('small', { textContent: ' ' + [e.data.startDate, e.data.locality, e.saves ? e.saves + ' saved' : ''].filter(Boolean).join(' · ') })); return b; }));
   if (!state.events.length) $('list').textContent = 'Nothing yet.';
+  $('sentIn').hidden = !state.submissions.length;
+  $('submissions').replaceChildren(...state.submissions.map((s) => {
+    const decide = async (use) => { const { event } = await call('submission', { id: s.id, use }); await load(event?.id); if (event) open(state.events.find((e) => e.id === event.id)); };
+    const t = el('table'); rows(t, [['sent', day(s.at)], ...Object.entries(s.data).map(([k, v]) => [k, String(v)])]);
+    return el('div', { className: 'sent' }, t, el('div', { className: 'bar' }, el('button', { type: 'button', className: 'go', textContent: 'Make a draft', onclick: () => decide(true) }),
+      el('button', { type: 'button', className: 'bad', textContent: 'Put away', onclick: () => confirm('Put it away?') && decide(false) })));
+  }));
 }
 
 function open(e) {

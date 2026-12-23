@@ -16,7 +16,7 @@ export function html(res, status, body, { script = "'none'", form = "'none'", ca
   res.end(body);
 }
 
-const page = ({ title, description, body, head = '', style = '' }) => `<!doctype html>
+export const page = ({ title, description, body, head = '', style = '' }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
