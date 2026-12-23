@@ -131,7 +131,7 @@ struct WaySheet: View {
 
     private func facts(_ d: WayDetails) -> some View {
         Text(SlopeCard.shared.kicker(facts: d.facts)).font(.body(12, .heavy)).tracking(1.6)
-            .foregroundStyle(Color.brandTeal).fitLines(2, scale: 0.8)
+            .foregroundStyle(Color.brandTeal).fitLines(typeSize.isAccessibilitySize ? nil : 2, scale: 0.8)
     }
 
     private func title(_ d: WayDetails) -> some View {
