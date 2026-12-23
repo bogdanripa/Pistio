@@ -61,7 +61,7 @@ export const wideEnough = (box) => across(box) >= TOWNS_APART_M;
 
 /** A town with the tags the phones read: big ones have a hundred translations. */
 const slimTown = (e) => (e.type === 'node' && e.tags?.place
-  ? { ...e, tags: Object.fromEntries(['place', 'name', 'name:en', 'int_name', 'population'].filter((k) => e.tags[k]).map((k) => [k, e.tags[k]])) } : e);
+  ? { ...e, tags: Object.fromEntries(['place', 'name', 'name:en', 'name:it', 'int_name', 'population'].filter((k) => e.tags[k]).map((k) => [k, e.tags[k]])) } : e);
 
 /** The areas that get a file: the presets, then the catalog, biggest first. */
 export const mapAreas = (tsv) => [...Object.entries(PRESETS).map(([id, box]) => ({ id, box })), ...parseCatalog(tsv)];
