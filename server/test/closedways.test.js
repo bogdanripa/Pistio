@@ -26,8 +26,8 @@ before(async () => {
   const overpass = createOverpass({ pool, log: quiet, fetchImpl: async () => { fetched++; return { ok: true, status: 200, text: async () => osm }; } });
   maps = createMaps({ pool, overpass, store, areas: [{ id: area, box: [45, 25, 45.1, 25.1] }], heightsAt: async (p) => p.map(() => 1000), log: quiet });
   await maps.run({ sleep: async () => {} });
-  server = http.createServer(createApp({ pool, overpass, maps, env: { RELEASE_KEY: 'rk' }, dayStartTiming: { sweepMs: 0 },
-    verify: async (t) => ({ id: `google:${t}`, name: t, email: null }) }));
+  server = http.createServer(createApp({ pool, overpass, maps, env: { RELEASE_KEY: 'rk', ADMIN_NOTIFY_TO: 'boss@example.com' }, dayStartTiming: { sweepMs: 0 },
+    verify: async (t) => ({ id: `google:${t}`, name: t, email: t === 'boss' ? 'boss@example.com' : null }) }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -80,6 +80,15 @@ test('we see what waits for a decision, take it off the published map without a 
   assert.deepEqual((await call('PUT', '/api/closed-ways/osm-way-2', 'rk', { closed: false, area })).body, { ok: true, published: true });
   assert.deepEqual(lifts(), [1, 2, 3]);
   assert.equal((await pool.query(`SELECT 1 FROM way_votes WHERE kind = '${GOOD}'`)).rowCount, 0);
+});
+
+test('the admin needs nobody to agree, but can be outvoted', async () => {
+  const [boss, eve] = await Promise.all(['boss', 'eve'].map(signIn));
+  const said = await vote(boss, 'confirm', 'osm-way-1');
+  assert.deepEqual([said.confirmed, said.avoid, said.required, said.trusted], [true, true, 1, undefined]);
+  assert.equal((await call('GET', '/api/closed-ways', 'rk')).body.reported.find((r) => r.wayId === 'osm-way-1').trusted, true);
+  assert.equal((await vote(eve, 'dispute', 'osm-way-1')).avoid, false);
+  assert.equal(await vote(boss, 'withdraw', 'osm-way-1'), undefined);
 });
 
 test('we hear about each one when it is first reported and when enough agree, never from test accounts', async () => {

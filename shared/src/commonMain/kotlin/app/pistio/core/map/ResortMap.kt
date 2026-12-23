@@ -103,7 +103,7 @@ data class MapWay(
      * routing. Null when not worked out (then [difficulty]).
      */
     val slopeDifficulty: PisteDifficulty? = null,
-    /** Skiers say it doesn't run any more: off the drawn map and out of routes, still found by search. */
+    /** Skiers say it doesn't run any more: off the map, out of search, lists and routes. Still in [ways], so an open card can undo it. */
     val closedForGood: Boolean = false,
 ) {
     /** The colour a slope is called by and shown in: [slopeDifficulty], else this way's own [difficulty]. */
@@ -272,7 +272,7 @@ data class ResortMap(
 
     /** Slopes and lifts, sorted by name (connectors excluded). */
     val catalog: List<MapWay> by lazy {
-        ways.values.filter { it.type != WayType.CONNECTOR }.sortedWith(compareBy(NaturalOrder) { it.displayName })
+        ways.values.filter { it.type != WayType.CONNECTOR && !it.closedForGood }.sortedWith(compareBy(NaturalOrder) { it.displayName })
     }
 
     /** Search by name, number or colour ("53", "red", "Kanzel", "red 53"). */

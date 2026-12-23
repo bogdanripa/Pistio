@@ -124,7 +124,7 @@ data class Contribution(
     fun communityConfirmed(now: Double): Boolean = evidence?.let {
         val stands = visibleReport(now) || kind == ContributionKind.CLOSED_FOR_GOOD
         stands && queuedVote == null && it.confirmed && now < it.refreshAt &&
-            it.confirmations - it.disputes >= maxOf(2, it.required)
+            it.confirmations - it.disputes >= (if (kind == ContributionKind.CLOSED_FOR_GOOD) maxOf(1, it.required) else maxOf(2, it.required))
     } == true
 
     /** Net support from distinct users. */

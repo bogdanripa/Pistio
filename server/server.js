@@ -393,6 +393,8 @@ export function createApp({
   // when WHATSAPP_NOTIFY_URL is set (a webhook that takes { text }). No Telegram (Bogdan's choice).
   const adminMailer = env.SMTP_URL ? nodemailer.createTransport(env.SMTP_URL) : null;
   const adminTo = env.ADMIN_NOTIFY_TO || env.TESTFLIGHT_NOTIFY_TO;
+  // Whoever signs in with that address: their "closed for good" needs nobody else to agree.
+  const adminHashes = (adminTo || '').split(',').map((a) => a.trim()).filter(Boolean).map((a) => emailHash(a, env.EMAIL_HASH_SALT || ''));
   const notifyAdmin = async (text) => {
     const jobs = [];
     if (adminMailer && adminTo) {
@@ -451,8 +453,8 @@ export function createApp({
     },
     'GET /api/founders/progress': async (_req, me) => founderProgress(pool, me),
     ...briefing.routes,
-    ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin }),
-    ...closedWayRoutes({ q, HttpError, readJson, str, now, adminKey: env.RELEASE_KEY, maps }),
+    ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin, adminHashes }),
+    ...closedWayRoutes({ q, HttpError, readJson, str, now, adminKey: env.RELEASE_KEY, maps, adminHashes }),
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */

@@ -9,7 +9,7 @@ const minutes = { CLOSURE: 180, LONG_QUEUE: 45, CROWDING: 45, ICY: 240,
   // Not a live report: what someone who knows the place says, from anywhere. It stands for a year, and we check each one.
   CLOSED_FOR_GOOD: 365 * 1440 };
 const GOOD = 'CLOSED_FOR_GOOD';
-/** How many more must say it's closed for good than say it runs, before everyone's map and routes leave it out. */
+/** How many more must say it's closed for good than say it runs, before everyone's map and routes leave it out. An admin's word is enough. */
 const GOOD_REQUIRED = 3;
 
 export const COMMUNITY_SCHEMA = `
@@ -27,7 +27,7 @@ CREATE INDEX IF NOT EXISTS locations_area_activity ON locations (area, updated_a
 const positive = (v, fallback) => Number.isSafeInteger(+v) && +v > 0 ? +v : fallback;
 const validId = (v, max) => typeof v === 'string' && v.length <= max && v.trim() === v && !!v && !/[\x00-\x1f]/.test(v);
 
-export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin = async () => {} }) {
+export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin = async () => {}, adminHashes = [] }) {
   const step = positive(env.COMMUNITY_SKIER_STEP, 50);
   const window = positive(env.COMMUNITY_ACTIVITY_SECONDS, HERE_S);
   const limit = createRateLimiter({ max: 30, windowMs: 60000 });
@@ -58,15 +58,17 @@ export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin 
       count(*) FILTER (WHERE vote = 'dispute')::int AS disputes,
       max(observed) FILTER (WHERE vote = 'confirm') AS "observedAt",
       min(expires) AS "refreshAt", max(expires) FILTER (WHERE vote = 'confirm') AS "expiresAt",
-      max(vote) FILTER (WHERE user_id = $4) AS mine
+      max(vote) FILTER (WHERE user_id = $4) AS mine,
+      coalesce(bool_or(vote = 'confirm' AND kind = '${GOOD}' AND user_id IN (SELECT id FROM users WHERE email_hash = ANY($5))), false) AS trusted
       FROM way_votes WHERE area = $1 AND expires > $2 AND vote <> 'withdraw'
         AND ${worldSql('user_id')} = $3
       GROUP BY way_id, kind HAVING bool_or(vote = 'confirm')
-      ORDER BY "observedAt" DESC, way_id, kind`, [area, t, world, me]);
-    return { area, asOf: t, required, reports: rows.map(r => {
+      ORDER BY "observedAt" DESC, way_id, kind`, [area, t, world, me, adminHashes]);
+    return { area, asOf: t, required, reports: rows.map(({ trusted, ...r }) => {
       const good = r.kind === GOOD;
-      const confirmed = r.confirmations - r.disputes >= (good ? GOOD_REQUIRED : required);
-      return { ...r, confirmed, avoid: confirmed && (good || r.kind === 'CLOSURE'), ...(good ? { required: GOOD_REQUIRED } : {}) };
+      const needed = !good ? required : trusted ? 1 : GOOD_REQUIRED;
+      const confirmed = r.confirmations - r.disputes >= needed;
+      return { ...r, confirmed, avoid: confirmed && (good || r.kind === 'CLOSURE'), ...(good ? { required: needed } : {}) };
     }) };
   }
 

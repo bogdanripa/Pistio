@@ -20,9 +20,9 @@ class ClosedForGoodTest {
     private fun map() = base.applying(book.forResort(base.id), now)
     private fun card(online: Boolean = true) = ClosedForGood.card(way, book.forResort(base.id), online, now, sp)
     private fun report() = book.submit(ClosedForGood.report(way, base.id, "me", now), now)
-    private fun server(confirmations: Int, disputes: Int = 0, mine: String? = null, sent: WayVote? = null) = book.mergeReports(
+    private fun server(confirmations: Int, disputes: Int = 0, required: Int = 3, mine: String? = null, sent: WayVote? = null) = book.mergeReports(
         """{"area":"${base.id}","required":2,"reports":[{"wayId":"${way.id}","kind":"CLOSED_FOR_GOOD","observedAt":9999,
-            "refreshAt":31546000,"expiresAt":31546000,"confirmed":${confirmations - disputes >= 3},"avoid":false,"required":3,
+            "refreshAt":31546000,"expiresAt":31546000,"confirmed":${confirmations - disputes >= required},"avoid":false,"required":$required,
             "confirmations":$confirmations,"disputes":$disputes,"mine":${mine?.let { "\"$it\"" }}}]}""", base, "me", sent, now)
 
     private fun shown() = way.id in PisteLayers.build(map()).pistes.flatMap { it.wayIds }
@@ -35,7 +35,8 @@ class ClosedForGoodTest {
         report()
         assertFalse(shown()); assertFalse(routed())
         assertEquals(OperatingStatus.CLOSED, map().ways[way.id]!!.status)
-        assertTrue(map().search("53").any { it.id == way.id }, "still found, to undo it")
+        assertFalse(map().search("53").any { it.id == way.id })
+        assertTrue(way.id in map().ways, "its open card still has Undo")
         assertNotEquals(base.drawnKey, map().drawnKey)
         assertFalse(PisteMapStyle.labels(map()).any { it.wayId == way.id })
         assertTrue(card().off); assertNotNull(card().undo); assertContains(card(online = false).text, "offline")
@@ -58,8 +59,14 @@ class ClosedForGoodTest {
         assertTrue(shown() && routed())
         val sent = book.nextVotes(base.id, "me", now + 1).single()
         assertEquals("dispute", sent.vote)
-        server(3, 1, "dispute", sent)
+        server(3, 1, mine = "dispute", sent = sent)
         assertTrue(shown()); assertNotNull(card().undo)
+    }
+
+    @Test fun oneIsEnoughWhenTheServerSaysSo() {
+        server(1, required = 1)
+        assertFalse(shown())
+        assertContains(card().text, "1 skier says so")
     }
 
     @Test fun itStaysWhenTheServerHasItAndIsNoLiveReport() {

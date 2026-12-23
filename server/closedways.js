@@ -36,9 +36,9 @@ export const osmId = (wayId) => { const m = /^osm-way-(\d{1,15})$/.exec(wayId ||
 
 /**
  * For us (Bearer the server's admin key), once skiers report a slope or lift as closed for good (community.js):
- * read what's waiting, check it, then decide. A decision republishes that ski area's map and can be taken back.
+ * read what's waiting, check it (not what an admin reported: `trusted`), then decide. A decision republishes that ski area's map and can be taken back.
  */
-export function closedWayRoutes({ q, HttpError, readJson, str, now, adminKey, maps }) {
+export function closedWayRoutes({ q, HttpError, readJson, str, now, adminKey, maps, adminHashes = [] }) {
   const admin = (req) => {
     if (!adminKey || req.headers.authorization !== `Bearer ${adminKey}`) throw new HttpError(401, 'no_admin_key');
   };
@@ -47,10 +47,11 @@ export function closedWayRoutes({ q, HttpError, readJson, str, now, adminKey, ma
     'GET /api/closed-ways': async (req) => {
       admin(req);
       const reported = (await q(`SELECT area, way_id AS "wayId", count(*) FILTER (WHERE vote = 'confirm')::int AS closed,
-          count(*) FILTER (WHERE vote = 'dispute')::int AS runs, max(observed) AS at
+          count(*) FILTER (WHERE vote = 'dispute')::int AS runs, max(observed) AS at,
+          coalesce(bool_or(vote = 'confirm' AND user_id IN (SELECT id FROM users WHERE email_hash = ANY($2))), false) AS trusted
         FROM way_votes v WHERE kind = 'CLOSED_FOR_GOOD' AND expires > $1 AND ${worldSql('user_id')} = 'real'
           AND NOT EXISTS (SELECT 1 FROM closed_ways c WHERE 'osm-way-' || c.way_id = v.way_id)
-        GROUP BY area, way_id HAVING bool_or(vote = 'confirm') ORDER BY at DESC`, [now()])).rows;
+        GROUP BY area, way_id HAVING bool_or(vote = 'confirm') ORDER BY at DESC`, [now(), adminHashes])).rows;
       return { reported, decided: (await q('SELECT way_id::text AS id, area, note, at FROM closed_ways ORDER BY at DESC')).rows };
     },
 
