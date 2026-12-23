@@ -412,6 +412,7 @@ final class ScreenTourUITests: XCTestCase {
         row.tap()
         guard tap("showOnMap") else { return }
         shot("slope-card-largest-text")
+        for i in 1...5 { pageDown(); shot("slope-card-largest-text-\(i)") }
         guard tap(id: "closedForGood.closed") else { return }
         sleep(1)
         shot("slope-card-closed-for-good-largest-text")
