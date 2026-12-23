@@ -200,6 +200,7 @@ class AppContainer(app: Application) {
     val tiles = TilePrefetch(app)
     val presence = PresenceManager(app)
     val autoResort = AutoResort(resorts, scope, app.filesDir, { SkiAreas.catalog(app) }, { tracker.state.value.isRecording })
+        .also { auto -> resorts.inUse = { tracker.state.value.isRecording || !auto.away.value && !auto.browsing.value } }
     val problems = ProblemRepository(app.filesDir, server, scope)
     /** Remembers across launches which waits it already shared, so a relaunch mid-day doesn't send them again. */
     private val queuePrefs = app.getSharedPreferences("queues", android.content.Context.MODE_PRIVATE)

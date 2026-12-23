@@ -55,6 +55,8 @@ export const REPORT_EVERY_S = 20 * 60;
 export const HERE_S = 30 * 60;
 /** Default radius of a ski area around its middle; the phone sends its own (from the area's outline) as r. */
 export const NEAR_M = 6000;
+/** A small area's camera often stands just outside its lifts and slopes (the car park, the village): look this far at least. */
+const CAMS_NEAR_M = 2500;
 export const HIDE_AFTER_BROKEN = 3;
 const WEATHER_TTL_MS = 20 * 60 * 1000;
 
@@ -200,7 +202,7 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
         mid: id && mid ? brief(mid) : undefined, top: brief(top), base: brief(base), forecast: (id ? main : top)?.days || [],
         // Today's skiing hours next to yesterday's, where the 7 AM briefing takes them (this is it in full).
         compare: main?.compare ? { ...main.compare, alt: main.alt } : undefined,
-        reports: await reports(center, t, near), webcams: await webcams(center, me, near), skiersToday: await skiersToday(center, t, near),
+        reports: await reports(center, t, near), webcams: await webcams(center, me, Math.max(near, CAMS_NEAR_M)), skiersToday: await skiersToday(center, t, near),
       };
     },
 
@@ -257,11 +259,13 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
     },
   };
 
-  /** Seeds (official/public feeds): inserted once, never over a moderator's choice. */
+  /** Seeds (official/public feeds): once each. Name and place follow the list; live or hidden stays a moderator's choice. */
   async function seed(list) {
     for (const w of list) {
       await q(`INSERT INTO webcams (name, lat, lon, alt, image_url, page_url, source, status, created_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, 'live', $8) ON CONFLICT DO NOTHING`,
+               VALUES ($1, $2, $3, $4, $5, $6, $7, 'live', $8)
+               ON CONFLICT ((coalesce(image_url, '')), (coalesce(page_url, ''))) DO UPDATE
+               SET name = EXCLUDED.name, lat = EXCLUDED.lat, lon = EXCLUDED.lon, alt = EXCLUDED.alt, source = EXCLUDED.source WHERE webcams.added_by IS NULL`,
         [w.name, w.lat, w.lon, w.alt ?? null, w.imageUrl ?? null, w.pageUrl ?? null, w.source, now()]);
     }
   }

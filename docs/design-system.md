@@ -6,13 +6,14 @@ Living version (with comments): https://claude.ai/artifact/9ysx4jCi6X3q1TxRVSW5A
 
 Pistio should feel like a snowboard brand that happens to be a map: loud type, cold night-blue, a hit of neon, and every tap answered instantly. If a screen could pass for a settings page or a bank app, it is wrong.
 
-Five principles, in priority order when they clash:
+Six principles, in priority order when they clash:
 
 1. **Stoked, not stock.** Every screen gets one hero moment: a big Anton number, a colored tile, a gradient, a piste badge. No screen is only system rows of blue text.
 2. **Glove-first, glance-first.** Used on a chairlift with gloves, in sun glare, in 3 seconds. Targets are big, the one thing to do is obvious, text is short and high contrast.
 3. **Instant.** Every tap answers within 100 ms with motion or haptics, even when the real work (route, upload) takes longer. Nothing waits silently.
 4. **The mountain is the hero.** The map and the user's own day (runs, speed, friends) carry the color. Chrome around them stays quiet and compact; no new tabs or map buttons.
 5. **Same soul on both phones.** iOS and Android share layout, color, type and copy. Only system controls (sheets, back, share) follow each platform.
+6. **Likely actions loud, rare ones tucked away.** On every screen, ask what people will most probably do there. Those actions are big buttons, easy to spot without reading. Actions people rarely take stay possible and easy to find, but tucked away: in a menu, under "Report a problem" or "Fix the map", or at the bottom of the screen, never a big card in the middle (Bogdan, 23 Dec 2026). Example: "Closed for good?" on a lift is rare, so it lives under Report a problem, not as a card on every lift.
 
 Reference mood: Burton and Red Bull snow graphics, Strava's bold stats, Apple Fitness rings, Duolingo's celebratory micro-moments. Not: Apple Settings, Google Forms, enterprise dashboards.
 
@@ -110,9 +111,9 @@ Both first class. Dark is Night/Navy with teal glows, not grey.
 - **Group chat** (approved Dec 22, mockup https://claude.ai/artifact/3sQnF7aURxSR43LoYhuYLU): a tap on a group in Friends. Night header (Navy in dark mode), bottom radius 28: back with my other unread messages on it, the group's name, a teal "4 of 5 here now", the people button (members page), then everyone's photo, first name and place, teal ring while live; in friends mode "Show group on map", and people who aren't my friends show no place. Bubbles, tiles and "Write your own" are the friend card's. Someone's name stands once above their messages in a row and their photo once beside the last; "3 new" on a red line above the first unseen one. No tab bar, no helper text. With little room (small phone, big text, keyboard) the people scroll with the messages and the tiles become one sideways row. Words in `GroupChat` (shared). At large text: the two likeliest answers whole, the rest behind "More replies", one tile per row.
 - **Red number**: unseen messages, white on #D3260C (Signal, darkened so the white reads), up to "99+"; app icon, Friends tab, group and friend rows. Opening that chat clears it.
 - **Sheet**: 24 radius, grabber, hero header first, max three sections (what is here, what you can do, details). Secondary links (nickname, fix the map, report a bug) as a compact row of small text buttons at the end.
-- **Slope card** (approved Dec 22, mockup https://claude.ai/artifact/5KUjAJcAajHFetBtkqAGF1): the sheet a tap on a slope or lift opens. Night-navy header with bottom radius 28, a slope-coloured diagonal stripe plus a thin white one, 72 pt badge with a white border, teal kicker ("RED SLOPE · 2.5 KM"), name in Anton 30 uppercase (wraps, never cut), and a live line on dark glass (#1A2338 at 82%) so text never sits on the white stripe. Then TAKE ME TO (two 104 pt tiles, Anton 28), HOW IS IT RIGHT NOW? (eight one-line report tiles: 36 pt colour icon square + Anton 18 label, ≥ 60 pt tall; sent = filled colour, dark border, ✓), what's at the bottom as chips, huts, and the quiet footer row. Section titles Anton 20. Words in `SlopeCard` (shared). At large text: badge, then the name across the full width, then the facts. A sent report says where it went ("Sent to skiers here", or saved and sent later when offline) and can be undone; on a lift the lift's reports come first.
+- **Slope card** (approved Dec 22, mockup https://claude.ai/artifact/5KUjAJcAajHFetBtkqAGF1): the sheet a tap on a slope or lift opens. Night-navy header with bottom radius 28, a slope-coloured diagonal stripe plus a thin white one, 72 pt badge with a white border, teal kicker ("RED SLOPE · 2.5 KM"), name in Anton 30 uppercase (wraps, never cut), and a live line on dark glass (#1A2338 at 82%) so text never sits on the white stripe. Then TAKE ME TO (two 104 pt tiles, Anton 28), HOW IS IT RIGHT NOW? (eight one-line report tiles: 36 pt colour icon square + Anton 18 label, ≥ 60 pt tall; sent = filled colour, dark border, ✓), what's at the bottom as chips, huts, and the quiet footer row. Section titles Anton 20. Words in `SlopeCard` (shared). At large text: badge, then the name across the full width, then the facts. A sent report says where it went ("Sent to skiers here", or saved and sent later when offline) and can be undone; on a lift the lift's reports come first. "Closed for good" is a choice under "Report a problem", not a question on every card (Bogdan, Dec 23: "too in your face"); the card shows it only once someone has said so.
 - **Dotted lines** mean one thing: a slope or lift that's closed today (by the map's own data or by reports skiers confirmed). Round dots in its own colour. Everything else is a whole line: lift rides on your track, a route's lifts and walks, a friend's way. What's closed for good isn't on the map at all, a lift that only stopped for the evening stays whole, and a past day's map shows no closings.
-- **Town names on the map**: only in a ski area that goes across several towns (two of them at least 3 km apart), so you know which valley you're looking at. Semibold 13 pt navy with a white edge, normal case: quieter than a ski area's name. The villages with the most lifts come first; fewer when zoomed out, none once a valley fills the screen, never over each other or over a ski area's name. Not on a past day's map. Rules in `Towns` and `PisteMapStyle` (shared).
+- **Town names on the map**: only in a ski area that goes across several towns (two of them at least 3 km apart), so you know which valley you're looking at. Semibold 13 pt navy with a white edge, normal case: quieter than a ski area's name. Villages called like a ski area (Méribel) come first, then those with the most lifts; fewer when zoomed out, none once a valley fills the screen, never over each other or over a ski area's name. Not on a past day's map. Rules in `Towns` and `PisteMapStyle` (shared).
 - **Map overlays**: friend bubbles with colored ring, piste badges, lift icons. No new floating map buttons.
 - **Empty state**: illustration or big icon, Anton one-liner, one action.
 - **Finished day**: "Finish ski day" opens the day in the Logbook: place and date, the map, the best run on a night card, then the numbers. Only finishing by hand opens it; "who did you ski with?" waits until it's closed.
@@ -154,14 +155,16 @@ Like a friend on the lift: short, warm, a bit cheeky, never corporate.
 
 Every build that touches UI passes this before shipping. Open each changed screen on the smallest phone, light and dark, iOS and Android. A failure blocks the release: fix it, or take that change out of the build. Web pages count too: see "Web pages" below.
 
-### Screen tour: every build, before upload
+### Screen tour: only the screens a build changes
 
-Every build, whatever changed in it, gets the screen tour: pictures of every tab, main sheet, dialog and empty state, on a small and a regular iPhone and Android phone, in English and Romanian; the regular iPhone in Romanian is in dark mode. No build is uploaded until someone has looked at every page and the tour passes.
+The tour takes pictures of the screens a change touches, not the whole app (Bogdan, 23 Dec 2026). Each stop is one screen or sheet, on a small and a regular iPhone and Android phone, in English and Romanian. The iPhone app is always light (`UIUserInterfaceStyle` in `project.yml`), so its pictures are too. On iPhone it is one walk per phone: each screen is photographed in both languages while it is open. Run the stops for the touched screens (`tools/screens/touched.py` lists them) and nothing else. No build is uploaded until those stops pass and someone has looked at their pages.
 
-- On GitHub: the `screens` workflow. Everything, by itself, when a new version number (`project.yml`) lands on main: that is the build's tour. A pull request that changes what people see gets all four Android pairs, and iPhone SE in Romanian. The pages are its artifacts.
-- One thing to look at, on any branch: `gh api -X POST repos/bogdanripa/pistio/actions/workflows/screens.yml/dispatches -f ref=<branch> -f 'inputs[phones]=iphone-17' -f 'inputs[lang]=en' -f 'inputs[only]=05 09b'`. Phones: all, iphone, iphone-se, iphone-17, android. After a fix, run only the stops it changes, on the phone where it showed, not the whole tour.
-- On the Mac: `tools/screens/ios.sh` (`AT_ONCE=1`: all four iPhones together) and, with an emulator running, `tools/screens/android.sh`. `ONLY="05 09b"` runs some stops.
+- On GitHub: the `screens` workflow. A pull request that changes what people see gets all four Android pairs and iPhone SE; give it the stops it touches. A new version number on main runs nothing by itself: the build's touched stops are run by hand.
+- The stops a change touches, on any branch: `gh api -X POST repos/bogdanripa/pistio/actions/workflows/screens.yml/dispatches -f ref=<branch> -f 'inputs[phones]=all' -f 'inputs[only]=05 09b'`. Phones: all, iphone, iphone-se, iphone-17, android. After a fix, run only the stops it changes, on the phone where it showed.
+- On the Mac: `ONLY="05 09b" tools/screens/ios.sh` and, with an emulator running, `ONLY="05 09b" tools/screens/android.sh`.
+- The whole tour only when asked for, or when something shared by every screen changes (fonts, colours, the tab bar, the language switch). On GitHub two machines then share each iPhone's walk (artifacts end in `-part1` and `-part2`: look at both).
 - The tour fails by itself on cut-off text, on buttons side by side with different heights, and on a screen it can't reach. The rest takes eyes: uneven lines and edges, wrapped labels with room to spare, things on top of each other, the wrong language, empty areas, and what is missing: compare each page with the same page on the other platform and in the build before.
+- On iPhone, a question (a dialog) keeps the language it was asked in: photograph it with `question(…)`, everything else with `shot(…)`. Stops started with the same switches share one start of the app.
 - A new screen, sheet or empty state joins the tour in the pull request that adds it (`ScreenTourUITests.swift`, `ScreenTourTest.kt`).
 
 ### Before a release: every touched screen, one by one
@@ -186,10 +189,11 @@ Every page we serve (site, forms, event pages, `/admin`) is reviewed like a scre
 
 ### For each screen
 
-- [ ] The screen tour passes and someone has looked at every page.
+- [ ] The tour's stops for the touched screens pass and someone has looked at their pages.
 - [ ] Every touched screen is on the build's list, with its result.
 - [ ] No text truncated with "..." at default and largest text size.
 - [ ] No control repeats the name shown in the header.
+- [ ] List what people can do on the screen and how likely each is. The most likely actions are big and easy to spot; rare ones are possible and easy to find, but tucked away (a menu, Report a problem, Fix the map, the bottom). No rare action as a big card or button in everyone's way.
 - [ ] The screen has a hero element, not only rows.
 - [ ] On-mountain actions are tiles/buttons with icons and meaning colors, not a plain list.
 - [ ] Only brand tokens; no stock system blue or red.

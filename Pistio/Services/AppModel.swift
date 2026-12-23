@@ -295,6 +295,7 @@ final class AppModel {
         // Resume right away, not when the first view appears: a background relaunch may show none.
         recorder.resume()
         resorts.onChange = { [weak self] in self?.refreshMap() }
+        resorts.inUse = { [weak self] in self?.onLocation ?? false }
         contributions.onChange = { [weak self] in self?.refreshMap() }
         // A map correction goes to the team, who check it before the map changes for everyone.
         contributions.onSubmit = { [weak self] c in

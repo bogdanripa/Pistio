@@ -1,13 +1,11 @@
 name: screens
 # The screen tour (docs/design-system.md): pictures of every tab, sheet, dialog and empty state. Made-up people and places only.
-#   The build that ships: every screen on all four phones, by itself when main gets a new version number (project.yml).
+#   Only the screens a change touches (Bogdan, 23 Dec 2026): a new version number on main runs nothing by itself; the build's
+#   touched stops are run by hand ("only"). The whole tour only when asked for.
 #   A pull request: Android, and the tightest iPhone (smallest phone, longest texts). GitHub gives this repository about
 #   five Macs at a time; with four iPhone tours per push, compile checks and the build itself waited for hours.
 #   By hand, any branch: choose the phones, and which stops (numbers of the tour's tests, e.g. "03 05").
 on:
-  push:
-    branches: [main]
-    paths: ['project.yml']
   pull_request:
     paths:
       - 'Pistio/Views/**'
@@ -51,7 +49,10 @@ jobs:
       # (smallest phone, longest texts); all four are for the build that goes out ("Run workflow").
       matrix:
         phone: ${{ fromJSON((github.event_name == 'pull_request' || inputs.phones == 'iphone-se') && '["iPhone SE (3rd generation)"]' || inputs.phones == 'iphone-17' && '["iPhone 17"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
-        lang: ${{ fromJSON((github.event_name == 'pull_request' || inputs.lang == 'ro') && '["ro"]' || inputs.lang == 'en' && '["en"]' || '["en", "ro"]') }}
+        # Half the stops each, when it's the whole tour: two machines per phone.
+        part: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.only == '') && '[1, 2]' || '[""]') }}
+        # One machine takes both: every screen is photographed in both languages on the same walk.
+        lang: ${{ fromJSON(inputs.lang == 'en' && '["en"]' || inputs.lang == 'ro' && '["ro"]' || '["en ro"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -73,11 +74,12 @@ jobs:
           PHONES: ${{ matrix.phone }}
           LANGS: ${{ matrix.lang }}
           ONLY: ${{ inputs.only }}
+          PART: ${{ matrix.part }}
         run: OUT="$PWD/build/screens/ios" tools/screens/ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens-${{ matrix.phone }}-${{ matrix.lang }}
+          name: screens-${{ matrix.phone }}-${{ matrix.lang }}${{ matrix.part && format('-part{0}', matrix.part) }}
           path: |
             build/screens/ios/*.jpg
             build/screens/ios/*.txt

@@ -499,7 +499,7 @@ struct EventDetailView: View {
                         Button { model.events.toggle(e); if !going { model.askForNotificationsIfNeeded() } } label: {
                             Label(going ? sp.texts.eventGoing : sp.texts.eventImGoing, systemImage: going ? "checkmark.circle.fill" : "figure.skiing.downhill")
                                 .font(.body(17, .heavy)).foregroundStyle(going ? Color.brandNight : .white)
-                                .frame(maxWidth: .infinity, minHeight: 56).background(going ? AnyShapeStyle(Color.brandTeal) : AnyShapeStyle(Color.brandBlue), in: Capsule())
+                                .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 56).background(going ? AnyShapeStyle(Color.brandTeal) : AnyShapeStyle(Color.brandBlue), in: Capsule())
                         }
                         .buttonStyle(TilePress()).sensoryFeedback(.success, trigger: going)
                         .accessibilityAddTraits(going ? .isSelected : []).accessibilityIdentifier("imGoing")
@@ -527,7 +527,7 @@ struct EventDetailView: View {
                             }
                             if let resort {
                                 if e.url != nil || e.pin != nil { Divider().padding(.leading, 66) }
-                                Button { model.resortPage = resort } label: { CardRow(symbol: "cloud.snow.fill", title: sp.texts.weatherAndWebcamsAt(name: resort.name)) }
+                                Button { model.resortPage = resort } label: { CardRow(symbol: "map.fill", title: sp.texts.exploreResortAt(name: resort.name), detail: sp.texts.slopeMapWeatherWebcams) }
                                     .buttonStyle(TilePress()).accessibilityIdentifier("eventResort")
                             }
                         }
@@ -591,12 +591,19 @@ struct EventDetailView: View {
             Text(m.text).font(.body(16)).foregroundStyle(CardColor.ink).fitLines(nil).padding(.trailing, 16)
             HStack(spacing: 8) {
                 Text(at).font(.body(13)).foregroundStyle(CardColor.muted).fitLines(nil).frame(maxWidth: .infinity, alignment: .leading)
-                Button { report(m.id) } label: {
-                    Text(reported.contains(m.id) ? sp.texts.reportedTitle : sp.texts.report).font(.body(15, .heavy))
-                        .foregroundStyle(reported.contains(m.id) ? CardColor.muted : Color.brandLink)
-                        .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
+                if reported.contains(m.id) {
+                    Text(sp.texts.reportedTitle).font(.body(15, .heavy)).foregroundStyle(CardColor.muted)
+                        .padding(.horizontal, 16).frame(minHeight: 48)
+                } else {
+                    // Hardly ever used, so it's behind the dots.
+                    Menu {
+                        Button { report(m.id) } label: { Label(sp.texts.reportMessage, systemImage: "flag") }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(CardColor.muted)
+                            .frame(width: 48, height: 48).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(sp.texts.moreTab).accessibilityIdentifier("message_more")
                 }
-                .buttonStyle(TilePress()).disabled(reported.contains(m.id))
             }
         }
         .padding(.leading, 16).padding(.top, 11)

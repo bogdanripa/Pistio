@@ -81,6 +81,14 @@ test('maps from before towns were asked for are fetched again, but only where to
   assert.ok(!wideEnough([45, 25, 45.02, 25.02]));
 });
 
+test('the biggest areas get what they miss first, whether that is a file or its towns', async () => {
+  const big = { id: 'ska-big', name: 'Big', box: [45, 6, 45.3, 6.4] };
+  await run();
+  await pool.query('UPDATE map_files SET towns = false');
+  const m = createMaps({ pool, store: { put: async () => {} }, overpass: {}, areas: [areas[0], big, areas[1]] });
+  assert.deepEqual((await m.due()).map((a) => a.id), ['ska-big', 'ska-a', 'ska-b']);
+});
+
 test('a town keeps only the names the phones show', () => {
   const body = JSON.parse(osm(1));
   body.elements.push({ type: 'node', id: 9, lat: 45, lon: 25, tags: { place: 'village', name: 'Arabba', 'name:en': 'Arabba', 'name:ru': 'Арабба', population: '300', ele: '1602' } });

@@ -4,7 +4,7 @@ import app.pistio.core.i18n.Speech
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.ResortMap
 
-/** The "Closed for good?" part of the slope card, ready to draw. A null button isn't there. */
+/** "Closed for good?" under "Report a problem", ready to draw. A null button isn't there. */
 data class ClosedForGoodCard(
     val title: String,
     val text: String,
