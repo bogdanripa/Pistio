@@ -223,7 +223,7 @@ struct SkiView: View {
         }
         .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color(uiColor: .systemBackground)) }
         .sheet(item: Binding(get: { model.navigator.nearbyPanel }, set: { model.navigator.nearbyPanel = $0 })) { panel in
-            NearbySheet(panel: panel).presentationDetents([.fraction(0.42), .large])
+            NearbySheet(panel: panel).presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.fraction(0.42), .large])
                 .presentationBackground(Color(uiColor: .systemBackground))
         }
         .onChange(of: model.navigator.nearbyPanel?.id) { _, _ in

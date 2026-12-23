@@ -366,6 +366,33 @@ fun NightStatusBar(scroll: androidx.compose.foundation.ScrollState) {
     if (scroll.value > 0) androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().background(Brand.Night).statusBarsPadding())
 }
 
+/**
+ * A page over everything, up to the top edge. By default Android starts a dialog under the status bar, which left a grey
+ * strip above the page (seen above the resort page's dark header). From Android 15 on: before that Compose measures a
+ * dialog without the bars, so a taller window would leave a gap at the bottom instead.
+ */
+@Composable
+fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.DisposableEffect(view) {
+            val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            if (window != null && android.os.Build.VERSION.SDK_INT >= 35) {
+                window.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
+                window.attributes = window.attributes.apply {
+                    fitInsetsTypes = 0
+                    layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+                // Dark clock on the white pages; a dark header turns it white (LightStatusBarIcons).
+                if ((darkTops[window] ?: 0) == 0) androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
+            }
+            onDispose { }
+        }
+        content()
+    }
+}
+
 /** Full-screen dialogs reach under the gesture bar and aren't told how tall it is: what's last in them stays this far up. */
 val DialogFoot = 48.dp
 

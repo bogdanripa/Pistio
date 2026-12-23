@@ -502,7 +502,8 @@ fun SkiScreen(vm: AppViewModel) {
             if (!drawerFull && roomForCredits) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
                 if (map != null) {
                     FitText(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
-                        fontSize = 9.sp, color = Color(0xFF444444), maxLines = 3, minScale = 0.6f,
+                        // Small print: it grows a little with the text size, not twice, or it covers the map.
+                        fontSize = (9 * minOf(1f, 1.3f / androidx.compose.ui.platform.LocalDensity.current.fontScale)).sp, color = Color(0xFF444444), maxLines = 3, minScale = 0.6f,
                         modifier = Modifier.weight(1f).background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
                 } else Spacer(Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))

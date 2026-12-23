@@ -11,7 +11,7 @@ struct NearbyPin: View {
             ZStack {
                 Circle().fill(Color.brandBlue)
                 Circle().stroke(.white, lineWidth: 3)
-                Text("\(number)").font(.headline.weight(.heavy)).foregroundStyle(.white)
+                Text("\(number)").font(.system(size: 17, weight: .heavy)).foregroundStyle(.white) // sized by its circle
             }
             .frame(width: 34, height: 34)
             Triangle().fill(.white).frame(width: 12, height: 8)
@@ -48,9 +48,10 @@ struct NearbySheet: View {
                 }
                     .font(.title3.weight(.bold))
                     .foregroundStyle(Color.brandInk)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button { model.navigator.nearbyPanel = nil } label: {
-                    Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary)
+                    Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
                 .accessibilityLabel(texts.close)
             }
@@ -87,7 +88,7 @@ struct NearbySheet: View {
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
         return layout {
             Text("\(n)")
-                .font(.headline.weight(.heavy)).foregroundStyle(.white)
+                .font(.system(size: 17, weight: .heavy)).foregroundStyle(.white) // sized by its circle
                 .frame(width: 30, height: 30)
                 .background(Color.brandBlue, in: Circle())
             VStack(alignment: .leading, spacing: 2) {

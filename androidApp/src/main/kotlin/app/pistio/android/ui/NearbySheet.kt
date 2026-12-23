@@ -48,9 +48,11 @@ internal fun NearbySheet(vm: AppViewModel, panel: Navigator.NearbyPanel) {
         if (panel.options.isEmpty()) Text(panel.summary, style = MaterialTheme.typography.bodyLarge, color = Brand.Navy)
         panel.options.forEachIndexed { i, o ->
             Row(Modifier.fillMaxWidth().background(Brand.Powder, RoundedCornerShape(14.dp)).padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+                verticalAlignment = if (stacked) Alignment.Top else Alignment.CenterVertically) {
                 Box(Modifier.size(30.dp).background(Brand.Blue, CircleShape), contentAlignment = Alignment.Center) {
-                    Text("${i + 1}", color = Color.White, fontWeight = FontWeight.Black)
+                    // Sized by its circle, not by the text size.
+                    Text("${i + 1}", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = with(LocalDensity.current) { 16.dp.toSp() }, lineHeight = with(LocalDensity.current) { 20.dp.toSp() }))
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {

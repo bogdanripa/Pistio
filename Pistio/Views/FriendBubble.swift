@@ -51,6 +51,7 @@ struct FriendBubble: View {
             .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
             Text(label)
                 .font(.caption2.weight(.bold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // bigger, a name covers the slopes around it
                 .foregroundStyle(Color.brandNavy)
                 .lineLimit(1)
                 .padding(.horizontal, 7).padding(.vertical, 2)

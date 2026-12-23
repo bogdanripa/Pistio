@@ -100,8 +100,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 
 @Composable
 fun LogbookScreen(vm: AppViewModel) {
@@ -402,7 +400,7 @@ private fun SelectionChip(ins: DayInsights, i: Int, sp: Speech, modifier: Modifi
 @Composable
 private fun FullScreenDay(resort: app.pistio.core.map.ResortMap?, ins: DayInsights, summary: DaySummary, sp: Speech, selected: Int?,
                           onSelect: (Int?) -> Unit, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(onDismissRequest = onClose) {
         val sheet = rememberBottomSheetScaffoldState()
         val screen = LocalConfiguration.current.screenHeightDp.dp
         BottomSheetScaffold(
