@@ -360,7 +360,7 @@ object QuickMessages {
 
     /** Named lift ends and huts, the places people meet at. */
     fun spots(map: ResortMap): List<QuickSpot> {
-        val lifts = map.ways.values.filter { it.isLift && it.isNamed && it.geometry.size >= 2 }.flatMap { w ->
+        val lifts = map.ways.values.filter { it.isLift && it.isNamed && !it.closedForGood && it.geometry.size >= 2 }.flatMap { w ->
             val n = placeName(w)
             listOf(
                 QuickSpot(n, QuickPlaceKind.LIFT_BOTTOM, w.geometry.first().latitude, w.geometry.first().longitude),

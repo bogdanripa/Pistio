@@ -61,10 +61,10 @@ data class ProblemReport(
 
         /**
          * A map correction (name, number, colour, landmark, toilets) for the team to read, or null for a live report,
-         * which everyone at the ski area sees by itself (see WayReports).
+         * or "closed for good", which reach everyone by themselves (see WayReports).
          */
         fun correction(c: Contribution, client: String): ProblemReport? =
-            if (c.kind.isTemporary) null
+            if (c.kind.isTemporary || c.kind.isShared) null
             else create(ProblemKind.MAP_WRONG, "${c.kind.label(app.pistio.core.i18n.Speech.EN)}: ${c.value}", c.authorId, c.createdAt, c.resortId, c.wayId, c.poiId,
                 c.id, c.coordinate, client)
 

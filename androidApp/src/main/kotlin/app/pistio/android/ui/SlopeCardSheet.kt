@@ -63,12 +63,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.core.Time
+import app.pistio.core.community.ClosedAnswer
+import app.pistio.core.community.ClosedForGood
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.community.LiveReportStyle
 import app.pistio.core.community.LiveReports
@@ -87,7 +88,7 @@ private val LiveGlass = Color(0xD11A2338)
 /**
  * A tapped slope or lift: the slope card (approved mockup, Dec 22). Dark header in the slope's colour with its
  * name and a live line, TAKE ME TO (only on location), "How is it right now?" one-tap tiles (only on location),
- * what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
+ * "Closed for good?" (from anywhere), what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -217,7 +218,9 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     Text(SlopeCard.oneTap(sp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val haptic = LocalHapticFeedback.current
-                SlopeCard.reportOrder.chunked(2).forEach { pair ->
+                // At large text one per row, so a word like "Crowded" isn't split.
+                val perRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 1 else 2
+                SlopeCard.reportOrder.chunked(perRow).forEach { pair ->
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { k ->
                             val on = LiveReports.mine(all, vm.userId, map.id, way.id, k, now) != null
@@ -235,6 +238,14 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
 
             NearbyReports(vm, sp, sp.texts.skierReports, way.id)
 
+            // Not only on location: people who know the place know what's gone.
+            val online by app.pistio.android.data.Connectivity.online.collectAsStateWithLifecycle()
+            val tick = LocalHapticFeedback.current
+            fun say(what: ClosedAnswer) { vm.closedForGood(way, what); tick.performHapticFeedback(HapticFeedbackType.LongPress) }
+            ClosedForGoodView(ClosedForGood.card(way, all.filter { it.resortId == map.id }, online, now, sp),
+                onClosed = { say(ClosedAnswer.CLOSED) }, onRuns = { say(ClosedAnswer.RUNS) },
+                onUndo = { say(ClosedAnswer.UNDO) })
+
             listOf(d.leadsToLabel to d.leadsTo, d.reachedFromLabel to d.reachedFrom).filter { it.second.isNotEmpty() }.forEach { (label, ways) ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CardHeading(label.uppercase())
@@ -247,7 +258,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                                 MiniBadge(w)
                                 Spacer(Modifier.width(8.dp))
                                 Text(if (same.size > 1) "$name ×${same.size}" else name, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }

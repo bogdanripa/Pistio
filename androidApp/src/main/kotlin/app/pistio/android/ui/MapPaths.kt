@@ -106,9 +106,9 @@ class PathsOverlay(private val styles: List<PathStyle>) : Overlay() {
  * the last two areas are kept.
  */
 object PisteLayersCache {
-    private val cache = LinkedHashMap<Pair<String, Int>, PisteLayers>()
+    private val cache = LinkedHashMap<String, PisteLayers>()
 
-    fun cached(map: ResortMap): PisteLayers? = synchronized(cache) { cache[map.id to map.ways.size] }
+    fun cached(map: ResortMap): PisteLayers? = synchronized(cache) { cache[map.drawnKey] }
 
     /** Builds (on the calling thread, so call it off the main thread) or returns the cached layers. */
     fun build(map: ResortMap): PisteLayers {
@@ -118,7 +118,7 @@ object PisteLayersCache {
         android.util.Log.i("PistioPerf", "PisteLayers.build ${map.id}: ${map.ways.size} ways -> ${l.lineCount} lines in " +
             "${(System.nanoTime() - t0) / 1_000_000} ms; points per level ${(0 until PisteLayers.LEVEL_MAX_ZOOM.size).map { l.pointCount(it) }}")
         synchronized(cache) {
-            cache[map.id to map.ways.size] = l
+            cache[map.drawnKey] = l
             while (cache.size > 2) cache.remove(cache.keys.first())
         }
         return l

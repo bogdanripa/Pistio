@@ -94,6 +94,14 @@ final class ScreenTourUITests: XCTestCase {
             if tap(id: "removeNickname") { shot("nickname-removed") }
             close()
         }
+        // Said on the phone only: this account has no server. The card stays, the slope leaves the map and the search.
+        for _ in 0..<4 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
+        if tap(id: "closedForGood.closed") {
+            sleep(1)
+            shot("slope-card-closed-for-good")
+            closeCard()
+            shot("map-without-the-closed-slope")
+        }
     }
 
     func test04_recording_day() {
@@ -360,6 +368,23 @@ final class ScreenTourUITests: XCTestCase {
             pageDown()
             shot("settings-largest-text-\(i)")
         }
+        // The slope card, from the search.
+        tab(0)
+        guard tap(id: "topSearch") else { return }
+        let field = app.searchFields.firstMatch
+        guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
+        field.tap()
+        field.typeText("Rastkogel")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
+        guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
+        row.tap()
+        guard tap("showOnMap") else { return }
+        shot("slope-card-largest-text")
+        guard tap(id: "closedForGood.closed") else { return }
+        sleep(1)
+        shot("slope-card-closed-for-good-largest-text")
+        _ = tap(id: "closedForGood.undo")
+        closeCard()
     }
 
     func test14_events() {
@@ -454,7 +479,7 @@ final class ScreenTourUITests: XCTestCase {
             while e.exists, e.frame.isEmpty || e.frame.minX.isInfinite, Date() < until { usleep(200_000) }
         }
         if !e.exists || !e.isHittable {
-            for _ in 0..<5 where !(e.exists && e.isHittable) { pageDown() }
+            for _ in 0..<12 where !(e.exists && e.isHittable) { pageDown() }
         }
         guard e.exists, e.isHittable else {
             if required {
@@ -532,6 +557,16 @@ final class ScreenTourUITests: XCTestCase {
         for y in [0.09, 0.14, 0.52] {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            sleep(1)
+        }
+    }
+
+    /// Closes the slope card from anywhere in it: scrolled down its button is off screen, and a drag only makes it half as tall.
+    private func closeCard() {
+        close()
+        let x = el("wayClose")
+        if x.exists && x.isHittable {
+            x.tap()
             sleep(1)
         }
     }
