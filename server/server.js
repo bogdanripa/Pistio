@@ -381,20 +381,79 @@ export function createApp({
    * An account that exists keeps the name friends know: only PUT /api/me changes it. `known` tells the app so, and
    * it doesn't ask for the name again.
    */
-  async function startSession(who, sentName) {
+  /** The account row for whoever signed in (Google or Apple), made on first sign-in: in the app, or on an invite page. */
+  async function saveUser(who, sentName) {
     const name = sentName || who.name;
-    const saved = await q(
+    return q(
       `INSERT INTO users (id, name, picture, email_hash) VALUES ($1, $2, $3, $4)
        ON CONFLICT (id) DO UPDATE SET name = CASE WHEN users.name = '${NO_NAME}' THEN EXCLUDED.name ELSE users.name END,
                                       picture = COALESCE(EXCLUDED.picture, users.picture),
                                       email_hash = COALESCE(EXCLUDED.email_hash, users.email_hash), updated_at = now()
        RETURNING name, xmax <> 0 AS existed`,
       [who.id, name, who.picture, emailHash(who.email, env.EMAIL_HASH_SALT || '')]);
+  }
+
+  async function startSession(who, sentName) {
+    const saved = await saveUser(who, sentName);
     const token = crypto.randomBytes(32).toString('base64url');
     await q('INSERT INTO sessions (token_hash, user_id) VALUES ($1, $2)', [sha256(token), who.id]);
     const me = await q(`SELECT ${PIC('users')} AS picture FROM users WHERE id = $1`, [who.id]);
     const u = saved.rows[0];
     return { token, user: { id: who.id, name: u.name, known: (u.existed && u.name !== NO_NAME) || undefined, picture: me.rows[0]?.picture || undefined } };
+  }
+
+  /**
+   * I opened an invite. A person's invite makes us friends (and puts me in their group if it had one); a
+   * group's link only puts me in the group: members see each other without being friends.
+   */
+  async function acceptInvite(me, id) {
+    const r = await q(
+      `SELECT i.id, i.from_id, i.group_id, i.group_link, i.expires_at, u.name, ${PIC('u')} AS picture
+         FROM invites i JOIN users u ON u.id = i.from_id WHERE i.id = $1`, [id]);
+    const inv = r.rows[0];
+    // Store reviewers, test accounts and real people never meet: across worlds an invite doesn't exist.
+    if (!inv || !sameWorld(me, inv.from_id)) throw new HttpError(404, 'unknown_invite');
+    const t = now();
+    if (t > inv.expires_at) throw new HttpError(410, 'expired');
+    let group = null;
+    if (inv.group_id) {
+      group = (await q(`SELECT id, owner_id FROM ski_groups g WHERE id = $1 AND ${ACTIVE('g', '$2')}`, [inv.group_id, t])).rows[0];
+      if (group && !sameWorld(me, group.owner_id)) throw new HttpError(404, 'unknown_invite');
+      if (!group && inv.group_link) throw new HttpError(410, 'expired');
+      // Whoever sent a personal invite must still be in the group: once they're out, it only makes us friends.
+      if (group && !inv.group_link && !(await inGroup(group.id, inv.from_id))) group = null;
+      if (group && !(await inGroup(group.id, me))) {
+        const n = (await q('SELECT count(*)::int AS n FROM group_members WHERE group_id = $1', [group.id])).rows[0].n;
+        if (n >= MAX_MEMBERS) {
+          if (inv.group_link) throw new HttpError(409, 'group_full');
+          group = null;
+        }
+      }
+    }
+    if (inv.from_id === me && !(inv.group_link && group)) throw new HttpError(409, 'own_invite');
+    if (!inv.group_link) {
+      // They blocked me since: the same answer as an old link. I blocked them: opening their invite takes it back.
+      if (await moderation.blockedBy(me, inv.from_id)) throw new HttpError(410, 'expired');
+      await moderation.unblock(me, inv.from_id);
+    }
+    if (inv.from_id !== me) await badgeStep('attribution', () => attributeSignup(pool, me, inv.id));
+    const made = inv.group_link ? { rowCount: 0 } : await q(
+      `INSERT INTO friendships (user_id, friend_id, since, via_invite)
+       VALUES ($1, $2, $3, $4), ($2, $1, $3, $4) ON CONFLICT DO NOTHING`, [me, inv.from_id, t, inv.id]);
+    let joined = false;
+    if (group) {
+      joined = (await q('INSERT INTO group_members (group_id, user_id, joined_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+        [group.id, me, t])).rowCount > 0;
+      if (joined) await groups.joined(group.id, me, inv.group_link, inv.from_id);
+    }
+    const state = await social(me);
+    return {
+      joined: made.rowCount > 0 || joined,
+      groupLink: inv.group_link || undefined,
+      friend: inv.group_link ? undefined : { id: inv.from_id, name: inv.name, picture: inv.picture || undefined },
+      group: group ? state.groups.find((g) => g.id === group.id) : undefined,
+      ...state,
+    };
   }
 
   // GET /api/queues: live waits, usual ones and today's forecast at a ski area.
@@ -738,58 +797,23 @@ export function createApp({
       return { ok: true };
     },
 
+    'POST /api/invites/:id/accept': async (_req, me, params) => acceptInvite(me, params.id),
+
     /**
-     * I opened an invite. A person's invite makes us friends (and puts me in their group if it had one); a
-     * group's link only puts me in the group: members see each other without being friends.
+     * The invite page (site/invite.html), for someone without the app: { credential } from Google's sign-in button.
+     * Makes their Pistio account and accepts the invite at once, so it isn't lost on the way through the store; the app,
+     * signed in with the same Google account, finds the friend already there. No session and no cookie: the page gets
+     * only who it was with, never anyone's friends.
      */
-    'POST /api/invites/:id/accept': async (_req, me, params) => {
-      const r = await q(
-        `SELECT i.id, i.from_id, i.group_id, i.group_link, i.expires_at, u.name, ${PIC('u')} AS picture
-           FROM invites i JOIN users u ON u.id = i.from_id WHERE i.id = $1`, [params.id]);
-      const inv = r.rows[0];
-      // Store reviewers, test accounts and real people never meet: across worlds an invite doesn't exist.
-      if (!inv || !sameWorld(me, inv.from_id)) throw new HttpError(404, 'unknown_invite');
-      const t = now();
-      if (t > inv.expires_at) throw new HttpError(410, 'expired');
-      let group = null;
-      if (inv.group_id) {
-        group = (await q(`SELECT id, owner_id FROM ski_groups g WHERE id = $1 AND ${ACTIVE('g', '$2')}`, [inv.group_id, t])).rows[0];
-        if (group && !sameWorld(me, group.owner_id)) throw new HttpError(404, 'unknown_invite');
-        if (!group && inv.group_link) throw new HttpError(410, 'expired');
-        // Whoever sent a personal invite must still be in the group: once they're out, it only makes us friends.
-        if (group && !inv.group_link && !(await inGroup(group.id, inv.from_id))) group = null;
-        if (group && !(await inGroup(group.id, me))) {
-          const n = (await q('SELECT count(*)::int AS n FROM group_members WHERE group_id = $1', [group.id])).rows[0].n;
-          if (n >= MAX_MEMBERS) {
-            if (inv.group_link) throw new HttpError(409, 'group_full');
-            group = null;
-          }
-        }
-      }
-      if (inv.from_id === me && !(inv.group_link && group)) throw new HttpError(409, 'own_invite');
-      if (!inv.group_link) {
-        // They blocked me since: the same answer as an old link. I blocked them: opening their invite takes it back.
-        if (await moderation.blockedBy(me, inv.from_id)) throw new HttpError(410, 'expired');
-        await moderation.unblock(me, inv.from_id);
-      }
-      if (inv.from_id !== me) await badgeStep('attribution', () => attributeSignup(pool, me, inv.id));
-      const made = inv.group_link ? { rowCount: 0 } : await q(
-        `INSERT INTO friendships (user_id, friend_id, since, via_invite)
-         VALUES ($1, $2, $3, $4), ($2, $1, $3, $4) ON CONFLICT DO NOTHING`, [me, inv.from_id, t, inv.id]);
-      let joined = false;
-      if (group) {
-        joined = (await q('INSERT INTO group_members (group_id, user_id, joined_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-          [group.id, me, t])).rowCount > 0;
-        if (joined) await groups.joined(group.id, me, inv.group_link, inv.from_id);
-      }
-      const state = await social(me);
-      return {
-        joined: made.rowCount > 0 || joined,
-        groupLink: inv.group_link || undefined,
-        friend: inv.group_link ? undefined : { id: inv.from_id, name: inv.name, picture: inv.picture || undefined },
-        group: group ? state.groups.find((g) => g.id === group.id) : undefined,
-        ...state,
-      };
+    'POST /api/invites/:id/web': async (req, _me, params) => {
+      const body = await readJson(req);
+      const credential = str(body.credential, 4096);
+      if (!credential) throw new HttpError(400, 'no_id_token');
+      let who;
+      try { who = await verify(credential, 'google'); } catch (e) { throw e instanceof HttpError ? e : new HttpError(401, 'bad_id_token'); }
+      await saveUser(who);
+      const r = await acceptInvite(who.id, params.id);
+      return { joined: r.joined, name: who.name === NO_NAME ? undefined : who.name, friend: r.friend?.name, group: r.group?.name };
     },
 
     /** Friends, groups, and friend requests waiting for an answer ({ incoming, outgoing }). */
@@ -1194,7 +1218,7 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'POST /api/visit', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/auth/test', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
+    return { method, re, names, handler, open: ['GET /api/health', 'POST /api/visit', 'POST /api/invites/:id/web', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/auth/test', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
       'GET /api/message-reports/:id', 'PUT /api/message-reports/:id', 'GET /api/closed-ways', 'PUT /api/closed-ways/:id'].includes(key) || events.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) };
   });
 

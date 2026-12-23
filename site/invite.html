@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>You're invited to ski together · Pistio</title>
-<meta name="description" content="A friend invited you to Pistio. Open the link in the app and you're friends straight away: see each other on the map and regroup easily.">
+<meta name="description" content="A friend invited you to Pistio. Create your account here and you're friends straight away: see each other on the map and regroup easily.">
 <meta name="theme-color" content="#020B22">
 <meta property="og:title" content="Ski together on Pistio">
-<meta property="og:description" content="Open in Pistio and you're friends straight away: see each other on the map and regroup easily.">
+<meta property="og:description" content="Create your account and you're friends straight away: see each other on the map and regroup easily.">
 <meta property="og:image" content="/assets/banner.jpg">
 <link rel="icon" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/icon.png">
@@ -23,6 +23,9 @@
 .invite small{display:block;margin-top:26px;color:#8b98bb;font-size:14px}
 .invite small a{color:#9fe9e3}
 .hidden{display:none!important}
+.invite #google{min-height:44px;display:flex;justify-content:center}
+.invite #error{color:#ffb4a8;min-height:1.4em;margin:12px auto 0;font-size:15px}
+.invite .steps{color:#c9d4ee;margin:0 auto 24px;font-size:16px}
 </style>
 </head>
 <body>
@@ -33,13 +36,16 @@
     <div class="avatar" id="avatar">P</div>
     <div class="kicker" id="kicker">Invite</div>
     <h1 class="display" id="title">Ski <span class="glow-text">together.</span></h1>
-    <p id="lead">Open this invite in Pistio and you're friends straight away: see each other on the map and regroup easily.</p>
-    <div class="stack">
-      <a class="btn btn-glow" id="open" href="pistio://invite/">Open in Pistio</a>
-      <a class="btn btn-ghost" id="ios" href="https://apps.apple.com/app/id6848737771">Get Pistio for iPhone</a>
-      <span class="btn btn-ghost" id="android" aria-disabled="true" style="opacity:.7;cursor:default">Android: coming soon to Google Play</span>
+    <p id="lead">Create your Pistio account and you're friends straight away: see each other on the map and regroup easily.</p>
+    <div id="join">
+      <div id="google"></div>
+      <p id="error" role="alert"></p>
     </div>
-    <small id="hint">No app yet? Install Pistio, then come back here and tap <b>Open in Pistio</b>.</small>
+    <div class="stack hidden" id="get">
+      <a class="btn btn-glow" id="ios" href="https://apps.apple.com/app/id6848737771">Get Pistio for iPhone</a>
+      <a class="btn btn-glow" id="android" href="/download/pistio.apk">Get Pistio for Android</a>
+    </div>
+    <small id="hint">Already have Pistio? <a id="open" href="pistio://invite/">Open the invite in the app</a>.</small>
     <small><a id="what" href="/">What is Pistio?</a></small>
   </div>
 </section>
@@ -70,7 +76,7 @@
     $('kicker').textContent = 'Invite';
     $('title').innerHTML = 'Broken <span class="glow-text">link.</span>';
     $('lead').textContent = 'This invite link looks cut off. Ask your friend to send it again.';
-    $('open').classList.add('hidden'); $('hint').classList.add('hidden');
+    $('join').classList.add('hidden'); $('hint').classList.add('hidden');
     return;
   }
   var name = esc(inv.fromName);
@@ -82,7 +88,7 @@
     $('kicker').textContent = 'Invite expired';
     $('title').innerHTML = 'This one <span class="glow-text">melted.</span>';
     $('lead').innerHTML = 'This invite has expired. Ask ' + name + ' for a new one.';
-    $('open').classList.add('hidden'); $('hint').classList.add('hidden');
+    $('join').classList.add('hidden'); $('hint').classList.add('hidden');
     return;
   }
   $('kicker').textContent = 'Invite from ' + inv.fromName;
@@ -91,7 +97,40 @@
   } else {
     $('title').innerHTML = 'Ski with <span class="glow-text">' + name + '</span>';
   }
-  $('lead').textContent = "Open it in Pistio and you're friends straight away: see each other on the map and regroup easily.";
+  $('lead').textContent = 'Create your Pistio account with Google and you and ' + inv.fromName + ' are friends straight away. Then get the app.';
+
+  // Sign in with Google here: the account is made and the invite accepted now, so it isn't lost on the way through the
+  // store. The app, signed in with the same Google account, finds the friend already there (server: POST /api/invites/:id/web).
+  var CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
+  function fail(text) { $('error').textContent = text; }
+  function done(r) {
+    var who = r.group ? esc(r.group) : esc(r.friend || inv.fromName);
+    $('kicker').textContent = r.name ? 'Welcome, ' + r.name : 'Welcome to Pistio';
+    $('title').innerHTML = r.group ? "You're in <span class=\"glow-text\">" + who + '</span>' : 'You and <span class="glow-text">' + who + '</span> are friends';
+    $('lead').innerHTML = 'Now get the app and <b>sign in with Google</b>, the same account you just used. ' + who + ' is already there.';
+    $('join').classList.add('hidden'); $('hint').classList.add('hidden'); $('get').classList.remove('hidden');
+  }
+  var s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onerror = function () { fail('Google’s sign-in didn’t load. Check your connection and reload the page.'); };
+  s.onload = function () {
+    google.accounts.id.initialize({ client_id: CLIENT, callback: function (res) {
+      fail('');
+      fetch('/api/invites/' + encodeURIComponent(inv.id) + '/web', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ credential: res.credential }),
+      }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, b: b }; }); }).then(function (x) {
+        if (x.ok) return done(x.b);
+        var e = x.b && x.b.error;
+        if (e === 'expired') fail('This invite has expired. Ask ' + inv.fromName + ' for a new one.');
+        else if (e === 'own_invite') fail('That’s your own invite. Send it to a friend.');
+        else if (e === 'group_full') fail('This group is full.');
+        else if (e === 'unknown_invite') fail('This invite doesn’t work any more. Ask ' + inv.fromName + ' for a new one.');
+        else fail('That didn’t work. Try again.');
+      }).catch(function () { fail('No connection. Try again.'); });
+    } });
+    google.accounts.id.renderButton($('google'), { shape: 'pill', size: 'large', text: 'signup_with' });
+  };
+  document.head.appendChild(s);
 })();
 </script>
 <script src="/visit.js" defer></script>
