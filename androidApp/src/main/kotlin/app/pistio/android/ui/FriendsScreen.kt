@@ -40,6 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -127,11 +130,15 @@ fun FriendsScreen(vm: AppViewModel) {
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
         HeroHeader(null, sp.texts.skiTogether) {
-            EvenButtons(Modifier.padding(top = 14.dp, end = 8.dp)) {
-                InviteButton(vm, sp, null, Modifier.heightIn(min = 48.dp), primary = true)
-                Button(onClick = { meetUp = true }, modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22376B), contentColor = Color.White)) {
-                    Text(GroupChat.meetUp(sp), fontWeight = FontWeight.Bold)
+            // The labels grow with the text size only as far as they fit on one line of a small phone (iPhone: the same).
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
+                EvenButtons(Modifier.padding(top = 14.dp, end = 8.dp)) {
+                    InviteButton(vm, sp, null, Modifier.heightIn(min = 48.dp), primary = true)
+                    Button(onClick = { meetUp = true }, modifier = Modifier.heightIn(min = 48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22376B), contentColor = Color.White)) {
+                        Text(GroupChat.meetUp(sp), fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
