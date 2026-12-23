@@ -458,7 +458,7 @@ private struct SelectionChip: View {
             HStack(spacing: 8) {
                 EntryBadge(entry: e, size: 26)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(DayInsights.companion.title(e: e, sp: model.speech)).font(.body(14, .bold)).foregroundStyle(Color.brandNavy).fitLines(2)
+                    Text(DayInsights.companion.title(e: e, sp: model.speech)).font(.body(14, .bold)).foregroundStyle(Color.brandNavy).fitName()
                     Text(DayInsights.companion.subtitle(e: e, sp: model.speech)).font(.body(12)).foregroundStyle(Color(white: 0.35)).fitLines(2)
                 }
             }

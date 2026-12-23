@@ -24,11 +24,11 @@ struct GuidanceBanner: View {
                     .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     if nav.awaitingStart {
-                        Text(sentence(nav.title ?? texts.route)).font(.title3.bold()).fitLines(2, scale: 0.85)
+                        Text(sentence(nav.title ?? texts.route)).font(.title3.bold()).fitLines(3, scale: 0.85)
                         Text(nav.arrivalLine).font(.body(16, .heavy)).foregroundStyle(Color.brandBlue)
                         if let r = nav.route { Text(RouteAdvice.shared.detailLine(route: r, sp: model.speech)).font(.caption).foregroundStyle(.secondary) }
                     } else if let area = nav.previewArea {
-                        Text(sentence(nav.title ?? texts.route)).font(.title3.bold()).fitLines(2, scale: 0.85)
+                        Text(sentence(nav.title ?? texts.route)).font(.title3.bold()).fitLines(3, scale: 0.85)
                         Text(texts.directionsStartOnceYoureAt(previewArea: area)).font(.caption)
                     } else if nav.state == .arrived {
                         Text(texts.youveArrived).font(.title3.bold())
@@ -42,7 +42,7 @@ struct GuidanceBanner: View {
                             Text(d < 1000 ? "\(Int((d / 10).rounded() * 10)) m" : Format.distance(d)).font(.title2.bold().monospacedDigit())
                         }
                         Text(nav.next?.short_ ?? texts.followTheRouteTo + " " + (nav.title ?? texts.yourDestination))
-                            .font(.subheadline.weight(.medium)).lineLimit(2)
+                            .font(.subheadline.weight(.medium)).fitLines(3, scale: 0.85)
                     }
                 }
                 Spacer(minLength: 0)
