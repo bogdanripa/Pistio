@@ -15,8 +15,6 @@ Six principles, in priority order when they clash:
 5. **Same soul on both phones.** iOS and Android share layout, color, type and copy. Only system controls (sheets, back, share) follow each platform.
 6. **Likely actions loud, rare ones tucked away.** On every screen, ask what people will most probably do there. Those actions are big buttons, easy to spot without reading. Actions people rarely take stay possible and easy to find, but tucked away: in a menu, under "Report a problem" or "Fix the map", or at the bottom of the screen, never a big card in the middle (Bogdan, 23 Dec 2026). Example: "Closed for good?" on a lift is rare, so it lives under Report a problem, not as a card on every lift.
 
-**Rule for every screen (Bogdan, 23 Dec 2026): popular actions loud, rare actions tucked away.** For each screen, list what a user can do there and ask: are the most likely actions easy to spot? Are the unlikely ones still possible, but hidden away? Popular actions are big buttons you can't miss. Actions people rarely use stay reachable and easy to find (under Report a problem, a ⋯ menu, a second level), but never sit on the screen competing with the main ones. Example: "Closed for good?" was a full card on every slope and lift; it belongs under Report a problem.
-
 Reference mood: Burton and Red Bull snow graphics, Strava's bold stats, Apple Fitness rings, Duolingo's celebratory micro-moments. Not: Apple Settings, Google Forms, enterprise dashboards.
 
 ## What we never ship
@@ -191,7 +189,6 @@ Every page we serve (site, forms, event pages, `/admin`) is reviewed like a scre
 
 ### For each screen
 
-- [ ] List what the user can do on the screen, most likely first. The likely actions are the biggest, easiest things to spot; rare ones are reachable but tucked away (menu, Report a problem, second level), never competing on the screen.
 - [ ] The tour's stops for the touched screens pass and someone has looked at their pages.
 - [ ] Every touched screen is on the build's list, with its result.
 - [ ] No text truncated with "..." at default and largest text size.
