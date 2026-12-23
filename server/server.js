@@ -11,7 +11,8 @@ import { createShakeMatcher } from './shake.js';
 import crypto from 'node:crypto';
 import { FOUNDER_SCHEMA, founderProgress, attributeSignup, syncBadgeDay, badgeStep, badges, badgeShare } from './founders.js';
 import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
-import { dashboard, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
+import { reports, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
+import { OVERVIEW_SCHEMA, overviewReport, overviewRollup } from './overview.js';
 import pg from 'pg';
 import nodemailer from 'nodemailer';
 import zlib from 'node:zlib';
@@ -40,7 +41,8 @@ import { BRIEFING_SCHEMA, briefingRoutes } from './briefing.js';
 import { EVENTS_SCHEMA, eventRoutes } from './events.js';
 import { eventPageRoutes } from './eventpages.js';
 import { SUBMISSIONS_SCHEMA, eventSubmitRoutes } from './eventsubmit.js';
-import { ADMIN_PATH, eventAdmin } from './eventadmin.js';
+import { eventAdmin } from './eventadmin.js';
+import { desk, resortNames, staffRoutes } from './staff.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
 import { WEBCAM_RETIRED, WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
@@ -425,15 +427,15 @@ export function createApp({
     for (const r of out) if (r.status === 'rejected') console.error('admin notice:', r.reason?.message);
   };
   // Events: the feed, saves and notices; the web page; and the staff page.
-  const eventCtx = { q, pool, HttpError, readJson, now, push, RAW, env, verify, client: GOOGLE_WEB_CLIENT, clientIp, limit: eventLimit, notifyAdmin, ...eventOptions };
+  const eventCtx = { q, pool, HttpError, readJson, now, push, RAW, env, verify, client: GOOGLE_WEB_CLIENT, clientIp, limit: eventLimit, notifyAdmin, maps, ...eventOptions };
   const events = eventRoutes(eventCtx);
   const eventPages = eventPageRoutes(eventCtx);
   const eventForm = eventSubmitRoutes(eventCtx);
-  const staffEvents = eventAdmin(eventCtx);
+  const resorts = resortNames();
   const moderation = moderationRoutes({ q, HttpError, readJson, str, now, PIC, notifyAdmin, adminKey: env.RELEASE_KEY, limit: reportLimit });
 
   const pace = paceRoutes({ q, readJson, HttpError, now, limit: paceLimit });
-  const problems = problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, limit: problemLimit });
+  const problems = problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, limit: problemLimit, resorts });
 
   const requests = friendRequestRoutes({
     q, HttpError, readJson, str, now, PIC, social, push, moderation, salt: env.EMAIL_HASH_SALT || '',
@@ -448,8 +450,25 @@ export function createApp({
   const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
   const reengage = reengageRoutes({ q, HttpError, readJson, str, now, push, ...reengageTiming });
   const areaPoints = maps?.points;
-  const conditions = conditionsRoutes({ q, areaPoints, HttpError, readJson, str, now, notifyAdmin, adminKey: env.RELEASE_KEY, ...conditionsOptions });
+  const conditions = conditionsRoutes({ q, areaPoints, HttpError, readJson, str, now, notifyAdmin, adminKey: env.RELEASE_KEY, resorts, ...conditionsOptions });
   const briefing = briefingRoutes({ q, areaPoints, HttpError, readJson, str, now, push, weather: conditions.weather, ...briefingTiming });
+
+  const closedWays = closedWayRoutes({ q, HttpError, readJson, str, now, adminKey: env.RELEASE_KEY, maps, admins, resorts });
+
+  // The pages under /admin: one part each, and how many things wait on each for a decision (the numbers on the tabs).
+  const desks = { closed: closedWays.staff, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
+  const overview = overviewReport(q);
+  const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
+    events: { role: 'events', handle: eventAdmin(eventCtx) },
+    overview: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await overview()) },
+    analytics: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await reports(q)) },
+    ...Object.fromEntries(Object.entries(desks).map(([name, d]) => [name, { role: 'moderation', handle: desk({ HttpError, readJson }, d) }])),
+    waiting: { handle: async (_req, _res, _rest, _email, json, may) => {
+      const counts = [...(may.events ? [['events', q("SELECT count(*)::int AS n FROM event_submissions WHERE status = 'new'").then((r) => r.rows[0].n)]] : []),
+        ...(may.moderation ? Object.entries(desks).map(([name, d]) => [name, d.waiting()]) : [])];
+      json(Object.fromEntries(await Promise.all(counts.map(async ([name, n]) => [name, await n]))));
+    } },
+  } });
 
   const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore,
     onRecording: (me, day) => badgeStep('day', () => syncBadgeDay(pool, me, day, resortBoxes, now())) });
@@ -481,7 +500,7 @@ export function createApp({
     ...eventPages.routes,
     ...eventForm.routes,
     ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin, admins }),
-    ...closedWayRoutes({ q, HttpError, readJson, str, now, adminKey: env.RELEASE_KEY, maps, admins }),
+    ...closedWays.routes,
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
@@ -1200,12 +1219,7 @@ export function createApp({
     try {
       if (req.method === 'GET' && path === '/.well-known/apple-app-site-association') return send(res, 200, AASA);
       if (req.method === 'GET' && path === '/.well-known/assetlinks.json') return send(res, 200, ASSETLINKS);
-      if (path === '/api/admin/reactivation' && ['GET', 'POST'].includes(req.method)) {
-        return await dashboard(req, res, q, {
-          email: env.ANALYTICS_EMAIL, client: GOOGLE_WEB_CLIENT, verify, readJson,
-        });
-      }
-      if (path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`)) return await staffEvents(req, res, path);
+      if (await staff(req, res, path)) return undefined;
       for (const r of compiled) {
         const m = r.re.exec(path);
         if (!m) continue;
@@ -1254,6 +1268,7 @@ export async function migrate(pool) {
   await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(PACE_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
   await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
+  await pool.query(OVERVIEW_SCHEMA); // last: its view reads the other tables
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -1296,6 +1311,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const refreshMetrics = async () => {
       try { await rollup(pool); }
       catch (e) { console.error('reactivation:', e.message); }
+      try { await overviewRollup(pool); }
+      catch (e) { console.error('overview:', e.message); }
       const next = new Date();
       next.setUTCHours(24, 5, 0, 0);
       setTimeout(refreshMetrics, next.getTime() - Date.now()).unref();

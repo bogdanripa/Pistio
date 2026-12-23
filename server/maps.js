@@ -112,6 +112,13 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     return (bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzip(bytes) : bytes).toString('utf8');
   }
 
+  /** The tags of every slope and lift on one area's published map, by way id; null when it has none. */
+  async function ways(id) {
+    const a = areas.find((x) => x.id === id);
+    const body = a && await read(a);
+    return body ? new Map(JSON.parse(body).elements.filter((e) => e.type === 'way' && e.tags).map((e) => [e.id, e.tags])) : null;
+  }
+
   /** Areas whose points someone is waiting for, so ten phones asking make one fetch. */
   const wanted = new Set();
   let line = Promise.resolve();
@@ -134,6 +141,14 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     const row = (await q('SELECT points FROM area_points WHERE id = $1', [a.id])).rows[0];
     if (!row) want(a);
     return row?.points ?? null;
+  }
+
+  /** Someone will look at [spot] soon (an event there was published): its area's map is fetched ahead of its turn if it has none, and kept fresh. */
+  async function prepare(spot) {
+    const a = findArea(areas, { center: spot });
+    if (!a) return null;
+    if (!(await q('UPDATE map_files SET opened_at = $2 WHERE id = $1', [a.id, now()])).rowCount) want(a);
+    return a.id;
   }
 
   /**
@@ -259,5 +274,5 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     } finally { running = false; }
   }
 
-  return { get, run, due, publish, points, fillPoints, dropClosed, dropFrom, fetchAgain };
+  return { get, run, due, publish, points, prepare, fillPoints, dropClosed, dropFrom, fetchAgain, ways };
 }

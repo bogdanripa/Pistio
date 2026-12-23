@@ -7,7 +7,7 @@
 //    admin. Only words somebody wrote to the reporter are copied, never the reporter's own.
 //  - A moderator (Bearer RELEASE_KEY) closes a report and can stop someone's typed messages; one-tap ones still work,
 //    so "Need help" always gets through.
-import { isSandbox } from './testaccounts.js';
+import { isSandbox, worldSql } from './testaccounts.js';
 
 /** SQL that's true unless $a or $b has blocked the other. */
 export const NOT_BLOCKED = (a, b) => `NOT EXISTS (SELECT 1 FROM blocks bl WHERE (bl.user_id = ${a} AND bl.blocked_id = ${b})
@@ -91,6 +91,37 @@ export function moderationRoutes(ctx) {
       [t - CLOSED_REPORT_S, t - OPEN_REPORT_S])).rowCount;
   }
 
+  /** dismiss | stop_texts | allow_texts closes the report. */
+  async function closeReport(id, action) {
+    if (!['dismiss', 'stop_texts', 'allow_texts'].includes(action)) throw new HttpError(400, 'bad_action');
+    const r = (await q(`UPDATE message_reports SET status = $2, closed_at = $3 WHERE id = $1 RETURNING reported_id`,
+      [id, action === 'dismiss' ? 'dismissed' : 'handled', now()])).rows[0];
+    if (!r) throw new HttpError(404, 'not_found');
+    if (action !== 'dismiss') await q('UPDATE users SET texts_stopped = $2 WHERE id = $1', [r.reported_id, action === 'stop_texts']);
+    log.log('message report: closed', JSON.stringify({ id, action }));
+    return { ok: true };
+  }
+
+  /** The page at /admin/messages/ (staff.js). What store reviewers and test accounts report isn't for us. */
+  const REAL = `(r.reporter_id IS NULL OR ${worldSql('r.reporter_id')} = 'real')`;
+  const staff = {
+    list: async () => ({
+      reports: (await q(`SELECT r.id, r.messages, r.at, u.name, u.texts_stopped AS "textsStopped",
+            (SELECT count(*)::int FROM message_reports o WHERE o.reported_id = r.reported_id) AS reports
+          FROM message_reports r JOIN users u ON u.id = r.reported_id WHERE r.status = 'open' AND ${REAL} ORDER BY r.at DESC`)).rows,
+      stopped: (await q('SELECT id, name FROM users WHERE texts_stopped ORDER BY name')).rows,
+    }),
+    /** { id, action } closes a report; { userId, action: allow_texts } lets someone write again, also once their report is gone. */
+    decide: async (b) => {
+      if (b.userId === undefined) return closeReport(str(b.id, 64), b.action);
+      if (b.action !== 'allow_texts') throw new HttpError(400, 'bad_action');
+      if (!(await q('UPDATE users SET texts_stopped = false WHERE id = $1', [str(b.userId, 200)])).rowCount) throw new HttpError(404, 'not_found');
+      log.log('typed messages: allowed again');
+      return { ok: true };
+    },
+    waiting: async () => (await q(`SELECT count(*)::int AS n FROM message_reports r WHERE status = 'open' AND ${REAL}`)).rows[0].n,
+  };
+
   const routes = {
     /** Block someone: { userId }. Doing it twice is fine (the phone may send it again after a lost answer). */
     'POST /api/blocks': async (req, me) => {
@@ -135,8 +166,7 @@ export function moderationRoutes(ctx) {
       log.log('message report: opened', JSON.stringify({ id }));
       // The words themselves stay on the server: the notice only says there's something to read. Never for store reviewers.
       if (made.rowCount && !isSandbox(me)) {
-        notifyAdmin(`Typed messages reported (${id})\n${texts.length} message(s). Read it: GET /api/message-reports/${id}. `
-          + `Close it: PUT /api/message-reports/${id} { "action": "dismiss" | "stop_texts" | "allow_texts" }.`).catch(() => {});
+        notifyAdmin(`Typed messages reported (${id})\n${texts.length} message(s). Read and decide: https://pistioapp.com/admin/messages/`).catch(() => {});
       }
       return { ok: true };
     },
@@ -155,14 +185,7 @@ export function moderationRoutes(ctx) {
     /** Moderation: { action: dismiss | stop_texts | allow_texts } closes the report. */
     'PUT /api/message-reports/:id': async (req, _me, params) => {
       mustBeAdmin(req);
-      const { action } = await readJson(req, 4096);
-      if (!['dismiss', 'stop_texts', 'allow_texts'].includes(action)) throw new HttpError(400, 'bad_action');
-      const r = (await q(`UPDATE message_reports SET status = $2, closed_at = $3 WHERE id = $1 RETURNING reported_id`,
-        [params.id, action === 'dismiss' ? 'dismissed' : 'handled', now()])).rows[0];
-      if (!r) throw new HttpError(404, 'not_found');
-      if (action !== 'dismiss') await q('UPDATE users SET texts_stopped = $2 WHERE id = $1', [r.reported_id, action === 'stop_texts']);
-      log.log('message report: closed', JSON.stringify({ id: params.id, action }));
-      return { ok: true };
+      return closeReport(params.id, (await readJson(req, 4096)).action);
     },
   };
 
@@ -170,5 +193,5 @@ export function moderationRoutes(ctx) {
     if (!adminKey || req.headers.authorization !== `Bearer ${adminKey}`) throw new HttpError(401, 'no_admin_key');
   }
 
-  return { routes, blocked, blockedBy, unblock, purge };
+  return { routes, staff, blocked, blockedBy, unblock, purge };
 }

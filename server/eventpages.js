@@ -6,7 +6,9 @@ import { dateRange, placeOf } from './eventrules.js';
 const IOS_APP = 'https://apps.apple.com/app/id6848737771';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const CSS = `/style.css?v=${String(process.env.GIT_SHA || 'dev').slice(0, 8)}`;
+/** Ends the address of the site's scripts and styles, so that a deploy is seen at once. */
+export const VERSION = String(process.env.GIT_SHA || 'dev').slice(0, 8);
+const CSS = `/style.css?v=${VERSION}`;
 
 export function html(res, status, body, { script = "'none'", form = "'none'", cache = 'no-store', connect = "'none'", more = '' } = {}) {
   res.writeHead(status, {
@@ -16,7 +18,7 @@ export function html(res, status, body, { script = "'none'", form = "'none'", ca
   res.end(body);
 }
 
-export const page = ({ title, description, body, head = '', style = '' }) => `<!doctype html>
+export const page = ({ title, description, body, head = '', late = '', style = '' }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -29,7 +31,7 @@ export const page = ({ title, description, body, head = '', style = '' }) => `<!
 ${head}<link rel="icon" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/icon.png">
 <link rel="stylesheet" href="${CSS}">
-<style>${style}</style>
+${late}<style>${style}</style>
 </head>
 <body>
 <header class="nav"><div class="wrap"><a class="brand" href="/"><img src="/assets/icon.png" alt="">Pistio</a></div></header>
