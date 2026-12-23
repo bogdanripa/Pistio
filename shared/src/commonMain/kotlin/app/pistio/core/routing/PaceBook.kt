@@ -145,16 +145,32 @@ data class PaceBook(
         return copy(slopes = newSlopes, walk = newWalk, liftWaits = newWaits, liftRides = newRides)
     }
 
-    /** "1.15× on reds (from 12 runs)", one line per colour with enough runs; the flat and lifts after. */
-    fun summary(sp: Speech): List<String> {
+    /**
+     * How fast this skier is on each colour ([KEYS]) and on [FLAT] (m/s, as the router counts it for [base]),
+     * where at least [MIN_RUNS_SHOWN] runs say so.
+     */
+    fun speeds(base: SkierProfile): Map<String, Double> {
+        val out = slopes.filterValues { it.runs >= MIN_RUNS_SHOWN }.mapValues { (k, s) -> s.factor * base.levelSpeedOn(PisteDifficulty.fromOsm(k)) }
+        return if (walk.runs >= MIN_RUNS_SHOWN) out + (FLAT to walk.factor * base.skateSpeed) else out
+    }
+
+    /**
+     * "1.15× on reds (from 12 runs)": this skier against the median one ([ref]), one line per colour with enough
+     * runs, then the flat and the lifts. Only what's shown: the router keeps using [apply].
+     */
+    fun summary(sp: Speech, base: SkierProfile, ref: PaceReference): List<String> {
         val out = mutableListOf<String>()
+        val mine = speeds(base)
         for (k in KEYS) {
-            val s = slopes[k] ?: continue
-            if (s.runs < MIN_RUNS_SHOWN) continue
-            val f = effective(s, SLOPE_HALF_WEIGHT)
-            out += sp.texts.onFromRuns(times = times(f), plural = plural(k, sp), runs = s.runs)
+            val speed = mine[k] ?: continue
+            val runs = slopes.getValue(k).runs
+            val median = ref.speeds[k]
+            out += if (median == null) sp.texts.paceNothingToCompare(plural(k, sp))
+                else sp.texts.onFromRuns(times = times(speed / median), plural = plural(k, sp), runs = runs)
         }
-        if (walk.runs >= MIN_RUNS_SHOWN) out += sp.texts.onTheFlat(times(effective(walk, WALK_HALF_WEIGHT)))
+        val flat = mine[FLAT]
+        val flatMedian = ref.speeds[FLAT]
+        if (flat != null && flatMedian != null) out += sp.texts.onTheFlat(times(flat / flatMedian))
         val lifts = liftWaits.values.sumOf { it.size }
         if (lifts >= MIN_RUNS_SHOWN) {
             val m = median(liftWaits.values.flatten())
@@ -168,6 +184,8 @@ data class PaceBook(
     companion object {
         /** Colours in the order Settings lists them. */
         val KEYS = listOf("novice", "easy", "intermediate", "advanced", "expert", "unknown")
+        /** Skating and walking between lifts, next to [KEYS]. */
+        const val FLAT = "flat"
         const val SLOPE_HALF_WEIGHT = 20 * 60.0
         const val WALK_HALF_WEIGHT = 10 * 60.0
         const val LIFT_HALF_WEIGHT = 3.0
@@ -188,6 +206,15 @@ data class PaceBook(
 
         fun decode(s: String?): PaceBook = s?.takeIf { it.isNotBlank() }
             ?.let { runCatching { json.decodeFromString(serializer(), it) }.getOrNull() } ?: PaceBook()
+
+        /** A made-up skier for screenshots and UI tests (the screen tour), one colour without a median included. */
+        fun sample(): PaceBook = PaceBook(
+            slopes = mapOf("novice" to PaceStat(0.6, 8, 900.0), "easy" to PaceStat(0.62, 96, 9000.0),
+                "intermediate" to PaceStat(0.75, 101, 9000.0), "advanced" to PaceStat(0.86, 22, 2500.0)),
+            walk = PaceStat(0.6, 12, 1500.0),
+            liftWaits = mapOf("chair_lift" to List(15) { 120.0 }, "gondola" to List(15) { 150.0 }),
+            learnedDays = listOf("sample"),
+        )
 
         /**
          * The profile the router uses: [base] with your pace from [book]; while the book has no slopes yet,
