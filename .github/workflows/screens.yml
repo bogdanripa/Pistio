@@ -21,14 +21,19 @@ on:
       phones:
         description: Which phones
         type: choice
-        options: [all, iphone, android]
+        options: [all, iphone, iphone-se, iphone-17, android]
         default: all
+      lang:
+        description: Which language
+        type: choice
+        options: [both, en, ro]
+        default: both
       only:
         description: 'Only these stops, by number (empty: the whole tour)'
         default: ''
 
 concurrency:
-  group: screens-${{ github.ref }}-${{ inputs.phones }}-${{ inputs.only }}
+  group: screens-${{ github.ref }}-${{ inputs.phones }}-${{ inputs.lang }}-${{ inputs.only }}
   cancel-in-progress: true
 
 permissions:
@@ -42,8 +47,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phone: ['iPhone SE (3rd generation)', 'iPhone 17']
-        lang: [en, ro]
+        phone: ${{ fromJSON(inputs.phones == 'iphone-se' && '["iPhone SE (3rd generation)"]' || inputs.phones == 'iphone-17' && '["iPhone 17"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
+        lang: ${{ fromJSON(inputs.lang == 'en' && '["en"]' || inputs.lang == 'ro' && '["ro"]' || '["en", "ro"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -79,14 +84,14 @@ jobs:
           retention-days: 14
 
   android:
-    if: inputs.phones != 'iphone'
+    if: ${{ !startsWith(inputs.phones, 'iphone') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         phone: [small, regular]
-        lang: [en, ro]
+        lang: ${{ fromJSON(inputs.lang == 'en' && '["en"]' || inputs.lang == 'ro' && '["ro"]' || '["en", "ro"]') }}
         pr: ["${{ github.event_name == 'pull_request' }}"]
         exclude: # a pull request: both phones and both languages, once each
           - { pr: 'true', phone: small, lang: en }
