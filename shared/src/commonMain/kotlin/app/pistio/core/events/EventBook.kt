@@ -70,8 +70,8 @@ data class EventBook(
 
     /** What I saved, until it's over. */
     fun savedNow(now: Double): List<SkiEvent> = saved.filter { it.phase(now) != EventPhase.ENDED }
-    fun newOnes(mine: List<SkiEvent>): Int = mine.count { it.id !in seen && !isSaved(it.id) }
-    fun hasNew(mine: List<SkiEvent>): Boolean = newOnes(mine) > 0
+    fun unseen(mine: List<SkiEvent>): Int = mine.count { it.id !in seen && !isSaved(it.id) }
+    fun hasNew(mine: List<SkiEvent>): Boolean = unseen(mine) > 0
     fun seeing(mine: List<SkiEvent>): EventBook = copy(seen = seen + mine.map { it.id })
     fun find(slug: String): SkiEvent? = saved.firstOrNull { it.slug == slug } ?: events.firstOrNull { it.slug == slug }
 

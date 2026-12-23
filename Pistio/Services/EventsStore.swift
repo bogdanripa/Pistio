@@ -51,7 +51,7 @@ final class EventsStore {
         book.page(who: who, words: words(sp), now: Date().epoch, loading: loading, failed: failed)
     }
     /// How many I haven't seen yet (a tab bar on iPhone has numbers, not dots).
-    var newOnes: Int { Int(book.newOnes(mine: book.forMe(who: who, now: Date().epoch))) }
+    var newOnes: Int { Int(book.unseen(mine: book.forMe(who: who, now: Date().epoch))) }
 
     func countryName(_ code: String) -> String { Self.name(code, Format.locale) }
     nonisolated private static func name(_ code: String, _ locale: Locale) -> String { locale.localizedString(forRegionCode: code) ?? code }

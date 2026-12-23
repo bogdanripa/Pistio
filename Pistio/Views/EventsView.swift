@@ -1,6 +1,7 @@
 import SwiftUI
 import EventKit
 import EventKitUI
+import SafariServices
 import Shared
 
 /// The Events tab: the next one large, the others by when they are, what I saved, and "Add a new community event".
@@ -547,4 +548,11 @@ private struct AddToCalendar: UIViewControllerRepresentable {
             done()
         }
     }
+}
+
+/// The organizer's page, inside the app.
+private struct SafariView: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
+    func updateUIViewController(_ vc: SFSafariViewController, context: Context) {}
 }

@@ -15,7 +15,11 @@ struct RoutePrefsRows: View {
 
     private func row(_ title: String, _ colour: Color, _ value: SlopeChoice, _ set: @escaping (SlopeChoice) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label { Text(title).foregroundStyle(Color.brandInk) } icon: { Circle().fill(colour).frame(width: 14, height: 14) }
+            // Not a Label: at the largest text its second line goes under the dot.
+            HStack(spacing: 12) {
+                Circle().fill(colour).frame(width: 14, height: 14)
+                Text(title).foregroundStyle(Color.brandInk).fixedSize(horizontal: false, vertical: true)
+            }
             Picker(title, selection: Binding(get: { value }, set: set)) {
                 ForEach(SlopeChoice.entries, id: \.self) { c in Text(c.label(s: model.speech)).tag(c) }
             }
