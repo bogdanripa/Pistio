@@ -99,7 +99,7 @@ final class ScreenTourUITests: XCTestCase {
         if tap(id: "closedForGood.closed") {
             sleep(1)
             shot("slope-card-closed-for-good")
-            close()
+            closeCard()
             shot("map-without-the-closed-slope")
         }
     }
@@ -339,6 +339,37 @@ final class ScreenTourUITests: XCTestCase {
         shot("ski-route-map")
     }
 
+    /// Opening hours, where they show: a lift's card and a resort's page, at the normal and the largest text.
+    func test12_opening_hours() {
+        for (size, name) in [([], ""), (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], "-largest-text")] {
+            launch(size)
+            _ = el("startButton").waitForExistence(timeout: 90)
+            if tap(id: "topSearch") {
+                let field = app.searchFields.firstMatch
+                _ = field.waitForExistence(timeout: 5)
+                field.tap()
+                field.typeText("Ahornbahn")
+                let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ahornbahn'")).firstMatch
+                if row.waitForExistence(timeout: 10) { row.tap() } else { XCTFail("the lift isn't found") }
+                sleep(1)
+                if tap("showOnMap") {
+                    XCTAssertTrue(el("liftHours").waitForExistence(timeout: 15), "no hours on the lift's card")
+                    shot("lift-card\(name)")
+                    app.scrollViews.firstMatch.swipeUp()
+                    shot("lift-card-below\(name)")
+                }
+            }
+            launch(size, at: Self.bucharest)
+            if tap(id: "exploreResorts") {
+                let sinaia = el("exploreRow_ska-249b71bbd0")
+                for _ in 0..<8 where !(sinaia.exists && sinaia.isHittable) { pageDown() }
+                if sinaia.exists { sinaia.tap() } else { XCTFail("Sinaia isn't in the list") }
+                XCTAssertTrue(el("resortHours").waitForExistence(timeout: 10), "no hours on the resort's page")
+                shot("resort-page-hours\(name)")
+            }
+        }
+    }
+
     /// The four tabs at the largest text.
     func test11_largest_text() {
         launch(["-demoGroup", "YES", "-demoPace", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
@@ -347,10 +378,11 @@ final class ScreenTourUITests: XCTestCase {
             sleep(2)
             shot("\(name)-largest-text")
         }
-        if tap("settings") { for i in 1...9 {
+        guard tap("settings") else { return }
+        for i in 1...9 {
             pageDown()
             shot("settings-largest-text-\(i)")
-        } }
+        }
         // The slope card, from the search.
         tab(0)
         guard tap(id: "topSearch") else { return }
@@ -367,6 +399,7 @@ final class ScreenTourUITests: XCTestCase {
         sleep(1)
         shot("slope-card-closed-for-good-largest-text")
         _ = tap(id: "closedForGood.undo")
+        closeCard()
     }
 
     func test12_my_messages() {
@@ -495,6 +528,16 @@ final class ScreenTourUITests: XCTestCase {
         for y in [0.09, 0.14, 0.52] {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            sleep(1)
+        }
+    }
+
+    /// Closes the slope card from anywhere in it: scrolled down its button is off screen, and a drag only makes it half as tall.
+    private func closeCard() {
+        close()
+        let x = el("wayClose")
+        if x.exists && x.isHittable {
+            x.tap()
             sleep(1)
         }
     }

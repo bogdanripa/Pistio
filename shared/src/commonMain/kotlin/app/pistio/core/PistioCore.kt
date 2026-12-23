@@ -148,9 +148,9 @@ object PistioCore {
         map.ways.values.filter { it.isNamed && it.type != WayType.CONNECTOR }.groupBy { it.isLift to it.name }.values
             .sortedBy { it.first().id }.filterIndexed { i, _ -> i % 4 == 0 }.flatten().mapTo(mutableSetOf()) { it.id }
 
-    /** Routing conditions for now, with lift closing time and fresh community reports folded in. */
-    fun conditions(now: Double, liftsCloseAt: Double?, contributions: List<Contribution>): RoutingConditions =
-        RoutingConditions(now = now, liftsCloseAt = liftsCloseAt).applying(contributions)
+    /** Routing conditions for now on [map], with its lifts' hours and fresh community reports folded in. */
+    fun conditions(now: Double, map: ResortMap?, contributions: List<Contribution>): RoutingConditions =
+        RoutingConditions(now = now, liftHours = map?.let { app.pistio.core.routing.LiftHours.today(it, now) }).applying(contributions)
 
     fun recommend(planner: MeetUpPlanner, group: List<Participant>): List<MeetUpPlan> = planner.recommend(group)
 
