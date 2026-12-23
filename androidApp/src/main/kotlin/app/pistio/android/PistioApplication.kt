@@ -217,6 +217,13 @@ class AppContainer(app: Application) {
             }
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
+    private suspend fun syncReports() {
+        resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
+    }
+
+    /** What I just said about a slope or lift, without waiting for the next round. */
+    fun sendReports() { scope.launch { syncReports() } }
+
     /** Google account id once signed in (the only sign-in method). */
     val userId: String get() = account.account.value?.userId ?: "device:${settings.deviceId}"
 
@@ -522,9 +529,7 @@ class AppContainer(app: Application) {
         account.account.value?.let { settings.nameIsOf(it.id) } ?: forgetPeople()
         friends.checkFriends = { connectServer(null) }
         friends.afterPoll = { rideShares.poll() }
-        friends.everyRound = {
-            resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
-        }
+        friends.everyRound = { syncReports() }
         // Friends mode or group mode: what the map shows of who the server sent.
         friends.shows = { f -> SkiMode.shows(f.id, f.isFriend, social.skiGroup()) }
         scope.launch { combine(social.mode, social.graph) { m, g -> m to g }.collect { friends.refilter() } }

@@ -358,17 +358,18 @@ final class AppModel {
             await self?.rideShares.poll()
         }
         friends.everyRound = { [weak self] in
-            guard let self else { return }
-            if let map = self.resorts.current {
-                await self.contributions.syncReports(map: map, currentUser: { self.userId }, server: self.server,
-                                                     foreground: self.friends.foreground)
-            }
+            await self?.syncReports()
         }
         friends.heading = { [weak self] in self?.headingTo }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
             return self.map?.nearestWay(to: p.coordinate, maxDistance: 40)?.displayName
         }
+    }
+
+    private func syncReports() async {
+        guard let map = resorts.current else { return }
+        await contributions.syncReports(map: map, currentUser: { self.userId }, server: server, foreground: friends.foreground)
     }
 
     /// Pull to refresh on Friends: friends, groups and their live locations.
@@ -856,6 +857,14 @@ final class AppModel {
         contributions.submit(Contribution.companion.create(
             kind: kind, resortId: map.id, wayId: way?.id, coordinate: coord, value: value,
             authorId: userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy, poiId: nil))
+    }
+
+    /// "Closed for good?" about `way`, from anywhere. It goes to the server at once if it can, else with the next round.
+    func closedForGood(_ way: MapWay, _ answer: ClosedAnswer) {
+        guard let map else { return }
+        contributions.closedForGood(way, answer, on: map, by: userId)
+        Diag.log("report", "closed_for_good", ["answer": answer.name, "way": way.id])
+        Task { await syncReports() }
     }
 
     /// One-tap live report ("crowded", "accident", …) where I am, about `way` (the lift or slope I'm on, or the one
