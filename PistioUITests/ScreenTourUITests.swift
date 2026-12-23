@@ -158,8 +158,14 @@ final class ScreenTourUITests: XCTestCase {
             _ = tap(id: "drawerHandle")
             shot("recording-half-way")
         }
+        // Closed by a tap on an empty spot of the drawer, right under the question on every phone: near the top of the
+        // screen is the search, and a tap that got through opened it.
+        let grip = el("drawerHandle").frame
         guard tap("finishSkiDay") else { return }
-        question("finish-question") { tap("finishSkiDay") }
+        question("finish-question", dismiss: {
+            self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0)).withOffset(CGVector(dx: 0, dy: grip.midY + 45)).tap()
+            sleep(1)
+        }) { tap("finishSkiDay") }
         guard tap("finishAndSave") else { return }
         _ = here(el("bestRun"), 30)
         shot("logbook-day")
