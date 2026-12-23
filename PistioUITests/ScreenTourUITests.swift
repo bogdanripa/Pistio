@@ -370,7 +370,13 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     private func press(_ e: XCUIElement, _ what: String, required: Bool) -> Bool {
-        if !e.waitForExistence(timeout: 5) || !e.isHittable {
+        // A question that's still opening (or closing) has buttons without a place on screen yet, and asking whether one
+        // can be tapped then fails the test outright: wait until it has one.
+        if e.waitForExistence(timeout: 5) {
+            let until = Date(timeIntervalSinceNow: 5)
+            while e.exists, e.frame.isEmpty || e.frame.minX.isInfinite, Date() < until { usleep(200_000) }
+        }
+        if !e.exists || !e.isHittable {
             for _ in 0..<5 where !(e.exists && e.isHittable) { pageDown() }
         }
         guard e.exists, e.isHittable else {

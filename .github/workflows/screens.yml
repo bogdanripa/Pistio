@@ -1,8 +1,8 @@
 name: screens
 # The screen tour (docs/design-system.md): pictures of every tab, sheet, dialog and empty state. Made-up people and places only.
 #   The build that ships: every screen on all four phones, by itself when main gets a new version number (project.yml).
-#   A pull request: Android only, one language per phone. GitHub gives this repository five Macs at a time, and a full
-#   iPhone tour keeps four of them for half an hour: with one per push, compile checks and the build itself waited for hours.
+#   A pull request: Android, and the tightest iPhone (smallest phone, longest texts). GitHub gives this repository about
+#   five Macs at a time; with four iPhone tours per push, compile checks and the build itself waited for hours.
 #   By hand, any branch: choose the phones, and which stops (numbers of the tour's tests, e.g. "03 05").
 on:
   push:
@@ -10,11 +10,12 @@ on:
     paths: ['project.yml']
   pull_request:
     paths:
+      - 'Pistio/Views/**'
+      - 'PistioUITests/ScreenTourUITests.swift'
       - 'androidApp/src/main/kotlin/app/pistio/android/ui/**'
       - 'androidApp/src/androidTest/kotlin/app/pistio/android/ScreenTourTest.kt'
       - 'shared/strings/**'
-      - 'tools/screens/android.sh'
-      - 'androidApp/uitest/**'
+      - 'tools/screens/**'
       - '.github/workflows/screens.yml'
   workflow_dispatch:
     inputs:
@@ -41,14 +42,16 @@ permissions:
 
 jobs:
   iphone:
-    if: github.event_name != 'pull_request' && inputs.phones != 'android'
+    if: inputs.phones != 'android'
     runs-on: xcode-27
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      # iPhone machines are few, and the compile checks wait for the same ones. A pull request gets the tightest pair
+      # (smallest phone, longest texts); all four are for the build that goes out ("Run workflow").
       matrix:
-        phone: ${{ fromJSON(inputs.phones == 'iphone-se' && '["iPhone SE (3rd generation)"]' || inputs.phones == 'iphone-17' && '["iPhone 17"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
-        lang: ${{ fromJSON(inputs.lang == 'en' && '["en"]' || inputs.lang == 'ro' && '["ro"]' || '["en", "ro"]') }}
+        phone: ${{ fromJSON((github.event_name == 'pull_request' || inputs.phones == 'iphone-se') && '["iPhone SE (3rd generation)"]' || inputs.phones == 'iphone-17' && '["iPhone 17"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
+        lang: ${{ fromJSON((github.event_name == 'pull_request' || inputs.lang == 'ro') && '["ro"]' || inputs.lang == 'en' && '["en"]' || '["en", "ro"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -92,10 +95,6 @@ jobs:
       matrix:
         phone: [small, regular]
         lang: ${{ fromJSON(inputs.lang == 'en' && '["en"]' || inputs.lang == 'ro' && '["ro"]' || '["en", "ro"]') }}
-        pr: ["${{ github.event_name == 'pull_request' }}"]
-        exclude: # a pull request: both phones and both languages, once each
-          - { pr: 'true', phone: small, lang: en }
-          - { pr: 'true', phone: regular, lang: ro }
     env:
       IMAGE: system-images;android-35;google_apis;x86_64
       ANDROID_AVD_HOME: /home/runner/.android/avd # avdmanager and the emulator look in different places by themselves

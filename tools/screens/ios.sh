@@ -3,6 +3,7 @@
 # languages, one page of pictures each. Every run writes to a new folder (or to OUT, which must be empty).
 #   tools/screens/ios.sh                          # everything, into build/screens/ios-<time>
 #   PHONES="iPhone SE (3rd generation)" LANGS=ro tools/screens/ios.sh
+#   AT_ONCE=1 tools/screens/ios.sh                # all phones together: half the time, on a Mac with memory to spare
 #   ONLY="05 09b" tools/screens/ios.sh            # some stops, by number
 #   EARLY_BOOT=1                                  # the phones start while the app builds (GitHub; too much for a busy Mac)
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
@@ -59,10 +60,12 @@ one() { # phone, language
   return $rc
 }
 rc=0
+pids=()
+finish() { for p in ${pids[@]+"${pids[@]}"}; do wait "$p" || rc=1; done; pids=(); }
 for phone in "${PHONE_LIST[@]}"; do
-  pids=()
   for lang in $LANGS; do one "$phone" "$lang" & pids+=($!); done
-  for p in "${pids[@]}"; do wait "$p" || rc=1; done
+  [ -n "${AT_ONCE:-}" ] || finish
 done
+finish
 cat "$OUT"/*.txt
 exit $rc
