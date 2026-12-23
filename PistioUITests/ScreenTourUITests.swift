@@ -350,13 +350,18 @@ final class ScreenTourUITests: XCTestCase {
         let says = Self.texts[key] as? String ?? ""
         let under = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
         XCTAssertFalse(under.exists && under.isHittable, "\(screen): the share sheet closed by itself")
-        let x = app.buttons["Close"].firstMatch
-        if x.exists && x.isHittable { x.tap() }
-        else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.52))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        // Away again: its own Close, a tap above it, a drag down. Which one works depends on the phone.
+        let ways: [() -> Void] = [
+            { let x = self.app.buttons["Close"].firstMatch; if x.exists && x.isHittable { x.tap() } },
+            { self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() },
+            { self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.52))
+                .press(forDuration: 0.05, thenDragTo: self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))) },
+        ]
+        for close in ways where !(under.exists && under.isHittable) {
+            close()
+            sleep(2)
         }
-        sleep(2)
+        if !(under.exists && under.isHittable) { shot("\(screen)-still-open") }
     }
 
     /// A tap beside a question closes it.
