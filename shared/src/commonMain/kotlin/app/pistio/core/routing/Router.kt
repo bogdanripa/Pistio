@@ -116,8 +116,10 @@ data class RoutingConditions(
         else sp.texts.quieterThanUsualToday(x)
     }
 
-    val zone: kotlinx.datetime.TimeZone
-        get() = timeZone?.let { runCatching { kotlinx.datetime.TimeZone.of(it) }.getOrNull() } ?: kotlinx.datetime.TimeZone.currentSystemDefault()
+    /** Looked up once: a route asks for it at every lift stretch, and each lookup reads the time zone's rules again. */
+    val zone: kotlinx.datetime.TimeZone by lazy {
+        timeZone?.let { runCatching { kotlinx.datetime.TimeZone.of(it) }.getOrNull() } ?: kotlinx.datetime.TimeZone.currentSystemDefault()
+    }
 }
 
 /** One instruction: "Ski Red 53 — 1.2 km, ~4 min". */
