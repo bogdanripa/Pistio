@@ -266,6 +266,8 @@ label{display:block;font-weight:700;margin:0 0 14px}label small{font-weight:500;
 <div class="bar" id="actions"></div><h3>History</h3><table id="history"></table></form></main>
 <div id="signin" hidden><div><h2>Staff sign-in</h2><div id="google"></div><p id="signinError" role="status"></p></div></div>
 <script nonce="${nonce}">
+// In a function of its own: as globals, open() and history() here replaced the browser's, and Google's sign-in couldn't open its window.
+(() => {
 const COUNTRIES = ${JSON.stringify(countries)};
 const $ = (id) => document.getElementById(id), f = $('f');
 const el = (tag, props = {}, ...kids) => { const x = Object.assign(document.createElement(tag), props); x.append(...kids); return x; };
@@ -401,5 +403,6 @@ $('nocover').onclick = async () => { const { event } = await call('cover', { id:
 f.addEventListener('input', later); f.addEventListener('submit', (e) => e.preventDefault());
 try { for (const z of Intl.supportedValuesOf('timeZone')) $('zones').append(el('option', { value: z })); } catch {}
 load().catch(() => {});
+})();
 </script><script src="https://accounts.google.com/gsi/client" async nonce="${nonce}"></script></body></html>`;
 }
