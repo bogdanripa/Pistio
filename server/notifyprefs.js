@@ -3,8 +3,8 @@
 
 /** The notification types people can turn off, by the app's names for them. All on by default. */
 export const NOTIFY_TYPES = ['requests', 'friendDays', 'messages', 'groups', 'arrival', 'briefing', 'season', 'snow', 'updates',
-  // Events: the switch over both, new listings, and reminders and changes for saved ones.
-  'events', 'eventsNew', 'eventReminders'];
+  // Events: the switch over all of them, new listings, reminders and changes for the ones I'm going to, and what their organizers write.
+  'events', 'eventsNew', 'eventReminders', 'eventMessages'];
 
 /** SQL that is true when [userCol]'s person has not turned [type] off. */
 export function allows(type, userCol = 'user_id') {

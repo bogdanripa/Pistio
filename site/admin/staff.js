@@ -1,9 +1,11 @@
-// What every staff page shares: the Google sign-in, requests to /api/admin, and small helpers. These files are public and
+// What every staff page shares: the Google sign-in, requests to /api/admin, and small helpers. The organizers' page uses it
+// too, with its own address in <html data-api> and no tabs. These files are public and
 // hold nothing private; the server checks who asks on every request. Everything is in functions: a global called open()
 // once replaced the browser's, and Google's window couldn't.
 'use strict';
 window.Staff = (() => {
   const CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
+  const API = document.documentElement.dataset.api || '/api/admin/';
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const x = Object.assign(document.createElement(tag), props); x.append(...kids); return x; };
   /** Every page of /admin: address, name, who may open it (null: any staff), and its number in /api/admin/waiting. */
@@ -14,9 +16,9 @@ window.Staff = (() => {
   ];
   let counted = false, begin = null, begun = false, drawn = false;
 
-  /** /api/admin/[path] as JSON; with a [body] it's a POST. Throws Error(code); asks to sign in when that has run out. */
+  /** [path] under API as JSON; with a [body] it's a POST. Throws Error(code); asks to sign in when that has run out. */
   async function call(path, body, method = body === undefined ? 'GET' : 'POST') {
-    const r = await fetch('/api/admin/' + path, method === 'GET' ? {} : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+    const r = await fetch(API + path, method === 'GET' ? {} : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) { askSignIn(); throw new Error('sign_in'); }
     if (!r.ok) throw new Error(j.error || r.status);
@@ -33,7 +35,7 @@ window.Staff = (() => {
       window.google.accounts.id.initialize({ client_id: CLIENT, callback: async ({ credential }) => {
         $('signinError').textContent = 'Signing in…';
         try { signedIn(await call('session', { credential })); }
-        catch (e) { $('signinError').textContent = e.message === 'not_staff' ? 'This account isn’t on the staff list. Try another one.' : 'Sign-in failed. Try again.'; }
+        catch (e) { $('signinError').textContent = e.message === 'not_staff' ? (document.documentElement.dataset.refused || 'This account isn’t on the staff list. Try another one.') : 'Sign-in failed. Try again.'; }
       } });
       window.google.accounts.id.renderButton($('google'), { shape: 'pill', size: 'large' });
     };
@@ -41,6 +43,7 @@ window.Staff = (() => {
   }
 
   function drawTabs(roles) {
+    if (!$('tabs')) return;
     $('tabs').replaceChildren(...TABS.filter(([, , role]) => !role || roles[role]).map(([href, name, , key]) => {
       const a = el('a', { href, textContent: name }); if (key) a.dataset.key = key;
       if (href === location.pathname.replace(/index\.html$/, '')) a.setAttribute('aria-current', 'page');
@@ -56,6 +59,7 @@ window.Staff = (() => {
 
   /** The numbers on the tabs: what waits for a decision. Call it again after making one. */
   async function counts() {
+    if (!$('tabs')) return;
     const waiting = await call('waiting').catch(() => null); if (!waiting) return;
     for (const a of $('tabs').querySelectorAll('[data-key]')) {
       a.querySelector('.count')?.remove(); const n = waiting[a.dataset.key];

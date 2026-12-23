@@ -3,13 +3,14 @@
 (() => {
   const { $, el, start, ask, day } = window.Staff, F = window.PistioForms, f = $('f');
   const call = (path, body) => window.Staff.call('events/' + path, body);
-  let state = { events: [], submissions: [], choices: { categories: [], availability: [], countries: [] } }, current = null, audience = null, timer, photo = null;
+  let change = null, state = { events: [], submissions: [], choices: { categories: [], availability: [], countries: [] } }, current = null, audience = null, timer, photo = null;
   const WORDS = { incomplete: 'Something is missing: see the fields in red.', already_started: 'It has already started. Change the dates first.', cancel_first: 'People can still see it: cancel it first.', changed_meanwhile: 'Someone else changed it. Reload the page to see their version.',
-    bad_image: 'The photo must be a JPEG, PNG or WebP.', no_rights: 'Confirm that we have the right to use the photo.' };
+    bad_owner: 'Managed by: that isn’t an email address.', bad_image: 'The photo must be a JPEG, PNG or WebP.', no_rights: 'Confirm that we have the right to use the photo.' };
   const STATUS = { draft: 'Draft', published: 'Published', postponed: 'Postponed', cancelled: 'Cancelled', archived: 'Archived' };
   const PLACES = { unknown: 'Not known', available: 'Available', soldOut: 'Sold out' };
   const KIND = { festival: 'Festival', trip: 'Trip', concert: 'Concert', party: 'Party', race: 'Race', workshop: 'Course or camp', other: 'Something else' };
   const SENT = { title: 'Name', description: 'What happens', venue: 'Venue', organizer: 'Organizer', price: 'Price', url: 'Website', notes: 'Notes', email: 'Email' };
+  const FIELD = { ...SENT, title: 'Title', category: 'Kind', locality: 'Resort or town', country: 'Country', startDate: 'First day', startTime: 'Starts at', endDate: 'Last day', endTime: 'Ends at', free: 'Free' };
   const nation = (code) => state.choices.countries.find((c) => c[0] === code)?.[1] || code || '';
   /** 2027-03-13 as 13 Mar 2027, wherever it is in a text. */
   const dates = (s) => String(s ?? '').replace(/(\d{4})-(\d\d)-(\d\d)/g, (d) => new Date(`${d}T12:00Z`).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }));
@@ -22,7 +23,7 @@
   async function load() {
     state = await call('list');
     $('list').replaceChildren(...state.events.map((e) => {
-      const b = button('', () => edit(e), 'item'); b.append(el('b', { textContent: e.data.title?.en || 'No title yet' }), el('span', {}, el('span', { className: 'tag ' + e.status, textContent: STATUS[e.status] }), el('small', { textContent: [dates(e.data.startDate), e.data.locality || e.data.venue, e.saves ? `${e.saves} saved` : ''].filter(Boolean).join(' · ') })));
+      const b = button('', () => edit(e), 'item'); b.append(el('b', { textContent: e.data.title?.en || 'No title yet' }), el('span', {}, el('span', { className: 'tag ' + e.status, textContent: STATUS[e.status] }), el('small', { textContent: [dates(e.data.startDate), e.data.locality || e.data.venue, e.going ? `${e.going} going` : ''].filter(Boolean).join(' · ') })));
       return b;
     }));
     if (!state.events.length) $('list').append(el('p', { className: 'empty', textContent: 'No events yet.' }));
@@ -30,22 +31,23 @@
   }
   const mark = () => [...$('list').querySelectorAll('.item')].forEach((b, i) => (current?.id && state.events[i].id === current.id ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
 
+  const shown = (k, v) => (!v ? 'nothing' : k === 'country' ? nation(v) : k === 'category' ? KIND[v] : dates(v));
   function sent(s) {
     const d = s.data, decide = async (use) => {
       try { const { event } = await call('submission', { id: s.id, use }); await load(); const e = event && state.events.find((x) => x.id === event.id); if (e) edit(e, true); } catch (e) { tell('said')(e); }
     };
-    const lines = [['Sent', day(s.at) + (d.mine ? ', by an organizer' : '')], ...Object.entries(SENT).filter(([k]) => d[k]).map(([k, t]) => [t, d[k]]), ['Kind', KIND[d.category]], ['When', dates(`${[d.startDate, d.startTime].filter(Boolean).join(', ')}${d.endDate || d.endTime ? ` to ${[d.endDate, d.endTime].filter(Boolean).join(', ')}` : ''}`)],
+    const lines = [['Sent', day(s.at) + (d.mine || s.owner ? ', by an organizer' : '')], ...(s.owner ? [['Organizer’s account', s.owner]] : []), ...(s.change ? [['A change to', s.change.title], ...s.change.fields.map(([k, was, is]) => [FIELD[k] || k, `${shown(k, was)} → ${shown(k, is)}`])] : []), ...Object.entries(SENT).filter(([k]) => d[k]).map(([k, t]) => [t, d[k]]), ['Kind', KIND[d.category]], ['When', s.change ? '' : dates(`${[d.startDate, d.startTime].filter(Boolean).join(', ')}${d.endDate || d.endTime ? ` to ${[d.endDate, d.endTime].filter(Boolean).join(', ')}` : ''}`)],
       ['Where', [d.locality, nation(d.country)].filter(Boolean).join(', ')], ['Price', d.free ? 'Free' : ''], ['They’d like it shown to', s.show]].filter(([, v]) => v);
     return el('div', { className: 'sent' }, ...(s.photo ? [el('img', { src: `/api/admin/events/photo/${s.id}`, alt: 'The photo they sent', loading: 'lazy' })] : []), el('dl', {}, ...lines.map(([t, v]) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: v })))),
-      el('div', { className: 'bar' }, button('Make a draft', () => decide(true), 'go'), button('Put away', async () => { if (await ask('Put it away? It won’t become an event.', 'Put it away', { bad: true })) decide(false); }, 'bad')));
+      el('div', { className: 'bar' }, s.change ? button('Check and save', () => { const e = state.events.find((x) => x.id === s.change.event); if (e) { edit({ ...e, data: s.change.data }, true); change = s.id; say(`The organizer’s changes are filled in below. Nothing is saved yet.${s.photo ? ' Their new photo goes along when you save.' : ''}`); } }, 'go') : button('Make a draft', () => decide(true), 'go'), button('Put away', async () => { if (await ask(s.change ? 'Put it away? The event stays as it is.' : 'Put it away? It won’t become an event.', 'Put it away', { bad: true })) decide(false); }, 'bad')));
   }
 
   function edit(e, go = innerWidth <= 900 || $('editor').getBoundingClientRect().top < 0) {
-    current = e; audience = e.data.audience ? structuredClone(e.data.audience) : null; f.hidden = false; $('none').hidden = true; f.reset(); problems({}); say(''); say('', 'said');
+    current = e; change = null; audience = e.data.audience ? structuredClone(e.data.audience) : null; f.hidden = false; $('none').hidden = true; f.reset(); problems({}); say(''); say('', 'said');
     const d = e.data, set = (n, v) => { const i = f.elements[n]; if (i.type === 'checkbox') i.checked = !!v; else i.value = v ?? ''; };
     for (const k of ['title', 'description', 'coverAlt']) for (const l of ['en', 'ro']) set(`${k}.${l}`, d[k]?.[l]);
     for (const k of ['organizer', 'startDate', 'startTime', 'endDate', 'endTime', 'tz', 'venue', 'locality', 'country', 'url', 'price', 'free']) set(k, d[k]);
-    set('category', d.category || 'other'); set('availability', d.availability || 'unknown'); set('lat', d.pin?.lat); set('lon', d.pin?.lon); free();
+    set('category', d.category || 'other'); set('availability', d.availability || 'unknown'); set('lat', d.pin?.lat); set('lon', d.pin?.lon); set('owner', e.owner); free();
     photo = null; pic.show(e.cover || null); $('rightsLine').hidden = true;
     $('heading').textContent = e.id ? d.title?.en || 'No title yet' : 'New event'; $('status').hidden = !e.id; $('status').textContent = STATUS[e.status] || ''; $('status').className = 'tag ' + (e.status || '');
     drawAudience(); actions(); check(); past(); mark(); if (go) $('editor').scrollIntoView({ behavior: 'smooth' });
@@ -107,18 +109,22 @@
     const pin = d.pin?.lat && d.pin?.lon; if (pin) $('map').href = `https://www.openstreetmap.org/?mlat=${d.pin.lat}&mlon=${d.pin.lon}#map=16/${d.pin.lat}/${d.pin.lon}`; $('map').hidden = !pin;
   }
   async function past() {
-    const of = current; $('historyPart').hidden = !of.id; rows($('history'), []); if (!of.id) return;
-    const { history } = await call('history/' + of.id).catch(() => ({ history: [] })), short = (v) => (v === null ? 'nothing' : typeof v === 'string' ? v : JSON.stringify(v)); if (of !== current) return;
+    const of = current; $('historyPart').hidden = !of.id; $('messagesPart').hidden = true; rows($('history'), []); if (!of.id) return;
+    const { history, messages } = await call('history/' + of.id).catch(() => ({ history: [], messages: [] })), short = (v) => (v === null ? 'nothing' : typeof v === 'string' ? v : JSON.stringify(v)); if (of !== current) return;
+    $('messagesPart').hidden = !messages.length; $('messages').replaceChildren(...messages.map((m) => el('div', { className: 'push' }, el('b', { textContent: `${day(m.at)}${m.removed ? ', taken down' : ''}` }), m.text, ...(m.removed ? [] : [el('div', { className: 'bar' }, button('Take it down', async () => {
+      if (!await ask('Take it down? It leaves the event’s page. Notifications that went out stay on phones.', 'Take it down', { bad: true })) return;
+      try { await call('unmessage', { event: of.id, message: m.id }); await load(); edit(state.events.find((x) => x.id === of.id) || of, false); say('Taken down.'); } catch (e) { tell('message')(e); }
+    }, 'bad'))]))));
     rows($('history'), history.map((h) => [`${day(h.at)}\n${h.staff}`, [h.action.replace(/_/g, ' '), ...Object.entries(h.changes).map(([k, [a, b]]) => `${k}: ${short(a)} → ${short(b)}`)].join('\n')]));
   }
 
   function actions() {
     const s = current.status, b = (t, action, cls = '', question = '', no) => button(t, async () => { if (!question || await ask(question, t, { bad: cls === 'bad', no })) save(action); }, cls);
-    const list = [b(s === 'published' ? 'Save the changes' : 'Save', 'save', s === 'published' ? 'go' : '', s === 'published' ? 'Save? New dates or a new place are sent to everyone who saved it.' : '')];
+    const list = [b(s === 'published' ? 'Save the changes' : 'Save', 'save', s === 'published' ? 'go' : '', s === 'published' ? 'Save? New dates or a new place are sent to everyone going.' : '')];
     if (!s || s === 'draft') list.push(b('Publish now', 'publish', 'go', 'Publish it now? The people it matches get one notification about it.'));
-    if (s === 'postponed' || s === 'cancelled') list.push(b('Publish again', 'publish', 'go', 'Publish it again? Everyone who saved it is told.'));
-    if (s === 'published') list.push(b('Postpone', 'postpone', 'bad', 'Postpone it? Everyone who saved it is told, and it leaves the list in the app.'));
-    if (s === 'published' || s === 'postponed') list.push(b('Cancel the event', 'cancel', 'bad', 'Cancel the event? Everyone who saved it is told.', 'Keep the event'));
+    if (s === 'postponed' || s === 'cancelled') list.push(b('Publish again', 'publish', 'go', 'Publish it again? Everyone going is told.'));
+    if (s === 'published') list.push(b('Postpone', 'postpone', 'bad', 'Postpone it? Everyone going is told, and it leaves the list in the app.'));
+    if (s === 'published' || s === 'postponed') list.push(b('Cancel the event', 'cancel', 'bad', 'Cancel the event? Everyone going is told.', 'Keep the event'));
     if (s && s !== 'archived') list.push(b('Archive', 'archive', 'bad', 'Archive it? Its page disappears.'));
     if (current.id) list.push(button('Copy to a new event', () => { const d = structuredClone(current.data); for (const k of ['startDate', 'startTime', 'endDate', 'endTime']) delete d[k]; edit({ data: d }, true); }));
     $('actions').replaceChildren(...list);
@@ -127,7 +133,7 @@
     const all = [...$('actions').children]; all.forEach((b) => { b.disabled = true; });
     try {
       if (photo && !$('rights').checked) throw new Error('no_rights');
-      let e = (await call('save', { id: current.id, version: current.version, data: read(), action })).event, note = { save: 'Saved.', publish: 'Published.', postpone: 'Postponed.', cancel: 'Cancelled.', archive: 'Archived.' }[action];
+      let e = (await call('save', { id: current.id, version: current.version, data: read(), action, owner: f.elements.owner.value, submission: change || undefined })).event, note = { save: 'Saved.', publish: 'Published.', postpone: 'Postponed.', cancel: 'Cancelled.', archive: 'Archived.' }[action];
       try { if (photo || (photo === false && e.cover)) e = (await call('cover', { id: e.id, version: e.version, image: photo ? photo.base64 : null, rights: true })).event; } catch (x) { note = `${note} But the photo didn’t go through. ${WORDS[x.message] || ''}`; }
       await load(); edit(state.events.find((x) => x.id === e.id) || e, false); say(note);
     } catch (e) { current.tried = true; tell('message')(e); check(); }

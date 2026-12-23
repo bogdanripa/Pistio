@@ -1,0 +1,32 @@
+/* /partners/: the staff pages' look (admin.css), and what only organizers have. */
+#main{display:grid;gap:20px;min-width:0;scroll-margin-top:12px}
+.partners main .tag.wait{background:#ffe9b8}
+.partners #none h2,.partners .hero-card h2{font:400 clamp(34px,5vw,52px)/1.1 Anton,Impact,sans-serif;text-transform:uppercase}
+.partners #none p{max-width:60ch}
+#event{display:grid;gap:20px}
+.hero-card{padding:0;border-radius:var(--radius);overflow:hidden;color:#dfe8ff;background:linear-gradient(135deg,var(--night),var(--navy) 55%,var(--deep))}
+.hero-card>img{width:100%;aspect-ratio:16/6;object-fit:cover}
+.hero-card>div{padding:26px;display:grid;gap:14px;justify-items:start}
+.staff .hero-card h2{color:#fff;margin:0}
+.hero-card p{margin:0;overflow-wrap:anywhere}
+.going{display:flex;align-items:baseline;gap:12px}
+.going b{font:400 72px/1 Anton,Impact,sans-serif;color:var(--teal)}
+.going span{font-weight:800;color:#fff}
+.hero-card a{display:inline-flex;align-items:center;min-height:48px;color:#fff;font-weight:700}
+.partners section.note{padding:16px 18px}
+.note{background:#fff3d6;border-radius:14px;color:var(--navy);display:grid;gap:12px;justify-items:start}.note p{margin:0}
+.staff .panel>h2+p{margin-top:0}
+.panel .hint{margin:0;font-size:15px;line-height:1.5;color:var(--muted)}
+.write{display:grid;gap:14px;justify-items:start}.write .field{width:100%}.write .field textarea{min-height:104px}
+.after{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}.after .hint{flex:1 1 220px}
+.said-list{display:grid;gap:12px;margin:22px 0 0}
+.said-list .push{margin:0;display:grid;gap:4px}.said-list .push p{margin:0;white-space:pre-line}.said-list small{color:var(--muted);font-size:15px}
+.said-list .bar{margin:6px 0 0}
+.panel>.bar:last-child,.note .bar{margin:0}
+/* What just happened, wherever the page is scrolled to */
+.partners #said{pointer-events:none;border:1px solid rgba(255,255,255,.35);position:fixed;z-index:9;left:50%;bottom:20px;translate:-50% 0;width:max-content;max-width:min(520px,calc(100% - 32px));box-sizing:border-box;margin:0;box-shadow:0 14px 40px rgba(2,11,34,.35)}
+.partners main.alone{grid-template-columns:minmax(0,760px);justify-content:center}
+.partners dialog p{white-space:pre-line;overflow-wrap:anywhere}
+#signin .small{margin:28px 0 0;font-size:15px}#signin a{color:#fff}
+#signin>div{max-width:560px}
+@media(max-width:560px){.hero-card>div{padding:20px 16px}.hero-card>img{aspect-ratio:16/9}}

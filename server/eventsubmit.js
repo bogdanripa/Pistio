@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS event_submissions (
   photo bytea,
   status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'drafted', 'dismissed'))
 );
+-- From an organizer who signed in at /partners: who, and for a change to a listing, which one. Then data is { event, fields, notes }.
+ALTER TABLE event_submissions ADD COLUMN IF NOT EXISTS owner text;
+ALTER TABLE event_submissions ADD COLUMN IF NOT EXISTS event_id uuid REFERENCES events(id) ON DELETE CASCADE;
 `;
 /** Submissions, with the sender's contact, go after this long (site/privacy.html says so). */
 export const SUBMISSION_KEPT_S = 180 * 86400;
@@ -102,12 +105,15 @@ export function cleanSubmission(b, today) {
   return { data, problems, photo };
 }
 
-/** A draft from a submission, pinned to the middle of its resort when we know it. The Romanian text and, where a country has several, the time zone are for staff to add. */
-export function draftOf(d) {
+/** What a resort or town says about where an event is: its name as we write it, the time zone when its country has one, and its middle when we know it. */
+export function located(d) {
   let zones = []; const place = catalog().find(d.locality, d.country);
   try { const l = new Intl.Locale(`und-${d.country}`); zones = l.getTimeZones?.() ?? l.timeZones ?? []; } catch { /* left empty */ }
-  return cleanEvent({ ...d, locality: place?.[0] ?? d.locality, title: { en: d.title }, description: d.description ? { en: d.description } : undefined, tz: zones.length === 1 ? zones[0] : undefined, pin: place && { lat: place[2], lon: place[3] }, audience: wish(d) }).data;
+  return { locality: place?.[0] ?? d.locality, tz: zones.length === 1 ? zones[0] : undefined, pin: place && { lat: place[2], lon: place[3] } };
 }
+
+/** A draft from a submission. The Romanian text, and the time zone where a country has several, are for staff to add. */
+export const draftOf = (d) => cleanEvent({ ...d, ...located(d), title: { en: d.title }, description: d.description ? { en: d.description } : undefined, audience: wish(d) }).data;
 
 export function eventSubmitRoutes({ q, HttpError, readJson, now, RAW, env, clientIp, limit, notifyAdmin = async () => {}, fetcher = fetch, log = console }) {
   const siteKey = () => (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET ? env.TURNSTILE_SITE_KEY : null);
@@ -233,7 +239,7 @@ ${[['', 'You choose for me'], ['everyone', 'All skiers in Pistio'], ['either', '
     .map(([v, t]) => `<label class="tick"><input type="radio" name="show" value="${v}"${v ? '' : ' checked'}><span>${t}</span></label>`).join('\n')}
 <div class="more" id="showFromPart" hidden>${field('Skiers from', `<select name="showFrom" data-guess="${esc(from)}"><option value="">Choose…</option>${options(countries)}</select>`)}</div>
 <div class="more" id="showKmPart" hidden>${field('How close', `<select name="showKm">${options(RADII.map((k) => [k, `Up to ${k} km away`])).replace('value="100"', 'value="100" selected')}</select>`)}</div></fieldset>
-${field('Your email', '<input type="email" name="email" maxlength="200" autocomplete="email" placeholder="you@example.com">', 'only about this event')}
+${field('Your email', '<input type="email" name="email" maxlength="200" autocomplete="email" placeholder="you@example.com">', 'only about this event. Organizers: a Google address lets you manage it at pistioapp.com/partners')}
 ${field('Anything else we should know', '<textarea name="notes" maxlength="1000"></textarea>')}
 <div>${tick('mine', 'I’m one of the organizers')}
 ${tick('allowed', 'Pistio may use this, and the photo, to list the event', ' required')}</div>
@@ -241,11 +247,11 @@ ${tick('allowed', 'Pistio may use this, and the photo, to list the event', ' req
 <p id="said" role="alert"></p>
 <button class="btn btn-glow">Send it</button>
 <p><small>We read every event before it’s listed. What you send is deleted after 180 days. <a href="/privacy.html">Privacy</a></small></p>
-</form><div id="done" tabindex="-1" hidden><h2>Got it!</h2><p>We’ll check it and, if it fits, skiers will see it in Pistio.</p><p><a class="btn btn-glow" href="/add-event">Add another one</a></p></div>
+</form><div id="done" tabindex="-1" hidden><h2>Got it!</h2><p>We’ll check it and, if it fits, skiers will see it in Pistio.</p><p>Is it your event? Once it’s listed, <a href="/partners/">manage it and write to everyone going</a>.</p><p><a class="btn btn-glow" href="/add-event">Add another one</a></p></div>
 <script src="/forms.js?v=${VERSION}"></script><script>${SCRIPT}</script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`;
   return page({
     title: 'Add a new community event · Pistio', description: 'Tell skiers about a community event: a race, a party, a camp or a festival.', style: STYLE, late: `<link rel="stylesheet" href="/forms.css?v=${VERSION}">\n`,
-    body: `<section class="page-hero add"><div class="stars"></div><div class="wrap"><div class="kicker">Events</div><h1 class="display">Add a new community event.</h1><p>A race, a party, a camp, a festival, open to everyone: tell us and we’ll show it to skiers it fits.</p></div></section>
+    body: `<section class="page-hero add"><div class="stars"></div><div class="wrap"><div class="kicker">Events</div><h1 class="display">Add a new community event.</h1><p>A race, a party, a camp, a festival, open to everyone: tell us and we’ll show it to skiers it fits. Organize events yourself? <a href="/partners/">Use the organizer pages</a>.</p></div></section>
 <article class="wrap doc">${key ? form : '<h2>Not open right now</h2><p>We can’t take events at the moment. Please try again later.</p>'}</article>`,
   });
 }

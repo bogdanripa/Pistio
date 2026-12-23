@@ -26,6 +26,7 @@
 <div class="row"><label class="field"><span class="name">Title <small>English</small></span><input name="title.en" maxlength="120" placeholder="Night race"></label><label class="field"><span class="name">Title <small>Romanian</small></span><input name="title.ro" maxlength="120" placeholder="Cursă de noapte"></label></div>
 <div class="row"><label class="field"><span class="name">What happens <small>English, up to 1,500 characters</small></span><textarea name="description.en" maxlength="1500"></textarea></label><label class="field"><span class="name">What happens <small>Romanian, up to 1,500 characters</small></span><textarea name="description.ro" maxlength="1500"></textarea></label></div>
 <div class="row"><label class="field"><span class="name">Organizer</span><input name="organizer" maxlength="120" placeholder="Club, bar or person"></label><label class="field"><span class="name">What kind</span><select name="category"></select></label></div>
+<label class="field"><span class="name">Managed by <small>a Google address: they see it at /partners and can write to everyone going</small></span><input name="owner" type="email" maxlength="200" autocomplete="off" spellcheck="false" placeholder="you, unless you fill in someone else"></label>
 <h3>When, in the venue’s time</h3>
 <div class="row four"><label class="field"><span class="name">First day</span><input type="date" name="startDate"></label><label class="field"><span class="name">Starts at <small>optional</small></span><input type="time" name="startTime"></label><label class="field"><span class="name">Last day <small>optional</small></span><input type="date" name="endDate"></label><label class="field"><span class="name">Ends at <small>optional</small></span><input type="time" name="endTime"></label></div>
 <label class="field"><span class="name">Time zone</span><input name="tz" list="zones" placeholder="Europe/Bucharest" autocomplete="off" spellcheck="false"></label>
@@ -50,6 +51,7 @@
 <h3>Who would see it now</h3><table id="examples"></table></div>
 <div id="noticesPart"><h3>Notifications</h3><div id="notices"></div></div>
 <div class="bar" id="actions"></div>
+<div id="messagesPart" hidden><h3>Messages to people going</h3><div id="messages"></div></div>
 <div id="historyPart"><h3>History</h3><table id="history"></table></div>
 </form>
 </div>
