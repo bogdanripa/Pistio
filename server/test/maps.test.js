@@ -123,6 +123,33 @@ test('the maps bucket is never the backups bucket; the presets come first', () =
   assert.deepEqual(mapAreas('h\n').map((a) => a.id), ['madonna-di-campiglio', 'poiana-brasov']);
 });
 
+const way = (id, tags) => ({ type: 'way', id, nodes: [1], tags });
+const mixed = JSON.stringify({ elements: [{ type: 'node', id: 1, lat: 45, lon: 25 },
+  way(1, { 'piste:type': 'downhill' }), way(2, { 'piste:type': 'downhill', 'piste:status': 'closed' }), way(3, { aerialway: 'chair_lift' }),
+  way(4, { 'piste:type': 'downhill', highway: 'track', abandoned: 'yes' }), way(5, { 'piste:type': 'downhill', 'piste:abandoned': 'no' }),
+  way(11, { aerialway: 'chair_lift', abandoned: 'yes' }), way(12, { aerialway: 'platter', disused: 'yes' }), way(13, { 'piste:type': 'downhill', abandoned: 'yes' }),
+  way(14, { 'piste:type': 'downhill', 'piste:abandoned': 'yes' }), way(1469811660, { aerialway: 'drag_lift', name: 'Teleschi Sorica Sud' }), way(239038569, { 'piste:type': 'downhill', name: 'Pârtia Nouă' })] });
+const wayIds = (map) => map.elements.filter((e) => e.type === 'way').map((e) => e.id);
+
+test("slopes and lifts closed for good aren't published; closed for now, or an old road under a slope, are", async () => {
+  answer = () => mixed;
+  await run();
+  assert.deepEqual(wayIds(file('ska-a')), [1, 2, 3, 4, 5]);
+  assert.equal((await pool.query("SELECT ways FROM map_files WHERE id = 'ska-a'")).rows[0].ways, 5);
+});
+
+test('files published before the rules lose them without a fetch; the others keep their bytes', async () => {
+  await run();
+  const b = objects.get(fileKey('ska-b')), { elements } = JSON.parse(mixed);
+  objects.set(fileKey('ska-a'), zlib.gzipSync(JSON.stringify({ copyright: file('ska-b').copyright, elements })));
+  await pool.query('UPDATE map_files SET closed_rules = 0'); asked.length = 0;
+  assert.equal(await maps.dropClosed({ sleep: async () => {} }), 1);
+  assert.deepEqual(wayIds(file('ska-a')), [1, 2, 3, 4, 5]);
+  assert.equal(objects.get(fileKey('ska-b')), b);
+  assert.equal(asked.length, 0);
+  assert.equal(await maps.dropClosed({ sleep: async () => {} }), 0, 'nothing left to do');
+});
+
 /** A real little area: a slope from 45.05 down to 45.03 and its lift. */
 const hill = () => JSON.stringify({ elements: [{ type: 'node', id: 1, lat: 45.05, lon: 25.05 }, { type: 'node', id: 2, lat: 45.03, lon: 25.05 },
   { type: 'way', id: 3, nodes: [1, 2], tags: { 'piste:type': 'downhill' } }, { type: 'way', id: 4, nodes: [2, 1], tags: { aerialway: 'chair_lift' } }] });

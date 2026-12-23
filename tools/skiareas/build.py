@@ -1,6 +1,10 @@
 import json, sys, math, gzip
 d = json.load(open(sys.argv[1]))
 out = []; seen=set()
+# Areas the export names wrongly, by the first 10 characters of their id.
+NAMES = {
+    '2c9988f79b': 'Băișoara',  # the old slope at Muntele Băișorii; Buscat is the resort next to it
+}
 def walk(c, acc):
     if isinstance(c[0], (int, float)): acc.append(c)
     else:
@@ -9,7 +13,7 @@ for f in d['features']:
     p = f['properties']
     if p.get('type') != 'skiArea' or 'downhill' not in (p.get('activities') or []): continue
     if p.get('status') not in (None, 'operating'): continue
-    name = (p.get('name') or '').strip()
+    name = NAMES.get(p['id'][:10]) or (p.get('name') or '').strip()
     if not name:
         loc = ((p.get('places') or [{}])[0].get('localized') or {}).get('en') or {}
         name = loc.get('locality') or ''
