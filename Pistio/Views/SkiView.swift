@@ -223,7 +223,7 @@ struct SkiView: View {
         }
         .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color(uiColor: .systemBackground)) }
         .sheet(item: Binding(get: { model.navigator.nearbyPanel }, set: { model.navigator.nearbyPanel = $0 })) { panel in
-            NearbySheet(panel: panel).presentationDetents([.fraction(0.42), .large])
+            NearbySheet(panel: panel).presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.fraction(0.42), .large])
                 .presentationBackground(Color(uiColor: .systemBackground))
         }
         .onChange(of: model.navigator.nearbyPanel?.id) { _, _ in
@@ -447,7 +447,7 @@ struct SkiView: View {
                 let tracking = model.recorder.isRecording && model.recorder.liveSegments.contains { $0.kind != .stopped }
                 if let resort = model.map, let layers = MapLayerCache.shared.layers(for: resort) {
                     ResortOverlay(layers: layers, zoom: zoom, faded: tracking, stretch: stretch, view: viewBox)
-                    PisteLabels(labels: layers.labels(zoom: zoom, view: viewBox)) { id in
+                    PisteLabels(labels: layers.labels(zoom: zoom, view: viewBox, areas: otherAreas)) { id in
                         selectedPoi = resort.pointsOfInterest.first { $0.id == id }
                     } onWay: { id in
                         model.selectedWay = resort.ways[id]
@@ -530,9 +530,12 @@ struct SkiView: View {
 
     private func picture(_ id: String) -> String? { model.social.person(id)?.picture }
 
+    /// The other ski areas named on the map.
+    private var otherAreas: [ResortInfo] { model.autoResort.names.filter { $0.id != model.map?.id } }
+
     @MapContentBuilder private var mapExtras: some MapContent {
             // Zoomed out: the ski areas around, by name. Tap one to fly there; its slopes load as you arrive.
-            ForEach(model.autoResort.names.filter { $0.id != model.map?.id }, id: \.id) { a in
+            ForEach(otherAreas, id: \.id) { a in
                 Annotation("", coordinate: a.box.center.cl, anchor: .center) {
                     AreaName(name: a.name).onTapGesture {
                         let c = a.box.center

@@ -2,6 +2,7 @@ package app.pistio.core
 
 import app.pistio.core.events.*
 import app.pistio.core.i18n.Lang
+import app.pistio.core.social.Friend
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlin.test.*
@@ -29,6 +30,51 @@ class EventBookTest {
         assertEquals(listOf("b"), book.forMe(home, now + 12 * 86400).map { it.id })
         assertTrue(book.forMe(Whereabouts(), now).isEmpty()); assertEquals(2, book.forMe(Whereabouts("DE", listOf("RO")), now).size)
         assertTrue(book.needsCountry); assertTrue(book.isFresh(now + 60)); assertFalse(book.isFresh(now + 3600)); assertFalse(EventBook().isFresh(now))
+    }
+
+    @Test fun aConcertTonightComesBeforeTheFestivalItIsPartOf() {
+        val festival = event("fest", "2026-12-22", ""","endDate":"2026-12-27""""); val concert = event("concert", "2026-12-23", ""","startTime":"20:00","endTime":"23:00"""")
+        fun page(at: Double, vararg e: String) = EventBook().withFeed(list(*e), at)!!.page(home, words(at = at), at, loading = false, failed = false)
+        val both = page(now, festival, concert)
+        assertEquals("concert", both.next?.id); assertEquals(listOf("fest"), both.sections.flatMap { it.events }.map { it.id })
+        assertEquals("Next up", words().headline(both.next!!)); assertEquals("On now", words().label(both.sections[0].events[0]))
+        // Nothing left before it ends: the festival itself.
+        val alone = page(now, festival, event("later", "2027-02-01"))
+        assertEquals("fest", alone.next?.id); assertEquals("On now", words().headline(alone.next!!)); assertEquals("Later", alone.sections.single().title)
+        assertEquals("fest", page(now - 5 * 86400, festival, concert).next?.id) // before it begins, it comes first
+    }
+
+    @Test fun theOrganizersMessagesAreThereWhileImGoing() {
+        val e = one("a", "2027-01-02")
+        val told = EventBook().toggled(e).sent("a", true).withSaved(list(event("a", "2027-01-02", ""","shown":true,"messages":[{"id":"2","at":${now - 3600},"text":"Bring skins"},{"id":"1","at":${now - 86400},"text":"Hi"}]""")))!!
+        assertEquals(listOf("Bring skins", "Hi"), told.messages("a").map { it.text }); assertEquals(told, EventBook.parse(told.toJson()))
+        assertEquals(listOf("Today, 11:00", "Tue 22 December, 12:00"), told.messages("a").map { words().sentAt(it) })
+        assertTrue(told.toggled(e).messages("a").isEmpty())
+    }
+
+    @Test fun friendsGoingAreNamedOrCountedAndASaveFromBeforeStaysPrivate() {
+        val e = one("a", "2027-01-02"); val all = listOf(Friend("1", "Ana Pop", 0.0), Friend("2", "Dan", 0.0), Friend("3", "Eva", 0.0))
+        val old = EventBook().withSaved("""{"events":[${event("a", "2027-01-02")}],"friends":{"a":["2","9","1"],"b":["1"]}}""")!!
+        assertEquals(listOf("Dan", "Ana Pop"), old.friendsGoing("a", all).map { it.name }); assertTrue(old.friendsGoing("c", all).isEmpty())
+        assertEquals("2 friends going", words().friendsGoing(old.friendsGoing("a", all))); assertEquals("Ana is going", words().friendsGoing(old.friendsGoing("b", all))); assertNull(words().friendsGoing(emptyList()))
+        assertEquals("2 prieteni merg", words(Lang.RO).friendsGoing(old.friendsGoing("a", all)))
+        assertTrue(old.isSaved("a")); assertFalse(old.isGoing("a"))
+        val told = old.toggled(e); assertTrue(told.isGoing("a")); assertEquals(mapOf("a" to true), told.unsent); assertFalse(told.toggled(e).isSaved("a"))
+        assertTrue(EventBook().withSaved(list(event("a", "2027-01-02")))!!.friends.isEmpty())
+    }
+
+    @Test fun imGoingIsOfferedWhileThereIsSomethingToGoTo() {
+        val called = one("a", "2027-01-02").copy(status = "cancelled"); val past = one("b", "2026-12-20")
+        assertTrue(EventBook().canGo(one("c", "2027-01-02"), now)); assertTrue(EventBook().canGo(called.copy(status = "postponed"), now))
+        assertFalse(EventBook().canGo(called, now)); assertFalse(EventBook().canGo(past, now)); assertTrue(EventBook().toggled(called).canGo(called, now))
+    }
+
+    @Test fun aFestivalThatHasBegunStaysUntilItsLastDay() {
+        val book = EventBook().withFeed(list(event("a", "2026-12-20", ""","endDate":"2026-12-26""""), event("b", "2026-12-20", ""","endDate":"2026-12-22"""")), now)!!
+        val page = book.page(home, words(), now, loading = false, failed = false)
+        assertEquals("a", page.next?.id); assertTrue(page.sections.isEmpty())
+        assertEquals("On now", words().label(page.next!!)); assertEquals("20–26 December", words().whenLine(page.next!!))
+        assertTrue(book.forMe(home, now + 4 * 86400).isEmpty())
     }
 
     @Test fun savesWorkWithNoSignalAndWinOverWhatTheServerStillHas() {

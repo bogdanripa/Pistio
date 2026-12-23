@@ -42,8 +42,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.core.i18n.Speech
@@ -244,7 +242,7 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(onDismissRequest = onDismiss) {
         Scaffold(topBar = {
             TopAppBar(title = { Text(sp.texts.findAFriend) },
                 navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, sp.texts.close) } })

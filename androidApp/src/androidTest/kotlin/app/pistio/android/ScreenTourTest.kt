@@ -343,6 +343,12 @@ class ScreenTourTest {
             shot("11-lift-card-closed-for-good-largest-text")
             vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
         }
+        step("toilets nearby at the largest text") {
+            vm { it.selectedWay.value = null; it.tab.value = Tab.SKI; it.findNearby(app.pistio.core.routing.Need.TOILETS) }
+            Thread.sleep(1_500)
+            shot("11-toilets-nearby-largest-text"); down(); shot("11-toilets-nearby-largest-text-below")
+            vm { it.navigator.closeNearby() }
+        }
         step("resort page at the largest text") {
             val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.id == "ska-249b71bbd0" }
             vm { it.selectedWay.value = null; it.resortPage.value = area }
@@ -380,8 +386,19 @@ class ScreenTourTest {
         }
         step("event") {
             vm { it.showEvent("demo-race") }
-            rule.waitFor(hasTestTag("save_event"))
+            rule.waitFor(hasTestTag("im_going"))
             shot("14-event"); down(); shot("14-event-below"); up(); up()
+        }
+        step("friends going to an event") {
+            tapTag("event_friends")
+            rule.waitFor(hasTestTag("friends_going"))
+            shot("14-event-friends-going")
+            T.device.pressBack()
+        }
+        step("event I'm going to, with messages") {
+            vm { it.showEvent("demo-week") }
+            rule.waitFor(hasTestTag("event_messages"))
+            shot("14-event-going"); down(); shot("14-event-going-below"); vm { it.showEvent("demo-race") }
         }
         step("event sent to a group") {
             rule.tapText(texts.sendToAGroup)
@@ -391,7 +408,7 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("event_message"))
             shot("14-group-chat-with-event")
             tapTag("event_message")
-            rule.waitFor(hasTestTag("save_event"))
+            rule.waitFor(hasTestTag("im_going"))
         }
         step("events, nothing and not loaded") {
             for (scene in listOf("none", "loading", "failed")) {

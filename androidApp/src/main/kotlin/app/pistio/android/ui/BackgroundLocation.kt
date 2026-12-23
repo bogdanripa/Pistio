@@ -58,8 +58,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -130,10 +128,10 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
     val granted = rememberBackgroundGranted(vm)
     LaunchedEffect(granted) { if (granted && refused) onDone(true) }
 
-    Dialog(onDismissRequest = {
+    FullScreenDialog(onDismissRequest = {
         Diag.log("permission", "background_disclosure", mapOf("event" to "dismissed", "from" to from))
         onDone(false)
-    }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    }) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = DialogFoot),
                 verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {

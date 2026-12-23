@@ -146,9 +146,7 @@ struct RootView: View {
         .sheet(isPresented: $model.showExplore) { ExploreView() }
         .sheet(item: Binding(get: { model.showExplore ? nil : model.resortPage.map(ResortPageItem.init) },
                              set: { model.resortPage = $0?.info })) { item in
-            NavigationStack {
-                ResortPageView(info: item.info).toolbar { Button(sp.texts.done) { model.resortPage = nil } }
-            }
+            ResortPageView(info: item.info) { model.resortPage = nil }
         }
         .modifier(FriendRequestPromptModifier())
         .sheet(isPresented: Binding(get: { model.friendNudge.afterDay }, set: { model.friendNudge.afterDay = $0 })) {

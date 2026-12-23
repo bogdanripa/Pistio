@@ -183,7 +183,7 @@ final class MapLayers: @unchecked Sendable {
     func level(zoom: Double) -> Level { levels[min(Int(PisteLayers.companion.level(zoom: zoom)), levels.count - 1)] }
 
     /// Labels that fit at [zoom], near [view]. Main thread only.
-    func labels(zoom: Double, view: ViewBox?) -> [Label] { labelSet.labels(zoom: zoom, view: view) }
+    func labels(zoom: Double, view: ViewBox?, areas: [ResortInfo] = []) -> [Label] { labelSet.labels(zoom: zoom, view: view, areas: areas) }
 }
 
 /// Piste-map labels ([MapLabel]) as Swift values, decluttered once per zoom. The live map uses its area's; a past
@@ -200,8 +200,8 @@ final class LabelSet: @unchecked Sendable {
         for (i, l) in labels.enumerated() { labelIds[l.id] = i }
     }
 
-    /// Labels that fit at [zoom], near [view]. Main thread only.
-    func labels(zoom: Double, view: ViewBox?) -> [Label] {
+    /// Labels that fit at [zoom], near [view]; a town gives way to the names of other ski [areas]. Main thread only.
+    func labels(zoom: Double, view: ViewBox?, areas: [ResortInfo] = []) -> [Label] {
         let key = Int((zoom * 4).rounded())
         let all: [Label]
         if let cached = visibleByZoom[key] { all = cached } else {
@@ -214,8 +214,13 @@ final class LabelSet: @unchecked Sendable {
             }
             visibleByZoom[key] = all
         }
-        guard let view else { return all }
-        return all.filter { view.contains($0.at) }
+        let shown = view.map { v in all.filter { v.contains($0.at) } } ?? all
+        guard !areas.isEmpty else { return shown }
+        return shown.filter { l in
+            l.symbol != .town || !areas.contains {
+                PisteMapStyle.shared.underAreaName(l: rawLabels[l.id], pill: $0.box.center, pillName: $0.name, zoom: Double(key) / 4)
+            }
+        }
     }
 }
 

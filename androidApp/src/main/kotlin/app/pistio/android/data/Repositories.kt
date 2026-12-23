@@ -352,6 +352,23 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             ?.takeIf { it.ways.isNotEmpty() }?.also { m -> synchronized(recent) { recent[id] = m } }
     }
 
+    private val keeping = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** An event I'm going to is here: its map comes down now, quietly, so it opens with no signal when I'm there. */
+    suspend fun keep(info: ResortInfo) {
+        if (isSaved(info.id) || !Connectivity.isOnline || !keeping.add(info.id)) return
+        try {
+            val loaded = withContext(Dispatchers.IO) { load(info) }
+            app.pistio.android.Diag.log("area", "kept", mapOf("id" to info.id, "source" to loaded.source, "downloadMs" to loaded.downloadMs))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            app.pistio.android.Diag.log("area", "keep_failed", mapOf("id" to info.id, "why" to describe(e)), "warn")
+        } finally {
+            keeping.remove(info.id)
+        }
+    }
+
     /** Left the ski area: the map closes until the next one. */
     fun close() { _current.value = null; _info.value = null; stopBusy(); failed.value = null }
 

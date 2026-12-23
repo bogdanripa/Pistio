@@ -93,7 +93,15 @@ final class ScreenTourUITests: XCTestCase {
             shot("conditions")
             app.swipeUp()
             shot("conditions-below")
-            close()
+            // The resort's page as a sheet: no white bar above its dark header.
+            for _ in 0..<4 where !tap("allConditionsForecastAndWebcams", required: false) { app.swipeUp() }
+            if el("resortClose").waitForExistence(timeout: 5) {
+                sleep(1)
+                shot("resort-page-sheet")
+                app.swipeUp()
+                shot("resort-page-sheet-below")
+                _ = tap(id: "resortClose")
+            } else { XCTFail("the resort's page didn't open"); close() }
         }
         guard tap(id: "topSearch") else { return }
         shot("search")
@@ -468,6 +476,27 @@ final class ScreenTourUITests: XCTestCase {
         closeCard()
     }
 
+    /// Toilets nearby and the resort's page at the largest text.
+    func test11c_nearby_and_resort_largest_text() {
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        launch(largest)
+        tab(0)
+        if tap("toilets") {
+            sleep(1)
+            shot("toilets-nearby-largest-text")
+            for i in 1...2 { pageDown(x: 0.02); shot("toilets-nearby-largest-text-\(i)") }
+        }
+        launch(largest, at: Self.bucharest)
+        guard tap(id: "exploreResorts") else { return }
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exploreRow_'")).firstMatch
+        guard row.waitForExistence(timeout: 10) else { return XCTFail("no resort to open") }
+        row.tap()
+        sleep(2)
+        shot("resort-page-largest-text")
+        back()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "back to the list")
+    }
+
     func test14_events() {
         launch(Self.everyday)
         tab(3)
@@ -487,10 +516,23 @@ final class ScreenTourUITests: XCTestCase {
         pageDown()
         shot("event-below")
         for _ in 0..<2 { app.swipeDown(velocity: .fast) }
+        if tap(id: "eventFriends") {
+            sleep(1)
+            shot("event-friends-going")
+            _ = tap("done")
+        }
         guard tap(id: "event_group") else { return }
         shot("event-sent")
         for _ in 0..<2 { app.swipeDown(velocity: .fast) }
         _ = tap(id: "back") // an event's page has no tab bar
+        // One I'm going to, with messages from its organizer.
+        if tap(id: "eventRow") {
+            shot("event-going")
+            for _ in 0..<2 { pageDown() }
+            shot("event-going-below")
+            for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+            _ = tap(id: "back")
+        }
         tab(1)
         sleep(2)
         if tap(id: "groupRow") { shot("group-chat-with-event") }

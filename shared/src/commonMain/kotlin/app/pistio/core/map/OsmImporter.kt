@@ -16,7 +16,7 @@ import kotlin.math.max
 object OsmImporter {
     const val ATTRIBUTION = "Map data © OpenStreetMap contributors (ODbL)"
 
-    /** Overpass QL for downhill pistes, lifts, huts, bars, toilets and lift stations in a box. */
+    /** Overpass QL for downhill pistes, lifts, huts, bars, toilets, lift stations, peaks and towns in a box. */
     fun overpassQuery(box: BoundingBox): String {
         val b = "${box.minLatitude},${box.minLongitude},${box.maxLatitude},${box.maxLongitude}"
         return """
@@ -30,6 +30,7 @@ object OsmImporter {
               nw["tourism"="alpine_hut"]($b);
               node["aerialway"="station"]($b);
               node["natural"~"^(peak|saddle)$"]["ele"]($b);
+              node["place"~"^(city|town|village|hamlet)$"]["name"]($b);
             );
             (._;>;);
             out body;
@@ -366,14 +367,17 @@ object OsmImporter {
                 .minByOrNull { g.coords[it].distanceTo(at) } ?: return
             marks += HeightMark(near, metres, g.coords[near].distanceTo(at))
         }
-        for ((osmId, tags) in nodeTags) Elevation.parseEle(tags["ele"])?.let { mark(osmNodes[osmId] ?: return@let, it, osmId) }
+        for ((osmId, tags) in nodeTags) if (!Towns.isTown(tags)) Elevation.parseEle(tags["ele"])?.let { mark(osmNodes[osmId] ?: return@let, it, osmId) }
         for ((osmId, tags) in poiWays) Elevation.parseEle(tags["ele"])?.let { metres ->
             val pts = poiWayNodes[osmId].orEmpty().mapNotNull { osmNodes[it] }
             if (pts.isNotEmpty()) mark(Coordinate(pts.map { it.latitude }.average(), pts.map { it.longitude }.average()), metres, null)
         }
 
+        val towns = Towns.across(nodeTags.filterValues(Towns::isTown).mapNotNull { (osmId, tags) -> osmNodes[osmId]?.let { tags to it } },
+            lifts.flatMap { (_, nodes) -> listOf(g.coords[nodes.first()], g.coords[nodes.last()]) })
+
         return ResortMap(id, name, g.coords.toList(), g.edges.toList(), ways, pois.sortedBy { it.id }, ATTRIBUTION,
-            places = Places.resolve(options.names, ways.values), heightMarks = marks).withSlopeColours()
+            places = Places.resolve(options.names, ways.values), heightMarks = marks, towns = towns).withSlopeColours()
     }
 
     private fun isPoi(tags: Map<String, String>) = foodOrDrink(tags) != null || tags["amenity"] == "toilets"

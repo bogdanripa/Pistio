@@ -6,7 +6,7 @@ import zlib from 'node:zlib';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
 import { createOverpass, mapQuery, queryKey } from '../overpass.js';
-import { createMaps, createMapStore, fileKey, mapAreas, tidy } from '../maps.js';
+import { createMaps, createMapStore, fileKey, mapAreas, tidy, wideEnough } from '../maps.js';
 
 let pool, server, base, maps, overpass;
 const objects = new Map(), headers = new Map(), asked = [];
@@ -67,6 +67,24 @@ test('maps already in the database move over at once and leave it; those without
   assert.deepEqual(await run(), { moved: 1, fetched: 1, failed: 0 });
   assert.equal((await pool.query('SELECT 1 FROM overpass_cache')).rowCount, 1, 'only the area outside the catalog stays');
   assert.deepEqual((await maps.due()).map((a) => a.id), ['ska-a']);
+});
+
+test('maps from before towns were asked for are fetched again, but only where towns can be far apart', async () => {
+  await run();
+  assert.match(asked[0], /node\["place"/);
+  await pool.query('UPDATE map_files SET towns = false');
+  assert.deepEqual((await maps.due()).map((a) => a.id), ['ska-a', 'ska-b']);
+  await run();
+  assert.deepEqual(await maps.due(), []);
+  // The two areas are about 11 x 8 km; a small resort's box is a kilometre of margin on each side and little else.
+  assert.ok(wideEnough(areas[0].box));
+  assert.ok(!wideEnough([45, 25, 45.02, 25.02]));
+});
+
+test('a town keeps only the names the phones show', () => {
+  const body = JSON.parse(osm(1));
+  body.elements.push({ type: 'node', id: 9, lat: 45, lon: 25, tags: { place: 'village', name: 'Arabba', 'name:en': 'Arabba', 'name:ru': 'Арабба', population: '300', ele: '1602' } });
+  assert.deepEqual(JSON.parse(tidy(JSON.stringify(body)).text).elements.at(-1).tags, { place: 'village', name: 'Arabba', 'name:en': 'Arabba', population: '300' });
 });
 
 test('opened areas are refreshed weekly, others monthly', async () => {

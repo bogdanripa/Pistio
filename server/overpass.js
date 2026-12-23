@@ -30,8 +30,8 @@ ALTER TABLE overpass_cache ADD COLUMN IF NOT EXISTS last_hit double precision;
 `;
 
 /** The app's ski-area map query for a box (asks for the same things as OsmImporter.overpassQuery in shared/).
- *  Without [peaks]: the text used until December 2026, which older cached answers are filed under. */
-export function mapQuery(box, { peaks = true } = {}) {
+ *  Without [towns], or without [peaks] either: the texts used until December 2026, which older cached answers are filed under. */
+export function mapQuery(box, { peaks = true, towns = peaks } = {}) {
   // Rounded outward to 4 decimals (~11 m): phones on different platforms compute the padded box with
   // slightly different last digits, and the published files (maps.js) must match the box a phone asks for.
   const [minLat, minLon, maxLat, maxLon] = roundBox(box);
@@ -47,11 +47,15 @@ export function mapQuery(box, { peaks = true } = {}) {
     `  nw["tourism"="alpine_hut"](${b});`,
     `  node["aerialway"="station"](${b});`,
     ...(peaks ? [`  node["natural"~"^(peak|saddle)$"]["ele"](${b});`] : []),
+    ...(towns ? [`  node["place"~"^(city|town|village|hamlet)$"]["name"](${b});`] : []),
     ');',
     '(._;>;);',
     'out body;',
   ].join('\n');
 }
+
+/** The same map as asked for before, newest first. */
+export const olderQueries = (box) => [mapQuery(box, { towns: false }), mapQuery(box, { peaks: false })];
 
 const r4 = (x, f) => f(Math.round(x * 1e6) / 100) / 1e4;
 export const roundBox = ([a, b, c, d]) => [r4(a, Math.floor), r4(b, Math.floor), r4(c, Math.ceil), r4(d, Math.ceil)];
@@ -182,7 +186,7 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console, retryMs
 
   /** Whether [area] can answer for this box from the cache. */
   async function has(box) {
-    const keys = [queryKey(mapQuery(box)), queryKey(mapQuery(box, { peaks: false }))];
+    const keys = [mapQuery(box), ...olderQueries(box)].map(queryKey);
     return (await pool.query('SELECT 1 FROM overpass_cache WHERE key = ANY($1) LIMIT 1', [keys])).rowCount > 0;
   }
 
@@ -192,12 +196,13 @@ export function createOverpass({ pool, fetchImpl = fetch, log = console, retryMs
       (SELECT key FROM overpass_cache ORDER BY GREATEST(COALESCE(last_hit, 0), fetched_at) DESC OFFSET $1)`, [max]);
   }
 
-  /** The map of a ski-area box. An answer from before peaks were asked for is good enough while the full one is fetched. */
+  /** The map of a ski-area box. An answer from before peaks or towns were asked for is good enough while the full one is fetched. */
   async function area(box) {
     const query = mapQuery(box);
     if (!(await peek(query))) {
-      const old = await peek(mapQuery(box, { peaks: false }));
-      if (old) {
+      for (const older of olderQueries(box)) {
+        const old = await peek(older);
+        if (!old) continue;
         refresh(query).catch((e) => log.error('overpass refresh', e.message));
         return { body: old.body, cache: 'stale' };
       }
