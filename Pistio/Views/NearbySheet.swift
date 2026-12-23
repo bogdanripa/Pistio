@@ -32,6 +32,7 @@ private struct Triangle: Shape {
 /// Nearest toilets / food: a short list the skier can read with gloves on, each row with "Take me there".
 struct NearbySheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let panel: Navigator.NearbyPanel
 
     var body: some View { trackedBody.tracked("NearbySheet") }
@@ -39,8 +40,12 @@ struct NearbySheet: View {
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label(title, systemImage: panel.need == .toilets ? "toilet" : "fork.knife")
+            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center) {
+                // Largest text: the icon goes, so the words stay whole ("apropiere" broke on an iPhone SE).
+                Group {
+                    if typeSize.isAccessibilitySize { Text(title) }
+                    else { Label(title, systemImage: panel.need == .toilets ? "toilet" : "fork.knife") }
+                }
                     .font(.title3.weight(.bold))
                     .foregroundStyle(Color.brandInk)
                 Spacer()
@@ -77,7 +82,10 @@ struct NearbySheet: View {
 
     private func row(_ n: Int, _ o: NearbyOption) -> some View {
         let sp = model.speech
-        return HStack(spacing: 12) {
+        // Largest text: number, words and button one under the other, each with the row's whole width.
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             Text("\(n)")
                 .font(.headline.weight(.heavy)).foregroundStyle(.white)
                 .frame(width: 30, height: 30)
@@ -88,7 +96,7 @@ struct NearbySheet: View {
                 Text(Nearby.shared.detail(option: o, need: panel.need, s: sp, away: panel.away))
                     .font(.subheadline).foregroundStyle(Color(uiColor: .secondaryLabel))
             }
-            Spacer(minLength: 8)
+            if !large { Spacer(minLength: 8) }
             do {
                 // Away it shows the way from the middle of the area; guidance starts on arrival.
                 Button(panel.away ? sp.texts.showTheWay : sp.texts.takeMeThere) { model.navigator.go(to: o) }
@@ -98,6 +106,7 @@ struct NearbySheet: View {
             }
         }
         .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
     }
 }

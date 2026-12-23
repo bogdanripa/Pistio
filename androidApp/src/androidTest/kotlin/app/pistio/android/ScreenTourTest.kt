@@ -343,6 +343,12 @@ class ScreenTourTest {
             shot("11-lift-card-closed-for-good-largest-text")
             vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
         }
+        step("toilets nearby at the largest text") {
+            vm { it.selectedWay.value = null; it.tab.value = Tab.SKI; it.findNearby(app.pistio.core.routing.Need.TOILETS) }
+            Thread.sleep(1_500)
+            shot("11-toilets-nearby-largest-text"); down(); shot("11-toilets-nearby-largest-text-below")
+            vm { it.navigator.closeNearby() }
+        }
         step("resort page at the largest text") {
             val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.id == "ska-249b71bbd0" }
             vm { it.selectedWay.value = null; it.resortPage.value = area }
