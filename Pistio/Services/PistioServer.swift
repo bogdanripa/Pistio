@@ -243,6 +243,11 @@ final class PistioServer {
         return (try PistioJson.shared.decodeServerSocial(s: s), PistioJson.shared.decodeFriendRequests(s: s), s)
     }
 
+    /// How far my messages in [chat] have got (server/receipts.js), as it came.
+    func messageReceipts(_ chat: String) async throws -> String {
+        try await text("GET", "/api/message-receipts?chat=\(chat.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")", nil)
+    }
+
     // MARK: Friend requests (server/friendrequests.js)
 
     /// People I skied near lately (or share a trip group with), not friends yet; [query] filters by name.
@@ -278,7 +283,7 @@ final class PistioServer {
     /// channel (App Store or TestFlight), so a newer build is announced once.
     func putPushToken(_ token: String, sandbox: Bool, lang: String) async throws {
         var body: [String: Any] = ["token": token, "platform": "ios", "env": sandbox ? "sandbox" : "production", "lang": lang,
-                                   "build": AppUpdate.build, "texts": true, "chat": true]
+                                   "build": AppUpdate.build, "texts": true, "chat": true, "receipts": true]
         if let c = AppUpdate.channel { body["channel"] = c }
         _ = try await call("PUT", "/api/push-token", body)
         if !signOuts.isEmpty { signOuts = SignOut.shared.keepPush(pending: signOuts) }

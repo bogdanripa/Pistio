@@ -208,7 +208,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         onBlocked = { reporting = false; onDismiss() }, onClose = { reporting = false })
 }
 
-/** While [chat] is on screen (and the app in front) its messages are read: no red number, no notification. */
+/** While [chat] is on screen (and the app in front) its messages are read (no red number, no notification) and my checkmarks there keep up. */
 @Composable
 internal fun ChatOnScreen(vm: AppViewModel, chat: String, version: Int) {
     var inFront by remember(chat) { mutableStateOf(false) }
@@ -221,6 +221,9 @@ internal fun ChatOnScreen(vm: AppViewModel, chat: String, version: Int) {
         }
     }
     androidx.compose.runtime.LaunchedEffect(chat, version, inFront) { if (inFront) vm.container.messages.read(chat) }
+    // My checkmarks: a new message (mine or theirs) starts the checks over.
+    val last = remember(chat, version) { vm.container.messages.last(chat) }
+    androidx.compose.runtime.LaunchedEffect(chat, last, inFront) { if (inFront) vm.container.messages.watchReceipts(chat) }
 }
 
 /** Before the first typed message on this phone (both stores ask for it): what's not OK, and the Terms. */

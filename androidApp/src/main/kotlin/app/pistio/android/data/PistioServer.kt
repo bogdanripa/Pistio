@@ -207,6 +207,9 @@ class PistioServer(context: Context) {
         return Triple(state(o), app.pistio.core.PistioJson.decodeFriendRequests(raw), raw)
     }
 
+    /** How far my messages in [chat] have got (server/receipts.js), as it came. */
+    suspend fun messageReceipts(chat: String): String = call("GET", "/api/message-receipts?chat=${enc(chat)}").toString()
+
     // Friend requests (server/friendrequests.js)
 
     /** People I skied near lately (or share a trip group with), not friends yet; [query] filters by name. */

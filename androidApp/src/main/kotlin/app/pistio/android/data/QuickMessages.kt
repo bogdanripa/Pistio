@@ -11,6 +11,8 @@ import app.pistio.core.social.QuickMessage
 import app.pistio.core.social.QuickMessages
 import app.pistio.core.social.QuickPlaceKind
 import app.pistio.core.social.QuickSuggestion
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,9 +24,10 @@ import java.io.File
  * Battery first: nothing polls. A message I tap goes through the offline [UploadStore] right away when there's signal
  * (one POST), or waits there until there is. Theirs arrive by push (added from the push itself, no fetch), and the
  * conversation catches up with the /api/social sync the app already does when it opens. What I've read is one small
- * POST when I open a chat with something new in it.
+ * POST when I open a chat with something new in it. How far mine have got (the checkmarks) comes with that sync and,
+ * while their chat is open, from a few checks further and further apart ([watchReceipts]).
  */
-class QuickMessageRepository(dir: File, private val uploads: UploadStore, private val meId: () -> String, private val friendIds: () -> Set<String>,
+class QuickMessageRepository(dir: File, private val uploads: UploadStore, private val server: PistioServer, private val meId: () -> String, private val friendIds: () -> Set<String>,
                              private val groupIds: () -> Set<String>) {
     private val file = File(dir, "messages.json")
     private val inbox = QuickInbox().apply { load(runCatching { file.readText() }.getOrNull()) }
@@ -63,6 +66,9 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
 
     /** The first message of [chat] I haven't seen, and how many there are. */
     fun fresh(chat: String): Pair<String?, Int> = synchronized(lock) { inbox.firstUnread(chat, meId()) to (inbox.unread(meId())[chat] ?: 0) }
+
+    /** The newest message of [chat] that isn't waiting for signal. */
+    fun last(chat: String): String? = synchronized(lock) { inbox.all.filter { it.chat(meId()) == chat && !it.isPending }.maxByOrNull { it.at }?.id }
 
     /** I'm looking at [chat]: its red number goes, here and (through the server) on the app icon and my other phones. */
     fun read(chat: String) {
@@ -104,8 +110,36 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
         val m = QuickMessages.fromPush(data) ?: return null
         var added = false
         change { added = inbox.received(m) }
-        if (added) Diag.log("messages", "received", mapOf("code" to m.code))
+        if (added) {
+            Diag.log("messages", "received", mapOf("code" to m.code))
+            // The sender's second checkmark.
+            uploads.add(QuickInbox.RECEIVED_KIND, QuickMessages.receivedBody(m.id), urgent = true)
+        }
         return m
+    }
+
+    /**
+     * [chat] is on screen: how far my messages there have got, asked at growing intervals ([QuickMessages.RECEIPT_WAITS_S])
+     * while one isn't read yet. The caller cancels it when the chat closes and starts it over with every new message.
+     */
+    suspend fun watchReceipts(chat: String) {
+        if (chat.contains(":demo-")) return
+        var checks = 0
+        var changed = 0
+        var failed = 0
+        try {
+            for (s in QuickMessages.RECEIPT_WAITS_S) {
+                if (!synchronized(lock) { inbox.awaitsReceipt(chat, meId(), Time.now()) }) break
+                delay(s * 1000L)
+                if (!Connectivity.isOnline) continue
+                checks++
+                val raw = try { server.messageReceipts(chat) } catch (e: CancellationException) { throw e } catch (_: Exception) { failed++; continue }
+                val n = synchronized(lock) { inbox.receipts(raw) }
+                if (n > 0) { changed += n; change {} }
+            }
+        } finally {
+            if (checks > 0) Diag.log("messages", "receipts", mapOf("group" to chat.startsWith("g:"), "checks" to checks, "changed" to changed, "failed" to failed))
+        }
     }
 
     /** The messages in GET /api/social (the sync the app does when it opens). */
@@ -147,10 +181,10 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
             QuickMessage("demo-g$id", from, "", code.wire, place, kind, at = now - ago, state = QuickMessage.SENT, text = text, groupId = "demo-group", createdAt = now - ago)
         change {
             inbox.merge("{\"messages\":[],\"unreadFrom\":${now - 500}}", friendIds(), setOf("demo-group"), me, now)
-            listOf(m("1", me, QuickCode.WHERE, 900), m("2", "demo-mihai", QuickCode.HERE, 840, "Fortini"),
+            listOf(m("1", me, QuickCode.WHERE, 900).copy(state = QuickMessage.READ), m("2", "demo-mihai", QuickCode.HERE, 840, "Fortini"),
                 m("3", "demo-george", QuickCode.WAIT_FOR_ME, 300, "Fortini", QuickPlaceKind.LIFT_BOTTOM),
                 m("4", "demo-george", QuickCode.TEXT, 240, text = "Lost a glove on the lift"),
-                m("5", "demo-ana", QuickCode.LUNCH, 60, "Baita Rosa", "hut")).forEach { inbox.received(it) }
+                m("5", "demo-ana", QuickCode.LUNCH, 60, "Baita Rosa", "hut")).forEach { if (it.fromId == me) inbox.add(it) else inbox.received(it) }
         }
     }
 
@@ -160,7 +194,7 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
         val me = meId()
         synchronized(lock) {
             inbox.load("[]")
-            inbox.received(QuickMessage("demo-q1", me, "demo-1", QuickCode.LUNCH.wire, at = now - 1500))
+            inbox.add(QuickMessage("demo-q1", me, "demo-1", QuickCode.LUNCH.wire, at = now - 1500, state = QuickMessage.READ))
             inbox.received(QuickMessage("demo-q2", "demo-1", me, QuickCode.NOT_YET.wire, replyTo = "demo-q1", at = now - 1440))
             inbox.received(QuickMessage("demo-q3", "demo-1", me, QuickCode.WAIT_FOR_ME.wire, place = "Fortini",
                 placeKind = QuickPlaceKind.LIFT_BOTTOM, at = now - 140))

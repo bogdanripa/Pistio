@@ -1,7 +1,9 @@
 package app.pistio.android.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,7 +71,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -99,6 +105,7 @@ import app.pistio.core.social.QuickCode
 import app.pistio.core.social.QuickMessage
 import app.pistio.core.social.QuickMessages
 import app.pistio.core.social.QuickSuggestion
+import app.pistio.core.social.Receipt
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -321,6 +328,7 @@ internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, on
     val bg = when { help -> Brand.Signal; mine -> Brand.Teal; else -> Color.White }
     val fg = if (help || mine) Brand.Night else Brand.Navy
     val said = QuickMessages.text(m, sp)
+    val receipt = if (mine) m.receipt else null
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Box(Modifier.fillMaxWidth().draggable(rememberDraggableState { d ->
             // Mine slides left, theirs right: always into the empty side.
@@ -335,15 +343,29 @@ internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, on
                 .background(bg)
                 .then(m.pin?.let { p -> Modifier.clickable(role = Role.Button) { onPin(m, p) }.heightIn(min = 48.dp) } ?: Modifier)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
-                .semantics(mergeDescendants = true) { contentDescription = "$said, $time" }, verticalAlignment = Alignment.CenterVertically) {
+                .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(said, time, receipt?.let { QuickMessages.receiptWord(it, sp) }).joinToString(", ") }, verticalAlignment = Alignment.CenterVertically) {
                 if (m.pin != null) { Icon(Icons.Filled.Place, null, Modifier.size(20.dp), tint = fg); Spacer(Modifier.width(8.dp)) }
-                Text(said, color = fg, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp)
+                Text(said, Modifier.weight(1f, fill = false), color = fg, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp)
+                if (receipt != null) Checkmarks(receipt, help, Modifier.align(Alignment.Bottom).padding(start = 8.dp))
             }
         }
         if (mine) QuickMessages.stateLine(m, sp)?.let {
             Text(it, color = if (m.isFailed) FailedInk else Muted, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
         }
+    }
+}
+
+/** One checkmark: sent. Two: delivered. Two in blue (white on "Need help"): read. Always as wide as two, so the bubble keeps its size. */
+@Composable
+private fun Checkmarks(r: Receipt, onSignal: Boolean, modifier: Modifier) {
+    val color by animateColorAsState(if (r != Receipt.READ) Brand.Night.copy(alpha = 0.6f) else if (onSignal) Color.White else Brand.Blue, label = "read")
+    val k = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    Canvas(modifier.size(18.dp * k, 12.dp * k).testTag("receipt_${r.name.lowercase()}")) {
+        val u = size.width / 18f
+        val line = Stroke(2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawPath(Path().apply { moveTo(6.5f * u, 6.8f * u); lineTo(9.8f * u, 10f * u); lineTo(16.8f * u, 2f * u) }, color, style = line)
+        if (r != Receipt.SENT) drawPath(Path().apply { moveTo(1.2f * u, 6.8f * u); lineTo(4.5f * u, 10f * u); lineTo(11.5f * u, 2f * u) }, color, style = line)
     }
 }
 
