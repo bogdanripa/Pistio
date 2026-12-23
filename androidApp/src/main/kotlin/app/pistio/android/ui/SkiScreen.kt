@@ -4,6 +4,9 @@ package app.pistio.android.ui
 
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.layout.onGloballyPositioned
 import app.pistio.android.data.texts
 import kotlinx.coroutines.tasks.await
@@ -209,7 +212,7 @@ fun PistioRoot(vm: AppViewModel) {
         TrackScreen("tab_" + tab.name.lowercase())
         Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
             when (tab) {
-                Tab.SKI -> SkiScreen(vm)
+                Tab.SKI -> CardsStayOffTheMap { SkiScreen(vm) }
                 Tab.FRIENDS -> FriendsScreen(vm)
                 Tab.LOGBOOK -> LogbookScreen(vm)
                 Tab.MORE -> MoreScreen(vm)
@@ -219,6 +222,18 @@ fun PistioRoot(vm: AppViewModel) {
             UpdateBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
         }
     }
+}
+
+/**
+ * On a short phone the cards on the map stop growing at 1.3: bigger, they covered the whole map, with Report, the weather
+ * and the microphone under them. Sheets and questions are windows of their own and follow every size (iPhone: the same).
+ */
+@Composable
+private fun CardsStayOffTheMap(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
+    CompositionLocalProvider(
+        LocalDensity provides if (short) Density(density.density, density.fontScale.coerceAtMost(1.3f)) else density, content = content)
 }
 
 /**
