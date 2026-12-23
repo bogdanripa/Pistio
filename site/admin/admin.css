@@ -65,21 +65,11 @@
 #f td{overflow-wrap:anywhere;white-space:pre-line}#f td:first-child{font-weight:700;color:var(--navy);width:34%}
 #actions{margin:10px 0 0;padding:18px 0 0;border-top:1px solid #e3e9f4}
 
-#days{display:grid;gap:14px;margin:24px 0}
-#days summary{cursor:pointer;font-weight:800;font-size:18px;color:var(--navy);min-height:48px;display:flex;align-items:center;gap:12px;list-style:none}
-#days summary::-webkit-details-marker{display:none}
-#days summary::before{content:"";flex:none;width:9px;height:9px;border:solid var(--blue);border-width:0 3px 3px 0;transform:rotate(-45deg);transition:transform .15s}#days [open]>summary::before{transform:rotate(45deg)}
-#days .panel{padding:12px 24px}#days table{font-variant-numeric:tabular-nums;margin:10px 0 18px}
-#days :is(td,th){white-space:nowrap;text-align:right;padding:10px 0 10px 22px}#days :is(td,th):first-child{text-align:left;padding-left:0}
-#days th{font-size:14px;color:var(--muted);border-top:0}#days td small{display:block;color:var(--muted);font-size:14px}
-
 #signin{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;background:linear-gradient(180deg,var(--night),var(--navy) 60%,var(--deep));overflow:auto}
 #signin h1{font-size:clamp(64px,12vw,110px);margin:0 0 12px}#signin p{color:#c9d6f5;margin:0 0 24px}#signinError{margin:20px 0 0;color:#ffb9a9;font-weight:700}
 #google{display:grid;place-items:center;min-height:48px;color-scheme:light}
 dialog{border:0;border-radius:var(--radius);padding:26px;width:min(440px,calc(100% - 32px));box-sizing:border-box;color:var(--navy);box-shadow:0 30px 90px rgba(2,11,34,.4)}dialog::backdrop{background:rgba(2,11,34,.6)}
 dialog p{margin:0 0 20px;font-size:18px;font-weight:700}dialog .bar{margin:0}
-@media(prefers-reduced-motion:reduce){#days summary::before{transition:none}}
-
 /* Pages that are a list and a decision: closed runs, webcams, messages, problems (desk.js) */
 .staff main>#said{position:sticky;top:10px;z-index:4;margin:20px 0 0}
 #desk{display:grid;gap:36px;margin:28px 0 0}#desk>section{min-width:0;padding:0;margin:0;max-width:none}

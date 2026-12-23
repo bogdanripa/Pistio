@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { FOUNDER_SCHEMA, founderProgress, attributeSignup, syncBadgeDay, badgeStep, badges, badgeShare } from './founders.js';
 import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { reports, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
+import { OVERVIEW_SCHEMA, overviewReport, overviewRollup } from './overview.js';
 import pg from 'pg';
 import nodemailer from 'nodemailer';
 import zlib from 'node:zlib';
@@ -456,8 +457,10 @@ export function createApp({
 
   // The pages under /admin: one part each, and how many things wait on each for a decision (the numbers on the tabs).
   const desks = { closed: closedWays.staff, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
+  const overview = overviewReport(q);
   const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
     events: { role: 'events', handle: eventAdmin(eventCtx) },
+    overview: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await overview()) },
     analytics: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await reports(q)) },
     ...Object.fromEntries(Object.entries(desks).map(([name, d]) => [name, { role: 'moderation', handle: desk({ HttpError, readJson }, d) }])),
     waiting: { handle: async (_req, _res, _rest, _email, json, may) => {
@@ -1265,6 +1268,7 @@ export async function migrate(pool) {
   await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(PACE_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
   await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
+  await pool.query(OVERVIEW_SCHEMA); // last: its view reads the other tables
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -1307,6 +1311,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const refreshMetrics = async () => {
       try { await rollup(pool); }
       catch (e) { console.error('reactivation:', e.message); }
+      try { await overviewRollup(pool); }
+      catch (e) { console.error('overview:', e.message); }
       const next = new Date();
       next.setUTCHours(24, 5, 0, 0);
       setTimeout(refreshMetrics, next.getTime() - Date.now()).unref();

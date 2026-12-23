@@ -12,6 +12,7 @@ test('background access uses latest evidence per active account and platform', {
   try {
     await db.query(`CREATE TEMP TABLE logs (id serial, ts timestamptz, user_id text,
       platform text, category text, event text, data jsonb, device_id text)`);
+    await db.query(`CREATE TEMP TABLE account_kinds AS SELECT x AS id, 'skier' AS kind FROM unnest(ARRAY['a','b','c','d','e','f','inactive']) x`);
     async function log(user, platform, event = 'screen', data = {}, hours = 1, device = 'phone') {
       await db.query(`INSERT INTO logs (ts,user_id,platform,category,event,data,device_id)
         VALUES (now() - $1 * interval '1 hour',$2,$3,$4,$5,$6,$7)`,
@@ -26,6 +27,7 @@ test('background access uses latest evidence per active account and platform', {
     await log('c', 'ios');
     await log('c', 'ios', 'off', { always: false }, 169);
     await log(null, 'ios');
+    await log('robot', 'ios'); // not a skier: left out
     await log('inactive', 'ios', 'armed');
     for (const user of ['a', 'd', 'e', 'f']) await log(user, 'android');
     await log('a', 'android', 'refresh', { on: false, background: false });

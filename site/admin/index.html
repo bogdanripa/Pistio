@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff · Pistio</title>
+<title>Overview · Pistio staff</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#020B22">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
@@ -11,20 +11,25 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/forms.css">
 <link rel="stylesheet" href="/admin/admin.css">
+<link rel="stylesheet" href="/admin/charts.css">
 </head>
 <body class="staff">
 <header class="top"><div class="in"><a class="brand" href="/admin/"><img src="/assets/icon.png" alt="">Pistio</a><span id="me"></span><button type="button" class="quiet" id="signout" hidden>Sign out</button><nav id="tabs" aria-label="Staff pages"></nav></div></header>
 <main id="page" hidden>
-<h1 class="display">Staff.</h1>
-<nav class="cards" aria-label="Pages">
-<a class="card-link" href="/admin/events/" data-role="events" hidden><b>Events</b><span>Write, check and publish events, and look at the ones people sent in.</span></a>
-<a class="card-link" href="/admin/analytics/" data-role="analytics" hidden><b>Analytics</b><span>Which skiers come back, and what notifications do.</span></a>
-</nav>
+<h1 class="display">Our skiers.</h1>
+<p class="lead" id="lead" role="status" aria-busy="true">Counting…</p>
+<div id="overview" hidden>
+<div class="tiles" id="tiles"></div>
+<div class="pair" id="growth"></div>
+<div class="pair" id="more"></div>
+<p class="notes" id="notes"></p>
+</div>
 </main>
 <section id="signin" hidden><div><h1 class="display">Staff.</h1><p>Sign in with your Google account.</p><div id="google"></div><p id="signinError" role="alert"></p></div></section>
 <dialog id="ask"><p></p><div class="bar"><button type="button" class="go" value="yes"></button><button type="button" value="no">Not now</button></div></dialog>
 <noscript><p class="empty">These pages need JavaScript.</p></noscript>
 <script src="/admin/staff.js"></script>
+<script src="/admin/charts.js"></script>
 <script src="/admin/overview.js"></script>
 </body>
 </html>

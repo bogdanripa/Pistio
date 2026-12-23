@@ -1,28 +1,37 @@
-// /admin/analytics/: the daily reports of server/reactivation.js, as tables.
+// /admin/analytics/: can Pistio wake up at the resort, may it notify, and do its notifications bring skiers back
+// (the daily reports of server/reactivation.js).
 'use strict';
 (() => {
-  const { $, el, call, start } = window.Staff;
-  const platform = (p) => (p === 'ios' ? 'iOS' : 'Android');
-  const KINDS = { welcome: 'Welcome', start: 'Start reminder', friends: 'Friends here' };
-  const rate = (n, d) => (d ? [String(n), el('small', { textContent: `${((100 * n) / d).toFixed(1)}%` })] : ['—']);
-  const cells = (tag, list) => el('tr', {}, ...list.map((c) => el(tag, {}, ...[c].flat().map((x) => (x instanceof Node ? x : String(x))))));
-  const table = (labels, rows) => (rows.length ? el('div', { className: 'scroll', tabIndex: 0 }, el('table', {}, el('thead', {}, cells('th', labels)), el('tbody', {}, ...rows.map((r) => cells('td', r))))) : el('p', { className: 'empty', textContent: 'No observations in this window.' }));
-  const h = (t) => el('h3', { textContent: t }), p = (t) => el('p', { textContent: t });
+  const { $, el, call, start } = window.Staff, { meter, table, panel, percent, date } = window.Charts;
+  const PLATFORM = { ios: 'iPhone', android: 'Android' }, KINDS = { welcome: 'Welcome to the resort', start: 'Start your day', friends: 'Friends are here' };
+  const share = (n, of) => (of ? `${n} (${percent(n, of)}%)` : null);
+  const both = (r, of) => ['ios', 'android'].map((p) => of(r.access_counts.find((a) => a.platform === p)));
 
-  const report = ({ day, access_counts: access, notification_counts: notices }, i) => el('details', { open: !i, className: 'panel' }, el('summary', { textContent: `Week ending before ${day} UTC` }),
-    h('Background location'),
-    table(['Platform', 'Active', 'Known', 'Granted', 'Not granted', 'Unknown', 'Monitoring on', 'Off', 'Granted but off'],
-      access.map((a) => [platform(a.platform), a.active_users, ...[a.known_users, a.granted_users, a.not_granted_users, a.unknown_users, a.monitoring_enabled, a.monitoring_disabled, a.granted_but_disabled].map((n) => rate(n, a.active_users))])),
-    h('Preferences and notification access'), p('Coverage uses all active accounts. Other percentages use only accounts with an explicit settings snapshot.'),
-    table(['Platform', 'Coverage', 'Auto-start', 'Reminders', 'Arrival', 'Authorized', 'Provisional', 'Off', 'Unknown'],
-      access.map((a) => [platform(a.platform), rate(a.snapshots, a.active_users), ...[a.auto_start, a.reminders, a.arrival, a.notifications_granted, a.notifications_provisional, a.notifications_off,
-        a.snapshots - a.notifications_granted - a.notifications_provisional - a.notifications_off].map((n) => rate(n, a.snapshots))])),
-    h('Notification follow-up'), p('Seven days ending 24 hours earlier. Each scheduled notice gets 24 hours of follow-up on the same account and device. The last column uses opens as its denominator. Other rates use schedules.'),
-    table(['Platform', 'Notice', 'Accounts', 'Scheduled', 'Interacted', 'Declined', 'Opened', 'Day started', 'Started after open'],
-      notices.map((n) => [platform(n.platform), KINDS[n.kind], n.accounts, n.scheduled, ...[n.interacted, n.declined, n.opened, n.started].map((v) => rate(v, n.scheduled)), rate(n.after_open, n.opened)])));
+  const phone = (a) => panel(PLATFORM[a.platform], `${a.active_users} ${a.active_users === 1 ? 'skier' : 'skiers'} opened the app that week.`, el('div', { className: 'meters' },
+    meter('Location allowed in the background', a.granted_users, a.known_users, `Without it Pistio can’t notice the resort by itself.${a.unknown_users ? ` Not known for ${a.unknown_users} more.` : ''}`),
+    meter('Watching for a resort', a.monitoring_enabled, a.monitoring_enabled + a.monitoring_disabled),
+    ...(a.snapshots ? [meter('Notifications allowed', a.notifications_granted, a.snapshots, a.notifications_provisional ? `${a.notifications_provisional} more get them quietly, without a sound or banner.` : ''),
+      meter('Day starts by itself', a.auto_start, a.snapshots), meter('Morning reminder on', a.reminders, a.snapshots), meter('Arrival notice on', a.arrival, a.snapshots)]
+      : [el('p', { className: 'empty', textContent: 'Their app versions don’t report their settings yet.' })])));
+
+  function draw(rows) {
+    const [last, ...before] = rows;
+    if (!last) { $('lead').textContent = 'The first report comes after midnight.'; return; }
+    $('lead').textContent = `The week up to ${date(last.day)}. Only skiers count: no test phones, store reviewers or store robots.`;
+    const notices = last.notification_counts;
+    $('reports').replaceChildren(
+      last.access_counts.length ? el('div', { className: 'pair' }, ...[...last.access_counts].sort((a) => (a.platform === 'ios' ? -1 : 1)).map(phone)) : el('div', { className: 'pair' }, panel('Nobody opened the app that week', '')),
+      el('div', { className: 'pair' }, ...[
+        panel('Do notifications bring skiers back?', 'What happened within a day of each notification a phone was asked to show. We can’t see if it was read, and a day can also start by itself.',
+          notices.length ? table(['Notification', 'Phone', 'Shown to', 'Sent', 'Opened', 'Turned down', 'Day started'], notices.map((n) => [KINDS[n.kind] || n.kind, PLATFORM[n.platform], n.accounts, n.scheduled, share(n.opened, n.scheduled), share(n.declined, n.scheduled), share(n.started, n.scheduled)]))
+            : el('p', { className: 'empty', textContent: 'No notification reached this report yet. Phones need the newest app version, and each notification gets a full day before it counts.' })),
+        panel('Earlier weeks', 'Each row is the seven days up to that date.',
+          before.length ? table(['Up to', 'iPhone skiers', 'Android skiers', 'iPhone, background location', 'Android, background location'], before.map((r) => [date(r.day), ...both(r, (a) => a?.active_users ?? 0), ...both(r, (a) => (a ? share(a.granted_users, a.known_users) : null))])) : el('p', { className: 'empty', textContent: 'This is the first one.' })),
+      ].map((x) => { x.classList.add('wide'); return x; })));
+  }
 
   start('analytics', async () => {
-    try { const { rows } = await call('analytics'); $('days').replaceChildren(...(rows.length ? rows.map(report) : [el('p', { className: 'empty', textContent: 'Waiting for the first daily report.' })])); }
-    catch (e) { if (e.message !== 'sign_in') $('days').replaceChildren(el('p', { className: 'empty', textContent: 'The reports didn’t load. Reload the page in a moment.' })); }
+    try { draw((await call('analytics')).rows); }
+    catch (e) { if (e.message !== 'sign_in') $('lead').textContent = 'The reports didn’t load. Reload the page in a moment.'; }
   });
 })();
