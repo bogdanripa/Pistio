@@ -11,6 +11,8 @@
   const KIND = { festival: 'Festival', trip: 'Trip', concert: 'Concert', party: 'Party', race: 'Race', workshop: 'Course or camp', other: 'Something else' };
   const SENT = { title: 'Name', description: 'What happens', venue: 'Venue', organizer: 'Organizer', price: 'Price', url: 'Website', notes: 'Notes', email: 'Email' };
   const nation = (code) => state.choices.countries.find((c) => c[0] === code)?.[1] || code || '';
+  /** 2027-03-13 as 13 Mar 2027, wherever it is in a text. */
+  const dates = (s) => String(s ?? '').replace(/(\d{4})-(\d\d)-(\d\d)/g, (d) => new Date(`${d}T12:00Z`).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }));
   const option = ([value, textContent]) => el('option', { value, textContent });
   const say = (t, where = 'message') => { $(where).textContent = t; $(where).hidden = !t; };
   /** Says what went wrong with something pressed; signing in again says enough by itself. */
@@ -20,7 +22,7 @@
   async function load() {
     state = await call('list');
     $('list').replaceChildren(...state.events.map((e) => {
-      const b = button('', () => edit(e), 'item'); b.append(el('b', { textContent: e.data.title?.en || 'No title yet' }), el('span', {}, el('span', { className: 'tag ' + e.status, textContent: STATUS[e.status] }), el('small', { textContent: [e.data.startDate, e.data.locality || e.data.venue, e.saves ? `${e.saves} saved` : ''].filter(Boolean).join(' · ') })));
+      const b = button('', () => edit(e), 'item'); b.append(el('b', { textContent: e.data.title?.en || 'No title yet' }), el('span', {}, el('span', { className: 'tag ' + e.status, textContent: STATUS[e.status] }), el('small', { textContent: [dates(e.data.startDate), e.data.locality || e.data.venue, e.saves ? `${e.saves} saved` : ''].filter(Boolean).join(' · ') })));
       return b;
     }));
     if (!state.events.length) $('list').append(el('p', { className: 'empty', textContent: 'No events yet.' }));
@@ -32,13 +34,13 @@
     const d = s.data, decide = async (use) => {
       try { const { event } = await call('submission', { id: s.id, use }); await load(); const e = event && state.events.find((x) => x.id === event.id); if (e) edit(e, true); } catch (e) { tell('said')(e); }
     };
-    const lines = [['Sent', day(s.at) + (d.mine ? ', by an organizer' : '')], ...Object.entries(SENT).filter(([k]) => d[k]).map(([k, t]) => [t, d[k]]), ['Kind', KIND[d.category]], ['When', `${[d.startDate, d.startTime].filter(Boolean).join(', ')}${d.endDate || d.endTime ? ` to ${[d.endDate, d.endTime].filter(Boolean).join(', ')}` : ''}`],
+    const lines = [['Sent', day(s.at) + (d.mine ? ', by an organizer' : '')], ...Object.entries(SENT).filter(([k]) => d[k]).map(([k, t]) => [t, d[k]]), ['Kind', KIND[d.category]], ['When', dates(`${[d.startDate, d.startTime].filter(Boolean).join(', ')}${d.endDate || d.endTime ? ` to ${[d.endDate, d.endTime].filter(Boolean).join(', ')}` : ''}`)],
       ['Where', [d.locality, nation(d.country)].filter(Boolean).join(', ')], ['Price', d.free ? 'Free' : ''], ['They’d like it shown to', s.show]].filter(([, v]) => v);
     return el('div', { className: 'sent' }, ...(s.photo ? [el('img', { src: `/api/admin/events/photo/${s.id}`, alt: 'The photo they sent', loading: 'lazy' })] : []), el('dl', {}, ...lines.map(([t, v]) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: v })))),
-      el('div', { className: 'bar' }, button('Make a draft', () => decide(true), 'go'), button('Put away', async () => { if (await ask('Put it away? It won’t become an event.', 'Put it away')) decide(false); }, 'bad')));
+      el('div', { className: 'bar' }, button('Make a draft', () => decide(true), 'go'), button('Put away', async () => { if (await ask('Put it away? It won’t become an event.', 'Put it away', { bad: true })) decide(false); }, 'bad')));
   }
 
-  function edit(e, go = innerWidth <= 900) {
+  function edit(e, go = innerWidth <= 900 || $('editor').getBoundingClientRect().top < 0) {
     current = e; audience = e.data.audience ? structuredClone(e.data.audience) : null; f.hidden = false; $('none').hidden = true; f.reset(); problems({}); say(''); say('', 'said');
     const d = e.data, set = (n, v) => { const i = f.elements[n]; if (i.type === 'checkbox') i.checked = !!v; else i.value = v ?? ''; };
     for (const k of ['title', 'description', 'coverAlt']) for (const l of ['en', 'ro']) set(`${k}.${l}`, d[k]?.[l]);
@@ -84,20 +86,23 @@
   function problems(p) {
     f.querySelectorAll('.err').forEach((x) => x.remove()); f.querySelectorAll('[aria-invalid]').forEach((x) => { x.removeAttribute('aria-invalid'); x.removeAttribute('aria-describedby'); });
     for (const [k, textContent] of Object.entries(p)) {
-      const line = el('span', { className: 'err', id: 'err-' + k, textContent }); if (k === 'audience') { $('audience').append(line); continue; }
-      const i = f.elements[{ title: 'title.en', description: 'description.en', pin: 'lat', coverAlt: 'coverAlt.en' }[k] || k]; if (!i) continue;
-      i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', line.id); i.closest('.field')?.append(line);
+      const both = [`${k}.en`, `${k}.ro`].map((n) => f.elements[n]).filter(Boolean), empty = both.filter((i) => !i.value.trim());
+      const wrong = k === 'audience' ? [$('audience').querySelector('select')] : both.length ? (empty.length ? empty : both) : [f.elements[k === 'pin' ? 'lat' : k]].filter(Boolean);
+      wrong.forEach((i, n) => {
+        const line = el('span', { className: 'err', id: `err-${k}-${n}`, textContent });
+        i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', line.id); i.closest('.field')?.append(line);
+      });
     }
   }
   const later = () => { clearTimeout(timer); timer = setTimeout(check, 400); };
   async function check() {
     const of = current, d = read(), p = await call('preview', { data: d }).catch(() => null); if (!p || of !== current) return;
     // A new event isn't red all over before anyone typed a thing.
-    problems(of.id || of.tried ? p.problems : Object.fromEntries(Object.entries(p.problems).filter(([k]) => k !== 'audience' && f.elements[k]?.value))); $('summary').textContent = p.audience;
-    rows($('times'), p.times || []); $('timesPart').hidden = !p.times; rows($('examples'), (p.examples || []).map(([w, y]) => [w, y ? 'Sees it' : 'Doesn’t see it']));
+    problems(of.id || of.tried ? p.problems : Object.fromEntries(Object.entries(p.problems).filter(([k]) => f.elements[k]?.value))); $('summary').textContent = p.audience;
+    rows($('times'), (p.times || []).map(([w, v]) => [w, dates(v)])); $('timesPart').hidden = !p.times; rows($('examples'), (p.examples || []).map(([w, y]) => [w, y ? 'Sees it' : 'Doesn’t see it']));
     $('noticesPart').hidden = !p.notices; $('notices').replaceChildren(...(p.notices || []).map((n) => el('div', { className: 'push' }, el('b', { textContent: n.title }), n.body)));
-    const dates = (p.times?.[0]?.[1] || ' / ').split(' / '), cover = photo ? photo.url : photo === false ? null : current.cover;
-    $('cards').replaceChildren(...['en', 'ro'].map((l, i) => el('div', { className: 'look' }, ...(cover ? [el('img', { src: cover, alt: d.coverAlt[l] })] : []), el('div', {}, el('small', { textContent: [dates[i], d.startTime].filter(Boolean).join(', ') || 'No date yet' }), el('b', { textContent: d.title[l] || 'No title yet' }),
+    const when = (p.times?.[0]?.[1] || ' / ').split(' / '), cover = photo ? photo.url : photo === false ? null : current.cover;
+    $('cards').replaceChildren(...['en', 'ro'].map((l, i) => el('div', { className: 'look' }, ...(cover ? [el('img', { src: cover, alt: d.coverAlt[l] })] : []), el('div', {}, el('small', { textContent: [when[i], d.startTime].filter(Boolean).join(', ') || 'No date yet' }), el('b', { textContent: d.title[l] || 'No title yet' }),
       el('span', { textContent: [d.venue, d.locality, nation(d.country)].filter(Boolean).join(', ') }), ...(d.availability === 'soldOut' ? [el('p', { textContent: 'Sold out' })] : []), el('p', { textContent: d.description[l] })))));
     const pin = d.pin?.lat && d.pin?.lon; if (pin) $('map').href = `https://www.openstreetmap.org/?mlat=${d.pin.lat}&mlon=${d.pin.lon}#map=16/${d.pin.lat}/${d.pin.lon}`; $('map').hidden = !pin;
   }
@@ -108,12 +113,12 @@
   }
 
   function actions() {
-    const s = current.status, b = (t, action, cls = '', question = '') => button(t, async () => { if (!question || await ask(question, t)) save(action); }, cls);
+    const s = current.status, b = (t, action, cls = '', question = '', no) => button(t, async () => { if (!question || await ask(question, t, { bad: cls === 'bad', no })) save(action); }, cls);
     const list = [b(s === 'published' ? 'Save the changes' : 'Save', 'save', s === 'published' ? 'go' : '', s === 'published' ? 'Save? New dates or a new place are sent to everyone who saved it.' : '')];
     if (!s || s === 'draft') list.push(b('Publish now', 'publish', 'go', 'Publish it now? The people it matches get one notification about it.'));
     if (s === 'postponed' || s === 'cancelled') list.push(b('Publish again', 'publish', 'go', 'Publish it again? Everyone who saved it is told.'));
     if (s === 'published') list.push(b('Postpone', 'postpone', 'bad', 'Postpone it? Everyone who saved it is told, and it leaves the list in the app.'));
-    if (s === 'published' || s === 'postponed') list.push(b('Cancel the event', 'cancel', 'bad', 'Cancel the event? Everyone who saved it is told.'));
+    if (s === 'published' || s === 'postponed') list.push(b('Cancel the event', 'cancel', 'bad', 'Cancel the event? Everyone who saved it is told.', 'Keep the event'));
     if (s && s !== 'archived') list.push(b('Archive', 'archive', 'bad', 'Archive it? Its page disappears.'));
     if (current.id) list.push(button('Copy to a new event', () => { const d = structuredClone(current.data); for (const k of ['startDate', 'startTime', 'endDate', 'endTime']) delete d[k]; edit({ data: d }, true); }));
     $('actions').replaceChildren(...list);

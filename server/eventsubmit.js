@@ -153,7 +153,7 @@ export function eventSubmitRoutes({ q, HttpError, readJson, now, RAW, env, clien
 
 // --- The page --------------------------------------------------------------------------------------------------------
 
-const STYLE = `#done{scroll-margin-top:120px}.add h1{font-size:clamp(40px,8vw,80px)}#add{display:grid;gap:18px;margin:0}#add h2{margin:18px 0 0}#add>p{margin:0}
+const STYLE = `html{background:var(--night)}#add>p:last-child{line-height:1.5}#done{scroll-margin-top:120px}.add h1{font-size:clamp(40px,8vw,80px)}#add{display:grid;gap:18px;margin:0}#add h2{margin:18px 0 0}#add>p{margin:0}
 #said{font-weight:800;color:#a32108}#said:empty{display:none}#add>button{justify-self:start;border:0;cursor:pointer;font-family:inherit;min-height:52px}#add>button[disabled]{opacity:.6}@media(max-width:560px){#add>button{justify-self:stretch;justify-content:center}}`;
 
 const SCRIPT = `
@@ -176,7 +176,10 @@ function who() {
   if (!own) from.value = from.dataset.guess || f.elements.country.value;
   document.querySelectorAll('[data-from]').forEach((x) => { x.textContent = name(from) || 'one country'; });
   document.querySelectorAll('[data-place]').forEach((x) => { x.textContent = f.elements.locality.value.trim() || 'the resort'; });
-  document.getElementById('showFromPart').hidden = v !== 'either' && v !== 'both'; document.getElementById('showKmPart').hidden = v !== 'near';
+  for (const [id, on] of [['showFromPart', v === 'either' || v === 'both'], ['showKmPart', v === 'near']]) {
+    const part = document.getElementById(id), chosen = f.querySelector('[name=show]:checked').closest('.tick');
+    part.hidden = !on; if (on && chosen.nextElementSibling !== part) chosen.after(part);
+  }
 }
 from.addEventListener('change', () => { own = true; }); f.addEventListener('input', who); f.addEventListener('change', who); who();
 f.elements.free.addEventListener('change', (e) => { f.elements.price.disabled = e.target.checked; f.elements.price.placeholder = e.target.checked ? '' : '50 lei'; });
@@ -217,7 +220,7 @@ ${field('Name of the event', '<input name="title" maxlength="120" required place
 <div class="row">${field('First day', '<input type="date" name="startDate" required>')}${field('Last day', '<input type="date" name="endDate">', 'optional')}</div>
 <div class="row pair">${field('Starts at', '<input type="time" name="startTime">', 'optional')}${field('Ends at', '<input type="time" name="endTime">', 'optional')}</div>
 <div class="row">${field('Resort or town', '<input name="locality" maxlength="120" required placeholder="Start typing, like Sinaia">')}${field('Country', `<select name="country" required><option value="">Choose…</option>${options(countries)}</select>`)}</div>
-<h2>Tell us more</h2><p>All optional. The more we know, the sooner it’s up.</p>
+<h2>Tell us more</h2><p>All optional, except the permission at the end. The more we know, the sooner it’s up.</p>
 ${field('What happens', '<textarea name="description" maxlength="1500" placeholder="What people will do, who it’s for, what to bring"></textarea>', 'up to 1,500 characters')}
 <div class="row">${field('What kind', `<select name="category"><option value="">Choose…</option>${options(CATEGORIES.map((c) => [c, CATEGORY_NAMES[c]]))}</select>`)}${field('Venue', '<input name="venue" maxlength="120" placeholder="The bar at the gondola">', 'bar, slope, hotel')}</div>
 <div class="row">${field('Organizer', '<input name="organizer" maxlength="120" autocomplete="organization" placeholder="Club, bar or person">')}${field('Website or tickets', '<input name="url" maxlength="500" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://">')}</div>
@@ -230,7 +233,7 @@ ${[['', 'You choose for me'], ['everyone', 'All skiers in Pistio'], ['either', '
     .map(([v, t]) => `<label class="tick"><input type="radio" name="show" value="${v}"${v ? '' : ' checked'}><span>${t}</span></label>`).join('\n')}
 <div class="more" id="showFromPart" hidden>${field('Skiers from', `<select name="showFrom" data-guess="${esc(from)}"><option value="">Choose…</option>${options(countries)}</select>`)}</div>
 <div class="more" id="showKmPart" hidden>${field('How close', `<select name="showKm">${options(RADII.map((k) => [k, `Up to ${k} km away`])).replace('value="100"', 'value="100" selected')}</select>`)}</div></fieldset>
-${field('Your email', '<input type="email" name="email" maxlength="200" autocomplete="email" placeholder="you@example.com">', 'only to ask you about this event')}
+${field('Your email', '<input type="email" name="email" maxlength="200" autocomplete="email" placeholder="you@example.com">', 'only about this event')}
 ${field('Anything else we should know', '<textarea name="notes" maxlength="1000"></textarea>')}
 <div>${tick('mine', 'I’m one of the organizers')}
 ${tick('allowed', 'Pistio may use this, and the photo, to list the event', ' required')}</div>

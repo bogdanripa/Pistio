@@ -48,7 +48,7 @@
 #f{display:grid;gap:18px}
 .head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.head h2{margin:0}
 #message,#said{margin:0;background:var(--navy);color:#fff;border-radius:14px;padding:14px 18px;font-weight:700}
-#said{margin:0 0 14px}#message{position:sticky;top:10px;z-index:4}
+#said{margin:0 0 14px}
 #f>.hint{margin:-10px 0 0;font-size:15px;color:var(--muted)}
 .under{margin:-8px 0 0}.under a{display:inline-block;padding:8px 0;font-weight:700}.under:has(a[hidden]){display:none}
 #audience{display:grid;gap:12px}#summary{margin:0;font-weight:700;color:var(--navy)}

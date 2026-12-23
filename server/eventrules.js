@@ -70,8 +70,8 @@ export function interval(d) {
   };
 }
 
-/** Until when a listing is offered to people who haven't saved it: its start, or the end of its first day when the start hour isn't known. */
-export const discoverableUntil = (d) => (d.startTime ? interval(d).startsAt : instant(addDays(d.startDate, 1), '00:00', d.tz));
+/** Until when a listing is offered to people who haven't saved it: over several days, its end; else its start, or the end of its day when the start hour isn't known. */
+export const discoverableUntil = (d) => (isMultiDay(d) ? interval(d).endsAt : d.startTime ? interval(d).startsAt : instant(addDays(d.startDate, 1), '00:00', d.tz));
 
 /** Several days (a festival, a trip), as opposed to one evening that ends after midnight. */
 export function isMultiDay(d) {
