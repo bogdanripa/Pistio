@@ -11,7 +11,7 @@ import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { areaPoints, createTerrain, findArea } from './areapoints.js';
 import { createStore } from './backup.js';
-import { closedForGood, CLOSED_RULES } from './closedways.js';
+import { closedForGood, CLOSED_RULES, CLOSED_SCHEMA } from './closedways.js';
 import { mapQuery, parseCatalog, PRESETS, queryKey, roundBox } from './overpass.js';
 
 const gzip = promisify(zlib.gzip);
@@ -28,7 +28,7 @@ const PAUSE_MS = 45_000;
 /** Between two areas whose weather points are worked out from a file that's already there. */
 const POINTS_PAUSE_MS = 500;
 
-export const MAPS_SCHEMA = `
+export const MAPS_SCHEMA = CLOSED_SCHEMA + `
 CREATE TABLE IF NOT EXISTS map_files (
   id text PRIMARY KEY,
   fetched_at double precision NOT NULL,
@@ -53,12 +53,12 @@ export const mapAreas = (tsv) => [...Object.entries(PRESETS).map(([id, box]) => 
 
 /**
  * An Overpass answer as it's published: compact, without the timestamps and without the slopes and lifts that are
- * closed for good, with the licence. Throws if it isn't one.
+ * closed for good (also those in [checked], see closedways.js), with the licence. Throws if it isn't one.
  */
-export function tidy(body) {
+export function tidy(body, checked) {
   const { elements: all } = JSON.parse(body);
   if (!Array.isArray(all)) throw new Error('no elements');
-  const elements = all.filter((e) => !closedForGood(e));
+  const elements = all.filter((e) => !closedForGood(e, checked));
   const ways = elements.filter((e) => e.type === 'way' && (e.tags?.['piste:type'] || e.tags?.aerialway)).length;
   const text = JSON.stringify({ copyright: 'Map data © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright', elements });
   return { text, ways };
@@ -69,12 +69,15 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
   for (const a of areas) { const k = roundBox(a.box).join(); if (!byBox.has(k)) byBox.set(k, a); }
   const q = (text, params) => pool.query(text, params);
 
+  /** The ways we checked and took off the maps after skiers reported them. */
+  const checked = async () => new Set((await q('SELECT way_id FROM closed_ways')).rows.map((r) => Number(r.way_id)));
+
   /**
    * Stores one area's map and notes it. A map that lost more than half its slopes and lifts (a broken mirror) waits
    * until the next fetch says the same. Returns whether it was stored.
    */
   async function publish(a, body, { fetchedAt = now(), complete = true } = {}) {
-    const { text, ways } = tidy(body);
+    const { text, ways } = tidy(body, await checked());
     if (!ways) throw new Error('no slopes or lifts');
     const old = (await q('SELECT ways, doubt FROM map_files WHERE id = $1', [a.id])).rows[0];
     if (old && ways < old.ways / 2 && old.doubt !== ways) {
@@ -150,6 +153,27 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     return n;
   }
 
+  /** Takes what's closed for good out of one published map, from the file itself. Returns whether the file changed. */
+  async function dropFrom(id) {
+    const a = areas.find((x) => x.id === id);
+    const body = a && await read(a);
+    if (!body) return false;
+    const { text, ways } = tidy(body, await checked());
+    const changed = ways > 0 && text !== body;
+    if (changed) {
+      await store.put(fileKey(id), await gzip(text, { level: 9 }), HEADERS);
+      await notePoints(a, text).catch((e) => log.error(`maps: points of ${id}`, e.message));
+    }
+    await q('UPDATE map_files SET closed_rules = $2, ways = CASE WHEN $3 > 0 THEN $3 ELSE ways END WHERE id = $1', [id, CLOSED_RULES, ways]);
+    return changed;
+  }
+
+  /** Gets one area's map from the map servers now, to put back what was taken off it. */
+  async function fetchAgain(id) {
+    const a = areas.find((x) => x.id === id);
+    return a ? publish(a, await overpass.upstream(mapQuery(a.box))) : false;
+  }
+
   /**
    * Takes what's closed for good out of the maps published before the current rules (closedways.js), from the files
    * themselves: nothing is fetched, and a file without any stays as it is. A failed one waits for the next run.
@@ -161,15 +185,7 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
       const a = areas.find((x) => x.id === id);
       if (!a) continue;
       try {
-        const body = await read(a);
-        if (!body) continue;
-        const { text, ways } = tidy(body);
-        if (ways && text !== body) {
-          await store.put(fileKey(id), await gzip(text, { level: 9 }), HEADERS);
-          await notePoints(a, text).catch((e) => log.error(`maps: points of ${id}`, e.message));
-          n++;
-        }
-        await q('UPDATE map_files SET closed_rules = $2, ways = CASE WHEN $3 > 0 THEN $3 ELSE ways END WHERE id = $1', [id, CLOSED_RULES, ways]);
+        if (await dropFrom(id)) n++;
       } catch (e) { log.error(`maps: closed ways of ${id}`, e.message); }
       await sleep(pauseMs);
     }
@@ -243,5 +259,5 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     } finally { running = false; }
   }
 
-  return { get, run, due, publish, points, fillPoints, dropClosed };
+  return { get, run, due, publish, points, fillPoints, dropClosed, dropFrom, fetchAgain };
 }

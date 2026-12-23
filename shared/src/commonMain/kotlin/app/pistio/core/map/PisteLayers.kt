@@ -59,7 +59,7 @@ class PisteLayers private constructor(
         fun build(map: ResortMap): PisteLayers {
             val style = PisteMapStyle
             var index = 0
-            val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 }
+            val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 && !it.closedForGood }
                 .groupBy { style.pisteColor(it.difficulty) }
                 .flatMap { (color, ways) ->
                     chains(ways).map { chain ->
@@ -69,7 +69,7 @@ class PisteLayers private constructor(
                 }
                 .sortedWith(compareBy<LayerLine>({ it.order }, { it.wayIds.first() }))
                 .map { it.withIndex(index++) }
-            val lifts = map.ways.values.filter { it.isLift && it.geometry.size >= 2 }.sortedBy { it.id }
+            val lifts = map.ways.values.filter { it.isLift && it.geometry.size >= 2 && !it.closedForGood }.sortedBy { it.id }
                 .map { line(index++, LayerKind.LIFT, null, style.LIFT, 100, listOf(it.id), it.geometry) }
             return PisteLayers(pistes, lifts)
         }

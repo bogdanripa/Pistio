@@ -593,8 +593,9 @@ fun SkiScreen(vm: AppViewModel) {
                 if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
                 if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ " + sp.texts.onlyWayThereIncludes(r.route.avoidedSlopes.joinToString()),
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
-                if (r.route.liftsClosed) Text(sp.texts.theLiftsHaveClosedForToday,
-                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                app.pistio.core.routing.RouteAdvice.closedLine(r.route, sp)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                }
                 if (r.awaitingStart) androidx.compose.material3.Button(onClick = { vm.startRoute(); showRoute = false },
                     Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }

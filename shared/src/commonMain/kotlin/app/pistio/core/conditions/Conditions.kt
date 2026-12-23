@@ -305,10 +305,10 @@ data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val
     companion object {
         /** Slopes counted by name (a named slope drawn in several pieces is one), lifts one by one. */
         fun of(map: ResortMap): AreaCounts {
-            val pistes = map.ways.values.filter { it.type == WayType.PISTE }
+            val pistes = map.ways.values.filter { it.type == WayType.PISTE && !it.closedForGood }
             val groups = pistes.groupBy { w -> if (w.isNamed) "n:${w.ref.orEmpty()}|${w.name.orEmpty()}" else "w:${w.id}" }
                 .filter { (k, ws) -> k.startsWith("n:") || ws.sumOf { it.length } >= 300 }
-            val lifts = map.ways.values.filter { it.type == WayType.LIFT }
+            val lifts = map.ways.values.filter { it.type == WayType.LIFT && !it.closedForGood }
             fun known(ways: List<MapWay>) = ways.isNotEmpty() && ways.none { it.status == OperatingStatus.UNKNOWN }
             return AreaCounts(
                 groups.size, if (known(groups.values.flatten())) groups.count { (_, ws) -> ws.any { it.status == OperatingStatus.OPEN } } else null,

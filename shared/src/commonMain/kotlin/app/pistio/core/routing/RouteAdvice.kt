@@ -27,6 +27,22 @@ object RouteAdvice {
         return "$km · $l"
     }
 
+    /** On the itinerary, why [route] can't be skied now; null when its lifts run. */
+    fun closedLine(route: Route, sp: Speech): String? = when {
+        !route.liftsClosed -> null
+        route.liftsOpenAt != null -> sp.texts.theLiftsOpenAt(route.liftsOpenAt)
+        route.liftsClosedAssumed -> sp.texts.theLiftsHaveProbablyClosed
+        else -> sp.texts.theLiftsHaveClosedForToday
+    }
+
+    /** The same as an answer to "take me to [name]". */
+    fun closedReply(route: Route, name: String, sp: Speech): String? = when {
+        !route.liftsClosed -> null
+        route.liftsOpenAt != null -> sp.texts.theLiftsOpenAtFor(name = name, time = route.liftsOpenAt)
+        route.liftsClosedAssumed -> sp.texts.theLiftsHaveProbablyClosedFor(name)
+        else -> sp.texts.theLiftsHaveClosedFor(name)
+    }
+
     /**
      * Seconds saved by switching to [alternative] when the current way still needs [remaining] seconds, or null when
      * it isn't worth bothering the skier (at least 3 min and 15% faster, and really a different way).

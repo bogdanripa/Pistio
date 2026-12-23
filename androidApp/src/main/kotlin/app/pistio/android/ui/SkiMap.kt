@@ -165,7 +165,7 @@ fun SkiMap(
         onDispose { mapView.onPause(); mapView.onDetach() }
     }
     // The piste network: one overlay per ski area, its lines built once off the main thread.
-    val pisteKey = resort?.let { it.id to it.ways.size }
+    val pisteKey = resort?.drawnKey
     val piste = remember(pisteKey) {
         resort?.let { r ->
             val t0 = System.nanoTime()

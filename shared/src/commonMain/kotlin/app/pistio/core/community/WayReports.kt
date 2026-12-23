@@ -20,9 +20,11 @@ internal data class WaySnapshot(val area: String, val required: Int, val reports
 internal data class WayObservation(
     val wayId: String, val kind: String, val confirmations: Int, val disputes: Int,
     val observedAt: Double, val refreshAt: Double, val confirmed: Boolean, val mine: String? = null,
+    /** Its own, where it isn't the area's. */
+    val required: Int? = null,
 ) {
-    fun contribution(map: ResortMap, user: String, required: Int): Contribution? {
-        val type = ContributionKind.liveReports.find { it.name == kind } ?: return null
+    fun contribution(map: ResortMap, user: String, areaRequired: Int): Contribution? {
+        val type = ContributionKind.entries.find { it.name == kind && it.isShared } ?: return null
         val geometry = map.ways[wayId]?.geometry ?: return null
         val point = geometry.getOrNull(geometry.size / 2) ?: return null
         return Contribution(
@@ -31,7 +33,7 @@ internal data class WayObservation(
             authorId = if (mine == "confirm") user else "",
             confirmations = if (mine == "confirm") setOf(user) else emptySet(),
             disputes = if (mine == "dispute") setOf(user) else emptySet(),
-            evidence = WayEvidence(confirmations, disputes, required, refreshAt, confirmed),
+            evidence = WayEvidence(confirmations, disputes, required ?: areaRequired, refreshAt, confirmed),
         )
     }
 }
@@ -79,7 +81,7 @@ class ReportDiagnostics {
 
     /** Compare persisted states so expiry and removal are logged even when a poll failed. */
     fun transitions(before: List<Contribution>, after: List<Contribution>) {
-        fun index(list: List<Contribution>) = list.filter { it.kind.isLiveReport }
+        fun index(list: List<Contribution>) = list.filter { it.kind.isShared }
             .associateBy { Triple(it.resortId, it.wayId ?: it.id, it.kind) }
         val old = index(before)
         val fresh = index(after)

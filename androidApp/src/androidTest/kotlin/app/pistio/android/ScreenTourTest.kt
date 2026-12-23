@@ -15,6 +15,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.pistio.android.data.PresenceManager
 import app.pistio.core.Coordinate
+import app.pistio.core.conditions.ResortConditions
+import app.pistio.core.conditions.Webcam
+import app.pistio.core.community.ClosedAnswer
 import app.pistio.core.i18n.Texts
 import org.junit.After
 import org.junit.Rule
@@ -106,10 +109,19 @@ class ScreenTourTest {
         }
         vm { it.selectedWay.value = null }
         step("lift") {
-            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift } ?: error("no lift")
+            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift && it.name == "Ahornbahn" } ?: error("no lift")
             vm { it.selectedWay.value = lift }
             rule.waitFor(hasTestTag("take_me_to"), 15_000)
-            shot("03-lift-card")
+            rule.waitFor(hasTestTag("lift_hours"))
+            shot("03-lift-card"); down(); shot("03-lift-card-below")
+            // Said on the phone only: a guest's reports never leave it.
+            vm { it.closedForGood(lift, ClosedAnswer.CLOSED) }
+            Thread.sleep(500)
+            down(); shot("03-lift-card-closed-for-good")
+            vm { it.selectedWay.value = null }
+            Thread.sleep(1_500)
+            shot("03-map-without-the-closed-lift")
+            vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
         }
     }
 
@@ -302,6 +314,24 @@ class ScreenTourTest {
                 if (tab == Tab.SKI) { microphone(); rule.waitText(texts.report) }
             }
         }
+        step("lift card at the largest text") {
+            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift && it.name == "Ahornbahn" } ?: error("no lift")
+            vm { it.tab.value = Tab.SKI; it.selectedWay.value = lift }
+            rule.waitFor(hasTestTag("lift_hours"), 15_000)
+            shot("11-lift-card-largest-text")
+            repeat(6) { n -> down(); shot("11-lift-card-largest-text-${n + 1}") }
+            vm { it.closedForGood(lift, ClosedAnswer.CLOSED) }
+            Thread.sleep(500)
+            shot("11-lift-card-closed-for-good-largest-text")
+            vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
+        }
+        step("resort page at the largest text") {
+            val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.id == "ska-249b71bbd0" }
+            vm { it.selectedWay.value = null; it.resortPage.value = area }
+            rule.waitFor(hasTestTag("resort_hours"), 15_000)
+            shot("11-resort-page-largest-text"); down(); shot("11-resort-page-below-largest-text")
+            vm { it.resortPage.value = null }
+        }
         step("settings, largest text") {
             samplePace()
             vm { it.tab.value = Tab.MORE }
@@ -339,6 +369,25 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("conversation"))
             shot("$n-my-messages-group$suffix"); up(); shot("$n-my-messages-group-above$suffix")
         }
+    }
+
+    /** The webcams on a resort's page, a camera's page, and a page that doesn't open. */
+    @Test fun t14_webcams() {
+        start(T.AWAY)
+        val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.name.contains("Mayrhofen", ignoreCase = true) }
+        val pages = listOf("Clăbucet, Predeal" to "https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-clabucet/",
+            "Carosello 3000" to "https://webcam.invalid/")
+        val cams = pages.map { (name, url) -> Webcam(name, name, area.box.center.latitude, area.box.center.longitude, pageUrl = url) }
+        vm { T.c.weather.showForTest(it.conditionsQuery(area), ResortConditions(webcams = cams)); it.resortPage.value = area }
+        step("webcams") { rule.waitText(cams[0].name); down(); shot("14-webcams") }
+        step("webcam page") {
+            rule.tapText(cams[0].name)
+            shot("14-webcam-loading")
+            Thread.sleep(12_000)
+            shot("14-webcam-page")
+            T.device.pressBack()
+        }
+        step("webcam offline") { rule.tapText(cams[1].name); rule.waitText(texts.checkYourInternetAndTry); shot("14-webcam-offline"); T.device.pressBack() }
     }
 
     private fun start(at: Coordinate, vararg switches: String, name: String = "Tester") {

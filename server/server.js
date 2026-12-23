@@ -38,8 +38,9 @@ import { REENGAGE_SCHEMA, reengageRoutes } from './reengage.js';
 import { CONDITIONS_SCHEMA, conditionsRoutes } from './conditions.js';
 import { BRIEFING_SCHEMA, briefingRoutes } from './briefing.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
-import { WEBCAM_SEEDS } from './webcams-seed.js';
+import { WEBCAM_RETIRED, WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
+import { closedWayRoutes } from './closedways.js';
 import { PACE_SCHEMA, paceRoutes } from './pace.js';
 import { PROBLEM_SCHEMA, problemRoutes } from './problems.js';
 import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
@@ -395,6 +396,10 @@ export function createApp({
   // when WHATSAPP_NOTIFY_URL is set (a webhook that takes { text }). No Telegram (Bogdan's choice).
   const adminMailer = env.SMTP_URL ? nodemailer.createTransport(env.SMTP_URL) : null;
   const adminTo = env.ADMIN_NOTIFY_TO || env.TESTFLIGHT_NOTIFY_TO;
+  // Whose "closed for good" needs nobody else to agree: whoever signs in with that address, and the accounts in ADMIN_USER_IDS
+  // (one that last signed in before the address's hash was kept has none).
+  const list = (v) => (v || '').split(',').map((a) => a.trim()).filter(Boolean);
+  const admins = [...list(adminTo).map((a) => emailHash(a, env.EMAIL_HASH_SALT || '')), ...list(env.ADMIN_USER_IDS)];
   const notifyAdmin = async (text) => {
     const jobs = [];
     if (adminMailer && adminTo) {
@@ -457,7 +462,8 @@ export function createApp({
     },
     'GET /api/founders/progress': async (_req, me) => founderProgress(pool, me),
     ...briefing.routes,
-    ...communityRoutes({ q, readJson, HttpError, now, env }),
+    ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin, admins }),
+    ...closedWayRoutes({ q, HttpError, readJson, str, now, adminKey: env.RELEASE_KEY, maps, admins }),
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
@@ -1136,7 +1142,7 @@ export function createApp({
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
     return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/auth/test', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
-      'GET /api/message-reports/:id', 'PUT /api/message-reports/:id'].includes(key) };
+      'GET /api/message-reports/:id', 'PUT /api/message-reports/:id', 'GET /api/closed-ways', 'PUT /api/closed-ways/:id'].includes(key) };
   });
 
   // Starts waiting for their batch go out once due: a cheap server-side sweep (phones don't poll).
@@ -1292,7 +1298,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const purgeBackups = () => handle.backup.purge().catch((e) => console.error('backup purge', e.message));
     purgeBackups(); setInterval(purgeBackups, 24 * 3600 * 1000).unref();
     // Skier weather reports 7 days; the seeded webcams once (never over a moderator's choice).
-    handle.conditions.seed(WEBCAM_SEEDS).catch((e) => console.error('webcam seed:', e.message));
+    handle.conditions.seed(WEBCAM_SEEDS).then(() => handle.conditions.retire(WEBCAM_RETIRED))
+      .catch((e) => console.error('webcam seed:', e.message));
     const purgeReports = () => Promise.all([
       handle.conditions.purge(),
       handle.briefing.purge(),

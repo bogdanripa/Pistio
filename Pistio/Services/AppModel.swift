@@ -358,17 +358,18 @@ final class AppModel {
             await self?.rideShares.poll()
         }
         friends.everyRound = { [weak self] in
-            guard let self else { return }
-            if let map = self.resorts.current {
-                await self.contributions.syncReports(map: map, currentUser: { self.userId }, server: self.server,
-                                                     foreground: self.friends.foreground)
-            }
+            await self?.syncReports()
         }
         friends.heading = { [weak self] in self?.headingTo }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
             return self.map?.nearestWay(to: p.coordinate, maxDistance: 40)?.displayName
         }
+    }
+
+    private func syncReports() async {
+        guard let map = resorts.current else { return }
+        await contributions.syncReports(map: map, currentUser: { self.userId }, server: server, foreground: friends.foreground)
     }
 
     /// Pull to refresh on Friends: friends, groups and their live locations.
@@ -858,6 +859,14 @@ final class AppModel {
             authorId: userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy, poiId: nil))
     }
 
+    /// "Closed for good?" about `way`, from anywhere. It goes to the server at once if it can, else with the next round.
+    func closedForGood(_ way: MapWay, _ answer: ClosedAnswer) {
+        guard let map else { return }
+        contributions.closedForGood(way, answer, on: map, by: userId)
+        Diag.log("report", "closed_for_good", ["answer": answer.name, "way": way.id])
+        Task { await syncReports() }
+    }
+
     /// One-tap live report ("crowded", "accident", …) where I am, about `way` (the lift or slope I'm on, or the one
     /// picked instead; nil: just the spot).
     /// Never silent: `problem` says why nothing was sent (no ski area or position yet, or already reported).
@@ -933,7 +942,7 @@ final class AppModel {
     /// Routing conditions including fresh community reports for the current resort.
     var conditions: RoutingConditions {
         let c = PistioCore.shared.conditions(now: Date().epoch,
-                                     liftsCloseAt: settings.liftsCloseToday.map { KotlinDouble(value: $0.epoch) },
+                                     map: map,
                                      contributions: contributions.items(for: resorts.current?.id))
         // Live waits fade by themselves; usual waits, today's factor and ride times stay good for hours.
         guard let live = liveWaits, live.area == resorts.current?.id, Date().timeIntervalSince(live.at) < 6 * 3600 else { return c }
@@ -951,7 +960,9 @@ final class AppModel {
         let m = Perf.time("area.applyCorrections") { PistioCore.shared.applyCorrections(map: base, contributions: contributions.items(for: base.id),
                                                    now: Date().epoch) }
         if map?.id != m.id {
-            Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count])
+            let hours = LiftHours.companion.today(map: m, now: Date().epoch)
+            Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count,
+                                        "hours": hours.resort.source.key, "liftsWithHours": Int(hours.ownCount)])
             backfillPace(areaId: m.id)
         }
         map = m
@@ -1168,9 +1179,6 @@ final class AppSettings {
     var autoStartDay: Bool {
         didSet { UserDefaults.standard.set(autoStartDay, forKey: "autoStartDay") }
     }
-    var liftsCloseHour: Int {
-        didSet { UserDefaults.standard.set(liftsCloseHour, forKey: "liftsCloseHour") }
-    }
     /// "system" (follow the phone), "en" or "ro".
     var language: String {
         didSet { UserDefaults.standard.set(language, forKey: "language") }
@@ -1194,7 +1202,6 @@ final class AppSettings {
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
-        liftsCloseHour = d.object(forKey: "liftsCloseHour") as? Int ?? 16
         skiDayReminders = d.object(forKey: "skiDayReminders") as? Bool ?? true
         autoStartDay = d.object(forKey: "autoStartDay") as? Bool ?? true
         language = d.string(forKey: "language") ?? "system"
@@ -1212,8 +1219,4 @@ final class AppSettings {
     }
 
     var profile: SkierProfile { routePrefs.applyTo(base: ability.profile) }
-
-    var liftsCloseToday: Date? {
-        Calendar.current.date(bySettingHour: liftsCloseHour, minute: 0, second: 0, of: Date())
-    }
 }

@@ -1,10 +1,16 @@
-import { worldOf, worldSql } from './testaccounts.js';
+import { isSandbox, worldOf, worldSql } from './testaccounts.js';
 import { createRateLimiter } from './testflight.js';
 import { HERE_S } from './conditions.js';
+import { osmId } from './closedways.js';
 
-// Match ContributionKind.liveReports in Community.kt. Measured waits use the queues API.
+// Match ContributionKind.isShared in Community.kt. Measured waits use the queues API.
 const minutes = { CLOSURE: 180, LONG_QUEUE: 45, CROWDING: 45, ICY: 240,
-  HAZARD: 240, ACCIDENT: 60, FOG: 120, GREAT_SNOW: 240 };
+  HAZARD: 240, ACCIDENT: 60, FOG: 120, GREAT_SNOW: 240,
+  // Not a live report: what someone who knows the place says, from anywhere. It stands for a year, and we check each one.
+  CLOSED_FOR_GOOD: 365 * 1440 };
+const GOOD = 'CLOSED_FOR_GOOD';
+/** How many more must say it's closed for good than say it runs, before everyone's map and routes leave it out. An admin's word is enough. */
+const GOOD_REQUIRED = 3;
 
 export const COMMUNITY_SCHEMA = `
 CREATE TABLE IF NOT EXISTS way_votes (
@@ -21,10 +27,37 @@ CREATE INDEX IF NOT EXISTS locations_area_activity ON locations (area, updated_a
 const positive = (v, fallback) => Number.isSafeInteger(+v) && +v > 0 ? +v : fallback;
 const validId = (v, max) => typeof v === 'string' && v.length <= max && v.trim() === v && !!v && !/[\x00-\x1f]/.test(v);
 
-export function communityRoutes({ q, readJson, HttpError, now, env }) {
+export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin = async () => {}, admins = [], tellAfterMs = 60000 }) {
   const step = positive(env.COMMUNITY_SKIER_STEP, 50);
   const window = positive(env.COMMUNITY_ACTIVITY_SECONDS, HERE_S);
   const limit = createRateLimiter({ max: 30, windowMs: 60000 });
+
+  /**
+   * We hear about each slope or lift once when it's first reported, and once when enough people agree. The pieces of
+   * one slope come right after each other, so what comes in within [tellAfterMs] is one message.
+   */
+  const told = new Set();
+  let waiting = new Map(), sending = null;
+  function tell(report, area) {
+    const key = `${report.wayId}/${report.confirmed}`;
+    if (told.has(key)) return;
+    if (told.size > 5000) told.clear();
+    told.add(key);
+    waiting.set(report.wayId, { ...report, area });
+    sending ??= setTimeout(send, tellAfterMs);
+    sending.unref?.();
+  }
+  function send() {
+    const all = [...waiting.values()];
+    waiting = new Map(); sending = null;
+    notifyAdmin([`Closed for good? ${all[0].wayId}${all.length > 1 ? ` and ${all.length - 1} more` : ''}`,
+      ...all.flatMap(({ wayId, area, confirmations, disputes, confirmed }) => {
+        const osm = osmId(wayId);
+        return ['', `${wayId}: ${confirmations} say it's closed for good, ${disputes} say it runs.${confirmed ? " It's off everyone's map in the app now." : ''}`,
+          `Area: ${area}`, ...(osm ? [`https://www.openstreetmap.org/way/${osm}`] : []),
+          `Decide: PUT /api/closed-ways/${wayId} {"closed":true,"area":"${area}","note":"source"}`];
+      })].join('\n')).catch(() => {});
+  }
 
   // One snapshot replaces the client's previous list for this resort. Never return individual votes.
   async function snapshot(area, me, t) {
@@ -38,14 +71,17 @@ export function communityRoutes({ q, readJson, HttpError, now, env }) {
       count(*) FILTER (WHERE vote = 'dispute')::int AS disputes,
       max(observed) FILTER (WHERE vote = 'confirm') AS "observedAt",
       min(expires) AS "refreshAt", max(expires) FILTER (WHERE vote = 'confirm') AS "expiresAt",
-      max(vote) FILTER (WHERE user_id = $4) AS mine
+      max(vote) FILTER (WHERE user_id = $4) AS mine,
+      coalesce(bool_or(vote = 'confirm' AND kind = '${GOOD}' AND user_id IN (SELECT id FROM users WHERE id = ANY($5) OR email_hash = ANY($5))), false) AS trusted
       FROM way_votes WHERE area = $1 AND expires > $2 AND vote <> 'withdraw'
         AND ${worldSql('user_id')} = $3
       GROUP BY way_id, kind HAVING bool_or(vote = 'confirm')
-      ORDER BY "observedAt" DESC, way_id, kind`, [area, t, world, me]);
-    return { area, asOf: t, required, reports: rows.map(r => {
-      const confirmed = r.confirmations - r.disputes >= required;
-      return { ...r, confirmed, avoid: confirmed && r.kind === 'CLOSURE' };
+      ORDER BY "observedAt" DESC, way_id, kind`, [area, t, world, me, admins]);
+    return { area, asOf: t, required, reports: rows.map(({ trusted, ...r }) => {
+      const good = r.kind === GOOD;
+      const needed = !good ? required : trusted ? 1 : GOOD_REQUIRED;
+      const confirmed = r.confirmations - r.disputes >= needed;
+      return { ...r, confirmed, avoid: confirmed && (good || r.kind === 'CLOSURE'), ...(good ? { required: needed } : {}) };
     }) };
   }
 
@@ -76,7 +112,7 @@ export function communityRoutes({ q, readJson, HttpError, now, env }) {
       if (expires <= t) reject(400, 'expired_report');
       // The phone queues a vote only when its own GPS puts it at this resort (LiveReports.onSite). The server
       // can't repeat that check: it has no past positions for a vote that waited offline, and none at all from
-      // skiers who don't share their location.
+      // skiers who don't share their location. CLOSED_FOR_GOOD may come from anywhere.
       // Preserve withdrawals until older observations expire. An offline retry cannot revive them.
       const result = await q(`INSERT INTO way_votes (area,way_id,kind,user_id,vote,observed,expires)
         VALUES ($1,$2,$3,$4,$5,$6,$7)
@@ -89,6 +125,7 @@ export function communityRoutes({ q, readJson, HttpError, now, env }) {
         kind, vote, required: state.required, confirmations: report?.confirmations ?? 0,
         disputes: report?.disputes, confirmed: report?.confirmed ?? false, avoid: report?.avoid ?? false,
       });
+      if (kind === GOOD && vote === 'confirm' && result.rowCount && report && !isSandbox(me)) tell(report, area);
       return state;
     },
   };
