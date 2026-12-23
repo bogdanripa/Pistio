@@ -321,10 +321,10 @@ struct HomeCountryRow: View {
         let sp = model.speech, home = model.events.book.home
         Button { picking = true } label: {
             LabeledContent {
-                Text(home.map { model.events.countryName($0) } ?? sp.texts.homeCountryNotSet)
+                Text(home.map { model.events.countryName($0) } ?? sp.texts.homeCountryNotSet).foregroundStyle(Color.secondary)
             } label: {
                 Text(sp.texts.homeCountry).foregroundStyle(Color.primary)
-                Text(sp.texts.homeCountryDetail).font(.footnote)
+                Text(sp.texts.homeCountryDetail).font(.footnote).foregroundStyle(Color.secondary)
             }
         }
         .accessibilityIdentifier("homeCountry")

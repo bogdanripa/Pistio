@@ -129,7 +129,7 @@ struct RootView: View {
                 .tag(AppModel.Tab.logbook)
             EventsView()
                 .tabItem { Label(sp.texts.events, systemImage: "calendar") }
-                .badge(model.events.hasNew ? Text(verbatim: "•") : nil)
+                .badge(model.events.newOnes)
                 .tag(AppModel.Tab.events)
             MoreView()
                 .tabItem { Label(sp.texts.moreTab, systemImage: "ellipsis.circle") }
