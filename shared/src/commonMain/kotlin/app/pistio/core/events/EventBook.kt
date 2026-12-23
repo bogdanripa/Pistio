@@ -85,7 +85,8 @@ data class EventBook(
         val mine = forMe(who, now); val listed = mine.mapTo(HashSet()) { it.id }
         val kept = savedNow(now).filter { it.id !in listed } // the others carry a bookmark where they are
         val never = fetchedAt == 0.0
-        return EventsPage(mine.firstOrNull(), words.sections(mine.drop(1)), kept, askCountry = home == null && !homeAsked,
+        // Never loaded: what went wrong comes first, the question when there is something to show for it.
+        return EventsPage(mine.firstOrNull(), words.sections(mine.drop(1)), kept, askCountry = home == null && !homeAsked && !never,
             state = if (never && loading) EventsState.LOADING else if (never && failed) EventsState.FAILED else if (never) EventsState.LOADING
                 else if (mine.isEmpty()) EventsState.NOTHING else EventsState.LISTED,
             old = failed && !never, nearbyHint = couldBeNearby(who, now), hasNew = hasNew(mine))
