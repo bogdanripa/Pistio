@@ -98,7 +98,7 @@ object OsmImporter {
                     if (e.lat != null && e.lon != null) osmNodes[e.id] = Coordinate(e.lat, e.lon)
                     if (!e.tags.isNullOrEmpty()) nodeTags[e.id] = e.tags
                 }
-                "way" -> rawWays += e
+                "way" -> if (!closedForGood(e.tags)) rawWays += e
                 "relation" -> relations += e
             }
         }
@@ -165,7 +165,7 @@ object OsmImporter {
             if (coords.size != refs.size || coords.size < 2) continue
 
             val wayId = "osm-way-${w.id}"
-            val closed = tags["piste:status"] == "closed" || tags["disused"] == "yes"
+            val closed = tags["piste:status"] == "closed"
             val way = draft.copy(
                 id = wayId,
                 name = tags["piste:name"] ?: tags["name"],
@@ -411,6 +411,19 @@ object OsmImporter {
             }?.takeIf { it > 0 }
         }
         return s.toDoubleOrNull()?.takeIf { it > 0 }?.let { it * 60 }
+    }
+
+    /**
+     * A slope or lift that no longer runs (an old chairlift still standing) isn't on the map at all. The server's
+     * published maps leave them out already (closedways.js, same rule plus a list of its own); this is for the others.
+     */
+    internal fun closedForGood(tags: Map<String, String>?): Boolean {
+        val t = tags ?: return false
+        if (t["aerialway"] == null && t["piste:type"] == null && t["railway"] != "funicular") return false
+        if (t["piste:abandoned"] == "yes") return true
+        if (listOf("abandoned", "disused", "demolished", "razed").none { t[it] == "yes" }) return false
+        // On a slope that's also a road or an old railway, the tag is about that.
+        return t["aerialway"] != null || t["railway"] == "funicular" || (t["highway"] == null && t["railway"] == null)
     }
 
     private fun wayFromTags(tags: Map<String, String>): MapWay? {
