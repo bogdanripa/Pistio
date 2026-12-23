@@ -3,6 +3,7 @@ import Shared
 
 /// "Report a problem": wrong map, danger, wrong hut info, a bad community report or name, offensive
 /// content, or the app misbehaving. About a slope or lift, a hut, or in general.
+/// "Closed for good" is one of the choices for a slope or lift, from anywhere: it's gone from my map at once, with Undo here.
 struct ReportProblemSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -10,6 +11,8 @@ struct ReportProblemSheet: View {
     var poi: PointOfInterest? = nil
     var contributionId: String? = nil
     @State private var kind: ProblemKind?
+    /// "Closed for good" is picked instead of a [kind].
+    @State private var closed = false
     @State private var text = ""
     @State private var sent = false
     /// Sent without signal: it waits on this phone and goes out once there's a connection.
@@ -48,7 +51,10 @@ struct ReportProblemSheet: View {
                     .accessibilityLabel(sp.texts.close)
                 }
 
-                if sent {
+                if sent, closed, let way {
+                    closedForGood(way, sp)
+                    doneButton(sp)
+                } else if sent {
                     HStack(spacing: 14) {
                         Image(systemName: "checkmark.circle.fill").font(.system(size: 40)).foregroundStyle(Color.brandTeal)
                             .symbolEffect(.bounce, value: sent)
@@ -61,18 +67,28 @@ struct ReportProblemSheet: View {
                     .padding(20).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Brand.hero))
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
-                    Button { dismiss() } label: {
-                        Text(sp.texts.done).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
-                    }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
+                    doneButton(sp)
                 } else {
-                    ForEach(kinds, id: \.self) { k in ProblemChoice(kind: k, selected: kind == k, sp: sp) { kind = k } }
-                    TextField(sp.texts.tellUsMoreOptional, text: $text, axis: .vertical)
-                        .lineLimit(3...6).font(.body(16))
-                        .padding(14)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-                    Text(sp.texts.yourLocationIsAttachedSo)
-                        .font(.body(12)).foregroundStyle(.secondary)
+                    ForEach(kinds, id: \.self) { k in
+                        ProblemChoice(kind: k, selected: kind == k, sp: sp) { kind = k; closed = false }
+                        if k == .mapWrong, let way {
+                            if ClosedForGood.shared.about(way: way, all: said) == nil {
+                                ProblemChoice(symbol: "nosign", label: sp.texts.closedForGood, hint: sp.texts.closedForGoodInvite,
+                                              selected: closed) { kind = nil; closed = true }
+                                    .accessibilityIdentifier("closedForGood")
+                            } else {
+                                closedForGood(way, sp) // someone said so already: what's known, and my answer
+                            }
+                        }
+                    }
+                    if !closed { // that one needs no words, and where I am doesn't matter
+                        TextField(sp.texts.tellUsMoreOptional, text: $text, axis: .vertical)
+                            .lineLimit(3...6).font(.body(16))
+                            .padding(14)
+                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+                        Text(sp.texts.yourLocationIsAttachedSo)
+                            .font(.body(12)).foregroundStyle(.secondary)
+                    }
                 }
             }
             .padding(20)
@@ -85,7 +101,7 @@ struct ReportProblemSheet: View {
                     Text(sp.texts.sendReport).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
-                .disabled(kind == nil)
+                .disabled(kind == nil && !closed)
                 .accessibilityIdentifier("sendReport")
                 .padding(.horizontal, 20).padding(.vertical, 10)
                 .background(Color(.systemGroupedBackground))
@@ -96,7 +112,31 @@ struct ReportProblemSheet: View {
         .onAppear { if contributionId != nil { kind = .badReport } }
     }
 
+    private var said: [Contribution] { model.map.map { model.contributions.items(for: $0.id) } ?? [] }
+
+    private func closedForGood(_ way: MapWay, _ sp: Speech) -> some View {
+        ClosedForGoodView(card: ClosedForGood.shared.card(way: way, all: said, online: Connectivity.shared.online,
+                                                          now: Date().epoch, sp: sp)) { answer in
+            withAnimation(.snappy) {
+                model.closedForGood(way, answer)
+                if answer == .undo { sent = false; closed = false }
+            }
+        }
+    }
+
+    private func doneButton(_ sp: Speech) -> some View {
+        Button { dismiss() } label: {
+            Text(sp.texts.done).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
+        }
+        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
+    }
+
     private func send() {
+        if closed, let way {
+            model.closedForGood(way, .closed)
+            sent = true
+            return
+        }
         guard let kind else { return }
         let coord = model.recorder.lastPoint?.coordinate ?? poi?.coordinate ?? way?.geometry.first
         model.problems.submit(ProblemReport.companion.create(
@@ -113,12 +153,14 @@ struct ReportProblemSheet: View {
 
 /// One kind of problem as a card: icon, label, and (when picked) what it covers.
 private struct ProblemChoice: View {
-    let kind: ProblemKind
+    let symbol: String
+    let label: String
+    let hint: String
+    var danger = false
     let selected: Bool
-    let sp: Speech
     let pick: () -> Void
 
-    private var symbol: String {
+    private static func symbol(_ kind: ProblemKind) -> String {
         switch kind {
         case .mapWrong: return "map"
         case .danger: return "exclamationmark.triangle.fill"
@@ -134,14 +176,14 @@ private struct ProblemChoice: View {
         Button(action: pick) {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: symbol).font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(selected ? .white : (kind == .danger ? Color.brandSignal : Color.brandBlue))
+                    .foregroundStyle(selected ? .white : (danger ? Color.brandSignal : Color.brandBlue))
                     .frame(width: 38, height: 38)
                     .background(RoundedRectangle(cornerRadius: 11).fill(selected ? Color.brandBlue : Color.brandBlue.opacity(0.1)))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(kind.label(sp: sp)).font(.body(16, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.leading)
-                    if selected, !kind.hint(sp: sp).isEmpty {
-                        Text(kind.hint(sp: sp)).font(.body(13)).multilineTextAlignment(.leading)
-                            .foregroundStyle(kind == .danger ? Color.brandSignal : .secondary)
+                    Text(label).font(.body(16, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.leading)
+                    if selected, !hint.isEmpty {
+                        Text(hint).font(.body(13)).multilineTextAlignment(.leading)
+                            .foregroundStyle(danger ? Color.brandSignal : .secondary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -154,6 +196,12 @@ private struct ProblemChoice: View {
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: selected)
+    }
+}
+
+private extension ProblemChoice {
+    init(kind: ProblemKind, selected: Bool, sp: Speech, pick: @escaping () -> Void) {
+        self.init(symbol: Self.symbol(kind), label: kind.label(sp: sp), hint: kind.hint(sp: sp), danger: kind == .danger, selected: selected, pick: pick)
     }
 }
 

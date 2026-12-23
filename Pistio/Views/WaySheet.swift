@@ -3,7 +3,7 @@ import Shared
 
 /// A tapped slope or lift: the slope card (approved mockup, Dec 22). A dark header in the slope's colour with its
 /// name and a live line, TAKE ME TO (only on location), "How is it right now?" one-tap tiles (only on location),
-/// "Closed for good?" (from anywhere), what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
+/// what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
 struct WaySheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -44,12 +44,6 @@ struct WaySheet: View {
                     }
                     if model.canReport { reportGrid(sp) }
                     NearbyReports(wayID: way.id, limit: 8, title: sp.texts.skierReports)
-                    // Not only on location: people who know the place know what's gone.
-                    ClosedForGoodView(card: ClosedForGood.shared.card(way: way, all: model.contributions.items(for: map.id),
-                                                                      online: Connectivity.shared.online, now: Date().epoch, sp: sp)) { answer in
-                        withAnimation(.snappy) { model.closedForGood(way, answer) }
-                        taps += 1
-                    }
                     links(d.leadsToLabel, d.leadsTo)
                     links(d.reachedFromLabel, d.reachedFrom)
                     huts(d, sp: sp)
@@ -355,7 +349,7 @@ struct WaySheet: View {
     }
 }
 
-/// "Closed for good?" on the slope card: what's known, "It's closed" / "It still runs", and Undo.
+/// "Closed for good?" under "Report a problem": what's known, "It's closed" / "It still runs", and Undo.
 struct ClosedForGoodView: View {
     let card: ClosedForGoodCard
     let say: (ClosedAnswer) -> Void
