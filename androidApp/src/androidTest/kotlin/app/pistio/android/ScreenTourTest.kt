@@ -260,6 +260,7 @@ class ScreenTourTest {
 
     @Test fun t09_moreAndSettings() {
         start(T.AWAY)
+        samplePace()
         step("more") {
             vm { it.tab.value = Tab.MORE }
             shot("09-more")
@@ -311,8 +312,17 @@ class ScreenTourTest {
             vm { it.selectedWay.value = null; it.resortPage.value = area }
             rule.waitFor(hasTestTag("resort_hours"), 15_000)
             shot("11-resort-page-largest-text"); down(); shot("11-resort-page-below-largest-text")
+            vm { it.resortPage.value = null }
+        }
+        step("settings, largest text") {
+            samplePace()
+            vm { it.tab.value = Tab.MORE }
+            repeat(12) { down(); shot("11-settings-largest-text-${it + 1}") }
         }
     }
+
+    /** Settings > Your pace with a season behind it. */
+    private fun samplePace() = T.inst.runOnMainSync { T.c.setPace(app.pistio.core.routing.PaceBook.sample()) }
 
     @Test fun t12_myMessages() {
         start(T.AWAY, "demogroup", "demomine")

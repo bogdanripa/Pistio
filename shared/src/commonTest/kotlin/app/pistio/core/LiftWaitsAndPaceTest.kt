@@ -79,7 +79,7 @@ class LiftWaitsAndPaceTest {
         assertEquals(expected * many, book.apply(base).speedOn(PisteDifficulty.INTERMEDIATE), 1e-9)
         // Blues are untouched: nothing was learned about them.
         assertEquals(base.speedOn(PisteDifficulty.EASY), book.apply(base).speedOn(PisteDifficulty.EASY))
-        assertTrue(book.summary(Speech.EN).first().endsWith("on reds (from 11 runs)"), book.summary(Speech.EN).first())
+        assertTrue(book.summary(Speech.EN, base, app.pistio.core.routing.PaceReference.FIRST).first().endsWith("on reds (from 11 runs)"), book.summary(Speech.EN, base, app.pistio.core.routing.PaceReference.FIRST).first())
     }
 
     @Test

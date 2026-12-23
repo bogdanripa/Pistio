@@ -292,14 +292,20 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.pace(sp))
         val pace by vm.container.pace.collectAsStateWithLifecycle()
-        val lines = pace.summary(sp)
+        val median by vm.container.paceReference.collectAsStateWithLifecycle()
+        val lines = pace.summary(sp, s.profile, median)
         if (lines.isEmpty()) Text(SettingsWords.paceEmpty(sp),
             style = MaterialTheme.typography.bodySmall)
         else {
             lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
-            Text(SettingsWords.paceHelp(sp), style = MaterialTheme.typography.bodySmall)
+            Text(SettingsWords.paceHelp(median, sp), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
             TextButton(onClick = { vm.container.resetPace() }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.paceReset(sp)) }
         }
+        ToggleRow(SettingsWords.paceCount(sp), s.sharePace) { v ->
+            vm.settings.update { it.copy(sharePace = v) }
+            vm.container.scope.launch { vm.container.syncPace() }
+        }
+        Text(SettingsWords.paceCountHelp(sp), style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.area(sp))
         // The ski area follows where you are; nothing to pick.
         Text(info?.name ?: SettingsWords.notAtArea(sp), Modifier.padding(vertical = 6.dp))
