@@ -300,16 +300,19 @@ struct ForecastStrip: View {
             HStack(spacing: 6) {
                 ForEach(Array(list.enumerated()), id: \.offset) { i, d in
                     VStack(spacing: 4) {
-                        Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(12, .bold)).foregroundStyle(.secondary)
+                        Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(12, .bold)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
                         Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor)
-                        Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(14, .bold))
-                        Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary)
-                        Text(ConditionsWords.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue)
+                        Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(14, .bold)).fitLines(1, scale: 0.4)
+                        Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
+                        Text(ConditionsWords.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.4)
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    // Large text: every line shrinks to the tile rather than breaking, and all tiles are as tall as the tallest.
+                    .padding(.horizontal, 2).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
