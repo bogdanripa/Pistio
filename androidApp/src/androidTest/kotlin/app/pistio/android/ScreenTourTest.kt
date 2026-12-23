@@ -123,6 +123,20 @@ class ScreenTourTest {
             shot("03-map-without-the-closed-lift")
             vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
         }
+        // Both are empty pages away from the slopes (t05 and t09 show those); here they have something in them.
+        step("improve the map, at the slopes") {
+            reopenMore(); rule.tapText(texts.improveTheMap)
+            Thread.sleep(2_000)
+            check(!rule.has(texts.noSkiAreaHere)) { "no ski area on the page" }
+            shot("03-improve-the-map"); down(); shot("03-improve-the-map-below")
+            T.device.pressBack()
+        }
+        step("meet up, at the slopes") {
+            vm { it.tab.value = Tab.FRIENDS }
+            rule.tapText(app.pistio.core.social.GroupChat.meetUp(T.c.speech()))
+            Thread.sleep(3_000)
+            shot("03-meet-up"); down(); shot("03-meet-up-below")
+        }
     }
 
     @Test fun t04_recordingDay() {
