@@ -6,13 +6,14 @@ Living version (with comments): https://claude.ai/artifact/9ysx4jCi6X3q1TxRVSW5A
 
 Pistio should feel like a snowboard brand that happens to be a map: loud type, cold night-blue, a hit of neon, and every tap answered instantly. If a screen could pass for a settings page or a bank app, it is wrong.
 
-Five principles, in priority order when they clash:
+Six principles, in priority order when they clash:
 
 1. **Stoked, not stock.** Every screen gets one hero moment: a big Anton number, a colored tile, a gradient, a piste badge. No screen is only system rows of blue text.
 2. **Glove-first, glance-first.** Used on a chairlift with gloves, in sun glare, in 3 seconds. Targets are big, the one thing to do is obvious, text is short and high contrast.
 3. **Instant.** Every tap answers within 100 ms with motion or haptics, even when the real work (route, upload) takes longer. Nothing waits silently.
 4. **The mountain is the hero.** The map and the user's own day (runs, speed, friends) carry the color. Chrome around them stays quiet and compact; no new tabs or map buttons.
 5. **Same soul on both phones.** iOS and Android share layout, color, type and copy. Only system controls (sheets, back, share) follow each platform.
+6. **Likely actions loud, rare ones tucked away.** On every screen, ask what people will most probably do there. Those actions are big buttons, easy to spot without reading. Actions people rarely take stay possible and easy to find, but tucked away: in a menu, under "Report a problem" or "Fix the map", or at the bottom of the screen, never a big card in the middle (Bogdan, 23 Dec 2026). Example: "Closed for good?" on a lift is rare, so it lives under Report a problem, not as a card on every lift.
 
 Reference mood: Burton and Red Bull snow graphics, Strava's bold stats, Apple Fitness rings, Duolingo's celebratory micro-moments. Not: Apple Settings, Google Forms, enterprise dashboards.
 
@@ -192,6 +193,7 @@ Every page we serve (site, forms, event pages, `/admin`) is reviewed like a scre
 - [ ] Every touched screen is on the build's list, with its result.
 - [ ] No text truncated with "..." at default and largest text size.
 - [ ] No control repeats the name shown in the header.
+- [ ] List what people can do on the screen and how likely each is. The most likely actions are big and easy to spot; rare ones are possible and easy to find, but tucked away (a menu, Report a problem, Fix the map, the bottom). No rare action as a big card or button in everyone's way.
 - [ ] The screen has a hero element, not only rows.
 - [ ] On-mountain actions are tiles/buttons with icons and meaning colors, not a plain list.
 - [ ] Only brand tokens; no stock system blue or red.
