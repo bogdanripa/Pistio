@@ -42,7 +42,7 @@ jobs:
   iphone:
     if: inputs.phones != 'android'
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90 # the whole walk takes 43 to 50 minutes after the build and the phone's start; at 60 it was cut off
     strategy:
       fail-fast: false
       # iPhone machines are few, and the compile checks wait for the same ones. A pull request gets the tightest pair

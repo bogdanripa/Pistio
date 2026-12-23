@@ -107,8 +107,7 @@ final class ScreenTourUITests: XCTestCase {
         shot("search")
         let field = app.searchFields.firstMatch
         guard here(field, 5) else { return XCTFail("nothing to type in") }
-        field.tap()
-        field.typeText("Panorama")
+        typeText(in: field, "Panorama")
         shot("search-typed")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
         guard here(row, 10) else { return XCTFail("the slope isn't found") }
@@ -372,8 +371,7 @@ final class ScreenTourUITests: XCTestCase {
         guard tap(id: "topSearch") else { return }
         let field = app.searchFields.firstMatch
         guard here(field, 5) else { return XCTFail("nothing to type in") }
-        field.tap()
-        field.typeText("Rastkogel") // not the Panoramaabfahrt: test03 says that one is closed for good, and it leaves the search
+        typeText(in: field, "Rastkogel") // not the Panoramaabfahrt: test03 says that one is closed for good, and it leaves the search
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
         guard here(row, 10) else { return XCTFail("the slope isn't found") }
         row.tap()
@@ -394,8 +392,7 @@ final class ScreenTourUITests: XCTestCase {
             if tap(id: "topSearch") {
                 let field = app.searchFields.firstMatch
                 _ = here(field, 5)
-                field.tap()
-                field.typeText("Ahornbahn")
+                typeText(in: field, "Ahornbahn")
                 let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ahornbahn'")).firstMatch
                 if here(row, 10) { row.tap() } else { XCTFail("the lift isn't found") }
                 sleep(1)
@@ -458,8 +455,7 @@ final class ScreenTourUITests: XCTestCase {
         guard tap(id: "topSearch") else { return }
         let field = app.searchFields.firstMatch
         guard here(field, 5) else { return XCTFail("nothing to type in") }
-        field.tap()
-        field.typeText("Rastkogel")
+        typeText(in: field, "Rastkogel")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
         guard here(row, 10) else { return XCTFail("the slope isn't found") }
         row.tap()
@@ -469,7 +465,8 @@ final class ScreenTourUITests: XCTestCase {
         guard tap("reportAProblem") else { return }
         sleep(1)
         shot("report-a-problem-largest-text")
-        for _ in 0..<4 where !el("closedForGood").isHittable { pageDown() }
+        // Its middle has to be above "Send report", which floats over the list's end.
+        for _ in 0..<4 where !el("closedForGood").isHittable || el("closedForGood").frame.midY > el("sendReport").frame.minY - 10 { pageDown() }
         if tap(id: "closedForGood") {
             shot("report-a-problem-closed-for-good-largest-text")
             if tap(id: "sendReport") {
@@ -517,12 +514,12 @@ final class ScreenTourUITests: XCTestCase {
     /// Town names on the map of a big ski area: all of it on screen, closer, and one village (where they're gone).
     func test16_town_names_on_the_map() {
         for (id, slug, search) in [("ska-68b126bc31", "les-3-vallees", "Trois"), ("ska-b66cd0bd82", "val-thorens", "Val Thorens")] {
+            Self.running = nil // from the start: the area before is still open on the Ski tab
             launch(at: Self.bucharest)
             guard tap(id: "exploreResorts") else { return }
             let field = app.searchFields.firstMatch
             guard field.waitForExistence(timeout: 10) else { return XCTFail("no search in Explore") }
-            field.tap()
-            field.typeText(search)
+            typeText(in: field, search)
             guard tap(id: "exploreRow_\(id)"), tap(id: "openSlopeMap") else { continue }
             _ = el("exploringBar").waitForExistence(timeout: 60)
             sleep(15) // a big area's map, fetched for the first time
@@ -689,6 +686,15 @@ final class ScreenTourUITests: XCTestCase {
     private func tab(_ i: Int) {
         let t = app.tabBars.buttons.element(boundBy: i)
         if here(t, 30) { t.tap() } else { XCTFail("no tab bar") }
+    }
+
+    /// Types once the keyboard is up. On a slow machine the first tap can land before the page is ready for it.
+    private func typeText(in field: XCUIElement, _ text: String) {
+        for _ in 0..<3 {
+            field.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 5) { break }
+        }
+        field.typeText(text)
     }
 
     /// There within [seconds]? `waitForExistence` waits a whole second before its first look, and a tour asks hundreds of times.
