@@ -119,13 +119,22 @@
   <p>To fix bugs and make routes and arrival times more accurate, the apps send us usage and technical logs: what happened (for example "route calculated", "ski area loaded", "sign-in failed"), which screens and features you use, errors and crash reports, when, the app version and device type, a random ID for your installation, and your account ID when you're signed in. Logs about routes include the slopes and lifts involved and the estimated and actual times. They <b>don't contain your GPS track</b>; where a position is needed it is rounded to about 100 metres. They never contain passwords, sign-in tokens or your email address. Logs are kept for <b>14 days</b> and then deleted, and are seen only by the Pistio team.</p>
 
   <h3>10. Notifications</h3>
-  <p>If you allow notifications, Pistio uses them for start and finish reminders, welcomes, friend alerts and your live recording. Those are created by the app on your phone. The 7 AM weather notification and friend, message, group, snow and season notices come from our servers through Apple or Google.</p>
+  <p>If you allow notifications, Pistio uses them for start and finish reminders, welcomes, friend alerts and your live recording. Those are created by the app on your phone. The 7 AM weather notification and friend, message, group, snow, season and event notices come from our servers through Apple or Google.</p>
 
   <h3>11. This website</h3>
   <p>This site sets no cookies and has no ads or trackers. Our host counts visits using a cookieless, salted hash of your IP address and browser type, so we can see how many people visit without identifying you. The site's fonts and images may be delivered by the jsDelivr content network, which receives your IP address to send them (<a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net">jsDelivr privacy policy</a>).</p>
 
   <h3 id="testflight">12. Beta sign-up and downloads</h3>
   <p>On iPhone, Pistio comes from the App Store, and our site collects nothing to get you there. To join the Android beta, you give us the <b>email address of your Google account</b> and, if you like, your first name. We store them, together with when you asked, a one-way hash of your IP address and your browser type (to stop spam), and we send them to the Pistio team by email so we can invite you. We use your email only to add you to Google Play's testing list, which lets you install Pistio from Google Play. If you signed up for the earlier iPhone beta, we used your Apple account email only to invite you in Apple's TestFlight. We don't send you marketing and don't share it with anyone else. Downloading the Android APK directly collects nothing about you on our side; the file is served from GitHub.</p>
+
+  <h3 id="events">13. Events</h3>
+  <p>The Events tab, from build 47 of the app, lists events for skiers:</p>
+  <ul>
+    <li><b>Where you live.</b> If you tell Pistio which country you live in, we keep it with your account, to show you events for people from there and tell you about new ones. You can change or clear it in Settings at any time. To suggest an answer, the app looks at your phone's language and location, and we may look at the country your internet connection comes from. We don't store that guess.</li>
+    <li><b>Events near you.</b> Your phone works this out by itself, while Pistio is open. Your position isn't sent to us for it.</li>
+    <li><b>Events you save, and ones you've been shown.</b> We keep these with your account, so your saved events are on all your phones, we can remind you, and we don't tell you about the same event twice. Nobody else sees them. For reminders at a good hour we also keep your phone's time zone.</li>
+    <li><b>Events you add.</b> What you write in the form at pistioapp.com/add-event reaches our team, with your email if you give it. We read it before anything is listed. Cloudflare Turnstile checks that you are a person; it receives your IP address and details about your browser.</li>
+  </ul>
 
   <h2>Services we rely on</h2>
   <p>To work, Pistio talks to a few outside services. Each receives only what it needs:</p>
@@ -137,7 +146,7 @@
     <li><b>Google Play</b>: if you join the Android beta, we enter your Google account email in the Google Play Console so you can install the test version. <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</li>
     <li><b>GitHub</b>: hosts the Android beta download, and receives your IP address when you download it. <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</li>
     <li><b>Email delivery</b>: beta requests reach us by email, so our email provider handles the address you gave us.</li>
-    <li><b>Cloudflare</b>: stores the backup copies of your ski days (R2 storage), serves the ski-area maps the apps download, and carries the traffic between the apps and our servers. When you open a ski area, it receives your IP address and which ski area's map is being downloaded. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
+    <li><b>Cloudflare</b>: stores the backup copies of your ski days (R2 storage), serves the ski-area maps the apps download, and carries the traffic between the apps and our servers. When you open a ski area, it receives your IP address and which ski area's map is being downloaded. On the form for adding an event it also checks that you are a person (Turnstile). <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
     <li><b>Our hosting provider</b>: runs the servers that store your account, friends, groups, messages, shared location and contributions.</li>
   </ul>
   <p>We don't use advertising networks or third-party analytics in the apps, and we don't sell or rent your personal data.</p>
@@ -157,6 +166,7 @@
     <li>Shared live locations are kept only while needed to show them to your friends: just the latest one, never a history. The one position per ski day and ski area stays with your account, until you delete it.</li>
     <li>Messages are deleted after 14 days. Copies in a report are deleted 30 days after we deal with it, and within 12 months at most.</li>
     <li>Backup copies of your ski days stay until you delete the day or your account. If our storage can't be reached at that moment, we try again every day until they are gone.</li>
+    <li>Your home country stays until you clear it or delete your account. Saved events are deleted 30 days after the event ends, and the note of which events you were shown after about 60 days. What you send through the event form is deleted after 180 days; an event we list stays as a public listing, without your email.</li>
     <li>Map contributions may stay on the map after you leave, because others rely on them, but they are no longer linked to you.</li>
     <li>Live reports are deleted within about a day of expiring.</li>
     <li>Diagnostic logs are deleted after 14 days, and lift-wait measurements after 120 days.</li>

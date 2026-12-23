@@ -157,7 +157,7 @@ class ConditionsAppTest {
         val p = PistioJson.decodeNotificationPrefs("""{"requests":true,"friendDays":false,"snow":false,"future":true}""")!!
         assertFalse(p.friendDays); assertFalse(p.snow); assertTrue(p.season); assertTrue(p.arrival)
         assertTrue(p.with(NotifyType.SNOW, true).snow)
-        assertEquals(9, NotifyType.entries.size); assertTrue(p.briefing)
+        assertEquals(12, NotifyType.entries.size); assertTrue(p.briefing)
         assertTrue(PistioJson.encodeNotificationPrefs(p).contains("\"season\":true"))
         val a = PistioJson.decodeArrival("""{"skiing":[{"id":"u1","name":"Bogdan Ripa","since":1797760000}]}""")
         assertEquals("Bogdan is also skiing here", AlsoSkiing.title(a.map { FriendsSkiing.firstName(it.name) }, Lang.EN))
