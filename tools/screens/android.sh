@@ -3,12 +3,20 @@
 # regular phone (the emulator's screen is resized), in both languages, one page of pictures each.
 #   tools/screens/android.sh                       # everything, into build/screens/android-<time>
 #   PHONES=small LANGS=ro tools/screens/android.sh
+#   ONLY="05 09b" tools/screens/android.sh         # some stops, by number
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 export ADB=${ADB:-$(command -v adb || echo ~/Library/Android/sdk/platform-tools/adb)}
 OUT=${OUT:-$PWD/build/screens/android-$(date +%m%d-%H%M%S)}
 mkdir -p "$OUT"
+TESTS=
+for o in ${ONLY:-}; do
+  o=${o#t}
+  names=$(grep -oE "fun t$o[A-Za-z0-9_]*" androidApp/src/androidTest/kotlin/app/pistio/android/ScreenTourTest.kt | sed 's/fun //')
+  [ -n "$names" ] || { echo "No stop $o in the tour"; exit 2; }
+  for n in $names; do TESTS+="${TESTS:+,app.pistio.android.}ScreenTourTest#$n"; done
+done
 rc=0
 for phone in ${PHONES:-small regular}; do
   case $phone in
@@ -18,7 +26,7 @@ for phone in ${PHONES:-small regular}; do
   for lang in ${LANGS:-en ro}; do
     slug=$phone-$lang
     SHOTS="$OUT/$slug" GRADLE_EXTRA="-Pandroid.testInstrumentationRunnerArguments.tourLang=$lang" \
-      androidApp/uitest/run_android_tests.sh ScreenTourTest > "$OUT/$slug.log" 2>&1 || rc=1
+      androidApp/uitest/run_android_tests.sh "${TESTS:-ScreenTourTest}" > "$OUT/$slug.log" 2>&1 || rc=1
     python3 tools/screens/sheet.py "$OUT/$slug" "$OUT/$slug.jpg"
     grep -E "AssertionError: |Tests [0-9]+/|error: |e: |What went wrong" "$OUT/$slug.log" | sed 's/.*AssertionError: /- /' | sort -u > "$OUT/$slug.txt"
     cat "$OUT/$slug.txt"

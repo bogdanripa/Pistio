@@ -1,20 +1,34 @@
 name: screens
-# The screen tour (docs/design-system.md): pictures of every tab, sheet, dialog and empty state. Look at them before a
-# build is uploaded. Runs on a pull request that changes what people see, or by hand. Made-up people and places only.
+# The screen tour (docs/design-system.md): pictures of every tab, sheet, dialog and empty state. Made-up people and places only.
+#   The build that ships: every screen on all four phones, by itself when main gets a new version number (project.yml).
+#   A pull request: Android only, one language per phone. GitHub gives this repository five Macs at a time, and a full
+#   iPhone tour keeps four of them for half an hour: with one per push, compile checks and the build itself waited for hours.
+#   By hand, any branch: choose the phones, and which stops (numbers of the tour's tests, e.g. "03 05").
 on:
+  push:
+    branches: [main]
+    paths: ['project.yml']
   pull_request:
     paths:
-      - 'Pistio/Views/**'
-      - 'PistioUITests/ScreenTourUITests.swift'
       - 'androidApp/src/main/kotlin/app/pistio/android/ui/**'
       - 'androidApp/src/androidTest/kotlin/app/pistio/android/ScreenTourTest.kt'
       - 'shared/strings/**'
-      - 'tools/screens/**'
+      - 'tools/screens/android.sh'
+      - 'androidApp/uitest/**'
       - '.github/workflows/screens.yml'
   workflow_dispatch:
+    inputs:
+      phones:
+        description: Which phones
+        type: choice
+        options: [all, iphone, android]
+        default: all
+      only:
+        description: 'Only these stops, by number (empty: the whole tour)'
+        default: ''
 
 concurrency:
-  group: screens-${{ github.ref }}
+  group: screens-${{ github.ref }}-${{ inputs.phones }}-${{ inputs.only }}
   cancel-in-progress: true
 
 permissions:
@@ -22,6 +36,7 @@ permissions:
 
 jobs:
   iphone:
+    if: github.event_name != 'pull_request' && inputs.phones != 'android'
     runs-on: xcode-27
     timeout-minutes: 60
     strategy:
@@ -46,7 +61,12 @@ jobs:
       - name: Phones on this machine
         run: xcrun simctl list devicetypes | grep iPhone; xcrun simctl list runtimes
       - name: Tour
-        run: OUT="$PWD/build/screens/ios" PHONES="${{ matrix.phone }}" LANGS=${{ matrix.lang }} tools/screens/ios.sh
+        env:
+          PHONES: ${{ matrix.phone }}
+          LANGS: ${{ matrix.lang }}
+          ONLY: ${{ inputs.only }}
+          EARLY_BOOT: 1
+        run: OUT="$PWD/build/screens/ios" tools/screens/ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -59,6 +79,7 @@ jobs:
           retention-days: 14
 
   android:
+    if: inputs.phones != 'iphone'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -66,10 +87,12 @@ jobs:
       matrix:
         phone: [small, regular]
         lang: [en, ro]
+        pr: ["${{ github.event_name == 'pull_request' }}"]
+        exclude: # a pull request: both phones and both languages, once each
+          - { pr: 'true', phone: small, lang: en }
+          - { pr: 'true', phone: regular, lang: ro }
     env:
       IMAGE: system-images;android-35;google_apis;x86_64
-      # In regular ro the emulator vanished without a word at every recording day (no crash line, memory free): there it draws another way.
-      GPU: ${{ matrix.phone == 'regular' && matrix.lang == 'ro' && 'swangle_indirect' || 'swiftshader_indirect' }}
       ANDROID_AVD_HOME: /home/runner/.android/avd # avdmanager and the emulator look in different places by themselves
     steps:
       - uses: actions/checkout@v4
@@ -88,16 +111,24 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$SDK/avdmanager" create avd --force -n tour -k "$IMAGE" -d pixel_6
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -gpu "$GPU" -memory 4096 > emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
       - name: Phone is on
         run: timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
       - name: Build
         run: ./gradlew :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest
       - name: Tour
-        # The build's helpers go first: with them and the phone the machine is short of memory.
+        env:
+          PHONES: ${{ matrix.phone }}
+          LANGS: ${{ matrix.lang }}
+          ONLY: ${{ inputs.only }}
+        # The build's helpers go first: with them and the phone the machine is short of memory, and the same tour takes
+        # half an hour instead of six minutes.
         run: |
+          ./gradlew --stop
           pkill -f KotlinCompileDaemon || true
-          OUT="$PWD/build/screens/android" PHONES=${{ matrix.phone }} LANGS=${{ matrix.lang }} tools/screens/android.sh
+          free -m
+          OUT="$PWD/build/screens/android" tools/screens/android.sh
+          free -m
       - name: Why the phone went away
         if: failure()
         run: free -m; pgrep -a qemu || echo "the emulator is gone"; sudo dmesg -T | tail -40; tail -20 emulator.log

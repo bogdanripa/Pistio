@@ -1,6 +1,10 @@
 name: checks
 # Every pull request: tests, and both apps compile. Nothing here signs, uploads or publishes a build.
+# On main too: two changes that each compile may not compile together, and Gradle keeps its cache for the other runs only there.
 on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'site/**', 'server/**', '**.md']
   pull_request:
   workflow_dispatch:
 
@@ -13,6 +17,7 @@ permissions:
 
 jobs:
   server:
+    if: github.event_name != 'push' # deploy.yml runs them on main
     uses: ./.github/workflows/server-tests.yml
 
   shared-and-android:
