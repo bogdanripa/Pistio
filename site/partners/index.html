@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-api="/api/partners/" data-refused="This Google account has no confirmed email address. Try another one.">
+<html lang="en" data-api="/api/partners/" data-google="signup_with" data-refused="This Google account has no confirmed email address. Try another one.">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Partners · Pistio</title>
-<meta name="description" content="Put your events in front of skiers in Pistio, and notify everyone going.">
+<meta name="description" content="For everyone who runs events for skiers: festivals, concerts, races, bars, camps. Put your event in Pistio, choose who sees it and send news to everyone going. It’s free.">
 <meta name="theme-color" content="#020B22">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="/assets/favicon.png">
@@ -56,7 +56,30 @@
 </div>
 </main>
 <p id="said" role="status" hidden></p>
-<section id="signin" hidden><div><h1 class="display">Partners.</h1><p>Put your events in front of skiers, and send news to everyone going. It’s free.</p><p><b>Sign in or sign up with Google.</b></p><div id="google"></div><p id="signinError" role="alert"></p><p class="small">We keep your email address with your events and show it to nobody. <a href="/privacy.html#events">Privacy</a></p></div></section>
+<section id="signin" hidden>
+<div class="join"><div class="stars"></div><div class="wrap">
+<a class="brand" href="/"><img src="/assets/icon.png" alt="">pistio</a>
+<div class="kicker">Pistio partners</div>
+<h1 class="display"><span>You throw the party.</span><span class="glow-text">We tell the skiers.</span></h1>
+<p class="lead">A partner is anyone who runs events for skiers: a festival, a concert, a race, a bar, a ski camp. Put your event in Pistio and we show it to the people it’s for. It’s free.</p>
+<p class="make"><b>Create your account</b></p><div id="google"></div><p id="signinError" role="alert"></p>
+<p class="small">Already a partner? It’s the same button. We keep your email address with your events. Skiers never see it. <a href="/privacy.html#events">Privacy</a></p>
+</div></div>
+<div class="wrap gets"><h2 class="display section-title">What you <span class="glow-text">get</span></h2>
+<div class="features">
+<article class="card"><div class="num">01 / Reach</div><h3>The right skiers</h3><p>Show your event to a whole country, or only to people who are at the resort right now.</p></article>
+<article class="card"><div class="num">02 / News</div><h3>A way to reach them</h3><p>The meeting point moved? Send a message to everyone who tapped “I’m going”. One an hour at most, so they keep reading.</p></article>
+<article class="card"><div class="num">03 / Festivals</div><h3>Every gig on the list</h3><p>One event for the whole festival, one for each concert in it. Copy an event, change the time, done.</p></article>
+</div>
+<h2 class="display section-title">Live in <span class="glow-text">three steps</span></h2>
+<ol class="founders-steps">
+<li class="blue"><span class="big">1</span><div><h3>Sign up</h3><p>Your Google account is all it takes.</p></div></li>
+<li class="red"><span class="big">2</span><div><h3>Add your event</h3><p>When, where, a good photo, and who should see it.</p></div></li>
+<li class="black"><span class="big">3</span><div><h3>Go live</h3><p>We check it, then skiers see it. If something’s off, we tell you what.</p></div></li>
+</ol>
+<div class="again"><a class="btn btn-glow" href="#google">Create your account</a></div></div>
+<footer><div class="wrap"><span>© 2026 Pistio</span><span><a href="/">Home</a><a href="/support.html">Support</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></span></div></footer>
+</section>
 <dialog id="ask"><p></p><div class="bar"><button type="button" class="go" value="yes"></button><button type="button" value="no">Not now</button></div></dialog>
 <noscript><p class="empty">This page needs JavaScript.</p></noscript>
 <script src="/forms.js"></script>
