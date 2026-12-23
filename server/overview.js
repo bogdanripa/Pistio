@@ -52,7 +52,8 @@ export async function overviewRollup(pool) {
     ON CONFLICT (day) DO UPDATE SET opened = excluded.opened WHERE excluded.day >= (now() AT TIME ZONE '${TZ}')::date - 6`);
 }
 
-export function overviewReport(q) {
+/** [latestApk] (apk.js) knows how often the Android app was downloaded from the website. */
+export function overviewReport(q, latestApk = async () => null) {
   let made = null, at = 0;
 
   async function work() {
@@ -73,9 +74,10 @@ export function overviewReport(q) {
         SELECT (created_at AT TIME ZONE '${TZ}')::date AS day, count(*) FILTER (WHERE kind = 'skier') AS skiers, count(*) FILTER (WHERE kind = 'once') AS once
         FROM account_kinds WHERE kind <> 'sandbox' GROUP BY 1
       ), span AS (SELECT d::date AS day FROM generate_series((SELECT min(day) FROM joined), (now() AT TIME ZONE '${TZ}')::date, interval '1 day') d)
-      SELECT to_char(day, 'YYYY-MM-DD') AS day, COALESCE(skiers, 0)::int AS skiers, COALESCE(once, 0)::int AS once, opened
-      FROM span LEFT JOIN joined USING (day) LEFT JOIN overview_daily USING (day) ORDER BY day`)).rows;
+      SELECT to_char(day, 'YYYY-MM-DD') AS day, COALESCE(skiers, 0)::int AS skiers, COALESCE(once, 0)::int AS once, opened, visitors
+      FROM span LEFT JOIN joined USING (day) LEFT JOIN overview_daily USING (day) LEFT JOIN site_daily USING (day) ORDER BY day`)).rows;
     if (days.length) days[days.length - 1].opened = opened.today;
+    const apkDownloads = (await latestApk().catch(() => null))?.downloads ?? null;
     const doing = await one(`SELECT
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = k.id))::int AS friend,
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM group_members m WHERE m.user_id = k.id))::int AS "group",
@@ -100,7 +102,7 @@ export function overviewReport(q) {
     const crashes = await one(`SELECT count(DISTINCT (device_id, date_trunc('minute', ts)))::int AS crashes, count(DISTINCT device_id)::int AS phones,
         max(COALESCE(data->>'build', build)::int) FILTER (WHERE COALESCE(data->>'build', build) ~ '^[0-9]{1,6}$') AS build FROM logs
       WHERE category = 'crash' AND ts > now() - interval '7 days' AND user_id IN ${SKIERS}`);
-    return { at: Math.round(Date.now() / 1000), ...totals, opened, days, doing, phones, snow: { ...snow, resorts }, crashes };
+    return { at: Math.round(Date.now() / 1000), ...totals, opened, days, apkDownloads, doing, phones, snow: { ...snow, resorts }, crashes };
   }
 
   // Several staff tabs, or an impatient reload, cost the Pi one reading of the logs.

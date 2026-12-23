@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { FOUNDER_SCHEMA, founderProgress, attributeSignup, syncBadgeDay, badgeStep, badges, badgeShare } from './founders.js';
 import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { reports, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
+import { VISITS_SCHEMA, countVisit, forgetVisitors } from './visits.js';
 import { OVERVIEW_SCHEMA, overviewReport, overviewRollup } from './overview.js';
 import pg from 'pg';
 import nodemailer from 'nodemailer';
@@ -312,6 +313,7 @@ export function createApp({
   testflightLimit = createRateLimiter({ max: 5, windowMs: 3600 * 1000 }),
   queueLimit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }),
   paceLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
+  visitLimit = createRateLimiter({ max: 60, windowMs: 3600 * 1000 }),
   logLimit = createRateLimiter({ max: 240, windowMs: 3600 * 1000 }),
   // Logs come in without signing in too, so what a day of them may take is capped: per account, and for everyone
   // who isn't signed in together (December 2026: about 2 MB a day).
@@ -457,7 +459,7 @@ export function createApp({
 
   // The pages under /admin: one part each, and how many things wait on each for a decision (the numbers on the tabs).
   const desks = { closed: closedWays.staff, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
-  const overview = overviewReport(q);
+  const overview = overviewReport(q, latestApk);
   const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
     events: { role: 'events', handle: eventAdmin(eventCtx) },
     overview: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await overview()) },
@@ -502,6 +504,13 @@ export function createApp({
     ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin, admins }),
     ...closedWays.routes,
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
+
+    /** Someone opened a page of the website. Never an error: nobody waits for it. */
+    'POST /api/visit': async (req) => {
+      const ip = clientIp(req);
+      if (visitLimit(ip)) await countVisit(q, ip, str(req.headers['user-agent'], 300));
+      return { ok: true };
+    },
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
     'GET /download/pistio.apk': async (_req, _me, _p, res) => {
@@ -1178,7 +1187,7 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/auth/test', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
+    return { method, re, names, handler, open: ['GET /api/health', 'POST /api/visit', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/auth/test', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
       'GET /api/message-reports/:id', 'PUT /api/message-reports/:id', 'GET /api/closed-ways', 'PUT /api/closed-ways/:id'].includes(key) || events.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) };
   });
 
@@ -1268,7 +1277,7 @@ export async function migrate(pool) {
   await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(PACE_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
   await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
-  await pool.query(OVERVIEW_SCHEMA); // last: its view reads the other tables
+  await pool.query(VISITS_SCHEMA); await pool.query(OVERVIEW_SCHEMA); // last: its view reads the other tables
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -1311,7 +1320,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const refreshMetrics = async () => {
       try { await rollup(pool); }
       catch (e) { console.error('reactivation:', e.message); }
-      try { await overviewRollup(pool); }
+      try { await forgetVisitors((text, params) => pool.query(text, params)); await overviewRollup(pool); }
       catch (e) { console.error('overview:', e.message); }
       const next = new Date();
       next.setUTCHours(24, 5, 0, 0);
