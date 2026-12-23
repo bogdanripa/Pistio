@@ -62,7 +62,7 @@ class EventBookTest {
         assertEquals("13–20 March 2027", w.whenLine(one("a", "2027-03-13", ""","endDate":"2027-03-20"""")))
         assertEquals("30 December 2026 – 2 January 2027", w.whenLine(one("a", "2026-12-30", ""","endDate":"2027-01-02"""")))
         assertEquals("27 februarie – 6 martie", words(Lang.RO, now + 20 * 86400).whenLine(one("a", "2027-02-27", ""","endDate":"2027-03-06"""")))
-        assertEquals("Sat 26 December, 19:00–22:00 local time", w.whenLine(one("a", "2026-12-26", ""","startTime":"19:00","endTime":"22:00"""")))
+        assertEquals("Sat 26 December, 19:00–22:00 local\u00a0time", w.whenLine(one("a", "2026-12-26", ""","startTime":"19:00","endTime":"22:00"""")))
         assertEquals("Today, 19:00", words(zone = "Europe/Paris").whenLine(one("a", "2026-12-23", ""","startTime":"19:00"""")))
         assertEquals("Today", w.whenLine(one("a", "2026-12-23")))
         assertEquals("No new date yet", w.whenLine(one("a", "2027-03-13").copy(status = "postponed")))
@@ -105,6 +105,9 @@ class EventBookTest {
         val p = page(two, failed = true)
         assertEquals("b", p.next?.id); assertEquals(listOf("a"), p.sections.flatMap { it.events }.map { it.id }); assertTrue(p.old); assertTrue(p.hasNew); assertFalse(p.nearbyHint)
         assertTrue(p.askCountry); assertFalse(page(two.livingIn(null)).askCountry)
+        // A saved one shows once: with its bookmark where it's listed, under Saved only when it isn't.
+        val saved = two.toggled(one("a", "2027-01-02")).toggled(one("z", "2027-01-09"))
+        assertEquals(listOf("z"), page(saved).saved.map { it.id })
         assertTrue(page(two, who = Whereabouts("DE")).nearbyHint); assertEquals(EventsState.NOTHING, page(two, who = Whereabouts("DE")).state)
     }
 
