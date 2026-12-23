@@ -69,7 +69,7 @@ export function refused(text) {
 export function moderationRoutes(ctx) {
   const { q, HttpError, readJson, str, now, PIC, notifyAdmin = async () => {}, adminKey, limit = () => true, log = console } = ctx;
 
-  /** Who I blocked, newest first (for GET /api/social: Manage friends lists them, to unblock). */
+  /** Who I blocked, newest first (for GET /api/social: the Friends tab lists them, to unblock). */
   async function blocked(me) {
     return (await q(`SELECT u.id, u.name, ${PIC('u')} AS picture FROM blocks b JOIN users u ON u.id = b.blocked_id
                       WHERE b.user_id = $1 ORDER BY b.at DESC`, [me])).rows

@@ -70,7 +70,13 @@ object QuickPlaceKind {
     const val WAY = "way"
 }
 
-/** One message. [state] lives on this phone only: "pending" (waiting for a connection), "sent", "failed", "refused" (words the server won't pass on). */
+/** How far a message of mine has got: its checkmarks. In a group, how far with everyone. */
+enum class Receipt { SENT, DELIVERED, READ }
+
+/**
+ * One message. [state] lives on this phone only: "pending" (waiting for a connection), "sent", "delivered", "read",
+ * "failed", "refused" (words the server won't pass on).
+ */
 @Serializable
 data class QuickMessage(
     val id: String,
@@ -98,6 +104,14 @@ data class QuickMessage(
     val isPending: Boolean get() = state == PENDING
     val isFailed: Boolean get() = state == FAILED || state == REFUSED
     val isTyped: Boolean get() = code == QuickCode.TEXT.wire
+
+    /** Its checkmarks, when it's mine; null while it waits for signal or when it wasn't sent. */
+    val receipt: Receipt? get() = when (state) {
+        PENDING, FAILED, REFUSED -> null
+        DELIVERED -> Receipt.DELIVERED
+        READ -> Receipt.READ
+        else -> Receipt.SENT
+    }
     fun other(meId: String): String = if (fromId == meId) toId else fromId
 
     /** The same, written to a group instead of one person. */
@@ -109,6 +123,8 @@ data class QuickMessage(
     companion object {
         const val PENDING = "pending"
         const val SENT = "sent"
+        const val DELIVERED = "delivered"
+        const val READ = "read"
         const val FAILED = "failed"
         const val REFUSED = "refused"
     }
@@ -295,6 +311,24 @@ object QuickMessages {
         QuickMessage.REFUSED -> sp.texts.notSentKeepItFriendly
         else -> null
     }
+
+    /** The checkmarks, for screen readers. */
+    fun receiptWord(r: Receipt, sp: Speech): String = when (r) {
+        Receipt.SENT -> sp.texts.messageSent
+        Receipt.DELIVERED -> sp.texts.messageDelivered
+        Receipt.READ -> sp.texts.messageRead
+    }
+
+    /**
+     * While a chat is open and something of mine in it isn't read yet: ask the server after this many seconds, each
+     * wait longer than the last, then stop (about 15 minutes). A new message starts over. Nothing runs with the chat closed.
+     */
+    val RECEIPT_WAITS_S: List<Int> = listOf(1, 3, 8, 15, 30, 60, 120, 240, 480)
+
+    /** POST /api/message-receipts body: a push brought this one. */
+    fun receivedBody(id: String): String = json.encodeToString(JsonObject.serializer(), buildJsonObject {
+        put("ids", kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive(id))))
+    })
 
     fun sectionTitle(sp: Speech): String = sp.texts.quickMessage
 
@@ -632,7 +666,8 @@ class QuickInbox {
         return true
     }
 
-    fun sent(id: String) = mark(id, QuickMessage.SENT)
+    /** The server has it. (It may have been delivered already, when that answer took a while.) */
+    fun sent(id: String) { if ((list.firstOrNull { it.id == id }?.receipt ?: Receipt.SENT) == Receipt.SENT) mark(id, QuickMessage.SENT) }
     fun failed(id: String) = mark(id, QuickMessage.FAILED)
 
     /** The server answered [status] and will never take it: 422 is "not these words". */
@@ -647,6 +682,25 @@ class QuickInbox {
     private fun mark(id: String, state: String) {
         val i = list.indexOfFirst { it.id == id }
         if (i >= 0) list[i] = list[i].copy(state = state)
+    }
+
+    // Checkmarks.
+
+    /** Something I wrote in [chat] lately (the server's answer covers three days) that isn't read yet. */
+    fun awaitsReceipt(chat: String, meId: String, now: Double): Boolean =
+        list.any { it.fromId == meId && now - it.at < RECEIPTS_S && it.receipt != Receipt.READ && !it.isFailed && it.chat(meId) == chat }
+
+    /** The server's `receipts` ([raw] GET /api/message-receipts or /api/social). They only go up. Returns how many changed. */
+    fun receipts(raw: String): Int {
+        val marks = runCatching { json.decodeFromString(Marks.serializer(), raw) }.getOrNull()?.receipts.orEmpty()
+        var n = 0
+        list.indices.forEach { i ->
+            val to = when (marks[list[i].id]) { "delivered" -> Receipt.DELIVERED; "read" -> Receipt.READ; else -> return@forEach }
+            if ((list[i].receipt ?: Receipt.SENT) >= to) return@forEach
+            list[i] = list[i].copy(state = if (to == Receipt.READ) QuickMessage.READ else QuickMessage.DELIVERED)
+            n++
+        }
+        return n
     }
 
     // Unread.
@@ -685,13 +739,16 @@ class QuickInbox {
             m.reads.forEach { (chat, at) -> reads[chat] = max(at, reads[chat] ?: 0.0) }
         }
         merge(QuickMessages.decodeServer(raw), friendIds, meId, now, groupIds)
+        receipts(raw)
     }
 
     fun merge(server: List<QuickMessage>, friendIds: Set<String>, meId: String, now: Double, groupIds: Set<String> = emptySet()) {
         val byId = server.associateBy { it.id }
         val kept = list.filter { it.id !in byId }
+        // The checkmarks known so far stay.
+        val marked = list.filter { (it.receipt ?: Receipt.SENT) > Receipt.SENT }.associate { it.id to it.state }
         list.clear()
-        list += kept + server.map { it.copy(state = QuickMessage.SENT) }
+        list += kept + server.map { it.copy(state = marked[it.id] ?: QuickMessage.SENT) }
         prune(friendIds, meId, now, groupIds)
     }
 
@@ -717,15 +774,18 @@ class QuickInbox {
     private data class Saved(val messages: List<QuickMessage>, val reads: Map<String, Double> = emptyMap(), val unreadFrom: Double? = null)
 
     @Serializable
-    private data class Marks(val reads: Map<String, Double> = emptyMap(), val unreadFrom: Double? = null)
+    private data class Marks(val reads: Map<String, Double> = emptyMap(), val unreadFrom: Double? = null, val receipts: Map<String, String> = emptyMap())
 
     companion object {
-        /** UploadQueue kinds: POST /api/messages, /api/group-messages and /api/chat-reads. */
+        /** UploadQueue kinds: POST /api/messages, /api/group-messages, /api/chat-reads and /api/message-receipts. */
         const val KIND = "messages"
         const val GROUP_KIND = "group-messages"
         const val READ_KIND = "chat-reads"
+        const val RECEIVED_KIND = "message-receipts"
+        /** How far back the server says how messages did. */
+        private const val RECEIPTS_S = 3 * 86_400.0
         /** Everything the account wrote or read that may still wait to be sent. */
-        val KINDS = setOf(KIND, GROUP_KIND, READ_KIND)
+        val KINDS = setOf(KIND, GROUP_KIND, READ_KIND, RECEIVED_KIND)
         const val MAX = 1000
         private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     }

@@ -4,25 +4,18 @@ package app.pistio.android.ui
 
 import app.pistio.android.data.texts
 import app.pistio.android.data.AppLanguage
-import app.pistio.core.i18n.Speech
 import androidx.compose.foundation.border
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.ui.unit.sp
 
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -33,22 +26,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +52,7 @@ import app.pistio.core.map.PisteDifficulty
 
 /**
  * Waze-style contributions: quick condition reports, "what is this called?" prompts for unnamed
- * slopes/lifts nearby (only while stopped), corrections, and a confirm/dispute queue.
+ * slopes/lifts nearby (only while stopped) and a confirm/dispute queue. Fixing a slope or lift is on its own card.
  */
 @Composable
 fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
@@ -75,8 +61,6 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     @Suppress("UNUSED_VARIABLE") val all by vm.contributions.all.collectAsStateWithLifecycle()
-    var correcting by remember { mutableStateOf<MapWay?>(null) }
-    var picking by remember { mutableStateOf(false) }
     var thanks by remember { mutableStateOf<String?>(null) }
     val map = mapState?.first
     val sp = vm.container.speech()
@@ -164,43 +148,11 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
             }
         }
 
-        // Secondary: fix the map itself.
-        Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
-            .clickable(role = androidx.compose.ui.semantics.Role.Button) { picking = true }.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(Brand.Blue.copy(alpha = 0.12f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Edit, null, tint = Brand.Blue)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(sp.texts.correctASlopeOrLift, style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold, color = ink)
-                Text(sp.texts.nameNumberOrColour, style = MaterialTheme.typography.bodySmall, color = muted)
-            }
-            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = muted)
-        }
         Text(sp.texts.reportsExpireOnTheirOwn,
             style = MaterialTheme.typography.bodySmall, color = muted)
         Spacer(Modifier.height(24.dp))
     }
 
-    if (picking) ModalBottomSheet(onDismissRequest = { picking = false }) {
-        var q by remember { mutableStateOf("") }
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text(texts.search) }, singleLine = true)
-            LazyColumn(Modifier.navigationBarsPadding()) {
-                items(map?.search(q).orEmpty(), key = { it.id }) { way ->
-                    WayRow(way, Modifier.fillMaxWidth().clickable { picking = false; correcting = way })
-                }
-            }
-        }
-    }
-    correcting?.let { way ->
-        ModalBottomSheet(onDismissRequest = { correcting = null }) {
-            CorrectionForm(way) { kind, value -> submit(kind, way, value); correcting = null }
-        }
-    }
 }
 
 @Composable

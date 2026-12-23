@@ -324,12 +324,13 @@ export function friendRequestRoutes(ctx) {
         // Which build and store this phone runs (see versions.js): an update push goes to older ones only.
         const build = Number.isInteger(b.build) && b.build > 0 ? b.build : null;
         // [texts]: this app shows typed messages (messages.js). [chat]: it has group chat and clears the icon's number (groupchat.js).
+        // [receipts]: it confirms the messages a push brings (receipts.js).
         const channel = ['appstore', 'testflight', 'play', 'apk'].includes(b.channel) ? b.channel : null;
-        await q(`INSERT INTO push_tokens (token, user_id, platform, env, lang, updated_at, app_build, channel, texts, chat) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        await q(`INSERT INTO push_tokens (token, user_id, platform, env, lang, updated_at, app_build, channel, texts, chat, receipts) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
                  ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, env = EXCLUDED.env,
-                   lang = EXCLUDED.lang, updated_at = EXCLUDED.updated_at, texts = EXCLUDED.texts, chat = EXCLUDED.chat,
+                   lang = EXCLUDED.lang, updated_at = EXCLUDED.updated_at, texts = EXCLUDED.texts, chat = EXCLUDED.chat, receipts = EXCLUDED.receipts,
                    app_build = COALESCE(EXCLUDED.app_build, push_tokens.app_build), channel = COALESCE(EXCLUDED.channel, push_tokens.channel)`,
-          [token, me, platform, env, lang, now(), build, channel, b.texts === true, b.chat === true]);
+          [token, me, platform, env, lang, now(), build, channel, b.texts === true, b.chat === true, b.receipts === true]);
         // A handful of phones per person at most.
         await q(`DELETE FROM push_tokens WHERE user_id = $1 AND token NOT IN
                    (SELECT token FROM push_tokens WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 5)`, [me]);

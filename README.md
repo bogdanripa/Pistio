@@ -253,8 +253,8 @@ the group's):
 - Voice requests understand them: "take me to N1", "N1", "take the chair with the yellow bubble".
 - Guidance and regroup use them: "Take **N1, the Fortini chairlift**, on your left", "Ioana stopped on N1…".
 - Teach a name by voice: "call this lift N1" (the one you're on), "N1 is the Fortini chair for the group",
-  "numește telescaunul ăsta N1", "N1 înseamnă telescaunul Fortini pentru grup". You can also add one from
-  a slope's detail screen or the Friends tab.
+  "numește telescaunul ăsta N1", "N1 înseamnă telescaunul Fortini pentru grup". You can also add,
+  change or remove one on the slope's or lift's card ("Nickname it"), and only there.
 
 Matching ignores case, Romanian diacritics, articles, and "N 1" vs "N1".
 
