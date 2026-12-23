@@ -44,7 +44,7 @@ object ClosedForGood {
         return when {
             c.disputes.isNotEmpty() -> ClosedForGoodCard(t.closedForGoodAsk, t.youSaidItRuns, null, null, t.undo, false)
             c.confirmations.isNotEmpty() -> ClosedForGoodCard(t.closedForGood, t.offYourMap + " " + when {
-                c.queuedVote != null -> if (online) t.savedOthersSeeItOnce else t.savedOfflineWellSendIt
+                c.queuedVote != null && !online -> t.savedOfflineWellSendIt
                 c.communityConfirmed(now) -> t.offEveryonesMap
                 else -> t.offForEveryoneOnce
             }, null, null, t.undo, true)
