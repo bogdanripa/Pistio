@@ -78,7 +78,7 @@ test('the reports are for ANALYTICS_EMAIL only, and hold totals', async t => {
   for (const token of ['other', 'unverified', 'other-client']) assert.equal((await post(token)).status, 403);
   assert.equal((await post('expired')).status, 401);
   const signedIn = await post('owner');
-  assert.deepEqual(await signedIn.json(), { email: 'owner@gmail.com', roles: { events: true, analytics: true } });
+  assert.deepEqual(await signedIn.json(), { email: 'owner@gmail.com', roles: { events: true, analytics: true, moderation: true } });
   const cookie = signedIn.headers.get('set-cookie');
   assert.match(cookie, /Path=\/api\/admin; .*Secure; HttpOnly; SameSite=Strict/);
   const response = await read(cookie.split(';')[0]);
