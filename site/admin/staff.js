@@ -37,7 +37,7 @@ window.Staff = (() => {
         try { signedIn(await call('session', { credential })); }
         catch (e) { $('signinError').textContent = e.message === 'not_staff' ? (document.documentElement.dataset.refused || 'This account isn’t on the staff list. Try another one.') : 'Sign-in failed. Try again.'; }
       } });
-      window.google.accounts.id.renderButton($('google'), { shape: 'pill', size: 'large' });
+      window.google.accounts.id.renderButton($('google'), { shape: 'pill', size: 'large', text: document.documentElement.dataset.google || 'signin_with' });
     };
     document.head.append(s);
   }

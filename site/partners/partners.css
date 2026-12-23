@@ -28,6 +28,22 @@
 .partners main.alone{grid-template-columns:minmax(0,760px);justify-content:center}
 #show{margin:26px 0 0}#show legend{font-size:20px}
 .partners dialog p{white-space:pre-line;overflow-wrap:anywhere}
-#signin .small{margin:28px 0 0;font-size:15px}#signin a{color:#fff}
-#signin>div{max-width:560px}
 @media(max-width:560px){.hero-card>div{padding:20px 16px}.hero-card>img{aspect-ratio:16/9}}
+
+/* Signed out: what a partner is, and one button. Over the page, so that signing in again keeps what's typed. */
+.partners #signin{display:block;place-items:normal;padding:0;text-align:left;color:var(--ink);background:var(--powder);scroll-behavior:smooth}.partners #signin[hidden]{display:none}
+.join{position:relative;overflow:hidden;color:#fff;padding:14px 0 70px;background:radial-gradient(900px 480px at 85% 110%,rgba(0,216,204,.28),transparent 60%),linear-gradient(180deg,var(--night),var(--navy) 55%,var(--deep))}
+.join .wrap{position:relative}.join .brand{min-height:48px;width:max-content;margin:0 0 56px}
+.partners #signin h1{font-size:clamp(46px,9vw,112px);line-height:1.02;margin:0 0 30px;transform:skewY(-4deg);transform-origin:left}.join h1 span{display:block}
+.join .glow-text{background-image:linear-gradient(100deg,#5b8cff,var(--teal))}
+.partners #signin .lead{font-size:20px;max-width:620px;margin:0 0 30px;color:#d3dffa}
+.partners #signin .make{margin:0 0 10px;color:#fff;font-size:20px}
+.partners #google{justify-items:start;scroll-margin-top:120px}
+.partners #signin .small{margin:22px 0 0;font-size:15px;max-width:520px;color:#c9d6f5}.join .small a{color:#fff}
+.gets{padding:80px 0}.gets h2{margin:0 0 30px}.gets h2 span{white-space:nowrap}.partners .gets .section-title{font-size:clamp(44px,6vw,72px);line-height:1.02}
+.partners #signin .card p{color:var(--muted);margin:0}.partners .card h3{font-size:30px;line-height:1.05;margin:10px 0 12px}.card .num{color:#00766f}
+.gets .features{margin:0 0 80px}
+.partners .founders-steps{margin:0;color:#fff}.partners #signin .founders-steps p{color:#fff;margin:0}.partners .founders-steps h3{color:#fff;font-size:27px;margin:0 0 6px}
+.again{margin:40px 0 0}.partners footer a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:900px){.partners .founders-steps{margin:0}}
+@media(max-width:560px){.join .brand{margin-bottom:34px}.gets{padding:56px 0}.gets .features{margin-bottom:56px}}
