@@ -476,11 +476,11 @@ final class ScreenTourUITests: XCTestCase {
             if tap(id: "sendReport") {
                 sleep(1)
                 shot("closed-for-good-sent-largest-text")
-                // The slope card behind this page has an Undo too: the one that can be tapped.
-                let undos = app.buttons.matching(identifier: "closedForGood.undo")
-                let undo = { undos.allElementsBoundByIndex.first { $0.isHittable } }
-                for _ in 0..<4 where undo() == nil { pageDown() }
-                if let u = undo() { u.tap() } else { XCTFail("no Undo to tap") }
+                // The slope card under the page has an Undo too: the one a finger can reach.
+                let undo = app.descendants(matching: .any).matching(identifier: "closedForGood.undo")
+                func reachable() -> XCUIElement? { undo.allElementsBoundByIndex.first { $0.isHittable } }
+                for _ in 0..<4 where reachable() == nil { pageDown() }
+                if let b = reachable() { b.tap() } else { XCTFail("Undo can't be reached") }
                 sleep(1)
             }
         }

@@ -36,7 +36,7 @@ struct ReportProblemSheet: View {
                         Text(sp.texts.reportAProblemCaps).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandLink)
                         Text(sp.texts.whatsWrongCaps).font(.display(30)).foregroundStyle(Color.brandInk)
                         if let way {
-                            // Large text: the name gets the whole width, under "About". Beside it, long names were cut mid-word.
+                            // Large text: the name gets a line of its own, so words don't break.
                             let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
                             line {
                                 Text(sp.texts.about).font(.body(15, .semibold)).foregroundStyle(.secondary)
