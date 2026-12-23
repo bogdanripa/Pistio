@@ -549,9 +549,9 @@ class PistioServer(context: Context) {
         }.getOrNull()
     }
 
-    private suspend fun call(method: String, path: String, body: JSONObject? = null, auth: Boolean = true, timeoutMs: Int = 15_000): JSONObject =
-        withContext(Dispatchers.IO) {
-            val t = token
+    private suspend fun call(method: String, path: String, body: JSONObject? = null, auth: Boolean = true, timeoutMs: Int = 15_000): JSONObject {
+        val t = token
+        val json = withContext(Dispatchers.IO) {
             if (auth && t == null) throw Error(401, "no_session")
             if (Connectivity.forcedOffline) throw java.io.IOException("offline (debug.pistio.offline)")
             val c = URL(BASE + path).openConnection() as HttpURLConnection
@@ -582,6 +582,10 @@ class PistioServer(context: Context) {
                 c.disconnect()
             }
         }
+        // Signed out while it was on its way: the answer is about an account that's no longer on this phone.
+        if (auth && token != t) throw Error(401, SignOut.SIGNED_OUT)
+        return json
+    }
 
     /** A failed call, as a Diag error with a short code (the path without its query; once per path and status in 10 minutes). */
     private val reported = java.util.concurrent.ConcurrentHashMap<String, Long>()

@@ -264,6 +264,12 @@ final class NearbyAnnouncer {
         set { UserDefaults.standard.set(PistioJson.shared.encodeNearby(m: newValue), forKey: Self.key) }
     }
 
+    /// Signed out: who was near me, and when, goes.
+    func clear() {
+        last = nil
+        UserDefaults.standard.removeObject(forKey: Self.key)
+    }
+
     /// Not chatty: speaks at most once every 10 minutes, never while skiing downhill (the banner and
     /// a quiet notification still show), and several friends at once become one line.
     @ObservationIgnored private var lastSpoken: Date = .distantPast

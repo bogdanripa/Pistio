@@ -28,6 +28,13 @@ final class RideShareStore {
         view = RideShareView(offer: nil, following: nil, mine: nil, notify: [], memory: m)
     }
 
+    /// Signed out: friends' rides (and mine) go.
+    func clear() {
+        followingId = nil
+        memory = RideShareMemory(notified: [], dismissed: [])
+        setView(offer: nil, following: nil, mine: nil)
+    }
+
     var offer: RideShare? { view.offer }
     var following: RideShare? { view.following }
     var mine: RideShare? { view.mine }

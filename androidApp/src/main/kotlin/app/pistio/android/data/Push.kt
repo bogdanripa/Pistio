@@ -51,6 +51,8 @@ class PushRegistrar(
     private val unread: (String) -> Int = { 0 },
     /** This phone still counts itself at that ski area (the 7 AM briefing shows only then). */
     private val stayingAt: (String?) -> Boolean = { false },
+    /** An account is on this phone: friends' notifications are only for it. */
+    private val signedIn: () -> Boolean = { true },
 ) {
     val configured: Boolean get() = BuildConfig.FIREBASE_APP_ID.isNotEmpty()
     private val prefs = context.getSharedPreferences("push", Context.MODE_PRIVATE)
@@ -255,6 +257,8 @@ class PushRegistrar(
             if (stayingAt(data["area"])) briefing(data) else Diag.log("briefing", "skipped", mapOf("area" to data["area"]))
             return
         }
+        // Signed out without signal: the server may not have heard yet.
+        if (!signedIn()) return
         if (kind == "group") {
             Diag.log("push", "received", mapOf("kind" to kind))
             onFriendPush()

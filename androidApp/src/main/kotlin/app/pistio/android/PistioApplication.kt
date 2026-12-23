@@ -278,7 +278,7 @@ class AppContainer(app: Application) {
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
         onMessage = { messages.received(it) }, visibleChat = { visibleChat }, unread = { messages.unread()[it] ?: 0 },
         lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() },
-        stayingAt = { Stays.shows(stays.memory, it) })
+        stayingAt = { Stays.shows(stays.memory, it) }, signedIn = { account.account.value != null })
     /** The ski area I'm staying at, for the 7 AM weather briefing. */
     val stays: StayReporter by lazy {
         StayReporter(app, server, scope, { userId },
@@ -419,6 +419,17 @@ class AppContainer(app: Application) {
 
     private val context: android.content.Context = app
 
+    /** No account on this phone: friends, groups, chats and shared rides go. Ski days, maps and settings stay. */
+    private fun forgetPeople() {
+        social.clear()
+        messages.clear()
+        friends.clear()
+        rideShares.clear()
+        nearby.clear()
+        // The next account hears about "When friends start skiing" again.
+        friendDayPrefs.edit().remove("synced").apply()
+    }
+
     /** Pull to refresh on Friends: makes sure there's a server session, then syncs friends. */
     suspend fun refreshFriends(activity: android.app.Activity?) = connectServer(activity)
 
@@ -456,6 +467,13 @@ class AppContainer(app: Application) {
         social.onNewFriends = ::announceNewFriends
         friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
         account.forgetPush = { push.forget() }
+        account.onSignedOut = {
+            forgetPeople()
+            // Friends' names and messages in the notification shade; a running recording's own notification stays.
+            runCatching { context.getSystemService(android.app.NotificationManager::class.java).cancelAll() }
+        }
+        // Signed out with a version that left them here.
+        if (account.account.value == null) forgetPeople()
         friends.checkFriends = { connectServer(null) }
         friends.afterPoll = { rideShares.poll() }
         friends.everyRound = {

@@ -96,10 +96,14 @@ class UploadStore(context: Context, private val server: PistioServer, private va
 
     fun add(kind: String, body: String, urgent: Boolean) {
         scope.launch {
-            lock.withLock { queue.add(kind, body, Time.now(), urgent); save() }
+            // Without waiting for a batch on its way (it goes through its own list): a sign-out meanwhile must find it.
+            queue.add(kind, body, Time.now(), urgent); save()
             drain()
         }
     }
+
+    /** Signed out: what these [kinds] still had to send goes. On the main thread, like everything here. */
+    fun drop(kinds: Set<String>) { queue.drop(kinds); save() }
 
     /** "Finish day": send the day's uploads at the next chance. */
     fun finishDay() {
@@ -115,6 +119,7 @@ class UploadStore(context: Context, private val server: PistioServer, private va
         if (!server.hasSession || !queue.due(Time.now(), Connectivity.isOnline)) return@withLock
         var sent = 0
         for (u in queue.begin(Time.now())) {
+            if (!queue.has(u)) continue
             val status = server.post(path(u.kind), u.body)
             runCatching { onResult(u, status) }
             if (status in 200..299) sent++

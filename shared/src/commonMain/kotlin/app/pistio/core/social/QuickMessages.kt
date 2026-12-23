@@ -724,6 +724,8 @@ class QuickInbox {
         const val KIND = "messages"
         const val GROUP_KIND = "group-messages"
         const val READ_KIND = "chat-reads"
+        /** Everything the account wrote or read that may still wait to be sent. */
+        val KINDS = setOf(KIND, GROUP_KIND, READ_KIND)
         const val MAX = 1000
         private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     }

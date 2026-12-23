@@ -677,6 +677,8 @@ final class PistioServer {
         let (data, resp) = try await URLSession.shared.data(for: req)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 && auth { sessionLost(token, data) }
+        // Signed out while it was on its way: the answer is about an account that's no longer on this phone.
+        if auth && status < 400 && self.token != token { throw ServerError(status: 401, code: SignOut.shared.SIGNED_OUT) }
         if status >= 400 {
             let code = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? String
             // Every failed call, by path shape (ids dropped) and code; not the logs upload itself.

@@ -207,7 +207,7 @@ final class SocialStore {
         guard server.hasSession else { return }
         if let meName { try? await server.setName(meName) }
         let now = Date().epoch
-        for i in graph.sentInvites where i.expiresAt > now { try? await server.register(i) }
+        for i in graph.sentInvites where i.expiresAt > now && graph.sentInvites.contains(where: { $0.id == i.id }) { try? await server.register(i) }
         for g in graph.groups where g.pending { await pushGroup(g.id) }
         if let reply = try? await server.socialAndRequests() {
             let st = reply.graph, reqs = reply.requests
@@ -226,6 +226,23 @@ final class SocialStore {
             if let list = PistioJson.shared.decodeBlocked(s: reply.raw) { blocked = list }
             onSocialReply(reply.raw)
         }
+    }
+
+    /// Signed out: friends, groups, invites and requests go from this phone (the server has them for the next sign-in).
+    /// Lift and slope nicknames stay: only this phone has them, and they work only for the account that made them.
+    func clear() {
+        if !fake { requests = FriendRequests(incoming: [], outgoing: [], accepted: [], skiing: []) }
+        blocked = []
+        seenFriendDays = []
+        putOff = []
+        welcome = nil
+        requestNote = nil
+        groupNote = nil
+        synced = false
+        UserDefaults.standard.removeObject(forKey: "seenFriendDays")
+        saveMode(SkiModeState(groupId: nil, lastActiveAt: 0))
+        save(SocialGraph(friends: [], groups: [], sentInvites: []))
+        for url in [graphURL, requestsURL] { try? FileManager.default.removeItem(at: url) }
     }
 
     /// Friends and groups straight from a server reply (e.g. after shaking phones together).
