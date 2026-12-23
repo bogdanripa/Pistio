@@ -40,6 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,13 +127,18 @@ fun FriendsScreen(vm: AppViewModel) {
         },
         modifier = Modifier.fillMaxSize(),
     ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
         HeroHeader(null, sp.texts.skiTogether) {
-            FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                InviteButton(vm, sp, null, Modifier.heightIn(min = 48.dp), primary = true)
-                Button(onClick = { meetUp = true }, modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22376B), contentColor = Color.White)) {
-                    Text(GroupChat.meetUp(sp), fontWeight = FontWeight.Bold)
+            // The labels grow with the text size only as far as they fit on one line of a small phone (iPhone: the same).
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
+                EvenButtons(Modifier.padding(top = 14.dp, end = 8.dp)) {
+                    InviteButton(vm, sp, null, Modifier.heightIn(min = 48.dp), primary = true)
+                    Button(onClick = { meetUp = true }, modifier = Modifier.heightIn(min = 48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22376B), contentColor = Color.White)) {
+                        Text(GroupChat.meetUp(sp), fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -193,7 +201,8 @@ fun FriendsScreen(vm: AppViewModel) {
                 }
             }
 
-            SectionTitle(sp.texts.ourNamesForLiftsAnd)
+            Spacer(Modifier.heightIn(min = 8.dp))
+            FriendCardHeading(sp.texts.ourNamesForLiftsAnd)
             Text(sp.texts.sayTakeMeToN1,
                 style = MaterialTheme.typography.bodySmall)
             val book = sp.aliases
@@ -220,6 +229,7 @@ fun FriendsScreen(vm: AppViewModel) {
             Spacer(Modifier.heightIn(min = 24.dp))
         }
     }
+    NightStatusBar(scroll)
     }
 
     if (newGroup) NewGroupDialog(vm, sp, onDismiss = { newGroup = false }) { id -> newGroup = false; vm.groupChat.value = id }
@@ -253,14 +263,21 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
     }
     if (askNearby) AlertDialog(onDismissRequest = { askNearby = false },
         title = { Text(sp.texts.itIsYourFriendNextTo) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(sp.texts.ifTheyAreYouBoth)
-                TextButton(onClick = { askNearby = false; finding = true }) { Text(sp.texts.noFindThemOnPistio) }
+        text = { Text(sp.texts.ifTheyAreYouBoth) },
+        // Three answers of the same size, one under the other: they never fit side by side.
+        confirmButton = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { askNearby = false; shaking = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(sp.texts.yesShakePhones, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(onClick = { askNearby = false; finding = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(sp.texts.noFindThemOnPistio)
+                }
+                OutlinedButton(onClick = { askNearby = false; shareLink() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(sp.texts.noSendALink)
+                }
             }
-        },
-        confirmButton = { TextButton(onClick = { askNearby = false; shaking = true }) { Text(sp.texts.yesShakePhones) } },
-        dismissButton = { TextButton(onClick = { askNearby = false; shareLink() }) { Text(sp.texts.noSendALink) } })
+        })
     if (shaking) ShakeDialog(vm, sp, onDismiss = { shaking = false }, sendLink = { shareLink() })
     if (finding) FindFriendDialog(vm, sp, onDismiss = { finding = false }, sendLink = { shareLink() })
 }

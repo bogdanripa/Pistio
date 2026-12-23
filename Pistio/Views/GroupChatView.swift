@@ -26,6 +26,7 @@ struct RowCard<Content: View>: View {
             .frame(maxWidth: .infinity)
             .background(CardColor.tile)
             .clipShape(RoundedRectangle(cornerRadius: 20))
+            .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(color: CardColor.line, radius: 0, x: 0, y: 2)
     }
 }
@@ -230,12 +231,14 @@ struct GroupChatView: View {
         let big = textSize.isAccessibilitySize
         let likeliest = Int(GroupChat.shared.LIKELIEST)
         let shown = big && !moreReplies ? Array(list.prefix(likeliest)) : Array(list)
-        let tiles = ForEach(Array(shown.enumerated()), id: \.offset) { _, s in
-            Button { moreReplies = false; model.messages.send(s, toGroup: groupId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
+        let tile = { (i: Int) in
+            let s = shown[i]
+            return Button { moreReplies = false; model.messages.send(s, toGroup: groupId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
                 .buttonStyle(TilePress())
                 .accessibilityHint(sp.texts.sendsItToTheGroup)
                 .accessibilityIdentifier("quickSuggestion")
         }
+        let tiles = ForEach(shown.indices, id: \.self) { tile($0) }
         let write = Button {
             if model.settings.messageRulesAgreed { writing = true } else { askRules = true }
         } label: { TileLabel(symbol: "pencil", label: FriendCard.shared.writeYourOwn(sp: sp), reply: false) }
@@ -267,8 +270,8 @@ struct GroupChatView: View {
             }
         } else {
             VStack(spacing: 10) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) { tiles }
-                write
+                TileRows(labels: shown.map(\.label)) { tile($0) }
+                write.fixedSize(horizontal: false, vertical: true) // as tall as its words, not all the room left
             }
             .padding(.horizontal, 16)
         }

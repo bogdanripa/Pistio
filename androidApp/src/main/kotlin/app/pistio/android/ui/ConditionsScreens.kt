@@ -1,5 +1,7 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
 import app.pistio.android.data.texts
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -415,7 +417,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun InAppBrowser(url: String, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -500,9 +502,11 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
     LaunchedEffect(info.id) {
         app.pistio.android.Diag.log("explore", "resort_page", mapOf("area" to info.id, "here" to atIt, "km" to km))
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            val scroll = rememberScrollState()
+            Box {
+            Column(Modifier.verticalScroll(scroll)) {
                 HeroHeader(
                     if (atIt) sp.texts.youreHere else km?.let { sp.texts.youreKmAway(it) } ?: sp.texts.exploring,
                     info.name,
@@ -513,7 +517,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                         Icon(Icons.Filled.Map, null); Spacer(Modifier.width(8.dp)); Text(sp.texts.openSlopeMap, fontWeight = FontWeight.Bold)
                     }
                 }
-                Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.padding(16.dp).navigationBarsPadding().padding(bottom = DialogFoot), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     val counts = mapState?.first?.takeIf { openInfo?.id == info.id }?.let { AreaCounts.of(it) }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         counts?.let { n ->
@@ -538,6 +542,8 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                         Text(sp.texts.suggestAWebcam, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+            NightStatusBar(scroll)
             }
         }
     }
@@ -571,7 +577,8 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
     val all by vm.container.weather.byKey.collectAsStateWithLifecycle()
     val here = vm.tracker.state.value.lastPoint?.coordinate ?: vm.container.autoResort.lastHere()
     val sections by produceState<List<Explore.Section>?>(null, query, days.size) {
-        value = withContext(Dispatchers.Default) {
+        // Not the Default threads: opening a map keeps those busy, and the list would wait behind it.
+        value = withContext(Dispatchers.IO) {
             Explore.sections(SkiAreas.catalog(context), here, Explore.visitedCounts(days.map { it.resortId }),
                 vm.container.autoResort.known(), query, sp)
         }
@@ -582,7 +589,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
         kotlinx.coroutines.delay(1_500)
         app.pistio.android.Usage.tap("explore_search", mapOf("chars" to query.length, "results" to sections?.sumOf { it.rows.size }))
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -606,7 +613,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                     shape = RoundedCornerShape(50))
                 val list = sections
                 if (list == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                else LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
+                else LazyColumn(Modifier.fillMaxSize().imePadding().navigationBarsPadding(), contentPadding = PaddingValues(bottom = DialogFoot)) {
                     list.forEach { s ->
                         item(key = "h" + s.title) {
                             Text(s.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp,
@@ -614,7 +621,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                         }
                         items(s.rows, key = { s.title + it.area.id }) { r ->
                             val t = all[ConditionsAsk.of(r.area).key]?.main?.tempC
-                            Row(Modifier.fillMaxWidth().clickable { app.pistio.android.Usage.tap("explore_pick", mapOf("area" to r.area.id, "section" to s.title, "searched" to query.isNotBlank())); vm.resortPage.value = r.area }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            Row(Modifier.fillMaxWidth().testTag("explore_row").clickable { app.pistio.android.Usage.tap("explore_pick", mapOf("area" to r.area.id, "section" to s.title, "searched" to query.isNotBlank())); vm.resortPage.value = r.area }.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(40.dp).background(Brand.glow, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                                     Text(r.area.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 18.sp, color = Color.White)
@@ -684,7 +691,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
             SectionTitle(sp.texts.tellMeAbout)
             NotifyType.entries.forEach { k ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(k.title(sp.lang), fontWeight = FontWeight.SemiBold)
                         Text(k.detail(sp.lang), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

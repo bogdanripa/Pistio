@@ -2,6 +2,8 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import app.pistio.android.data.texts
 import kotlinx.coroutines.tasks.await
 import androidx.compose.runtime.rememberCoroutineScope
@@ -181,11 +183,16 @@ fun PistioRoot(vm: AppViewModel) {
                     val badge = if (t == Tab.FRIENDS) requests.incoming.size + unread else 0
                     NavigationBarItem(selected = tab == t, onClick = { vm.tab.value = t },
                         icon = {
-                            if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp) }) { Icon(icon, null) }
+                            if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp, grows = false) }) { Icon(icon, null) }
                             else Icon(icon, null)
                         },
-                        // One line, always whole: at the largest text sizes it shrinks to its quarter of the bar.
-                        label = { FitText(label, maxLines = 1, minScale = 0.4f) })
+                        // One line, always whole.
+                        // All four the same size: past 1.3 they stop growing, or the short ones would outgrow the long ones.
+                        label = {
+                            val style = androidx.compose.material3.LocalTextStyle.current
+                            val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                            FitText(label, maxLines = 1, minScale = 0.4f, fontSize = style.fontSize * (minOf(scale, 1.3f) / scale))
+                        })
                 }
             }
         },
@@ -241,7 +248,13 @@ fun SkiScreen(vm: AppViewModel) {
     var reporting by remember { mutableStateOf(false) }
     var showConditions by remember { mutableStateOf(false) }
     // The live drawer: 0 peek, 1 half, 2 full (all the way up, over the search bar and the cards). A new day opens half way.
-    var drawer by remember(rec.startedAt) { mutableIntStateOf(1) }
+    // On a short phone or with big text it opens at a peek: half way it would cover the map, Report and the search bar.
+    val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 700 && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f
+    var drawer by remember(rec.startedAt) { mutableIntStateOf(if (roomy) 1 else 0) }
+    // Where the top's cards end and the bottom panel starts: the map's credits and the mic show only with room between.
+    var topEnds by remember { mutableFloatStateOf(0f) }
+    var panelStarts by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    val roomForCredits = panelStarts - topEnds > with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     val drawerFull = rec.isRecording && drawer == 2
     val selectedPoiState by vm.selectedPoi.collectAsStateWithLifecycle()
     val selectedWayState by vm.selectedWay.collectAsStateWithLifecycle()
@@ -411,7 +424,8 @@ fun SkiScreen(vm: AppViewModel) {
             onAreaTap = { id -> areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
             onCameraSettled = { cameraView = it; auto.cameraSettled(it) }, fadedPistes = tracking)
 
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().onGloballyPositioned { topEnds = it.boundsInRoot().bottom }
+            .statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchPill(
                 // No area open: the pill searches ski areas (Explore, typing).
@@ -454,7 +468,7 @@ fun SkiScreen(vm: AppViewModel) {
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (drawerFull) Modifier.fillMaxHeight().statusBarsPadding() else Modifier),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!drawerFull) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
+            if (!drawerFull && roomForCredits) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
                 if (map != null) {
                     FitText(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
                         fontSize = 9.sp, color = Color(0xFF444444), maxLines = 3, minScale = 0.6f,
@@ -463,7 +477,9 @@ fun SkiScreen(vm: AppViewModel) {
                 Spacer(Modifier.width(12.dp))
                 VoiceButton(vm, Modifier)
             }
-            if (!drawerFull) Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Its top is also the top of whatever is under it: this column is there even when it's empty.
+            if (!drawerFull) Column(Modifier.fillMaxWidth().onGloballyPositioned { panelStarts = it.boundsInRoot().top }.padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 shareView.offer?.let { RideShareOfferCard(vm, it) }
                 route?.let { RouteBanner(vm, it, onOpen = { showRoute = true }, onClose = { vm.follow(null, "") }) }
                 group?.let { g ->
@@ -690,7 +706,9 @@ private fun StartPanel(
                     if (vm.tracker.hasPermission) start()
                     else ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 }, contentAlignment = Alignment.Center) {
-                    Text("START", fontFamily = PistioType.Display, fontSize = 26.sp, letterSpacing = 1.5.sp, color = Color.White)
+                    // One line inside the disc at every text size.
+                    FitText("START", fontFamily = PistioType.Display, fontSize = 26.sp, letterSpacing = 1.5.sp, color = Color.White,
+                        maxLines = 1, minScale = 0.4f, modifier = Modifier.padding(horizontal = 12.dp))
                 }
             }
     }
@@ -758,8 +776,7 @@ private fun FriendsSkiingRow(skiing: List<app.pistio.android.data.Friend>, sp: S
             skiing.take(3).forEach { f -> PersonAvatar(f.name, pictureOf(f.id), size = 30, ring = Brand.Navy, ringWidth = 2) }
         }
         Spacer(Modifier.width(10.dp))
-        Text(line, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2,
-            overflow = TextOverflow.Ellipsis)
+        Text(line, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
     }
 }
 
@@ -820,7 +837,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
     NightPanel(fill = stop == 2) {
         Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).clickable(
             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-            onClickLabel = sp.texts.showMoreOrLess) { onStop((stop + 1) % 3) },
+            onClickLabel = sp.texts.showMoreOrLess) { onStop((stop + 1) % 3) }.testTag("drawer_handle"),
             contentAlignment = Alignment.Center) {
             Box(Modifier.size(44.dp, 5.dp).background(Color.White.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
         }
@@ -878,13 +895,13 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
             val now by androidx.compose.runtime.produceState(System.currentTimeMillis() / 1000.0) {
                 while (true) { kotlinx.coroutines.delay(30_000); value = System.currentTimeMillis() / 1000.0 }
             }
-            queue?.let { q -> q.drawerLine(now, sp)?.let { line -> q to line } }?.let { (q, line) ->
+            queue?.let { q -> q.drawerLine(now, sp, mapState?.first?.ways?.get(q.liftId))?.let { line -> q to line } }?.let { (q, line) ->
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(9.dp).background(q.level.color, CircleShape))
                     Spacer(Modifier.width(8.dp))
                     Text(line,
-                        style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelLarge, color = Color.White,
                         modifier = Modifier.weight(1f))
                     Text(sp.texts.shared, style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
                 }

@@ -107,9 +107,11 @@ struct WaySheet: View {
         .background(alignment: .topTrailing) {
             // Snowboard-graphic stripes: the slope's colour, then a thin white one.
             // Not at the accessibility text sizes: the name then runs into the stripes' corner.
+            // A long name takes more lines, down where the stripes lean in: then they stand further right.
+            let aside: CGFloat = d.title.count > 20 ? 50 : 0
             if !typeSize.isAccessibilitySize { ZStack(alignment: .topTrailing) {
-                Rectangle().fill(accent.opacity(0.9)).frame(width: 160, height: 320).rotationEffect(.degrees(28)).offset(x: 110, y: -40)
-                Rectangle().fill(.white.opacity(0.9)).frame(width: 14, height: 320).rotationEffect(.degrees(28)).offset(x: -56, y: -60)
+                Rectangle().fill(accent.opacity(0.9)).frame(width: 160, height: 320).rotationEffect(.degrees(28)).offset(x: 110 + aside, y: -40)
+                Rectangle().fill(.white.opacity(0.9)).frame(width: 14, height: 320).rotationEffect(.degrees(28)).offset(x: -56 + aside, y: -60)
             }
             .accessibilityHidden(true) }
         }
@@ -209,9 +211,8 @@ struct WaySheet: View {
                 Spacer(minLength: 8)
                 Text(SlopeCard.shared.oneTap(sp: sp)).font(.body(12, .bold)).foregroundStyle(.secondary)
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(SlopeCard.shared.reportOrder, id: \.self) { k in reportTile(k, sp: sp) }
-            }
+            let kinds = SlopeCard.shared.reportOrder
+            EvenPairs(count: kinds.count) { reportTile(kinds[$0], sp: sp) }
             SentReport(way: way)
         }
         .sensoryFeedback(.success, trigger: taps)
@@ -239,9 +240,10 @@ struct WaySheet: View {
             }
             .foregroundStyle(on ? k.onReportColor : Color.brandInk)
             .padding(.horizontal, 12).padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .leading)
             .background(on ? k.reportColor : Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.brandNight, lineWidth: on ? 3 : 0))
+            .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(color: Color.brandNavy.opacity(0.12), radius: 0, x: 0, y: 2)
             .scaleEffect(on ? 1.03 : 1)
         }
@@ -458,7 +460,7 @@ struct EndChoice: View {
                             .font(.body(13, .semibold)).opacity(0.85).fitLines(2, scale: 0.8)
                     }
                     .padding(16)
-                    .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, minHeight: 104, maxHeight: .infinity, alignment: .topLeading)
                     .foregroundStyle(primary ? Color.white : Color.brandBlue)
                     .background(RoundedRectangle(cornerRadius: 20).fill(primary ? Color.brandBlue : Color(uiColor: .secondarySystemGroupedBackground)))
                     .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.brandBlue, lineWidth: primary ? 0 : 2))
@@ -467,6 +469,7 @@ struct EndChoice: View {
                 .accessibilityIdentifier(end == .top ? "takeMeTop" : "takeMeBottom")
             }
         }
+        .fixedSize(horizontal: false, vertical: true) // both as tall as the taller one
         .task(id: way.id) {
             let nav = model.navigator, w = way
             options = nav.endOptions(w)
@@ -474,21 +477,22 @@ struct EndChoice: View {
     }
 }
 
-/// The card's name in Anton 30 (scaled with the text size), a little smaller when its longest word
+/// A title in Anton (scaled with the text size), a little smaller when its longest word
 /// (PANORAMAABFAHRT) would otherwise break mid-word.
-private struct WholeWordsTitle: View {
+struct WholeWordsTitle: View {
     let text: String
+    var size: CGFloat = 30
     @State private var width: CGFloat = 0
 
     private var scale: CGFloat {
-        let size = UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: 30)
-        guard width > 0, let font = UIFont(name: "Anton-Regular", size: size) else { return 1 }
+        let scaled = UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: size)
+        guard width > 0, let font = UIFont(name: "Anton-Regular", size: scaled) else { return 1 }
         let longest = text.split(separator: " ").map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
         return longest > width ? max(0.6, (width / longest) * 0.98) : 1
     }
 
     var body: some View {
-        Text(text).font(.display(30 * scale)).foregroundStyle(.white)
+        Text(text).font(.display(size * scale)).foregroundStyle(.white)
             .fitLines(nil).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })

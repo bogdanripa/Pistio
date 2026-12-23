@@ -2,6 +2,7 @@ package app.pistio.core.activity
 
 import app.pistio.core.Coordinate
 import app.pistio.core.TrackPoint
+import app.pistio.core.map.MapWay
 import app.pistio.core.map.ResortMap
 import app.pistio.core.community.LiveReportStyle
 import app.pistio.core.i18n.Speech
@@ -39,12 +40,16 @@ data class LiftQueue(
      */
     fun drawerLine(now: Double, sp: Speech): String? = drawerLine(now, sp, TimeZone.currentSystemDefault())
 
-    fun drawerLine(now: Double, sp: Speech, zone: TimeZone): String? {
+    /** The same, with [lift] (the way on the open map) named in the skier's language; the saved name is English. */
+    fun drawerLine(now: Double, sp: Speech, lift: MapWay?): String? =
+        drawerLine(now, sp, TimeZone.currentSystemDefault(), lift)
+
+    fun drawerLine(now: Double, sp: Speech, zone: TimeZone, lift: MapWay? = null): String? {
         if (now - rideEnd > FRESH) return null
         val t = Instant.fromEpochMilliseconds((boardedAt * 1000).toLong()).toLocalDateTime(zone)
         val clock = "${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
         val w = LiveReportStyle.wait(wait, sp)
-        return sp.texts.lastQueue(liftName = liftName, w = w, clock = clock)
+        return sp.texts.lastQueue(liftName = lift?.let { sp.shortName(it) } ?: liftName, w = w, clock = clock)
     }
 
     companion object {

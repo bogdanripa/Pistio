@@ -13,8 +13,10 @@ struct Avatar: View {
 
     var body: some View {
         ZStack {
+            // The letters lie over the circle, not in the layout: a List starts its row lines at a row's first text,
+            // and would follow each letter's width.
             Circle().fill(FriendBubble.color(for: name))
-            Text(Self.initials(name)).font(.system(size: size * 0.4, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                .overlay { Text(Self.initials(name)).font(.system(size: size * 0.4, weight: .heavy, design: .rounded)).foregroundStyle(.white) }
             if let url = PistioServer.pictureURL(picture) {
                 AsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { Color.clear }

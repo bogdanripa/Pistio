@@ -1,0 +1,307 @@
+package app.pistio.android
+
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.pistio.core.Coordinate
+import app.pistio.core.i18n.Texts
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ErrorCollector
+import org.junit.runner.RunWith
+import kotlin.math.abs
+
+/**
+ * A picture of every tab, main sheet, dialog and empty state, for the review every build passes before it is uploaded
+ * (docs/design-system.md, "Screen tour"; iPhone: PistioUITests/ScreenTourUITests). It also fails on what a machine can
+ * see: a text cut off, and two buttons side by side with different heights (one of them wrapped).
+ *
+ * One language per run, `-Pandroid.testInstrumentationRunnerArguments.tourLang=ro`; tools/screens/android.sh runs it.
+ */
+@RunWith(AndroidJUnit4::class)
+class ScreenTourTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    /** One run shows every problem, not just the first. */
+    @get:Rule val problems = ErrorCollector()
+
+    private val lang = InstrumentationRegistry.getArguments().getString("tourLang") ?: "en"
+    private val mayrhofen = Coordinate(47.1640, 11.8420)
+    private val texts: Texts get() = T.c.speech().texts
+    private lateinit var scenario: ActivityScenario<MainActivity>
+    private val used = mutableSetOf<String>()
+
+    @After fun switchesOff() {
+        used.forEach { T.shell("setprop debug.pistio.$it 0") }
+        T.shell("settings put system font_scale 1.0")
+    }
+
+    @Test fun t01_firstOpen() {
+        T.inst.runOnMainSync { T.c.settings.update { it.copy(language = lang) } }
+        scenario = T.launch()
+        Thread.sleep(3_000)
+        shot("01-sign-in")
+    }
+
+    @Test fun t02_awayAndExplore() {
+        start(T.AWAY)
+        step("away") { rule.waitFor(hasTestTag("away_card"), 30_000); shot("02-ski-away") }
+        step("explore") {
+            vm { it.showExplore.value = true }
+            rule.waitFor(hasTestTag("explore_search"))
+            // On the test phone the first list sometimes never settles (the real app shows it within 2 s): a search does.
+            if (runCatching { rule.waitFor(hasTestTag("explore_row"), 5_000) }.isFailure) {
+                rule.onNode(hasTestTag("explore_search")).performTextInput("Sinaia")
+                rule.waitFor(hasTestTag("explore_row"), 20_000)
+            }
+            shot("02-explore-resorts")
+        }
+        step("resort page") {
+            val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.name.contains("Mayrhofen", ignoreCase = true) }
+            vm { it.showExplore.value = false; it.resortPage.value = area }
+            Thread.sleep(3_000)
+            shot("02-resort-page"); down(); shot("02-resort-page-below"); down(); shot("02-resort-page-end")
+        }
+    }
+
+    @Test fun t03_skiScreenAndSlope() {
+        start(mayrhofen, "friendsskiing")
+        step("start") { rule.waitFor(hasTestTag("start_panel"), 120_000); Thread.sleep(4_000); shot("03-ski-start") }
+        step("conditions") {
+            tapTag("conditions_line")
+            shot("03-conditions"); down(); shot("03-conditions-below")
+            T.device.pressBack()
+        }
+        step("search") { tapTag("top_search"); shot("03-search"); T.device.pressBack(); T.device.pressBack() }
+        step("slope") {
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            val way = map.ways.values.firstOrNull { it.name?.contains("Rastkogel", ignoreCase = true) == true } ?: map.ways.values.first { !it.isLift }
+            vm { it.selectedWay.value = way }
+            rule.waitFor(hasTestTag("take_me_to"), 15_000)
+            shot("03-slope-card"); down(); shot("03-slope-card-below"); down(); shot("03-slope-card-end")
+            vm { it.selectedWay.value = null }
+        }
+        step("lift") {
+            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift } ?: error("no lift")
+            vm { it.selectedWay.value = lift }
+            rule.waitFor(hasTestTag("take_me_to"), 15_000)
+            shot("03-lift-card")
+        }
+    }
+
+    @Test fun t04_recordingDay() {
+        start(mayrhofen)
+        step("recording") {
+            rule.waitFor(hasTestTag("start_panel"), 120_000)
+            rule.tapText(texts.start)
+            rule.waitFor(hasTestTag("recording_panel"))
+            // A made-up morning, kept in the Logbook like a real one (the demo switch's own day isn't).
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            T.inst.runOnMainSync {
+                T.c.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(map, mayrhofen, app.pistio.core.Time.now()), isDemo = false)
+            }
+            Thread.sleep(4_000)
+            shot("04-recording")
+        }
+        step("report") {
+            rule.tapText(texts.report)
+            rule.waitFor(hasTestTag("report_destination"))
+            shot("04-live-report"); down(); shot("04-live-report-below")
+            T.device.pressBack()
+        }
+        step("finish") {
+            // On a short phone the drawer opens at a peek, without Finish.
+            if (!rule.has(texts.finishSkiDay)) { tapTag("drawer_handle"); shot("04-recording-half-way") }
+            rule.tapText(texts.finishSkiDay)
+            rule.waitText(texts.finishYourSkiDay)
+            shot("04-finish-question")
+            rule.tapText(texts.finish)
+        }
+        step("finished day") {
+            rule.waitFor(hasTestTag("best_run"), 60_000)
+            shot("04-logbook-day")
+            repeat(3) { down(); shot("04-logbook-day-${it + 1}") }
+            T.device.pressBack()
+            Thread.sleep(1_500)
+            T.device.waitForIdle()
+            shot("04-logbook")
+        }
+    }
+
+    @Test fun t05_friends() {
+        start(T.AWAY, "demogroup")
+        step("friends") { friends(); shot("05-friends", rowsMayCut = true); down(); shot("05-friends-below", rowsMayCut = true); up() }
+        step("add a friend") {
+            rule.tapText(texts.addAFriend, substring = true)
+            rule.waitText(texts.noFindThemOnPistio)
+            shot("05-add-a-friend")
+            rule.tapText(texts.noFindThemOnPistio)
+            shot("05-find-a-friend")
+            T.device.pressBack()
+        }
+        step("shake") {
+            rule.tapText(texts.addAFriend, substring = true)
+            rule.tapText(texts.yesShakePhones)
+            shot("05-shake")
+            T.device.pressBack()
+        }
+        step("new group") { rule.tapText(texts.aNewGroup); shot("05-new-group"); T.device.pressBack(); closeKeyboard() }
+        step("friend card") {
+            tapTag("friend_row")
+            shot("05-friend-card"); down(); shot("05-friend-card-below")
+            tapTag("report_or_block")
+            shot("05-report-or-block")
+            closeCard()
+        }
+        step("meet up") {
+            friends()
+            rule.tapText(app.pistio.core.social.GroupChat.meetUp(T.c.speech()))
+            shot("05-meet-up"); down(); shot("05-meet-up-below")
+            T.device.pressBack()
+        }
+        step("group chat") {
+            friends()
+            tapTag("group_row")
+            rule.waitFor(hasTestTag("conversation"))
+            shot("05-group-chat")
+            tapTag("group_members")
+            shot("05-group-members"); down(); shot("05-group-members-below")
+        }
+    }
+
+    @Test fun t06_friendsWithLongNames() {
+        start(T.AWAY, "demogroup", "longnames", name = "Alexandru-Constantin Popescu-Ionescu")
+        step("friends, long names") { friends(); shot("06-friends-long-names", rowsMayCut = true) }
+        step("chat, long names") { tapTag("group_row"); rule.waitFor(hasTestTag("conversation")); shot("06-group-chat-long-names") }
+    }
+
+    @Test fun t07_noFriendsAndRequests() {
+        start(T.AWAY, "friendnudge", "fakerequests")
+        step("empty friends") { vm { it.tab.value = Tab.FRIENDS }; Thread.sleep(2_000); shot("07-friends-empty"); down(); shot("07-friends-empty-below") }
+    }
+
+    @Test fun t08_logbookEmpty() {
+        start(T.AWAY)
+        step("empty logbook") { vm { it.tab.value = Tab.LOGBOOK }; rule.waitFor(hasTestTag("logbook_empty")); shot("08-logbook-empty") }
+    }
+
+    @Test fun t09_moreAndSettings() {
+        start(T.AWAY)
+        step("more") {
+            vm { it.tab.value = Tab.MORE }
+            shot("09-more")
+            repeat(5) { down(); shot("09-more-${it + 1}") }
+        }
+        step("notifications") { reopenMore(); rule.tapText(texts.notifications); shot("09-notifications"); down(); shot("09-notifications-below") }
+        step("improve the map") { reopenMore(); rule.tapText(texts.improveTheMap); shot("09-improve-the-map"); down(); shot("09-improve-the-map-below") }
+        step("report a problem") { reopenMore(); rule.tapText(texts.reportAProblem); shot("09-report-a-problem"); T.device.pressBack() }
+        step("delete account") { reopenMore(); rule.tapText(texts.deleteAccount); shot("09-delete-question"); rule.tapText(texts.cancel) }
+    }
+
+    @Test fun t10_offline() {
+        start(mayrhofen, "offline")
+        step("offline") { Thread.sleep(8_000); shot("10-ski-offline"); vm { it.tab.value = Tab.FRIENDS }; shot("10-friends-offline") }
+    }
+
+    @Test fun t11_largestText() {
+        T.shell("settings put system font_scale 2.0")
+        start(mayrhofen, "demogroup")
+        step("largest text") {
+            rule.waitFor(hasTestTag("start_panel"), 120_000)
+            for (tab in Tab.entries) {
+                vm { it.tab.value = tab }
+                Thread.sleep(2_000)
+                shot("11-${tab.name.lowercase()}-largest-text", rowsMayCut = tab == Tab.FRIENDS)
+            }
+        }
+    }
+
+    private fun start(at: Coordinate, vararg switches: String, name: String = "Tester") {
+        switches.forEach { used += it; T.shell("setprop debug.pistio.$it 1") }
+        T.ready(name = name, at = at)
+        T.inst.runOnMainSync { T.c.settings.update { it.copy(language = lang) } }
+        scenario = T.launch()
+        T.at(at)
+    }
+
+    /** A stop on the tour that fails is reported, and the tour goes on. */
+    private fun step(what: String, go: () -> Unit) {
+        try { go() } catch (e: Throwable) {
+            problems.addError(AssertionError("$what: ${e.message?.lineSequence()?.firstOrNull()}", e))
+            runCatching { T.shot("missing-${what.replace(' ', '-')}") }
+        }
+    }
+
+    private fun vm(change: (AppViewModel) -> Unit) = scenario.onActivity { change(ViewModelProvider(it)[AppViewModel::class.java]) }
+
+    /** The Friends tab, once the demo group has been set again after the launch sync. */
+    private fun friends() {
+        vm { it.groupChat.value = null; it.tab.value = Tab.FRIENDS }
+        rule.waitFor(hasTestTag("group_row"), 20_000)
+        Thread.sleep(7_000)
+    }
+
+    /** Back until the friend's card is gone: past its question, its keyboard, and the half-open sheet. */
+    private fun closeCard() = repeat(4) {
+        if (rule.exists(hasTestTag("report_or_block"))) { T.device.pressBack(); Thread.sleep(1_500) }
+    }
+
+    private fun reopenMore() {
+        vm { it.tab.value = Tab.SKI }
+        rule.waitForIdle()
+        vm { it.tab.value = Tab.MORE }
+        rule.waitText(texts.settingsCommunity)
+    }
+
+    private fun tapTag(tag: String) {
+        rule.waitFor(hasTestTag(tag))
+        rule.onAllNodes(hasTestTag(tag), useUnmergedTree = true)[0].performClickSafe()
+    }
+
+    private fun swipe(from: Double, to: Double) {
+        val d = T.device
+        d.swipe(d.displayWidth / 2, (d.displayHeight * from).toInt(), d.displayWidth / 2, (d.displayHeight * to).toInt(), 40)
+        d.waitForIdle()
+    }
+
+    private fun down() = swipe(0.75, 0.25)
+    private fun up() = swipe(0.3, 0.8)
+
+    private fun closeKeyboard() {
+        if (T.shell("dumpsys input_method").contains("mInputShown=true")) T.device.pressBack()
+    }
+
+    /** [rowsMayCut]: the Friends list cuts a long message on purpose. */
+    private fun shot(name: String, rowsMayCut: Boolean = false) {
+        rule.waitForIdle()
+        Thread.sleep(1_000) // sheets slide in
+        T.shot(name)
+        runCatching {
+            if (!rowsMayCut) rule.cutTexts().forEach { problems.addError(AssertionError("$name: cut off: “$it”")) }
+            unevenButtons().forEach { problems.addError(AssertionError("$name: $it")) }
+        }.onFailure { problems.addError(it) }
+    }
+
+    /** Side by side, words in both, one taller than the other: a label wrapped. */
+    private fun unevenButtons(): List<String> {
+        val dp = T.ctx.resources.displayMetrics.density
+        val buttons = rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).fetchSemanticsNodes()
+            .mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }?.let { Triple(it, n.boundsInRoot, n.root) } }
+            .filter { (_, b) -> b.width >= 80 * dp && b.height >= 36 * dp }
+        return buttons.flatMapIndexed { i, (a, x, window) ->
+            buttons.drop(i + 1).filter { (_, y, other) ->
+                val gap = maxOf(x.left, y.left) - minOf(x.right, y.right)
+                val level = abs(x.center.y - y.center.y) < 12 * dp || abs(x.top - y.top) < 2 * dp
+                window === other && level && gap >= 0 && gap <= 24 * dp && abs(x.height - y.height) > 8 * dp
+            }.map { (b, y) -> "“$a” and “$b” have different heights (${(x.height / dp).toInt()} and ${(y.height / dp).toInt()} dp)" }
+        }
+    }
+}

@@ -132,7 +132,7 @@ private struct ProblemChoice: View {
 
     var body: some View {
         Button(action: pick) {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
                 Image(systemName: symbol).font(.system(size: 17, weight: .bold))
                     .foregroundStyle(selected ? .white : (kind == .danger ? Color.brandSignal : Color.brandBlue))
                     .frame(width: 38, height: 38)

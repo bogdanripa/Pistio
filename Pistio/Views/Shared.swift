@@ -69,9 +69,8 @@ struct HeroHeader<Trailing: View, Content: View>: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     if let eyebrow { Text(eyebrow.uppercased()).font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal) }
-                    Text(title.uppercased()).font(.display(40)).foregroundStyle(.white)
+                    WholeWordsTitle(text: title.uppercased(), size: 40)
                 }
-                Spacer()
                 trailing
             }
             content
@@ -115,6 +114,8 @@ struct BigStat: View {
             // One word per line at most: shrink rather than break "VERTICAL" into "VERTIC / AL".
             Text(label.uppercased()).font(.body(11, .bold)).tracking(0.8).foregroundStyle(labelColor).fitLines(2, scale: 0.6)
         }
+        // Three across: bigger, "DIFERENȚĂ" would break in the middle.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -141,7 +142,12 @@ enum Format {
         let mins = Int((s / 60).rounded())
         return mins >= 60 ? "\(mins / 60) h \(mins % 60) min" : "\(max(mins, 1)) min"
     }
-    static func day(_ d: Date) -> String { d.formatted(date: .abbreviated, time: .omitted) }
+    /// Dates in the app's language, which can differ from the phone's.
+    static var locale: Locale {
+        let chosen = UserDefaults.standard.string(forKey: "language") ?? "system"
+        return Locale(identifier: chosen == "system" ? phoneLanguageTag : chosen)
+    }
+    static func day(_ d: Date) -> String { d.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)) }
     static func time(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
     /// Kotlin epoch seconds.
     static func day(_ epoch: Double) -> String { day(epoch.date) }
@@ -177,7 +183,7 @@ extension MapWay {
         switch type {
         case .lift: return .gray
         case .connector: return .secondary
-        default: return difficulty?.color ?? .purple
+        default: return signedDifficulty?.color ?? .purple // the colour its name and signs say
         }
     }
 

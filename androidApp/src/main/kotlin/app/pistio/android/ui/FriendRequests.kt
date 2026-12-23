@@ -1,5 +1,8 @@
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -245,12 +248,12 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Scaffold(topBar = {
             TopAppBar(title = { Text(sp.texts.findAFriend) },
                 navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, sp.texts.close) } })
         }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+            Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(sp.texts.nameOrEmail) },
@@ -294,7 +297,7 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
 fun ManageFriendsRow(vm: AppViewModel, sp: Speech) {
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, Modifier.fillMaxWidth()) {
+    TextButton(onClick = { open = true }, Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
         Text(sp.texts.manageFriends + " · ${graph.friends.size}", Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
     }
@@ -311,9 +314,9 @@ private fun ManageFriendsDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> U
     var unblockFailed by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<app.pistio.core.social.Friend?>(null) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+            Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 16.dp, bottom = 16.dp + DialogFoot)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(sp.texts.manageFriends, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = onDismiss) { Text(sp.texts.done) }

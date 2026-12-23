@@ -191,10 +191,10 @@ internal fun ReportTiles(vm: AppViewModel, way: MapWay?, sp: Speech) {
         }
         SentReport(vm, way, sp)
         LiveReports.order(way).chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { k ->
                     val on = LiveReports.mine(all, vm.userId, vm.map?.id, way?.id, k, Time.now()) != null
-                    ReportTile(k, sp, on, Modifier.weight(1f)) {
+                    ReportTile(k, sp, on, Modifier.weight(1f).fillMaxHeight()) {
                         val r = vm.report(k, way)
                         haptics.performHapticFeedback(if (r.sent) androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
                             else androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
@@ -312,8 +312,8 @@ private fun ReportTile(kind: ContributionKind, sp: Speech, on: Boolean, modifier
             if (on) Icon(Icons.Filled.CheckCircle, null, Modifier.size(28.dp), tint = fg)
         }
         Spacer(Modifier.height(8.dp))
-        Text(LiveReportStyle.title(kind, sp).uppercase(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-            color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FitText(LiveReportStyle.title(kind, sp).uppercase(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
+            color = fg, maxLines = 2, minScale = 0.6f)
         Text(LiveReportStyle.hint(kind, sp), style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.9f),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

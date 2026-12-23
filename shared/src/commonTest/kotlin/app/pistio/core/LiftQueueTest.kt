@@ -262,6 +262,13 @@ class QueueDrawerLineTest {
     }
 
     @Test
+    fun namesTheLiftInTheSkiersLanguage() {
+        val lift = SampleResort.map().ways.values.first { it.isLift && it.name != null }
+        val ro = app.pistio.core.i18n.Speech.RO
+        assertEquals("Ultima coadă: ${ro.shortName(lift)}, fără coadă, 11:01", q.drawerLine(q.rideEnd + 60, ro, utc, lift))
+    }
+
+    @Test
     fun goneTenMinutesAfterTheRide() {
         assertNotNull(q.drawerLine(q.rideEnd + 9 * 60, app.pistio.core.i18n.Speech.EN, utc))
         kotlin.test.assertNull(q.drawerLine(q.rideEnd + 11 * 60, app.pistio.core.i18n.Speech.EN, utc))

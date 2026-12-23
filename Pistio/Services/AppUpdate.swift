@@ -65,6 +65,7 @@ struct UpdateBanner: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
+            .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
             .padding(.horizontal, 12)
             .transition(.move(edge: .top).combined(with: .opacity))

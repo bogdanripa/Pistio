@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.PaddingValues
 import app.pistio.android.data.texts
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
@@ -270,6 +271,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {}) {
     val s by vm.settings.state.collectAsStateWithLifecycle()
     val downloaded by vm.resorts.downloaded.collectAsStateWithLifecycle()
@@ -280,7 +282,8 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle(SettingsWords.you(sp))
         MyPhotoRow(vm)
         OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text(SettingsWords.displayName(sp)) })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+        // A level that doesn't fit goes on the next line whole ("Advanced" broke in two on a small phone).
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(SettingsWords.level(a.name, sp)) }) }
         }
         SectionTitle(SettingsWords.slopes(sp))
@@ -295,18 +298,18 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         else {
             lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
             Text(SettingsWords.paceHelp(sp), style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { vm.container.resetPace() }) { Text(SettingsWords.paceReset(sp)) }
+            TextButton(onClick = { vm.container.resetPace() }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.paceReset(sp)) }
         }
         SectionTitle(SettingsWords.area(sp))
         // The ski area follows where you are; nothing to pick.
         Text(info?.name ?: SettingsWords.notAtArea(sp), Modifier.padding(vertical = 6.dp))
-        info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }) { Text(SettingsWords.refreshMap(sp)) } }
+        info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.refreshMap(sp)) } }
         Text(SettingsWords.liftsClose(s.liftsCloseHour, sp))
         Slider(s.liftsCloseHour.toFloat(), { v -> vm.settings.update { it.copy(liftsCloseHour = v.toInt()) } }, valueRange = 12f..22f, steps = 9)
         Text("${SettingsWords.areaHelp(sp)} ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.voice(sp))
         Text(SettingsWords.LANGUAGE)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("system" to SettingsWords.phoneDefault(sp), "en" to "English", "ro" to "Română").forEach { (tag, label) ->
                 FilterChip(s.language == tag, { vm.settings.update { it.copy(language = tag) } }, { Text(label) })
             }
@@ -342,7 +345,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
 @Composable
 fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
+        Text(label, Modifier.weight(1f).padding(end = 12.dp))
         Switch(checked, onChange, Modifier.testTag("toggle:$label"))
     }
 }
@@ -354,7 +357,7 @@ private fun SignOutButton(vm: AppViewModel, enabled: Boolean) {
     var ask by remember { mutableStateOf(false) }
     val busy by vm.account.signingOut.collectAsStateWithLifecycle()
     val problem by vm.account.signOutProblem.collectAsStateWithLifecycle()
-    TextButton(onClick = { ask = true }, enabled = enabled && !busy) {
+    TextButton(onClick = { ask = true }, enabled = enabled && !busy, contentPadding = PaddingValues(0.dp)) {
         if (busy) {
             androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
@@ -405,7 +408,7 @@ fun DeleteAccountButton(vm: AppViewModel) {
             vm.account.deleteAccount(context, name)
         }
     }
-    TextButton(onClick = { confirm = true }, enabled = !deleting) {
+    TextButton(onClick = { confirm = true }, enabled = !deleting, contentPadding = PaddingValues(0.dp)) {
         if (deleting) {
             androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
@@ -435,7 +438,7 @@ fun DeleteAccountButton(vm: AppViewModel) {
             Text(sp.texts.thisSignsYouOutAnd)
             Text(sp.texts.dataYouSharedWithOthers,
                 style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { uri.openUri(app.pistio.android.data.PRIVACY_URL) }) {
+            TextButton(onClick = { uri.openUri(app.pistio.android.data.PRIVACY_URL) }, contentPadding = PaddingValues(0.dp)) {
                 Text(sp.texts.privacyPolicy)
             }
         } },
@@ -476,7 +479,7 @@ private fun MyPhotoRow(vm: AppViewModel) {
             if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp))
         }
         Column(Modifier.padding(start = 14.dp)) {
-            TextButton(onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+            TextButton(onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, contentPadding = PaddingValues(0.dp)) {
                 Text(if (picture == null) SettingsWords.addPhoto(sp) else SettingsWords.changePhoto(sp))
             }
             if (custom) TextButton(onClick = {
@@ -485,7 +488,7 @@ private fun MyPhotoRow(vm: AppViewModel) {
                     picture = runCatching { vm.container.server.deletePhoto() }.getOrNull()
                     custom = false; busy = false
                 }
-            }) { Text(SettingsWords.googlePhoto(sp)) }
+            }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.googlePhoto(sp)) }
             if (failed) Text(SettingsWords.photoFailed(sp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }

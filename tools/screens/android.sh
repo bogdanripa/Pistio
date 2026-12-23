@@ -1,0 +1,29 @@
+#!/bin/bash
+# The screen tour on Android, on the running emulator: every tab, main sheet, dialog and empty state, on a small and a
+# regular phone (the emulator's screen is resized), in both languages, one page of pictures each.
+#   tools/screens/android.sh                       # everything, into build/screens/android-<time>
+#   PHONES=small LANGS=ro tools/screens/android.sh
+# Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
+set -u
+cd "$(dirname "$0")/../.." || exit 2
+export ADB=${ADB:-$(command -v adb || echo ~/Library/Android/sdk/platform-tools/adb)}
+OUT=${OUT:-$PWD/build/screens/android-$(date +%m%d-%H%M%S)}
+mkdir -p "$OUT"
+rc=0
+for phone in ${PHONES:-small regular}; do
+  case $phone in
+    small) $ADB shell wm size 720x1280; $ADB shell wm density 320 ;;   # 360 x 640 dp
+    *) $ADB shell wm size 1080x2400; $ADB shell wm density 420 ;;      # 411 x 914 dp
+  esac
+  for lang in ${LANGS:-en ro}; do
+    slug=$phone-$lang
+    SHOTS="$OUT/$slug" GRADLE_EXTRA="-Pandroid.testInstrumentationRunnerArguments.tourLang=$lang" \
+      androidApp/uitest/run_android_tests.sh ScreenTourTest > "$OUT/$slug.log" 2>&1 || rc=1
+    python3 tools/screens/sheet.py "$OUT/$slug" "$OUT/$slug.jpg"
+    grep -E "AssertionError: |Tests [0-9]+/|error: |e: |What went wrong" "$OUT/$slug.log" | sed 's/.*AssertionError: /- /' | sort -u > "$OUT/$slug.txt"
+    cat "$OUT/$slug.txt"
+  done
+done
+$ADB shell wm size reset
+$ADB shell wm density reset
+exit $rc

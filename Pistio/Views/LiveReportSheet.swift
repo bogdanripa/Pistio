@@ -69,9 +69,8 @@ struct ReportTiles: View {
                     }
             }
             SentReport(way: way)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(LiveReports.shared.order(way: way), id: \.self) { k in tile(k, sp: sp) }
-            }
+            let kinds = LiveReports.shared.order(way: way)
+            EvenPairs(count: kinds.count) { tile(kinds[$0], sp: sp) }
         }
         .sensoryFeedback(.success, trigger: taps)
         .sensoryFeedback(.warning, trigger: notice) { _, new in new != nil }
@@ -100,7 +99,7 @@ struct ReportTiles: View {
                 Text(LiveReportStyle.shared.hint(kind: k, sp: sp)).font(.body(12, .bold)).opacity(0.9).fitLines(2, scale: 0.8)
             }
             .foregroundStyle(k.onReportColor)
-            .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 104, maxHeight: .infinity, alignment: .leading)
             .padding(14)
             .background(k.reportColor, in: RoundedRectangle(cornerRadius: 22))
             .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.brandTeal, lineWidth: on ? 4 : 0))
@@ -223,6 +222,7 @@ struct NearbyReports: View {
         .overlay(alignment: .leading) {
             UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 20).fill(c.kind.reportColor).frame(width: 6)
         }
+        .compositingGroup() // the shadow of the shape only, not of the words on it
         .shadow(color: Color.brandNavy.opacity(0.08), radius: 8, y: 3)
         .sensoryFeedback(.impact(weight: .light), trigger: c.confirmations.count + c.disputes.count)
     }

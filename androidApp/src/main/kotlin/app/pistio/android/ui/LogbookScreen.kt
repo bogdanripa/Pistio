@@ -392,8 +392,8 @@ private fun SelectionChip(ins: DayInsights, i: Int, sp: Speech, modifier: Modifi
         EntryBadge(e, 26.dp)
         Spacer(Modifier.width(8.dp))
         Column {
-            Text(DayInsights.title(e, sp), style = MaterialTheme.typography.titleSmall, color = Brand.Navy, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(DayInsights.subtitle(e, sp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF4B5563), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(DayInsights.title(e, sp), style = MaterialTheme.typography.titleSmall, color = Brand.Navy)
+            Text(DayInsights.subtitle(e, sp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF4B5563))
         }
     }
 }
@@ -467,10 +467,8 @@ private fun EntryRow(ins: DayInsights, i: Int, e: DayEntry, sp: Speech, selected
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(DayInsights.title(e, sp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                    color = if (e.isBreak) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(DayInsights.subtitle(e, sp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    color = if (e.isBreak) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                Text(DayInsights.subtitle(e, sp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(Format.time(e.start), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -575,7 +573,7 @@ private fun HighlightsCard(ins: DayInsights, sp: Speech, onOpen: (Int) -> Unit) 
         Column(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val label = Color.White.copy(alpha = 0.65f)
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 HighlightTile(ins.longestRun?.let { Format.distance(it.distance) } ?: "–", sp.texts.longestRun,
                     ins.longestRun?.let { DayInsights.title(it, sp) }, Color.White, label, Modifier.weight(1f)) {
                     ins.longestRun?.let { onOpen(ins.entries.indexOf(it)) }
@@ -585,7 +583,7 @@ private fun HighlightsCard(ins: DayInsights, sp: Speech, onOpen: (Int) -> Unit) 
                     ins.fastestRun?.let { onOpen(ins.entries.indexOf(it)) }
                 }
             }
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val slope = ins.mostSkiedSlope
                 HighlightTile(slope?.let { "${it.times}×" } ?: "–", sp.texts.mostSkied,
                     slope?.let { sp.shortName(it.way) }, Color.White, label, Modifier.weight(1f)) {}
@@ -608,12 +606,12 @@ private fun HighlightsCard(ins: DayInsights, sp: Speech, onOpen: (Int) -> Unit) 
                 parts.filter { it.second > 0 }.forEach { (_, v, c) -> Box(Modifier.weight(v.toFloat()).fillMaxHeight().background(c)) }
             }
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 parts.forEach { (name, v, c) ->
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             LegendDot(c); Spacer(Modifier.width(4.dp))
-                            Text(name.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            FitText(name.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, minScale = 0.6f)
                         }
                         Text(if (v >= 30) Format.duration(v) else "–", fontFamily = PistioType.Display, style = MaterialTheme.typography.titleMedium)
                     }
@@ -643,7 +641,7 @@ private fun HighlightTile(value: String, label: String, name: String?, color: Co
     Column(modifier.clickable(onClick = onClick)) {
         Text(value, fontFamily = PistioType.Display, style = MaterialTheme.typography.headlineSmall, color = color, maxLines = 1)
         Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = labelColor, maxLines = 2)
-        name?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        name?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White) }
     }
 }
 

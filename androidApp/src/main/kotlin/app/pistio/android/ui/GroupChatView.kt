@@ -99,8 +99,9 @@ private val NewInk = Color(0xFFC9230A)
 
 /** How many messages I haven't seen: white on red, up to "99+". */
 @Composable
-fun RedBadge(n: Int, sp: Speech, modifier: Modifier = Modifier, size: Dp = 22.dp) {
-    val grow = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+fun RedBadge(n: Int, sp: Speech, modifier: Modifier = Modifier, size: Dp = 22.dp, grows: Boolean = true) {
+    // In the tab bar it keeps its size, or it would cover the icon.
+    val grow = if (grows) LocalDensity.current.fontScale.coerceIn(1f, 1.5f) else 1f
     Box(modifier.heightIn(min = size * grow).widthIn(min = size * grow).background(BadgeRed, CircleShape).padding(horizontal = 6.dp)
         .clearAndSetSemantics { contentDescription = GroupChat.unread(n, sp) }.testTag("unread"), contentAlignment = Alignment.Center) {
         Text(GroupChat.badge(n), color = Color.White, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold,
@@ -321,13 +322,14 @@ fun GroupMembersView(s: GroupMembersState, sp: Speech, photo: PersonPhoto, on: G
                 }
             }
             val one = LocalDensity.current.fontScale > BIG_TEXT
-            listOf(Triple(Icons.Filled.Place, GroupChat.meetUp(sp), on.meetUp), Triple(Icons.Filled.Map, FriendCard.showOnMap(sp), on.showOnMap),
+            val actions = listOf(Triple(Icons.Filled.Place, GroupChat.meetUp(sp), on.meetUp), Triple(Icons.Filled.Map, FriendCard.showOnMap(sp), on.showOnMap),
                 Triple(Icons.Filled.PersonAdd, GroupChat.addFriends(sp), on.addFriends), Triple(Icons.Filled.Share, GroupChat.shareLink(sp), on.shareLink))
-                .chunked(if (one) 1 else 2).forEach { pair ->
-                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { (icon, label, tap) -> Tile(icon, label, false, Modifier.weight(1f).fillMaxHeight(), tap) }
-                    }
+            val rows = if (one) actions.indices.map { listOf(it) } else FriendCard.tileRows(actions.map { it.second })
+            rows.forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.map { actions[it] }.forEach { (icon, label, tap) -> Tile(icon, label, false, Modifier.weight(1f).fillMaxHeight(), tap) }
                 }
+            }
             Spacer(Modifier.height(2.dp))
             FriendCardHeading(GroupChat.members(s.members.size, sp))
             RowCard {

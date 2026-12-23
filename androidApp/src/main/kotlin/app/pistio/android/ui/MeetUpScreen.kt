@@ -127,7 +127,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(texts.meetUp) }, navigationIcon = { onBack?.let { b -> androidx.compose.material3.IconButton(onClick = b) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, texts.back) } } })
         if (map == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(texts.opensWhenYoureAtA) }
+            EmptyPage(texts.noSkiAreaLoaded, texts.opensWhenYoureAtA, Modifier.fillMaxSize())
             return
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -143,7 +143,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                         Column(Modifier.weight(1f)) {
                             Text(f.name)
                             Text((if (f.isStale()) texts.lastSeenAt + " ${Format.time(f.updatedAt)}" else f.activity.label) +
-                                (f.currentWay?.let { " · $it" } ?: ""),
+                                (f.currentWay?.let { " · " + app.pistio.core.social.FriendCard.wayWords(it, vm.container.speech()) } ?: ""),
                                 style = MaterialTheme.typography.bodySmall, color = if (f.isStale()) Color(0xFFEF6C00) else Color.Gray)
                         }
                         Text(f.ability.label, color = Color.Gray)

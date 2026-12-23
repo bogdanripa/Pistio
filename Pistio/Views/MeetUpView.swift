@@ -7,6 +7,7 @@ import Shared
 /// moves silently — the group is told and a new point is only proposed.
 struct MeetUpView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     /// The group it was opened from (nil: Friends): already picked when it opens.
     var crew: [String]? = nil
     @State private var selected: Set<String> = []
@@ -35,7 +36,9 @@ struct MeetUpView: View {
                     setup
                 }
             }
-            .navigationTitle("Meet Up")
+            .font(.body(16))
+            .navigationTitle(texts.meetUp)
+            .toolbar { Button(texts.done) { dismiss() } }
             .task(id: plan?.meetingNode) { await liveUpdates() }
             // Whoever is out here with me is picked already; tap someone to leave them out.
             .onChange(of: model.friends.friends.isEmpty, initial: true) { _, none in
@@ -59,9 +62,10 @@ struct MeetUpView: View {
                 Button { toggle(f.id) } label: {
                     HStack {
                         Image(systemName: selected.contains(f.id) ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 22)).foregroundStyle(selected.contains(f.id) ? Color.brandBlue : .secondary)
                         VStack(alignment: .leading) {
                             Text(f.name)
-                            Text(friendStatus(f)).font(.caption).foregroundStyle(f.isStale() ? .orange : .secondary)
+                            Text(friendStatus(f)).font(.body(13)).foregroundStyle(f.isStale() ? .orange : .secondary)
                         }
                         Spacer()
                         Text(f.ability.label).foregroundStyle(.secondary)
@@ -70,7 +74,7 @@ struct MeetUpView: View {
                 .buttonStyle(.plain)
             }
             if model.friends.isDemo {
-                Text(texts.demoFriendsLiveSharingNeeds).font(.caption).foregroundStyle(.secondary)
+                Text(texts.demoFriendsLiveSharingNeeds).font(.body(13)).foregroundStyle(.secondary)
             }
         }
         Section(texts.whereLabel) {
@@ -83,8 +87,12 @@ struct MeetUpView: View {
             .pickerStyle(.navigationLink)
         }
         Section {
-            Button(texts.planMeetUp) { makePlan() }
-                .disabled(selected.isEmpty || model.recorder.lastPoint == nil)
+            Button { makePlan() } label: {
+                Text(texts.planMeetUp).font(.body(17, .bold)).frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
+            .disabled(selected.isEmpty || model.recorder.lastPoint == nil)
+            .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
         } footer: {
             if model.recorder.lastPoint == nil { Text(texts.waitingForYourGpsPosition) }
         }
@@ -93,9 +101,9 @@ struct MeetUpView: View {
                 ForEach(options, id: \.meetingNode) { o in
                     Button { adopt(o) } label: {
                         VStack(alignment: .leading) {
-                            Text(o.meetingName).font(.headline)
+                            Text(o.meetingName).font(.body(16, .bold))
                             Text(texts.everyoneThereIn + " \(Format.duration(o.latestArrival))")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.body(13)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -108,7 +116,7 @@ struct MeetUpView: View {
     @ViewBuilder private func activePlan(_ plan: MeetUpPlan) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
-                Text(plan.meetingName).font(.title3.bold())
+                Text(plan.meetingName).font(.body(20, .bold))
                 Text(texts.everyoneThereBy + " \(Format.time(Date().addingTimeInterval(plan.latestArrival)))")
                     .foregroundStyle(.secondary)
             }
@@ -143,12 +151,12 @@ struct MeetUpView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
                                 Circle().fill(color(for: p.id)).frame(width: 10, height: 10)
-                                Text(p.displayName).font(.headline)
+                                Text(p.displayName).font(.body(16, .bold))
                                 Spacer()
                                 Text("ETA \(Format.time(Date().addingTimeInterval(route.duration)))").monospacedDigit()
                             }
                             Text(route.summary.isEmpty ? texts.alreadyThere : route.summary)
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.body(13)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -253,7 +261,7 @@ struct MeetUpView: View {
     }
 
     private func friendStatus(_ f: Friend) -> String {
-        let place = f.currentWay.map { " · \($0)" } ?? ""
+        let place = f.currentWay.map { " · " + FriendCard.shared.wayWords(way: $0, sp: model.speech) } ?? ""
         let age = f.isStale() ? texts.lastSeenAt + " \(Format.time(f.updatedAt))" : f.activity.label
         return age + place
     }

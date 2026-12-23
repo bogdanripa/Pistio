@@ -1,0 +1,388 @@
+import XCTest
+import CoreLocation
+
+/// A picture of every tab, main sheet, dialog and empty state, for the review every build passes before it is uploaded
+/// (docs/design-system.md, "Screen tour"). `tools/screens/ios.sh` runs it on a small and a regular iPhone, in both
+/// languages, and lays the pictures out on one page per phone and language.
+///
+/// It also fails on what a machine can see: a text cut off (the truncation probe, see LongNamesUITests), a button wider
+/// than the screen, and two buttons side by side with different heights (one of them wrapped).
+///
+/// `TEST_RUNNER_TOUR_LANG=ro` picks the language, `TEST_RUNNER_TOUR_SHOTS=<folder>` also writes the pictures there.
+final class ScreenTourUITests: XCTestCase {
+    private static let bucharest = CLLocation(latitude: 44.4268, longitude: 26.1025)
+    private static let env = ProcessInfo.processInfo.environment
+    private static let lang = env["TOUR_LANG"] ?? "en"
+    /// The app's own texts, read from the repository: the tour taps buttons by what they say.
+    private static let texts: [String: Any] = {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("shared/strings/\(lang).json")
+        guard let data = try? Data(contentsOf: file) else { return [:] }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }()
+
+    var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = true // one run shows every problem, not just the first
+    }
+
+    // MARK: the tour
+
+    func test01_first_open() {
+        launch(signedIn: false)
+        sleep(2)
+        shot("sign-in")
+    }
+
+    func test02_away_and_explore() {
+        launch(at: Self.bucharest)
+        _ = el("awayCard").waitForExistence(timeout: 20)
+        shot("ski-away")
+        guard tap(id: "exploreResorts") else { return }
+        shot("explore-resorts")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exploreRow_'")).firstMatch
+        guard row.waitForExistence(timeout: 10) else { return XCTFail("no resort to open") }
+        row.tap()
+        sleep(3)
+        shot("resort-page")
+        app.swipeUp()
+        shot("resort-page-below")
+        app.swipeUp()
+        shot("resort-page-end")
+    }
+
+    func test03_ski_screen_and_slope() {
+        launch(["-demoFriendsSkiing", "YES"])
+        guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
+        sleep(4)
+        shot("ski-start")
+        if tap(id: "conditionsLine") {
+            shot("conditions")
+            app.swipeUp()
+            shot("conditions-below")
+            close()
+        }
+        guard tap(id: "topSearch") else { return }
+        shot("search")
+        let field = app.searchFields.firstMatch
+        guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
+        field.tap()
+        field.typeText("Panorama")
+        shot("search-typed")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
+        guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
+        row.tap()
+        shot("slope-page")
+        app.swipeUp()
+        guard tap("showOnMap") else { return }
+        _ = el("takeMeTo").waitForExistence(timeout: 15)
+        shot("slope-card")
+        app.scrollViews.firstMatch.swipeUp()
+        shot("slope-card-below")
+        app.scrollViews.firstMatch.swipeUp()
+        shot("slope-card-end")
+        for (key, name) in [("nicknameIt", "nickname"), ("fixTheMap", "fix-the-map")] where tap(key, required: false) {
+            shot(name)
+            close()
+        }
+    }
+
+    func test04_recording_day() {
+        launch(["-demoDay", "YES", "-demoKeep", "YES"])
+        guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
+        sleep(3)
+        el("startButton").tap()
+        sleep(3)
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard") // "also when you're not using the app?"
+        let keep = system.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
+        if keep.waitForExistence(timeout: 5) { keep.tap() }
+        sleep(3)
+        shot("recording")
+        if tap("report", required: false) {
+            shot("live-report")
+            app.swipeUp()
+            shot("live-report-below")
+            close()
+        }
+        // On a short phone the drawer starts as a peek: half way up has the rest of the numbers and Finish.
+        if !el("finishSkiDay").exists {
+            _ = tap(id: "drawerHandle")
+            shot("recording-half-way")
+        }
+        guard tap("finishSkiDay") else { return }
+        shot("finish-question")
+        guard tap("finishAndSave") else { return }
+        _ = el("bestRun").waitForExistence(timeout: 30)
+        shot("logbook-day")
+        for i in 1...3 {
+            pageDown()
+            shot("logbook-day-\(i)")
+        }
+        back()
+        sleep(1)
+        shot("logbook")
+    }
+
+    func test05_friends() {
+        launch(["-demoGroup", "YES"])
+        tab(1)
+        sleep(3)
+        shot("friends")
+        pageDown()
+        shot("friends-below")
+        app.swipeDown(velocity: .fast)
+        if tap("addAFriend") {
+            shot("add-a-friend")
+            if tap("noFindThemOnPistio") {
+                shot("find-a-friend")
+                close()
+            }
+        }
+        if tap(id: "meetUp") {
+            shot("meet-up")
+            app.swipeUp()
+            shot("meet-up-below")
+            close()
+        }
+        if tap("aNewGroup") {
+            shot("new-group")
+            close()
+        }
+        if tap(id: "friendRow") {
+            shot("friend-card")
+            app.scrollViews.firstMatch.swipeUp()
+            shot("friend-card-below")
+            if tap(id: "reportOrBlock", required: false) {
+                shot("report-or-block")
+                dismissDialog()
+            }
+            close()
+        }
+        app.swipeDown(velocity: .fast)
+        guard tap(id: "groupRow") else { return }
+        shot("group-chat")
+        guard tap(id: "groupMembers") else { return }
+        shot("group-members")
+        pageDown()
+        shot("group-members-below")
+    }
+
+    func test06_friends_with_long_names() {
+        launch(["-demoGroup", "YES", "-longNames", "YES"], name: LongNamesUITests.longMe)
+        tab(1)
+        sleep(3)
+        shot("friends-long-names")
+        if tap(id: "groupRow") { shot("group-chat-long-names") }
+    }
+
+    func test07_no_friends_and_requests() {
+        launch(["-forceFriendNudge", "YES"])
+        tab(1)
+        sleep(2)
+        shot("friends-empty")
+        app.terminate()
+        launch(["-fakeFriendRequests", "YES", "-fakeFriendScene", "friends"])
+        sleep(3)
+        shot("friend-requests")
+    }
+
+    func test08_logbook_empty() {
+        launch(at: Self.bucharest)
+        tab(2)
+        sleep(1)
+        shot("logbook-empty")
+        if tap("importPastDays", required: false) {
+            shot("import")
+            close()
+        }
+    }
+
+    func test09_more_and_settings() {
+        launch()
+        tab(3)
+        sleep(1)
+        shot("more")
+        if tap("notifications") {
+            shot("notifications")
+            app.swipeUp()
+            shot("notifications-below")
+            back()
+        }
+        if tap("improveTheMap") {
+            shot("improve-the-map")
+            app.swipeUp()
+            shot("improve-the-map-below")
+            close()
+        }
+        if tap("reportAProblem") {
+            shot("report-a-problem")
+            close()
+        }
+        guard tap("settings") else { return }
+        shot("settings")
+        if tap("manageFriends", required: false) {
+            shot("manage-friends")
+            back()
+        }
+        for i in 1...6 {
+            pageDown()
+            shot("settings-\(i)")
+        }
+        if tap("signOutTitle", required: false) {
+            shot("sign-out-question")
+            dismissDialog()
+        }
+        if tap("deleteAccount", required: false) {
+            shot("delete-question")
+            _ = tap("cancel", required: false)
+        }
+    }
+
+    func test10_offline() {
+        launch(["-forceOffline", "YES"])
+        sleep(8)
+        shot("ski-offline")
+        tab(1)
+        sleep(1)
+        shot("friends-offline")
+    }
+
+    /// The four tabs at the largest text.
+    func test11_largest_text() {
+        launch(["-demoGroup", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        for (i, name) in ["ski", "friends", "logbook", "more"].enumerated() {
+            tab(i)
+            sleep(2)
+            shot("\(name)-largest-text")
+        }
+    }
+
+    // MARK: getting around
+
+    private func launch(_ extra: [String] = [], at place: CLLocation = LongNamesUITests.mayrhofen, signedIn: Bool = true, name: String = "Tester") {
+        XCUIDevice.shared.location = XCUILocation(location: place)
+        app = XCUIApplication()
+        let me = signedIn ? ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", name] : ["-AppleLanguages", "(\(Self.lang))"]
+        app.launchArguments = me + ["-splashSeconds", "0.1", "-discardDay", "YES", "-messageRulesAgreed", "YES",
+                                    "-truncationProbe", "YES", "-language", Self.lang] + extra
+        app.launch()
+        if signedIn { LocationForTests.allow(app) }
+    }
+
+    private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    private func tab(_ i: Int) {
+        let t = app.tabBars.buttons.element(boundBy: i)
+        if t.waitForExistence(timeout: 30) { t.tap() } else { XCTFail("no tab bar") }
+    }
+
+    private func press(_ e: XCUIElement, _ what: String, required: Bool) -> Bool {
+        if !e.waitForExistence(timeout: 5) || !e.isHittable {
+            for _ in 0..<5 where !(e.exists && e.isHittable) { pageDown() }
+        }
+        guard e.exists, e.isHittable else {
+            if required {
+                XCTFail("“\(what)” can't be tapped")
+                shot("missing-\(what)")
+            }
+            return false
+        }
+        e.tap()
+        return true
+    }
+
+    /// Taps the button that says the text [key]; false (and a failure when [required]) if there's none.
+    private func tap(_ key: String, required: Bool = true) -> Bool {
+        guard let says = Self.texts[key] as? String else {
+            XCTFail("no text “\(key)”")
+            return false
+        }
+        return press(app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch, key, required: required)
+    }
+
+    private func tap(id: String, required: Bool = true) -> Bool { press(el(id), id, required: required) }
+
+    private func pageDown() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
+                   withVelocity: .default, thenHoldForDuration: 0.2) // held at the end: half a screen, no fling
+    }
+
+    private func back() {
+        let own = app.buttons["back"].firstMatch
+        if own.exists && own.isHittable { own.tap(); return }
+        let bar = app.navigationBars.buttons.firstMatch
+        if bar.exists && bar.isHittable { bar.tap() }
+    }
+
+    /// A tap beside a question closes it.
+    private func dismissDialog() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.07)).tap()
+        sleep(1)
+    }
+
+    /// Closes the sheet on top: its own button, or a drag from its top edge.
+    private func close() {
+        for key in ["done", "cancel", "close"] {
+            guard let says = Self.texts[key] as? String else { continue }
+            let b = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
+            if b.exists && b.isHittable {
+                b.tap()
+                sleep(1)
+                return
+            }
+        }
+        for y in [0.09, 0.14, 0.52] {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            sleep(1)
+        }
+    }
+
+    // MARK: looking
+
+    private var count = 0
+
+    private func shot(_ screen: String) {
+        sleep(1) // layout settles (sheets animate in)
+        let picture = app.screenshot()
+        let kept = XCTAttachment(screenshot: picture)
+        kept.name = "\(screen)-\(Self.lang)"
+        kept.lifetime = .keepAlways
+        add(kept)
+        if let folder = Self.env["TOUR_SHOTS"] {
+            let test = name.components(separatedBy: " test").last?.prefix(2) ?? "00"
+            let file = "\(test)-\(String(format: "%02d", count))-\(screen).png"
+            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try? picture.pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent(file))
+        }
+        count += 1
+        check(screen)
+    }
+
+    private func check(_ screen: String) {
+        guard let root = try? app.snapshot() else { return }
+        let window = root.frame
+        var buttons: [(says: String, frame: CGRect)] = []
+        func walk(_ e: XCUIElementSnapshot) {
+            let seen = window.contains(CGPoint(x: e.frame.midX, y: e.frame.midY))
+            if seen, (e.value as? String)?.contains("TRUNCATED") == true { XCTFail("\(screen): cut off: “\(e.label)”") }
+            // (A comma: a whole row read as one, with its picture and lines, not a button with a label.)
+            if seen, e.elementType == .button, !e.label.isEmpty, !e.label.contains(", ") { buttons.append((e.label, e.frame)) }
+            e.children.forEach(walk)
+        }
+        walk(root)
+        for b in buttons where b.frame.width > window.width + 1 { XCTFail("\(screen): “\(b.says)” is wider than the screen") }
+        // Side by side, words in both, one taller than the other: a label wrapped.
+        for (i, a) in buttons.enumerated() {
+            for b in buttons.dropFirst(i + 1) {
+                let level = abs(a.frame.midY - b.frame.midY) < 12 || abs(a.frame.minY - b.frame.minY) < 2
+                let gap = max(a.frame.minX, b.frame.minX) - min(a.frame.maxX, b.frame.maxX)
+                let low = min(a.frame.height, b.frame.height), high = max(a.frame.height, b.frame.height)
+                guard level, gap >= 0, gap <= 24, low >= 40, min(a.frame.width, b.frame.width) >= 80, high - low > 2 else { continue }
+                XCTFail("\(screen): “\(a.says)” and “\(b.says)” have different heights (\(Int(a.frame.height)) and \(Int(b.frame.height)))")
+            }
+        }
+    }
+}

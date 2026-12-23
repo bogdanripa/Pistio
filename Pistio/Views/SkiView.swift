@@ -47,6 +47,10 @@ struct SkiView: View {
         ((UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 1_000) < 700
     }
 
+    private var besideMic: Bool { largeText || compactHeight }
+    /// Where a new day's drawer opens: half way, or as a peek where half the numbers would cover the map's buttons.
+    private var firstStop: RecordingPanel.Stop { compactHeight ? .peek : .half }
+
     var body: some View { trackedBody.tracked("SkiView") }
 
     @ViewBuilder private var trackedBody: some View {
@@ -62,10 +66,11 @@ struct SkiView: View {
             VStack(spacing: 8) {
                 // At the largest text sizes the search bar and the cards leave no room for two buttons one above the
                 // other: "my location" sits beside the microphone instead of under it.
-                if !drawerFull, model.map != nil || largeText {
+                // On a short phone too; with the drawer half way up there it has no room for either: they wait for the peek.
+                if !drawerFull, !(compactHeight && model.recorder.isRecording && drawer == .half), model.map != nil || besideMic {
                     HStack(spacing: 4) {
                         Spacer()
-                        if largeText { locationButton }
+                        if besideMic { locationButton }
                         if model.map != nil { VoiceButton() }
                     }
                     .padding(.horizontal)
@@ -106,7 +111,7 @@ struct SkiView: View {
         // (and the whole screen) up under the status bar. minHeight 0 makes the frame take the space it's offered
         // even when the cards want more (without it, a flexible frame grows to its content).
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
-        .overlay(alignment: .topTrailing) { if !drawerFull, !largeText { locationButton } }
+        .overlay(alignment: .topTrailing) { if !drawerFull, !besideMic { locationButton } }
         #if DEBUG
         .overlay(alignment: .bottomLeading) {
             Text("\(spanKm)").font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
@@ -208,7 +213,7 @@ struct SkiView: View {
             FriendSheet(friendId: f.id)
         }
         .sheet(isPresented: $showConditions) {
-            if let info = model.resorts.currentInfo { ConditionsPanel(info: info).presentationDetents([.medium, .large]) }
+            if let info = model.resorts.currentInfo { ConditionsPanel(info: info).presentationDetents([.medium, .large]).presentationBackground(Color(uiColor: .systemGroupedBackground)) }
         }
         // Explore's "Open slope map": the whole area in view once.
         .onChange(of: model.frameArea) { _, box in
@@ -291,8 +296,8 @@ struct SkiView: View {
             centredOnMe = true
             camera = .region(BoundingBox.companion.around(c: me, metres: 3_000).region)
         }
-        // A new day opens the drawer half way again.
-        .onChange(of: model.recorder.isRecording) { _, _ in drawer = .half }
+        // A new day opens the drawer where it starts again.
+        .onChange(of: model.recorder.isRecording) { _, _ in drawer = firstStop }
         .onChange(of: model.map?.id) { _, _ in
             // An area you zoomed into: the camera stays where you put it.
             if model.autoResort.browsing { return }
@@ -651,6 +656,8 @@ struct StartPanel: View {
                     .font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
                 Text((name ?? sp.texts.letsGo).uppercased())
                     .font(.display(32)).foregroundStyle(.white).fitLines(2, scale: 0.6)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1) // bigger, a long name leaves no map on a small phone
                 if skiing.isEmpty {
                     Text(sp.texts.runsLiftsSpeedAndWhere)
                         .font(.body(15)).foregroundStyle(.white.opacity(0.72))
@@ -676,13 +683,15 @@ struct StartPanel: View {
                 model.autoResort.welcome = nil
                 model.recorder.startRecording()
                 // Developer demo (launch with -demoDay YES): a made-up morning on the open map; adding
-                // -demoMidLift YES stops it 45 s into a lift ride (the live track on a lift).
+                // -demoMidLift YES stops it 45 s into a lift ride (the live track on a lift), -demoKeep YES makes
+                // it a day like any other, saved in the Logbook.
                 let midLift = UserDefaults.standard.bool(forKey: "demoMidLift")
                 if UserDefaults.standard.bool(forKey: "demoDay") || midLift, let resort = model.map,
                    let here = model.recorder.lastPoint?.coordinate {
                     let demo = DemoDay.shared.track(map: resort, from: here, end: Date().epoch)
                     model.recorder.loadDemo(midLift
-                                            ? DemoDay.shared.midLift(track: demo, end: Date().epoch, into: 45) : demo)
+                                            ? DemoDay.shared.midLift(track: demo, end: Date().epoch, into: 45) : demo,
+                                            demo: !UserDefaults.standard.bool(forKey: "demoKeep"))
                 }
             } label: {
                 Text("START").font(.display(26)).tracking(1.5).foregroundStyle(.white)
@@ -766,6 +775,7 @@ struct RecordingPanel: View {
                 .contentShape(Rectangle().inset(by: -14))
                 .onTapGesture { withAnimation(.snappy) { stop = stop == .peek ? .half : stop == .half ? .full : .peek } }
                 .accessibilityLabel(sp.texts.showMoreOrLess)
+                .accessibilityIdentifier("drawerHandle").accessibilityAddTraits(.isButton)
             // One status line: pulsing dot, "Recording · Skiing" / "· On Chairlift 56" / "· Paused"; altitude on the right.
             HStack(spacing: 8) {
                 if recorder.isPaused {
@@ -822,7 +832,7 @@ struct RecordingPanel: View {
                 if let q = model.lastQueue {
                     // Past tense, and gone 10 min after that ride: not "you're queueing" while you sit in a hut.
                     TimelineView(.periodic(from: .now, by: 30)) { tl in
-                        if let line = q.drawerLine(now: tl.date.timeIntervalSince1970, sp: sp) {
+                        if let line = q.drawerLine(now: tl.date.timeIntervalSince1970, sp: sp, lift: model.map?.ways[q.liftId]) {
                             HStack(spacing: 8) {
                                 Circle().fill(q.color).frame(width: 9, height: 9)
                                 Text(line).font(.body(14, .heavy)).foregroundStyle(.white).fitLines(2, scale: 0.85)
@@ -957,6 +967,7 @@ struct NearbyBanner: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(Brand.glow, in: RoundedRectangle(cornerRadius: 22))
+            .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(radius: 6, y: 3)
             .onTapGesture { model.nearby.last = nil }
             .task(id: a.title) {
@@ -1015,9 +1026,9 @@ struct ResortPickerPrompt: View {
                     VStack(spacing: 2) {
                         Text(model.speech.texts.exploreResortsCaps).font(.display(20)).tracking(1)
                         Text(model.speech.texts.weatherSlopesLiftsAndWebcams)
-                            .font(.body(12)).opacity(0.85)
+                            .font(.body(12)).opacity(0.85).multilineTextAlignment(.center).fitLines(nil).fixedSize(horizontal: false, vertical: true)
                     }
-                    .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12)
+                    .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 16)
                     .background(Brand.glow, in: RoundedRectangle(cornerRadius: 16))
                 }
                 .buttonStyle(.plain)

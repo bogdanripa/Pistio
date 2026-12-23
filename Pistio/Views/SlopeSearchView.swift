@@ -124,7 +124,7 @@ struct SlopeDetailView: View {
                 Text(texts.routesRespectYourAbilityAnd(label: model.settings.ability.label))
             }
         }
-        .navigationTitle(model.speech.shortName(way: way))
+        .navigationBarTitleDisplayMode(.inline) // no title: the name is the first row, whole
         .sheet(isPresented: $naming) { NicknameSheet(way: way) }
     }
 

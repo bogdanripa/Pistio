@@ -83,4 +83,20 @@ class FriendCardTest {
         // A reply that doesn't carry the list leaves it as it was.
         assertNull(PistioJson.decodeBlocked("""{"incoming":[]}"""))
     }
+
+    @Test fun aTileWithALongWordGetsARowToItself() {
+        assertEquals(listOf(listOf(0, 2), listOf(1)), FriendCard.tileRows(listOf("Where are you?", "Meet at Gschößwandhaus?", "On my way")))
+        assertEquals(listOf(listOf(0, 1), listOf(2)), FriendCard.tileRows(listOf("Yes", "Not now", "On my way")))
+        assertEquals(emptyList(), FriendCard.tileRows(emptyList()))
+    }
+
+    @Test fun aFriendsSlopeOrLiftIsNamedInMyLanguage() {
+        val ro = app.pistio.core.i18n.Speech.RO
+        for (way in SampleResort.map().ways.values.filter { it.isLift || it.type == app.pistio.core.map.WayType.PISTE }) {
+            assertEquals(ro.shortName(way), FriendCard.wayWords(way.displayName, ro))
+            assertEquals(way.displayName, FriendCard.wayWords(way.displayName, en))
+        }
+        assertEquals("Roșie 77 Fortini", FriendCard.wayWords("Red 77 Fortini", ro))
+        assertEquals("Rifugio Graffer", FriendCard.wayWords("Rifugio Graffer", ro))
+    }
 }

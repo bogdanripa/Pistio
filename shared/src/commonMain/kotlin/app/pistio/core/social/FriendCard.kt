@@ -3,6 +3,10 @@ package app.pistio.core.social
 import app.pistio.core.activity.ActivityKind
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.LiftType
+import app.pistio.core.map.MapWay
+import app.pistio.core.map.PisteDifficulty
+import app.pistio.core.map.WayType
 import app.pistio.core.routing.Route
 import app.pistio.core.routing.RouteAdvice
 import kotlinx.serialization.Serializable
@@ -27,6 +31,26 @@ data class CardNumber(val value: String, val unit: String)
 object FriendCard {
     /** Messages shown before "Earlier messages". */
     const val SHOWN = 5
+
+    /**
+     * The message tiles, row by row (their places in [labels]): two side by side. A tile with a long word ("Meet at
+     * Gschößwandhaus?") gets a row to itself, so the word isn't broken in the middle, and so does one left over.
+     */
+    fun tileRows(labels: List<String>): List<List<Int>> {
+        val rows = mutableListOf<List<Int>>()
+        val long = mutableListOf<Int>()
+        var waiting: Int? = null
+        labels.forEachIndexed { i, label ->
+            if (label.split(' ').any { it.length > LONG_WORD }) { long += i; return@forEachIndexed }
+            val first = waiting
+            if (first == null) waiting = i else { rows += listOf(first, i); waiting = null }
+        }
+        waiting?.let { rows += listOf(it) }
+        return (rows + long.map { listOf(it) })
+    }
+
+    /** Letters that fit on one line of half a small phone, next to the tile's icon. */
+    private const val LONG_WORD = 11
 
     // The header.
 
@@ -57,10 +81,32 @@ object FriendCard {
     fun place(way: String?, activity: ActivityKind, sp: Speech): String = placeWords(way, activity, sp).uppercase()
 
     /** The same, not in capitals: "Red 77", "On a lift". */
-    fun placeWords(way: String?, activity: ActivityKind, sp: Speech): String = way?.takeIf { it.isNotBlank() } ?: when (activity) {
+    fun placeWords(way: String?, activity: ActivityKind, sp: Speech): String = way?.takeIf { it.isNotBlank() }?.let { wayWords(it, sp) } ?: when (activity) {
         ActivityKind.SKIING -> sp.texts.friendIsSkiing
         ActivityKind.LIFT -> sp.texts.onADragLift
         else -> sp.texts.standingStill
+    }
+
+    /**
+     * A slope or lift as a friend's phone sent it ([MapWay.displayName], always English), in the reader's language:
+     * "Red 77 Fortini" is "Roșie 77 Fortini". Anything else stays as it came.
+     */
+    fun wayWords(way: String, sp: Speech): String {
+        if (sp.lang == Lang.EN) return way
+        fun label(kind: String): String? = when {
+            way.equals(kind, ignoreCase = true) -> ""
+            way.startsWith("$kind ", ignoreCase = true) -> way.drop(kind.length + 1)
+            else -> null
+        }
+        fun named(type: WayType, rest: String, colour: PisteDifficulty? = null, lift: LiftType? = null) =
+            sp.shortName(MapWay("", type, difficulty = colour, liftType = lift, name = rest.ifEmpty { null }, geometry = emptyList()))
+        for (d in PisteDifficulty.entries) {
+            label(d.colorName)?.let { return named(WayType.PISTE, if (it == "slope") "" else it, colour = d) }
+        }
+        for (t in LiftType.entries) label(t.displayName)?.let { return named(WayType.LIFT, it, lift = t) }
+        label("lift")?.let { return named(WayType.LIFT, it) }
+        label("slope")?.let { return named(WayType.PISTE, it) }
+        return way
     }
 
     /** Under [place]: "skiing now", "on the lift", "stopped here"; an old position says so. */

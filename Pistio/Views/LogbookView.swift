@@ -156,7 +156,7 @@ struct DayRow: View {
             // A ticket-stub date: big day number, month underneath.
             VStack(spacing: 0) {
                 Text(date.formatted(.dateTime.day())).font(.display(24)).foregroundStyle(.white)
-                Text(date.formatted(.dateTime.month(.abbreviated)).uppercased()).font(.body(11, .bold)).foregroundStyle(Color.brandTeal)
+                Text(date.formatted(.dateTime.month(.abbreviated).locale(Format.locale)).uppercased()).font(.body(11, .bold)).foregroundStyle(Color.brandTeal)
             }
             .frame(width: 52).padding(.vertical, 6)
             .background(Brand.hero, in: RoundedRectangle(cornerRadius: 12))
@@ -464,6 +464,7 @@ private struct SelectionChip: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(.white, in: RoundedRectangle(cornerRadius: 14))
+            .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
         }
     }
@@ -566,8 +567,8 @@ private struct EntryRow: View {
                     EntryBadge(entry: e)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(DayInsights.companion.title(e: e, sp: sp)).font(.body(15, .bold))
-                            .foregroundStyle(e.isBreak ? Color.secondary : Color.brandInk).fitLines(2)
-                        Text(DayInsights.companion.subtitle(e: e, sp: sp)).font(.body(13)).foregroundStyle(.secondary).fitLines(2)
+                            .foregroundStyle(e.isBreak ? Color.secondary : Color.brandInk).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                        Text(DayInsights.companion.subtitle(e: e, sp: sp)).font(.body(13)).foregroundStyle(.secondary).fitLines(nil).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     Text(Format.time(e.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -704,6 +705,7 @@ private struct DayHighlights: View {
     @Environment(AppModel.self) private var model
     let insights: DayInsights
     let onOpen: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let sp = model.speech
@@ -744,12 +746,15 @@ private struct DayHighlights: View {
                     }
                 }
                 .frame(height: 12).clipShape(Capsule())
-                HStack(alignment: .top) {
+                // Four across with whole words; two by two when the text is larger.
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .topLeading), count: typeSize > .large ? 2 : 4),
+                          alignment: .leading, spacing: 8) {
                     ForEach(parts.indices, id: \.self) { i in
                         VStack(alignment: .leading, spacing: 0) {
                             HStack(spacing: 4) {
                                 Circle().fill(parts[i].2).frame(width: 8, height: 8)
-                                Text(parts[i].0.uppercased()).font(.body(10, .bold)).foregroundStyle(.secondary).fitLines(1, scale: 0.6)
+                                Text(parts[i].0.uppercased()).font(.body(10, .bold)).foregroundStyle(.secondary)
+                                    .lineLimit(1).fixedSize()
                             }
                             Text(parts[i].1 >= 30 ? Format.duration(parts[i].1) : "–").font(.display(16))
                         }
@@ -781,7 +786,7 @@ private struct DayHighlights: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(value).font(.display(26)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
                 Text(title.uppercased()).font(.body(10, .bold)).tracking(0.8).foregroundStyle(label)
-                if let name { Text(name).font(.body(12, .semibold)).foregroundStyle(.white).fitLines(2, scale: 0.85) }
+                if let name { Text(name).font(.body(12, .semibold)).foregroundStyle(.white).multilineTextAlignment(.leading).fitLines(nil).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

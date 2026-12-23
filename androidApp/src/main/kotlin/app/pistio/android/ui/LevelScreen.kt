@@ -63,7 +63,9 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 SlopeChoice.entries.forEachIndexed { i, c ->
-                    SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size)) { Text(c.label(sp)) }
+                    SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size),
+                        // The colour says which one; the check mark took the room of the words.
+                        icon = {}) { FitText(c.label(sp), maxLines = 1, minScale = 0.4f) }
                 }
             }
         }

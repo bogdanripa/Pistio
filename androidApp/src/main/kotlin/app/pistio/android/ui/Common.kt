@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import androidx.compose.material.icons.filled.Landscape
 import app.pistio.android.data.texts
 import app.pistio.android.data.AppLanguage
 import androidx.compose.foundation.background
@@ -196,6 +197,8 @@ object Format {
     }
     private val zone get() = ZoneId.systemDefault()
     fun day(epoch: Double): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        // In the app's language, which can differ from the phone's.
+        .withLocale(java.util.Locale.forLanguageTag(AppLanguage.lang.tag))
         .format(Instant.ofEpochMilli((epoch * 1000).toLong()).atZone(zone))
     fun speedNumber(mps: Double): String = "%.0f".format(mps * 3.6)
     fun distanceNumber(m: Double): String = if (m >= 1000) "%.1f".format(m / 1000) else "${m.roundToInt()}"
@@ -214,7 +217,7 @@ val PisteDifficulty?.color: Color
         null -> Color(0xFF7B1FA2)
     }
 
-val MapWay.color: Color get() = if (type == WayType.PISTE) difficulty.color else Color(0xFF616161)
+val MapWay.color: Color get() = if (type == WayType.PISTE) signedDifficulty.color else Color(0xFF616161)
 
 val MapWay.icon: ImageVector
     get() = when (type) {
@@ -335,16 +338,47 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(top = 18.dp, bottom = 6.dp))
 }
 
-/** The app is light, so the status bar has dark icons; screens topped by the night-sky hero switch
- *  to light icons while they're shown. */
+/** How many dark-topped screens each window shows now: the old one can close after the new one opens. */
+private val darkTops = java.util.WeakHashMap<android.view.Window, Int>()
+
+/** The app is light, so the status bar has dark icons; screens topped by the night-sky hero (full-screen dialogs too)
+ *  switch to light icons while they're shown. */
 @Composable
 fun LightStatusBarIcons() {
     val view = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.DisposableEffect(view) {
-        val window = (view.context as? android.app.Activity)?.window
-        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
-        controller?.isAppearanceLightStatusBars = false
-        onDispose { controller?.isAppearanceLightStatusBars = true }
+        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            ?: (view.context as? android.app.Activity)?.window
+        fun shown(by: Int) {
+            val w = window ?: return
+            val n = ((darkTops[w] ?: 0) + by).coerceAtLeast(0)
+            darkTops[w] = n
+            androidx.core.view.WindowCompat.getInsetsController(w, view).isAppearanceLightStatusBars = n == 0
+        }
+        shown(1)
+        onDispose { shown(-1) }
+    }
+}
+
+/** Under a header that scrolls away: the clock stays on night blue, never over the page's words. */
+@Composable
+fun NightStatusBar(scroll: androidx.compose.foundation.ScrollState) {
+    if (scroll.value > 0) androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().background(Brand.Night).statusBarsPadding())
+}
+
+/** Full-screen dialogs reach under the gesture bar and aren't told how tall it is: what's last in them stays this far up. */
+val DialogFoot = 48.dp
+
+/** A page with nothing to show here: a mountain, what's missing, and when it opens. */
+@Composable
+fun EmptyPage(title: String, text: String, modifier: Modifier = Modifier) {
+    Column(modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+        Icon(androidx.compose.material.icons.Icons.Filled.Landscape, null, Modifier.size(56.dp), tint = Brand.Blue)
+        Text(title.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Brand.Navy,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

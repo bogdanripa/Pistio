@@ -131,13 +131,12 @@ struct FriendSheet: View {
     }
 
     private func tiles(_ list: [QuickSuggestion], name: String, sp: Speech) -> some View {
-        LazyVGrid(columns: columns, spacing: 10) {
-            ForEach(Array(list.enumerated()), id: \.offset) { _, s in
-                Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
-                    .buttonStyle(TilePress())
-                    .accessibilityHint(sp.texts.sendsItTo(name: name))
-                    .accessibilityIdentifier("quickSuggestion")
-            }
+        TileRows(labels: list.map(\.label)) { i in
+            let s = list[i]
+            Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
+                .buttonStyle(TilePress())
+                .accessibilityHint(sp.texts.sendsItTo(name: name))
+                .accessibilityIdentifier("quickSuggestion")
         }
     }
 
@@ -597,6 +596,43 @@ struct MessageBubble: View {
 }
 
 /// One tap sends it: icon square and words. Replies to their question are teal.
+/// Tiles in pairs of the same height; one with a long word gets a row of its own (`FriendCard.tileRows`), and at the
+/// accessibility text sizes every one does.
+struct TileRows<Tile: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let labels: [String]
+    @ViewBuilder let tile: (Int) -> Tile
+
+    var body: some View {
+        let rows = textSize.isAccessibilitySize ? labels.indices.map { [$0] }
+            : FriendCard.shared.tileRows(labels: labels).map { $0.map(\.intValue) }
+        VStack(spacing: 10) {
+            ForEach(rows, id: \.self) { row in
+                HStack(spacing: 10) { ForEach(row, id: \.self) { tile($0) } }
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// Two by two, each pair as tall as its taller one (a `LazyVGrid` leaves the shorter one short).
+struct EvenPairs<Tile: View>: View {
+    let count: Int
+    @ViewBuilder let tile: (Int) -> Tile
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(Array(stride(from: 0, to: count, by: 2)), id: \.self) { i in
+                HStack(spacing: 10) {
+                    tile(i)
+                    if i + 1 < count { tile(i + 1) } else { Color.clear }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 struct TileLabel: View {
     let symbol: String
     let label: String
@@ -616,6 +652,7 @@ struct TileLabel: View {
         .padding(10)
         .frame(maxWidth: .infinity, minHeight: 64, maxHeight: .infinity)
         .background(reply ? Color.brandTeal : CardColor.tile, in: RoundedRectangle(cornerRadius: 20))
+        .compositingGroup() // the shadow of the shape only, not of the words on it
         .shadow(color: CardColor.line, radius: 0, x: 0, y: 2)
     }
 }
