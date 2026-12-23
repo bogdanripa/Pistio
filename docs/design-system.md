@@ -150,7 +150,7 @@ Like a friend on the lift: short, warm, a bit cheeky, never corporate.
 
 ## UI/UX review checklist
 
-Every build that touches UI passes this before shipping. Open each changed screen on the smallest phone, light and dark, iOS and Android. A failure blocks that screen, not the build.
+Every build that touches UI passes this before shipping. Open each changed screen on the smallest phone, light and dark, iOS and Android. A failure blocks the release: fix it, or take that change out of the build.
 
 ### Screen tour: every build, before upload
 
@@ -161,7 +161,19 @@ Every build, whatever changed in it, gets the screen tour: pictures of every tab
 - The tour fails by itself on cut-off text, on buttons side by side with different heights, and on a screen it can't reach. The rest takes eyes: uneven lines and edges, wrapped labels with room to spare, things on top of each other, the wrong language, empty areas, and what is missing: compare each page with the same page on the other platform and in the build before.
 - A new screen, sheet or empty state joins the tour in the pull request that adds it (`ScreenTourUITests.swift`, `ScreenTourTest.kt`).
 
+### Before a release: every touched screen, one by one
+
+Nothing is released (TestFlight, the App Store, Google Play or the APK on the website) before a UI review of each screen it touches. No exceptions for small or urgent builds.
+
+1. List them: `tools/screens/touched.py` (screens, texts and code changed since the last build). Code behind a screen counts when it changes what the screen shows.
+2. Look at each one in the build's own pictures, not an earlier run's: both platforms, small and regular phone, English and Romanian, and at the largest text size, next to the same screen in the build before. Go through the list below for it. A passing tour is not a review.
+3. A touched screen, or a state of it, that the tour doesn't show: add it to the tour, or open it by hand and take the picture.
+4. Write the result in the build's pull request: every touched screen, what was looked at, and what was found. A build without that list isn't released.
+
+### For each screen
+
 - [ ] The screen tour passes and someone has looked at every page.
+- [ ] Every touched screen is on the build's list, with its result.
 - [ ] No text truncated with "..." at default and largest text size.
 - [ ] No control repeats the name shown in the header.
 - [ ] The screen has a hero element, not only rows.
