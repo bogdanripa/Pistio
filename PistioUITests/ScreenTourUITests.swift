@@ -394,10 +394,13 @@ final class ScreenTourUITests: XCTestCase {
         shot("events")
         for i in 1...2 { pageDown(); shot("events-\(i)") }
         for _ in 0..<3 { app.swipeDown(velocity: .fast) }
-        if tap("anotherCountry", required: false) || tap("chooseCountry") {
+        // "Yes / Another country" when something says where I live, else "Choose your country".
+        if tap(el("yesILiveThere").exists ? "anotherCountry" : "chooseCountry") {
+            sleep(1)
             shot("country-picker")
             _ = tap("cancel")
         }
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
         guard tap(id: "nextEvent") else { return }
         shot("event")
         pageDown()
