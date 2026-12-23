@@ -383,6 +383,12 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("im_going"))
             shot("14-event"); down(); shot("14-event-below"); up(); up()
         }
+        step("friends going to an event") {
+            tapTag("event_friends")
+            rule.waitFor(hasTestTag("friends_going"))
+            shot("14-event-friends-going")
+            T.device.pressBack()
+        }
         step("event I'm going to, with messages") {
             vm { it.showEvent("demo-week") }
             rule.waitFor(hasTestTag("event_messages"))

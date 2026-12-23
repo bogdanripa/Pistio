@@ -344,7 +344,8 @@ class PistioServer(context: Context) {
     suspend fun event(slug: String): String = call("GET", "/api/events/${enc(slug)}", auth = false).toString()
     suspend fun savedEvents(): String = call("GET", "/api/event-saves").toString()
     suspend fun reportEventMessage(id: String) { call("POST", "/api/event-messages/${enc(id)}/report") }
-    suspend fun saveEvent(id: String, on: Boolean) { call(if (on) "PUT" else "DELETE", "/api/event-saves/${enc(id)}") }
+    /** [friends]: "I'm going" was tapped where it says that friends see it. */
+    suspend fun saveEvent(id: String, on: Boolean, friends: Boolean) { call(if (on) "PUT" else "DELETE", "/api/event-saves/${enc(id)}", if (on && friends) JSONObject().put("friends", true) else null) }
     suspend fun sawEvents(ids: List<String>) { call("POST", "/api/events/seen", JSONObject().put("ids", JSONArray(ids))) }
     suspend fun homeCountry(): String? = call("GET", "/api/home-country").country()
     suspend fun setHomeCountry(code: String?) { call("PUT", "/api/home-country", JSONObject().put("country", code ?: JSONObject.NULL)) }

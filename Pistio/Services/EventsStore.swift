@@ -113,7 +113,7 @@ final class EventsStore {
         defer { syncing = false }
         do {
             for (id, on) in book.unsent {
-                do { try await server.saveEvent(id, on.boolValue) }
+                do { try await server.saveEvent(id, on.boolValue, friends: book.isGoing(id: id)) }
                 catch where PistioServer.status(of: error) == 404 { Diag.log("events", "save_gone") } // taken down meanwhile
                 keep(book.sent(id: id, value: on.boolValue))
             }
@@ -133,7 +133,7 @@ final class EventsStore {
 
     func toggle(_ e: SkiEvent) {
         keep(book.toggled(e: e))
-        Diag.log("events", "save", ["on": book.isSaved(id: e.id)])
+        Diag.log("events", "save", ["on": book.isGoing(id: e.id)])
         Task { await syncAccount(); await keepMaps() }
     }
 

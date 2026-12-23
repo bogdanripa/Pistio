@@ -66,6 +66,8 @@ data class SkiEvent(
     val audience: Audience? = null,
     /** What the organizer wrote to everyone going, newest first: only with the events I'm going to (GET /api/event-saves). */
     val messages: List<EventMessage> = emptyList(),
+    /** I tapped "I'm going", so my friends see it. Not so for one I saved before that button was there. */
+    val shown: Boolean = false,
 ) {
     val zone: TimeZone get() = TimeZone.of(tz)
     val firstDay: LocalDate get() = LocalDate.parse(startDate)

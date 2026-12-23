@@ -14,6 +14,7 @@ import { allows } from './notifyprefs.js';
 import { onlyDayPosition, DAY_POSITION_QUIET_S } from './friendrequests.js';
 import { RECORDING_WINDOW_S } from './versions.js';
 import { texts } from './texts.js';
+import { NOT_BLOCKED } from './moderation.js';
 import { addDays, dateRange, discoverableUntil, isCountry, isMultiDay, isQuiet, isZone, localParts, matches, placeOf, reminder } from './eventrules.js';
 
 export const EVENTS_SCHEMA = `
@@ -80,6 +81,8 @@ CREATE TABLE IF NOT EXISTS event_messages (
   removed_at double precision
 );
 CREATE INDEX IF NOT EXISTS event_messages_event ON event_messages(event_id, id);
+-- They tapped "I'm going", which says that friends see it. An event saved in an app before that (build 46) stays private.
+ALTER TABLE event_saves ADD COLUMN IF NOT EXISTS friends boolean NOT NULL DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS home_country text;
 ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS tz text;
 `;
@@ -160,13 +163,19 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, limit = ()
       return RAW;
     },
 
-    /** The events I'm going to, as they are now, with what their organizers wrote, newest first: only I see this. */
+    /**
+     * The events I'm going to, as they are now, with what their organizers wrote, newest first, and whether friends see it
+     * (shown). friends: { event id: [user id] }, my friends going to any event that's still ahead or on.
+     */
     'GET /api/event-saves': async (_req, me) => {
-      const r = await q(`SELECT e.*, s.saved_at FROM event_saves s JOIN events e ON e.id = s.event_id WHERE s.user_id = $1 AND e.status IN ${PUBLIC} ORDER BY e.starts_at`, [me]);
+      const r = await q(`SELECT e.*, s.saved_at, s.friends AS shown FROM event_saves s JOIN events e ON e.id = s.event_id WHERE s.user_id = $1 AND e.status IN ${PUBLIC} ORDER BY e.starts_at`, [me]);
       const said = (await q('SELECT id, event_id, at, text FROM event_messages WHERE event_id = ANY($1::uuid[]) AND removed_at IS NULL ORDER BY id DESC', [r.rows.map((e) => e.id)])).rows;
-      return { now: now(), events: r.rows.map((e) => {
+      const friends = {};
+      for (const f of (await q(`SELECT s.event_id, s.user_id FROM friendships f JOIN event_saves s ON s.user_id = f.friend_id AND s.friends JOIN events e ON e.id = s.event_id
+        WHERE f.user_id = $1 AND e.status IN ('published', 'postponed') AND e.ends_at > $2 AND ${NOT_BLOCKED('f.user_id', 'f.friend_id')} ORDER BY s.saved_at`, [me, now()])).rows) (friends[f.event_id] ||= []).push(f.user_id);
+      return { now: now(), friends, events: r.rows.map((e) => {
         const messages = said.filter((m) => m.event_id === e.id).slice(0, 50).map((m) => ({ id: String(m.id), at: m.at, text: m.text }));
-        return { ...eventJson(e), ...(messages.length ? { messages } : {}) };
+        return { ...eventJson(e), ...(e.shown ? { shown: true } : {}), ...(messages.length ? { messages } : {}) };
       }) };
     },
     /** An organizer's message that isn't all right: staff hear of it and can take it down. */
@@ -178,11 +187,12 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, limit = ()
       notifyAdmin(`A message from an organizer was reported: ${m.data.title.en}\n“${m.text}”\nhttps://pistioapp.com/admin/events/`).catch(() => {});
       return { ok: true };
     },
-    'PUT /api/event-saves/:id': async (_req, me, { id }) => {
-      const t = now();
+    /** I'm going. { friends: true }: said where it's clear that friends see it. */
+    'PUT /api/event-saves/:id': async (req, me, { id }) => {
+      const t = now(); const shown = (await readJson(req, 1024))?.friends === true;
       const e = UUID.test(id) ? (await q(`SELECT id, change_seq FROM events WHERE id = $1 AND status IN ${PUBLIC}`, [id])).rows[0] : null;
       if (!e) throw new HttpError(404, 'unknown_event');
-      await q('INSERT INTO event_saves (user_id, event_id, saved_at, change_seq) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [me, id, t, e.change_seq]);
+      await q('INSERT INTO event_saves (user_id, event_id, saved_at, change_seq, friends) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id, event_id) DO UPDATE SET friends = event_saves.friends OR $5', [me, id, t, e.change_seq, shown]);
       await markSeen(me, [id], t);
       return { ok: true };
     },

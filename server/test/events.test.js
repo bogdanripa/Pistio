@@ -111,6 +111,21 @@ test('the feed drops an event when it starts; its page and saves stay, and say w
   assert.equal((await call('GET', '/api/event-saves', s)).body.events.length, 0);
 });
 
+test('friends see who said "I\'m going", and nobody else does', async () => {
+  const [ana, dan, eva] = [await skier('ana'), await skier('dan'), await skier('eva')]; const e = await publish(concert()); const path = `/api/event-saves/${e.id}`;
+  const seen = async (s) => (await call('GET', '/api/event-saves', s)).body.friends;
+  await pool.query("INSERT INTO friendships (user_id, friend_id, since) VALUES ('google:ana', 'google:dan', 1), ('google:dan', 'google:ana', 1)");
+  await call('PUT', path, ana); assert.deepEqual(await seen(dan), {}, 'saved in an app from before: private');
+  assert.equal((await call('GET', '/api/event-saves', ana)).body.events[0].shown, undefined);
+  await call('PUT', path, ana, { friends: true }); assert.deepEqual(await seen(dan), { [e.id]: ['google:ana'] }); assert.deepEqual(await seen(eva), {}); assert.deepEqual(await seen(ana), {});
+  assert.equal((await call('GET', '/api/event-saves', ana)).body.events[0].shown, true);
+  await call('POST', '/api/blocks', dan, { userId: 'google:ana' }); assert.deepEqual(await seen(dan), {});
+  await pool.query("DELETE FROM blocks"); await pool.query("INSERT INTO friendships (user_id, friend_id, since) VALUES ('google:dan', 'google:ana', 1) ON CONFLICT DO NOTHING");
+  assert.deepEqual(await seen(dan), { [e.id]: ['google:ana'] }); await pool.query("INSERT INTO blocks (user_id, blocked_id, at) VALUES ('google:ana', 'google:dan', 1)"); assert.deepEqual(await seen(dan), {});
+  await pool.query('DELETE FROM blocks'); await call('DELETE', path, ana); assert.deepEqual(await seen(dan), {});
+  await call('PUT', path, ana, { friends: true }); t = at('2026-12-28T10:00:00Z'); assert.deepEqual(await seen(dan), {}, 'over');
+});
+
 test('the page of an event is safe with anything typed into it', async () => {
   const e = await publish(listing({ title: { en: '<script>x</script>', ro: 'x' } }));
   const p = await (await fetch(`${base}/events/${e.slug}`)).text();

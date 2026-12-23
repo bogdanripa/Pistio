@@ -2,6 +2,7 @@ package app.pistio.core
 
 import app.pistio.core.events.*
 import app.pistio.core.i18n.Lang
+import app.pistio.core.social.Friend
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlin.test.*
@@ -45,10 +46,21 @@ class EventBookTest {
 
     @Test fun theOrganizersMessagesAreThereWhileImGoing() {
         val e = one("a", "2027-01-02")
-        val told = EventBook().toggled(e).sent("a", true).withSaved(list(event("a", "2027-01-02", ""","messages":[{"id":"2","at":${now - 3600},"text":"Bring skins"},{"id":"1","at":${now - 86400},"text":"Hi"}]""")))!!
+        val told = EventBook().toggled(e).sent("a", true).withSaved(list(event("a", "2027-01-02", ""","shown":true,"messages":[{"id":"2","at":${now - 3600},"text":"Bring skins"},{"id":"1","at":${now - 86400},"text":"Hi"}]""")))!!
         assertEquals(listOf("Bring skins", "Hi"), told.messages("a").map { it.text }); assertEquals(told, EventBook.parse(told.toJson()))
         assertEquals(listOf("Today, 11:00", "Tue 22 December, 12:00"), told.messages("a").map { words().sentAt(it) })
         assertTrue(told.toggled(e).messages("a").isEmpty())
+    }
+
+    @Test fun friendsGoingAreNamedOrCountedAndASaveFromBeforeStaysPrivate() {
+        val e = one("a", "2027-01-02"); val all = listOf(Friend("1", "Ana Pop", 0.0), Friend("2", "Dan", 0.0), Friend("3", "Eva", 0.0))
+        val old = EventBook().withSaved("""{"events":[${event("a", "2027-01-02")}],"friends":{"a":["2","9","1"],"b":["1"]}}""")!!
+        assertEquals(listOf("Dan", "Ana Pop"), old.friendsGoing("a", all).map { it.name }); assertTrue(old.friendsGoing("c", all).isEmpty())
+        assertEquals("2 friends going", words().friendsGoing(old.friendsGoing("a", all))); assertEquals("Ana is going", words().friendsGoing(old.friendsGoing("b", all))); assertNull(words().friendsGoing(emptyList()))
+        assertEquals("2 prieteni merg", words(Lang.RO).friendsGoing(old.friendsGoing("a", all)))
+        assertTrue(old.isSaved("a")); assertFalse(old.isGoing("a"))
+        val told = old.toggled(e); assertTrue(told.isGoing("a")); assertEquals(mapOf("a" to true), told.unsent); assertFalse(told.toggled(e).isSaved("a"))
+        assertTrue(EventBook().withSaved(list(event("a", "2027-01-02")))!!.friends.isEmpty())
     }
 
     @Test fun imGoingIsOfferedWhileThereIsSomethingToGoTo() {

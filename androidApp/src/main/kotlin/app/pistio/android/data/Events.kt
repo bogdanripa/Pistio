@@ -132,7 +132,7 @@ class EventsRepository(private val context: Context, private val server: PistioS
         syncing = true
         try {
             for ((id, on) in book.unsent) {
-                try { server.saveEvent(id, on) } catch (e: PistioServer.Error) {
+                try { server.saveEvent(id, on, friends = book.isGoing(id)) } catch (e: PistioServer.Error) {
                     if (e.status != 404) throw e
                     Diag.log("events", "save_gone") // taken down meanwhile
                 }
@@ -160,7 +160,7 @@ class EventsRepository(private val context: Context, private val server: PistioS
 
     fun toggle(e: SkiEvent) {
         keep(book.toggled(e))
-        Diag.log("events", "save", mapOf("on" to book.isSaved(e.id)))
+        Diag.log("events", "save", mapOf("on" to book.isGoing(e.id)))
         scope.launch { syncAccount(); keepMaps() }
     }
 

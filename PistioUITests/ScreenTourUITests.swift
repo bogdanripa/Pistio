@@ -453,6 +453,11 @@ final class ScreenTourUITests: XCTestCase {
         pageDown()
         shot("event-below")
         for _ in 0..<2 { app.swipeDown(velocity: .fast) }
+        if tap(id: "eventFriends") {
+            sleep(1)
+            shot("event-friends-going")
+            _ = tap("done")
+        }
         guard tap(id: "event_group") else { return }
         shot("event-sent")
         for _ in 0..<2 { app.swipeDown(velocity: .fast) }

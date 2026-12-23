@@ -298,6 +298,13 @@
   "eventCancelled": "Cancelled",
   "eventEnded": "This event has ended",
   "eventFree": "Free",
+  "eventFriendGoing": "{name} is going",
+  "eventFriendsGoing": {
+    "one": "1 friend going",
+    "other": "{n} friends going"
+  },
+  "eventFriendsGoingTitle": "Friends going",
+  "eventFriendsWillSee": "Your Pistio friends will see that you're going.",
   "eventGoing": "Going",
   "eventImGoing": "I'm going",
   "eventFromOrganizer": "From the organizer",

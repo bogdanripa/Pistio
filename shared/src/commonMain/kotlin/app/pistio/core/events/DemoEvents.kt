@@ -29,6 +29,7 @@ object DemoEvents {
             .copy(messages = messages)
         val party = event("party", "Closing party", "Petrecere de final de sezon", 40, venue = "Mountain bar", town = "Livigno", country = "IT", tz = "Europe/Rome", time = "16:00").copy(free = true, availability = Availability.SOLD_OUT)
         val camp = event("camp", "Freeride camp", "Tabără de freeride", 20, 22, town = "Val Thorens", country = "FR", tz = "Europe/Paris").copy(status = "cancelled")
-        return EventBook(events = listOf(festival, race, concert, week, party), saved = listOf(festival.copy(messages = messages), week, camp), fetchedAt = now)
+        return EventBook(events = listOf(festival, race, concert, week, party), saved = listOf(festival.copy(messages = messages, shown = true), week.copy(shown = true), camp), fetchedAt = now,
+            friends = mapOf("race" to listOf("demo-ana", "demo-mihai"), "festival" to listOf("demo-ana"), "week" to listOf("demo-mihai", "demo-ana")))
     }
 }

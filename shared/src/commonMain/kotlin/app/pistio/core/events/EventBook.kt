@@ -4,6 +4,8 @@ import app.pistio.core.i18n.Lang
 import app.pistio.core.map.Fuzzy
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.SkiAreaCatalog
+import app.pistio.core.social.Friend
+import app.pistio.core.social.FriendsSkiing
 import app.pistio.core.social.QuickMessages
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -14,6 +16,9 @@ import kotlinx.datetime.offsetAt
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -36,6 +41,8 @@ data class EventBook(
     val homeUnsent: Boolean = false,
     /** The question "Do you live in …?" was answered or put away. */
     val homeAsked: Boolean = false,
+    /** Which of my friends are going, by event: their ids, first come first. */
+    val friends: Map<String, List<String>> = emptyMap(),
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 
@@ -47,19 +54,26 @@ data class EventBook(
     /** GET /api/event-saves; what this phone hasn't sent yet stays as it is here. */
     fun withSaved(body: String): EventBook? = read(body)?.let { theirs ->
         val mine = saved.filter { unsent[it.id] == true }
-        copy(saved = (theirs.filter { unsent[it.id] == null } + mine).sortedBy { it.startsAt })
+        copy(saved = (theirs.filter { unsent[it.id] == null } + mine).sortedBy { it.startsAt }, friends = readFriends(body))
     }
 
-    /** I'm going. */
+    /** Among my events: I'm going, or I saved it when that was still private. */
     fun isSaved(id: String): Boolean = saved.any { it.id == id }
     /** "I'm going" can be said while there is something to go to, and always taken back. */
     fun canGo(e: SkiEvent, now: Double): Boolean = isSaved(e.id) || e.phase(now).let { it != EventPhase.ENDED && it != EventPhase.CANCELLED }
     /** From the organizer, newest first: only while I'm going. */
     fun messages(id: String): List<EventMessage> = saved.firstOrNull { it.id == id }?.messages.orEmpty()
 
-    fun toggled(e: SkiEvent): EventBook = isSaved(e.id).let { was ->
-        copy(saved = if (was) saved.filter { it.id != e.id } else (saved + e).sortedBy { it.startsAt }, unsent = unsent + (e.id to !was))
+    /** "I'm going" is on: my friends see it. */
+    fun isGoing(id: String): Boolean = saved.any { it.id == id && it.shown }
+
+    /** "I'm going" tapped. One that was only saved becomes one my friends see; it isn't dropped. */
+    fun toggled(e: SkiEvent): EventBook = isGoing(e.id).let { was ->
+        val others = saved.filter { it.id != e.id }
+        copy(saved = if (was) others else (others + e.copy(shown = true, messages = messages(e.id))).sortedBy { it.startsAt }, unsent = unsent + (e.id to !was))
     }
+    /** Which of [all] my friends are going to the event with this [id]. */
+    fun friendsGoing(id: String, all: List<Friend>): List<Friend> = friends[id].orEmpty().mapNotNull { f -> all.firstOrNull { it.id == f } }
     /** The server has this change (unless it was changed back meanwhile). */
     fun sent(id: String, value: Boolean): EventBook = if (unsent[id] == value) copy(unsent = unsent - id) else this
 
@@ -119,6 +133,10 @@ data class EventBook(
                 runCatching { json.decodeFromJsonElement(SkiEvent.serializer(), e) }.getOrNull()?.takeIf { it.isReadable }
             }
         }.getOrNull()
+
+        private fun readFriends(body: String): Map<String, List<String>> = runCatching {
+            json.decodeFromJsonElement(MapSerializer(String.serializer(), ListSerializer(String.serializer())), json.parseToJsonElement(body).jsonObject.getValue("friends"))
+        }.getOrDefault(emptyMap())
 
         /** GET /api/events/<slug>. */
         fun one(body: String): SkiEvent? = runCatching {
@@ -240,6 +258,13 @@ class EventWords(private val lang: Lang, private val now: Double, private val zo
             utc(e.firstDay), utc(e.lastDay.plus(1, DateTimeUnit.DAY)), e.tz)
     }
 
+    /** "Ana is going", "5 friends going"; null when none is. */
+    fun friendsGoing(who: List<Friend>): String? = when (who.size) {
+        0 -> null
+        1 -> t.eventFriendGoing(name = FriendsSkiing.firstName(who[0].name))
+        else -> t.eventFriendsGoing(who.size)
+    }
+
     fun title(e: SkiEvent): String = e.title.of(lang)
     fun about(e: SkiEvent): String = e.description.of(lang)
     fun price(e: SkiEvent): String? = if (e.free) t.eventFree else e.price
@@ -261,7 +286,7 @@ data class EventInMessage(val words: String, val slug: String)
 
 object EventLinks {
     /** "Add a new community event": where partners sign in and add theirs. Not under /events/, which opens the app itself. */
-    const val ADD_YOURS = "https://pistioapp.com/partners/"
+    const val ADD_YOURS = "https://pistioapp.com/partners/?new"
     fun web(slug: String): String = "https://pistioapp.com/events/$slug"
 
     /** The event a message ends with, or null for any other message. */

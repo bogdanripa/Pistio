@@ -4,7 +4,7 @@ import EventKitUI
 import SafariServices
 import Shared
 
-/// The Events tab: the next one large, the others by when they are, what I saved, and "Add a new community event".
+/// The Events tab: the next one large, the others by when they are, where I'm going, and "Add a new community event".
 struct EventsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -194,6 +194,48 @@ private struct EventTag: View {
     }
 }
 
+/// The faces of up to three friends and "Ana is going" or "5 friends going"; nothing when none is.
+private struct FriendsGoing: View {
+    let friends: [Shared.Friend]
+    let words: EventWords
+    let color: Color
+    var big = false
+
+    var body: some View {
+        if let text = words.friendsGoing(who: friends) {
+            HStack(spacing: 8) {
+                HStack(spacing: big ? -9 : -7) {
+                    ForEach(friends.prefix(3), id: \.id) { Avatar(name: $0.name, picture: $0.picture, size: big ? 36 : 26, ring: .white, ringWidth: 2) }
+                }
+                .accessibilityHidden(true)
+                Text(text).font(.body(big ? 16 : 14, .heavy)).foregroundStyle(color).multilineTextAlignment(.leading).fitLines(nil)
+            }
+        }
+    }
+}
+
+/// Who of my friends is going, by name.
+private struct WhoIsGoing: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let friends: [Shared.Friend]
+
+    var body: some View {
+        NavigationStack {
+            List(friends, id: \.id) { f in
+                HStack(spacing: 14) {
+                    Avatar(name: f.name, picture: f.picture, size: 40)
+                    Text(f.name).font(.body(17, .bold)).fitLines(nil)
+                }
+                .frame(minHeight: 48)
+            }
+            .navigationTitle(model.speech.texts.eventFriendsGoingTitle).navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button(model.speech.texts.done) { dismiss() } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 /// The next event, on the header.
 private struct NextEvent: View {
     @Environment(AppModel.self) private var model
@@ -211,6 +253,7 @@ private struct NextEvent: View {
                     Text(words.whenLine(e: event)).font(.body(16, .heavy)).foregroundStyle(.white).fitLines(nil)
                     Text(words.place(e: event)).font(.body(15, .semibold)).foregroundStyle(CardColor.onHero).fitLines(nil)
                     if words.label(e: event) != words.headline(e: event) { EventTag(event: event, words: words).padding(.top, 4) }
+                    FriendsGoing(friends: model.events.book.friendsGoing(id: event.id, all: model.social.graph.friends), words: words, color: .white).padding(.top, 4)
                 }
                 .multilineTextAlignment(.leading).padding(16).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -234,9 +277,10 @@ private struct EventRow: View {
                 Text(words.title(e: event)).font(.body(18, .heavy)).foregroundStyle(CardColor.ink).fitLines(nil)
                 Text(words.place(e: event)).font(.body(14)).foregroundStyle(CardColor.muted).fitLines(nil)
                 EventTag(event: event, words: words).padding(.top, 2)
+                FriendsGoing(friends: model.events.book.friendsGoing(id: event.id, all: model.social.graph.friends), words: words, color: CardColor.ink).padding(.top, 4)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-            if model.events.book.isSaved(id: event.id) {
+            if model.events.book.isGoing(id: event.id) {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.brandLink)
                     .accessibilityLabel(model.speech.texts.eventGoing)
             }
@@ -358,6 +402,7 @@ struct EventDetailView: View {
     @State private var sent = false
     @State private var reported: Set<String> = []
     @State private var notReported = false
+    @State private var who = false
 
     private enum Problem { case gone, notLoaded }
 
@@ -397,7 +442,8 @@ struct EventDetailView: View {
 
     private func page(_ e: SkiEvent, _ sp: Speech) -> some View {
         let words = model.events.words(sp)
-        let saved = model.events.book.isSaved(id: e.id)
+        let going = model.events.book.isGoing(id: e.id)
+        let friends = model.events.book.friendsGoing(id: e.id, all: model.social.graph.friends)
         let over = e.phase(now: Date().epoch) == .ended
         let resort = SkiAreas.catalog.of(e: e)
         let myGroups = model.social.activeGroups.sorted { $0.name < $1.name }
@@ -436,14 +482,30 @@ struct EventDetailView: View {
                 .background { UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28).fill(Brand.hero).padding(.top, -600) }
 
                 VStack(alignment: .leading, spacing: 16) {
-                    if model.events.book.canGo(e: e, now: Date().epoch) {
-                        Button { model.events.toggle(e); if !saved { model.askForNotificationsIfNeeded() } } label: {
-                            Label(saved ? sp.texts.eventGoing : sp.texts.eventImGoing, systemImage: saved ? "checkmark.circle.fill" : "figure.skiing.downhill")
-                                .font(.body(17, .heavy)).foregroundStyle(saved ? Color.brandNight : .white)
-                                .frame(maxWidth: .infinity, minHeight: 56).background(saved ? AnyShapeStyle(Color.brandTeal) : AnyShapeStyle(Color.brandBlue), in: Capsule())
+                    if !friends.isEmpty {
+                        RowCard {
+                            Button { who = true } label: {
+                                HStack(spacing: 12) {
+                                    FriendsGoing(friends: friends, words: words, color: CardColor.ink, big: true).frame(maxWidth: .infinity, alignment: .leading)
+                                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(CardColor.muted).accessibilityHidden(true)
+                                }
+                                .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 56).contentShape(Rectangle())
+                            }
+                            .buttonStyle(TilePress()).accessibilityIdentifier("eventFriends")
                         }
-                        .buttonStyle(TilePress()).sensoryFeedback(.success, trigger: saved)
-                        .accessibilityAddTraits(saved ? .isSelected : []).accessibilityIdentifier("imGoing")
+                    }
+                    let canGo = model.events.book.canGo(e: e, now: Date().epoch)
+                    if canGo {
+                        Button { model.events.toggle(e); if !going { model.askForNotificationsIfNeeded() } } label: {
+                            Label(going ? sp.texts.eventGoing : sp.texts.eventImGoing, systemImage: going ? "checkmark.circle.fill" : "figure.skiing.downhill")
+                                .font(.body(17, .heavy)).foregroundStyle(going ? Color.brandNight : .white)
+                                .frame(maxWidth: .infinity, minHeight: 56).background(going ? AnyShapeStyle(Color.brandTeal) : AnyShapeStyle(Color.brandBlue), in: Capsule())
+                        }
+                        .buttonStyle(TilePress()).sensoryFeedback(.success, trigger: going)
+                        .accessibilityAddTraits(going ? .isSelected : []).accessibilityIdentifier("imGoing")
+                    }
+                    if canGo, !going {
+                        Text(sp.texts.eventFriendsWillSee).font(.body(14)).foregroundStyle(CardColor.muted).multilineTextAlignment(.center).fitLines(nil).frame(maxWidth: .infinity)
                     }
                     tiles(e, over: over, groups: myGroups, sp)
                     Cover(event: e, height: 200).clipShape(RoundedRectangle(cornerRadius: 20))
@@ -490,6 +552,7 @@ struct EventDetailView: View {
         .sheet(isPresented: Binding(get: { site != nil }, set: { if !$0 { site = nil } })) { if let site { SafariView(url: site).ignoresSafeArea() } }
         .sheet(isPresented: $sharing) { ShareSheet(items: [words.share(e: e)]).presentationDetents([.medium, .large]) }
         .sheet(isPresented: $calendar) { AddToCalendar(entry: words.calendar(e: e)) { calendar = false }.ignoresSafeArea() }
+        .sheet(isPresented: $who) { WhoIsGoing(friends: friends) }
         .alert(sp.texts.couldntSendItTryAgain, isPresented: $notReported) { Button(sp.texts.done, role: .cancel) {} }
         .confirmationDialog(sp.texts.sendToAGroup, isPresented: $groups, titleVisibility: .visible) {
             ForEach(myGroups, id: \.id) { g in Button(g.name) { send(e, g, words) } }

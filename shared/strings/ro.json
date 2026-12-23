@@ -303,6 +303,14 @@
   "eventCancelled": "Anulat",
   "eventEnded": "Evenimentul s-a terminat",
   "eventFree": "Gratis",
+  "eventFriendGoing": "{name} merge",
+  "eventFriendsGoing": {
+    "one": "1 prieten merge",
+    "few": "{n} prieteni merg",
+    "other": "{n} de prieteni merg"
+  },
+  "eventFriendsGoingTitle": "Prieteni care merg",
+  "eventFriendsWillSee": "Prietenii tăi din Pistio o să vadă că mergi.",
   "eventGoing": "Merg",
   "eventImGoing": "Merg și eu",
   "eventFromOrganizer": "De la organizator",
