@@ -12,7 +12,7 @@ import { promisify } from 'node:util';
 import { areaPoints, createTerrain, findArea } from './areapoints.js';
 import { createStore } from './backup.js';
 import { closedForGood, CLOSED_RULES, CLOSED_SCHEMA } from './closedways.js';
-import { mapQuery, parseCatalog, PRESETS, queryKey, roundBox } from './overpass.js';
+import { mapQuery, olderQueries, parseCatalog, PRESETS, queryKey, roundBox } from './overpass.js';
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS map_files (
   opened_at double precision
 );
 ALTER TABLE map_files ADD COLUMN IF NOT EXISTS closed_rules integer NOT NULL DEFAULT 0;
+ALTER TABLE map_files ADD COLUMN IF NOT EXISTS towns boolean NOT NULL DEFAULT false;
 `;
 
 export const fileKey = (id) => `${FOLDER}/${id}.json`;
@@ -47,6 +48,18 @@ export function createMapStore(env, fetchImpl) {
   if (!env.R2_MAPS_BUCKET || env.R2_MAPS_BUCKET === env.R2_BUCKET) return null;
   return createStore({ ...env, R2_BUCKET: env.R2_MAPS_BUCKET }, fetchImpl);
 }
+
+/** The phones name an area's towns only when they're this far apart (Towns.SPREAD in shared/), so a smaller area's map doesn't need them. */
+const TOWNS_APART_M = 3000;
+/** Whether [box] is big enough for towns that far apart. */
+export function wideEnough([minLat, minLon, maxLat, maxLon]) {
+  const r = Math.PI / 180;
+  return Math.hypot((maxLon - minLon) * Math.cos(((minLat + maxLat) / 2) * r), maxLat - minLat) * r * 6371000 >= TOWNS_APART_M;
+}
+
+/** A town with the tags the phones read: big ones have a hundred translations. */
+const slimTown = (e) => (e.type === 'node' && e.tags?.place
+  ? { ...e, tags: Object.fromEntries(['place', 'name', 'name:en', 'int_name', 'population'].filter((k) => e.tags[k]).map((k) => [k, e.tags[k]])) } : e);
 
 /** The areas that get a file: the presets, then the catalog, biggest first. */
 export const mapAreas = (tsv) => [...Object.entries(PRESETS).map(([id, box]) => ({ id, box })), ...parseCatalog(tsv)];
@@ -58,7 +71,7 @@ export const mapAreas = (tsv) => [...Object.entries(PRESETS).map(([id, box]) => 
 export function tidy(body, checked) {
   const { elements: all } = JSON.parse(body);
   if (!Array.isArray(all)) throw new Error('no elements');
-  const elements = all.filter((e) => !closedForGood(e, checked));
+  const elements = all.filter((e) => !closedForGood(e, checked)).map(slimTown);
   const ways = elements.filter((e) => e.type === 'way' && (e.tags?.['piste:type'] || e.tags?.aerialway)).length;
   const text = JSON.stringify({ copyright: 'Map data © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright', elements });
   return { text, ways };
@@ -76,7 +89,7 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
    * Stores one area's map and notes it. A map that lost more than half its slopes and lifts (a broken mirror) waits
    * until the next fetch says the same. Returns whether it was stored.
    */
-  async function publish(a, body, { fetchedAt = now(), complete = true } = {}) {
+  async function publish(a, body, { fetchedAt = now(), complete = true, towns = complete } = {}) {
     const { text, ways } = tidy(body, await checked());
     if (!ways) throw new Error('no slopes or lifts');
     const old = (await q('SELECT ways, doubt FROM map_files WHERE id = $1', [a.id])).rows[0];
@@ -86,11 +99,11 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
       return false;
     }
     await store.put(fileKey(a.id), await gzip(text, { level: 9 }), HEADERS);
-    await q(`INSERT INTO map_files (id, fetched_at, ways, complete, closed_rules) VALUES ($1, $2, $3, $4, $5)
-             ON CONFLICT (id) DO UPDATE SET fetched_at = EXCLUDED.fetched_at, ways = EXCLUDED.ways, complete = EXCLUDED.complete, closed_rules = EXCLUDED.closed_rules, doubt = NULL`,
-    [a.id, fetchedAt, ways, complete, CLOSED_RULES]);
+    await q(`INSERT INTO map_files (id, fetched_at, ways, complete, closed_rules, towns) VALUES ($1, $2, $3, $4, $5, $6)
+             ON CONFLICT (id) DO UPDATE SET fetched_at = EXCLUDED.fetched_at, ways = EXCLUDED.ways, complete = EXCLUDED.complete, closed_rules = EXCLUDED.closed_rules, towns = EXCLUDED.towns, doubt = NULL`,
+    [a.id, fetchedAt, ways, complete, CLOSED_RULES, towns]);
     // The database copy has done its job.
-    await q('DELETE FROM overpass_cache WHERE key = ANY($1)', [[queryKey(mapQuery(a.box)), queryKey(mapQuery(a.box, { peaks: false }))]]);
+    await q('DELETE FROM overpass_cache WHERE key = ANY($1)', [[mapQuery(a.box), ...olderQueries(a.box)].map(queryKey)]);
     await notePoints(a, text).catch((e) => log.error(`maps: points of ${a.id}`, e.message));
     return true;
   }
@@ -222,21 +235,22 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     }
   }
 
-  /** What to fetch now, in order: opened lately and a week old, no file yet, from before peaks (`complete` false), a month old. */
+  /** What to fetch now, in order: opened lately and a week old, no file yet, from before peaks (`complete` false) or, where it matters, towns, a month old. */
   async function due() {
     // Phones fetch files straight from Cloudflare; which areas are in use comes from the apps' diagnostic logs.
     await q(`UPDATE map_files m SET opened_at = GREATEST(m.opened_at, l.at)
                FROM (SELECT data->>'id' AS id, extract(epoch FROM max(ts)) AS at FROM logs
                       WHERE category = 'area' AND event = 'load' GROUP BY 1) l WHERE l.id = m.id`);
-    const have = new Map((await q('SELECT id, fetched_at, complete, opened_at FROM map_files')).rows.map((r) => [r.id, r]));
+    const have = new Map((await q('SELECT id, fetched_at, complete, towns, opened_at FROM map_files')).rows.map((r) => [r.id, r]));
     const t = now();
     const rank = (a) => {
       const f = have.get(a.id);
       if (!f) return 1;
       const age = (t - f.fetched_at) / DAY;
       const opened = f.opened_at && t - f.opened_at < 30 * DAY;
-      if (opened && (age > OPENED_DAYS || !f.complete)) return 0;
-      if (!f.complete) return 2;
+      const complete = f.complete && (f.towns || !wideEnough(a.box));
+      if (opened && (age > OPENED_DAYS || !complete)) return 0;
+      if (!complete) return 2;
       return age > OTHER_DAYS ? 3 : null;
     };
     return areas.map((a) => ({ a, r: rank(a) })).filter((x) => x.r !== null).sort((x, y) => x.r - y.r).map((x) => x.a);
@@ -256,13 +270,14 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
       const known = new Set((await q('SELECT id FROM map_files')).rows.map((r) => r.id));
       const fetch = [];
       for (const a of todo) {
-        let row = null, complete = true;
+        let row = null, complete = true, towns = true;
         if (!known.has(a.id)) {
           row = await overpass.peek(mapQuery(a.box));
+          if (!row) { row = await overpass.peek(mapQuery(a.box, { towns: false })); towns = false; }
           if (!row) { row = await overpass.peek(mapQuery(a.box, { peaks: false })); complete = false; }
         }
         if (!row) { fetch.push(a); continue; }
-        try { await publish(a, row.body, { fetchedAt: row.fetchedAt, complete }); n.moved++; } catch (e) { n.failed++; log.error(`maps: moving ${a.id}`, e.message); }
+        try { await publish(a, row.body, { fetchedAt: row.fetchedAt, complete, towns }); n.moved++; } catch (e) { n.failed++; log.error(`maps: moving ${a.id}`, e.message); }
       }
       if (n.moved) log.log(`maps: moved ${n.moved} from the database`);
       for (const a of fetch) {

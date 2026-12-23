@@ -121,6 +121,10 @@ class PisteMapPreview {
                     centred(g, l.text, left + 18.0 + tw / 2.0, 0.0, PisteMapStyle.LIFT.awt(), Color.WHITE)
                     g.transform = t
                 }
+                MapSymbol.TOWN -> {
+                    g.font = Font(Font.SANS_SERIF, Font.BOLD, PisteMapStyle.TOWN_SIZE.toInt())
+                    centred(g, l.text, x, y, PisteMapStyle.AREA_TEXT.awt(), Color(255, 255, 255, 230))
+                }
                 MapSymbol.AREA -> {
                     g.font = Font(Font.SERIF, Font.BOLD, 19)
                     centred(g, l.text, x, y + PisteMapStyle.offsetY(l.symbol), PisteMapStyle.AREA_TEXT.awt(), Color(255, 255, 255, 230))

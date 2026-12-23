@@ -71,6 +71,8 @@ class PisteMapOverlay(
             labels = if (value == null) allLabels else PisteMapStyle.dayLabels(allLabels, value)
             cachedZoom = Double.NaN
         }
+    /** Other ski areas named on the zoomed-out map, and where: a town gives way to them. */
+    var areaNames: List<Pair<Coordinate, String>> = emptyList()
     private var cachedZoom = Double.NaN
     private var cachedVisible = emptyList<MapLabel>()
     private val pois = map.pointsOfInterest.associateBy { it.id }
@@ -232,6 +234,8 @@ class PisteMapOverlay(
                     label(canvas, l.text, left + (LIFT_BADGE + LIFT_GAP) * d + tw / 2, y - 8 * d, 11f, PisteMapStyle.LIFT.c())
                     canvas.restore()
                 }
+                MapSymbol.TOWN -> if (areaNames.none { (at, name) -> PisteMapStyle.underAreaName(l, at, name, zoom) })
+                    label(canvas, l.text, x, y, PisteMapStyle.TOWN_SIZE.toFloat(), PisteMapStyle.AREA_TEXT.c())
                 MapSymbol.AREA -> label(canvas, l.text, x, y, 19f, PisteMapStyle.AREA_TEXT.c(), serif = true)
                 MapSymbol.RESTAURANT, MapSymbol.BAR -> {
                     badge(canvas, x, y, if (l.symbol == MapSymbol.BAR) PisteMapStyle.BAR.c() else PisteMapStyle.HUT.c())

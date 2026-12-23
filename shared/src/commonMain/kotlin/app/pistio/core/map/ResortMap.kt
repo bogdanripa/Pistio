@@ -224,6 +224,8 @@ data class ResortMap(
     val places: List<Place> = emptyList(),
     /** Heights OSM tags at or near nodes (stations, huts, peaks); the rest is worked out, see [elevation]. */
     val heightMarks: List<HeightMark> = emptyList(),
+    /** The towns this area goes across, the best known first; empty when it has only one ([Towns.across]). */
+    val towns: List<Town> = emptyList(),
 ) {
     /** Every node's height, estimated from the map alone (tagged heights, lifts going up, slopes going down). */
     val elevation: Elevation by lazy { Elevation.of(this) }
