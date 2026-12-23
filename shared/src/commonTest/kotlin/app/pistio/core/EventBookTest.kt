@@ -31,6 +31,14 @@ class EventBookTest {
         assertTrue(book.needsCountry); assertTrue(book.isFresh(now + 60)); assertFalse(book.isFresh(now + 3600)); assertFalse(EventBook().isFresh(now))
     }
 
+    @Test fun aFestivalThatHasBegunStaysUntilItsLastDay() {
+        val book = EventBook().withFeed(list(event("a", "2026-12-20", ""","endDate":"2026-12-26""""), event("b", "2026-12-20", ""","endDate":"2026-12-22"""")), now)!!
+        val page = book.page(home, words(), now, loading = false, failed = false)
+        assertEquals("a", page.next?.id); assertTrue(page.sections.isEmpty())
+        assertEquals("On now", words().label(page.next!!)); assertEquals("20–26 December", words().whenLine(page.next!!))
+        assertTrue(book.forMe(home, now + 4 * 86400).isEmpty())
+    }
+
     @Test fun savesWorkWithNoSignalAndWinOverWhatTheServerStillHas() {
         val a = one("a", "2027-01-02"); val b = one("b", "2027-01-09")
         var book = EventBook().toggled(a).toggled(b).sent("b", true).toggled(b)

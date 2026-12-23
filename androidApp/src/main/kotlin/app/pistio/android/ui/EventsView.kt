@@ -256,7 +256,13 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
             Tag(e, words)
             Poster(words.title(e), 36)
             Words(words.whenLine(e), 18, FontWeight.ExtraBold, Brand.Teal)
-            Words(words.place(e), 16, color = OnNight)
+            // The resort itself, in one tap: its weather, webcams and lifts.
+            if (x.resort == null) Words(words.place(e), 16, color = OnNight)
+            else Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = x.resort, onClick = on.resort).heightIn(min = 48.dp).testTag("event_place"),
+                Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                Words(words.place(e), 16, FontWeight.ExtraBold, Color.White, Modifier.weight(1f, fill = false))
+                Icon(Icons.Filled.ChevronRight, null, Modifier.size(24.dp), tint = Brand.Teal)
+            }
         }
     }
     Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {

@@ -10,11 +10,14 @@ import app.pistio.core.TrackPoint
 import app.pistio.core.events.Countries
 import app.pistio.core.events.DemoEvents
 import app.pistio.core.events.EventBook
+import app.pistio.core.events.EventPhase
 import app.pistio.core.events.EventWords
 import app.pistio.core.events.SkiEvent
 import app.pistio.core.events.Whereabouts
 import app.pistio.core.events.likelyHome
+import app.pistio.core.events.of
 import app.pistio.core.i18n.Lang
+import app.pistio.core.map.ResortInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +37,7 @@ import java.util.TimeZone
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class EventsRepository(private val context: Context, private val server: PistioServer, private val scope: CoroutineScope,
-                       private val lastPoint: () -> TrackPoint?) {
+                       private val lastPoint: () -> TrackPoint?, private val keepMap: suspend (ResortInfo) -> Unit) {
     /** [failed]: the last try to get the list didn't work. [who]: where I may be, only on this phone. */
     data class State(val book: EventBook, val loading: Boolean = false, val failed: Boolean = false, val who: Whereabouts = Whereabouts(book.home))
 
@@ -94,6 +97,15 @@ class EventsRepository(private val context: Context, private val server: PistioS
             if (demo == null) _state.value = _state.value.copy(loading = false)
         }
         syncAccount(force)
+        keepMaps()
+    }
+
+    /** The map of every resort I saved an event at, on this phone. One that didn't come (no signal) is tried again with the next list. */
+    private suspend fun keepMaps() {
+        if (demo != null) return
+        val coming = book.saved.filter { it.phase(Time.now()) != EventPhase.ENDED }
+        if (coming.isEmpty()) return
+        withContext(Dispatchers.IO) { coming.mapNotNull { SkiAreas.catalog(context).of(it) }.distinctBy { it.id } }.forEach { keepMap(it) }
     }
 
     /** One event by its address, the newest word on it. Null with gone = true: it isn't listed any more. */
@@ -146,7 +158,7 @@ class EventsRepository(private val context: Context, private val server: PistioS
     fun toggle(e: SkiEvent) {
         keep(book.toggled(e))
         Diag.log("events", "save", mapOf("on" to book.isSaved(e.id)))
-        scope.launch { syncAccount() }
+        scope.launch { syncAccount(); keepMaps() }
     }
 
     /** The list is on screen: no dot for these, and no notice about them any more. */

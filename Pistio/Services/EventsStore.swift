@@ -17,6 +17,7 @@ final class EventsStore {
     private(set) var who: Whereabouts
 
     @ObservationIgnored private let server: PistioServer
+    @ObservationIgnored private let keepMap: (ResortInfo) async -> Void
     @ObservationIgnored private var fix: (at: Coordinate, accuracy: Double?, time: Double)?
     @ObservationIgnored private var outlines: Countries?
     @ObservationIgnored private var placedAt = Date.distantPast
@@ -24,8 +25,9 @@ final class EventsStore {
     @ObservationIgnored private var syncedAt = Date.distantPast
     private static var file: URL { FileStore.directory("Events").appendingPathComponent("events.json") }
 
-    init(server: PistioServer) {
+    init(server: PistioServer, keepMap: @escaping (ResortInfo) async -> Void) {
         self.server = server
+        self.keepMap = keepMap
         let saved = EventBook.companion.parse(s: FileStore.readText(Self.file))
         book = saved
         who = Whereabouts(home: saved.home, countries: [], at: nil, accuracyM: 0)
@@ -75,6 +77,16 @@ final class EventsStore {
             Diag.log("events", "load_failed", ["status": PistioServer.status(of: error), "cached": book.fetchedAt > 0], level: "warn")
         }
         await syncAccount(force: force)
+        await keepMaps()
+    }
+
+    /// The map of every resort I saved an event at, on this phone. One that didn't come (no signal) is tried again with
+    /// the next list.
+    private func keepMaps() async {
+        guard demo == nil else { return }
+        for e in book.saved where e.phase(now: Date().epoch) != .ended {
+            if let resort = SkiAreas.catalog.of(e: e) { await keepMap(resort) }
+        }
     }
 
     /// One event by its address: what's on the phone, else asked. Nil with `gone`: it isn't listed any more.
@@ -117,7 +129,7 @@ final class EventsStore {
     func toggle(_ e: SkiEvent) {
         keep(book.toggled(e: e))
         Diag.log("events", "save", ["on": book.isSaved(id: e.id)])
-        Task { await syncAccount() }
+        Task { await syncAccount(); await keepMaps() }
     }
 
     /// The list is on screen: no dot for these, and no notice about them any more.

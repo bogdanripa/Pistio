@@ -197,6 +197,18 @@ final class ResortStore {
         }
     }
 
+    @ObservationIgnored private var keeping: Set<String> = []
+
+    /// An event I saved is here: its map comes down now, quietly, so it opens with no signal when I'm there.
+    func keep(_ info: ResortInfo) async {
+        guard !isSaved(info.id), Connectivity.shared.online, keeping.insert(info.id).inserted else { return }
+        defer { keeping.remove(info.id) }
+        do {
+            let got = try await load(info)
+            Diag.log("area", "kept", ["id": info.id, "source": got.source, "downloadMs": got.downloadMs])
+        } catch { Diag.log("area", "keep_failed", ["id": info.id, "why": Self.describe(error)], level: "warn") }
+    }
+
     /// The area's map from this phone, else downloaded and saved. Only a map that opens is ever saved, and a saved one
     /// that doesn't open any more is thrown away and downloaded again.
     private func load(_ info: ResortInfo, fresh: Bool = false, emptyIsFine: Bool = false) async throws -> (map: ResortMap, source: String, downloadMs: Int) {

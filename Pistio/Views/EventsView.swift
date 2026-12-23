@@ -413,7 +413,19 @@ struct EventDetailView: View {
                         EventTag(event: e, words: words)
                         WholeWordsTitle(text: words.title(e: e).uppercased(), size: 36).accessibilityAddTraits(.isHeader)
                         Text(words.whenLine(e: e)).font(.body(18, .heavy)).foregroundStyle(Color.brandTeal).fitLines(nil)
-                        Text(words.place(e: e)).font(.body(16, .semibold)).foregroundStyle(CardColor.onHero).fitLines(nil)
+                        // The resort itself, in one tap: its weather, webcams and lifts.
+                        if let resort {
+                            Button { model.resortPage = resort } label: {
+                                HStack(spacing: 8) {
+                                    Text(words.place(e: e)).font(.body(16, .heavy)).foregroundStyle(.white).multilineTextAlignment(.leading).fitLines(nil)
+                                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.brandTeal).accessibilityHidden(true)
+                                }
+                                .frame(minHeight: 48).contentShape(Rectangle())
+                            }
+                            .buttonStyle(TilePress()).accessibilityHint(resort.name).accessibilityIdentifier("eventPlace")
+                        } else {
+                            Text(words.place(e: e)).font(.body(16, .semibold)).foregroundStyle(CardColor.onHero).fitLines(nil)
+                        }
                     }
                     .padding(.horizontal, 14)
                 }
