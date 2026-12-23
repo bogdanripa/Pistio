@@ -150,7 +150,7 @@ export function eventSubmitRoutes({ q, HttpError, readJson, now, RAW, env, clien
 
 // --- The page --------------------------------------------------------------------------------------------------------
 
-const STYLE = `#done{scroll-margin-top:120px}.add h1{font-size:clamp(40px,8vw,80px)}#add{display:grid;gap:18px;margin:0}#add h2{margin:18px 0 0}#add p{margin:0}
+const STYLE = `#done{scroll-margin-top:120px}.add h1{font-size:clamp(40px,8vw,80px)}#add{display:grid;gap:18px;margin:0}#add h2{margin:18px 0 0}#add>p{margin:0}
 #said{font-weight:800;color:#a32108}#said:empty{display:none}#add>button{justify-self:start;border:0;cursor:pointer;font-family:inherit;min-height:52px}#add>button[disabled]{opacity:.6}@media(max-width:560px){#add>button{justify-self:stretch;justify-content:center}}`;
 
 const SCRIPT = `
@@ -211,8 +211,8 @@ function formPage(key, from) {
   const countries = COUNTRIES.map((c) => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'en'));
   const form = `<form id="add" novalidate>
 ${field('Name of the event', '<input name="title" maxlength="120" required placeholder="Night race under the lights">')}
-<div class="row pair">${field('First day', '<input type="date" name="startDate" required>')}${field('Last day', '<input type="date" name="endDate">', 'optional')}</div>
-<div class="row pair">${field('Starts at', '<input type="time" name="startTime">', 'optional, local time')}${field('Ends at', '<input type="time" name="endTime">', 'optional')}</div>
+<div class="row">${field('First day', '<input type="date" name="startDate" required>')}${field('Last day', '<input type="date" name="endDate">', 'optional')}</div>
+<div class="row pair">${field('Starts at', '<input type="time" name="startTime">', 'optional')}${field('Ends at', '<input type="time" name="endTime">', 'optional')}</div>
 <div class="row">${field('Resort or town', '<input name="locality" maxlength="120" required placeholder="Start typing, like Sinaia">')}${field('Country', `<select name="country" required><option value="">Choose…</option>${options(countries)}</select>`)}</div>
 <h2>Tell us more</h2><p>All optional. The more we know, the sooner it’s up.</p>
 ${field('What happens', '<textarea name="description" maxlength="1500" placeholder="What people will do, who it’s for, what to bring"></textarea>', 'up to 1,500 characters')}

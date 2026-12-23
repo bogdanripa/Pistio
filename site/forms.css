@@ -38,7 +38,7 @@
 .tick input[aria-invalid=true]{border-color:var(--signal)}
 
 fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0;font-weight:800;color:var(--navy);line-height:1.5}fieldset .hint{margin:2px 0 6px!important;font-size:15px;line-height:1.5;color:var(--muted)}
-.tick input[type=radio]{border-radius:50%}.tick input[type=radio]:checked{background-image:radial-gradient(circle,var(--navy) 0 5px,transparent 6px);background-size:100%}
+fieldset .tick{padding:6px 0;box-sizing:border-box}.tick input[type=radio]{border-radius:50%}.tick input[type=radio]:checked{background-image:radial-gradient(circle,var(--navy) 0 5px,transparent 6px);background-size:100%}
 .more{margin:6px 0 4px 40px;max-width:380px}
 
 /* A list of suggestions under a box */
@@ -51,7 +51,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0;font-weight:80
 /* A photo: a button of ours over the browser's, and the picture as the app crops it */
 .snap{font-weight:800;color:var(--navy)}
 .snap .name{display:block;line-height:1.5}
-.snap .hint{margin:2px 0 10px;font-weight:500;font-size:15px;line-height:1.5;color:var(--muted)}
+.snap p.hint{max-width:none;margin:2px 0 12px;font-weight:500;font-size:15px;line-height:1.5;color:var(--muted)}
 .snap .choose{position:relative;display:inline-flex;align-items:center;gap:10px;min-height:52px;box-sizing:border-box;padding:10px 22px;border:2px solid var(--blue);border-radius:999px;color:var(--blue);background:#fff;font-size:16px;cursor:pointer}
 .snap .choose:hover{background:#e6edff}
 .snap .choose:focus-within{outline:3px solid var(--teal)}
@@ -60,4 +60,4 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0;font-weight:80
 .snap .drop{border:0;background:none;min-height:48px;padding:0 10px;font:800 16px Manrope,system-ui,sans-serif;color:#a32108;cursor:pointer}
 .snap figure{margin:0 0 12px;max-width:420px}
 .snap img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;background:#e3e9f6}
-.snap figcaption{margin-top:6px;font-weight:500;font-size:15px;line-height:1.5;color:var(--muted)}
+.snap figcaption{overflow-wrap:anywhere;margin-top:6px;font-weight:500;font-size:15px;line-height:1.5;color:var(--muted)}

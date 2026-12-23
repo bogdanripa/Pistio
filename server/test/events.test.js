@@ -182,15 +182,6 @@ test('changes reach those who saved it, and the old reminder never comes', async
   assert.deepEqual(h[3].changes, { startDate: ['2027-01-10', '2027-01-12'] });
 });
 
-test('Snow Fest comes in once, as drafts, without what has started', async () => {
-  assert.equal((await staff('seed', {})).body.added, 5); assert.equal((await staff('seed', {})).body.added, 0); assert.equal((await feed()).length, 0);
-  const { events } = (await staff('list')).body;
-  assert.ok(events.every((e) => e.status === 'draft' && !e.data.pin && JSON.stringify(e.data.audience) === JSON.stringify(RO)));
-  for (const e of events) assert.equal((await edit(e, 'publish')).status, 200);
-  const list = await feed(); assert.deepEqual(list.map((e) => e.startDate), ['2027-01-02', '2027-01-03', '2027-01-09', '2027-03-13', '2027-03-20']); assert.equal(list[1].availability, 'soldOut');
-  await pool.query('DELETE FROM events'); t = at('2027-01-05T10:00:00Z'); assert.equal((await staff('seed', {})).body.added, 3);
-});
-
 test('pictures: only real ones we may use', async () => {
   const e = await publish(listing()); const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(200)]).toString('base64');
   assert.equal((await staff('cover', { id: e.id, version: e.version, image: png })).body.error, 'no_rights');

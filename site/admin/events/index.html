@@ -17,7 +17,7 @@
 <main id="page" class="split" hidden>
 <div class="side">
 <section class="panel" id="sentIn" hidden><h2>Sent in</h2><div id="submissions"></div></section>
-<section class="panel"><h2>Listings</h2><div class="bar"><button type="button" class="go" id="new">New event</button><button type="button" id="seed">Import Snow Fest</button></div><p id="said" role="status" hidden></p><div id="list"></div></section>
+<section class="panel"><h2>Listings</h2><div class="bar"><button type="button" class="go" id="new">New event</button></div><p id="said" role="status" hidden></p><div id="list"></div></section>
 </div>
 <div class="panel" id="editor"><p class="empty" id="none">Choose an event, or start a new one.</p>
 <form id="f" hidden novalidate>
@@ -33,8 +33,8 @@
 <h3>Where</h3>
 <div class="row"><label class="field"><span class="name">Resort or town</span><input name="locality" maxlength="120" placeholder="Start typing, like Sinaia"></label><label class="field"><span class="name">Country</span><select name="country"></select></label></div>
 <label class="field"><span class="name">Venue <small>optional with a resort</small></span><input name="venue" maxlength="120" placeholder="The bar at the gondola"></label>
-<div class="row pair"><label class="field"><span class="name">Pin: latitude <small>optional</small></span><input name="lat" inputmode="decimal" placeholder="45.3587"></label><label class="field"><span class="name">Pin: longitude <small>optional</small></span><input name="lon" inputmode="decimal" placeholder="25.5092"></label></div>
-<p class="hint">An event someone sent in starts with the middle of its resort: move the pin to the venue.</p>
+<div class="row pair"><label class="field"><span class="name">Pin latitude</span><input name="lat" inputmode="decimal" placeholder="45.3587"></label><label class="field"><span class="name">Pin longitude</span><input name="lon" inputmode="decimal" placeholder="25.5092"></label></div>
+<p class="hint">The pin is optional. An event someone sent in starts with the middle of its resort: move the pin to the venue.</p>
 <p class="under"><a id="map" target="_blank" rel="noopener" hidden>Check the pin on a map</a></p>
 <h3>Details</h3>
 <label class="field"><span class="name">Event website <small>optional</small></span><input name="url" maxlength="500" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://"></label>
@@ -46,11 +46,11 @@
 <label class="tick" id="rightsLine" hidden><input type="checkbox" id="rights"><span>We have the right to use it</span></label></div>
 <div class="row"><label class="field"><span class="name">What the photo shows <small>English, for blind people</small></span><input name="coverAlt.en" maxlength="200" placeholder="Skiers racing at night"></label><label class="field"><span class="name">What the photo shows <small>Romanian</small></span><input name="coverAlt.ro" maxlength="200" placeholder="Schiori la o cursă de noapte"></label></div>
 <h3>Who sees it</h3><div id="audience"></div><p id="summary"></p>
-<h3>How it will look</h3><div class="looks" id="cards"></div><div class="scroll"><table id="times"></table></div>
-<h3>Who would see it now</h3><div class="scroll"><table id="examples"></table></div>
+<h3>How it will look</h3><div class="looks" id="cards"></div><div id="timesPart"><table id="times"></table>
+<h3>Who would see it now</h3><table id="examples"></table></div>
 <div id="noticesPart"><h3>Notifications</h3><div id="notices"></div></div>
 <div class="bar" id="actions"></div>
-<div id="historyPart"><h3>History</h3><div class="scroll"><table id="history"></table></div></div>
+<div id="historyPart"><h3>History</h3><table id="history"></table></div>
 </form>
 </div>
 </main>

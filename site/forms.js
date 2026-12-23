@@ -73,7 +73,7 @@ window.PistioForms = (() => {
     input.addEventListener('change', async () => {
       const file = input.files[0]; if (!file) return;
       const mine = ++turn; now = shrink(file); now.catch(() => {});
-      try { const p = await now; if (mine !== turn) return; draw(p.url, p.width < 1000 ? `${NOTE} It’s only ${p.width} pixels wide, so it may look blurry.` : NOTE); changed(p); } catch { if (mine === turn) { draw(null, ''); changed(undefined); } }
+      try { const p = await now; if (mine !== turn) return; draw(p.url, `${file.name}. ` + (p.width < 1000 ? `${NOTE} It’s only ${p.width} pixels wide, so it may look blurry.` : NOTE)); changed(p); } catch { if (mine === turn) { draw(null, ''); changed(undefined); } }
     });
     drop.addEventListener('click', () => { turn++; now = Promise.resolve(null); input.value = ''; draw(null, ''); changed(null); });
     return { input, photo: () => now, show(url) { turn++; now = Promise.resolve(null); input.value = ''; draw(url, url ? NOTE : ''); } };
