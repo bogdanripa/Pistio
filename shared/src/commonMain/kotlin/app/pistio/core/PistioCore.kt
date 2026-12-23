@@ -12,11 +12,13 @@ import app.pistio.core.community.Contribution
 import app.pistio.core.community.ContributionBook
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.community.applying
+import app.pistio.core.community.closedToday
 import app.pistio.core.guidance.VoiceGuide
 import app.pistio.core.importing.TrackImporter
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.ResortMap
+import app.pistio.core.map.WayType
 import app.pistio.core.routing.MeetUpPlan
 import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Participant
@@ -137,6 +139,14 @@ object PistioCore {
     /** The resort map with verified community corrections applied. */
     fun applyCorrections(map: ResortMap, contributions: List<Contribution>, now: Double): ResortMap =
         map.applying(contributions, now)
+
+    /** The slopes and lifts drawn as closed today ([app.pistio.core.community.closedToday]). */
+    fun closedToday(map: ResortMap, contributions: List<Contribution>, now: Double): Set<String> = map.closedToday(contributions, now)
+
+    /** Screenshots only: some slopes and lifts to draw as closed today. */
+    fun demoClosed(map: ResortMap): Set<String> =
+        map.ways.values.filter { it.isNamed && it.type != WayType.CONNECTOR }.groupBy { it.isLift to it.name }.values
+            .sortedBy { it.first().id }.filterIndexed { i, _ -> i % 4 == 0 }.flatten().mapTo(mutableSetOf()) { it.id }
 
     /** Routing conditions for now on [map], with its lifts' hours and fresh community reports folded in. */
     fun conditions(now: Double, map: ResortMap?, contributions: List<Contribution>): RoutingConditions =

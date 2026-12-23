@@ -22,6 +22,8 @@ class LayerLine(
     val wayIds: List<String>,
     val levels: List<List<Coordinate>>,
     val box: BoundingBox,
+    /** Closed today: drawn dotted ([PisteMapStyle.closedDots]). */
+    val closed: Boolean = false,
 ) {
     fun coordinates(level: Int): List<Coordinate> = levels[level.coerceIn(0, levels.lastIndex)]
 }
@@ -32,6 +34,7 @@ class LayerLine(
  *
  * - slopes of the same colour that meet end to end are chained into one line (an OSM piste is often split
  *   into many ways at every junction), which cuts the number of map overlays by about half;
+ * - what's closed today is a line of its own, never chained to what's open: it's drawn dotted;
  * - every line is Douglas-Peucker simplified for a few zoom levels: zoomed out, a slope needs a handful of
  *   points, not hundreds.
  */
@@ -56,30 +59,32 @@ class PisteLayers private constructor(
         /** The simplification level to draw at Web Mercator [zoom]. */
         fun level(zoom: Double): Int = LEVEL_MAX_ZOOM.indexOfFirst { zoom < it }.let { if (it < 0) LEVEL_MAX_ZOOM.lastIndex else it }
 
-        fun build(map: ResortMap): PisteLayers {
+        /** [closed]: the ways drawn as closed today (see [closedToday][app.pistio.core.community.closedToday]). */
+        fun build(map: ResortMap, closed: Set<String> = map.closedWays): PisteLayers {
             val style = PisteMapStyle
             var index = 0
             val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 && !it.closedForGood }
-                .groupBy { style.pisteColor(it.difficulty) }
-                .flatMap { (color, ways) ->
+                .groupBy { style.pisteColor(it.difficulty) to (it.id in closed) }
+                .flatMap { (look, ways) ->
+                    val (color, shut) = look
                     chains(ways).map { chain ->
                         val d = chain.first().difficulty
-                        line(0, LayerKind.PISTE, d, color, style.drawOrder(d), chain.map { it.id }, join(chain))
+                        line(0, LayerKind.PISTE, d, color, style.drawOrder(d), chain.map { it.id }, join(chain), shut)
                     }
                 }
                 .sortedWith(compareBy<LayerLine>({ it.order }, { it.wayIds.first() }))
                 .map { it.withIndex(index++) }
             val lifts = map.ways.values.filter { it.isLift && it.geometry.size >= 2 && !it.closedForGood }.sortedBy { it.id }
-                .map { line(index++, LayerKind.LIFT, null, style.LIFT, 100, listOf(it.id), it.geometry) }
+                .map { line(index++, LayerKind.LIFT, null, style.LIFT, 100, listOf(it.id), it.geometry, it.id in closed) }
             return PisteLayers(pistes, lifts)
         }
 
-        private fun line(index: Int, kind: LayerKind, d: PisteDifficulty?, color: Long, order: Int, ids: List<String>, c: List<Coordinate>) =
+        private fun line(index: Int, kind: LayerKind, d: PisteDifficulty?, color: Long, order: Int, ids: List<String>, c: List<Coordinate>, closed: Boolean) =
             LayerLine(index, kind, d, color, order, ids,
                 LEVEL_TOLERANCE.map { t -> if (t <= 0) c else LiveTrack.simplify(c, t) },
-                BoundingBox.enclosing(c)!!)
+                BoundingBox.enclosing(c)!!, closed)
 
-        private fun LayerLine.withIndex(i: Int) = LayerLine(i, kind, difficulty, color, order, wayIds, levels, box)
+        private fun LayerLine.withIndex(i: Int) = LayerLine(i, kind, difficulty, color, order, wayIds, levels, box, closed)
 
         private fun key(c: Coordinate): Long =
             (kotlin.math.round(c.latitude * 1e6).toLong() shl 32) xor kotlin.math.round(c.longitude * 1e6).toLong()

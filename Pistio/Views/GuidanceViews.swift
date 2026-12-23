@@ -24,11 +24,11 @@ struct GuidanceBanner: View {
                     .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     if nav.awaitingStart {
-                        Text(nav.title ?? texts.route).font(.title3.bold()).fitLines(2, scale: 0.85)
+                        Text(sentence(nav.title ?? texts.route)).font(.title3.bold()).fitLines(2, scale: 0.85)
                         Text(nav.arrivalLine).font(.body(16, .heavy)).foregroundStyle(Color.brandBlue)
                         if let r = nav.route { Text(RouteAdvice.shared.detailLine(route: r, sp: model.speech)).font(.caption).foregroundStyle(.secondary) }
                     } else if let area = nav.previewArea {
-                        Text(nav.title ?? texts.route).font(.title3.bold()).fitLines(2, scale: 0.85)
+                        Text(sentence(nav.title ?? texts.route)).font(.title3.bold()).fitLines(2, scale: 0.85)
                         Text(texts.directionsStartOnceYoureAt(previewArea: area)).font(.caption)
                     } else if nav.state == .arrived {
                         Text(texts.youveArrived).font(.title3.bold())
@@ -69,7 +69,7 @@ struct GuidanceBanner: View {
             } else {
             Button { showSteps = true } label: {
                 HStack {
-                    Text(nav.title ?? texts.route).font(.caption.bold())
+                    Text(sentence(nav.title ?? texts.route)).font(.caption.bold())
                     // The clock keeps moving, so "arrive 14:32" slides later while you stand still or queue.
                     TimelineView(.periodic(from: .now, by: 30)) { _ in Text("· " + nav.arrivalLine).font(.caption) }
                     Spacer()

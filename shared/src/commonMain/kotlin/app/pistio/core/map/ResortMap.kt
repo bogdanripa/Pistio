@@ -300,6 +300,9 @@ data class ResortMap(
     private fun slopeGroup(w: MapWay): String =
         "${w.ref?.trim()?.lowercase().orEmpty()}|${w.name?.trim()?.lowercase().orEmpty()}"
 
+    /** Closed for now by the map's own data. */
+    val closedWays: Set<String> by lazy { ways.values.filter { it.status == OperatingStatus.CLOSED }.mapTo(mutableSetOf()) { it.id } }
+
     /**
      * The whole slope [way] belongs to: the map often has it in pieces, all with its name and number. Only pieces that
      * touch, so another slope with the same number across the mountain isn't one. A lift is just itself.

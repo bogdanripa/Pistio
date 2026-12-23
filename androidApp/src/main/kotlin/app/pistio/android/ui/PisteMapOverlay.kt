@@ -3,6 +3,7 @@ package app.pistio.android.ui
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Point
@@ -33,7 +34,7 @@ import kotlin.math.hypot
  * colours, widths, label placement and decluttering as iOS and the preview renderer.
  *
  * Lines come from the pre-built [PisteLayers] ([layers], set once built off the main thread): ONE [Path]
- * per style (all slope edges, then one per slope colour, then lifts), simplified for the zoom and holding
+ * per style (all slope edges, then one per slope colour, then lifts; what's closed today has its own, drawn dotted), simplified for the zoom and holding
  * only the lines near the view. The paths are in fixed Mercator units, so panning and zooming only move
  * the canvas; they're rebuilt when the view leaves the area they cover or the zoom changes level.
  * The overlay lives as long as the ski area: a GPS fix or a new marker never rebuilds it.
@@ -58,7 +59,7 @@ class PisteMapOverlay(
     }
     /** The area's pre-built lines; nothing but labels is drawn until they arrive. */
     var layers: PisteLayers? = null
-        set(value) { if (field !== value) { field = value; built = null } }
+        set(value) { if (field !== value) { field = value; built = null; local.clear() } }
 
     private val allLabels: List<MapLabel> = PisteMapStyle.labels(map)
     private var labels: List<MapLabel> = allLabels
@@ -86,7 +87,8 @@ class PisteMapOverlay(
     private val matrix = android.graphics.Matrix()
 
     /** The paths for one level and area of the map, and (Android 10+) a GPU layer of them drawn at one zoom. */
-    private class Built(val level: Int, val area: BoundingBox, val casing: Path, val fills: List<Pair<Int, Path>>, val lifts: Path, val origin: GeoPoint) {
+    private class Built(val level: Int, val area: BoundingBox, val casing: Path, val fills: List<Pair<Int, Path>>, val closedFills: List<Pair<Int, Path>>,
+                        val lifts: Path, val closedLifts: Path, val origin: GeoPoint) {
         var layer: Any? = null
     }
     private var built: Built? = null
@@ -140,19 +142,21 @@ class PisteMapOverlay(
             b.maxLongitude >= area.minLongitude && b.minLongitude <= area.maxLongitude
         val casing = Path()
         val fills = LinkedHashMap<Int, Path>()
+        val closedFills = LinkedHashMap<Int, Path>()
         var lines = 0
         for (pl in l.pistes) {
             if (!near(pl.box)) continue
             val a = localOf(pl, level)
             casing.addLine(a)
-            fills.getOrPut(pl.color.c()) { Path() }.addLine(a)
+            (if (pl.closed) closedFills else fills).getOrPut(pl.color.c()) { Path() }.addLine(a)
             lines++
         }
         val lifts = Path()
-        for (ll in l.lifts) if (near(ll.box)) { lifts.addLine(localOf(ll, level)); lines++ }
+        val closedLifts = Path()
+        for (ll in l.lifts) if (near(ll.box)) { (if (ll.closed) closedLifts else lifts).addLine(localOf(ll, level)); lines++ }
         PerfLog.pathBuilds++
         android.util.Log.i("PistioPerf", "piste paths #${PerfLog.pathBuilds}: level $level, $lines/${l.lineCount} lines, ${fills.size} colours in ${(System.nanoTime() - t0) / 1e6} ms")
-        return Built(level, area, casing, fills.toList(), lifts, origin!!)
+        return Built(level, area, casing, fills.toList(), closedFills.toList(), lifts, closedLifts, origin!!)
     }
 
     override fun draw(canvas: Canvas, mapView: MapView, shadow: Boolean) {
@@ -253,6 +257,10 @@ class PisteMapOverlay(
         b.casing.transform(m, path); canvas.drawPath(path, line)
         line.strokeWidth = pw
         for ((color, fp) in b.fills) { line.color = fade(color); fp.transform(m, path); canvas.drawPath(path, line) }
+        // Closed today: under the lifts, dots of the slope's colour on the white edge.
+        line.pathEffect = dots(pw)
+        for ((color, fp) in b.closedFills) { line.color = fade(color); fp.transform(m, path); canvas.drawPath(path, line) }
+        line.pathEffect = null
         b.lifts.transform(m, path)
         line.strokeWidth = lw + 2 * cw; line.color = fade(PisteMapStyle.CASING.c())
         canvas.drawPath(path, line)
@@ -260,7 +268,19 @@ class PisteMapOverlay(
         line.strokeWidth = lw; line.color = fade(PisteMapStyle.LIFT.c())
         canvas.drawPath(path, line)
         line.strokeCap = Paint.Cap.ROUND
+        if (b.closedLifts.isEmpty) return
+        b.closedLifts.transform(m, path)
+        val dw = PisteMapStyle.closedLiftWidth(zoom).toFloat() * d * k
+        line.strokeWidth = dw + 2 * cw; line.color = fade(PisteMapStyle.CASING.c())
+        canvas.drawPath(path, line)
+        line.pathEffect = dots(dw)
+        line.strokeWidth = dw; line.color = fade(PisteMapStyle.LIFT.c())
+        canvas.drawPath(path, line)
+        line.pathEffect = null
     }
+
+    /** Round dots for a line [width] pixels wide ([PisteMapStyle.closedDots]). */
+    private fun dots(width: Float) = DashPathEffect(PisteMapStyle.closedDots(width.toDouble() / density).map { it.toFloat() * density }.toFloatArray(), 0f)
 
     /**
      * Draws [b] from a GPU layer: rasterised once at this zoom, then only moved while panning (one textured
