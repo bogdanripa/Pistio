@@ -14,7 +14,7 @@ class PreparedMapTest {
     private val json = javaClass.getResource("/kalinderu-osm.json")!!.readText()
 
     @Test fun aBuiltMapAnswersTheSameAndOnlyOnce() {
-        val built = PistioCore.buildMap("k", "Pârtia Kalinderu", json)
+        val built = PistioCore.buildMap("k", "Pârtia Kalinderu", json, app.pistio.core.map.SkiAreaCatalog.EMPTY)
         val plain = OsmImporter.build("k", "Pârtia Kalinderu", json)
         val box = assertNotNull(built.boundingBox)
         assertEquals(BoundingBox.enclosing(plain.nodes), box)

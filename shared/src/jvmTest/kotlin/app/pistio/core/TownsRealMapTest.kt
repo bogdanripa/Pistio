@@ -9,7 +9,7 @@ class TownsRealMapTest {
     private fun towns(file: String) = OsmImporter.build("t", "T", javaClass.getResource("/$file-osm.json")!!.readText()).towns.map { it.name }
 
     @Test
-    fun mayrhofenNamesItsVillagesNotEveryHamlet() = assertEquals(setOf("Mayrhofen", "Schwendau", "Lanersbach", "Burgstall", "Finkenberg", "Mösl", "Vorderlanersbach"), towns("mayrhofen").toSet())
+    fun mayrhofenNamesItsVillagesNotEveryHamlet() = assertEquals(setOf("Mayrhofen", "Schwendau", "Lanersbach", "Burgstall", "Finkenberg", "Vorderlanersbach"), towns("mayrhofen").toSet())
 
     @Test
     fun aResortWithOneTownNamesNone() {

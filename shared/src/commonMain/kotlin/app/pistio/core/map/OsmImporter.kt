@@ -87,7 +87,9 @@ object OsmImporter {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun build(id: String, name: String, overpassJson: String, options: Options = Options.forResort(id)): ResortMap {
+    /** [skiAreas]: the ski areas of the world, to know which villages are resorts ([Towns.across]). */
+    fun build(id: String, name: String, overpassJson: String, options: Options = Options.forResort(id),
+              skiAreas: SkiAreaCatalog = SkiAreaCatalog.EMPTY): ResortMap {
         val response = json.decodeFromString(Response.serializer(), overpassJson)
         val osmNodes = HashMap<Long, Coordinate>()
         val nodeTags = HashMap<Long, Map<String, String>>()
@@ -374,7 +376,8 @@ object OsmImporter {
         }
 
         val towns = Towns.across(nodeTags.filterValues(Towns::isTown).mapNotNull { (osmId, tags) -> osmNodes[osmId]?.let { tags to it } },
-            lifts.flatMap { (_, nodes) -> listOf(g.coords[nodes.first()], g.coords[nodes.last()]) })
+            lifts.flatMap { (_, nodes) -> listOf(g.coords[nodes.first()], g.coords[nodes.last()]) },
+            BoundingBox.enclosing(g.coords)?.let { box -> skiAreas.areas.filter { box.contains(it.box.center) } }.orEmpty())
 
         return ResortMap(id, name, g.coords.toList(), g.edges.toList(), ways, pois.sortedBy { it.id }, ATTRIBUTION,
             places = Places.resolve(options.names, ways.values), heightMarks = marks, towns = towns).withSlopeColours()

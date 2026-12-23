@@ -4,6 +4,8 @@ import app.pistio.core.map.MapLabel
 import app.pistio.core.map.MapSymbol
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PisteMapStyle
+import app.pistio.core.map.SkiAreaCatalog
+import app.pistio.core.map.Towns
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -93,6 +95,33 @@ class TownsTest {
     fun aQuarterOfATownIsNotNamedBesideIt() {
         val towns = names(valleys + P("village", "Le Praz", 45.424, 6.630, 2))
         assertTrue("Courchevel" in towns && "Le Praz" !in towns)
+    }
+
+    /** Real data around Méribel (OpenStreetMap): its hamlet has no more stations near it than Belvedere, a few houses above. */
+    @Test
+    fun aVillageCalledLikeASkiAreaIsTheOneNamed() {
+        fun hamlet(name: String, lat: Double, lon: Double) = mapOf("place" to "hamlet", "name" to name) to Coordinate(lat, lon)
+        val places = listOf(hamlet("Belvedere", 45.39300, 6.57480), hamlet("Meribel-les-Allues", 45.39906, 6.56661),
+            hamlet("Morel", 45.40379, 6.56915), hamlet("Méribel-Mottaret", 45.37379, 6.58096), hamlet("Méribel Village", 45.41647, 6.56506),
+            hamlet("La Gittaz", 45.41196, 6.56169), mapOf("place" to "village", "name" to "Courchevel") to Coordinate(45.41410, 6.63499))
+        val lifts = listOf(45.39095, 6.56729, 45.38044, 6.55432, 45.39672, 6.57117, 45.38898, 6.59316, 45.40258, 6.56994, 45.40246, 6.57758,
+            45.40483, 6.57893, 45.39435, 6.58842, 45.41538, 6.56543, 45.40508, 6.57796, 45.39088, 6.56802, 45.37715, 6.56348,
+            45.39143, 6.56711, 45.38928, 6.58805, 45.39206, 6.56820, 45.39394, 6.57562, 45.39394, 6.57562, 45.39641, 6.58560,
+            45.40807, 6.56088, 45.39448, 6.56559, 45.42836, 6.55757, 45.40807, 6.56088, 45.39278, 6.56702, 45.39263, 6.56631,
+            45.39692, 6.57395, 45.39633, 6.57452, 45.39129, 6.56685, 45.39052, 6.55976, 45.39528, 6.57459, 45.39420, 6.57507,
+            45.39559, 6.57509, 45.39386, 6.57694, 45.40256, 6.58724, 45.40754, 6.60205, 45.39881, 6.58862, 45.38892, 6.59854,
+            45.38193, 6.56324, 45.38034, 6.55480, 45.40474, 6.57847, 45.40107, 6.58249, 45.39605, 6.57545, 45.39570, 6.57568,
+            45.40470, 6.57818, 45.40346, 6.57729, 45.39661, 6.58468, 45.39647, 6.58534,
+            45.37108, 6.58066, 45.34355, 6.57748, 45.37213, 6.58010, 45.37991, 6.59706,
+            45.37411, 6.58013, 45.37392, 6.57314, 45.37242, 6.58013, 45.36845, 6.57305, 45.37149, 6.57757, 45.37083, 6.57687,
+            45.41479, 6.63308, 45.39621, 6.62032, 45.41456, 6.63215, 45.40634, 6.61408, 45.41401, 6.63175, 45.41051, 6.61624)
+            .chunked(2).map { (lat, lon) -> Coordinate(lat, lon) }
+        val catalog = SkiAreaCatalog.parse("id\tname\tcountry\tminLat\tminLon\tmaxLat\tmaxLon\n" +
+            "e13d9d82f7\tMéribel\tFR\t45.3035\t6.4732\t45.4484\t6.6794\n23365b5cea\tCourchevel\tFR\t45.3653\t6.5777\t45.4412\t6.6858")
+        assertTrue("Belvedere" in Towns.across(places, lifts).map { it.name }, "without the ski areas")
+        assertEquals(setOf("Méribel", "Méribel-Mottaret", "Courchevel"), Towns.across(places, lifts, catalog.areas).take(3).map { it.name }.toSet())
+        assertFalse("Belvedere" in Towns.across(places, lifts, catalog.areas).map { it.name })
+        assertFalse("La Gittaz" in Towns.across(places, lifts, catalog.areas).map { it.name }, "one station, where two gondolas meet")
     }
 
     @Test
