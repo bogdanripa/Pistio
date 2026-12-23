@@ -114,6 +114,8 @@ struct BigStat: View {
             // One word per line at most: shrink rather than break "VERTICAL" into "VERTIC / AL".
             Text(label.uppercased()).font(.body(11, .bold)).tracking(0.8).foregroundStyle(labelColor).fitLines(2, scale: 0.6)
         }
+        // Three across: bigger, "DIFERENȚĂ" would break in the middle.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -47,6 +47,10 @@ struct SkiView: View {
         ((UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 1_000) < 700
     }
 
+    private var besideMic: Bool { largeText || compactHeight }
+    /// Where a new day's drawer opens: half way, or as a peek where half the numbers would cover the map's buttons.
+    private var firstStop: RecordingPanel.Stop { compactHeight ? .peek : .half }
+
     var body: some View { trackedBody.tracked("SkiView") }
 
     @ViewBuilder private var trackedBody: some View {
@@ -62,10 +66,11 @@ struct SkiView: View {
             VStack(spacing: 8) {
                 // At the largest text sizes the search bar and the cards leave no room for two buttons one above the
                 // other: "my location" sits beside the microphone instead of under it.
-                if !drawerFull, model.map != nil || largeText {
+                // On a short phone too; with the drawer half way up there it has no room for either: they wait for the peek.
+                if !drawerFull, !(compactHeight && model.recorder.isRecording && drawer == .half), model.map != nil || besideMic {
                     HStack(spacing: 4) {
                         Spacer()
-                        if largeText { locationButton }
+                        if besideMic { locationButton }
                         if model.map != nil { VoiceButton() }
                     }
                     .padding(.horizontal)
@@ -106,7 +111,7 @@ struct SkiView: View {
         // (and the whole screen) up under the status bar. minHeight 0 makes the frame take the space it's offered
         // even when the cards want more (without it, a flexible frame grows to its content).
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
-        .overlay(alignment: .topTrailing) { if !drawerFull, !largeText { locationButton } }
+        .overlay(alignment: .topTrailing) { if !drawerFull, !besideMic { locationButton } }
         #if DEBUG
         .overlay(alignment: .bottomLeading) {
             Text("\(spanKm)").font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
@@ -291,8 +296,8 @@ struct SkiView: View {
             centredOnMe = true
             camera = .region(BoundingBox.companion.around(c: me, metres: 3_000).region)
         }
-        // A new day opens the drawer half way again.
-        .onChange(of: model.recorder.isRecording) { _, _ in drawer = .half }
+        // A new day opens the drawer where it starts again.
+        .onChange(of: model.recorder.isRecording) { _, _ in drawer = firstStop }
         .onChange(of: model.map?.id) { _, _ in
             // An area you zoomed into: the camera stays where you put it.
             if model.autoResort.browsing { return }
@@ -770,6 +775,7 @@ struct RecordingPanel: View {
                 .contentShape(Rectangle().inset(by: -14))
                 .onTapGesture { withAnimation(.snappy) { stop = stop == .peek ? .half : stop == .half ? .full : .peek } }
                 .accessibilityLabel(sp.texts.showMoreOrLess)
+                .accessibilityIdentifier("drawerHandle").accessibilityAddTraits(.isButton)
             // One status line: pulsing dot, "Recording · Skiing" / "· On Chairlift 56" / "· Paused"; altitude on the right.
             HStack(spacing: 8) {
                 if recorder.isPaused {

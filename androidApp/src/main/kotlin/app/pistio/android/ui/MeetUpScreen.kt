@@ -143,7 +143,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                         Column(Modifier.weight(1f)) {
                             Text(f.name)
                             Text((if (f.isStale()) texts.lastSeenAt + " ${Format.time(f.updatedAt)}" else f.activity.label) +
-                                (f.currentWay?.let { " · $it" } ?: ""),
+                                (f.currentWay?.let { " · " + app.pistio.core.social.FriendCard.wayWords(it, vm.container.speech()) } ?: ""),
                                 style = MaterialTheme.typography.bodySmall, color = if (f.isStale()) Color(0xFFEF6C00) else Color.Gray)
                         }
                         Text(f.ability.label, color = Color.Gray)

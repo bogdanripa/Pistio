@@ -261,7 +261,7 @@ struct MeetUpView: View {
     }
 
     private func friendStatus(_ f: Friend) -> String {
-        let place = f.currentWay.map { " · \($0)" } ?? ""
+        let place = f.currentWay.map { " · " + FriendCard.shared.wayWords(way: $0, sp: model.speech) } ?? ""
         let age = f.isStale() ? texts.lastSeenAt + " \(Format.time(f.updatedAt))" : f.activity.label
         return age + place
     }

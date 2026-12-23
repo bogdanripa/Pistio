@@ -105,6 +105,11 @@ final class ScreenTourUITests: XCTestCase {
             shot("live-report-below")
             close()
         }
+        // On a short phone the drawer starts as a peek: half way up has the rest of the numbers and Finish.
+        if !el("finishSkiDay").exists {
+            _ = tap(id: "drawerHandle")
+            shot("recording-half-way")
+        }
         guard tap("finishSkiDay") else { return }
         shot("finish-question")
         guard tap("finishAndSave") else { return }
