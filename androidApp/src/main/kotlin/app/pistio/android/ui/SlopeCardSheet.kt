@@ -62,7 +62,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -215,7 +214,9 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     Text(SlopeCard.oneTap(sp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val haptic = LocalHapticFeedback.current
-                SlopeCard.reportOrder.chunked(2).forEach { pair ->
+                // At large text one per row, so a word like "Crowded" isn't split.
+                val perRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 1 else 2
+                SlopeCard.reportOrder.chunked(perRow).forEach { pair ->
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { k ->
                             val on = LiveReports.mine(all, vm.userId, map.id, way.id, k, now) != null
@@ -253,7 +254,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                                 MiniBadge(w)
                                 Spacer(Modifier.width(8.dp))
                                 Text(if (same.size > 1) "$name ×${same.size}" else name, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
