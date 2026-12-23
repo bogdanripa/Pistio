@@ -68,6 +68,8 @@ jobs:
         lang: [en, ro]
     env:
       IMAGE: system-images;android-35;google_apis;x86_64
+      # In regular ro the emulator vanished without a word at every recording day (no crash line, memory free): there it draws another way.
+      GPU: ${{ matrix.phone == 'regular' && matrix.lang == 'ro' && 'swangle_indirect' || 'swiftshader_indirect' }}
       ANDROID_AVD_HOME: /home/runner/.android/avd # avdmanager and the emulator look in different places by themselves
     steps:
       - uses: actions/checkout@v4
@@ -86,7 +88,7 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$SDK/avdmanager" create avd --force -n tour -k "$IMAGE" -d pixel_6
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -gpu "$GPU" -memory 4096 > emulator.log 2>&1 &
       - name: Phone is on
         run: timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
       - name: Build

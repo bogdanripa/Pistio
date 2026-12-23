@@ -20,11 +20,14 @@ $ADB logcat -c
 mkdir -p "$SHOTS"
 $ADB logcat > "$SHOTS/logcat-live.txt" 2>/dev/null &
 LIVE=$!
+# The pictures too, every half minute: a phone that dies takes its own with it.
+( while sleep 30; do $ADB pull /data/local/tmp/pistio-shots/. "$SHOTS"; done ) > /dev/null 2>&1 &
+PULL=$!
 # No device any more: adb waits for one forever.
 limit() { local s=$1; shift; "$@" & local p=$!; ( sleep "$s"; kill $p 2>/dev/null ) > /dev/null 2>&1 & local w=$!; wait $p; local r=$?; kill $w 2>/dev/null; return $r; }
 ./gradlew :androidApp:${TEST_TASK:-connectedDebugAndroidTest} ${GRADLE_EXTRA:-} ${ARGS[@]+"${ARGS[@]}"}
 rc=$?
-kill $LIVE 2>/dev/null
+kill $LIVE $PULL 2>/dev/null
 limit 120 $ADB pull /data/local/tmp/pistio-shots/. "$SHOTS" >/dev/null 2>&1
 limit 60 $ADB logcat -d > androidApp/build/outputs/uitest-logcat.txt
 if grep -E "FATAL EXCEPTION|ANR in app.pistio" -A6 androidApp/build/outputs/uitest-logcat.txt | grep -B2 -A6 "app.pistio.android"; then
