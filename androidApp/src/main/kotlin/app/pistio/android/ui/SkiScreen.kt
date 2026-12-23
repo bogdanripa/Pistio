@@ -1198,6 +1198,7 @@ private fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, a
 
 
 /** "Loading Sinaia…" right away; after 20 s "Still loading…" with Try again; on failure, why and Try again. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
     val name by vm.resorts.loadingName.collectAsStateWithLifecycle()
@@ -1217,25 +1218,20 @@ internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(since) { while (since != null) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
     val slow = since?.let { now - it > 20_000 } ?: false
-    Row(Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(50))
-        .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The button goes under the words when both don't fit on one line: beside it they were cut ("Mayrhofen Hippach nu s-a").
+    FlowRow(Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(20.dp))
+        .padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+        val words = MaterialTheme.typography.labelLarge
         val n = name
-        if (n != null) {
-            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(if (slow) sp.texts.stillLoadingFirstTimeCan(n)
-                 else sp.texts.loadingWithN(n),
-                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 2,
-                modifier = Modifier.weight(1f, fill = false))
-        } else failed?.let {
-            Text(sp.texts.couldntLoadWithName(it.name), style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+        Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+            if (n != null) {
+                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(if (slow) sp.texts.stillLoadingFirstTimeCan(n) else sp.texts.loadingWithN(n), style = words, color = MaterialTheme.colorScheme.onSurface)
+            } else failed?.let { Text(sp.texts.couldntLoadWithName(it.name), style = words, color = MaterialTheme.colorScheme.onSurface) }
         }
-        if (slow || failed != null) {
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = { vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                modifier = Modifier.height(32.dp)) { Text(sp.texts.tryAgain) }
-        }
+        if (slow || failed != null) Button(onClick = { vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+            modifier = Modifier.align(Alignment.CenterVertically).heightIn(min = 32.dp)) { Text(sp.texts.tryAgain) }
     }
 }
 

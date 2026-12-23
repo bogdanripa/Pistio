@@ -95,7 +95,7 @@ export function groupChatRoutes(ctx) {
       const t = now();
       const urgent = URGENT.has(row.code);
       const to = (await q(
-        `SELECT p.user_id, p.token, p.platform, p.env, p.lang, p.chat, l.activity, l.paused, l.updated_at
+        `SELECT p.user_id, p.token, p.platform, p.env, p.lang, p.chat, p.receipts, l.activity, l.paused, l.updated_at
            FROM group_members gm JOIN push_tokens p ON p.user_id = gm.user_id LEFT JOIN locations l ON l.user_id = gm.user_id
           WHERE gm.group_id = $1 AND gm.user_id <> $2 AND gm.user_id NOT LIKE 'review:%' AND ${NOT_BLOCKED('$2', 'gm.user_id')}
             ${urgent ? '' : `AND ${allows('messages', 'gm.user_id')}`}`, [row.group_id, row.from_id])).rows;
@@ -111,7 +111,7 @@ export function groupChatRoutes(ctx) {
           const lang = p.lang || 'en';
           // Apps from before group chat show it as a group notice (they have no chat to open).
           const out = await push.send([p], { title: groupName, body: `${fromName}: ${groupText(row, lang)}`, quiet: !urgent && isSkiing(p, t),
-            data: p.chat ? data : { kind: 'group', groupId: row.group_id }, badge });
+            data: p.chat ? data : { kind: 'group', groupId: row.group_id }, badge, wake: true });
           gone = gone.concat(out.gone || []);
         }
       };

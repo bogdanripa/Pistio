@@ -102,13 +102,16 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
     var correcting by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf(false) }
     var thanks by remember(way.id) { mutableStateOf<String?>(null) }
-    val names = remember(aliases, way.id) { sp.aliases?.forWay(way.id).orEmpty() }
+    // From the names as they are now: [sp] was made before the last change to them.
+    val names = remember(aliases, way.id) { vm.container.speech().aliases?.forWay(way.id).orEmpty() }
     val canReport = remember(rec.lastPoint, map.id) { vm.canReport() }
     val accent = if (way.isLift) Brand.Blue else way.color
     val now = Time.now()
     val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
 
-    Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+    // Another slope picked from this card opens at its top, not where the last one was scrolled to.
+    val scroll = androidx.compose.runtime.key(way.id) { rememberScrollState() }
+    Column(Modifier.verticalScroll(scroll).navigationBarsPadding()) {
         // Header: night navy, the slope's colour stripe and a thin white one, badge, name, live line.
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).background(Brand.Night)
             .drawBehind {
