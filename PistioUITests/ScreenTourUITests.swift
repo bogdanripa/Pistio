@@ -476,6 +476,7 @@ final class ScreenTourUITests: XCTestCase {
             if tap(id: "sendReport") {
                 sleep(1)
                 shot("closed-for-good-sent-largest-text")
+                for _ in 0..<4 where !el("closedForGood.undo").isHittable { pageDown() }
                 _ = tap(id: "closedForGood.undo")
                 sleep(1)
             }
