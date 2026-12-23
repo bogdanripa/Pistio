@@ -42,4 +42,18 @@ class SkiMapCleanupTest {
             assertTrue(dropped.size * 10 <= lifts(before).size, "$id dropped too many: $dropped")
         }
     }
+
+    @Test
+    fun whatIsClosedForGoodIsLeftOff() {
+        // Poiana Brașov: two old platters marked disused, and Slalom, marked abandoned.
+        val ids = OsmImporter.build("poiana-brasov", "Poiana Brașov", load("poiana-osm.json")).ways.keys
+        for (id in listOf(151628776, 244807624, 1410891732)) assertTrue("osm-way-$id" !in ids, "$id is still there")
+
+        fun gone(vararg t: Pair<String, String>) = OsmImporter.closedForGood(mapOf(*t))
+        assertTrue(gone("aerialway" to "chair_lift", "abandoned" to "yes")) // Sinaia's old Valea Dorului chair
+        assertTrue(gone("piste:type" to "downhill", "piste:abandoned" to "yes"))
+        assertTrue(!gone("piste:type" to "downhill", "piste:status" to "closed")) // for now
+        assertTrue(!gone("piste:type" to "downhill", "highway" to "track", "abandoned" to "yes")) // the road is
+        assertTrue(!gone("aerialway" to "chair_lift", "abandoned" to "no"))
+    }
 }

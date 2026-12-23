@@ -11,6 +11,7 @@ import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { areaPoints, createTerrain, findArea } from './areapoints.js';
 import { createStore } from './backup.js';
+import { closedForGood, CLOSED_RULES } from './closedways.js';
 import { mapQuery, parseCatalog, PRESETS, queryKey, roundBox } from './overpass.js';
 
 const gzip = promisify(zlib.gzip);
@@ -36,6 +37,7 @@ CREATE TABLE IF NOT EXISTS map_files (
   complete boolean NOT NULL DEFAULT true,
   opened_at double precision
 );
+ALTER TABLE map_files ADD COLUMN IF NOT EXISTS closed_rules integer NOT NULL DEFAULT 0;
 `;
 
 export const fileKey = (id) => `${FOLDER}/${id}.json`;
@@ -49,10 +51,14 @@ export function createMapStore(env, fetchImpl) {
 /** The areas that get a file: the presets, then the catalog, biggest first. */
 export const mapAreas = (tsv) => [...Object.entries(PRESETS).map(([id, box]) => ({ id, box })), ...parseCatalog(tsv)];
 
-/** An Overpass answer as it's published: compact, without the timestamps, with the licence. Throws if it isn't one. */
+/**
+ * An Overpass answer as it's published: compact, without the timestamps and without the slopes and lifts that are
+ * closed for good, with the licence. Throws if it isn't one.
+ */
 export function tidy(body) {
-  const { elements } = JSON.parse(body);
-  if (!Array.isArray(elements)) throw new Error('no elements');
+  const { elements: all } = JSON.parse(body);
+  if (!Array.isArray(all)) throw new Error('no elements');
+  const elements = all.filter((e) => !closedForGood(e));
   const ways = elements.filter((e) => e.type === 'way' && (e.tags?.['piste:type'] || e.tags?.aerialway)).length;
   const text = JSON.stringify({ copyright: 'Map data © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright', elements });
   return { text, ways };
@@ -77,12 +83,12 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
       return false;
     }
     await store.put(fileKey(a.id), await gzip(text, { level: 9 }), HEADERS);
-    await q(`INSERT INTO map_files (id, fetched_at, ways, complete) VALUES ($1, $2, $3, $4)
-             ON CONFLICT (id) DO UPDATE SET fetched_at = EXCLUDED.fetched_at, ways = EXCLUDED.ways, complete = EXCLUDED.complete, doubt = NULL`,
-    [a.id, fetchedAt, ways, complete]);
+    await q(`INSERT INTO map_files (id, fetched_at, ways, complete, closed_rules) VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (id) DO UPDATE SET fetched_at = EXCLUDED.fetched_at, ways = EXCLUDED.ways, complete = EXCLUDED.complete, closed_rules = EXCLUDED.closed_rules, doubt = NULL`,
+    [a.id, fetchedAt, ways, complete, CLOSED_RULES]);
     // The database copy has done its job.
     await q('DELETE FROM overpass_cache WHERE key = ANY($1)', [[queryKey(mapQuery(a.box)), queryKey(mapQuery(a.box, { peaks: false }))]]);
-    await notePoints(a, body).catch((e) => log.error(`maps: points of ${a.id}`, e.message));
+    await notePoints(a, text).catch((e) => log.error(`maps: points of ${a.id}`, e.message));
     return true;
   }
 
@@ -141,6 +147,33 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
       await sleep(pauseMs);
     }
     if (ids.length) log.log(`maps: points worked out for ${n} of ${ids.length} areas`);
+    return n;
+  }
+
+  /**
+   * Takes what's closed for good out of the maps published before the current rules (closedways.js), from the files
+   * themselves: nothing is fetched, and a file without any stays as it is. A failed one waits for the next run.
+   */
+  async function dropClosed({ pauseMs = POINTS_PAUSE_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    const ids = (await q('SELECT id FROM map_files WHERE closed_rules < $1 ORDER BY opened_at DESC NULLS LAST, ways DESC', [CLOSED_RULES])).rows;
+    let n = 0;
+    for (const { id } of ids) {
+      const a = areas.find((x) => x.id === id);
+      if (!a) continue;
+      try {
+        const body = await read(a);
+        if (!body) continue;
+        const { text, ways } = tidy(body);
+        if (ways && text !== body) {
+          await store.put(fileKey(id), await gzip(text, { level: 9 }), HEADERS);
+          await notePoints(a, text).catch((e) => log.error(`maps: points of ${id}`, e.message));
+          n++;
+        }
+        await q('UPDATE map_files SET closed_rules = $2, ways = CASE WHEN $3 > 0 THEN $3 ELSE ways END WHERE id = $1', [id, CLOSED_RULES, ways]);
+      } catch (e) { log.error(`maps: closed ways of ${id}`, e.message); }
+      await sleep(pauseMs);
+    }
+    if (ids.length) log.log(`maps: took what's closed for good out of ${n} of ${ids.length} areas`);
     return n;
   }
 
@@ -210,5 +243,5 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     } finally { running = false; }
   }
 
-  return { get, run, due, publish, points, fillPoints };
+  return { get, run, due, publish, points, fillPoints, dropClosed };
 }
