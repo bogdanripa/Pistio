@@ -138,6 +138,8 @@ final class ScreenTourUITests: XCTestCase {
         tab(1)
         sleep(3)
         shot("friends")
+        let meetUp = el("meetUp").frame.height
+        XCTAssertTrue((47...56).contains(meetUp), "“Meet up” is \(meetUp) pt high")
         pageDown()
         shot("friends-below")
         pageDown()

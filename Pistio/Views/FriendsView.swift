@@ -148,7 +148,22 @@ private struct HeroLabel: LabelStyle {
             if wide { configuration.title.multilineTextAlignment(.leading) } else { configuration.title.lineLimit(1) }
         }
         .font(.body(16, .bold))
-        .frame(maxWidth: wide ? .infinity : nil, minHeight: 34)
+        .frame(maxWidth: wide ? .infinity : nil)
+    }
+}
+
+/// A header button is 48 pt high: these are used sitting down. The system's own sizes add padding we don't control (64 pt in build 44).
+private struct HeroButton: ButtonStyle {
+    let fill: Color
+    let ink: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(ink)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .frame(minHeight: 48)
+            .background(fill, in: Capsule()).contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -165,16 +180,15 @@ private struct FriendsHero: View {
                 HStack(spacing: 10) { buttons(sp) }.labelStyle(HeroLabel(wide: false)).fixedSize()
                 VStack(spacing: 10) { buttons(sp) }.labelStyle(HeroLabel(wide: true))
             }
-            .controlSize(.large)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1) // past that two buttons fill the whole screen
             .padding(.top, 14)
         }
     }
 
     @ViewBuilder private func buttons(_ sp: Speech) -> some View {
-        InviteButton(group: nil, prominent: true)
-        Button(action: meetUp) { Label(GroupChat.shared.meetUp(sp: sp), systemImage: "mappin.and.ellipse").fontWeight(.bold) }
-            .buttonStyle(.borderedProminent).tint(CardColor.sent).foregroundStyle(.white)
+        InviteButton(group: nil)
+        Button(action: meetUp) { Label(GroupChat.shared.meetUp(sp: sp), systemImage: "mappin.and.ellipse") }
+            .buttonStyle(HeroButton(fill: CardColor.sent, ink: .white))
             .accessibilityIdentifier("meetUp")
     }
 }
@@ -183,7 +197,6 @@ private struct FriendsHero: View {
 struct InviteButton: View {
     @Environment(AppModel.self) private var model
     let group: SkiGroup?
-    var prominent = false
     @State private var message: String?
     @State private var askNearby = false
     @State private var shaking = false
@@ -195,13 +208,9 @@ struct InviteButton: View {
             // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
             if group == nil { askNearby = true } else { shareLink() }
         } label: {
-            Label(prominent ? sp.texts.addAFriend : sp.texts.invite,
-                  systemImage: prominent ? "person.crop.circle.badge.plus" : "square.and.arrow.up")
-                .fontWeight(prominent ? .bold : .regular)
+            Label(sp.texts.addAFriend, systemImage: "person.crop.circle.badge.plus")
         }
-        .buttonStyle(.borderedProminent)
-        .tint(prominent ? .brandTeal : .brandBlue)
-        .foregroundStyle(prominent ? Color.brandNavy : .white)
+        .buttonStyle(HeroButton(fill: .brandTeal, ink: .brandNavy))
         .confirmationDialog(sp.texts.itIsYourFriendNextTo,
                             isPresented: $askNearby, titleVisibility: .visible) {
             Button(sp.texts.yesShakePhonesTogether) { shaking = true }
