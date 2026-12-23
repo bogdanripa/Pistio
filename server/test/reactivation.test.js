@@ -12,6 +12,7 @@ test('daily metrics retain aggregates and match notice, account, device and time
   t.after(() => db.end());
   await db.query('BEGIN');
   await db.query('CREATE TEMP TABLE logs (id serial, ts timestamptz, user_id text, platform text, device_id text, category text, event text, data jsonb)');
+  await db.query(`CREATE TEMP TABLE account_kinds AS SELECT * FROM (VALUES ('userA', 'skier'), ('userB', 'skier'), ('robot', 'once'), ('review:play', 'sandbox')) v(id, kind)`);
   await db.query(REACTIVATION_SCHEMA.replace('CREATE TABLE', 'CREATE TEMP TABLE'));
   const cutoff = new Date('2026-12-22T00:00:00Z');
   const log = (event, hours, noticeId, action, account = 'userA', device = 'phone') =>
@@ -22,6 +23,7 @@ test('daily metrics retain aggregates and match notice, account, device and time
         : { noticeId, action, kind: 'welcome' })]);
   await log('screen', 2);
   await log('access', 1);
+  for (const who of ['robot', 'review:play']) { await log('screen', 2, null, null, who, who); await log('scheduled', 40, who, null, who, who); }
   await log('scheduled', 10, 'too-new');
   await log('scheduled', 40, 'a');
   await log('scheduled', 40, 'a');
@@ -40,6 +42,7 @@ test('daily metrics retain aggregates and match notice, account, device and time
   await rollup(db, cutoff);
   const latest = async () => (await db.query('SELECT * FROM reactivation_daily ORDER BY cutoff DESC LIMIT 1')).rows[0];
   const row = await latest();
+  assert.equal(row.access_counts[0].active_users, 1, 'store robots and reviewers are left out');
   assert.equal(row.access_counts[0].notifications_off, 1);
   assert.deepEqual(row.notification_counts, [{ platform: 'ios', kind: 'welcome', scheduled: 3, accounts: 1,
     interacted: 3, declined: 1, opened: 2, started: 2, after_open: 1 }]);

@@ -6,7 +6,7 @@ The server creates `reactivation_daily` during migration. At startup and shortly
 
 ## Reading the numbers
 
-- An account is active on a platform if an authenticated batch includes a screen view dated within the seven days before the UTC cutoff. A person using both platforms can count on both. Review accounts are included. Authentication identifies the uploader of a buffered batch.
+- An account is active on a platform if an authenticated batch includes a screen view dated within the seven days before the UTC cutoff. A person using both platforms can count on both. Only skiers count: store robots, reviewers and test accounts are left out (the view `account_kinds`, `server/overview.js`). Authentication identifies the uploader of a buffered batch.
 - Prefer the latest explicit settings snapshot for that account and platform across devices. Older clients provide partial evidence from monitoring events. Missing evidence is unknown. A missing grant can mean the system never asked. Android notification access is app-wide and individual channels may still be muted.
 - For a live rolling seven-day check run `psql "$DATABASE_URL" -f server/reports/background-access.sql` from the repository root using a read-only connection.
 - Notification counts cover the seven days ending one day earlier. Only the new clients emit matching random notice IDs. Old nudge logs cannot establish scheduling or interaction. Scheduling means the operating system accepted a request. Delivery and reading are unobserved.

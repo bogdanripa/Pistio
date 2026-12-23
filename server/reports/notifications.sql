@@ -5,7 +5,7 @@ WITH events AS (
            data->>'noticeId' AS notice, data->>'kind' AS kind, data->>'action' AS action
     FROM logs
     WHERE ts >= $1::timestamptz - interval '192 hours' AND ts < $1
-      AND user_id IS NOT NULL AND user_id <> '' AND platform IN ('ios', 'android')
+      AND user_id IN (SELECT id FROM account_kinds WHERE kind = 'skier') AND platform IN ('ios', 'android')
       AND device_id IS NOT NULL AND device_id NOT IN ('', 'unknown')
       AND ((category = 'presence' AND event IN ('scheduled', 'interaction'))
         OR (category = 'recording' AND event = 'start'))
