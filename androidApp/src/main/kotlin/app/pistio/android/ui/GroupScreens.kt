@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -306,7 +307,9 @@ fun SkiModeChip(vm: AppViewModel, modifier: Modifier = Modifier) {
     val current = SkiMode.group(graph, mode, Time.now())
     var open by remember { mutableStateOf(false) }
     Column(modifier) {
-        androidx.compose.material3.FilledTonalButton(onClick = { open = true },
+        // As tall as the chips next to it (Report, Toilets, Food), at every text size.
+        androidx.compose.material3.FilledTonalButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 32.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
             colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                 containerColor = if (current != null) Brand.Navy else MaterialTheme.colorScheme.surface,
                 contentColor = if (current != null) Color.White else MaterialTheme.colorScheme.onSurface)) {
