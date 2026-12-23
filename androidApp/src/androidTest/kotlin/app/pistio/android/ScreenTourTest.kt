@@ -5,12 +5,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.pistio.android.data.PresenceManager
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Texts
 import org.junit.After
@@ -42,6 +45,8 @@ class ScreenTourTest {
     @After fun switchesOff() {
         used.forEach { T.shell("setprop debug.pistio.$it 0") }
         T.shell("settings put system font_scale 1.0")
+        PresenceManager.forceUndo = false
+        PresenceManager.forceAccuracyOff = false
     }
 
     @Test fun t01_firstOpen() {
@@ -87,8 +92,19 @@ class ScreenTourTest {
             vm { it.selectedWay.value = way }
             rule.waitFor(hasTestTag("take_me_to"), 15_000)
             shot("03-slope-card"); down(); shot("03-slope-card-below"); down(); shot("03-slope-card-end")
-            vm { it.selectedWay.value = null }
         }
+        step("nickname") {
+            rule.tapText(texts.nicknameIt)
+            shot("03-nickname")
+            rule.onNode(hasTestTag("nickname")).performTextInput("N1")
+            rule.tapText(texts.save)
+            // Saved: now it's listed, to change or remove.
+            rule.tapText(texts.nicknameIt)
+            shot("03-nickname-saved")
+            check(rule.has("“N1”")) { "the saved nickname isn't listed" }
+            rule.tapText(texts.cancel)
+        }
+        vm { it.selectedWay.value = null }
         step("lift") {
             val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift } ?: error("no lift")
             vm { it.selectedWay.value = lift }
@@ -137,9 +153,48 @@ class ScreenTourTest {
         }
     }
 
+    /** A day that started by itself: Undo in the drawer, closed and half way up, and its question. */
+    @Test fun t04b_dayStartedByItself() {
+        PresenceManager.forceUndo = true
+        start(mayrhofen)
+        step("started by itself") {
+            rule.waitFor(hasTestTag("start_panel"), 120_000)
+            rule.tapText(texts.start)
+            rule.waitFor(hasTestTag("started_by_itself"))
+            shot("04-started-by-itself")
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            T.inst.runOnMainSync { T.c.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(map, mayrhofen, app.pistio.core.Time.now()), isDemo = false) }
+            Thread.sleep(4_000)
+            shot("04-started-by-itself-runs"); tapTag("drawer_handle"); shot("04-started-by-itself-next")
+        }
+        step("undo") {
+            tapTag("undo_auto_start")
+            rule.waitText(texts.dropThisRecording)
+            shot("04-undo-question")
+            rule.tapText(texts.dropIt)
+            rule.waitFor(hasTestTag("start_panel"), 20_000)
+        }
+    }
+
+    @Test fun t04c_dayStartedByItselfLargestText() {
+        T.shell("settings put system font_scale 2.0")
+        PresenceManager.forceUndo = true
+        start(mayrhofen)
+        step("started by itself, largest text") {
+            rule.waitFor(hasTestTag("start_panel"), 120_000)
+            T.inst.runOnMainSync { T.c.tracker.startRecording() }
+            rule.waitFor(hasTestTag("started_by_itself"))
+            shot("04-started-by-itself-largest-text")
+            tapTag("undo_auto_start")
+            rule.waitText(texts.dropThisRecording)
+            shot("04-undo-question-largest-text")
+            rule.tapText(texts.dropIt)
+        }
+    }
+
     @Test fun t05_friends() {
         start(T.AWAY, "demogroup")
-        step("friends") { friends(); shot("05-friends", rowsMayCut = true); down(); shot("05-friends-below", rowsMayCut = true); up() }
+        step("friends") { friends(); shot("05-friends", rowsMayCut = true); down(); shot("05-friends-below", rowsMayCut = true); down(); shot("05-friends-end", rowsMayCut = true); up(); up() }
         step("add a friend") {
             rule.tapText(texts.addAFriend, substring = true)
             rule.waitText(texts.noFindThemOnPistio)
@@ -147,6 +202,11 @@ class ScreenTourTest {
             rule.tapText(texts.noFindThemOnPistio)
             shot("05-find-a-friend")
             T.device.pressBack()
+        }
+        step("send a link") {
+            rule.tapText(texts.addAFriend, substring = true)
+            rule.tapText(texts.noSendALink)
+            shareSheetStays("05-share-friend-link")
         }
         step("shake") {
             rule.tapText(texts.addAFriend, substring = true)
@@ -158,6 +218,9 @@ class ScreenTourTest {
         step("friend card") {
             tapTag("friend_row")
             shot("05-friend-card"); down(); shot("05-friend-card-below")
+            tapTag("remove_friend")
+            shot("05-remove-friend-question")
+            rule.tapText(app.pistio.core.social.FriendCard.cancel(T.c.speech()))
             tapTag("report_or_block")
             shot("05-report-or-block")
             closeCard()
@@ -202,9 +265,23 @@ class ScreenTourTest {
             repeat(5) { down(); shot("09-more-${it + 1}") }
         }
         step("notifications") { reopenMore(); rule.tapText(texts.notifications); shot("09-notifications"); down(); shot("09-notifications-below") }
+        step("location accuracy off") {
+            PresenceManager.forceAccuracyOff = true
+            T.grantLocation(background = true)
+            reopenMore(); rule.tapText(texts.notifications)
+            rule.waitFor(hasTestTag("accuracy_on"))
+            shot("09-notifications-accuracy-off")
+        }
         step("improve the map") { reopenMore(); rule.tapText(texts.improveTheMap); shot("09-improve-the-map"); down(); shot("09-improve-the-map-below") }
         step("report a problem") { reopenMore(); rule.tapText(texts.reportAProblem); shot("09-report-a-problem"); T.device.pressBack() }
         step("delete account") { reopenMore(); rule.tapText(texts.deleteAccount); shot("09-delete-question"); rule.tapText(texts.cancel) }
+    }
+
+    /** Both share buttons of the Founding Skier card, with an earned badge. */
+    @Test fun t09b_foundingSkierShare() {
+        start(T.AWAY, "demobadge")
+        step("share badge") { reopenMore(); rule.tapText(texts.shareMyBadge); shareSheetStays("09-share-badge") }
+        step("invite friends") { reopenMore(); rule.waitText(texts.inviteFriends); rule.onNode(hasText(texts.inviteFriends)).performScrollTo(); shot("09-founding-skier"); rule.tapText(texts.inviteFriends); shareSheetStays("09-share-invite") }
     }
 
     @Test fun t10_offline() {
@@ -223,6 +300,35 @@ class ScreenTourTest {
                 shot("11-${tab.name.lowercase()}-largest-text", rowsMayCut = tab == Tab.FRIENDS)
                 if (tab == Tab.SKI) { microphone(); rule.waitText(texts.report) }
             }
+        }
+    }
+
+    @Test fun t12_myMessages() {
+        start(T.AWAY, "demogroup", "demomine")
+        myMessages("")
+    }
+
+    @Test fun t13_myMessagesLargestText() {
+        T.shell("settings put system font_scale 2.0")
+        start(T.AWAY, "demogroup", "demomine")
+        myMessages("-largest-text")
+    }
+
+    /** The checkmarks: a friend's chat and a group's, both ending with messages of mine (sent, delivered, read, waiting). */
+    private fun myMessages(suffix: String) {
+        val n = if (suffix.isEmpty()) "12" else "13"
+        step("my messages, friend$suffix") {
+            friends()
+            tapTag("friend_row") // Ana, the first by name
+            rule.waitFor(hasTestTag("conversation"))
+            shot("$n-my-messages-friend$suffix"); down(); shot("$n-my-messages-friend-below$suffix")
+            closeCard()
+        }
+        step("my messages, group$suffix") {
+            friends()
+            tapTag("group_row")
+            rule.waitFor(hasTestTag("conversation"))
+            shot("$n-my-messages-group$suffix"); up(); shot("$n-my-messages-group-above$suffix")
         }
     }
 
@@ -279,6 +385,16 @@ class ScreenTourTest {
 
     private fun down() = swipe(0.75, 0.25)
     private fun up() = swipe(0.3, 0.8)
+
+    /** The phone's own share sheet opens and is still there a few seconds later. */
+    private fun shareSheetStays(name: String) {
+        Thread.sleep(4_000)
+        T.shot(name)
+        val front = T.device.currentPackageName
+        T.device.pressBack()
+        Thread.sleep(1_000)
+        check(front != T.PKG) { "the share sheet closed by itself" }
+    }
 
     private fun closeKeyboard() {
         if (T.shell("dumpsys input_method").contains("mInputShown=true")) T.device.pressBack()

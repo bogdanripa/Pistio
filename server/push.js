@@ -68,7 +68,8 @@ function apnsHttp2(host, path, headers, body) {
 }
 
 /**
- * send(tokens, { title, body, data, quiet?, silent?, ttlS?, badge? }) where tokens are rows { token, platform, env }. Resolves
+ * send(tokens, { title, body, data, quiet?, silent?, wake?, ttlS?, badge? }) where tokens are rows { token, platform, env }.
+ * [wake]: the app runs for a moment when it arrives (only on phones whose app has something to do then: `receipts`). Resolves
  * { sent, gone: [token…], skipped, failed } and never throws. [apnsRequest] and [fetchImpl] are for tests.
  */
 export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest = apnsHttp2, log = console } = {}) {
@@ -116,6 +117,8 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
       : {
         // Quiet (no sound, straight to the list) while they're on a run or a lift: not chatty while skiing.
         aps: { alert: { title: msg.title, body: msg.body }, 'thread-id': msg.data?.kind || 'pistio',
+          // A message: the app says it's here (receipts.js). Android's always runs.
+          ...(t.receipts && msg.wake ? { 'content-available': 1 } : {}),
           // The icon's number, only where the app can clear it (groupchat.js).
           ...(t.chat && Number.isInteger(msg.badge) ? { badge: msg.badge } : {}),
           ...(msg.quiet ? { 'interruption-level': 'passive' } : { sound: 'default' }) },
@@ -181,7 +184,7 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
 
 /**
  * One log line for a message's pushes: how many phones it was for, and how many Apple and Google took ("sent" is what
- * they accepted, not what a phone showed). No people, no words. 0 phones: nobody to reach, or they turned messages off.
+ * they accepted, not what a phone showed); [quiet] is whether, or on how many, it was silent because they ski. No people, no words. 0 phones: nobody to reach, or they turned messages off.
  */
 export function logPushes(log, what, phones, outs, quiet) {
   const sum = (f) => outs.reduce((n, o) => n + (f(o) || 0), 0);

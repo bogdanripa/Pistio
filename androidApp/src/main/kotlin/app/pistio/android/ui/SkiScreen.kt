@@ -837,6 +837,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     var now by remember { mutableDoubleStateOf(Time.now()) }
     var confirm by remember { mutableStateOf(false) }
+    var confirmUndo by remember { mutableStateOf(false) }
     var drag by remember { mutableFloatStateOf(0f) }
     val currentStop by androidx.compose.runtime.rememberUpdatedState(stop)
     LaunchedEffect(Unit) { while (true) { now = Time.now(); kotlinx.coroutines.delay(1000) } }
@@ -886,7 +887,17 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
                 letterSpacing = 0.8.sp, modifier = Modifier.padding(bottom = 6.dp)) }
         }
         Spacer(Modifier.height(10.dp))
-        if (st.runs == 0) {
+        // Undo stands in for the hint, the last run and the queue: the closed drawer has no room for one line more.
+        val undo = remember(now.toLong(), s.startedAt) { vm.container.presence.undo(s.startedAt) }
+        val canUndo = undo != app.pistio.core.presence.AutoStart.Undo.HIDDEN
+        val undoLine = @Composable {
+            StartedByItself(sp) {
+                if (undo == app.pistio.core.presence.AutoStart.Undo.ASK) confirmUndo = true
+                else vm.container.presence.undoAutoStart("app")
+            }
+        }
+        if (canUndo && st.runs == 0) undoLine()
+        else if (st.runs == 0) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
                 Icon(Icons.Filled.DownhillSkiing, null, tint = Brand.Teal)
                 Spacer(Modifier.width(10.dp))
@@ -899,7 +910,8 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
             LiveStat(Format.distanceNumber(st.downhillDistance), Format.distanceUnit(st.downhillDistance), sp.texts.skiedTitle, Modifier.weight(1f))
         }
         // The run just finished, readable at a glance on the lift, whatever the drawer's height.
-        if (stop < 2) app.pistio.core.activity.DayTimeline.lastRun(s.runs, s.state == app.pistio.core.activity.ActivityKind.SKIING, sp)?.let {
+        if (canUndo) { if (st.runs > 0) undoLine() }
+        else if (stop < 2) app.pistio.core.activity.DayTimeline.lastRun(s.runs, s.state == app.pistio.core.activity.ActivityKind.SKIING, sp)?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f),
                 modifier = Modifier.testTag("last_run"))
@@ -916,7 +928,7 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
             val now by androidx.compose.runtime.produceState(System.currentTimeMillis() / 1000.0) {
                 while (true) { kotlinx.coroutines.delay(30_000); value = System.currentTimeMillis() / 1000.0 }
             }
-            queue?.let { q -> q.drawerLine(now, sp, mapState?.first?.ways?.get(q.liftId))?.let { line -> q to line } }?.let { (q, line) ->
+            queue?.takeIf { !canUndo }?.let { q -> q.drawerLine(now, sp, mapState?.first?.ways?.get(q.liftId))?.let { line -> q to line } }?.let { (q, line) ->
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(9.dp).background(q.level.color, CircleShape))
@@ -971,6 +983,29 @@ private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int
         confirmButton = { TextButton(onClick = { app.pistio.android.Usage.tap("finish", mapOf("points" to vm.tracker.state.value.pointCount)); confirm = false; vm.container.finishByHand() }) { Text(sp.texts.finish) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.texts.keepRecording) } },
     )
+    if (confirmUndo) AlertDialog(
+        onDismissRequest = { confirmUndo = false },
+        title = { Text(sp.texts.dropThisRecording) },
+        text = { Text(sp.texts.whatsRecordedSoFarIsnt) },
+        confirmButton = { TextButton(onClick = { confirmUndo = false; vm.container.presence.undoAutoStart("app") }) { Text(sp.texts.dropIt) } },
+        dismissButton = { TextButton(onClick = { confirmUndo = false }) { Text(sp.texts.keepRecording) } },
+    )
+}
+
+/** "Started by itself   Undo": on one line, or Undo underneath when the text is too large for that. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun StartedByItself(sp: Speech, onUndo: () -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+            Text(sp.texts.startedByItself, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                color = Color.White.copy(alpha = 0.85f), modifier = Modifier.testTag("started_by_itself"))
+        }
+        TextButton(onClick = onUndo, Modifier.heightIn(min = 48.dp).testTag("undo_auto_start"),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
+            Text(sp.texts.undo, color = Brand.Teal, fontWeight = FontWeight.ExtraBold)
+        }
+    }
 }
 
 /** "3  1.2 km · 340 m down · 4 min   62 km/h" */
@@ -1153,6 +1188,7 @@ private fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, a
 
 
 /** "Loading Sinaia…" right away; after 20 s "Still loading…" with Try again; on failure, why and Try again. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
     val name by vm.resorts.loadingName.collectAsStateWithLifecycle()
@@ -1172,25 +1208,20 @@ internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(since) { while (since != null) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
     val slow = since?.let { now - it > 20_000 } ?: false
-    Row(Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(50))
-        .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The button goes under the words when both don't fit on one line: beside it they were cut ("Mayrhofen Hippach nu s-a").
+    FlowRow(Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(20.dp))
+        .padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+        val words = MaterialTheme.typography.labelLarge
         val n = name
-        if (n != null) {
-            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(if (slow) sp.texts.stillLoadingFirstTimeCan(n)
-                 else sp.texts.loadingWithN(n),
-                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 2,
-                modifier = Modifier.weight(1f, fill = false))
-        } else failed?.let {
-            Text(sp.texts.couldntLoadWithName(it.name), style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+        Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+            if (n != null) {
+                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(if (slow) sp.texts.stillLoadingFirstTimeCan(n) else sp.texts.loadingWithN(n), style = words, color = MaterialTheme.colorScheme.onSurface)
+            } else failed?.let { Text(sp.texts.couldntLoadWithName(it.name), style = words, color = MaterialTheme.colorScheme.onSurface) }
         }
-        if (slow || failed != null) {
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = { vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                modifier = Modifier.height(32.dp)) { Text(sp.texts.tryAgain) }
-        }
+        if (slow || failed != null) Button(onClick = { vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+            modifier = Modifier.align(Alignment.CenterVertically).heightIn(min = 32.dp)) { Text(sp.texts.tryAgain) }
     }
 }
 

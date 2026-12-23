@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
@@ -65,13 +66,12 @@ import kotlinx.coroutines.launch
 
 /**
  * Friends (approved mockup, Dec 22): add a friend or meet up, groups with their last message (a tap opens the chat),
- * friends with an unseen message or where they are, and the names your group uses for lifts.
+ * friends with an unseen message or where they are, and people I blocked.
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun FriendsScreen(vm: AppViewModel) {
     val graph by vm.social.graph.collectAsStateWithLifecycle()
-    val aliases by vm.social.aliases.collectAsStateWithLifecycle()
     val live by vm.friends.friends.collectAsStateWithLifecycle()
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     val mapState by vm.mapState.collectAsStateWithLifecycle()
@@ -79,8 +79,6 @@ fun FriendsScreen(vm: AppViewModel) {
     val now = Time.now()
     val groups = graph.activeGroups(now)
     var newGroup by remember { mutableStateOf(false) }
-    var nickname by remember { mutableStateOf<MapWay?>(null) }
-    var pickWay by remember { mutableStateOf(false) }
     var meetUp by remember { mutableStateOf(false) }
     var friendSheet by remember { mutableStateOf<String?>(null) }
     val openGroup by vm.groupChat.collectAsStateWithLifecycle()
@@ -201,25 +199,7 @@ fun FriendsScreen(vm: AppViewModel) {
                 }
             }
 
-            Spacer(Modifier.heightIn(min = 8.dp))
-            FriendCardHeading(sp.texts.ourNamesForLiftsAnd)
-            Text(sp.texts.sayTakeMeToN1,
-                style = MaterialTheme.typography.bodySmall)
-            val book = sp.aliases
-            book?.aliases?.filter { it.resortId == map?.id }?.sortedBy { it.phrase.lowercase() }?.forEach { a ->
-                val way = map?.ways?.get(a.wayId)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("“${a.phrase}”", fontWeight = FontWeight.Medium)
-                        Text(listOfNotNull(way?.let { sp.shortName(it) },
-                            if (a.scope == AliasScope.PERSONAL) sp.texts.justMe else graph.groups.firstOrNull { it.id == a.groupId }?.name ?: sp.texts.group,
-                            a.ownerName?.takeIf { a.ownerId != vm.userId }).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (a.ownerId == vm.userId) IconButton(onClick = { vm.social.removeAlias(a.id) }) { Icon(Icons.Filled.Close, sp.texts.remove) }
-                }
-            }
-            if (map != null) OutlinedButton(onClick = { pickWay = true }) { Text(sp.texts.addAName) }
+            BlockedSection(vm, sp)
 
             Text(sp.texts.whileYouSkiFriendsAtThe,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp))
@@ -233,10 +213,6 @@ fun FriendsScreen(vm: AppViewModel) {
     }
 
     if (newGroup) NewGroupDialog(vm, sp, onDismiss = { newGroup = false }) { id -> newGroup = false; vm.groupChat.value = id }
-    if (pickWay) mapState?.first?.let { map ->
-        WayPickerDialog(sp, map.catalog, onDismiss = { pickWay = false }) { pickWay = false; nickname = it }
-    }
-    nickname?.let { way -> NicknameDialog(vm, sp, way) { nickname = null } }
 }
 
 @Composable
@@ -282,47 +258,58 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
     if (finding) FindFriendDialog(vm, sp, onDismiss = { finding = false }, sendLink = { shareLink() })
 }
 
-@Composable
-private fun WayPickerDialog(sp: Speech, ways: List<MapWay>, onDismiss: () -> Unit, onPick: (MapWay) -> Unit) {
-    var q by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = onDismiss,
-        title = { Text(sp.texts.whichLiftOrSlope) },
-        text = {
-            Column {
-                OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text(sp.texts.nameNumberOrColour) })
-                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    ways.filter { q.isBlank() || "${it.displayName} ${sp.shortName(it)}".contains(q, ignoreCase = true) }.take(60).forEach { w ->
-                        WayRow(w, Modifier.fillMaxWidth().clickable { onPick(w) })
-                    }
-                }
-            }
-        },
-        confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text(sp.texts.cancel) } })
-}
-
-/** Add what you (or your group) call this lift or slope. */
+/** What you (or your group) call this lift or slope: add a name, change one or remove it. Opened from its card only. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> Unit) {
     val graph by vm.social.graph.collectAsStateWithLifecycle()
+    val aliases by vm.social.aliases.collectAsStateWithLifecycle()
+    // From the names as they are now: [sp] was made before the last change to them.
+    val existing = remember(aliases, way.id) { vm.container.speech().aliases?.forWay(way.id).orEmpty() }
     val groups = graph.activeGroups(Time.now())
     var phrase by remember { mutableStateOf("") }
     var groupId by remember { mutableStateOf(groups.maxByOrNull { it.createdAt }?.id) }
+    // The name being changed; null: a new one.
+    var editing by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text(sp.texts.whatDoYouCall(sp.shortName(way))) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(phrase, { phrase = it }, singleLine = true,
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(phrase, { phrase = it }, Modifier.fillMaxWidth().testTag("nickname"), singleLine = true,
                     placeholder = { Text(sp.texts.n1TheYellowBubble) })
                 Text(sp.texts.whoUsesThisName, style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(groupId == null, { groupId = null }, { Text(sp.texts.justMeTitle) })
                     groups.forEach { g -> FilterChip(groupId == g.id, { groupId = g.id }, { Text(g.name) }) }
                 }
+                if (existing.isNotEmpty()) {
+                    Text(sp.texts.alreadyCalled, style = MaterialTheme.typography.labelMedium)
+                    existing.forEach { a ->
+                        val mine = a.ownerId == vm.userId
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Mine: a tap puts it in the field above to change it, the x removes it.
+                            Column(Modifier.weight(1f).heightIn(min = 48.dp)
+                                .clickable(enabled = mine) { editing = a.id; phrase = a.phrase; groupId = a.groupId }, verticalArrangement = Arrangement.Center) {
+                                Text("“${a.phrase}”", fontWeight = FontWeight.Bold, color = if (editing == a.id) Brand.Blue else MaterialTheme.colorScheme.onSurface)
+                                Text(listOfNotNull(
+                                    if (a.scope == AliasScope.PERSONAL) sp.texts.justMe else graph.groups.firstOrNull { it.id == a.groupId }?.name ?: sp.texts.group,
+                                    a.ownerName?.takeIf { !mine }).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (mine) IconButton(onClick = {
+                                vm.social.removeAlias(a.id)
+                                if (editing == a.id) { editing = null; phrase = "" }
+                            }) { Icon(Icons.Filled.Close, sp.texts.remove) }
+                        }
+                    }
+                }
+                Text(sp.texts.sayTakeMeToN1, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
             TextButton(enabled = phrase.isNotBlank(), onClick = {
                 val m = vm.map ?: return@TextButton
+                editing?.let { vm.social.removeAlias(it) }
                 vm.social.addAlias(m.id, way.id, phrase, if (groupId == null) AliasScope.PERSONAL else AliasScope.GROUP, groupId, vm.userId, vm.settings.current.displayName)
                 onDismiss()
             }) { Text(sp.texts.save) }

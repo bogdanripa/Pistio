@@ -1,7 +1,9 @@
 package app.pistio.android.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +16,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -69,7 +72,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -85,7 +92,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,6 +105,7 @@ import app.pistio.core.social.QuickCode
 import app.pistio.core.social.QuickMessage
 import app.pistio.core.social.QuickMessages
 import app.pistio.core.social.QuickSuggestion
+import app.pistio.core.social.Receipt
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -144,8 +151,9 @@ internal fun FriendCardHeading(text: String) = Text(text.uppercase(), color = Br
 
 /**
  * The friend card (approved mockup, Dec 22): dark header with who, how far, where and battery; the conversation;
- * one-tap messages as tiles and "Write your own"; GET TOGETHER; and a quiet "Report or block".
+ * one-tap messages as tiles and "Write your own"; GET TOGETHER; and a quiet "Remove friend" and "Report or block".
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun FriendCardView(
     s: FriendCardState, meId: String, sp: Speech, time: (Double) -> String,
@@ -158,6 +166,8 @@ fun FriendCardView(
     onAddFriend: () -> Unit,
     onPin: (QuickMessage, Coordinate) -> Unit,
     onTakeMe: () -> Unit, onShowOnMap: () -> Unit, onReportOrBlock: () -> Unit,
+    /** Null: not a friend, nothing to remove. */
+    onRemove: (() -> Unit)?,
     avatar: @Composable () -> Unit,
 ) {
     Column {
@@ -183,14 +193,20 @@ fun FriendCardView(
                 if (stack) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { buttons(Modifier.fillMaxWidth()) }
                 else Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { buttons(Modifier.weight(1f).fillMaxHeight()) }
             }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(FriendCard.reportOrBlock(sp), color = Muted, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                    textAlign = TextAlign.Center, modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onReportOrBlock)
-                        .testTag("report_or_block").heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
+            // Side by side, or one under the other when the words don't fit.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                onRemove?.let { QuietButton(sp.texts.removeFriend, "remove_friend", it) }
+                QuietButton(FriendCard.reportOrBlock(sp), "report_or_block", onReportOrBlock)
             }
         }
     }
 }
+
+@Composable
+private fun QuietButton(title: String, tag: String, onClick: () -> Unit) =
+    Text(title, color = Muted, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+        textAlign = TextAlign.Center, modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick)
+            .testTag(tag).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
 
 /** Above this text size the pairs of tiles and buttons go one under the other, so no word gets squeezed. */
 internal const val BIG_TEXT = 1.3f
@@ -321,6 +337,7 @@ internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, on
     val bg = when { help -> Brand.Signal; mine -> Brand.Teal; else -> Color.White }
     val fg = if (help || mine) Brand.Night else Brand.Navy
     val said = QuickMessages.text(m, sp)
+    val receipt = if (mine) m.receipt else null
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Box(Modifier.fillMaxWidth().draggable(rememberDraggableState { d ->
             // Mine slides left, theirs right: always into the empty side.
@@ -335,15 +352,30 @@ internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, on
                 .background(bg)
                 .then(m.pin?.let { p -> Modifier.clickable(role = Role.Button) { onPin(m, p) }.heightIn(min = 48.dp) } ?: Modifier)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
-                .semantics(mergeDescendants = true) { contentDescription = "$said, $time" }, verticalAlignment = Alignment.CenterVertically) {
+                .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(said, time, receipt?.let { QuickMessages.receiptWord(it, sp) }).joinToString(", ") }, verticalAlignment = Alignment.CenterVertically) {
                 if (m.pin != null) { Icon(Icons.Filled.Place, null, Modifier.size(20.dp), tint = fg); Spacer(Modifier.width(8.dp)) }
-                Text(said, color = fg, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp)
+                Text(said, Modifier.weight(1f, fill = false), color = fg, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp)
+                if (receipt != null) Checkmarks(receipt, help, Modifier.align(Alignment.Bottom).padding(start = 8.dp))
             }
         }
         if (mine) QuickMessages.stateLine(m, sp)?.let {
             Text(it, color = if (m.isFailed) FailedInk else Muted, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+                fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.padding(top = 3.dp))
         }
+    }
+}
+
+/** One checkmark: sent. Two: delivered. Two in blue (white on "Need help"): read. Always as wide as two, so the bubble keeps its size. */
+@Composable
+private fun Checkmarks(r: Receipt, onSignal: Boolean, modifier: Modifier) {
+    val color by animateColorAsState(if (r != Receipt.READ) Brand.Night else if (onSignal) Color.White else Brand.Blue, label = "read")
+    val k = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    // Faded as one, or the two would show darker where they cross.
+    Canvas(modifier.size(18.dp * k, 12.dp * k).alpha(if (r == Receipt.READ) 1f else 0.6f).testTag("receipt_${r.name.lowercase()}")) {
+        val u = size.width / 18f
+        val line = Stroke(2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawPath(Path().apply { moveTo(6.5f * u, 6.8f * u); lineTo(9.8f * u, 10f * u); lineTo(16.8f * u, 2f * u) }, color, style = line)
+        if (r != Receipt.SENT) drawPath(Path().apply { moveTo(1.2f * u, 6.8f * u); lineTo(4.5f * u, 10f * u); lineTo(11.5f * u, 2f * u) }, color, style = line)
     }
 }
 
