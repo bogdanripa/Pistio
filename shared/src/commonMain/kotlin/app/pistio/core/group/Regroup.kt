@@ -171,6 +171,9 @@ class Regroup(
         val t = tracks.getOrPut(f.id) {
             Track(f.position, f.updatedAt, null)
         }
+        // Sharing turned off: the server gives no place, so nothing about where they are, no way here and no ETA.
+        if (f.sharingPaused) return MemberStatus(f.id, f.name, RegroupStatus.PAUSED, null, now - f.updatedAt, null, null, false,
+            f.position, null, f.battery, false)
         if (f.position.distanceTo(t.anchor) > moveRadius) { t.anchor = f.position; t.anchorTime = f.updatedAt }
 
         val way = map.nearestWay(f.position, 40.0)
@@ -199,7 +202,6 @@ class Regroup(
         val still = f.updatedAt - t.anchorTime
         val status = when {
             here -> RegroupStatus.HERE
-            f.sharingPaused -> RegroupStatus.PAUSED
             silent > lastSeenAfter -> RegroupStatus.LAST_SEEN
             route == null -> RegroupStatus.CANT_REACH
             still > stoppedAfter && !onLift -> RegroupStatus.STOPPED
@@ -207,7 +209,7 @@ class Regroup(
             else -> RegroupStatus.COMING
         }
         val idle = when (status) {
-            RegroupStatus.LAST_SEEN, RegroupStatus.PAUSED -> silent
+            RegroupStatus.LAST_SEEN -> silent
             RegroupStatus.STOPPED -> still + max(0.0, silent)
             else -> 0.0
         }
@@ -225,7 +227,7 @@ class Regroup(
 
     private fun alternative(friends: List<FriendFix>, current: Double?, conditions: RoutingConditions): MeetUpPlan? {
         val me = Participant("me", "me", meetingPoint, SkierProfile.ADVANCED, startedAt)
-        val group = listOf(me) + friends.map { Participant(it.id, it.name, it.position, it.profile, it.updatedAt) }
+        val group = listOf(me) + friends.filter { !it.sharingPaused }.map { Participant(it.id, it.name, it.position, it.profile, it.updatedAt) }
         val best = MeetUpPlanner(router, conditions).recommend(group, limit = 1).firstOrNull() ?: return null
         if (best.unreachable.isNotEmpty()) return null
         if (best.meetingNode == meetingNode) return null

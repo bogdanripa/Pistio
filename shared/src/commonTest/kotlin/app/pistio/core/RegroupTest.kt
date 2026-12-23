@@ -142,4 +142,17 @@ class RegroupTest {
         }
         assertEquals(VoiceIntent.WHERE_AM_I, VoiceCommands.parse("where am I", map).intent)
     }
+
+    @Test
+    fun whoeverTurnedSharingOffHasNoPlace() {
+        val r = regroup()
+        r.update(listOf(fix("m", "Mihai", onRed53, t0)), t0, cond(t0))
+        val off = fix("m", "Mihai", Coordinate(0.0, 0.0), t0 + 30).copy(sharingPaused = true)
+        val m = r.update(listOf(off), t0 + 60, cond(t0 + 60)).members[0]
+        assertEquals(RegroupStatus.PAUSED, m.status)
+        assertNull(m.eta)
+        assertNull(m.route)
+        val back = r.update(listOf(fix("m", "Mihai", onRed53, t0 + 90)), t0 + 90, cond(t0 + 90)).members[0]
+        assertEquals(RegroupStatus.COMING, back.status, "back on their way, not lost")
+    }
 }

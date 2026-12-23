@@ -354,7 +354,7 @@ fun SkiScreen(vm: AppViewModel) {
     LaunchedEffect(showFriend) {
         val id = showFriend ?: return@LaunchedEffect
         vm.showFriendOnMap.value = null
-        val f = friends.firstOrNull { it.id == id } ?: return@LaunchedEffect
+        val f = friends.firstOrNull { it.id == id && !it.sharingPaused } ?: return@LaunchedEffect
         val pts = mutableListOf(f.position)
         rec.lastPoint?.coordinate?.takeIf { it.distanceTo(f.position) < 2_000.0 }?.let { pts += it }
         f.heading?.let { pts += app.pistio.core.Coordinate(it.lat, it.lon) }
@@ -416,11 +416,12 @@ fun SkiScreen(vm: AppViewModel) {
         val g = group
         if (g != null) {
             g.members.forEach { m -> m.route?.let { add(MapItem.Line(it.geometry, Brand.Navy.copy(alpha = 0.35f), 6f)) } }
-            g.members.forEach { m -> add(MapItem.Friend(m.position, m.name, null, stale = false, concern = m.concern, id = m.id,
+            g.members.filter { it.status != app.pistio.core.group.RegroupStatus.PAUSED }.forEach { m -> add(MapItem.Friend(m.position, m.name, null, stale = false, concern = m.concern, id = m.id,
                 photo = app.pistio.android.data.Photos.cached(pictureOf(m.id)))) }
         } else {
-            // Group mode or friends nearby: the service already shows only who the mode says.
-            friends
+            // Group mode or friends nearby: the service already shows only who the mode says. Whoever turned sharing off
+            // has no place on the map (the friends list says "Location paused").
+            friends.filter { !it.sharingPaused }
                 .forEach { f -> add(MapItem.Friend(f.position, f.name, f.activity.color, f.isStale(), ((app.pistio.core.Time.now() - f.updatedAt) / 60).toInt(),
                     id = f.id, photo = app.pistio.android.data.Photos.cached(pictureOf(f.id)), highlight = f.id == leaderId || f.id == spotlight,
                     liftKind = app.pistio.core.activity.LiveStatus.friendLiftKind(f.activity, mapState?.first, f.position))) }
