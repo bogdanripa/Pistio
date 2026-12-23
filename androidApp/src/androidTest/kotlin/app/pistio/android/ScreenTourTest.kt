@@ -278,7 +278,7 @@ class ScreenTourTest {
     }
 
     /** The webcams on a resort's page, a camera's page, and a page that doesn't open. */
-    @Test fun t12_webcams() {
+    @Test fun t14_webcams() {
         start(T.AWAY)
         val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.name.contains("Mayrhofen", ignoreCase = true) }
         val pages = listOf("Clăbucet, Predeal" to "https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-clabucet/",
