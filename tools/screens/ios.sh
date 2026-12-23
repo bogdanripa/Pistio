@@ -1,10 +1,11 @@
 #!/bin/bash
 # The screen tour on iPhone: every tab, main sheet, dialog and empty state, on a small and a regular iPhone, in both
-# languages, one page of pictures each. Every run writes to a new folder (or to OUT, which must be empty).
+# languages (one walk per phone: every screen is photographed in both), one page of pictures each. Every run writes to a new folder (or to OUT, which must be empty).
 #   tools/screens/ios.sh                          # everything, into build/screens/ios-<time>
 #   PHONES="iPhone SE (3rd generation)" LANGS=ro tools/screens/ios.sh
-#   AT_ONCE=1 tools/screens/ios.sh                # all phones together: half the time, on a Mac with memory to spare
+#   AT_ONCE=1 tools/screens/ios.sh                # both phones together: half the time, on a Mac with memory to spare
 #   ONLY="05 09b" tools/screens/ios.sh            # some stops, by number
+#   PART=1 tools/screens/ios.sh                   # the first half of the stops; PART=2 the rest (two machines per phone)
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
@@ -21,6 +22,13 @@ for o in ${ONLY:-}; do
   [ -n "$names" ] || { echo "No stop $o in the tour"; exit 2; }
   for n in $names; do TESTS+=("-only-testing:PistioUITests/ScreenTourUITests/$n"); done
 done
+if [ -n "${PART:-}" ] && [ ${#TESTS[@]} -eq 0 ]; then
+  # About as long each. A stop goes to one of them by its name, so a new one is never left out.
+  for n in $(grep -oE "func test[A-Za-z0-9_]+" PistioUITests/ScreenTourUITests.swift | sed 's/func //'); do
+    if [[ $n < test09b ]]; then half=1; else half=2; fi
+    if [ "$half" = "$PART" ]; then TESTS+=("-only-testing:PistioUITests/ScreenTourUITests/$n"); fi
+  done
+fi
 [ ${#TESTS[@]} -gt 0 ] || TESTS=("-only-testing:PistioUITests/ScreenTourUITests")
 if [ -z "${SKIP_BUILD:-}" ]; then
   xcodebuild build-for-testing -project Pistio.xcodeproj -scheme Pistio -configuration Debug -derivedDataPath "$DERIVED" \
@@ -29,29 +37,32 @@ if [ -z "${SKIP_BUILD:-}" ]; then
 fi
 RUN=$(find "$DERIVED/Build/Products" -name "*.xctestrun" | head -1)
 echo "$(date +%T) built"
-one() { # phone, language
-  local slug id rc
-  slug=$(echo "$1" | sed 's/ (.*//; s/ /-/g')-$2
-  id=$(xcrun simctl create "tour-$slug" "$1") || return 2
+one() { # phone
+  local phone id rc lang dark
+  phone=$(echo "$1" | sed 's/ (.*//; s/ /-/g')
+  id=$(xcrun simctl create "tour-$phone" "$1") || return 2
   xcrun simctl boot "$id" # not while the app builds: on GitHub's Macs that made the build three times as long
   xcrun simctl bootstatus "$id" > /dev/null
-  echo "$(date +%T) $slug is on"
+  echo "$(date +%T) $phone is on"
   # The regular iPhone in Romanian is in dark mode: both looks are in every tour, at no extra time.
-  if [ "$1 $2" = "${DARK:-iPhone 17 ro}" ]; then xcrun simctl ui "$id" appearance dark; fi
-  TEST_RUNNER_TOUR_LANG=$2 TEST_RUNNER_TOUR_SHOTS="$OUT/$slug" xcodebuild test-without-building -xctestrun "$RUN" \
-    -destination "id=$id" "${TESTS[@]}" -collect-test-diagnostics never -resultBundlePath "$OUT/$slug.xcresult" > "$OUT/$slug.log" 2>&1
+  dark=
+  if [ "$1" = "iPhone 17" ]; then dark=ro; fi
+  if [ "$dark" = "$LANGS" ]; then xcrun simctl ui "$id" appearance dark; fi
+  TEST_RUNNER_TOUR_LANG=${LANGS// /,} TEST_RUNNER_TOUR_DARK=$dark TEST_RUNNER_TOUR_SHOTS="$OUT/$phone" \
+    xcodebuild test-without-building -xctestrun "$RUN" -destination "id=$id" "${TESTS[@]}" -collect-test-diagnostics never \
+    -resultBundlePath "$OUT/$phone.xcresult" > "$OUT/$phone.log" 2>&1
   rc=$?
-  echo "$(date +%T) $slug toured"
+  echo "$(date +%T) $phone toured"
   xcrun simctl delete "$id"
-  python3 tools/screens/sheet.py "$OUT/$slug" "$OUT/$slug.jpg"
-  grep -E "error: -\[|Test Case .* (passed|failed) \(|Executed [0-9]+ tests" "$OUT/$slug.log" | sed 's/.*error: -/- /' | sort -u > "$OUT/$slug.txt"
+  for lang in $LANGS; do python3 tools/screens/sheet.py "$OUT/$phone-$lang" "$OUT/$phone-$lang.jpg"; done
+  grep -E "error: -\[|Test Case .* (passed|failed) \(|Executed [0-9]+ tests" "$OUT/$phone.log" | sed 's/.*error: -/- /' | sort -u > "$OUT/$phone.txt"
   return $rc
 }
 rc=0
 pids=()
 finish() { for p in ${pids[@]+"${pids[@]}"}; do wait "$p" || rc=1; done; pids=(); }
 for phone in "${PHONE_LIST[@]}"; do
-  for lang in $LANGS; do one "$phone" "$lang" & pids+=($!); done
+  one "$phone" & pids+=($!)
   [ -n "${AT_ONCE:-}" ] || finish
 done
 finish

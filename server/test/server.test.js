@@ -557,3 +557,19 @@ test('locations: leaving the ski area ends seeing each other, and an earlier fix
   await call('PUT', '/api/location', b, { ...here, at: t + 30 });
   assert.deepEqual(await seenBy(a), ['Bogdan']);
 });
+
+test('the invite page signs someone up and makes friends before they have the app', async () => {
+  const from = await signIn('web-1', 'Bogdan');
+  await call('POST', '/api/invites', from, { id: 'web-inv', expiresAt: later });
+  const r = await call('POST', '/api/invites/web-inv/web', null, { credential: 'web-2|Anca' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { joined: true, name: 'Anca', friend: 'Bogdan' });
+  // The page learns nothing else, and the app (same Google account) finds the friend already there.
+  const anca = await signIn('web-2', 'Anca');
+  const s = await call('GET', '/api/social', anca);
+  assert.deepEqual(s.body.friends.map((f) => f.name), ['Bogdan']);
+  assert.equal((await call('POST', '/api/invites/web-inv/web', null, { credential: 'web-2|Anca' })).body.joined, false);
+  assert.equal((await call('POST', '/api/invites/web-inv/web', null, {})).status, 400);
+  assert.equal((await call('POST', '/api/invites/web-inv/web', null, { credential: 'broken' })).status, 401);
+  assert.equal((await call('POST', '/api/invites/nope/web', null, { credential: 'web-3|Dan' })).status, 404);
+});
