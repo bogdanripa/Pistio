@@ -399,7 +399,9 @@ class ScreenTourTest {
         step("event I'm going to, with messages") {
             vm { it.showEvent("demo-week") }
             rule.waitFor(hasTestTag("event_messages"))
-            shot("14-event-going"); down(); shot("14-event-going-below"); vm { it.showEvent("demo-race") }
+            shot("14-event-going"); down(); shot("14-event-going-below")
+            tapTag("message_more"); rule.waitText(texts.reportMessage); shot("14-event-message-menu"); T.device.pressBack()
+            vm { it.showEvent("demo-race") }
         }
         step("event sent to a group") {
             rule.tapText(texts.sendToAGroup)

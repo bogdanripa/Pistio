@@ -591,12 +591,19 @@ struct EventDetailView: View {
             Text(m.text).font(.body(16)).foregroundStyle(CardColor.ink).fitLines(nil).padding(.trailing, 16)
             HStack(spacing: 8) {
                 Text(at).font(.body(13)).foregroundStyle(CardColor.muted).fitLines(nil).frame(maxWidth: .infinity, alignment: .leading)
-                Button { report(m.id) } label: {
-                    Text(reported.contains(m.id) ? sp.texts.reportedTitle : sp.texts.reportMessage).font(.body(15, .heavy))
-                        .foregroundStyle(reported.contains(m.id) ? CardColor.muted : Color.brandLink)
-                        .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
+                if reported.contains(m.id) {
+                    Text(sp.texts.reportedTitle).font(.body(15, .heavy)).foregroundStyle(CardColor.muted)
+                        .padding(.horizontal, 16).frame(minHeight: 48)
+                } else {
+                    // Hardly ever used, so it's behind the dots.
+                    Menu {
+                        Button { report(m.id) } label: { Label(sp.texts.reportMessage, systemImage: "flag") }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(CardColor.muted)
+                            .frame(width: 48, height: 48).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(sp.texts.moreTab).accessibilityIdentifier("message_more")
                 }
-                .buttonStyle(TilePress()).disabled(reported.contains(m.id))
             }
         }
         .padding(.leading, 16).padding(.top, 11)

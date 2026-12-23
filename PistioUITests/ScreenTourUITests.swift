@@ -551,6 +551,11 @@ final class ScreenTourUITests: XCTestCase {
             shot("event-going")
             for _ in 0..<2 { pageDown() }
             shot("event-going-below")
+            let away = { self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap() }
+            if tap(id: "message_more") {
+                question("event-message-menu", dismiss: away) { tap(id: "message_more") }
+                away()
+            }
             for _ in 0..<3 { app.swipeDown(velocity: .fast) }
             _ = tap(id: "back")
         }
