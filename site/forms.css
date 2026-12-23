@@ -10,7 +10,7 @@
 .field :is(input,select,textarea):hover{border-color:#a9b8d6}
 .field :is(input,select,textarea):focus-visible{outline:3px solid var(--teal);outline-offset:0;border-color:var(--blue)}
 .field :is(input,select,textarea):disabled{background:#eef2f9;color:var(--muted);border-color:#dfe5f1}
-.field [aria-invalid=true]{border-color:var(--signal)}
+.field :is(input,select,textarea)[aria-invalid=true]{border-color:var(--signal)}
 .field select{padding-right:46px;text-overflow:ellipsis;cursor:pointer;background-repeat:no-repeat;background-position:right 16px center;background-size:16px;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23051840' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 5.5 5 5 5-5'/%3E%3C/svg%3E")}
 .field input[list]::-webkit-calendar-picker-indicator{display:none!important}
@@ -50,14 +50,14 @@ fieldset .tick{padding:6px 0;box-sizing:border-box}.tick input[type=radio]{borde
 
 /* A photo: a button of ours over the browser's, and the picture as the app crops it */
 .snap{font-weight:800;color:var(--navy)}
-.snap .name{display:block;line-height:1.5}
+.snap .name{display:block;line-height:1.5}.snap .name small{font-weight:500;color:var(--muted)}
 .snap p.hint{max-width:none;margin:2px 0 12px;font-weight:500;font-size:15px;line-height:1.5;color:var(--muted)}
 .snap .choose{position:relative;display:inline-flex;align-items:center;gap:10px;min-height:52px;box-sizing:border-box;padding:10px 22px;border:2px solid var(--blue);border-radius:999px;color:var(--blue);background:#fff;font-size:16px;cursor:pointer}
 .snap .choose:hover{background:#e6edff}
 .snap .choose:focus-within{outline:3px solid var(--teal)}
 .snap .choose input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;font-size:0}
-.snap .buttons{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.snap .drop{border:0;background:none;min-height:48px;padding:0 10px;font:800 16px Manrope,system-ui,sans-serif;color:#a32108;cursor:pointer}
+.snap .buttons{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
+.snap .drop{border:0;background:none;min-height:48px;padding:0;font:800 16px Manrope,system-ui,sans-serif;color:#a32108;cursor:pointer}
 .snap figure{margin:0 0 12px;max-width:420px}
 .snap img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;background:#e3e9f6}
 .snap figcaption{overflow-wrap:anywhere;margin-top:6px;font-weight:500;font-size:15px;line-height:1.5;color:var(--muted)}

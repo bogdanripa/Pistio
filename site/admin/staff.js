@@ -50,9 +50,9 @@ window.Staff = (() => {
     catch { askSignIn('Pistio’s server didn’t answer. Reload the page in a moment.'); }
   }
 
-  /** Our own question: true when they press [yes]. */
-  function ask(text, yes) {
-    const d = $('ask'), [ok, no] = d.querySelectorAll('button'); d.querySelector('p').textContent = text; ok.textContent = yes;
+  /** Our own question: true when they press [yes]; [bad]: it can't be taken back. */
+  function ask(text, yes, { bad = false, no: stay = 'Not now' } = {}) {
+    const d = $('ask'), [ok, no] = d.querySelectorAll('button'); d.querySelector('p').textContent = text; ok.textContent = yes; no.textContent = stay; ok.className = bad ? 'bad' : 'go';
     return new Promise((done) => { d.returnValue = ''; ok.onclick = () => d.close('yes'); no.onclick = () => d.close('no'); d.onclose = () => done(d.returnValue === 'yes'); d.showModal(); });
   }
   const day = (t) => new Date(t * 1000).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
