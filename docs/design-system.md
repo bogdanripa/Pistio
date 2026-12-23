@@ -156,13 +156,14 @@ Every build that touches UI passes this before shipping. Open each changed scree
 
 ### Screen tour: only the screens a build changes
 
-The tour takes pictures of the screens a change touches, not the whole app (Bogdan, 23 Dec 2026). Each stop is one screen or sheet, on a small and a regular iPhone and Android phone, in English and Romanian; the regular iPhone in Romanian is in dark mode. Run the stops for the touched screens (`tools/screens/touched.py` lists them) and nothing else. No build is uploaded until those stops pass and someone has looked at their pages.
+The tour takes pictures of the screens a change touches, not the whole app (Bogdan, 23 Dec 2026). Each stop is one screen or sheet, on a small and a regular iPhone and Android phone, in English and Romanian; the regular iPhone in Romanian is in dark mode. On iPhone it is one walk per phone: each screen is photographed in both languages while it is open. Run the stops for the touched screens (`tools/screens/touched.py` lists them) and nothing else. No build is uploaded until those stops pass and someone has looked at their pages.
 
 - On GitHub: the `screens` workflow. A pull request that changes what people see gets all four Android pairs and iPhone SE; give it the stops it touches. A new version number on main runs nothing by itself: the build's touched stops are run by hand.
 - The stops a change touches, on any branch: `gh api -X POST repos/bogdanripa/pistio/actions/workflows/screens.yml/dispatches -f ref=<branch> -f 'inputs[phones]=all' -f 'inputs[only]=05 09b'`. Phones: all, iphone, iphone-se, iphone-17, android. After a fix, run only the stops it changes, on the phone where it showed.
 - On the Mac: `ONLY="05 09b" tools/screens/ios.sh` and, with an emulator running, `ONLY="05 09b" tools/screens/android.sh`.
-- The whole tour only when asked for, or when something shared by every screen changes (fonts, colours, the tab bar, the language switch).
+- The whole tour only when asked for, or when something shared by every screen changes (fonts, colours, the tab bar, the language switch). On GitHub two machines then share each iPhone's walk (artifacts end in `-part1` and `-part2`: look at both).
 - The tour fails by itself on cut-off text, on buttons side by side with different heights, and on a screen it can't reach. The rest takes eyes: uneven lines and edges, wrapped labels with room to spare, things on top of each other, the wrong language, empty areas, and what is missing: compare each page with the same page on the other platform and in the build before.
+- On iPhone, a question (a dialog) keeps the language it was asked in: photograph it with `question(…)`, everything else with `shot(…)`. Stops started with the same switches share one start of the app.
 - A new screen, sheet or empty state joins the tour in the pull request that adds it (`ScreenTourUITests.swift`, `ScreenTourTest.kt`).
 
 ### Before a release: every touched screen, one by one
