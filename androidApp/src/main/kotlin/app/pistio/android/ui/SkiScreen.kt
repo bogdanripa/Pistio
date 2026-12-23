@@ -499,15 +499,16 @@ fun SkiScreen(vm: AppViewModel) {
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (drawerFull) Modifier.fillMaxHeight().statusBarsPadding() else Modifier),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!drawerFull && roomForCredits) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
+            // Not side by side in a row: what the microphone answers is as wide as the screen and left the credits no room.
+            if (!drawerFull && roomForCredits) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 if (map != null) {
                     FitText(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
                         // Small print: it grows a little with the text size, not twice, or it covers the map.
                         fontSize = (9 * minOf(1f, 1.3f / androidx.compose.ui.platform.LocalDensity.current.fontScale)).sp, color = Color(0xFF444444), maxLines = 3, minScale = 0.6f,
-                        modifier = Modifier.weight(1f).background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
-                } else Spacer(Modifier.weight(1f))
-                Spacer(Modifier.width(12.dp))
-                VoiceButton(vm, Modifier)
+                        modifier = Modifier.align(Alignment.BottomStart).padding(end = 68.dp).fillMaxWidth()
+                            .background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
+                }
+                VoiceButton(vm, Modifier.align(Alignment.BottomEnd))
             }
             // Its top is also the top of whatever is under it: this column is there even when it's empty (then its bounds
             // are all zero, so its position is what counts).
