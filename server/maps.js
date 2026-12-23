@@ -51,11 +51,13 @@ export function createMapStore(env, fetchImpl) {
 
 /** The phones name an area's towns only when they're this far apart (Towns.SPREAD in shared/), so a smaller area's map doesn't need them. */
 const TOWNS_APART_M = 3000;
-/** Whether [box] is big enough for towns that far apart. */
-export function wideEnough([minLat, minLon, maxLat, maxLon]) {
+/** Metres from corner to corner of [box]. */
+function across([minLat, minLon, maxLat, maxLon]) {
   const r = Math.PI / 180;
-  return Math.hypot((maxLon - minLon) * Math.cos(((minLat + maxLat) / 2) * r), maxLat - minLat) * r * 6371000 >= TOWNS_APART_M;
+  return Math.hypot((maxLon - minLon) * Math.cos(((minLat + maxLat) / 2) * r), maxLat - minLat) * r * 6371000;
 }
+/** Whether [box] is big enough for towns that far apart. */
+export const wideEnough = (box) => across(box) >= TOWNS_APART_M;
 
 /** A town with the tags the phones read: big ones have a hundred translations. */
 const slimTown = (e) => (e.type === 'node' && e.tags?.place
@@ -235,7 +237,8 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     }
   }
 
-  /** What to fetch now, in order: opened lately and a week old, no file yet, from before peaks (`complete` false) or, where it matters, towns, a month old. */
+  /** What to fetch now, in order: opened lately and a week old, then no file yet, or one from before peaks (`complete` false) or, where it matters, towns: the biggest areas first, as
+   * most people ski there; then a month old. */
   async function due() {
     // Phones fetch files straight from Cloudflare; which areas are in use comes from the apps' diagnostic logs.
     await q(`UPDATE map_files m SET opened_at = GREATEST(m.opened_at, l.at)
@@ -250,10 +253,10 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
       const opened = f.opened_at && t - f.opened_at < 30 * DAY;
       const complete = f.complete && (f.towns || !wideEnough(a.box));
       if (opened && (age > OPENED_DAYS || !complete)) return 0;
-      if (!complete) return 2;
+      if (!complete) return 1;
       return age > OTHER_DAYS ? 3 : null;
     };
-    return areas.map((a) => ({ a, r: rank(a) })).filter((x) => x.r !== null).sort((x, y) => x.r - y.r).map((x) => x.a);
+    return areas.map((a) => ({ a, r: rank(a) })).filter((x) => x.r !== null).sort((x, y) => x.r - y.r || (x.r === 1 ? across(y.a.box) - across(x.a.box) : 0)).map((x) => x.a);
   }
 
   let running = false;

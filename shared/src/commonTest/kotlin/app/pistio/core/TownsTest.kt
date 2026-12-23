@@ -124,6 +124,16 @@ class TownsTest {
         assertFalse("La Gittaz" in Towns.across(places, lifts, catalog.areas).map { it.name }, "one station, where two gondolas meet")
     }
 
+    /** La Tania and La Nouvaz are 440 m apart, with the same lifts around: the one the lifts start from is the resort. */
+    @Test
+    fun betweenTwoAlikeTheOneWithTheLiftsAtItsDoorIsNamed() {
+        fun hamlet(name: String, lat: Double, lon: Double) = mapOf("place" to "hamlet", "name" to name) to Coordinate(lat, lon)
+        val lifts = listOf(Coordinate(45.4316, 6.5966), Coordinate(45.4318, 6.5970), Coordinate(45.4314, 6.5960), Coordinate(45.3700, 6.5800))
+        val towns = Towns.across(listOf(hamlet("La Nouvaz", 45.43538, 6.60015), hamlet("La Tania", 45.43217, 6.59640),
+            mapOf("place" to "village", "name" to "Far") to Coordinate(45.3701, 6.5801)), lifts)
+        assertEquals(setOf("La Tania", "Far"), towns.map { it.name }.toSet())
+    }
+
     @Test
     fun aTownsHeightIsNotALiftStations() {
         assertTrue(map(valleys).heightMarks.isEmpty())
