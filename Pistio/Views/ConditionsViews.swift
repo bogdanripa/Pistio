@@ -398,11 +398,12 @@ struct WebcamCarousel: View {
                     Text("LIVE").font(.body(10, .heavy)).tracking(1).padding(.horizontal, 5).padding(.vertical, 1)
                         .background(Color.brandSignal, in: Capsule()).foregroundStyle(.white)
                 }
-                Text(w.name).font(.body(14, .bold)).foregroundStyle(.white).fitLines(2, scale: 0.7)
+                Text(w.name).font(.body(14, .bold)).foregroundStyle(.white).fitLines(2, scale: 0.6)
             }
             .padding(10)
         }
         .frame(width: 220, height: 132)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1) // the card keeps its size: bigger, the name would be cut
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .combine)
     }
