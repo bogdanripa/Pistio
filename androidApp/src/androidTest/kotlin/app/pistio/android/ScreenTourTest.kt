@@ -221,6 +221,7 @@ class ScreenTourTest {
                 vm { it.tab.value = tab }
                 Thread.sleep(2_000)
                 shot("11-${tab.name.lowercase()}-largest-text", rowsMayCut = tab == Tab.FRIENDS)
+                if (tab == Tab.SKI) { microphone(); rule.waitText(texts.report) }
             }
         }
     }
