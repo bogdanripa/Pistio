@@ -37,7 +37,7 @@ window.Staff = (() => {
         try { signedIn(await call('session', { credential })); }
         catch (e) { $('signinError').textContent = e.message === 'not_staff' ? (document.documentElement.dataset.refused || 'This account isn’t on the staff list. Try another one.') : 'Sign-in failed. Try again.'; }
       } });
-      window.google.accounts.id.renderButton($('google'), { shape: 'pill', size: 'large' });
+      window.google.accounts.id.renderButton($('google'), { shape: 'pill', size: 'large', text: document.documentElement.dataset.google || 'signin_with' });
     };
     document.head.append(s);
   }
@@ -79,7 +79,11 @@ window.Staff = (() => {
   /** Runs [run] once, as soon as someone who may see this page ([role]; null: any staff) is signed in. */
   async function start(role, run) {
     begin = { role, run };
-    $('signout').onclick = async () => { await call('session', null, 'DELETE').catch(() => {}); window.google?.accounts.id.disableAutoSelect(); location.reload(); };
+    // Nothing of Google's here: after a reload its script isn't loaded, and window.google is our <div id="google">.
+    $('signout').onclick = async () => {
+      try { await call('session', null, 'DELETE'); } catch { $('signout').textContent = 'Didn’t work. Try again'; return; }
+      location.reload();
+    };
     try { const me = await call('session'); if (me.email) signedIn(me); else askSignIn(); }
     catch { askSignIn('Pistio’s server didn’t answer. Reload the page in a moment.'); }
   }

@@ -210,6 +210,14 @@ footer a:hover{color:#fff}
 }
 @media (prefers-reduced-motion:reduce){.pin{opacity:1;transform:none}.pin.in,.pin-tilt{transition:none}.pin.in .pin-shine::before{animation:none}}
 
+/* ---------- partners ---------- */
+#partners .kicker{color:var(--blue)}
+.gig p{margin:0 0 20px;color:#c3d1f3}
+.gig h4{font-size:44px;line-height:1.05;margin:0 0 8px}.gig .sub{margin:0 0 8px}
+.gig-go{display:inline-block;padding:11px 22px;border-radius:999px;background:var(--teal);color:var(--night);font-weight:800}
+.gig-push{margin:26px 0 0;padding:16px 18px;border-radius:18px;background:#fff;color:#2d3a5c;font-size:16px;line-height:1.45;transform:rotate(-1.5deg);box-shadow:0 14px 34px rgba(2,11,34,.4)}
+.gig-push b{display:block;color:var(--navy)}
+
 /* ---------- reveal ---------- */
 .reveal{opacity:0;transform:translateY(24px);transition:opacity .7s,transform .7s}
 .reveal.in{opacity:1;transform:none}
@@ -287,3 +295,4 @@ a.dl-tile{text-decoration:none;color:#fff}
   .doc table{font-size:14px;table-layout:fixed;overflow-wrap:break-word}
 }
 @media (max-width:359px){.stat-row{grid-template-columns:1fr}.dl-tile{padding:22px 14px 16px}.dl-tile .display{font-size:27px}}
+@media (max-width:359px){.nav nav a.hide-xxs{display:none}}
