@@ -469,7 +469,8 @@ final class ScreenTourUITests: XCTestCase {
         guard tap("reportAProblem") else { return }
         sleep(1)
         shot("report-a-problem-largest-text")
-        for _ in 0..<4 where !el("closedForGood").isHittable { pageDown() }
+        // Its middle has to be above "Send report", which floats over the list's end.
+        for _ in 0..<4 where !el("closedForGood").isHittable || el("closedForGood").frame.midY > el("sendReport").frame.minY - 10 { pageDown() }
         if tap(id: "closedForGood") {
             shot("report-a-problem-closed-for-good-largest-text")
             if tap(id: "sendReport") {
