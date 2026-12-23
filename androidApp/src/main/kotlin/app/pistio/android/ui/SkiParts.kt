@@ -332,7 +332,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle(SettingsWords.account(sp))
         val account by vm.account.account.collectAsStateWithLifecycle()
         account?.let { a -> Text(listOfNotNull(a.name, a.email).joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
-        if (account != null && !vm.account.isGuest && !vm.account.isReview) {
+        if (app.pistio.android.data.DemoSwitch.demoBadge || (account != null && !vm.account.isGuest && !vm.account.isReview)) {
             androidx.compose.runtime.key(vm.userId) { FounderCard(vm) }
         }
         val deleting by vm.account.deleting.collectAsStateWithLifecycle()

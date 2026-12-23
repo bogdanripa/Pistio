@@ -100,7 +100,7 @@ struct SettingsView: View {
                     Text(SettingsWords.shared.voiceHelp(sp: sp))
                 }
                 if let a = model.account.account {
-                    if !model.isGuest && !a.id.hasPrefix("review:") {
+                    if PistioServer.demoBadge || (!model.isGuest && !a.id.hasPrefix("review:")) {
                         FounderCard { invitation = $0 }.id(a.id)
                     }
                     Section {

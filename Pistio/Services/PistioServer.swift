@@ -221,7 +221,7 @@ final class PistioServer {
     }
 
     /// `-demoBadge YES`, debug builds only: an earned badge without the server, for the screen tour.
-    private static var demoBadge: Bool {
+    static var demoBadge: Bool {
         #if DEBUG
         UserDefaults.standard.bool(forKey: "demoBadge")
         #else
