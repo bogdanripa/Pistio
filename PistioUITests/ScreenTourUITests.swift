@@ -133,9 +133,8 @@ final class ScreenTourUITests: XCTestCase {
             if tap(id: "removeNickname") { shot("nickname-removed") }
             close()
         }
-        // Said on the phone only: this account has no server. The card stays, the slope leaves the map and the search.
-        for _ in 0..<4 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
-        if tap(id: "closedForGood.closed") {
+        // Said on the phone only: this account has no server. The card appears, the slope leaves the map and the search.
+        if sayClosedForGood(shoot: "fix-the-map-closed-for-good") {
             sleep(1)
             shot("slope-card-closed-for-good")
             closeCard()
@@ -461,9 +460,9 @@ final class ScreenTourUITests: XCTestCase {
         guard tap("showOnMap") else { return }
         shot("slope-card-largest-text")
         for i in 1...8 { pageDown(x: 0.06); shot("slope-card-largest-text-\(i)") } // beside the buttons: a slow drag on one sent a report
-        for _ in 0..<8 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
-        guard tap(id: "closedForGood.closed") else { return }
+        guard sayClosedForGood(shoot: "fix-the-map-closed-for-good-largest-text") else { return }
         sleep(1)
+        for _ in 0..<8 where !el("closedForGood.undo").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
         shot("slope-card-closed-for-good-largest-text")
         _ = tap(id: "closedForGood.undo")
         // A report just sent: the thanks with Undo, and my report's card with Remove.
@@ -698,6 +697,16 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     private func tap(id: String, required: Bool = true) -> Bool { press(el(id), id, required: required) }
+
+    /// "Closed for good" lives under Fix the map: open it, pick it, photograph the form, send.
+    private func sayClosedForGood(shoot name: String) -> Bool {
+        for _ in 0..<8 where !app.buttons.matching(NSPredicate(format: "label ==[c] %@", Self.texts["fixTheMap"] as? String ?? "")).firstMatch.isHittable {
+            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        }
+        guard tap("fixTheMap"), tap(id: "correctionKind"), tap("closedForGood") else { return false }
+        shot(name)
+        return tap("send")
+    }
 
     private func pageDown(x: CGFloat = 0.5) {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75))

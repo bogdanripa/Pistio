@@ -167,11 +167,13 @@ internal fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) ->
             val kinds = buildList {
                 add(ContributionKind.NAME); add(ContributionKind.NUMBER)
                 if (!way.isLift) add(ContributionKind.DIFFICULTY)
-                add(ContributionKind.LANDMARK)
+                add(ContributionKind.LANDMARK); add(ContributionKind.CLOSED_FOR_GOOD)
             }
             kinds.forEach { k -> FilterChip(kind == k, { kind = k }, { Text(k.label(AppLanguage.speech)) }) }
         }
-        if (kind == ContributionKind.DIFFICULTY) {
+        if (kind == ContributionKind.CLOSED_FOR_GOOD) {
+            Text(texts.closedForGoodInvite, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (kind == ContributionKind.DIFFICULTY) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PisteDifficulty.entries.forEach { d -> FilterChip(difficulty == d, { difficulty = d }, { Text(AppLanguage.speech.colour(d)) }) }
             }
@@ -188,7 +190,7 @@ internal fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) ->
         }
         Button(
             onClick = { onSubmit(kind, if (kind == ContributionKind.DIFFICULTY) difficulty.osmValue else value.trim()) },
-            enabled = kind == ContributionKind.DIFFICULTY || value.isNotBlank(),
+            enabled = kind == ContributionKind.DIFFICULTY || kind == ContributionKind.CLOSED_FOR_GOOD || value.isNotBlank(),
         ) { Text(texts.send) }
     }
 }

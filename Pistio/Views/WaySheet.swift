@@ -44,11 +44,13 @@ struct WaySheet: View {
                     }
                     if model.canReport { reportGrid(sp) }
                     NearbyReports(wayID: way.id, limit: 8, title: sp.texts.skierReports)
-                    // Not only on location: people who know the place know what's gone.
-                    ClosedForGoodView(card: ClosedForGood.shared.card(way: way, all: model.contributions.items(for: map.id),
-                                                                      online: Connectivity.shared.online, now: Date().epoch, sp: sp)) { answer in
-                        withAnimation(.snappy) { model.closedForGood(way, answer) }
-                        taps += 1
+                    // Only once someone has said it's closed for good: asking it is under Fix the map, not in everyone's face.
+                    if ClosedForGood.shared.about(way: way, all: model.contributions.items(for: map.id)) != nil {
+                        ClosedForGoodView(card: ClosedForGood.shared.card(way: way, all: model.contributions.items(for: map.id),
+                                                                          online: Connectivity.shared.online, now: Date().epoch, sp: sp)) { answer in
+                            withAnimation(.snappy) { model.closedForGood(way, answer) }
+                            taps += 1
+                        }
                     }
                     links(d.leadsToLabel, d.leadsTo)
                     links(d.reachedFromLabel, d.reachedFrom)
@@ -64,8 +66,14 @@ struct WaySheet: View {
         .sheet(isPresented: $problem) { ReportProblemSheet(way: way) }
         .sheet(isPresented: $correcting) {
             CorrectionForm(way: way) { kind, value in
-                model.submit(kind, way: way, value: value)
-                thanks = sp.texts.thanksWeCheckItBefore
+                if kind == .closedForGood {
+                    // Not only on location: people who know the place know what's gone. The card then shows what's known.
+                    withAnimation(.snappy) { model.closedForGood(way, .closed) }
+                    taps += 1
+                } else {
+                    model.submit(kind, way: way, value: value)
+                    thanks = sp.texts.thanksWeCheckItBefore
+                }
             }
         }
     }

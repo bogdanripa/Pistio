@@ -242,9 +242,12 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
             val online by app.pistio.android.data.Connectivity.online.collectAsStateWithLifecycle()
             val tick = LocalHapticFeedback.current
             fun say(what: ClosedAnswer) { vm.closedForGood(way, what); tick.performHapticFeedback(HapticFeedbackType.LongPress) }
-            ClosedForGoodView(ClosedForGood.card(way, all.filter { it.resortId == map.id }, online, now, sp),
-                onClosed = { say(ClosedAnswer.CLOSED) }, onRuns = { say(ClosedAnswer.RUNS) },
-                onUndo = { say(ClosedAnswer.UNDO) })
+            // Only once someone has said it's closed for good: asking it is under Fix the map, not in everyone's face.
+            if (ClosedForGood.about(way, all.filter { it.resortId == map.id }) != null) {
+                ClosedForGoodView(ClosedForGood.card(way, all.filter { it.resortId == map.id }, online, now, sp),
+                    onClosed = { say(ClosedAnswer.CLOSED) }, onRuns = { say(ClosedAnswer.RUNS) },
+                    onUndo = { say(ClosedAnswer.UNDO) })
+            }
 
             listOf(d.leadsToLabel to d.leadsTo, d.reachedFromLabel to d.reachedFrom).filter { it.second.isNotEmpty() }.forEach { (label, ways) ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -308,8 +311,11 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
     if (correcting) AlertDialog(
         onDismissRequest = { correcting = false },
         title = { Text(sp.texts.correct(sp.shortName(way))) },
-        text = { CorrectionForm(way) { kind, value -> vm.submit(kind, way, value); correcting = false
-            thanks = sp.texts.thanksWeCheckItBefore } },
+        text = { CorrectionForm(way) { kind, value ->
+            correcting = false
+            if (kind == app.pistio.core.community.ContributionKind.CLOSED_FOR_GOOD) vm.closedForGood(way, ClosedAnswer.CLOSED)
+            else { vm.submit(kind, way, value); thanks = sp.texts.thanksWeCheckItBefore }
+        } },
         confirmButton = {}, dismissButton = { TextButton(onClick = { correcting = false }) { Text(sp.texts.cancel) } },
     )
 }

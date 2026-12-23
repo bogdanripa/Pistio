@@ -177,8 +177,12 @@ struct CorrectionForm: View {
                     Text(ContributionKind.number.label(sp: AppModel.shared.speech)).tag(ContributionKind.number)
                     if !way.isLift { Text(ContributionKind.difficulty.label(sp: AppModel.shared.speech)).tag(ContributionKind.difficulty) }
                     Text(ContributionKind.landmark.label(sp: AppModel.shared.speech)).tag(ContributionKind.landmark)
+                    Text(ContributionKind.closedForGood.label(sp: AppModel.shared.speech)).tag(ContributionKind.closedForGood)
                 }
-                if kind == .difficulty {
+                .accessibilityIdentifier("correctionKind")
+                if kind == .closedForGood {
+                    Text(texts.closedForGoodInvite).font(.callout).foregroundStyle(.secondary)
+                } else if kind == .difficulty {
                     Picker(texts.difficulty, selection: $difficulty) {
                         ForEach(PistioCore.shared.difficulties, id: \.self) { Text(AppModel.shared.speech.colour(d: $0).capitalized).tag($0) }
                     }
@@ -198,7 +202,7 @@ struct CorrectionForm: View {
                         onSubmit(kind, kind == .difficulty ? difficulty.osmValue : value)
                         dismiss()
                     }
-                    .disabled(kind != .difficulty && value.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(kind != .difficulty && kind != .closedForGood && value.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
