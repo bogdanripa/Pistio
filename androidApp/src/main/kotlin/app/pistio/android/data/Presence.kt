@@ -176,7 +176,7 @@ class PresenceManager(private val context: Context) {
         val center = armedCenter()
         val stale = System.currentTimeMillis() - prefs.getLong("armedAtMs", 0) > 24 * 3600_000L
         val moved = here != null && (center == null || center.distanceTo(here) > moveLimit)
-        val rearm = !prefs.getBoolean("armed", false) || stale || moved || reason == "boot" || reason == "updated" || reason == "permission"
+        val rearm = !prefs.getBoolean("armed", false) || stale || moved || reason == "boot" || reason == "updated" || reason == "permission" || reason == "accuracy"
         // Several screens notice a permission change at once: one arming is enough.
         val justArmed = System.currentTimeMillis() - prefs.getLong("armedAtMs", 0) < 30_000 && prefs.getBoolean("armed", false)
         if (rearm && !justArmed) armGeofences(here, reason)
@@ -572,7 +572,7 @@ class PresenceManager(private val context: Context) {
         val sp = container.speech()
         val ok = container.tracker.startRecordingFromBackground()
         Diag.log("presence", "auto_start", mapOf("ok" to ok, "area" to resort?.id, "sign" to sign, "reason" to if (ok) "detector" else "fgs_not_allowed"))
-        auto.started(day) // no second try today
+        if (ok) auto.started(day, System.currentTimeMillis() / 1000.0) else auto.started(day) // no second try today
         disarmLiftFences("auto_started")
         if (!ok) {
             memory = memory.copy(nudgedDay = day)
@@ -597,12 +597,29 @@ class PresenceManager(private val context: Context) {
     }
 
     /** "Undo" on "Started your ski day": not skiing after all. The recording goes, and nothing more starts today. */
-    fun undoAutoStart() {
-        Diag.log("presence", "auto_undo", mapOf("points" to container.tracker.state.value.pointCount))
+    fun undoAutoStart(from: String) {
+        Diag.log("presence", "auto_undo", mapOf("points" to container.tracker.state.value.pointCount, "from" to from))
         if (container.tracker.state.value.isRecording) container.tracker.discardRecording()
         memory = policy().quietToday(memory, today())
+        auto.undone()
         disarmLiftFences("undo")
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION + 2)
+    }
+
+    /** Undo on the Ski screen: whether the recording there, begun at [since], started by itself a little while ago. */
+    fun undo(since: Double?): AutoStart.Undo =
+        if (forceUndo) AutoStart.Undo.ASK else auto.undo(System.currentTimeMillis() / 1000.0, since)
+
+    /**
+     * Google Location Accuracy is off (location itself is on): Google Play services then refuses every geofence
+     * (GEOFENCE_NOT_AVAILABLE), so no arrival and no automatic start.
+     */
+    fun accuracyOff(): Boolean {
+        if (forceAccuracyOff) return true
+        val lm = context.getSystemService(android.location.LocationManager::class.java) ?: return false
+        val network = android.location.LocationManager.NETWORK_PROVIDER
+        return androidx.core.location.LocationManagerCompat.isLocationEnabled(lm) && network in lm.allProviders &&
+            !lm.isProviderEnabled(network)
     }
 
     private var lastRecordingCheck = 0L
@@ -785,6 +802,9 @@ class PresenceManager(private val context: Context) {
         @Volatile var burstTimeoutMs = (AutoStart.BURST_S * 1000).toLong()
         /** Tests: the hour of day presence decisions use (skiing hours without changing the phone's clock). */
         @Volatile var hourOverride: Int? = null
+        /** Screen tour: as if the day had started by itself ten minutes ago, and as if Location Accuracy were off. */
+        @Volatile var forceUndo = false
+        @Volatile var forceAccuracyOff = false
     }
 }
 
@@ -806,7 +826,7 @@ class PresenceReceiver : BroadcastReceiver() {
         when (intent.action) {
             PresenceManager.ACTION_NOT_TODAY -> { PresenceManager.interaction(intent, "start", "decline"); Diag.log("ui", "notification_action", mapOf("type" to "start", "action" to "not_today")); presence.notTodayPressed(); return }
             PresenceManager.ACTION_DISMISS -> { Diag.log("ui", "notification_action", mapOf("type" to "finish", "action" to "keep_going")); presence.cancelNotification(); return }
-            PresenceManager.ACTION_UNDO -> { Diag.log("ui", "notification_action", mapOf("type" to "auto_start", "action" to "undo")); presence.undoAutoStart(); return }
+            PresenceManager.ACTION_UNDO -> { Diag.log("ui", "notification_action", mapOf("type" to "auto_start", "action" to "undo")); presence.undoAutoStart("notification"); return }
         }
         val pending = goAsync()
         container.scope.launch {

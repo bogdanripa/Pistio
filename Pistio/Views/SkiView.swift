@@ -760,6 +760,9 @@ struct RecordingPanel: View {
     enum Stop: Int { case peek, half, full }
     @Environment(AppModel.self) private var model
     @State private var confirm = false
+    /// The day started by itself a little while ago: Undo, asking first once there's a real track.
+    @State private var undo = AutoStart.Undo.hidden
+    @State private var confirmUndo = false
     /// Peek, half, or full: all the way up, under the status bar (the search bar and cards step aside).
     @Binding var stop: Stop
     @State private var drag: CGFloat = 0
@@ -803,7 +806,10 @@ struct RecordingPanel: View {
                     Spacer(minLength: 0)
                 }
             }
-            if stats.runs == 0 {
+            // Undo stands in for the hint, the last run and the queue: the closed drawer has no room for one line more.
+            if undo != .hidden, stats.runs == 0 {
+                undoLine
+            } else if stats.runs == 0 {
                 HStack(spacing: 10) {
                     Image(systemName: "figure.skiing.downhill").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.brandTeal)
                     Text(sp.texts.yourStatsShowUpAfter)
@@ -818,7 +824,9 @@ struct RecordingPanel: View {
                 }
             }
             // The run just finished, readable at a glance on the lift, whatever the drawer's height.
-            if stop != .full, let last = DayTimeline.shared.lastRun(runs: recorder.liveRuns, skiing: recorder.liveState == .skiing, sp: sp) {
+            if undo != .hidden {
+                if stats.runs > 0 { undoLine }
+            } else if stop != .full, let last = DayTimeline.shared.lastRun(runs: recorder.liveRuns, skiing: recorder.liveState == .skiing, sp: sp) {
                 Text(last).font(.body(14, .bold)).foregroundStyle(.white.opacity(0.85)).accessibilityIdentifier("lastRun")
             }
             if stop != .peek {
@@ -829,7 +837,7 @@ struct RecordingPanel: View {
                         LiveStat(value: "\(stats.liftRides)", unit: "", label: sp.texts.lifts)
                     }
                 }
-                if let q = model.lastQueue {
+                if undo == .hidden, let q = model.lastQueue {
                     // Past tense, and gone 10 min after that ride: not "you're queueing" while you sit in a hut.
                     TimelineView(.periodic(from: .now, by: 30)) { tl in
                         if let line = q.drawerLine(now: tl.date.timeIntervalSince1970, sp: sp, lift: model.map?.ways[q.liftId]) {
@@ -903,6 +911,54 @@ struct RecordingPanel: View {
             Button(sp.texts.finishAndSave) { model.finishByHand() }
             Button(sp.texts.keepRecording, role: .cancel) {}
         }
+        .confirmationDialog(sp.texts.dropThisRecording, isPresented: $confirmUndo, titleVisibility: .visible) {
+            Button(sp.texts.dropIt, role: .destructive) { model.presence.undoAutoStart(from: "app") }
+            Button(sp.texts.keepRecording, role: .cancel) {}
+        } message: { Text(sp.texts.whatsRecordedSoFarIsnt) }
+        .task {
+            while !Task.isCancelled {
+                undo = model.presence.undo
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    }
+
+    /// "Started by itself   Undo": on one line, or Undo underneath when the text is too large for that.
+    private var undoLine: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                undoText.lineLimit(1).fixedSize()
+                Spacer(minLength: 0)
+                undoButton
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                undoText.fixedSize(horizontal: false, vertical: true)
+                undoButton
+            }
+        }
+        // The button's 48 pt reach into the drawer's own spacing.
+        .padding(.vertical, -10)
+    }
+
+    private var undoText: some View {
+        Text(model.speech.texts.startedByItself).font(.body(14, .bold)).foregroundStyle(.white.opacity(0.85))
+            .accessibilityIdentifier("startedByItself")
+    }
+
+    private var undoButton: some View {
+        Button {
+            undo = model.presence.undo // five minutes may have passed since the last look
+            switch undo {
+            case .atOnce: model.presence.undoAutoStart(from: "app")
+            case .ask: confirmUndo = true
+            default: break
+            }
+        } label: {
+            Text(model.speech.texts.undo).font(.body(14, .heavy)).foregroundStyle(Color.brandTeal).fixedSize()
+                .frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("undoAutoStart")
     }
 }
 
