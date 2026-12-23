@@ -12,8 +12,8 @@ import CoreLocation
 /// screen is photographed in both languages while it is open (TourSwitches changes the running app). A stop that fails
 /// is reported and the next one goes on, from a new start if the app is stuck somewhere.
 ///
-/// `TEST_RUNNER_TOUR_LANG=en,ro` picks the languages (the first is the one the walk taps in), `TEST_RUNNER_TOUR_DARK=ro`
-/// photographs that one in dark mode, `TEST_RUNNER_TOUR_SHOTS=<folder>` also writes the pictures to `<folder>-<language>`.
+/// `TEST_RUNNER_TOUR_LANG=en,ro` picks the languages (the first is the one the walk taps in),
+/// `TEST_RUNNER_TOUR_SHOTS=<folder>` also writes the pictures to `<folder>-<language>`.
 final class ScreenTourUITests: XCTestCase {
     private static let bucharest = CLLocation(latitude: 44.4268, longitude: 26.1025)
     private static let env = ProcessInfo.processInfo.environment
@@ -292,7 +292,6 @@ final class ScreenTourUITests: XCTestCase {
         for lang in Self.langs { // it asks by itself, once, at the start
             app.terminate()
             launch(["-fakeFriendRequests", "YES", "-fakeFriendScene", "friends"], lang: lang)
-            if lang == Self.env["TOUR_DARK"], lang != Self.lang { Self.turn("dark") }
             sleep(3)
             picture("friend-requests", lang, checked: true)
         }
@@ -630,7 +629,6 @@ final class ScreenTourUITests: XCTestCase {
     private func speak(_ lang: String) {
         Self.speaking = lang
         Self.turn(lang)
-        if let dark = Self.env["TOUR_DARK"], !dark.isEmpty, dark != Self.lang { Self.turn(lang == dark ? "dark" : "light") }
         usleep(500_000)
     }
 

@@ -38,17 +38,13 @@ fi
 RUN=$(find "$DERIVED/Build/Products" -name "*.xctestrun" | head -1)
 echo "$(date +%T) built"
 one() { # phone
-  local phone id rc lang dark
+  local phone id rc lang
   phone=$(echo "$1" | sed 's/ (.*//; s/ /-/g')
   id=$(xcrun simctl create "tour-$phone" "$1") || return 2
   xcrun simctl boot "$id" # not while the app builds: on GitHub's Macs that made the build three times as long
   xcrun simctl bootstatus "$id" > /dev/null
   echo "$(date +%T) $phone is on"
-  # The regular iPhone in Romanian is in dark mode: both looks are in every tour, at no extra time.
-  dark=
-  if [ "$1" = "iPhone 17" ]; then dark=ro; fi
-  if [ "$dark" = "$LANGS" ]; then xcrun simctl ui "$id" appearance dark; fi
-  TEST_RUNNER_TOUR_LANG=${LANGS// /,} TEST_RUNNER_TOUR_DARK=$dark TEST_RUNNER_TOUR_SHOTS="$OUT/$phone" \
+  TEST_RUNNER_TOUR_LANG=${LANGS// /,} TEST_RUNNER_TOUR_SHOTS="$OUT/$phone" \
     xcodebuild test-without-building -xctestrun "$RUN" -destination "id=$id" "${TESTS[@]}" -collect-test-diagnostics never \
     -resultBundlePath "$OUT/$phone.xcresult" > "$OUT/$phone.log" 2>&1
   rc=$?
