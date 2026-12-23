@@ -3,6 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import vm from 'node:vm';
 import { existsSync, readFileSync } from 'node:fs';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
@@ -54,6 +55,22 @@ test('every tab has its page, and a shared bar that names it', () => {
     assert.ok(existsSync(file(`${p}index.html`)), p);
     const page = readFileSync(file(`${p}index.html`), 'utf8');
     assert.match(page, /<nav id="tabs"/, p); assert.doesNotMatch(page, /<script(?! src=)/, p);
+  }
+});
+
+// In a browser <div id="google"> is window.google until Google's script loads, which it doesn't after a reload.
+test('signing out works on a page that was reloaded, and says so when it did not', async () => {
+  const script = readFileSync(new URL('../../site/admin/staff.js', import.meta.url), 'utf8');
+  for (const api of [undefined, '/api/partners/']) {
+    const parts = {}, sent = []; let reloads = 0, up = true;
+    const $ = (id) => id === 'tabs' ? null : (parts[id] ??= { id, hidden: true, textContent: '' });
+    const page = vm.createContext({ document: { documentElement: { dataset: { api } }, getElementById: $, querySelectorAll: () => [] }, location: { reload: () => { reloads++; } },
+      fetch: async (url, { method = 'GET' } = {}) => { sent.push(`${method} ${url}`); if (!up) throw new TypeError('offline'); return { ok: true, status: 200, json: async () => ({ email: 'ana@example.com', roles: {} }) }; } });
+    page.window = page; page.google = $('google');
+    vm.runInContext(script, page); await page.Staff.start(null, () => {});
+    assert.equal(parts.signout.hidden, false);
+    up = false; await parts.signout.onclick(); assert.equal(reloads, 0); assert.match(parts.signout.textContent, /Try again/);
+    up = true; await parts.signout.onclick(); assert.equal(reloads, 1); assert.equal(sent.at(-1), `DELETE ${api ?? '/api/admin/'}session`);
   }
 });
 
