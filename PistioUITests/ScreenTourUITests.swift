@@ -85,6 +85,13 @@ final class ScreenTourUITests: XCTestCase {
         shot("slope-card-end")
         for (key, name) in [("nicknameIt", "nickname"), ("fixTheMap", "fix-the-map")] where tap(key, required: false) {
             shot(name)
+            guard name == "nickname" else { close(); continue }
+            // Save one and open it again: now it's listed, to change or remove.
+            el("nickname").tap()
+            app.typeText("N1")
+            guard tap("save"), tap("nicknameIt") else { continue }
+            shot("nickname-saved")
+            if tap(id: "removeNickname") { shot("nickname-removed") }
             close()
         }
     }
@@ -133,6 +140,8 @@ final class ScreenTourUITests: XCTestCase {
         shot("friends")
         pageDown()
         shot("friends-below")
+        pageDown()
+        shot("friends-end")
         app.swipeDown(velocity: .fast)
         if tap("addAFriend") {
             shot("add-a-friend")
@@ -140,6 +149,9 @@ final class ScreenTourUITests: XCTestCase {
                 shot("find-a-friend")
                 close()
             }
+        }
+        if tap("addAFriend"), tap("noSendALink") {
+            shareSheetStays("share-friend-link", over: "addAFriend")
         }
         if tap(id: "meetUp") {
             shot("meet-up")
@@ -155,6 +167,10 @@ final class ScreenTourUITests: XCTestCase {
             shot("friend-card")
             app.scrollViews.firstMatch.swipeUp()
             shot("friend-card-below")
+            if tap(id: "removeFriend") {
+                shot("remove-friend-question")
+                dismissDialog()
+            }
             if tap(id: "reportOrBlock", required: false) {
                 shot("report-or-block")
                 dismissDialog()
@@ -223,10 +239,6 @@ final class ScreenTourUITests: XCTestCase {
         }
         guard tap("settings") else { return }
         shot("settings")
-        if tap("manageFriends", required: false) {
-            shot("manage-friends")
-            back()
-        }
         for i in 1...6 {
             pageDown()
             shot("settings-\(i)")
@@ -239,6 +251,17 @@ final class ScreenTourUITests: XCTestCase {
             shot("delete-question")
             _ = tap("cancel", required: false)
         }
+    }
+
+    /// Both share buttons of the Founding Skier card, with an earned badge.
+    func test09b_founding_skier_share() {
+        launch(["-demoBadge", "YES"])
+        tab(3)
+        sleep(1)
+        guard tap("settings"), tap("inviteFriends") else { return }
+        shareSheetStays("share-invite", over: "inviteFriends")
+        guard tap("shareMyBadge") else { return }
+        shareSheetStays("share-badge", over: "shareMyBadge")
     }
 
     func test10_offline() {
@@ -316,6 +339,22 @@ final class ScreenTourUITests: XCTestCase {
         if own.exists && own.isHittable { own.tap(); return }
         let bar = app.navigationBars.buttons.firstMatch
         if bar.exists && bar.isHittable { bar.tap() }
+    }
+
+    /// The share sheet opens and is still there a few seconds later (it once closed by itself), then goes away.
+    private func shareSheetStays(_ screen: String, over key: String) {
+        sleep(4)
+        shot(screen)
+        let says = Self.texts[key] as? String ?? ""
+        let under = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
+        XCTAssertFalse(under.exists && under.isHittable, "\(screen): the share sheet closed by itself")
+        let x = app.buttons["Close"].firstMatch
+        if x.exists && x.isHittable { x.tap() }
+        else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.52))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        }
+        sleep(2)
     }
 
     /// A tap beside a question closes it.

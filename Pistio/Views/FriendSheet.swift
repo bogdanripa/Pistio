@@ -7,7 +7,7 @@ struct FriendID: Identifiable, Hashable { let id: String }
 
 /// Tapping a friend (on the map, in Friends or in a group) opens their card (approved mockup, Dec 22): dark header
 /// with who, how far, where and battery ("Add friend" when we aren't friends yet); the conversation; one-tap messages
-/// as tiles and "Write your own"; GET TOGETHER; and a quiet "Report or block".
+/// as tiles and "Write your own"; GET TOGETHER; and a quiet "Remove friend" and "Report or block".
 struct FriendSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -17,6 +17,7 @@ struct FriendSheet: View {
     @State private var writing = false
     @State private var askRules = false
     @State private var reporting = false
+    @State private var removing = false
     /// What reporting or blocking came to ("Reported…", "Couldn't reach Pistio…").
     @State private var notice: String?
     @State private var bondNote: String?
@@ -81,13 +82,21 @@ struct FriendSheet: View {
                         }
                     }
                     if let seen { getTogether(seen, name: name, route: route, sp: sp) }
-                    Button { reporting = true } label: {
-                        Text(FriendCard.shared.reportOrBlock(sp: sp)).font(.body(13, .bold)).foregroundStyle(CardColor.muted)
-                            .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
+                    // Side by side, or one under the other when the words don't fit.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 0) { quiet(friend: saved, sp) }.fixedSize()
+                        VStack(spacing: 0) { quiet(friend: saved, sp) }
                     }
-                    .buttonStyle(.plain)
                     .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("reportOrBlock")
+                    .confirmationDialog(sp.texts.removeQuestion(name: name), isPresented: $removing, titleVisibility: .visible) {
+                        Button(sp.texts.removeFriend, role: .destructive) {
+                            model.social.removeFriend(friendId)
+                            dismiss()
+                        }
+                        Button(FriendCard.shared.cancel(sp: sp), role: .cancel) {}
+                    } message: {
+                        Text(sp.texts.youllStopSeeingEachOther)
+                    }
                 }
                 .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 12)
             }
@@ -121,6 +130,21 @@ struct FriendSheet: View {
         .alert(notice ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button("OK", role: .cancel) {}
         }
+    }
+
+    /// The card's last words: remove them (a friend only), report or block.
+    @ViewBuilder private func quiet(friend: Shared.Friend?, _ sp: Speech) -> some View {
+        if friend != nil { quietButton(sp.texts.removeFriend, id: "removeFriend") { removing = true } }
+        quietButton(FriendCard.shared.reportOrBlock(sp: sp), id: "reportOrBlock") { reporting = true }
+    }
+
+    private func quietButton(_ title: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.body(13, .bold)).foregroundStyle(CardColor.muted)
+                .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 
     // MARK: messages

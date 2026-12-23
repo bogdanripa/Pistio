@@ -47,7 +47,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     private var synced = false
 
     private val _blocked = MutableStateFlow<List<RequestPerson>>(emptyList())
-    /** People I blocked, as the server last said (Manage friends lists them, to unblock). */
+    /** People I blocked, as the server last said (the Friends tab lists them, to unblock). */
     val blocked: StateFlow<List<RequestPerson>> = _blocked.asStateFlow()
     private val aliasFile = File(dir, "aliases.json")
 
@@ -350,6 +350,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
             groups = listOf(SkiGroup("demo-group", if (long) "Mayrhofen Hippach Freeride Crew 2026" else "Madonna crew", meId, members.map { it.id },
                 t - 3 * 86400, null, members, hasLink = true)))
         _mode.value = SkiModeState("demo-group", t)
+        _blocked.value = listOf(RequestPerson("demo-blocked", "Vlad"))
     }
 
     private fun offline(lang: Lang) =

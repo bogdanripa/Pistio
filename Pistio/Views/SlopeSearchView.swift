@@ -90,7 +90,6 @@ struct SlopeDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let way: MapWay
     var onShow: (MapWay) -> Void
-    @State private var naming = false
 
     var body: some View { trackedBody.tracked("SlopeDetailView") }
 
@@ -102,15 +101,11 @@ struct SlopeDetailView: View {
                 LabeledContent(texts.source, value: sourceLabel)
                 if let ref = way.ref { LabeledContent(texts.number, value: ref) }
             }
-            Section {
-                let sp = model.speech
-                let names = sp.aliases?.forWay(wayId: way.id) ?? []
-                if !names.isEmpty {
-                    LabeledContent(sp.texts.youCallItTitle, value: names.map { "“\($0.phrase)”" }.joined(separator: ", "))
+            let names = model.speech.aliases?.forWay(wayId: way.id) ?? []
+            if !names.isEmpty {
+                Section {
+                    LabeledContent(texts.youCallItTitle, value: names.map { "“\($0.phrase)”" }.joined(separator: ", "))
                 }
-                Button(sp.texts.addAName) { naming = true }
-            } footer: {
-                Text(model.speech.texts.thenSayTakeMeTo)
             }
             Section {
                 Button(texts.showOnMap) { onShow(way) }
@@ -125,7 +120,6 @@ struct SlopeDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline) // no title: the name is the first row, whole
-        .sheet(isPresented: $naming) { NicknameSheet(way: way) }
     }
 
     private var statusLabel: String {

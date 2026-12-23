@@ -92,7 +92,13 @@ jobs:
       - name: Build
         run: ./gradlew :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest
       - name: Tour
-        run: OUT="$PWD/build/screens/android" PHONES=${{ matrix.phone }} LANGS=${{ matrix.lang }} tools/screens/android.sh
+        # The build's helpers go first: with them and the phone the machine is short of memory.
+        run: |
+          pkill -f KotlinCompileDaemon || true
+          OUT="$PWD/build/screens/android" PHONES=${{ matrix.phone }} LANGS=${{ matrix.lang }} tools/screens/android.sh
+      - name: Why the phone went away
+        if: failure()
+        run: free -m; pgrep -a qemu || echo "the emulator is gone"; sudo dmesg -T | tail -40; tail -20 emulator.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

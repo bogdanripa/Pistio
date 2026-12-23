@@ -1,15 +1,10 @@
 package app.pistio.android.ui
 
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material3.Surface
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -292,80 +287,20 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
     }
 }
 
-/** Settings → Friends → "Manage friends": the only place to remove a friend (with a confirm) and take back requests I sent. */
+/** Friends tab, at the end: people I blocked, to unblock them. Not there when I blocked nobody. */
 @Composable
-fun ManageFriendsRow(vm: AppViewModel, sp: Speech) {
-    val graph by vm.social.graph.collectAsStateWithLifecycle()
-    var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
-        Text(sp.texts.manageFriends + " · ${graph.friends.size}", Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-    }
-    if (open) ManageFriendsDialog(vm, sp) { open = false }
-}
-
-@Composable
-private fun ManageFriendsDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit) {
-    val graph by vm.social.graph.collectAsStateWithLifecycle()
-    val requests by vm.social.requests.collectAsStateWithLifecycle()
-    val lang = sp.lang
+fun BlockedSection(vm: AppViewModel, sp: Speech) {
     val blocked by vm.social.blocked.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var unblockFailed by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf<app.pistio.core.social.Friend?>(null) }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 16.dp, bottom = 16.dp + DialogFoot)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(sp.texts.manageFriends, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text(sp.texts.done) }
-                }
-                if (requests.outgoing.isNotEmpty()) {
-                    SectionTitle(FriendRequestPrompt.sectionTitle(lang))
-                    requests.outgoing.forEach { r ->
-                        val name = r.to?.name.orEmpty()
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            PersonAvatar(name, r.to?.picture, 36, androidx.compose.ui.graphics.Color.Gray, 2)
-                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text(name)
-                                Text(FriendRequestPrompt.waiting(name, lang), style = MaterialTheme.typography.bodySmall)
-                            }
-                            TextButton(onClick = { vm.social.cancel(r) }) { Text(FriendRequestPrompt.cancel(lang)) }
-                        }
-                    }
-                }
-                SectionTitle(sp.texts.friends + " · ${graph.friends.size}")
-                if (graph.friends.isEmpty()) Text(sp.texts.noFriendsYet, style = MaterialTheme.typography.bodyMedium)
-                graph.friends.sortedBy { it.name.lowercase() }.forEach { f ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PersonAvatar(f.name, f.picture, 36, Brand.Teal, 2)
-                        Text(f.name, Modifier.weight(1f).padding(start = 12.dp))
-                        TextButton(onClick = { removing = f }) { Text(sp.texts.remove, color = MaterialTheme.colorScheme.error) }
-                    }
-                }
-                Text(sp.texts.removingSomeoneStopsYouSeeing,
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-                if (blocked.isNotEmpty()) {
-                    SectionTitle(FriendCard.blockedTitle(sp) + " · ${blocked.size}")
-                    blocked.forEach { p ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("blocked_person"), verticalAlignment = Alignment.CenterVertically) {
-                            PersonAvatar(p.name, p.picture, 36, androidx.compose.ui.graphics.Color.Gray, 2)
-                            Text(p.name, Modifier.weight(1f).padding(start = 12.dp))
-                            TextButton(onClick = { scope.launch { unblockFailed = !vm.social.unblock(p) } }) { Text(FriendCard.unblock(sp)) }
-                        }
-                    }
-                    Text(if (unblockFailed) FriendCard.offline(sp) else FriendCard.unblockNote(sp),
-                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-                }
-            }
+    var failed by remember { mutableStateOf(false) }
+    if (blocked.isEmpty()) return
+    FriendCardHeading(FriendCard.blockedTitle(sp))
+    blocked.forEach { p ->
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("blocked_person"), verticalAlignment = Alignment.CenterVertically) {
+            PersonAvatar(p.name, p.picture, 40, androidx.compose.ui.graphics.Color.Gray, 2)
+            Text(p.name, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
+            TextButton(onClick = { scope.launch { failed = !vm.social.unblock(p) } }) { Text(FriendCard.unblock(sp)) }
         }
     }
-    removing?.let { f ->
-        AlertDialog(onDismissRequest = { removing = null },
-            title = { Text(sp.texts.removeQuestion(f.name)) },
-            text = { Text(sp.texts.youllStopSeeingEachOther) },
-            confirmButton = { TextButton(onClick = { vm.social.removeFriend(f.id); removing = null }) { Text(sp.texts.remove) } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(sp.texts.cancel) } })
-    }
+    Text(if (failed) FriendCard.offline(sp) else FriendCard.unblockNote(sp), style = MaterialTheme.typography.bodySmall)
 }
