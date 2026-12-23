@@ -1,22 +1,90 @@
-// Webcams Pistio starts with, for the resorts Bogdan named. Official resort pages or public webcam services only,
+// Webcams Pistio starts with: the resorts Bogdan named, where the events are, Valea Prahovei and around Cluj. Official resort pages or public webcam services only,
 // linked (opened in the app), never copied: the picture stays on the owner's site. Positions are approximate
-// (they only decide which ski area a camera belongs to, within 12 km). Users suggest more; moderation keeps them clean.
+// (they only decide which ski area a camera belongs to). Users suggest more; moderation keeps them clean.
 export const WEBCAM_SEEDS = [
+  // Madonna di Campiglio
   { name: 'Grostè 360°', lat: 46.2134, lon: 10.8746, alt: 2440, pageUrl: 'https://ski.it/en/info-live/webcams/madonna-di-campiglio-groste-360', source: 'ski.it (official)' },
   { name: 'Pradalago', lat: 46.2416, lon: 10.8191, alt: 2083, pageUrl: 'https://www.ski.it/en/info-live/webcams/madonna-di-campiglio-pradalago-360', source: 'ski.it (official)' },
-  { name: 'Mottolino', lat: 46.5310, lon: 10.1700, alt: 2400, pageUrl: 'https://www.mottolino.com/en/services/webcam', source: 'Mottolino (official)' },
-  { name: 'Carosello 3000', lat: 46.5480, lon: 10.1150, alt: 2700, pageUrl: 'https://www.carosello3000.com/en/live-webcam', source: 'Carosello 3000 (official)' },
+  // Livigno: Carosello 3000 (west side) and Mottolino (east side)
+  { name: 'Carosello: Alta Vista', lat: 46.5165, lon: 10.09, alt: 2794, pageUrl: 'https://webtv.feratel.com/webtv/?cam=6169', source: 'Carosello 3000 (official)' },
+  { name: 'Carosello: Federia Monte', lat: 46.529, lon: 10.086, pageUrl: 'https://webtv.feratel.com/webtv/?cam=6170', source: 'Carosello 3000 (official)' },
+  { name: 'Carosello: Freedom Eagle', lat: 46.518, lon: 10.092, pageUrl: 'https://www.carosello3000.com/en/live-webcam/freedom-eagle', source: 'Carosello 3000 (official)' },
+  { name: 'Carosello: Cima vs Valle', lat: 46.5175, lon: 10.095, pageUrl: 'https://www.carosello3000.com/en/live-webcam/cima-vs-valle', source: 'Carosello 3000 (official)' },
+  { name: 'Carosello: Federia', lat: 46.527, lon: 10.085, pageUrl: 'https://www.carosello3000.com/en/live-webcam/federia', source: 'Carosello 3000 (official)' },
+  { name: 'Carosello: Intermedia', lat: 46.519, lon: 10.115, pageUrl: 'https://www.carosello3000.com/en/live-webcam/intermedia', source: 'Carosello 3000 (official)' },
+  { name: 'Carosello: Black Wall', lat: 46.52, lon: 10.125, pageUrl: 'https://www.carosello3000.com/en/live-webcam/black-wall', source: 'Carosello 3000 (official)' },
+  { name: 'Mottolino: Monte della Neve', lat: 46.534, lon: 10.17, alt: 2690, pageUrl: 'https://webtv.feratel.com/webtv/?cam=6175', source: 'Mottolino (official)' },
+  { name: 'Mottolino: Snowpark', lat: 46.531, lon: 10.162, alt: 2431, pageUrl: 'https://webtv.feratel.com/webtv/?cam=6176', source: 'Mottolino (official)' },
+  { name: 'Mottolino: Yepi area', lat: 46.536, lon: 10.142, pageUrl: 'https://webtv.feratel.com/webtv/?cam=6177', source: 'Mottolino (official)' },
+  // Sinaia
   { name: 'Sinaia', lat: 45.3586, lon: 25.4885, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-sinaia/', source: 'Webcam România' },
+  { name: 'Sinaia: Cota 2000', lat: 45.358, lon: 25.495, alt: 2000, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-live-partia-sinaia-parcare/', source: 'Webcam România' },
+  { name: 'Sinaia: Valea Soarelui', lat: 45.362, lon: 25.485, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-sinaia/#cam=webcam-live-sinaia-valea-soarelui', source: 'Webcam România' },
+  { name: 'Sinaia: Cota 1400', lat: 45.356, lon: 25.519, alt: 1400, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-sinaia/#cam=webcam-live-sinaia-cota-1400', source: 'Webcam România' },
+  { name: 'Sinaia: Cota 1000', lat: 45.351, lon: 25.542, alt: 1000, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-sinaia/#cam=webcam-sinaia-cota-1000', source: 'Webcam România' },
+  // Bușteni, Azuga, Predeal
+  { name: 'Bușteni: Kalinderu', lat: 45.417, lon: 25.524, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-kalinderu-busteni/', source: 'Webcam România' },
+  { name: 'Bușteni: Kalinderu sledging', lat: 45.4165, lon: 25.5235, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-de-sanius-kalinderu-busteni/', source: 'Webcam România' },
+  { name: 'Bușteni: Babele cable car', lat: 45.411, lon: 25.525, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-telecabina-partia-busteni/', source: 'Webcam România' },
+  { name: 'Azuga gondola', lat: 45.44, lon: 25.587, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-telegondola-partia-azuga/', source: 'Webcam România' },
+  { name: 'Azuga: town', lat: 45.442, lon: 25.576, pageUrl: 'https://webcamromania.ro/webcam-munte/webcam-azuga/', source: 'Webcam România' },
+  { name: 'Clăbucet, Predeal', lat: 45.49, lon: 25.58, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-clabucet/', source: 'Webcam România' },
+  { name: 'Predeal: town', lat: 45.503, lon: 25.575, pageUrl: 'https://webcamromania.ro/webcam-munte/webcam-predeal-centru-dn1/', source: 'Webcam România' },
+  // Poiana Brașov
   { name: 'Poiana Brașov', lat: 45.5947, lon: 25.5534, alt: 1020, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-club-rossignol-poiana-brasov/', source: 'Webcam România' },
-  { name: 'Clăbucet, Predeal', lat: 45.4900, lon: 25.5800, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-clabucet/', source: 'Webcam România' },
-  { name: 'Azuga gondola', lat: 45.4430, lon: 25.5560, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-telegondola-partia-azuga/', source: 'Webcam România' },
-  { name: 'Val Thorens', lat: 45.2970, lon: 6.5800, alt: 2300, pageUrl: 'https://www.les3vallees.com/en/live/webcams/val-thorens', source: 'Les 3 Vallées (official)' },
-  { name: 'Méribel', lat: 45.3960, lon: 6.5660, alt: 1450, pageUrl: 'https://www.les3vallees.com/en/live/webcams/meribel', source: 'Les 3 Vallées (official)' },
-  { name: 'Courchevel', lat: 45.4150, lon: 6.6340, alt: 1850, pageUrl: 'https://www.les3vallees.com/en/live/webcams', source: 'Les 3 Vallées (official)' },
+  // Around Cluj: Mărișel, Vârtop (Arieșeni). Checked 2026-12-23: Băișoara, Buscat and Stâna de Vale were offline, Feleacu has none.
+  { name: 'Mărișel: blue slope', lat: 46.668, lon: 23.0715, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-marisel/', source: 'Webcam România' },
+  { name: 'Mărișel: blue slope 2', lat: 46.6675, lon: 23.072, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-marisel/#cam=webcam-marisel-ski-snowboard-resort', source: 'Webcam România' },
+  { name: 'Mărișel: red slope', lat: 46.669, lon: 23.073, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-marisel/#cam=webcam-partia-rosie-marisel', source: 'Webcam România' },
+  { name: 'Mărișel: red slope 2', lat: 46.6695, lon: 23.0735, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-marisel/#cam=webcam-partia-rosie-2-marisel', source: 'Webcam România' },
+  { name: 'Vârtop 1', lat: 46.511, lon: 22.67, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-vartop-arieseni/', source: 'Webcam România' },
+  { name: 'Vârtop 2', lat: 46.509, lon: 22.672, pageUrl: 'https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-vartop-ii-arieseni/', source: 'Webcam România' },
+  // Les 3 Vallées, village by village: the players the resorts show on their own pages (full screen, no page around them)
+  { name: 'Val Thorens: Cime Caron', lat: 45.2636, lon: 6.5598, alt: 3200, pageUrl: 'https://www.skaping.com/val-thorens/cime-caron', source: 'Les 3 Vallées (official)' },
+  { name: 'Val Thorens: La Bee zip line', lat: 45.2906, lon: 6.5762, alt: 2400, pageUrl: 'https://www.skaping.com/val-thorens/tyrolienne-la-bee', source: 'Les 3 Vallées (official)' },
+  { name: 'Val Thorens: resort', lat: 45.295, lon: 6.5807, alt: 2300, pageUrl: 'https://www.skaping.com/valthorens/station', source: 'Les 3 Vallées (official)' },
+  { name: 'Val Thorens: La Maison', lat: 45.2979, lon: 6.5812, alt: 2300, pageUrl: 'https://www.skaping.com/valthorens/lamaison', source: 'Les 3 Vallées (official)' },
+  { name: 'Orelle: Plan Bouchet', lat: 45.248, lon: 6.575, alt: 2346, pageUrl: 'https://app.webcam-hd.com/orelle/sommet-orelle', source: 'Les 3 Vallées (official)' },
+  { name: 'Les Menuires: Mont de la Chambre', lat: 45.318, lon: 6.583, alt: 2850, pageUrl: 'https://lesmenuires.roundshot.com/montdelachambre/', source: 'Les 3 Vallées (official)' },
+  { name: 'Les Menuires: La Masse', lat: 45.2967, lon: 6.5095, alt: 2804, pageUrl: 'https://www.skaping.com/les-menuires/la-masse', source: 'Les 3 Vallées (official)' },
+  { name: 'Les Menuires: Roc des 3 Marches', lat: 45.337, lon: 6.57, alt: 2704, pageUrl: 'https://lesmenuires.roundshot.com/', source: 'Les 3 Vallées (official)' },
+  { name: 'Les Menuires: Les Enverses', lat: 45.315, lon: 6.5225, alt: 2108, pageUrl: 'https://www.skaping.com/les-menuires/les-enverses', source: 'Les 3 Vallées (official)' },
+  { name: 'Les Menuires: La Croisette', lat: 45.3237, lon: 6.5416, alt: 1850, pageUrl: 'https://www.skaping.com/lesmenuires/croisette', source: 'Les 3 Vallées (official)' },
+  { name: 'Les Menuires: Le Clocher', lat: 45.3228, lon: 6.5374, alt: 1850, pageUrl: 'https://www.skaping.com/les-menuires/clocher', source: 'Les 3 Vallées (official)' },
+  { name: 'Saint-Martin-de-Belleville', lat: 45.379, lon: 6.5054, alt: 1450, pageUrl: 'https://www.skaping.com/saintmartindebelleville/village', source: 'Les 3 Vallées (official)' },
+  { name: 'Méribel: Mont Vallon', lat: 45.3285, lon: 6.61, alt: 2952, pageUrl: 'https://www.skaping.com/meribel/mont-vallon', source: 'Les 3 Vallées (official)' },
+  { name: 'Méribel: Tougnète', lat: 45.385, lon: 6.545, alt: 2434, pageUrl: 'https://app.webcam-hd.com/meribel/meribel_tougnete', source: 'Les 3 Vallées (official)' },
+  { name: 'Méribel: Bouquetin', lat: 45.356, lon: 6.58, alt: 2426, pageUrl: 'https://app.webcam-hd.com/meribel/bouquetin', source: 'Les 3 Vallées (official)' },
+  { name: 'Méribel: Roc de Fer', lat: 45.3925, lon: 6.536, alt: 2290, pageUrl: 'https://www.skaping.com/meribel/roc-de-fer', source: 'Les 3 Vallées (official)' },
+  { name: 'Méribel: Saulire side', lat: 45.383, lon: 6.603, alt: 2117, pageUrl: 'https://app.webcam-hd.com/meribel/meribel_versant-saulire', source: 'Les 3 Vallées (official)' },
+  { name: 'Méribel: Mottaret', lat: 45.374, lon: 6.586, alt: 1750, pageUrl: 'https://app.webcam-hd.com/meribel/meribel-mottaret_front-de-neige', source: 'Les 3 Vallées (official)' },
+  { name: 'Méribel: La Chaudanne', lat: 45.397, lon: 6.566, alt: 1440, pageUrl: 'https://app.webcam-hd.com/meribel/meribel_chaudanne', source: 'Les 3 Vallées (official)' },
+  { name: 'Méribel, Courchevel: Col de la Loze', lat: 45.408, lon: 6.602, alt: 2304, pageUrl: 'https://app.webcam-hd.com/courchevel-meribel/courchevel-meribel_col-de-la-loze', source: 'Les 3 Vallées (official)' },
+  { name: 'Courchevel: La Saulire', lat: 45.3823, lon: 6.6151, alt: 2700, pageUrl: 'https://www.skaping.com/courchevel/saulire', source: 'Les 3 Vallées (official)' },
+  { name: 'Courchevel: Le Signal', lat: 45.3851, lon: 6.6606, alt: 2250, pageUrl: 'https://www.skaping.com/courchevel/le-signal', source: 'Les 3 Vallées (official)' },
+  { name: 'Courchevel: Les Chenus', lat: 45.4059, lon: 6.6146, alt: 2240, pageUrl: 'https://www.skaping.com/courchevel/chenus', source: 'Les 3 Vallées (official)' },
+  { name: 'Courchevel: La Croisette', lat: 45.4151, lon: 6.6327, alt: 1850, pageUrl: 'https://www.skaping.com/courchevel/la-croisette', source: 'Les 3 Vallées (official)' },
+  { name: 'La Tania: Bouc Blanc', lat: 45.4177, lon: 6.6084, alt: 2000, pageUrl: 'https://www.skaping.com/courchevel/bouc-blanc', source: 'Les 3 Vallées (official)' },
+  { name: 'Brides-les-Bains', lat: 45.453, lon: 6.567, alt: 600, pageUrl: 'https://app.webcam-hd.com/brides-les-bains/centre-village', source: 'Les 3 Vallées (official)' },
+  // Serre Chevalier (Chill & Thrill by Snow Fest)
+  { name: 'Villeneuve: Cucumelle', lat: 44.9316, lon: 6.5102, alt: 2505, pageUrl: 'https://www.skaping.com/serre-chevalier/cucumelle', source: 'Serre Chevalier (official)' },
+  { name: 'Villeneuve: Méa', lat: 44.9215, lon: 6.529, pageUrl: 'https://www.skaping.com/serre-chevalier/mea', source: 'Serre Chevalier (official)' },
+  { name: 'Briançon: Prorel', lat: 44.9039, lon: 6.5747, pageUrl: 'https://www.skaping.com/serre-chevalier/prorel', source: 'Serre Chevalier (official)' },
+  { name: 'Monêtier: Bachas', lat: 44.9493, lon: 6.5006, alt: 2176, pageUrl: 'https://www.skaping.com/serrechevalier/monetier', source: 'Serre Chevalier (official)' },
+  { name: 'Chantemerle: cable car', lat: 44.9334, lon: 6.5874, pageUrl: 'https://www.skaping.com/serre-chevalier/saint-chaffrey', source: 'Serre Chevalier (official)' },
+  { name: 'Briançon', lat: 44.9, lon: 6.6443, pageUrl: 'https://www.skaping.com/serre-chevalier/briancon', source: 'Serre Chevalier (official)' },
+  // Les 2 Alpes (Snow Fest). Its 2600 m camera has been off since April 2025.
+  { name: 'Glacier 3400 m', lat: 44.9977, lon: 6.2222, alt: 3400, pageUrl: 'https://www.skaping.com/les2alpes/3400m', source: 'Les 2 Alpes (official)' },
+  { name: 'Glacier 3200 m', lat: 44.9975, lon: 6.2045, alt: 3200, pageUrl: 'https://www.skaping.com/les2alpes/3200m', source: 'Les 2 Alpes (official)' },
+  { name: 'Bellecombe', lat: 44.9921, lon: 6.1621, alt: 2700, pageUrl: 'https://www.skaping.com/les2alpes/bellecombe', source: 'Les 2 Alpes (official)' },
+  { name: 'La Fée', lat: 45.0038, lon: 6.1684, alt: 2650, pageUrl: 'https://www.skaping.com/les2alpes/la-fee', source: 'Les 2 Alpes (official)' },
+  { name: 'Super Diable', lat: 44.997, lon: 6.1469, alt: 2400, pageUrl: 'https://www.skaping.com/les2alpes/super-diable', source: 'Les 2 Alpes (official)' },
+  { name: 'Grande Aiguille', lat: 45.0173, lon: 6.143, alt: 2100, pageUrl: 'https://www.skaping.com/les2alpes/grande-aiguille', source: 'Les 2 Alpes (official)' },
+  { name: 'Vallée Blanche', lat: 45.0091, lon: 6.1057, alt: 2100, pageUrl: 'https://www.skaping.com/les2alpes/vallee-blanche', source: 'Les 2 Alpes (official)' },
 ];
 
-// Pages we once started with, hidden at every start (checked 2026-12-23): no camera there any more, or (SkylineWebcams)
-// a camera shown only to those who accept ad cookies or pay.
+// Pages we once started with, hidden at every start (checked 2026-12-23): no camera there any more, a camera shown only
+// to those who accept ad cookies or pay (SkylineWebcams), or a page of many cameras we now list one by one.
 export const WEBCAM_RETIRED = [
   'https://www.ski.it/en/info-live/webcams/madonna-di-campiglio-pradalago',
   'https://www.windfinder.com/webcams/cota_2000',
@@ -25,4 +93,9 @@ export const WEBCAM_RETIRED = [
   'https://www.skylinewebcams.com/webcam/italia/lombardia/sondrio/carosello-3000-livigno.html',
   'https://www.skylinewebcams.com/webcam/romania/transylvania/brasov/poiana-brasov.html',
   'https://www.skylinewebcams.com/webcam/romania/transylvania/brasov/cabana-postavarul.html',
+  'https://www.les3vallees.com/en/live/webcams',
+  'https://www.les3vallees.com/en/live/webcams/val-thorens',
+  'https://www.les3vallees.com/en/live/webcams/meribel',
+  'https://www.carosello3000.com/en/live-webcam',
+  'https://www.mottolino.com/en/services/webcam',
 ];

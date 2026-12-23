@@ -53,7 +53,7 @@ test('weather at the top and the base, a 7-day forecast, cached', async () => {
   assert.equal(r.top.alt, 1980); assert.equal(r.top.tempC, -6);
   assert.equal(r.base.alt, 1400); assert.equal(r.base.tempC, -1);
   assert.equal(r.forecast.length, 7); assert.equal(r.forecast[2].snowCm, 18);
-  assert.deepEqual(r.webcams.map((w) => w.name), ['Sinaia']);
+  assert.deepEqual(r.webcams.map((w) => w.name).sort(), ['Sinaia', 'Sinaia: Cota 1000', 'Sinaia: Cota 1400', 'Sinaia: Cota 2000', 'Sinaia: Valea Soarelui']);
   assert.equal(r.skiersToday, 0);
   const n = weatherCalls.length;
   await call('GET', `/api/conditions?${SINAIA}`, me);
@@ -87,7 +87,7 @@ test('skier reports only from someone skiing there now; counted, never named', a
   // Far away: none of it.
   const far = (await call('GET', '/api/conditions?lat=46.53&lon=10.17', home)).body;
   assert.equal(far.reports.count, 0); assert.equal(far.skiersToday, 0);
-  assert.deepEqual(far.webcams.map((w) => w.name).sort(), ['Carosello 3000', 'Mottolino']);
+  assert.ok(far.webcams.length > 3 && far.webcams.every((w) => /^(Carosello|Mottolino): /.test(w.name)));
   // A wider area (the phone sends its outline's radius) reaches the next valley's cameras too.
   const wide = (await call('GET', `/api/conditions?${SINAIA}&r=15000`, home)).body;
   assert.ok(wide.webcams.some((w) => w.name === 'Azuga gondola'));
@@ -192,4 +192,20 @@ test('a starting webcam whose page lost its camera is hidden; a skier\'s own sug
   const rows = (await pool.query(`SELECT name, status FROM webcams WHERE page_url = ANY($1) ORDER BY name`, [WEBCAM_RETIRED])).rows;
   assert.deepEqual(rows, [{ name: 'Mine', status: 'pending' }, { name: 'Old', status: 'hidden' }]);
   assert.equal((await pool.query(`SELECT count(*)::int AS n FROM webcams WHERE status = 'live' AND added_by IS NULL`)).rows[0].n, WEBCAM_SEEDS.length);
+});
+
+test('a small area shows the cameras just outside it; a big one those of all its villages', async () => {
+  const me = await signIn('c-me', 'Me');
+  const names = async (where) => (await call('GET', `/api/conditions?${where}`, me)).body.webcams.map((w) => w.name);
+  assert.deepEqual((await names('lat=45.4358&lon=25.5917&r=1100')).sort(), ['Azuga gondola', 'Azuga: town']);
+  const valleys = (await names('lat=45.3459&lon=6.5804&r=19300')).join();
+  for (const v of ['Val Thorens', 'Orelle', 'Les Menuires', 'Saint-Martin', 'Méribel', 'Courchevel', 'La Tania', 'Brides']) assert.ok(valleys.includes(v), v);
+});
+
+test('a starting webcam we move or rename follows the list; one a moderator hid stays hidden', async () => {
+  const w = { name: 'Before', lat: 10, lon: 10, pageUrl: 'https://example.org/moved', source: 'x' };
+  await app.conditions.seed([w]);
+  await pool.query(`UPDATE webcams SET status = 'hidden' WHERE page_url = $1`, [w.pageUrl]);
+  await app.conditions.seed([{ ...w, name: 'After', lat: 11 }]);
+  assert.deepEqual((await pool.query(`SELECT name, lat, status FROM webcams WHERE page_url = $1`, [w.pageUrl])).rows, [{ name: 'After', lat: 11, status: 'hidden' }]);
 });
