@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
-import { WEBCAM_SEEDS } from '../webcams-seed.js';
+import { WEBCAM_RETIRED, WEBCAM_SEEDS } from '../webcams-seed.js';
 
 const url = process.env.TEST_DATABASE_URL;
 let pool, server, base, app;
@@ -53,7 +53,7 @@ test('weather at the top and the base, a 7-day forecast, cached', async () => {
   assert.equal(r.top.alt, 1980); assert.equal(r.top.tempC, -6);
   assert.equal(r.base.alt, 1400); assert.equal(r.base.tempC, -1);
   assert.equal(r.forecast.length, 7); assert.equal(r.forecast[2].snowCm, 18);
-  assert.deepEqual(r.webcams.map((w) => w.name), ['Cota 2000']);
+  assert.deepEqual(r.webcams.map((w) => w.name), ['Sinaia']);
   assert.equal(r.skiersToday, 0);
   const n = weatherCalls.length;
   await call('GET', `/api/conditions?${SINAIA}`, me);
@@ -90,7 +90,7 @@ test('skier reports only from someone skiing there now; counted, never named', a
   assert.deepEqual(far.webcams.map((w) => w.name).sort(), ['Carosello 3000', 'Mottolino']);
   // A wider area (the phone sends its outline's radius) reaches the next valley's cameras too.
   const wide = (await call('GET', `/api/conditions?${SINAIA}&r=15000`, home)).body;
-  assert.ok(wide.webcams.some((w) => w.name === 'Azuga panorama'));
+  assert.ok(wide.webcams.some((w) => w.name === 'Azuga gondola'));
 });
 
 test('suggested webcams wait for moderation; broken ones hide', async () => {
@@ -181,4 +181,15 @@ test('a report made offline, without shared location or with a fast phone clock 
   const ahead = (await vote(a, t + 600, 'way-10')).body.reports.find(r => r.wayId === 'way-10');
   assert.ok(ahead.observedAt <= nowS());
   assert.equal((await vote(a, t + 90000, 'way-11')).status, 400);
+});
+
+test('a starting webcam whose page lost its camera is hidden; a skier\'s own suggestion stays', async () => {
+  const page = WEBCAM_RETIRED[1];
+  assert.ok(!WEBCAM_SEEDS.some((w) => WEBCAM_RETIRED.includes(w.pageUrl)));
+  await app.conditions.seed([{ name: 'Old', lat: 45.35, lon: 25.52, pageUrl: page, source: 'x' }]);
+  await pool.query(`INSERT INTO webcams (name, lat, lon, page_url, status, added_by, created_at) VALUES ('Mine', 45.35, 25.52, $1, 'pending', 'google:x', 1)`, [WEBCAM_RETIRED[2]]);
+  await app.conditions.retire(WEBCAM_RETIRED);
+  const rows = (await pool.query(`SELECT name, status FROM webcams WHERE page_url = ANY($1) ORDER BY name`, [WEBCAM_RETIRED])).rows;
+  assert.deepEqual(rows, [{ name: 'Mine', status: 'pending' }, { name: 'Old', status: 'hidden' }]);
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM webcams WHERE status = 'live' AND added_by IS NULL`)).rows[0].n, WEBCAM_SEEDS.length);
 });
