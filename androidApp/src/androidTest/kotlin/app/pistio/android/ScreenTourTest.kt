@@ -332,6 +332,12 @@ class ScreenTourTest {
             shot("11-resort-page-largest-text"); down(); shot("11-resort-page-below-largest-text")
             vm { it.resortPage.value = null }
         }
+        step("ski areas, largest text") {
+            vm { it.showExplore.value = true }
+            rule.waitFor(hasTestTag("explore_row"), 20_000)
+            shot("11-explore-resorts-largest-text")
+            vm { it.showExplore.value = false }
+        }
         step("settings, largest text") {
             samplePace()
             vm { it.tab.value = Tab.MORE }

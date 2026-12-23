@@ -655,6 +655,7 @@ struct ResortPageView: View {
 /// Explore: any ski area in the world (the bundled catalog, offline). Your ski areas, Nearby, Popular, and search.
 struct ExploreView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     /// Opened from the top bar's "Search ski areas": the search field starts focused, keyboard up.
@@ -699,18 +700,28 @@ struct ExploreView: View {
 
     private func row(_ r: Explore.Row) -> some View {
         let c = model.weather.cached(ConditionsAsk.companion.of(info: r.area))
+        // Large text: the name gets the row's whole width, and as many lines as it needs.
+        let large = typeSize.isAccessibilitySize
         return HStack(spacing: 12) {
             // An overlay: a List starts the line under a row at the row's first text, which has to be the name.
-            RoundedRectangle(cornerRadius: 10).fill(Brand.glow).frame(width: 40, height: 40)
-                .overlay { Text(String(r.area.name.prefix(1)).uppercased()).font(.display(18)).foregroundStyle(.white) }
-                .accessibilityHidden(true)
+            if !large {
+                RoundedRectangle(cornerRadius: 10).fill(Brand.glow).frame(width: 40, height: 40)
+                    .overlay { Text(String(r.area.name.prefix(1)).uppercased()).font(.display(18)).foregroundStyle(.white) }
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(r.area.name).font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(2)
-                Text(r.subtitle(s: model.speech)).font(.body(13)).foregroundStyle(.secondary).fitLines(2)
+                Text(r.area.name).font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(large ? nil : 2)
+                Text(r.subtitle(s: model.speech)).font(.body(13)).foregroundStyle(.secondary).fitLines(large ? nil : 2)
+                if large { temperature(c) }
             }
             Spacer(minLength: 0)
-            if let t = c?.main?.tempC { Text(ConditionsWords.shared.temp(c: t)).font(.body(15, .bold)).foregroundStyle(Color.brandInk) }
+            if !large { temperature(c) }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // larger, a long name ("Mayrhofen") breaks inside the word
+    }
+
+    @ViewBuilder private func temperature(_ c: ResortConditions?) -> some View {
+        if let t = c?.main?.tempC { Text(ConditionsWords.shared.temp(c: t)).font(.body(15, .bold)).foregroundStyle(Color.brandInk) }
     }
 }
 
