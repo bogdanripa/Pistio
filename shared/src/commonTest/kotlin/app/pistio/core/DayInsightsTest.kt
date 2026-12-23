@@ -144,7 +144,7 @@ class DayInsightsTest {
         val runPieces = insights.pieces.filter { it.entry == 1 }
         assertTrue(runPieces.isNotEmpty())
         assertTrue(runPieces.any { it.color == PisteMapStyle.pisteColor(black.difficulty) })
-        assertTrue(insights.pieces.filter { it.entry == 0 }.all { it.dashed && it.color == DayInsights.LIFT })
+        assertTrue(insights.pieces.filter { it.entry == 0 }.all { it.lift && it.color == DayInsights.LIFT })
 
         assertEquals("Fortini", assertNotNull(insights.favouriteLift).way.name)
         assertEquals("7", assertNotNull(insights.mostSkiedSlope).way.ref)

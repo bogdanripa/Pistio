@@ -258,7 +258,7 @@ struct SkiView: View {
             }
         }
         // Your track: rebuilt from new fixes at most every couple of seconds (see LiveTrackLayer).
-        // The live state too: on a lift, the newest stretch is drawn dashed, not as a run (see LiveTrack).
+        // The live state too: on a lift, the newest stretch is drawn as the lift, not as a run (see LiveTrack).
         .onChange(of: model.recorder.points.count, initial: true) { _, _ in
             track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
         }
@@ -982,7 +982,7 @@ struct LiveRunRow: View {
     }
 }
 
-/// A lift ride in the "Today" list, quieter than a run: its icon in a dashed ring, muted text, the climb on the right.
+/// A lift ride in the "Today" list, quieter than a run: its icon in a thin ring, muted text, the climb on the right.
 /// "Gondola 37 Spinale  10:42 · 6 min · queue 3 min   ↑ 600 m"
 struct LiveLiftRow: View {
     @Environment(AppModel.self) private var model
@@ -995,7 +995,7 @@ struct LiveLiftRow: View {
             LiftIcon(kind: ride.kind, size: 20).foregroundStyle(.white.opacity(0.85))
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(.white.opacity(0.08)))
-                .overlay(Circle().strokeBorder(.white.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+                .overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1.5))
             VStack(alignment: .leading, spacing: 1) {
                 Text(DayTimeline.shared.title(ride: ride, sp: sp)).font(.body(15, .bold)).foregroundStyle(.white.opacity(0.8)).fitLines(2)
                 Text(details).font(.body(13)).foregroundStyle(.white.opacity(0.55)).fitLines(2)

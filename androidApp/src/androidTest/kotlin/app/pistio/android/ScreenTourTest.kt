@@ -275,6 +275,19 @@ class ScreenTourTest {
         }
     }
 
+    /** Dotted: the slopes and lifts that are closed today, and nothing else. A route's lifts and walks are whole lines. */
+    @Test fun t12_closedToday() {
+        start(mayrhofen, "closed")
+        step("closed today") { rule.waitFor(hasTestTag("start_panel"), 120_000); Thread.sleep(4_000); shot("12-ski-closed-today") }
+        step("route") {
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            val way = map.ways.values.firstOrNull { it.name?.contains("Rastkogel", ignoreCase = true) == true } ?: map.ways.values.first { !it.isLift }
+            vm { it.navigateTo(way, app.pistio.core.routing.WayEnd.TOP) }
+            Thread.sleep(5_000)
+            shot("12-ski-route")
+        }
+    }
+
     private fun start(at: Coordinate, vararg switches: String, name: String = "Tester") {
         switches.forEach { used += it; T.shell("setprop debug.pistio.$it 1") }
         T.ready(name = name, at = at)

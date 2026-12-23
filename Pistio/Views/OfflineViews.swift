@@ -31,7 +31,7 @@ struct FriendHeadingOverlay: MapContent {
     var body: some MapContent {
         if route.count > 1 {
             MapPolyline(coordinates: route.map(\.cl))
-                .stroke(Color.brandBlue.opacity(0.75), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round, dash: [8, 7]))
+                .stroke(Color.brandBlue.opacity(0.75), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
         }
         Annotation("", coordinate: destination.cl, anchor: .bottomLeading) {
             Image(systemName: "flag.checkered.circle.fill").font(.system(size: 26)).foregroundStyle(.white, Color.brandBlue)

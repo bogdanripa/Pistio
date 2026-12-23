@@ -382,11 +382,19 @@ fun SkiScreen(vm: AppViewModel) {
         // One friend: their sheet too (a real one, on the map).
         list.singleOrNull()?.takeIf { f -> friends.any { it.id == f.id } }?.let { friendSheet = it.id }
     }
+    // Closed today: dotted on the map. A report runs out by itself, hence the minute.
+    val closed = remember(map, contributions, minute) {
+        when {
+            map == null -> emptySet()
+            app.pistio.android.data.DemoSwitch.closedWays -> app.pistio.core.PistioCore.demoClosed(map)
+            else -> app.pistio.core.PistioCore.closedToday(map, contributions, Time.now())
+        }
+    }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val tracking = rec.isRecording && rec.segments.any { it.kind != app.pistio.core.activity.ActivityKind.STOPPED }
     // One speed-colour analysis per recording; the track is redrawn only when the tracker publishes a new one (~10 s).
     val speedTrack = remember(rec.startedAt) { app.pistio.core.activity.LiveSpeedTrack() }
-    // The live state too: on a lift, the newest stretch is drawn dashed, not as a run (see LiveTrack).
+    // The live state too: on a lift, the newest stretch is drawn as the lift, not as a run (see LiveTrack).
     val trackLayer = remember(speedTrack, rec.track, rec.segments, rec.state, tracking) {
         if (tracking) trackItems(speedTrack, rec.track, rec.segments, rec.state, density) else emptyList()
     }
@@ -438,7 +446,7 @@ fun SkiScreen(vm: AppViewModel) {
             onWayTap = { vm.selectedWay.value = it; vm.selectedPoi.value = null },
             onFriendTap = { friendSheet = it },
             onAreaTap = { id -> areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
-            onCameraSettled = { cameraView = it; auto.cameraSettled(it) }, fadedPistes = tracking)
+            onCameraSettled = { cameraView = it; auto.cameraSettled(it) }, fadedPistes = tracking, closed = closed)
 
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().onGloballyPositioned { topEnds = it.boundsInRoot().bottom }
             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1027,7 +1035,7 @@ private fun LiveRunRow(run: app.pistio.core.activity.RunSummary) {
 }
 
 /**
- * A lift ride in the "Today" list, quieter than a run: its icon in a dashed ring, muted text, the climb on the right.
+ * A lift ride in the "Today" list, quieter than a run: its icon in a thin ring, muted text, the climb on the right.
  * "Gondola 37 Spinale  10:42 · 6 min · queue 3 min   ↑ 600 m"
  */
 @Composable
@@ -1038,7 +1046,7 @@ private fun LiveLiftRow(ride: app.pistio.core.activity.LiftRide, sp: Speech) {
         Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.08f), CircleShape).drawBehind {
             val w = 1.5.dp.toPx()
             drawCircle(Color.White.copy(alpha = 0.45f), radius = size.minDimension / 2 - w / 2,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
+                style = androidx.compose.ui.graphics.drawscope.Stroke(w))
         }, contentAlignment = Alignment.Center) {
             Icon(ride.kind.imageVector, ride.kind.spokenName, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
         }
@@ -1157,8 +1165,8 @@ fun MoreScreen(vm: AppViewModel) {
 }
 
 /**
- * The route on the map: lifts as a dark cable with white dashes and station dots, slopes in their colours with
- * a white edge, walks dotted grey, all on a teal band so the way stands out. A focused leg stays bright.
+ * The route on the map: lifts as a dark cable with a white line along it and station dots, slopes in their colours with
+ * a white edge, walks thin grey, all on a teal band so the way stands out. A focused leg stays bright.
  */
 private fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, app.pistio.core.map.MapWay>, focus: Int?): List<MapItem> {
     val style = app.pistio.core.map.PisteMapStyle
@@ -1170,13 +1178,13 @@ private fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, a
         when (s.kind) {
             app.pistio.core.routing.LegKind.RIDE -> {
                 out += MapItem.Line(s.points, Color(style.LIFT.toInt()).copy(alpha = a), 16f)
-                out += MapItem.Line(s.points, Color.White.copy(alpha = a), 6f, dash = floatArrayOf(28f, 24f), round = false)
+                out += MapItem.Line(s.points, Color.White.copy(alpha = a), 5f)
             }
             app.pistio.core.routing.LegKind.SKI -> {
                 out += MapItem.Line(s.points, Color.White.copy(alpha = a), 30f)
                 out += MapItem.Line(s.points, Color(style.pisteColor(s.difficulty).toInt()).copy(alpha = a), 20f)
             }
-            else -> out += MapItem.Line(s.points, Color(0xFF6B7280).copy(alpha = a), 12f, dash = floatArrayOf(4f, 26f))
+            else -> out += MapItem.Line(s.points, Color(0xFF6B7280).copy(alpha = a), 8f)
         }
     }
     for (s in segs) if (s.kind == app.pistio.core.routing.LegKind.RIDE) {

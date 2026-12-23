@@ -31,6 +31,9 @@ object DemoSwitch {
     /** `adb shell setprop debug.pistio.friendsskiing 1`: two made-up friends already skiing, for screenshots. */
     fun friendsSkiing(): Boolean = prop("debug.pistio.friendsskiing") == "1"
 
+    /** `adb shell setprop debug.pistio.closed 1` (debug builds): some slopes and lifts drawn as closed today, for screenshots. */
+    val closedWays: Boolean get() = (app.pistio.android.BuildConfig.DEBUG || app.pistio.android.BuildConfig.TEST_HOOKS) && prop("debug.pistio.closed") == "1"
+
     /** Developer replay (tools/replay), debuggable builds (or release with -Ppistio.replay=true) only: `debug.pistio.replay` names a fixture in the app's external files. */
     class Replay(val file: String, val from: Double?, val wallStart: Double?, val speed: Double, val autoStart: Boolean)
 

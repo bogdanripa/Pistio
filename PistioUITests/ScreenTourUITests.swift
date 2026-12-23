@@ -283,6 +283,26 @@ final class ScreenTourUITests: XCTestCase {
         shot("friends-offline")
     }
 
+    /// Dotted: the slopes and lifts that are closed today, and nothing else. A route's lifts and walks are whole lines.
+    func test12_closed_today() {
+        launch(["-demoClosed", "YES", "-zoomTo", "47.164,11.842,4000", "-zoomAfter", "20"])
+        guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
+        sleep(25)
+        shot("ski-closed-today")
+        guard tap(id: "topSearch") else { return }
+        let field = app.searchFields.firstMatch
+        guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
+        field.tap()
+        field.typeText("Panorama")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
+        guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
+        row.tap()
+        app.swipeUp()
+        guard tap("showOnMap"), tap(id: "takeMeTop") else { return }
+        sleep(5)
+        shot("ski-route")
+    }
+
     /// The four tabs at the largest text.
     func test11_largest_text() {
         launch(["-demoGroup", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])

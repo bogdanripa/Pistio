@@ -31,14 +31,14 @@ import org.osmdroid.views.overlay.Overlay
 /** Your own track's accent (run numbers): the vermilion of the speed scale, not a piste colour; same as the iPhone. */
 val TrackColor = Color(0xFFF2541B)
 
-/** Lift rides on your live track: light dashes on a dark cable, so they never read as a descent. */
+/** Lift rides on your live track: a light line along a dark cable, so they never read as a descent. */
 val TrackLiftCasing = Color(0xFF2B2F36)
-val TrackLiftDash = Color(0xFFE5E7EB)
+val TrackLiftCore = Color(0xFFE5E7EB)
 
 /**
  * Today's track as one map item (one [PathsOverlay], a few paths per run, never one overlay per segment):
  * one connected line, descents coloured by speed, yellow (slow) → orange → red (fast), over a thin light edge, thin like Ski Tracks; lifts a thinner dark line with
- * light dashes (see [app.pistio.core.activity.LiveTrack], which also treats a not-yet-confirmed climb as a lift).
+ * a light line along it (see [app.pistio.core.activity.LiveTrack], which also treats a not-yet-confirmed climb as a lift).
  * Drawn run by run and lift by lift in time order, each whole ([app.pistio.core.activity.TrackUnit]): a later lap
  * covers the edges of the earlier ones it crosses, so laps never stack into a dark band. All opaque.
  * [speed] is the recording's one [app.pistio.core.activity.LiveSpeedTrack]: it only works out the new fixes.
@@ -57,22 +57,21 @@ fun trackItems(speed: app.pistio.core.activity.LiveSpeedTrack, points: List<app.
 
 /**
  * [units] as path styles in drawing order: each run's thin light edge then its colours (one path per band), each lift's
- * cable then its dashes. [width] is the coloured line's (dp); [liftCable], [liftDash] and [runColor] (a run without
+ * cable then its light core. [width] is the coloured line's (dp); [liftCable], [liftCore] and [runColor] (a run without
  * speed colours) are for the Logbook's own colours.
  */
 fun unitStyles(units: List<app.pistio.core.activity.TrackUnit>, density: Float,
                width: Float = app.pistio.core.activity.TrackStyle.WIDTH.toFloat(),
-               liftCable: Int = TrackLiftCasing.toArgb(), liftDash: (app.pistio.core.activity.TrackUnit) -> Int = { TrackLiftDash.toArgb() },
+               liftCable: Int = TrackLiftCasing.toArgb(), liftCore: (app.pistio.core.activity.TrackUnit) -> Int = { TrackLiftCore.toArgb() },
                runColor: (app.pistio.core.activity.TrackUnit) -> Int? = { null }): List<PathStyle> {
     val style = app.pistio.core.activity.TrackStyle
     val w = width * density
     val edge = style.casingWidth(width.toDouble()).toFloat() * density
-    val dash = floatArrayOf(7f * density, 5f * density)
     val out = ArrayList<PathStyle>(units.size * 4)
     for (u in units) {
         if (u.lift) {
             out += PathStyle(listOf(u.line), liftCable, w * style.LIFT_CABLE.toFloat() + 2f * density)
-            out += PathStyle(listOf(u.line), liftDash(u), w * style.LIFT_DASH.toFloat(), dash, round = false)
+            out += PathStyle(listOf(u.line), liftCore(u), w * style.LIFT_CORE.toFloat())
             continue
         }
         out += PathStyle(listOf(u.line), app.pistio.core.activity.SpeedBands.CASING.toInt(), edge)
@@ -88,7 +87,7 @@ fun unitStyles(units: List<app.pistio.core.activity.TrackUnit>, density: Float,
 sealed interface MapItem {
     /** Many lines in a few styles, drawn as one [PathsOverlay]. Same instance → the overlay is kept. */
     class Paths(val styles: List<PathStyle>) : MapItem
-    data class Line(val points: List<Coordinate>, val color: Color, val width: Float = 8f, val dash: FloatArray? = null, val round: Boolean = true) : MapItem
+    data class Line(val points: List<Coordinate>, val color: Color, val width: Float = 8f) : MapItem
     data class Dot(val at: Coordinate, val color: Color, val title: String, val radius: Double = 6.0) : MapItem
     data class Pin(val at: Coordinate, val title: String) : MapItem
     /** A ski area's name on the zoomed-out map; tapping it flies there. */
@@ -131,6 +130,8 @@ fun SkiMap(
     fadedPistes: Boolean = false,
     /** A past day's runs and lifts: their numbers and names show from further out (the Logbook). */
     dayWays: List<app.pistio.core.map.MapWay>? = null,
+    /** Slopes and lifts closed today, drawn dotted. */
+    closed: Set<String> = resort?.closedWays.orEmpty(),
 ) {
     val context = LocalContext.current
     val tap = rememberUpdatedState(onPoiTap)
@@ -170,17 +171,18 @@ fun SkiMap(
         resort?.let { r ->
             val t0 = System.nanoTime()
             PisteMapOverlay(r, context.resources.displayMetrics.density, { poi -> tap.value(poi) }, { w -> wayTap.value(w) }).also {
-                it.layers = PisteLayersCache.cached(r)
+                it.layers = PisteLayersCache.cached(r, closed)
                 PerfLog.pisteOverlays++
                 android.util.Log.i("PistioPerf", "piste overlay #${PerfLog.pisteOverlays} created in ${(System.nanoTime() - t0) / 1e6} ms")
             }
         }
     }
-    LaunchedEffect(piste) {
+    // What was drawn stays until the lines with the new closings are ready.
+    LaunchedEffect(piste, closed) {
         val r = resort ?: return@LaunchedEffect
-        if (piste?.layers == null) {
-            val l = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PisteLayersCache.build(r) }
-            piste?.layers = l
+        val ready = PisteLayersCache.cached(r, closed)
+        if (ready == null || piste?.layers !== ready) {
+            piste?.layers = ready ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PisteLayersCache.build(r, closed) }
             mapView.invalidate()
         }
     }
@@ -230,9 +232,8 @@ private fun makeItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit
             setPoints(item.points.map { it.geo() })
             outlinePaint.color = item.color.toArgb()
             outlinePaint.strokeWidth = item.width
-            outlinePaint.strokeCap = if (item.round) Paint.Cap.ROUND else Paint.Cap.BUTT
+            outlinePaint.strokeCap = Paint.Cap.ROUND
             outlinePaint.strokeJoin = Paint.Join.ROUND
-            item.dash?.let { outlinePaint.pathEffect = android.graphics.DashPathEffect(it, 0f) }
             // No empty osmdroid bubble on tap: let it through to the slope or lift underneath.
             infoWindow = null
             setOnClickListener { _, _, _ -> false }

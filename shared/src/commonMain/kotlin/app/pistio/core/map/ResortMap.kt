@@ -288,6 +288,9 @@ data class ResortMap(
     private fun slopeGroup(w: MapWay): String =
         "${w.ref?.trim()?.lowercase().orEmpty()}|${w.name?.trim()?.lowercase().orEmpty()}"
 
+    /** Closed for now by the map's own data. */
+    val closedWays: Set<String> by lazy { ways.values.filter { it.status == OperatingStatus.CLOSED }.mapTo(mutableSetOf()) { it.id } }
+
     val namedCoverage: Double
         get() = if (catalog.isEmpty()) 0.0 else catalog.count { it.isNamed }.toDouble() / catalog.size
 
