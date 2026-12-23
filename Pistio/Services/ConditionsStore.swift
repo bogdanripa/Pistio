@@ -53,7 +53,7 @@ final class ConditionsStore {
          "compare":{"day":"\(f.string(from: Date()))","utcOffsetS":\(TimeZone.current.secondsFromGMT()),"alt":2504,
           "today":{"tempC":-3,"feelsC":-6,"code":0,"sunH":7},"yesterday":{"tempC":-7,"feelsC":-11,"code":73,"sunH":2}},
          "webcams":[
-          {"id":"tour","name":"Clăbucet, Predeal","lat":46.23,"lon":10.82,"pageUrl":"https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-clabucet/"},
+          {"id":"tour","name":"Grostè, Campiglio","lat":46.23,"lon":10.82,"pageUrl":"https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-clabucet/"},
           {"id":"tour-offline","name":"Carosello 3000","lat":46.23,"lon":10.82,"pageUrl":"https://webcam.invalid/"}]}
         """
         guard let c = PistioJson.shared.decodeConditions(s: json) else { return }
