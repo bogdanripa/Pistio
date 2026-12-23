@@ -20,12 +20,10 @@ object Towns {
     private const val SKI_HAMLET = 3
     /** A place this close (m) to a better known one is part of it. */
     private const val SAME_PLACE = 1_500.0
-    /** The head start of a village that's called like a ski area it's in: that's the name skiers look for. */
-    private const val RESORT = 20
 
     /** What OpenStreetMap says of a place: how far from a lift it still counts as part of the area (m), and its head start. */
     private enum class Kind(val osmValue: String, val reach: Double, val weight: Int) {
-        CITY("city", 1_500.0, 6), TOWN("town", 1_500.0, 4), VILLAGE("village", 1_000.0, 2), HAMLET("hamlet", 500.0, 0);
+        CITY("city", 1_500.0, 6), TOWN("town", 1_500.0, 4), VILLAGE("village", 1_500.0, 2), HAMLET("hamlet", 500.0, 0);
 
         companion object { fun of(tags: Map<String, String>) = entries.firstOrNull { it.osmValue == tags["place"] } }
     }
@@ -34,12 +32,13 @@ object Towns {
 
     /**
      * The towns to name out of [places] (OpenStreetMap tags and where) in an area with these lift [stations], the best
-     * known first; none when they're all in one spot. Ski villages are often mapped as hamlets, so the lifts that start
-     * there count for more than the kind of place, and being called like one of the [resorts] around for more still:
-     * Méribel ("Meribel-les-Allues" on the map) has as many lifts near it as Belvedere, a few houses 900 m away.
+     * known first; none when they're all in one spot. A place called like one of the [resorts] around comes first, as
+     * that's the name skiers look for: Méribel ("Meribel-les-Allues" on the map, a hamlet) has as many lifts near it as
+     * Belvedere, a few houses 900 m away. Then villages and up, then hamlets: Lech, not Oberlech above it, which has
+     * more lifts. Among equals, the lifts that start there count.
      */
     fun across(places: List<Pair<Map<String, String>, Coordinate>>, stations: List<Coordinate>, resorts: List<ResortInfo> = emptyList()): List<Town> {
-        class Found(val town: Town, val score: Int, val people: Int, val nearest: Double)
+        class Found(val town: Town, val rank: Int, val score: Int, val people: Int, val nearest: Double)
         val spots = stations.distinct() // two sections of a gondola meet in one station
         val found = places.mapNotNull { (tags, at) ->
             val kind = Kind.of(tags) ?: return@mapNotNull null
@@ -49,9 +48,9 @@ object Towns {
             if (metres.none { it <= kind.reach } || kind == Kind.HAMLET && own < SKI_HAMLET) return@mapNotNull null
             // A mapped population usually means a municipality, not one of its quarters.
             val resort = resorts.any { isNamedAfter(it, name, at) }
-            Found(Town(name, at), kind.weight + own + (if ("population" in tags) 2 else 0) + if (resort) RESORT else 0,
+            Found(Town(name, at), if (resort) 2 else if (kind != Kind.HAMLET) 1 else 0, kind.weight + own + if ("population" in tags) 2 else 0,
                 tags["population"]?.filter { it.isDigit() }?.toIntOrNull() ?: 0, metres.min())
-        }.sortedWith(compareByDescending<Found> { it.score }.thenByDescending { it.people }.thenBy { it.nearest }.thenBy { it.town.name }).map { it.town }.distinctBy { Places.fold(it.name) }
+        }.sortedWith(compareByDescending<Found> { it.rank }.thenByDescending { it.score }.thenByDescending { it.people }.thenBy { it.nearest }.thenBy { it.town.name }).map { it.town }.distinctBy { Places.fold(it.name) }
             .fold(emptyList<Town>()) { kept, t -> if (kept.any { it.at.distanceTo(t.at) < SAME_PLACE }) kept else kept + t }
         val apart = found.any { a -> found.any { b -> a.at.distanceTo(b.at) >= SPREAD } }
         return if (apart) asSkiersCallThem(found, resorts) else emptyList()
@@ -78,14 +77,14 @@ object Towns {
 
     /**
      * The name as written there. Where that's several languages in one ("Urtijëi - Ortisei - St. Ulrich") or a script
-     * the skier may not read, the international one.
+     * the skier may not read, the international one; in the Dolomites, else the Italian one (Ortisei).
      */
     private fun nameOf(tags: Map<String, String>): String? {
         val name = tags["name"]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val several = name.split(" - ", " / ", " – ")
         val foreign = name.any { it.isLetter() && it.code >= 0x370 && it.code !in 0x1E00..0x1EFF }
         if (several.size == 1 && !foreign) return name
-        val international = (tags["name:en"] ?: tags["int_name"])?.trim()?.takeIf { it.isNotEmpty() && " - " !in it && " / " !in it }
+        val international = (tags["name:en"] ?: tags["int_name"] ?: tags["name:it"].takeIf { several.size > 1 })?.trim()?.takeIf { it.isNotEmpty() && " - " !in it && " / " !in it }
         return international ?: several.first().trim()
     }
 }
