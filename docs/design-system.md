@@ -154,13 +154,14 @@ Like a friend on the lift: short, warm, a bit cheeky, never corporate.
 
 Every build that touches UI passes this before shipping. Open each changed screen on the smallest phone, light and dark, iOS and Android. A failure blocks the release: fix it, or take that change out of the build. Web pages count too: see "Web pages" below.
 
-### Screen tour: every build, before upload
+### Screen tour: only the screens a build changes
 
-Every build, whatever changed in it, gets the screen tour: pictures of every tab, main sheet, dialog and empty state, on a small and a regular iPhone and Android phone, in English and Romanian; the regular iPhone in Romanian is in dark mode. No build is uploaded until someone has looked at every page and the tour passes.
+The tour takes pictures of the screens a change touches, not the whole app (Bogdan, 23 Dec 2026). Each stop is one screen or sheet, on a small and a regular iPhone and Android phone, in English and Romanian; the regular iPhone in Romanian is in dark mode. Run the stops for the touched screens (`tools/screens/touched.py` lists them) and nothing else. No build is uploaded until those stops pass and someone has looked at their pages.
 
-- On GitHub: the `screens` workflow. Everything, by itself, when a new version number (`project.yml`) lands on main: that is the build's tour. A pull request that changes what people see gets all four Android pairs, and iPhone SE in Romanian. The pages are its artifacts.
-- One thing to look at, on any branch: `gh api -X POST repos/bogdanripa/pistio/actions/workflows/screens.yml/dispatches -f ref=<branch> -f 'inputs[phones]=iphone-17' -f 'inputs[lang]=en' -f 'inputs[only]=05 09b'`. Phones: all, iphone, iphone-se, iphone-17, android. After a fix, run only the stops it changes, on the phone where it showed, not the whole tour.
-- On the Mac: `tools/screens/ios.sh` (`AT_ONCE=1`: all four iPhones together) and, with an emulator running, `tools/screens/android.sh`. `ONLY="05 09b"` runs some stops.
+- On GitHub: the `screens` workflow. A pull request that changes what people see gets all four Android pairs and iPhone SE; give it the stops it touches. A new version number on main runs nothing by itself: the build's touched stops are run by hand.
+- The stops a change touches, on any branch: `gh api -X POST repos/bogdanripa/pistio/actions/workflows/screens.yml/dispatches -f ref=<branch> -f 'inputs[phones]=all' -f 'inputs[only]=05 09b'`. Phones: all, iphone, iphone-se, iphone-17, android. After a fix, run only the stops it changes, on the phone where it showed.
+- On the Mac: `ONLY="05 09b" tools/screens/ios.sh` and, with an emulator running, `ONLY="05 09b" tools/screens/android.sh`.
+- The whole tour only when asked for, or when something shared by every screen changes (fonts, colours, the tab bar, the language switch).
 - The tour fails by itself on cut-off text, on buttons side by side with different heights, and on a screen it can't reach. The rest takes eyes: uneven lines and edges, wrapped labels with room to spare, things on top of each other, the wrong language, empty areas, and what is missing: compare each page with the same page on the other platform and in the build before.
 - A new screen, sheet or empty state joins the tour in the pull request that adds it (`ScreenTourUITests.swift`, `ScreenTourTest.kt`).
 
@@ -186,7 +187,7 @@ Every page we serve (site, forms, event pages, `/admin`) is reviewed like a scre
 
 ### For each screen
 
-- [ ] The screen tour passes and someone has looked at every page.
+- [ ] The tour's stops for the touched screens pass and someone has looked at their pages.
 - [ ] Every touched screen is on the build's list, with its result.
 - [ ] No text truncated with "..." at default and largest text size.
 - [ ] No control repeats the name shown in the header.
