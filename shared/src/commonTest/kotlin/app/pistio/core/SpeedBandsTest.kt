@@ -7,6 +7,7 @@ import app.pistio.core.activity.SpeedBands
 import app.pistio.core.map.LayerKind
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.PisteDifficulty
+import app.pistio.core.map.OperatingStatus
 import app.pistio.core.map.PisteLayers
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
@@ -217,6 +218,17 @@ class SpeedBandsTest {
         assertEquals(LayerKind.PISTE, layers.pistes.first().kind)
         assertEquals(PisteDifficulty.EASY, layers.pistes.first().difficulty)
         assertEquals(listOf(0, 1, 2), (layers.pistes + layers.lifts).map { it.index })
+        assertTrue((layers.pistes + layers.lifts).none { it.closed })
+
+        // Closed today: a line of its own, not chained to the open ones, and the lift too.
+        val shut = PisteLayers.build(map, setOf("b", "l"))
+        assertEquals(listOf(listOf("b")), shut.pistes.filter { it.closed }.map { it.wayIds })
+        assertEquals(setOf("a", "c", "d"), shut.pistes.filter { !it.closed }.flatMap { it.wayIds }.toSet())
+        assertTrue(shut.lifts.single().closed)
+        // What the map itself says is closed is dotted without a report.
+        val seasonal = map.copy(ways = ways + ("a" to ways.getValue("a").copy(status = OperatingStatus.CLOSED)))
+        assertEquals(setOf("a"), seasonal.closedWays)
+        assertEquals(listOf(listOf("a")), PisteLayers.build(seasonal).pistes.filter { it.closed }.map { it.wayIds })
     }
 
     /**

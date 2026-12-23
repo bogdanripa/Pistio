@@ -34,6 +34,9 @@ targets:
       # The world's ski areas, for recognising a first visit offline (tools/skiareas).
       - path: shared/catalog/skiareas.tsv
         buildPhase: resources
+      # Rough country outlines, for events in the country I'm in (tools/countries).
+      - path: shared/catalog/countries.tsv
+        buildPhase: resources
     configFiles:
       Debug: Config/Pistio.xcconfig
       Release: Config/Pistio.xcconfig

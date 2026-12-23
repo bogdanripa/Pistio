@@ -89,6 +89,16 @@ object PisteMapStyle {
     fun liftWidth(zoom: Double): Double = (0.55 * (zoom - 11.0)).coerceIn(1.2, 3.0)
     fun casingWidth(zoom: Double): Double = if (zoom < 13) 1.0 else 2.0
 
+    /** A closed lift's dots are bigger than its cable is wide: that thin, they'd look like a white line. */
+    fun closedLiftWidth(zoom: Double): Double = liftWidth(zoom) * 1.7
+
+    /**
+     * A slope or lift that's closed today: round dots of its own colour on its white edge. Dotted lines mean only
+     * this, everywhere on the map. The dash pattern (screen points) for a line [width] wide with
+     * round ends: a dot, then the gap, wide enough to see between a thin lift's dots too.
+     */
+    fun closedDots(width: Double): List<Double> = listOf(0.01, max(width * 2, width + 3))
+
     /** Station blocks show from here: further out they're specks, and a huge area has hundreds of them. */
     const val STATION_ZOOM = 14.5
 
@@ -103,7 +113,7 @@ object PisteMapStyle {
         // A run's label is its number, else its name. Grouped by that text, its difficulty and whether it is
         // a number, so a run named "7" and a run numbered 7 never share a group.
         fun labelOf(w: MapWay): String? = w.ref?.takeIf { it.isNotBlank() } ?: w.name?.takeIf { it.isNotBlank() }
-        val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 && labelOf(it) != null }
+        val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 && !it.closedForGood && labelOf(it) != null }
         for ((key, parts) in pistes.groupBy { Triple(labelOf(it)!!.lowercase(), it.signedDifficulty, !it.ref.isNullOrBlank()) }) {
             val numbered = key.third
             val chosen = mutableListOf<Coordinate>()
@@ -124,7 +134,7 @@ object PisteMapStyle {
         }
 
         val stations = mutableListOf<Coordinate>()
-        for (lift in map.ways.values.filter { it.isLift && it.geometry.size >= 2 }) {
+        for (lift in map.ways.values.filter { it.isLift && it.geometry.size >= 2 && !it.closedForGood }) {
             val text = listOfNotNull(lift.ref, lift.name).joinToString(" ")
             if (text.isNotEmpty() && lift.length > 150) {
                 val mid = pointAlong(lift.geometry, 0.5)

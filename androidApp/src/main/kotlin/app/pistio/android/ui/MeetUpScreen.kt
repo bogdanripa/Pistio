@@ -54,6 +54,7 @@ import app.pistio.android.AppViewModel
 import app.pistio.android.Tab
 import app.pistio.core.BoundingBox
 import app.pistio.core.Time
+import app.pistio.core.community.closedToday
 import app.pistio.core.routing.MeetUpPlan
 import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Participant
@@ -202,7 +203,8 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                 SkiMap(map,
                     current.routes.map { (id, r) -> MapItem.Line(r.geometry, colorOf(id)) } + MapItem.Pin(dest, current.meetingName),
                     BoundingBox.enclosing(current.routes.values.flatMap { it.geometry } + dest),
-                    Modifier.fillMaxWidth().height(260.dp).padding(vertical = 8.dp))
+                    Modifier.fillMaxWidth().height(260.dp).padding(vertical = 8.dp),
+                    closed = remember(map) { map.closedToday(vm.contributions.forResort(map.id), Time.now()) })
                 alerts.forEach { a ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.NotificationsActive, null, tint = Color(0xFFEF6C00))

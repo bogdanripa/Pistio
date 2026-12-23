@@ -258,7 +258,7 @@ struct SkiView: View {
             }
         }
         // Your track: rebuilt from new fixes at most every couple of seconds (see LiveTrackLayer).
-        // The live state too: on a lift, the newest stretch is drawn dashed, not as a run (see LiveTrack).
+        // The live state too: on a lift, the newest stretch is drawn as the lift, not as a run (see LiveTrack).
         .onChange(of: model.recorder.points.count, initial: true) { _, _ in
             track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
         }
@@ -357,7 +357,8 @@ struct SkiView: View {
             if model.map != nil, !model.autoResort.away || model.autoResort.browsing, let info = model.resorts.currentInfo {
                 ConditionsLine(info: info) { showConditions = true }
             }
-            if model.map != nil {
+            // On a short phone the route's card with Go reaches up over them: they wait until the route starts or closes.
+            if model.map != nil, !(compactHeight && model.navigator.route != nil && model.navigator.awaitingStart) {
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     SkiModeChip()
@@ -591,7 +592,10 @@ struct SkiView: View {
                     Section {
                         // The itinerary at a glance: how long, how far, and what it respects.
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(model.navigator.arrivalLine).font(.display(28)).foregroundStyle(Color.brandNavy)
+                            // Where to, whole: as the bar's title a long slope name was cut off.
+                            Text(sentence(model.navigator.title ?? model.speech.texts.route)).font(.body(20, .bold)).foregroundStyle(Color.brandInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(model.navigator.arrivalLine).font(.display(28)).foregroundStyle(Color.brandInk)
                             Text(RouteAdvice.shared.detailLine(route: route, sp: model.speech)).font(.body(15, .bold)).foregroundStyle(.secondary)
                         }
                         let prefs = model.settings.routePrefs.summary(s: model.speech)
@@ -602,8 +606,8 @@ struct SkiView: View {
                             Label(model.speech.texts.onlyWayThereIncludes(route: route.avoidedSlopes.joined(separator: ", ")), systemImage: "exclamationmark.triangle.fill")
                                 .font(.subheadline).foregroundStyle(.orange)
                         }
-                        if route.liftsClosed {
-                            Label(model.speech.texts.theLiftsHaveClosedForToday, systemImage: "moon.zzz")
+                        if let closed = RouteAdvice.shared.closedLine(route: route, sp: model.speech) {
+                            Label(closed, systemImage: "moon.zzz")
                                 .font(.subheadline).foregroundStyle(.orange)
                         }
                         if let area = model.navigator.previewArea {
@@ -623,7 +627,7 @@ struct SkiView: View {
                     }
                 }
             }
-            .navigationTitle(model.navigator.title ?? model.speech.texts.route)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button(model.speech.texts.done) { showRoute = false } }
         }
         .presentationDetents([.medium, .large])
@@ -982,7 +986,7 @@ struct LiveRunRow: View {
     }
 }
 
-/// A lift ride in the "Today" list, quieter than a run: its icon in a dashed ring, muted text, the climb on the right.
+/// A lift ride in the "Today" list, quieter than a run: its icon in a thin ring, muted text, the climb on the right.
 /// "Gondola 37 Spinale  10:42 · 6 min · queue 3 min   ↑ 600 m"
 struct LiveLiftRow: View {
     @Environment(AppModel.self) private var model
@@ -995,7 +999,7 @@ struct LiveLiftRow: View {
             LiftIcon(kind: ride.kind, size: 20).foregroundStyle(.white.opacity(0.85))
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(.white.opacity(0.08)))
-                .overlay(Circle().strokeBorder(.white.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+                .overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1.5))
             VStack(alignment: .leading, spacing: 1) {
                 Text(DayTimeline.shared.title(ride: ride, sp: sp)).font(.body(15, .bold)).foregroundStyle(.white.opacity(0.8)).fitLines(2)
                 Text(details).font(.body(13)).foregroundStyle(.white.opacity(0.55)).fitLines(2)

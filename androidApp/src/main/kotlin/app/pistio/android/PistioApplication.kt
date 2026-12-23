@@ -16,6 +16,7 @@ import app.pistio.android.data.AccountRepository
 import app.pistio.android.data.AppUpdate
 import app.pistio.android.data.ContributionRepository
 import app.pistio.android.data.ConditionsRepository
+import app.pistio.android.data.EventsRepository
 import app.pistio.android.data.NotificationSettingsRepository
 import app.pistio.android.data.SkiAreas
 import app.pistio.android.data.DemoFriendsService
@@ -61,11 +62,14 @@ import app.pistio.core.Time
 import app.pistio.core.social.SocialPoll
 import app.pistio.core.community.applying
 import app.pistio.core.map.ResortMap
+import app.pistio.core.routing.LiftHours
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.activity.SkiDay
 import app.pistio.core.activity.TrackSource
 import app.pistio.core.routing.PaceBook
+import app.pistio.core.routing.PaceReference
+import app.pistio.core.routing.PaceSync
 import app.pistio.core.telemetry.Telemetry
 import kotlinx.coroutines.flow.asStateFlow
 import app.pistio.core.telemetry.withServerQueues
@@ -214,12 +218,19 @@ class AppContainer(app: Application) {
             }
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
+    private suspend fun syncReports() {
+        resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
+    }
+
+    /** What I just said about a slope or lift, without waiting for the next round. */
+    fun sendReports() { scope.launch { syncReports() } }
+
     /** Google account id once signed in (the only sign-in method). */
     val userId: String get() = account.account.value?.userId ?: "device:${settings.deviceId}"
 
     /** Routing conditions with fresh community reports for the current resort. */
     fun conditions(): RoutingConditions =
-        RoutingConditions(Time.now(), liftsCloseAt = settings.current.liftsCloseToday())
+        RoutingConditions(Time.now(), liftHours = mapState.value?.first?.let { LiftHours.today(it, Time.now()) })
             .applying(contributions.forResort(mapState.value?.first?.id))
             .let { c -> liveWaits.value?.takeIf { it.first == mapState.value?.first?.id && Time.now() - it.third < 6 * 3600 }?.let { c.withServerQueues(it.second, Time.now()) } ?: c }
 
@@ -252,6 +263,26 @@ class AppContainer(app: Application) {
         // Keep the list of days already seen, so a reset doesn't relearn them all at once.
         setPace(PaceBook(learnedDays = _pace.value.learnedDays))
         Diag.log("pace", "reset")
+    }
+
+    private val _paceReference = MutableStateFlow(PaceReference.decode(pacePrefs.getString("reference", null)))
+    /** The median skier your pace is shown against: the server's weekly one, kept on the phone for offline. */
+    val paceReference: StateFlow<PaceReference> = _paceReference.asStateFlow()
+    private val paceSync = kotlinx.coroutines.sync.Mutex()
+
+    /** Sends my pace (when shared) and brings the median skier back: once a day, or when my pace or the switch changed. */
+    suspend fun syncPace() {
+        if (!server.hasSession || !Connectivity.isOnline || !paceSync.tryLock()) return
+        try {
+            val body = PaceSync.body(pace.value, settings.current.profile, settings.current.sharePace)
+            val sent = userId + body
+            if (!PaceSync.due(sent, pacePrefs.getString("syncBody", null), pacePrefs.getLong("syncAtS", 0).toDouble(), Time.now())) return
+            val reply = server.postPace(body) ?: return
+            val ref = PaceReference.parse(reply) ?: return
+            pacePrefs.edit().putString("syncBody", sent).putLong("syncAtS", Time.now().toLong()).putString("reference", reply).apply()
+            _paceReference.value = ref
+            Diag.log("pace", "reference", mapOf("skiers" to ref.skiers))
+        } finally { paceSync.unlock() }
     }
 
     /** Learns your pace from a recorded day at the current map's ski area. */
@@ -292,6 +323,8 @@ class AppContainer(app: Application) {
     }
     /** Weather, reports and webcams per ski area (asked when a panel or page opens, never polled). */
     val weather = ConditionsRepository(app, server)
+    /** The Events tab: what's on, what I saved, and the country I live in. */
+    val events = EventsRepository(app, server, scope, lastPoint = { tracker.state.value.lastPoint })
     /** More > Notifications. */
     val notificationSettings = NotificationSettingsRepository(app, server)
 
@@ -336,6 +369,7 @@ class AppContainer(app: Application) {
             if (!ok) return
             // Just signed in: this account's ski days come back (not waited for).
             scope.launch { backup.sync("sign_in") }
+            scope.launch { syncPace() }
             // The open area's conditions were asked for before there was a session: ask now.
             resorts.info.value?.let { info ->
                 scope.launch { weather.load(ConditionsAsk.of(info, resorts.current.value?.takeIf { it.id == info.id })) }
@@ -353,6 +387,7 @@ class AppContainer(app: Application) {
         push.register()
         syncFriendDaysSetting()
         stays.refresh()
+        events.syncAccount()
     }
 
     private val friendDayPrefs = app.getSharedPreferences("friend-days", android.content.Context.MODE_PRIVATE)
@@ -441,6 +476,7 @@ class AppContainer(app: Application) {
         friends.clear()
         rideShares.clear()
         nearby.clear()
+        events.clear()
         // The next account hears about "When friends start skiing" again.
         friendDayPrefs.edit().remove("synced").apply()
     }
@@ -480,6 +516,7 @@ class AppContainer(app: Application) {
             ProblemReport.correction(c, "android ${BuildConfigShim.VERSION}")?.let(problems::submit)
         }
         social.onNewFriends = ::announceNewFriends
+        scope.launch { tracker.state.map { it.lastPoint?.time }.distinctUntilChanged().collect { events.moved() } }
         friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
         account.forgetPush = { push.forget() }
         account.onSignedOut = {
@@ -498,9 +535,7 @@ class AppContainer(app: Application) {
         account.account.value?.let { settings.nameIsOf(it.id) } ?: forgetPeople()
         friends.checkFriends = { connectServer(null) }
         friends.afterPoll = { rideShares.poll() }
-        friends.everyRound = {
-            resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
-        }
+        friends.everyRound = { syncReports() }
         // Friends mode or group mode: what the map shows of who the server sent.
         friends.shows = { f -> SkiMode.shows(f.id, f.isFriend, social.skiGroup()) }
         scope.launch { combine(social.mode, social.graph) { m, g -> m to g }.collect { friends.refilter() } }
@@ -630,8 +665,11 @@ class AppContainer(app: Application) {
         // Ski area loaded (or changed).
         scope.launch {
             mapState.map { it?.first }.distinctUntilChanged { a, b -> a?.id == b?.id }.collect { m ->
-                if (m != null) Diag.log("area", "loaded", mapOf("id" to m.id, "name" to m.name, "ways" to m.ways.size,
-                    "nodes" to m.nodes.size, "pois" to m.pointsOfInterest.size))
+                if (m != null) {
+                    val hours = LiftHours.today(m, Time.now())
+                    Diag.log("area", "loaded", mapOf("id" to m.id, "name" to m.name, "ways" to m.ways.size,
+                        "nodes" to m.nodes.size, "pois" to m.pointsOfInterest.size, "hours" to hours.resort.source.key, "liftsWithHours" to hours.ownCount))
+                }
             }
         }
         // Your pace from days recorded before this version: learned once per day, in the background.

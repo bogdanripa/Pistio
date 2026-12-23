@@ -58,7 +58,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -113,6 +112,8 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
         while (true) { kotlinx.coroutines.delay(30_000); value = app.pistio.core.Time.now() }
     }
     val sp = vm.container.speech()
+    // Shown on its own, "the top of Red 66" starts with a capital; route.title stays as it's said inside a sentence.
+    val heading = route.title.replaceFirstChar { it.uppercase() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -122,7 +123,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                 val next = route.next
                 when {
                     route.awaitingStart -> {
-                        Text(route.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(heading, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         androidx.compose.runtime.key(tick) {
                             Text(vm.navigator.arrivalLine(route.route.duration), style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold, color = Brand.Blue)
@@ -130,7 +131,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                         Text(app.pistio.core.routing.RouteAdvice.detailLine(route.route, sp), style = MaterialTheme.typography.bodySmall)
                     }
                     route.previewArea != null -> {
-                        Text(route.title, style = MaterialTheme.typography.titleMedium)
+                        Text(heading, style = MaterialTheme.typography.titleMedium)
                         Text(sp.texts.directionsStartOnceYoureAt(route.previewArea), style = MaterialTheme.typography.bodyMedium)
                     }
                     route.state == RouteProgress.State.ARRIVED -> Text(sp.texts.arrived + ": ${route.title}", style = MaterialTheme.typography.titleMedium)
@@ -141,7 +142,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                         Text(next.short.substringBefore(" · "), style = MaterialTheme.typography.titleMedium)
                         Text(next.short.substringAfter(" · ", ""), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    else -> Text(route.title, style = MaterialTheme.typography.titleMedium)
+                    else -> Text(heading, style = MaterialTheme.typography.titleMedium)
                 }
                 if (route.awaitingStart) {
                     androidx.compose.material3.Button(onClick = { vm.startRoute() }, Modifier.padding(top = 6.dp),
@@ -149,7 +150,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                         Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.texts.go)
                     }
                 } else androidx.compose.runtime.key(tick) {
-                    Text("${route.title} · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
+                    Text("$heading · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
                         style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -287,26 +288,31 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(SettingsWords.level(a.name, sp)) }) }
         }
+        HomeCountryRow(vm)
         SectionTitle(SettingsWords.slopes(sp))
         RoutePrefsRows(vm)
         Text(SettingsWords.slopesHelp(sp),
             style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.pace(sp))
         val pace by vm.container.pace.collectAsStateWithLifecycle()
-        val lines = pace.summary(sp)
+        val median by vm.container.paceReference.collectAsStateWithLifecycle()
+        val lines = pace.summary(sp, s.profile, median)
         if (lines.isEmpty()) Text(SettingsWords.paceEmpty(sp),
             style = MaterialTheme.typography.bodySmall)
         else {
             lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
-            Text(SettingsWords.paceHelp(sp), style = MaterialTheme.typography.bodySmall)
+            Text(SettingsWords.paceHelp(median, sp), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
             TextButton(onClick = { vm.container.resetPace() }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.paceReset(sp)) }
         }
+        ToggleRow(SettingsWords.paceCount(sp), s.sharePace) { v ->
+            vm.settings.update { it.copy(sharePace = v) }
+            vm.container.scope.launch { vm.container.syncPace() }
+        }
+        Text(SettingsWords.paceCountHelp(sp), style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.area(sp))
         // The ski area follows where you are; nothing to pick.
         Text(info?.name ?: SettingsWords.notAtArea(sp), Modifier.padding(vertical = 6.dp))
         info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.refreshMap(sp)) } }
-        Text(SettingsWords.liftsClose(s.liftsCloseHour, sp))
-        Slider(s.liftsCloseHour.toFloat(), { v -> vm.settings.update { it.copy(liftsCloseHour = v.toInt()) } }, valueRange = 12f..22f, steps = 9)
         Text("${SettingsWords.areaHelp(sp)} ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.voice(sp))
         Text(SettingsWords.LANGUAGE)

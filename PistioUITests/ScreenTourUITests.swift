@@ -94,6 +94,14 @@ final class ScreenTourUITests: XCTestCase {
             if tap(id: "removeNickname") { shot("nickname-removed") }
             close()
         }
+        // Said on the phone only: this account has no server. The card stays, the slope leaves the map and the search.
+        for _ in 0..<4 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
+        if tap(id: "closedForGood.closed") {
+            sleep(1)
+            shot("slope-card-closed-for-good")
+            closeCard()
+            shot("map-without-the-closed-slope")
+        }
     }
 
     func test04_recording_day() {
@@ -252,8 +260,8 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test09_more_and_settings() {
-        launch()
-        tab(3)
+        launch(["-demoPace", "YES"])
+        tab(4)
         sleep(1)
         shot("more")
         if tap("notifications") {
@@ -308,14 +316,144 @@ final class ScreenTourUITests: XCTestCase {
         shot("friends-offline")
     }
 
-    /// The four tabs at the largest text.
+    /// Dotted: the slopes and lifts that are closed today, and nothing else. A route's lifts and walks are whole lines.
+    func test14_closed_today() {
+        launch(["-demoClosed", "YES", "-zoomTo", "47.165,11.805,4500", "-zoomAfter", "20"])
+        guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
+        sleep(25)
+        shot("ski-closed-today")
+        guard tap(id: "topSearch") else { return }
+        let field = app.searchFields.firstMatch
+        guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
+        field.tap()
+        field.typeText("Panorama")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
+        guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
+        row.tap()
+        app.swipeUp()
+        guard tap("showOnMap"), tap(id: "takeMeTop") else { return }
+        sleep(5)
+        shot("ski-route")
+        close() // the steps' sheet, off the route
+        sleep(3)
+        shot("ski-route-map")
+    }
+
+    /// Opening hours, where they show: a lift's card and a resort's page, at the normal and the largest text.
+    func test12_opening_hours() {
+        for (size, name) in [([], ""), (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], "-largest-text")] {
+            launch(size)
+            _ = el("startButton").waitForExistence(timeout: 90)
+            if tap(id: "topSearch") {
+                let field = app.searchFields.firstMatch
+                _ = field.waitForExistence(timeout: 5)
+                field.tap()
+                field.typeText("Ahornbahn")
+                let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ahornbahn'")).firstMatch
+                if row.waitForExistence(timeout: 10) { row.tap() } else { XCTFail("the lift isn't found") }
+                sleep(1)
+                if tap("showOnMap") {
+                    XCTAssertTrue(el("liftHours").waitForExistence(timeout: 15), "no hours on the lift's card")
+                    shot("lift-card\(name)")
+                    app.scrollViews.firstMatch.swipeUp()
+                    shot("lift-card-below\(name)")
+                }
+            }
+            launch(size, at: Self.bucharest)
+            if tap(id: "exploreResorts") {
+                let sinaia = el("exploreRow_ska-249b71bbd0")
+                if !name.isEmpty { _ = sinaia.waitForExistence(timeout: 5); shot("explore-resorts\(name)") }
+                // Clear of the search bar floating over the list's end: a tap on a row behind it goes to the bar.
+                for _ in 0..<8 where !(sinaia.exists && sinaia.isHittable && sinaia.frame.midY < app.frame.height * 0.75) { pageDown() }
+                if sinaia.exists { sinaia.tap() } else { XCTFail("Sinaia isn't in the list") }
+                XCTAssertTrue(el("openSlopeMap").waitForExistence(timeout: 10), "Sinaia's page didn't open")
+                XCTAssertTrue(el("resortHours").waitForExistence(timeout: 10), "no hours on the resort's page")
+                shot("resort-page-hours\(name)")
+            }
+        }
+    }
+
+    /// The tabs at the largest text.
     func test11_largest_text() {
-        launch(["-demoGroup", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        for (i, name) in ["ski", "friends", "logbook", "more"].enumerated() {
+        launch(["-demoGroup", "YES", "-demoPace", "YES", "-demoEvents", "list", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        for (i, name) in ["ski", "friends", "logbook", "events", "more"].enumerated() {
             tab(i)
             sleep(2)
             shot("\(name)-largest-text")
         }
+        tab(3)
+        pageDown()
+        shot("events-largest-text-below")
+        app.swipeDown(velocity: .fast)
+        guard tap(id: "nextEvent") else { return }
+        shot("event-largest-text")
+        for i in 1...2 { pageDown(); shot("event-largest-text-\(i)") }
+        tab(4)
+        guard tap("settings") else { return }
+        for i in 1...9 {
+            pageDown()
+            shot("settings-largest-text-\(i)")
+        }
+        // The slope card, from the search.
+        tab(0)
+        guard tap(id: "topSearch") else { return }
+        let field = app.searchFields.firstMatch
+        guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
+        field.tap()
+        field.typeText("Rastkogel")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
+        guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
+        row.tap()
+        guard tap("showOnMap") else { return }
+        shot("slope-card-largest-text")
+        guard tap(id: "closedForGood.closed") else { return }
+        sleep(1)
+        shot("slope-card-closed-for-good-largest-text")
+        _ = tap(id: "closedForGood.undo")
+        closeCard()
+    }
+
+    func test14_events() {
+        launch(["-demoEvents", "list", "-demoGroup", "YES"])
+        tab(3)
+        sleep(2)
+        shot("events")
+        for i in 1...2 { pageDown(); shot("events-\(i)") }
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        // "Yes / Another country" when something says where I live, else "Choose your country".
+        if tap(el("yesILiveThere").exists ? "anotherCountry" : "chooseCountry") {
+            sleep(1)
+            shot("country-picker")
+            _ = tap("cancel")
+        }
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        guard tap(id: "nextEvent") else { return }
+        shot("event")
+        pageDown()
+        shot("event-below")
+        for _ in 0..<2 { app.swipeDown(velocity: .fast) }
+        guard tap(id: "event_group") else { return }
+        shot("event-sent")
+        for _ in 0..<2 { app.swipeDown(velocity: .fast) }
+        _ = tap(id: "back") // an event's page has no tab bar
+        tab(1)
+        sleep(2)
+        if tap(id: "groupRow") { shot("group-chat-with-event") }
+    }
+
+    func test15_no_events_and_first_questions() {
+        for scene in ["none", "loading", "failed"] {
+            launch(["-demoEvents", scene], at: Self.bucharest)
+            tab(3)
+            sleep(1)
+            shot("events-\(scene)")
+            app.terminate()
+        }
+        launch(["-onboarding", "YES"])
+        sleep(2)
+        shot("first-questions")
+        pageDown()
+        shot("first-questions-below")
     }
 
     func test12_my_messages() {
@@ -345,6 +483,20 @@ final class ScreenTourUITests: XCTestCase {
         shot("my-messages-group-above\(suffix)")
     }
 
+    /// The webcams on a resort's page, a camera's page, and a page that doesn't open.
+    func test14_webcams() {
+        launch(["-demoBriefing", "YES"])
+        _ = el("dayCompare").waitForExistence(timeout: 30)
+        for (id, name) in [("webcam_tour", "webcam-page"), ("webcam_tour-offline", "webcam-offline")] {
+            guard tap(id: id) else { return }
+            if name == "webcam-page" { shot("webcam-loading", checked: false) }
+            sleep(12)
+            shot(name, checked: false) // the page's own buttons are the site's business
+            close()
+            shot("webcams")
+        }
+    }
+
     // MARK: getting around
 
     private func launch(_ extra: [String] = [], at place: CLLocation = LongNamesUITests.mayrhofen, signedIn: Bool = true, name: String = "Tester") {
@@ -365,8 +517,14 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     private func press(_ e: XCUIElement, _ what: String, required: Bool) -> Bool {
-        if !e.waitForExistence(timeout: 5) || !e.isHittable {
-            for _ in 0..<5 where !(e.exists && e.isHittable) { pageDown() }
+        // A question that's still opening (or closing) has buttons without a place on screen yet, and asking whether one
+        // can be tapped then fails the test outright: wait until it has one.
+        if e.waitForExistence(timeout: 5) {
+            let until = Date(timeIntervalSinceNow: 5)
+            while e.exists, e.frame.isEmpty || e.frame.minX.isInfinite, Date() < until { usleep(200_000) }
+        }
+        if !e.exists || !e.isHittable {
+            for _ in 0..<12 where !(e.exists && e.isHittable) { pageDown() }
         }
         guard e.exists, e.isHittable else {
             if required {
@@ -448,11 +606,21 @@ final class ScreenTourUITests: XCTestCase {
         }
     }
 
+    /// Closes the slope card from anywhere in it: scrolled down its button is off screen, and a drag only makes it half as tall.
+    private func closeCard() {
+        close()
+        let x = el("wayClose")
+        if x.exists && x.isHittable {
+            x.tap()
+            sleep(1)
+        }
+    }
+
     // MARK: looking
 
     private var count = 0
 
-    private func shot(_ screen: String) {
+    private func shot(_ screen: String, checked: Bool = true) {
         sleep(1) // layout settles (sheets animate in)
         let picture = app.screenshot()
         let kept = XCTAttachment(screenshot: picture)
@@ -466,7 +634,7 @@ final class ScreenTourUITests: XCTestCase {
             try? picture.pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent(file))
         }
         count += 1
-        check(screen)
+        if checked { check(screen) }
     }
 
     private func check(_ screen: String) {

@@ -97,12 +97,12 @@ struct PistioApp: App {
             }
             .onOpenURL { url in
                 // Google sign-in redirect first, then invite links; anything else is a shared track file.
-                if model.account.handle(url) || model.openInvite(url) { return }
+                if model.account.handle(url) || model.openInvite(url) || model.openEvent(url) { return }
                 model.importer.enqueue(urls: [url])
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 // Universal link https://pistioapp.com/i/… (or the old pistio-coolify.bogdanripa.com host) (needs apple-app-site-association on the domain).
-                if let url = activity.webpageURL { _ = model.openInvite(url) }
+                if let url = activity.webpageURL { _ = model.openInvite(url) || model.openEvent(url) }
             }
         }
     }
@@ -127,6 +127,10 @@ struct RootView: View {
             LogbookView()
                 .tabItem { Label(sp.texts.logbook, systemImage: "book.closed") }
                 .tag(AppModel.Tab.logbook)
+            EventsView()
+                .tabItem { Label(sp.texts.events, systemImage: "calendar") }
+                .badge(model.events.newOnes)
+                .tag(AppModel.Tab.events)
             MoreView()
                 .tabItem { Label(sp.texts.moreTab, systemImage: "ellipsis.circle") }
                 .tag(AppModel.Tab.more)

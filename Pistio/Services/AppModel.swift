@@ -10,7 +10,7 @@ import Shared
 @Observable
 final class AppModel {
     /// The map is home; friends, the logbook and everything else are one tap away.
-    enum Tab: Hashable { case ski, friends, logbook, more }
+    enum Tab: Hashable { case ski, friends, logbook, events, more }
 
     var selectedTab: Tab = .ski
     /// The day just finished on the screen, for the Logbook to open; nil once it has.
@@ -59,6 +59,27 @@ final class AppModel {
         Diag.log("pace", "reset")
     }
 
+    /// The median skier your pace is shown against: the server's weekly one, kept on the phone for offline.
+    private(set) var paceReference = PaceReference.companion.decode(body: UserDefaults.standard.string(forKey: "paceReference"))
+    @ObservationIgnored private var paceSyncing = false
+
+    /// Sends my pace (when shared) and brings the median skier back: once a day, or when my pace or the switch changed.
+    func syncPace() async {
+        guard server.hasSession, Connectivity.shared.online, !paceSyncing else { return }
+        paceSyncing = true
+        defer { paceSyncing = false }
+        let d = UserDefaults.standard
+        let body = PaceSync.shared.body(book: pace, base: settings.profile, share: settings.sharePace)
+        let sent = userId + body
+        guard PaceSync.shared.due(body: sent, lastBody: d.string(forKey: "paceSync.body"), lastAt: d.double(forKey: "paceSync.at"), now: Date().epoch),
+              let reply = await server.postPace(body), let ref = PaceReference.companion.parse(body: reply) else { return }
+        d.set(sent, forKey: "paceSync.body")
+        d.set(Date().epoch, forKey: "paceSync.at")
+        d.set(reply, forKey: "paceReference")
+        paceReference = ref
+        Diag.log("pace", "reference", ["skiers": ref.skiers])
+    }
+
     /// Learns your pace from a recorded day at the current map's ski area.
     func learnPace(_ day: SkiDay) {
         guard let map, day.resortId == nil || day.resortId == map.id else { return }
@@ -85,6 +106,8 @@ final class AppModel {
     let server = PistioServer()
     /// Weather, reports and webcams per ski area (asked when a panel or page opens, never polled).
     let weather: ConditionsStore
+    /// The Events tab: what's on, what I saved, and the country I live in.
+    let events: EventsStore
     /// More > Notifications.
     let notificationSettings: NotificationSettings
     /// A resort page to show (Explore, the Conditions panel, a snow or season notification).
@@ -165,6 +188,7 @@ final class AppModel {
         backup = DayBackupStore(server: server, logbook: logbook)
         weather = ConditionsStore(server: server)
         notificationSettings = NotificationSettings(server: server)
+        events = EventsStore(server: server)
         friends = ServerFriendsService(server: server)
         uploads = UploadStore(server: server)
         messages = QuickMessageStore(uploads: uploads, server: server)
@@ -306,6 +330,7 @@ final class AppModel {
         messages.friendIds = { [weak self] in self?.social.linkedIds ?? [] }
         messages.groupIds = { [weak self] in Set(self?.social.activeGroups.map(\.id) ?? []) }
         messages.onRead = { [weak self] in self?.chatsRead(stillUnread: $0) }
+        messages.onSend = { [weak self] in self?.askForNotificationsIfNeeded() }
         // Friends mode or group mode: what the map shows of who the server sent.
         friends.shows = { [weak self] f in
             SkiMode.shared.shows(id: f.id, isFriend: f.isFriend, group: self?.social.skiGroup)
@@ -336,17 +361,18 @@ final class AppModel {
             await self?.rideShares.poll()
         }
         friends.everyRound = { [weak self] in
-            guard let self else { return }
-            if let map = self.resorts.current {
-                await self.contributions.syncReports(map: map, currentUser: { self.userId }, server: self.server,
-                                                     foreground: self.friends.foreground)
-            }
+            await self?.syncReports()
         }
         friends.heading = { [weak self] in self?.headingTo }
         friends.currentWay = { [weak self] in
             guard let self, let p = self.recorder.lastPoint else { return nil }
             return self.map?.nearestWay(to: p.coordinate, maxDistance: 40)?.displayName
         }
+    }
+
+    private func syncReports() async {
+        guard let map = resorts.current else { return }
+        await contributions.syncReports(map: map, currentUser: { self.userId }, server: server, foreground: friends.foreground)
     }
 
     /// Pull to refresh on Friends: friends, groups and their live locations.
@@ -395,6 +421,7 @@ final class AppModel {
         if fresh {
             askedForPushToken = false
             Task { await backup.sync("sign_in") }
+            Task { await syncPace() }
             // The open area's conditions were asked for before there was a session: ask now.
             if let info = resorts.currentInfo { Task { await weather.load(conditionsQuery(info)) } }
         }
@@ -416,6 +443,7 @@ final class AppModel {
         }
         await syncFriendDaysSetting()
         stays.refresh()
+        await events.syncAccount()
     }
 
     /// "When friends start skiing" changed since the server last heard: tell it (one call, only after a change).
@@ -455,7 +483,10 @@ final class AppModel {
         social.putOff = []
         Task { await connectServer() }
         Task { await update.check() }
+        // Not on a run: the list is for before and after skiing.
+        if !recorder.isRecording { Task { await events.load(); placeEvents() } }
         Task { await backup.syncIfDue("open") }
+        Task { await syncPace() }
         // At a ski area: its conditions, once (fresh for 20 minutes; never polled).
         if let info = resorts.currentInfo, !autoResort.away, !autoResort.browsing {
             Task { await weather.load(conditionsQuery(info)) }
@@ -569,7 +600,7 @@ final class AppModel {
         #endif
         let server = self.server, lang = speech.lang.texts.en
         // Battery: sent once per token, account and language, not every time the app comes to the front.
-        let key = "\(userId)|\(lang)|\(token)|\(AppUpdate.build)"
+        let key = "\(userId)|\(lang)|\(token)|\(AppUpdate.build)|\(TimeZone.current.identifier)"
         guard UserDefaults.standard.string(forKey: "pushTokenSent") != key else { return }
         Task {
             do {
@@ -582,7 +613,7 @@ final class AppModel {
         }
     }
 
-    /// Asks once for notification permission, at a moment it makes sense (Friends tab, sending a request).
+    /// Asks once for notification permission, at a moment it makes sense (Friends tab with someone on it, sending a request or a message).
     func askForNotificationsIfNeeded() {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "fakeFriendRequests") { return }  // screenshots: no system prompt on top
@@ -677,6 +708,7 @@ final class AppModel {
         friends.clear()
         rideShares.clear()
         nearby.clear()
+        events.clear()
         openFriendSheet = nil
         // The next account hears about "When friends start skiing" again.
         UserDefaults.standard.removeObject(forKey: "notifyFriendDaysSynced")
@@ -721,7 +753,11 @@ final class AppModel {
         // `-importTrack <.skiz|.gpx>`: imports a day into the Logbook (screenshots of past days, tools/replay).
         if let path = UserDefaults.standard.string(forKey: "importTrack") { importer.enqueue(urls: [URL(fileURLWithPath: path)]) }
         // `-devSignIn YES -openLatestDay YES`: signed in as the developer, straight to the newest Logbook day.
-        if UserDefaults.standard.bool(forKey: "devSignIn"), account.account == nil { account.continueAsDeveloper(); settings.askedLevel = true }
+        // `-onboarding YES`: with the first screen's questions still to answer.
+        if UserDefaults.standard.bool(forKey: "devSignIn") {
+            if account.account == nil { account.continueAsDeveloper() }
+            settings.askedLevel = !UserDefaults.standard.bool(forKey: "onboarding")
+        }
         #if DEBUG
         // `-testAccount <slot> -testKey <key>`: the build Mac's server test account (server/testaccounts.js).
         if let slot = UserDefaults.standard.string(forKey: "testAccount"), let key = UserDefaults.standard.string(forKey: "testKey"),
@@ -730,6 +766,8 @@ final class AppModel {
         }
         // `-discardDay YES` (UI tests): drop a day restored from the checkpoint, so tests start clean.
         if UserDefaults.standard.bool(forKey: "discardDay"), recorder.isRecording { recorder.discardRecording() }
+        // `-demoPace YES`: Settings > Your pace with a season behind it.
+        if UserDefaults.standard.bool(forKey: "demoPace") { pace = PaceBook.companion.sample() }
         // `-demoBriefing YES`: Madonna di Campiglio's page as the 7 AM briefing opens it, with made-up weather.
         if UserDefaults.standard.bool(forKey: "demoBriefing"),
            let area = SkiAreas.catalog.near(c: Coordinate(latitude: 46.23, longitude: 10.82), radius: 15_000).first {
@@ -809,6 +847,25 @@ final class AppModel {
         return true
     }
 
+    /// pistioapp.com/events/… or pistio://events/…: that event, on its tab. False for any other link.
+    func openEvent(_ url: URL) -> Bool {
+        guard let slug = EventLinks.shared.slug(link: url.absoluteString) else { return false }
+        openEvent(slug: slug)
+        return true
+    }
+
+    /// The event [slug] (nil: the list). Before signing in it waits: the tab opens on it after.
+    func openEvent(slug: String?) {
+        events.toOpen = slug
+        selectedTab = .events
+    }
+
+    /// Where I am, for what's on around me: the last fix the app has anyway, on this phone only.
+    func placeEvents() {
+        if let p = recorder.lastPoint { events.place(p.coordinate, accuracy: p.horizontalAccuracy?.doubleValue, at: p.time) }
+        else if let (c, at) = presence.lastFix { events.place(c, accuracy: nil, at: at) }
+    }
+
     func openPendingInvite() {
         guard account.account != nil, let link = pendingInvite else { return }
         pendingInvite = nil
@@ -830,6 +887,14 @@ final class AppModel {
         contributions.submit(Contribution.companion.create(
             kind: kind, resortId: map.id, wayId: way?.id, coordinate: coord, value: value,
             authorId: userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy, poiId: nil))
+    }
+
+    /// "Closed for good?" about `way`, from anywhere. It goes to the server at once if it can, else with the next round.
+    func closedForGood(_ way: MapWay, _ answer: ClosedAnswer) {
+        guard let map else { return }
+        contributions.closedForGood(way, answer, on: map, by: userId)
+        Diag.log("report", "closed_for_good", ["answer": answer.name, "way": way.id])
+        Task { await syncReports() }
     }
 
     /// One-tap live report ("crowded", "accident", …) where I am, about `way` (the lift or slope I'm on, or the one
@@ -907,7 +972,7 @@ final class AppModel {
     /// Routing conditions including fresh community reports for the current resort.
     var conditions: RoutingConditions {
         let c = PistioCore.shared.conditions(now: Date().epoch,
-                                     liftsCloseAt: settings.liftsCloseToday.map { KotlinDouble(value: $0.epoch) },
+                                     map: map,
                                      contributions: contributions.items(for: resorts.current?.id))
         // Live waits fade by themselves; usual waits, today's factor and ride times stay good for hours.
         guard let live = liveWaits, live.area == resorts.current?.id, Date().timeIntervalSince(live.at) < 6 * 3600 else { return c }
@@ -925,7 +990,9 @@ final class AppModel {
         let m = Perf.time("area.applyCorrections") { PistioCore.shared.applyCorrections(map: base, contributions: contributions.items(for: base.id),
                                                    now: Date().epoch) }
         if map?.id != m.id {
-            Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count])
+            let hours = LiftHours.companion.today(map: m, now: Date().epoch)
+            Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count,
+                                        "hours": hours.resort.source.key, "liftsWithHours": Int(hours.ownCount)])
             backfillPace(areaId: m.id)
         }
         map = m
@@ -933,8 +1000,17 @@ final class AppModel {
         router?.speech = speech
         mapLabels = Perf.time("area.labels") { PisteMapStyle.shared.labels(map: m) }
         // Slopes, lifts and labels pre-built for the map, off the main thread.
-        MapLayerCache.shared.prepare(m, labels: mapLabels)
+        MapLayerCache.shared.prepare(m, labels: mapLabels, closed: closedToday(on: m))
         friends.refresh(around: m)
+    }
+
+    /// The slopes and lifts drawn dotted. A report that changes or runs out makes a new map ([refreshMap]), so this is up to date.
+    private func closedToday(on map: ResortMap) -> Set<String> {
+        #if DEBUG
+        // Screenshots: launch with -demoClosed YES for some closed slopes and lifts.
+        if UserDefaults.standard.bool(forKey: "demoClosed") { return PistioCore.shared.demoClosed(map: map) }
+        #endif
+        return PistioCore.shared.closedToday(map: map, contributions: contributions.items(for: map.id), now: Date().epoch)
     }
 
     /// Your pace from days recorded before this version: learned once per day.
@@ -1022,6 +1098,7 @@ final class AppModel {
 
     private func handle(_ point: TrackPoint) {
         autoResort.onLocation(point.coordinate)
+        if events.placeIsOld { placeEvents() }
         stays.passing(point.coordinate, at: point.time)
         checkNearby(point.coordinate)
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }
@@ -1119,6 +1196,10 @@ final class AppSettings {
         }
     }
     /// Separate opt-in for using (de-identified) traces for map discovery.
+    /// "Count my pace in the median": off until the skier turns it on.
+    var sharePace: Bool {
+        didSet { UserDefaults.standard.set(sharePace, forKey: "sharePace") }
+    }
     var contributeTraces: Bool {
         didSet { UserDefaults.standard.set(contributeTraces, forKey: "contributeTraces") }
     }
@@ -1137,9 +1218,6 @@ final class AppSettings {
     /// Start recording by itself once it's clearly a ski day (a lift ride or a run at the ski area). Off: it only asks.
     var autoStartDay: Bool {
         didSet { UserDefaults.standard.set(autoStartDay, forKey: "autoStartDay") }
-    }
-    var liftsCloseHour: Int {
-        didSet { UserDefaults.standard.set(liftsCloseHour, forKey: "liftsCloseHour") }
     }
     /// "system" (follow the phone), "en" or "ro".
     var language: String {
@@ -1160,10 +1238,10 @@ final class AppSettings {
         messageRulesAgreed = d.bool(forKey: "messageRulesAgreed")
         shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
         notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
+        sharePace = d.bool(forKey: "sharePace")
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
-        liftsCloseHour = d.object(forKey: "liftsCloseHour") as? Int ?? 16
         skiDayReminders = d.object(forKey: "skiDayReminders") as? Bool ?? true
         autoStartDay = d.object(forKey: "autoStartDay") as? Bool ?? true
         language = d.string(forKey: "language") ?? "system"
@@ -1181,8 +1259,4 @@ final class AppSettings {
     }
 
     var profile: SkierProfile { routePrefs.applyTo(base: ability.profile) }
-
-    var liftsCloseToday: Date? {
-        Calendar.current.date(bySettingHour: liftsCloseHour, minute: 0, second: 0, of: Date())
-    }
 }

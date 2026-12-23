@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.pistio.core.Coordinate
 import app.pistio.core.Time
+import app.pistio.core.community.ClosedAnswer
 import app.pistio.core.community.Contribution
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.map.MapWay
@@ -18,7 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Tab { SKI, FRIENDS, LOGBOOK, MORE }
+enum class Tab { SKI, FRIENDS, LOGBOOK, EVENTS, MORE }
 
 /** Screen-facing state. Navigation, guidance and voice live in [Navigator] so they outlive the screen. */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -64,6 +65,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val openFriendSheet = MutableStateFlow<String?>(null)
     /** The group whose chat is open in Friends (full screen, no tabs). */
     val groupChat = MutableStateFlow<String?>(null)
+
+    /** The event open on the Events tab (its address); null: the list. */
+    val openEvent = MutableStateFlow<String?>(null)
+
+    /** From a link, a notification or a chat message: that event (null or empty: the list), on its tab. */
+    fun showEvent(slug: String?) {
+        openEvent.value = slug?.takeIf { it.isNotEmpty() }
+        tab.value = Tab.EVENTS
+    }
 
     /** A ski area's page (conditions, forecast, webcams), from Explore, the Conditions panel or a snow notification. */
     val resortPage = MutableStateFlow<app.pistio.core.map.ResortInfo?>(null)
@@ -190,6 +200,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         contributions.submit(Contribution.create(kind, map.id, way?.id, p.coordinate, "", userId, now, p.horizontalAccuracy))
         Diag.log("report", "saved", mapOf("kind" to kind.name, "way" to way?.id))
         return ReportResult(true, way, null)
+    }
+
+    /** "Closed for good?" about [way], from anywhere. It goes to the server at once if it can, else with the next round. */
+    fun closedForGood(way: MapWay, answer: ClosedAnswer) {
+        val map = map ?: return
+        contributions.closedForGood(way, answer, map, userId)
+        Diag.log("report", "closed_for_good", mapOf("answer" to answer.name, "way" to way.id))
+        container.sendReports()
     }
 
     fun submit(kind: ContributionKind, way: MapWay?, value: String) {

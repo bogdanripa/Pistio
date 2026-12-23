@@ -152,8 +152,9 @@ import app.pistio.core.routing.Need
 import app.pistio.core.community.LiveReportStyle
 import app.pistio.core.community.QueueTimes
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Event
 
-/** Four tabs: the map is home; friends, the logbook and everything else are one tap away. */
+/** Five tabs: the map is home; friends, the logbook, events and everything else are one tap away. */
 @Composable
 fun PistioRoot(vm: AppViewModel) {
     val tab by vm.tab.collectAsStateWithLifecycle()
@@ -170,33 +171,43 @@ fun PistioRoot(vm: AppViewModel) {
     val messages by vm.container.messages.version.collectAsStateWithLifecycle()
     val unread = remember(messages) { vm.container.messages.unread().values.sum() }
     val groupChat by vm.groupChat.collectAsStateWithLifecycle()
+    // Events I haven't seen yet: a dot, no number.
+    val events by vm.container.events.state.collectAsStateWithLifecycle()
+    val newEvents = remember(events, tab) { events.book.hasNew(events.book.forMe(events.who, Time.now())) }
     // A day finished on the screen opens in the Logbook.
     val finishedDay by vm.container.finishedDay.collectAsStateWithLifecycle()
     LaunchedEffect(finishedDay) { if (finishedDay != null) vm.tab.value = Tab.LOGBOOK }
-    Scaffold(
+    CompositionLocalProvider(LocalOpenEvent provides vm::showEvent) { Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             // A group's chat has the whole screen.
             if (tab != Tab.FRIENDS || groupChat == null) NavigationBar {
-                listOf(
+                val tabs = listOf(
                     Triple(Tab.SKI, sp.texts.ski, Icons.Filled.DownhillSkiing),
                     Triple(Tab.FRIENDS, sp.texts.friends, Icons.Filled.Groups),
                     Triple(Tab.LOGBOOK, sp.texts.logbook, Icons.Filled.Book),
+                    Triple(Tab.EVENTS, sp.texts.events, Icons.Filled.Event),
                     Triple(Tab.MORE, sp.texts.moreTab, Icons.Filled.Menu),
-                ).forEach { (t, label, icon) ->
+                )
+                // The labels grow with the phone's text up to 1.3, as far as the longest one has room.
+                val labelStyle = androidx.compose.material3.MaterialTheme.typography.labelMedium.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0f, androidx.compose.ui.unit.TextUnitType.Sp))
+                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val phoneWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+                val labelScale = androidx.compose.runtime.remember(sp.lang, density, phoneWidth) {
+                    val room = with(density) { ((phoneWidth - 8 * (tabs.size - 1)) / tabs.size - 1).dp.toPx() }
+                    minOf(minOf(density.fontScale, 1.3f) / density.fontScale, room / tabs.maxOf { measurer.measure(it.second, labelStyle, softWrap = false).size.width })
+                }
+                tabs.forEach { (t, label, icon) ->
                     val badge = if (t == Tab.FRIENDS) requests.incoming.size + unread else 0
                     NavigationBarItem(selected = tab == t, onClick = { vm.tab.value = t },
                         icon = {
                             if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp, grows = false) }) { Icon(icon, null) }
+                            else if (t == Tab.EVENTS && newEvents) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge(containerColor = Brand.Signal) }) { Icon(icon, null) }
                             else Icon(icon, null)
                         },
-                        // One line, always whole.
-                        // All four the same size: past 1.3 they stop growing, or the short ones would outgrow the long ones.
-                        label = {
-                            val style = androidx.compose.material3.LocalTextStyle.current
-                            val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-                            FitText(label, maxLines = 1, minScale = 0.4f, fontSize = style.fontSize * (minOf(scale, 1.3f) / scale))
-                        })
+                        // One line, always whole, all the same size ([labelScale]).
+                        label = { Text(label, maxLines = 1, softWrap = false, style = labelStyle.copy(fontSize = labelStyle.fontSize * labelScale)) })
                 }
             }
         },
@@ -215,13 +226,14 @@ fun PistioRoot(vm: AppViewModel) {
                 Tab.SKI -> CardsStayOffTheMap { SkiScreen(vm) }
                 Tab.FRIENDS -> FriendsScreen(vm)
                 Tab.LOGBOOK -> LogbookScreen(vm)
+                Tab.EVENTS -> EventsScreen(vm)
                 Tab.MORE -> MoreScreen(vm)
             }
             AcceptedBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
             FriendDayBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
             UpdateBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
         }
-    }
+    } }
 }
 
 /**
@@ -270,6 +282,7 @@ fun SkiScreen(vm: AppViewModel) {
     // Where the top's cards end and the bottom panel starts: the map's credits and the mic show only with room between.
     var topEnds by remember { mutableFloatStateOf(0f) }
     var panelStarts by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    val shortPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
     val roomForCredits = panelStarts - topEnds > with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     val drawerFull = rec.isRecording && drawer == 2
     val selectedPoiState by vm.selectedPoi.collectAsStateWithLifecycle()
@@ -382,11 +395,19 @@ fun SkiScreen(vm: AppViewModel) {
         // One friend: their sheet too (a real one, on the map).
         list.singleOrNull()?.takeIf { f -> friends.any { it.id == f.id } }?.let { friendSheet = it.id }
     }
+    // Closed today: dotted on the map. A report runs out by itself, hence the minute.
+    val closed = remember(map, contributions, minute) {
+        when {
+            map == null -> emptySet()
+            app.pistio.android.data.DemoSwitch.closedWays -> app.pistio.core.PistioCore.demoClosed(map)
+            else -> app.pistio.core.PistioCore.closedToday(map, contributions, Time.now())
+        }
+    }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val tracking = rec.isRecording && rec.segments.any { it.kind != app.pistio.core.activity.ActivityKind.STOPPED }
     // One speed-colour analysis per recording; the track is redrawn only when the tracker publishes a new one (~10 s).
     val speedTrack = remember(rec.startedAt) { app.pistio.core.activity.LiveSpeedTrack() }
-    // The live state too: on a lift, the newest stretch is drawn dashed, not as a run (see LiveTrack).
+    // The live state too: on a lift, the newest stretch is drawn as the lift, not as a run (see LiveTrack).
     val trackLayer = remember(speedTrack, rec.track, rec.segments, rec.state, tracking) {
         if (tracking) trackItems(speedTrack, rec.track, rec.segments, rec.state, density) else emptyList()
     }
@@ -438,7 +459,7 @@ fun SkiScreen(vm: AppViewModel) {
             onWayTap = { vm.selectedWay.value = it; vm.selectedPoi.value = null },
             onFriendTap = { friendSheet = it },
             onAreaTap = { id -> areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
-            onCameraSettled = { cameraView = it; auto.cameraSettled(it) }, fadedPistes = tracking)
+            onCameraSettled = { cameraView = it; auto.cameraSettled(it) }, fadedPistes = tracking, closed = closed)
 
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().onGloballyPositioned { topEnds = it.boundsInRoot().bottom }
             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -467,7 +488,8 @@ fun SkiScreen(vm: AppViewModel) {
             val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
             if (map != null && !drawerFull) openInfo?.let { info -> ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true } }
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
-            if (map != null) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            // On a short phone the route's card with Go reaches up over them: they wait until the route starts or closes.
+            if (map != null && !(shortPhone && route?.awaitingStart == true)) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SkiModeChip(vm)
                 // Things to do here: only when I'm here (not exploring another area, not away).
@@ -579,7 +601,7 @@ fun SkiScreen(vm: AppViewModel) {
     if (showRoute) route?.let { r ->
         ModalBottomSheet(onDismissRequest = { showRoute = false }) {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp).navigationBarsPadding()) {
-                Text(r.title, style = MaterialTheme.typography.titleLarge)
+                Text(r.title.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
                 // The itinerary at a glance: how long, how far, and what it respects.
                 // ETA before Go: "≈ 18 min · arrive 14:32", then "3.2 km · 2 lifts".
                 val tick by produceState(Time.now()) { while (true) { kotlinx.coroutines.delay(30_000); value = Time.now() } }
@@ -593,8 +615,9 @@ fun SkiScreen(vm: AppViewModel) {
                 if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
                 if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ " + sp.texts.onlyWayThereIncludes(r.route.avoidedSlopes.joinToString()),
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
-                if (r.route.liftsClosed) Text(sp.texts.theLiftsHaveClosedForToday,
-                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                app.pistio.core.routing.RouteAdvice.closedLine(r.route, sp)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                }
                 if (r.awaitingStart) androidx.compose.material3.Button(onClick = { vm.startRoute(); showRoute = false },
                     Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
@@ -1027,7 +1050,7 @@ private fun LiveRunRow(run: app.pistio.core.activity.RunSummary) {
 }
 
 /**
- * A lift ride in the "Today" list, quieter than a run: its icon in a dashed ring, muted text, the climb on the right.
+ * A lift ride in the "Today" list, quieter than a run: its icon in a thin ring, muted text, the climb on the right.
  * "Gondola 37 Spinale  10:42 · 6 min · queue 3 min   ↑ 600 m"
  */
 @Composable
@@ -1038,7 +1061,7 @@ private fun LiveLiftRow(ride: app.pistio.core.activity.LiftRide, sp: Speech) {
         Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.08f), CircleShape).drawBehind {
             val w = 1.5.dp.toPx()
             drawCircle(Color.White.copy(alpha = 0.45f), radius = size.minDimension / 2 - w / 2,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
+                style = androidx.compose.ui.graphics.drawscope.Stroke(w))
         }, contentAlignment = Alignment.Center) {
             Icon(ride.kind.imageVector, ride.kind.spokenName, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
         }
@@ -1157,8 +1180,8 @@ fun MoreScreen(vm: AppViewModel) {
 }
 
 /**
- * The route on the map: lifts as a dark cable with white dashes and station dots, slopes in their colours with
- * a white edge, walks dotted grey, all on a teal band so the way stands out. A focused leg stays bright.
+ * The route on the map: lifts as a dark cable with a white line along it and station dots, slopes in their colours with
+ * a white edge, walks thin grey, all on a teal band so the way stands out. A focused leg stays bright.
  */
 private fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, app.pistio.core.map.MapWay>, focus: Int?): List<MapItem> {
     val style = app.pistio.core.map.PisteMapStyle
@@ -1170,13 +1193,13 @@ private fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, a
         when (s.kind) {
             app.pistio.core.routing.LegKind.RIDE -> {
                 out += MapItem.Line(s.points, Color(style.LIFT.toInt()).copy(alpha = a), 16f)
-                out += MapItem.Line(s.points, Color.White.copy(alpha = a), 6f, dash = floatArrayOf(28f, 24f), round = false)
+                out += MapItem.Line(s.points, Color.White.copy(alpha = a), 5f)
             }
             app.pistio.core.routing.LegKind.SKI -> {
                 out += MapItem.Line(s.points, Color.White.copy(alpha = a), 30f)
                 out += MapItem.Line(s.points, Color(style.pisteColor(s.difficulty).toInt()).copy(alpha = a), 20f)
             }
-            else -> out += MapItem.Line(s.points, Color(0xFF6B7280).copy(alpha = a), 12f, dash = floatArrayOf(4f, 26f))
+            else -> out += MapItem.Line(s.points, Color(0xFF6B7280).copy(alpha = a), 8f)
         }
     }
     for (s in segs) if (s.kind == app.pistio.core.routing.LegKind.RIDE) {

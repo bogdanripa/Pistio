@@ -93,7 +93,7 @@ class PushRegistrar(
     fun tokenChanged(token: String) {
         if (!server.hasSession || isReview()) return
         // Battery: sent once per token, account and language, not on every sync.
-        val key = "${userId()}|${speech().lang.tag}|$token|${AppUpdate.BUILD}"
+        val key = "${userId()}|${speech().lang.tag}|$token|${AppUpdate.BUILD}|${java.util.TimeZone.getDefault().id}"
         if (prefs.getString("sent", null) == key) return
         scope.launch {
             runCatching { server.putPushToken(token, speech().lang.tag, AppUpdate.BUILD, AppUpdate.channel(context)) }
@@ -141,8 +141,12 @@ class PushRegistrar(
         val channel = if (urgent) HELP_CHANNEL else MESSAGE_CHANNEL
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
+            // High: a banner over whatever is on screen, like on iPhone (setSilent below keeps it down mid-run). The old
+            // channel had none, and Android never raises a channel: what someone turned down or off there carries over.
+            val old = if (urgent) null else nm.getNotificationChannel(OLD_MESSAGE_CHANNEL)?.importance
             nm.createNotificationChannel(NotificationChannel(channel, app.pistio.core.social.QuickMessages.channelName(sp, urgent),
-                if (urgent) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT))
+                old?.takeIf { it < NotificationManager.IMPORTANCE_DEFAULT } ?: NotificationManager.IMPORTANCE_HIGH))
+            if (old != null) nm.deleteNotificationChannel(OLD_MESSAGE_CHANNEL)
         }
         val open = PendingIntent.getActivity(context, chat.hashCode(),
             Intent(context, MainActivity::class.java).putExtra(if (m.groupId != null) EXTRA_GROUP_ID else EXTRA_FRIEND_ID, m.groupId ?: m.fromId).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -157,7 +161,7 @@ class PushRegistrar(
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(open).setAutoCancel(true)
                 .setCategory(if (urgent) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_MESSAGE)
-                .setPriority(if (urgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+                .setPriority(if (urgent) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
                 .setSilent(!urgent && (recording() || data["quiet"] == "1"))
                 .build())
     }
@@ -233,6 +237,26 @@ class PushRegistrar(
                 .build())
     }
 
+    /** A new event, a reminder of a saved one or a change to it: the server's words. Tap: its page, or the list. */
+    private fun event(data: Map<String, String>) {
+        val title = data["title"] ?: return
+        val body = data["body"].orEmpty()
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(EVENT_CHANNEL, speech().texts.events, NotificationManager.IMPORTANCE_DEFAULT))
+        val id = ("event-" + data["what"] + data["slug"]).hashCode()
+        val open = PendingIntent.getActivity(context, id,
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_EVENT, data["slug"].orEmpty()).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        nm.notify(id, NotificationCompat.Builder(context, EVENT_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_ski)
+            .setContentTitle(title).setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(open).setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+            .setSilent(recording())
+            .build())
+    }
+
     fun received(data: Map<String, String>) {
         val kind = data["kind"] ?: return
         if (kind == "update") {
@@ -259,6 +283,12 @@ class PushRegistrar(
         }
         // Signed out without signal: the server may not have heard yet.
         if (!signedIn()) return
+        if (kind == "event") {
+            Diag.log("push", "received", mapOf("kind" to kind))
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+            event(data); return
+        }
         if (kind == "group") {
             Diag.log("push", "received", mapOf("kind" to kind))
             onFriendPush()
@@ -308,9 +338,14 @@ class PushRegistrar(
         const val UPDATE_CHANNEL = "app-updates"
         const val GROUP_CHANNEL = "friend-groups"
         const val BRIEFING_CHANNEL = "briefing"
+        const val EVENT_CHANNEL = "events"
+        /** Opens this event, or the list when it's empty. */
+        const val EXTRA_EVENT = "app.pistio.EVENT"
         const val EXTRA_BRIEFING = "app.pistio.BRIEFING"
         const val EXTRA_FRIENDS = "app.pistio.FRIENDS"
-        const val MESSAGE_CHANNEL = "friend-messages"
+        const val MESSAGE_CHANNEL = "chat-messages"
+        /** Until build 44: sound, but no banner. */
+        const val OLD_MESSAGE_CHANNEL = "friend-messages"
         const val HELP_CHANNEL = "friend-help"
         /** Opens this friend's sheet (a tapped message). */
         const val EXTRA_FRIEND_ID = "app.pistio.FRIEND_ID"

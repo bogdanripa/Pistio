@@ -253,9 +253,14 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
     }
   }
 
+  /** Seeds whose page lost its camera: hidden (a skier's own suggestion is left to the moderator). */
+  async function retire(pages) {
+    await q(`UPDATE webcams SET status = 'hidden' WHERE page_url = ANY($1) AND added_by IS NULL AND status <> 'hidden'`, [pages]);
+  }
+
   async function purge(t = now()) {
     await q('DELETE FROM condition_reports WHERE at < $1', [t - 7 * 86400]);
   }
 
-  return { routes, seed, purge, weather };
+  return { routes, seed, retire, purge, weather };
 }

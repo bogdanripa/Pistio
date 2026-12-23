@@ -34,6 +34,12 @@ object DemoSwitch {
     /** `adb shell setprop debug.pistio.friendsskiing 1`: two made-up friends already skiing, for screenshots. */
     fun friendsSkiing(): Boolean = prop("debug.pistio.friendsskiing") == "1"
 
+    /** `adb shell setprop debug.pistio.demoevents list` (or none, loading, failed), debug builds: made-up events, for screenshots. */
+    fun events(): String? = prop("debug.pistio.demoevents").takeIf { app.pistio.android.BuildConfig.DEBUG && it.isNotEmpty() && it != "0" }
+
+    /** `adb shell setprop debug.pistio.closed 1` (debug builds): some slopes and lifts drawn as closed today, for screenshots. */
+    val closedWays: Boolean get() = (app.pistio.android.BuildConfig.DEBUG || app.pistio.android.BuildConfig.TEST_HOOKS) && prop("debug.pistio.closed") == "1"
+
     /** `adb shell setprop debug.pistio.demobadge 1`, debug builds only: an earned badge without the server, for the screen tour. */
     val demoBadge: Boolean get() = app.pistio.android.BuildConfig.DEBUG && prop("debug.pistio.demobadge") == "1"
 

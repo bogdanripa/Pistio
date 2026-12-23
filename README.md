@@ -162,7 +162,7 @@ If the nearest toilets are not at slope level, the reply also gives the nearest 
 
 ## Home screen and tabs
 
-Four tabs: **Ski** (home), **Friends**, **Logbook**, **More**.
+Five tabs: **Ski** (home), **Friends**, **Logbook**, **Events**, **More**.
 
 - **Ski** shows the piste map edge to edge. At the top: a search bar (slopes, lifts, huts) and quick chips
   for Toilets, Food and "Wait for group". At the bottom: one big **START** button. While recording, it turns
@@ -175,6 +175,20 @@ Four tabs: **Ski** (home), **Friends**, **Logbook**, **More**.
 - **Friends** now holds "Plan where to meet" (it was its own tab). Until real live sharing exists, the skiers
   on the map are labelled as demo friends.
 - **More** holds ski-day reminders, "Improve the map" (it was its own tab) and settings.
+
+## Events
+
+The Events tab lists events for skiers. The server sends every phone the same list, each event with who it's for
+(everyone, or any/all of: lives in, is in, is within N km), and the phone picks (`core/events`, shared). So positions never
+reach the server. It knows only the home country, and uses it for "new event" pushes (at most one a day).
+
+- **Where someone is** comes from the last fix the app already had, looked up in small country outlines
+  (`shared/catalog/countries.tsv`, `tools/countries`). Nothing is asked in the background.
+- **Listings** are written by staff at `/api/admin/events`; nothing goes live by itself. People send theirs with the
+  form at `/add-event`, and staff turn them into drafts.
+- **Server env:** `EVENTS_STAFF` (emails that may open the staff page, comma separated; else `ANALYTICS_EMAIL`),
+  `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` (Cloudflare Turnstile; without both the form is closed).
+- **Screenshots:** `-demoEvents list|none|failed` on iPhone, `adb shell setprop debug.pistio.demoevents list` on Android.
 
 ## Recording on the Lock Screen
 
@@ -467,6 +481,8 @@ Trademark, store names and domain availability for “Pistio” are still to be 
 ## Community reports
 
 Reports sync right after the friends poll, so they add no timer or radio wake-up of their own: waiting votes go at once, and while the app is on screen the resort's list is fetched at most once a minute. The authenticated endpoint `/api/community/reports` accepts GET with `area` and PUT with `area`, `wayId`, `kind`, `vote` and `observedAt` (epoch seconds). A vote is `confirm`, `dispute` or `withdraw`. The phone checks its own GPS before it accepts a report, confirmation or dispute (`LiveReports.onSite`: a fix under 30 minutes old, within 1.5 km of the resort's lifts and slopes). The server takes its word, so votes made offline or with location sharing off still count, for as long as the report type lasts. It returns counts and the viewer's vote. Pins use the way geometry. Unattached observations stay on the phone.
+
+"Closed for good" (`CLOSED_FOR_GOOD`) goes the same way but isn't a live report: anyone can say it from anywhere, it stands for a year, and it doesn't wait for the poll. Whoever says it loses the slope or lift from their own map and routes at once (it isn't in search or lists either; the card that's still open has Undo); everyone else once three more people say so than say it runs, or at once when the admin (`ADMIN_NOTIFY_TO`'s account, or one in `ADMIN_USER_IDS`) says so. A slope the map has in pieces counts whole. Each one is emailed to the admin and listed by `GET /api/closed-ways` (Bearer `RELEASE_KEY`) until someone decides: `PUT /api/closed-ways/osm-way-123` with `{"closed":true,"area":"ska-…","note":"source"}` takes it out of the published map for every app version, `{"closed":false,"area":"ska-…"}` puts it back and clears the reports (`server/closedways.js`).
 
 Net confirmations must reach two plus one for every `COMMUNITY_SKIER_STEP` active skiers (default 50) within `COMMUNITY_ACTIVITY_SECONDS` (default 1800). Review accounts are separate. A confirmed closure affects route calculation only until the earliest supporting evidence needs refreshing. Each observation expires independently. Active guidance warns about closures, ice, accidents and hazards, and offers another way when a confirmed closure is still ahead, even if it takes longer (`RouteOffers`). A missing warning makes no statement about safety.
 

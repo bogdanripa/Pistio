@@ -60,6 +60,10 @@ class WayReportsTest {
         merge(snapshot(2))
         assertEquals(setOf("official", way.id), closed())
         assertEquals(setOf("official"), closed(now + 60))
+        // The map dots it for as long as routes avoid it.
+        assertEquals(setOf(way.id), PistioCore.closedToday(map, book.all, now) - map.closedWays)
+        assertEquals(map.closedWays, PistioCore.closedToday(map, book.all, now + 60))
+        assertEquals(map.closedWays, PistioCore.closedToday(map.copy(id = "elsewhere"), book.all, now))
         merge(snapshot(2, threshold = 3))
         assertEquals(setOf("official"), closed())
         merge(snapshot(3, threshold = 3))

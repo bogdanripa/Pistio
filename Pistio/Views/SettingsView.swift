@@ -39,6 +39,8 @@ struct SettingsView: View {
                     Picker(SettingsWords.shared.ability(sp: sp), selection: Binding(get: { settings.ability }, set: { settings.setLevel($0) })) {
                         ForEach(AppSettings.Ability.allCases) { Text(SettingsWords.shared.level(key: $0.rawValue, sp: sp)).tag($0) }
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3) // the menu keeps one line: bigger, it read "Inter…ediate"
+                    HomeCountryRow()
                 }
                 Section {
                     RoutePrefsRows()
@@ -48,7 +50,7 @@ struct SettingsView: View {
                     Text(SettingsWords.shared.slopesHelp(sp: sp))
                 }
                 Section {
-                    let lines = model.pace.summary(sp: model.speech)
+                    let lines = model.pace.summary(sp: model.speech, base: settings.profile, ref: model.paceReference)
                     if lines.isEmpty {
                         Text(SettingsWords.shared.paceEmpty(sp: sp))
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -56,10 +58,12 @@ struct SettingsView: View {
                         ForEach(lines, id: \.self) { Text($0) }
                         Button(SettingsWords.shared.paceReset(sp: sp), role: .destructive) { model.resetPace() }
                     }
+                    Toggle(SettingsWords.shared.paceCount(sp: sp), isOn: $settings.sharePace)
+                        .onChange(of: settings.sharePace) { _, _ in Task { await model.syncPace() } }
                 } header: {
                     Text(SettingsWords.shared.pace(sp: sp))
                 } footer: {
-                    Text(SettingsWords.shared.paceHelp(sp: sp))
+                    Text(SettingsWords.shared.paceHelp(ref: model.paceReference, sp: sp) + "\n\n" + SettingsWords.shared.paceCountHelp(sp: sp))
                 }
                 Section {
                     // The ski area follows where you are; nothing to pick.
@@ -67,7 +71,6 @@ struct SettingsView: View {
                     if let info = model.resorts.currentInfo {
                         Button(SettingsWords.shared.refreshMap(sp: sp)) { Task { await model.resorts.select(info, forceRefresh: true) } }
                     }
-                    Stepper(SettingsWords.shared.liftsClose(hour: Int32(settings.liftsCloseHour), sp: sp), value: $settings.liftsCloseHour, in: 12...22)
                 } header: {
                     Text(SettingsWords.shared.area(sp: sp))
                 } footer: {

@@ -87,6 +87,8 @@ internal fun LevelScreen(vm: AppViewModel) {
         val name = rememberNameField(vm)
         val checking by vm.container.checkingName.collectAsStateWithLifecycle()
         NameField(vm, name)
+        var country by remember { mutableStateOf<String?>(null) }
+        WhereDoYouLive(vm, country) { country = it }
         Text(texts.howDoYouSki, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
         Text(texts.pistioPicksRoutesYoullEnjoy, color = Color(0xFF5B6475))
         Ability.entries.forEach { a ->
@@ -99,7 +101,12 @@ internal fun LevelScreen(vm: AppViewModel) {
         }
         Text(texts.slopesOnMyRoutesTitle, style = MaterialTheme.typography.titleMedium, color = Brand.Navy, modifier = Modifier.padding(top = 6.dp))
         RoutePrefsRows(vm)
-        Button({ if (name.save(vm)) vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth().height(50.dp),
+        Button({
+            if (name.save(vm)) {
+                country?.let { vm.container.events.liveIn(it, "onboarding") }
+                vm.settings.update { it.copy(askedLevel = true) }
+            }
+        }, Modifier.fillMaxWidth().height(50.dp),
             enabled = name.problem == null && !checking,
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(texts.done) }
         TextButton({ name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Color(0xFF5B6475)) }

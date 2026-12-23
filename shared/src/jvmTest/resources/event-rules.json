@@ -1,0 +1,825 @@
+{
+ "about": "The rules of Events, checked by server/test/eventrules.test.js and EventRulesTest.kt: the server and both apps must agree.",
+ "countries": "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW",
+ "audience": [
+  {
+   "name": "a Romanian skiing in Austria",
+   "rule": {
+    "any": [
+     {
+      "home": [
+       "RO"
+      ]
+     },
+     {
+      "current": [
+       "RO"
+      ]
+     }
+    ]
+   },
+   "home": "RO",
+   "current": [
+    "AT"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "yes"
+  },
+  {
+   "name": "a German in Romania",
+   "rule": {
+    "any": [
+     {
+      "home": [
+       "RO"
+      ]
+     },
+     {
+      "current": [
+       "RO"
+      ]
+     }
+    ]
+   },
+   "home": "DE",
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "yes"
+  },
+  {
+   "name": "both at once is one match",
+   "rule": {
+    "any": [
+     {
+      "home": [
+       "RO"
+      ]
+     },
+     {
+      "current": [
+       "RO"
+      ]
+     }
+    ]
+   },
+   "home": "RO",
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "yes"
+  },
+  {
+   "name": "a French skier near Les Deux Alpes",
+   "rule": {
+    "any": [
+     {
+      "home": [
+       "RO"
+      ]
+     },
+     {
+      "current": [
+       "RO"
+      ]
+     }
+    ]
+   },
+   "home": "FR",
+   "current": [
+    "FR"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "no"
+  },
+  {
+   "name": "home unknown, no location",
+   "rule": {
+    "any": [
+     {
+      "home": [
+       "RO"
+      ]
+     },
+     {
+      "current": [
+       "RO"
+      ]
+     }
+    ]
+   },
+   "home": null,
+   "current": [],
+   "at": null,
+   "pin": null,
+   "want": "unknown"
+  },
+  {
+   "name": "home unknown, but in Romania",
+   "rule": {
+    "any": [
+     {
+      "home": [
+       "RO"
+      ]
+     },
+     {
+      "current": [
+       "RO"
+      ]
+     }
+    ]
+   },
+   "home": null,
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "yes"
+  },
+  {
+   "name": "home unknown, in Austria",
+   "rule": {
+    "any": [
+     {
+      "home": [
+       "RO"
+      ]
+     },
+     {
+      "current": [
+       "RO"
+      ]
+     }
+    ]
+   },
+   "home": null,
+   "current": [
+    "AT"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "unknown"
+  },
+  {
+   "name": "on the border between two countries",
+   "rule": {
+    "any": [
+     {
+      "current": [
+       "RO"
+      ]
+     }
+    ]
+   },
+   "home": null,
+   "current": [
+    "RO",
+    "HU"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "unknown"
+  },
+  {
+   "name": "on a border both sides of which count",
+   "rule": {
+    "any": [
+     {
+      "current": [
+       "RO",
+       "HU"
+      ]
+     }
+    ]
+   },
+   "home": null,
+   "current": [
+    "RO",
+    "HU"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "yes"
+  },
+  {
+   "name": "on a border neither side of which counts",
+   "rule": {
+    "any": [
+     {
+      "current": [
+       "FR"
+      ]
+     }
+    ]
+   },
+   "home": null,
+   "current": [
+    "RO",
+    "HU"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "no"
+  },
+  {
+   "name": "AND needs both",
+   "rule": {
+    "all": [
+     {
+      "home": [
+       "RO"
+      ]
+     },
+     {
+      "current": [
+       "AT"
+      ]
+     }
+    ]
+   },
+   "home": "RO",
+   "current": [
+    "AT"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "yes"
+  },
+  {
+   "name": "AND with one unknown",
+   "rule": {
+    "all": [
+     {
+      "home": [
+       "RO"
+      ]
+     },
+     {
+      "current": [
+       "AT"
+      ]
+     }
+    ]
+   },
+   "home": "RO",
+   "current": [],
+   "at": null,
+   "pin": null,
+   "want": "unknown"
+  },
+  {
+   "name": "AND with one no, one unknown",
+   "rule": {
+    "all": [
+     {
+      "home": [
+       "RO"
+      ]
+     },
+     {
+      "current": [
+       "AT"
+      ]
+     }
+    ]
+   },
+   "home": "DE",
+   "current": [],
+   "at": null,
+   "pin": null,
+   "want": "no"
+  },
+  {
+   "name": "99.9 km",
+   "rule": {
+    "any": [
+     {
+      "within": 100
+     }
+    ]
+   },
+   "home": null,
+   "current": [],
+   "at": {
+    "lat": 45.89842104336081,
+    "lon": 25.0,
+    "accuracyM": 0
+   },
+   "pin": {
+    "lat": 45.0,
+    "lon": 25.0
+   },
+   "want": "yes"
+  },
+  {
+   "name": "100 km and a metre",
+   "rule": {
+    "any": [
+     {
+      "within": 100
+     }
+    ]
+   },
+   "home": null,
+   "current": [],
+   "at": {
+    "lat": 45.89932935692818,
+    "lon": 25.0,
+    "accuracyM": 0
+   },
+   "pin": {
+    "lat": 45.0,
+    "lon": 25.0
+   },
+   "want": "no"
+  },
+  {
+   "name": "the accuracy straddles 100 km",
+   "rule": {
+    "any": [
+     {
+      "within": 100
+     }
+    ]
+   },
+   "home": null,
+   "current": [],
+   "at": {
+    "lat": 45.89842104336081,
+    "lon": 25.0,
+    "accuracyM": 200
+   },
+   "pin": {
+    "lat": 45.0,
+    "lon": 25.0
+   },
+   "want": "unknown"
+  },
+  {
+   "name": "surely inside",
+   "rule": {
+    "any": [
+     {
+      "within": 100
+     }
+    ]
+   },
+   "home": null,
+   "current": [],
+   "at": {
+    "lat": 45.890327160087296,
+    "lon": 25.0,
+    "accuracyM": 900
+   },
+   "pin": {
+    "lat": 45.0,
+    "lon": 25.0
+   },
+   "want": "yes"
+  },
+  {
+   "name": "surely outside",
+   "rule": {
+    "any": [
+     {
+      "within": 100
+     }
+    ]
+   },
+   "home": null,
+   "current": [],
+   "at": {
+    "lat": 45.9128101691804,
+    "lon": 25.0,
+    "accuracyM": 1000
+   },
+   "pin": {
+    "lat": 45.0,
+    "lon": 25.0
+   },
+   "want": "no"
+  },
+  {
+   "name": "no fix",
+   "rule": {
+    "any": [
+     {
+      "within": 100
+     }
+    ]
+   },
+   "home": null,
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": {
+    "lat": 45.0,
+    "lon": 25.0
+   },
+   "want": "unknown"
+  },
+  {
+   "name": "a distance without a pin is for nobody",
+   "rule": {
+    "any": [
+     {
+      "within": 100
+     }
+    ]
+   },
+   "home": "RO",
+   "current": [
+    "RO"
+   ],
+   "at": {
+    "lat": 45.000089932036374,
+    "lon": 25.0,
+    "accuracyM": 0
+   },
+   "pin": null,
+   "want": "no"
+  },
+  {
+   "name": "unknown distance, but another branch matches",
+   "rule": {
+    "any": [
+     {
+      "within": 100
+     },
+     {
+      "home": [
+       "RO"
+      ]
+     }
+    ]
+   },
+   "home": "RO",
+   "current": [],
+   "at": null,
+   "pin": {
+    "lat": 45.0,
+    "lon": 25.0
+   },
+   "want": "yes"
+  },
+  {
+   "name": "a group inside a group isn't allowed",
+   "rule": {
+    "any": [
+     {
+      "all": [
+       {
+        "home": [
+         "RO"
+        ]
+       },
+       {
+        "within": 100
+       }
+      ]
+     },
+     {
+      "current": [
+       "MD"
+      ]
+     }
+    ]
+   },
+   "home": "RO",
+   "current": [
+    "RO"
+   ],
+   "at": {
+    "lat": 45.04496601818623,
+    "lon": 25.0,
+    "accuracyM": 20
+   },
+   "pin": {
+    "lat": 45.0,
+    "lon": 25.0
+   },
+   "want": "no"
+  },
+  {
+   "name": "everyone",
+   "rule": {
+    "everyone": true
+   },
+   "home": null,
+   "current": [],
+   "at": null,
+   "pin": null,
+   "want": "yes"
+  },
+  {
+   "name": "everyone inside a group isn't allowed",
+   "rule": {
+    "any": [
+     {
+      "everyone": true
+     }
+    ]
+   },
+   "home": "RO",
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "no"
+  },
+  {
+   "name": "no rule",
+   "rule": null,
+   "home": "RO",
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "no"
+  },
+  {
+   "name": "an empty rule",
+   "rule": {},
+   "home": "RO",
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "no"
+  },
+  {
+   "name": "an empty group",
+   "rule": {
+    "any": []
+   },
+   "home": "RO",
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "no"
+  },
+  {
+   "name": "two rules in one",
+   "rule": {
+    "home": [
+     "RO"
+    ],
+    "current": [
+     "RO"
+    ]
+   },
+   "home": "RO",
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "no"
+  },
+  {
+   "name": "a condition from the future",
+   "rule": {
+    "any": [
+     {
+      "level": [
+       "expert"
+      ]
+     }
+    ]
+   },
+   "home": "RO",
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "no"
+  },
+  {
+   "name": "a country that doesn't exist",
+   "rule": {
+    "any": [
+     {
+      "home": [
+       "ZZ"
+      ]
+     }
+    ]
+   },
+   "home": "RO",
+   "current": [
+    "RO"
+   ],
+   "at": null,
+   "pin": null,
+   "want": "no"
+  }
+ ],
+ "times": [
+  {
+   "name": "a week of dates",
+   "event": {
+    "tz": "Europe/Paris",
+    "startDate": "2027-03-13",
+    "endDate": "2027-03-20"
+   },
+   "startsAt": 1804892400,
+   "endsAt": 1805583600,
+   "discoverableUntil": 1804978800,
+   "multiDay": true,
+   "reminder": {
+    "tz": "Europe/Bucharest",
+    "at": 1804320000,
+    "until": 1804356000
+   }
+  },
+  {
+   "name": "one date, no hour",
+   "event": {
+    "tz": "Europe/Paris",
+    "startDate": "2027-01-15"
+   },
+   "startsAt": 1799967600,
+   "endsAt": 1800054000,
+   "discoverableUntil": 1800054000,
+   "multiDay": false,
+   "reminder": {
+    "tz": "Europe/Paris",
+    "at": 1799917200,
+    "until": 1799953200
+   }
+  },
+  {
+   "name": "an evening concert",
+   "event": {
+    "tz": "Europe/Bucharest",
+    "startDate": "2027-02-06",
+    "startTime": "19:00",
+    "endTime": "22:00"
+   },
+   "startsAt": 1801933200,
+   "endsAt": 1801944000,
+   "discoverableUntil": 1801933200,
+   "multiDay": false,
+   "reminder": {
+    "tz": "Europe/Bucharest",
+    "at": 1801929600,
+    "until": 1801932600
+   }
+  },
+  {
+   "name": "no end time: until midnight",
+   "event": {
+    "tz": "Europe/Bucharest",
+    "startDate": "2027-02-06",
+    "startTime": "19:00"
+   },
+   "startsAt": 1801933200,
+   "endsAt": 1801951200,
+   "discoverableUntil": 1801933200,
+   "multiDay": false
+  },
+  {
+   "name": "past midnight is still one evening",
+   "event": {
+    "tz": "Europe/Bucharest",
+    "startDate": "2027-02-06",
+    "startTime": "22:30",
+    "endDate": "2027-02-07",
+    "endTime": "03:00"
+   },
+   "startsAt": 1801945800,
+   "endsAt": 1801962000,
+   "discoverableUntil": 1801945800,
+   "multiDay": false,
+   "reminder": {
+    "tz": "Europe/Bucharest",
+    "at": 1801936800,
+    "until": 1801940400
+   }
+  },
+  {
+   "name": "early start: the evening before",
+   "event": {
+    "tz": "Europe/Bucharest",
+    "startDate": "2027-02-06",
+    "startTime": "08:30",
+    "endTime": "12:00"
+   },
+   "startsAt": 1801895400,
+   "endsAt": 1801908000,
+   "discoverableUntil": 1801895400,
+   "multiDay": false,
+   "reminder": {
+    "tz": "Europe/Bucharest",
+    "at": 1801850400,
+    "until": 1801854000
+   }
+  },
+  {
+   "name": "the spring clock change is inside",
+   "event": {
+    "tz": "Europe/Paris",
+    "startDate": "2027-03-27",
+    "endDate": "2027-03-28"
+   },
+   "startsAt": 1806102000,
+   "endsAt": 1806271200,
+   "discoverableUntil": 1806188400,
+   "multiDay": true
+  },
+  {
+   "name": "the autumn clock change is inside",
+   "event": {
+    "tz": "Europe/Paris",
+    "startDate": "2027-10-30",
+    "endDate": "2027-10-31"
+   },
+   "startsAt": 1824847200,
+   "endsAt": 1825023600,
+   "discoverableUntil": 1824933600,
+   "multiDay": true
+  },
+  {
+   "name": "an hour the clocks skip",
+   "event": {
+    "tz": "Europe/Paris",
+    "startDate": "2027-03-28",
+    "startTime": "02:30",
+    "endTime": "05:00"
+   },
+   "startsAt": 1806197400,
+   "endsAt": 1806202800,
+   "discoverableUntil": 1806197400,
+   "multiDay": false
+  },
+  {
+   "name": "an hour that comes twice is the first",
+   "event": {
+    "tz": "Europe/Paris",
+    "startDate": "2027-10-31",
+    "startTime": "02:30",
+    "endTime": "05:00"
+   },
+   "startsAt": 1824942600,
+   "endsAt": 1824955200,
+   "discoverableUntil": 1824942600,
+   "multiDay": false
+  },
+  {
+   "name": "over New Year",
+   "event": {
+    "tz": "Europe/Rome",
+    "startDate": "2026-12-30",
+    "endDate": "2027-01-02"
+   },
+   "startsAt": 1798585200,
+   "endsAt": 1798930800,
+   "discoverableUntil": 1798671600,
+   "multiDay": true
+  },
+  {
+   "name": "the end date is the start date",
+   "event": {
+    "tz": "Europe/Paris",
+    "startDate": "2027-01-15",
+    "endDate": "2027-01-15"
+   },
+   "startsAt": 1799967600,
+   "endsAt": 1800054000,
+   "discoverableUntil": 1800054000,
+   "multiDay": false
+  },
+  {
+   "name": "the recipient is far from the venue",
+   "event": {
+    "tz": "Europe/Paris",
+    "startDate": "2027-03-13",
+    "endDate": "2027-03-20"
+   },
+   "startsAt": 1804892400,
+   "endsAt": 1805583600,
+   "discoverableUntil": 1804978800,
+   "multiDay": true,
+   "reminder": {
+    "tz": "America/Denver",
+    "at": 1804352400,
+    "until": 1804388400
+   }
+  }
+ ]
+}

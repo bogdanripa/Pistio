@@ -15,6 +15,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.pistio.android.data.PresenceManager
 import app.pistio.core.Coordinate
+import app.pistio.core.conditions.ResortConditions
+import app.pistio.core.conditions.Webcam
+import app.pistio.core.community.ClosedAnswer
 import app.pistio.core.i18n.Texts
 import org.junit.After
 import org.junit.Rule
@@ -106,10 +109,19 @@ class ScreenTourTest {
         }
         vm { it.selectedWay.value = null }
         step("lift") {
-            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift } ?: error("no lift")
+            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift && it.name == "Ahornbahn" } ?: error("no lift")
             vm { it.selectedWay.value = lift }
             rule.waitFor(hasTestTag("take_me_to"), 15_000)
-            shot("03-lift-card")
+            rule.waitFor(hasTestTag("lift_hours"))
+            shot("03-lift-card"); down(); shot("03-lift-card-below")
+            // Said on the phone only: a guest's reports never leave it.
+            vm { it.closedForGood(lift, ClosedAnswer.CLOSED) }
+            Thread.sleep(500)
+            down(); shot("03-lift-card-closed-for-good")
+            vm { it.selectedWay.value = null }
+            Thread.sleep(1_500)
+            shot("03-map-without-the-closed-lift")
+            vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
         }
     }
 
@@ -259,6 +271,7 @@ class ScreenTourTest {
 
     @Test fun t09_moreAndSettings() {
         start(T.AWAY)
+        samplePace()
         step("more") {
             vm { it.tab.value = Tab.MORE }
             shot("09-more")
@@ -292,6 +305,7 @@ class ScreenTourTest {
     @Test fun t11_largestText() {
         T.shell("settings put system font_scale 2.0")
         start(mayrhofen, "demogroup")
+        T.inst.runOnMainSync { T.c.events.showForTest("list") }
         step("largest text") {
             rule.waitFor(hasTestTag("start_panel"), 120_000)
             for (tab in Tab.entries) {
@@ -300,8 +314,113 @@ class ScreenTourTest {
                 shot("11-${tab.name.lowercase()}-largest-text", rowsMayCut = tab == Tab.FRIENDS)
                 if (tab == Tab.SKI) { microphone(); rule.waitText(texts.report) }
             }
+            vm { it.showEvent("demo-week") }
+            Thread.sleep(1_000)
+            shot("11-event-largest-text"); down(); shot("11-event-largest-text-below")
+        }
+        step("lift card at the largest text") {
+            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift && it.name == "Ahornbahn" } ?: error("no lift")
+            vm { it.tab.value = Tab.SKI; it.selectedWay.value = lift }
+            rule.waitFor(hasTestTag("lift_hours"), 15_000)
+            shot("11-lift-card-largest-text")
+            repeat(6) { n -> down(); shot("11-lift-card-largest-text-${n + 1}") }
+            vm { it.closedForGood(lift, ClosedAnswer.CLOSED) }
+            Thread.sleep(500)
+            shot("11-lift-card-closed-for-good-largest-text")
+            vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
+        }
+        step("resort page at the largest text") {
+            val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.id == "ska-249b71bbd0" }
+            vm { it.selectedWay.value = null; it.resortPage.value = area }
+            rule.waitFor(hasTestTag("resort_hours"), 15_000)
+            shot("11-resort-page-largest-text"); down(); shot("11-resort-page-below-largest-text")
+            vm { it.resortPage.value = null }
+        }
+        step("ski areas, largest text") {
+            vm { it.showExplore.value = true }
+            rule.waitFor(hasTestTag("explore_row"), 20_000)
+            shot("11-explore-resorts-largest-text")
+            vm { it.showExplore.value = false }
+        }
+        step("settings, largest text") {
+            samplePace()
+            vm { it.tab.value = Tab.MORE }
+            repeat(12) { down(); shot("11-settings-largest-text-${it + 1}") }
         }
     }
+
+    @Test fun t14_events() {
+        start(T.AWAY, "demogroup")
+        T.inst.runOnMainSync { T.c.events.showForTest("list") }
+        step("events") {
+            friends() // the made-up group comes with the Friends tab
+            vm { it.tab.value = Tab.EVENTS }
+            rule.waitFor(hasTestTag("next_event"))
+            shot("14-events"); down(); shot("14-events-below"); down(); shot("14-events-end"); up(); up(); up()
+        }
+        step("country") {
+            rule.tapText(if (rule.has(texts.anotherCountry)) texts.anotherCountry else texts.chooseCountry)
+            rule.waitFor(hasTestTag("country_search"))
+            shot("14-country-picker")
+            T.device.pressBack()
+        }
+        step("event") {
+            vm { it.showEvent("demo-race") }
+            rule.waitFor(hasTestTag("save_event"))
+            shot("14-event"); down(); shot("14-event-below"); up(); up()
+        }
+        step("event sent to a group") {
+            rule.tapText(texts.sendToAGroup)
+            shot("14-event-sent")
+            friends()
+            tapTag("group_row")
+            rule.waitFor(hasTestTag("event_message"))
+            shot("14-group-chat-with-event")
+            tapTag("event_message")
+            rule.waitFor(hasTestTag("save_event"))
+        }
+        step("events, nothing and not loaded") {
+            for (scene in listOf("none", "loading", "failed")) {
+                T.inst.runOnMainSync { T.c.events.showForTest(scene) }
+                vm { it.showEvent(null) }
+                shot("14-events-$scene")
+            }
+        }
+    }
+
+    @Test fun t15_firstQuestions() {
+        start(T.AWAY)
+        step("first questions") {
+            T.inst.runOnMainSync { T.c.settings.update { it.copy(askedLevel = false) } }
+            rule.waitFor(hasTestTag("where_do_you_live"))
+            shot("15-first-questions"); down(); shot("15-first-questions-below")
+        }
+    }
+
+    /** Dotted: the slopes and lifts that are closed today, and nothing else. A route's lifts and walks are whole lines. */
+    @Test fun t16_closedToday() {
+        start(mayrhofen, "closed")
+        step("closed today") { rule.waitFor(hasTestTag("start_panel"), 120_000)
+            Thread.sleep(4_000)
+            // Penken, with slopes of every colour, below the search bar and above the Start panel.
+            T.panMap(scenario, Coordinate(47.1650, 11.8050), 14.5)
+            Thread.sleep(6_000)
+            shot("16-ski-closed-today")
+        }
+        step("route") {
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            val way = map.ways.values.firstOrNull { it.name?.contains("Rastkogel", ignoreCase = true) == true } ?: map.ways.values.first { !it.isLift }
+            vm { it.navigateTo(way, app.pistio.core.routing.WayEnd.TOP) }
+            Thread.sleep(5_000)
+            shot("16-ski-route")
+            T.device.pressBack() // the steps' sheet, off the route
+            Thread.sleep(3_000)
+            shot("16-ski-route-map")
+        }
+    }
+
+    /** Settings > Your pace with a season behind it. */
+    private fun samplePace() = T.inst.runOnMainSync { T.c.setPace(app.pistio.core.routing.PaceBook.sample()) }
 
     @Test fun t12_myMessages() {
         start(T.AWAY, "demogroup", "demomine")
@@ -330,6 +449,25 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("conversation"))
             shot("$n-my-messages-group$suffix"); up(); shot("$n-my-messages-group-above$suffix")
         }
+    }
+
+    /** The webcams on a resort's page, a camera's page, and a page that doesn't open. */
+    @Test fun t14_webcams() {
+        start(T.AWAY)
+        val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.name.contains("Mayrhofen", ignoreCase = true) }
+        val pages = listOf("Clăbucet, Predeal" to "https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-clabucet/",
+            "Carosello 3000" to "https://webcam.invalid/")
+        val cams = pages.map { (name, url) -> Webcam(name, name, area.box.center.latitude, area.box.center.longitude, pageUrl = url) }
+        vm { T.c.weather.showForTest(it.conditionsQuery(area), ResortConditions(webcams = cams)); it.resortPage.value = area }
+        step("webcams") { rule.waitText(cams[0].name); down(); shot("14-webcams") }
+        step("webcam page") {
+            rule.tapText(cams[0].name)
+            shot("14-webcam-loading")
+            Thread.sleep(12_000)
+            shot("14-webcam-page")
+            T.device.pressBack()
+        }
+        step("webcam offline") { rule.tapText(cams[1].name); rule.waitText(texts.checkYourInternetAndTry); shot("14-webcam-offline"); T.device.pressBack() }
     }
 
     private fun start(at: Coordinate, vararg switches: String, name: String = "Tester") {

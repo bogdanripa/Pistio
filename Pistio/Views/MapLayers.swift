@@ -81,6 +81,7 @@ final class MapLayers: @unchecked Sendable {
     struct Line: Identifiable {
         let id: Int
         let color: Color
+        let closed: Bool
         let levels: [[CLLocationCoordinate2D]]
         let minLat, minLon, maxLat, maxLon: Double
     }
@@ -92,14 +93,25 @@ final class MapLayers: @unchecked Sendable {
         let net: LineNet
     }
 
+    /// A slope or lift that's closed today, drawn dotted: a line of its own on every iOS, because a [LineNet] runs
+    /// there and back, which would fill the gaps between the dots. There are few of them.
+    struct Closed: Identifiable {
+        let id: Int
+        let color: Color
+        let coords: [CLLocationCoordinate2D]
+    }
+
     /// Everything drawn at one simplification level ([PisteLayers.LEVEL_MAX_ZOOM]).
     struct Level {
-        let id: Int
+        /// Changes with what's closed, so that all lines are then added again in drawing order.
+        let id: String
         /// Every slope, for the white edge under all the colours.
         let slopes: LineNet?
         /// In drawing order: easy runs first, harder ones on top.
         let colors: [Slopes]
         let lifts: LineNet?
+        let closedSlopes: [Closed]
+        let closedLifts: [Closed]
     }
 
     /// One label of the piste map, as plain values (see [MapLabel]).
@@ -126,10 +138,10 @@ final class MapLayers: @unchecked Sendable {
     let pointCount: Int
     let labelSet: LabelSet
 
-    init(map: ResortMap, labels: [MapLabel]) {
-        let built = PisteLayers.companion.build(map: map)
+    init(map: ResortMap, labels: [MapLabel], closed: Set<String>) {
+        let built = PisteLayers.companion.build(map: map, closed: closed)
         func convert(_ l: LayerLine) -> Line {
-            Line(id: Int(l.index), color: Color(argb: l.color), levels: l.levels.map { $0.map(\.cl) },
+            Line(id: Int(l.index), color: Color(argb: l.color), closed: l.closed, levels: l.levels.map { $0.map(\.cl) },
                  minLat: l.box.minLatitude, minLon: l.box.minLongitude, maxLat: l.box.maxLatitude, maxLon: l.box.maxLongitude)
         }
         pistes = LineNet.supported ? [] : built.pistes.map(convert)
@@ -137,15 +149,20 @@ final class MapLayers: @unchecked Sendable {
         // Slopes come in drawing order, so the colours do too.
         var colors: [Int64] = []
         for p in built.pistes where !colors.contains(p.color) { colors.append(p.color) }
+        func shut(_ all: [LayerLine], _ level: Int) -> [Closed] {
+            all.filter(\.closed).map { Closed(id: Int($0.index), color: Color(argb: $0.color), coords: $0.levels[level].map(\.cl)) }
+        }
+        let closedKey = (built.pistes + built.lifts).filter(\.closed).flatMap(\.wayIds).sorted().joined(separator: ",")
         levels = !LineNet.supported ? [] : (0..<Int(PisteLayers.companion.LEVEL_MAX_ZOOM.size)).map { i in
-            let slopes = built.pistes.map { (color: $0.color, line: $0.levels[i].map(\.cl)) }
+            let slopes = built.pistes.filter { !$0.closed }.map { (color: $0.color, line: $0.levels[i].map(\.cl)) }
             return Level(
-                id: i,
+                id: "\(i)/\(closedKey)",
                 slopes: .of(slopes.map(\.line)),
                 colors: colors.compactMap { c in
                     LineNet.of(slopes.filter { $0.color == c }.map(\.line)).map { Slopes(id: "\(i)-\(c)", color: Color(argb: c), net: $0) }
                 },
-                lifts: .of(built.lifts.map { $0.levels[i].map(\.cl) }))
+                lifts: .of(built.lifts.filter { !$0.closed }.map { $0.levels[i].map(\.cl) }),
+                closedSlopes: shut(built.pistes, i), closedLifts: shut(built.lifts, i))
         }
         lineCount = Int(built.lineCount)
         pointCount = Int(built.pointCount(level: Int32(PisteLayers.companion.LEVEL_MAX_ZOOM.size - 1)))
@@ -153,12 +170,12 @@ final class MapLayers: @unchecked Sendable {
     }
 
     /// One overlay per line: those to draw at [zoom], simplified for it, and (zoomed in) only those near [view].
-    func lines(_ all: [Line], zoom: Double, view: ViewBox?) -> [(id: Int, color: Color, coords: [CLLocationCoordinate2D])] {
+    func lines(_ all: [Line], zoom: Double, view: ViewBox?) -> [(id: Int, color: Color, closed: Bool, coords: [CLLocationCoordinate2D])] {
         let level = Int(PisteLayers.companion.level(zoom: zoom))
         let cull = level >= 2 ? view : nil
         return all.compactMap { l in
             if let cull, !cull.intersects(l) { return nil }
-            return (l.id, l.color, l.levels[min(level, l.levels.count - 1)])
+            return (l.id, l.color, l.closed, l.levels[min(level, l.levels.count - 1)])
         }
     }
 
@@ -215,15 +232,15 @@ final class MapLayerCache {
 
     func layers(for map: ResortMap) -> MapLayers? { built[ObjectIdentifier(map)] }
 
-    /// Starts building [map]'s layers (with its piste-map [labels]) unless they're ready or on their way.
-    func prepare(_ map: ResortMap, labels: [MapLabel] = []) {
+    /// Starts building [map]'s layers (with its piste-map [labels], and what's [closed] today) unless they're ready or on their way.
+    func prepare(_ map: ResortMap, labels: [MapLabel] = [], closed: Set<String> = []) {
         let key = ObjectIdentifier(map)
         guard built[key] == nil, !inFlight.contains(key) else { return }
         inFlight.insert(key)
         maps[key] = map // Keeps the identifier unique while cached.
         Task {
             let layers = await Task.detached(priority: .userInitiated) {
-                Perf.time("area.layers") { MapLayers(map: map, labels: labels) }
+                Perf.time("area.layers") { MapLayers(map: map, labels: labels, closed: closed) }
             }.value
             inFlight.remove(key)
             built[key] = layers

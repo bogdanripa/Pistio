@@ -21,6 +21,7 @@ import { NOT_BLOCKED } from './moderation.js';
 import { allows } from './notifyprefs.js';
 import { badgeCount } from './groupchat.js';
 import { texts } from './texts.js';
+import { isZone } from './eventrules.js';
 
 export const FRIEND_REQUEST_SCHEMA = `
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_hash text;
@@ -311,7 +312,7 @@ export function friendRequestRoutes(ctx) {
       },
 
       /**
-       * This phone's push token: { token, platform: 'ios' | 'android', env?: 'sandbox' | 'production', lang? }.
+       * This phone's push token: { token, platform: 'ios' | 'android', env?: 'sandbox' | 'production', lang?, tz? }.
        * A token moves to whoever signed in on the phone last.
        */
       'PUT /api/push-token': async (req, me) => {
@@ -326,11 +327,13 @@ export function friendRequestRoutes(ctx) {
         // [texts]: this app shows typed messages (messages.js). [chat]: it has group chat and clears the icon's number (groupchat.js).
         // [receipts]: it confirms the messages a push brings (receipts.js).
         const channel = ['appstore', 'testflight', 'play', 'apk'].includes(b.channel) ? b.channel : null;
-        await q(`INSERT INTO push_tokens (token, user_id, platform, env, lang, updated_at, app_build, channel, texts, chat, receipts) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        // [tz]: this app has Events, and this is where its quiet hours are (events.js). Never used to guess where someone lives.
+        const tz = typeof b.tz !== 'string' ? null : isZone(b.tz) ? b.tz : 'Etc/UTC';
+        await q(`INSERT INTO push_tokens (token, user_id, platform, env, lang, updated_at, app_build, channel, texts, chat, receipts, tz) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
                  ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, env = EXCLUDED.env,
-                   lang = EXCLUDED.lang, updated_at = EXCLUDED.updated_at, texts = EXCLUDED.texts, chat = EXCLUDED.chat, receipts = EXCLUDED.receipts,
+                   lang = EXCLUDED.lang, updated_at = EXCLUDED.updated_at, texts = EXCLUDED.texts, chat = EXCLUDED.chat, receipts = EXCLUDED.receipts, tz = EXCLUDED.tz,
                    app_build = COALESCE(EXCLUDED.app_build, push_tokens.app_build), channel = COALESCE(EXCLUDED.channel, push_tokens.channel)`,
-          [token, me, platform, env, lang, now(), build, channel, b.texts === true, b.chat === true, b.receipts === true]);
+          [token, me, platform, env, lang, now(), build, channel, b.texts === true, b.chat === true, b.receipts === true, tz]);
         // A handful of phones per person at most.
         await q(`DELETE FROM push_tokens WHERE user_id = $1 AND token NOT IN
                    (SELECT token FROM push_tokens WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 5)`, [me]);
