@@ -184,7 +184,7 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, limit = ()
         WHERE m.id = $1 AND m.removed_at IS NULL`, [id, me])).rows[0] : null;
       if (!m) throw new HttpError(404, 'unknown_message');
       if (!limit(`event-report:${me}`)) throw new HttpError(429, 'too_many_requests');
-      notifyAdmin(`A message from an organizer was reported: ${m.data.title.en}\n“${m.text}”\nhttps://pistioapp.com/admin/events/`).catch(() => {});
+      notifyAdmin(`A message from a partner was reported: ${m.data.title.en}\n“${m.text}”\nhttps://pistioapp.com/admin/events/`).catch(() => {});
       return { ok: true };
     },
     /** I'm going. { friends: true }: said where it's clear that friends see it. */

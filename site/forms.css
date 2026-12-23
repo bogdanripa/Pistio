@@ -1,4 +1,4 @@
-/* Form fields, on /add-event and the staff pages: one look for every control, none of the browser's own.
+/* Form fields, at /partners and on the staff pages: one look for every control, none of the browser's own.
    A field is a label.field: span.name (with an optional small), the control, and a line for what's wrong. */
 [hidden]{display:none!important}
 .field{display:block;font-weight:800;color:var(--navy);min-width:0}

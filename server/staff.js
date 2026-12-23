@@ -2,7 +2,7 @@
 // Sign-in is a Google account; the signed ID token is the cookie and is checked again on every request. No Pistio
 // account is made. Events: EVENTS_STAFF (comma-separated; ANALYTICS_EMAIL when unset). Analytics and moderation (closed
 // slopes and lifts, webcams, reported messages, problem reports): ANALYTICS_EMAIL.
-// Organizers sign in the same way at /partners (partners.js), with a cookie of their own.
+// Partners sign in the same way at /partners (partners.js), with a cookie of their own.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { distanceM } from './conditions.js';

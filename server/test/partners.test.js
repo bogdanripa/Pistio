@@ -48,7 +48,7 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
 /** An event of ana's that people can see. */
 async function live(x = {}, who = 'ana') {
   assert.deepEqual((await ana('send', { data: race(x) }, who)).body, { ok: true, live: false });
-  const s = (await staff('list')).body.submissions.at(-1); const { event } = (await staff('submission', { id: s.id, use: true })).body;
+  const s = (await staff('list')).body.submissions.at(-1); const { event } = (await staff('submission', { id: s.id })).body;
   const r = await staff('save', { id: event.id, version: event.version, action: 'publish', data: { ...event.data, title: { en: 'Night race', ro: 'Cursa de noapte' }, description: { en: 'Two runs.', ro: 'Două manșe.' }, audience: { everyone: true } } });
   assert.equal(r.status, 200, JSON.stringify(r.body)); pushes.length = 0; told.length = 0;
   return r.body.event;
@@ -74,13 +74,13 @@ test('a new event waits for staff, can be changed or taken back, and is its orga
   assert.deepEqual(Object.keys((await ana('send', { data: {} })).body.problems).sort(), ['country', 'description', 'locality', 'organizer', 'show', 'startDate', 'title']);
   assert.deepEqual(Object.keys((await ana('send', { data: race({ startDate: '2026-12-01', url: 'javascript:x', startTime: '25:00' }), photo: JPEG })).body.problems).sort(), ['rights', 'startDate', 'startTime', 'url']);
   assert.deepEqual((await ana('send', { data: race({ audience: { any: [{ within: 9 }] }, owner: 'x', availability: 'soldOut', pin: { lat: 1, lon: 1 } }), notes: 'Hi', photo: JPEG, rights: true })).body, { ok: true, live: false });
-  assert.match(told[0], /^New event from an organizer: Cursa de noapte\n/);
+  assert.match(told[0], /^New event from a partner: Cursa de noapte\n/);
   let [s] = (await mine()).sent; assert.equal(s.photo, true); assert.equal(s.notes, 'Hi'); assert.deepEqual(Object.keys(s.data).sort(), Object.keys(race()).map((k) => (k === 'show' ? 'audience' : k)).sort(), 'only what is theirs to say');
   assert.deepEqual((await mine('dan')).sent, []); assert.equal((await ana(`photo/${s.id}`)).status, 200); assert.equal((await ana(`photo/${s.id}`, undefined, 'dan')).status, 404);
   assert.equal((await ana('withdraw', { id: s.id }, 'dan')).status, 409); assert.equal((await ana('send', { id: s.id, data: race() }, 'dan')).status, 409);
   await ana('send', { id: s.id, data: race({ price: '50 lei' }) }); assert.equal((await mine()).sent.length, 1); [s] = (await mine()).sent; assert.equal(s.data.price, '50 lei'); assert.equal(s.photo, true, 'the photo stays');
-  const seen = (await staff('list')).body.submissions[0]; assert.equal(seen.owner, 'ana@example.com'); assert.equal(seen.data.title, 'Cursa de noapte'); assert.equal(seen.data.notes, undefined);
-  const { event } = (await staff('submission', { id: s.id, use: true })).body;
+  const seen = (await staff('list')).body.submissions[0]; assert.equal(seen.owner, 'ana@example.com'); assert.deepEqual(seen.data.title, { en: 'Cursa de noapte', ro: 'Cursa de noapte' }); assert.equal(seen.notes, undefined); assert.deepEqual(seen.problems, {});
+  const { event } = (await staff('submission', { id: s.id })).body;
   assert.equal(event.owner, 'ana@example.com'); assert.equal(event.data.tz, 'Europe/Bucharest'); assert.ok(event.data.pin); assert.deepEqual(event.data.audience, { everyone: true }); assert.match(event.slug, /^cursa-de-noapte/); assert.ok(event.cover);
   assert.equal((await ana('send', { id: s.id, data: race() })).status, 409, 'staff have it now');
   assert.equal((await mine()).events[0].status, 'draft'); assert.equal((await mine('dan')).events.length, 0);
@@ -95,8 +95,8 @@ test('a festival for a country and a concert for whoever is at the resort; a rul
   await ana('send', { data: race({ title: { en: 'Concert' }, category: 'concert', show: 'resort' }) });
   const { sent } = await mine(); const of = (t) => sent.find((s) => s.data.title.en === t);
   assert.deepEqual(of('Festival').who, { show: 'country', showFrom: 'RO' }); assert.deepEqual(of('Concert').who, { show: 'resort' });
-  assert.deepEqual((await staff('list')).body.submissions.map((s) => s.show).sort(), ['Home country is Romania, or in Romania when opening Pistio', 'Less than 25 km from the venue']);
-  const { event } = (await staff('submission', { id: of('Concert').id, use: true })).body; assert.deepEqual(event.data.audience, { any: [{ within: 25 }] }); assert.ok(event.data.pin);
+  assert.deepEqual((await staff('list')).body.submissions.map((s) => s.who).sort(), ['Home country is Romania, or in Romania when opening Pistio', 'Less than 25 km from the venue']);
+  const { event } = (await staff('submission', { id: of('Concert').id })).body; assert.deepEqual(event.data.audience, { any: [{ within: 25 }] }); assert.ok(event.data.pin);
 
   const e = await live({ show: 'resort' }); const rule = { any: [{ home: ['RO', 'MD'] }] }; const own = async () => (await mine()).events.find((x) => x.id === e.id);
   const now = (await staff('list')).body.events.find((x) => x.id === e.id); await staff('save', { id: e.id, version: now.version, data: { ...now.data, audience: rule }, action: 'save' });
@@ -128,13 +128,13 @@ test('a change waits for staff, and only what the organizer changed is changed',
   let now = (await staff('list')).body.events[0]; await staff('save', { id: e.id, version: now.version, data: { ...now.data, price: '10 lei' }, action: 'save' });
   const { submissions: [s], events: [x] } = (await staff('list')).body;
   assert.deepEqual(s.change.fields, [['startTime', '19:00', '18:00'], ['locality', 'Sinaia', 'Predeal']].sort((a, b) => s.change.fields.findIndex((f) => f[0] === a[0]) - s.change.fields.findIndex((f) => f[0] === b[0])));
-  assert.equal(s.change.data.price, '10 lei'); assert.ok(Math.abs(s.change.data.pin.lat - 45.5) < 0.1, 'the pin moves with the town');
-  assert.equal((await staff('submission', { id: s.id, use: true })).status, 409, 'a change never becomes an event of its own');
+  assert.equal(s.data.price, '10 lei'); assert.ok(Math.abs(s.data.pin.lat - 45.5) < 0.1, 'the pin moves with the town');
+  assert.equal((await staff('submission', { id: s.id })).status, 409, 'a change never becomes an event of its own');
   const own = (await mine()).events[0]; assert.equal(own.change.data.startTime, '18:00'); assert.equal(own.data.startTime, '19:00');
-  const saved = (await staff('save', { id: e.id, version: x.version, data: s.change.data, action: 'save', submission: s.id })).body.event;
+  const saved = (await staff('save', { id: e.id, version: x.version, data: s.data, action: 'save', submission: s.id })).body.event;
   assert.equal(saved.data.startTime, '18:00'); assert.ok(saved.cover, 'with its photo'); assert.equal((await staff('list')).body.submissions.length, 0); assert.equal((await mine()).events[0].change, null);
   await ana('send', { event: e.id, data: race({ ...same, startTime: '17:00', locality: 'Predeal', price: '10 lei' }) }); const [again] = (await staff('list')).body.submissions;
-  await staff('submission', { id: again.id, use: false }); assert.equal((await mine()).events[0].refused, t);
+  await staff('sendback', { id: again.id, at: again.at, reason: 'Too late' }); assert.equal((await mine()).events[0].change.reason, 'Too late');
 });
 
 test('sold out and cancelled need nobody else; everyone going is told it is off', async () => {
@@ -186,6 +186,35 @@ test('messages wait for the morning and for the end of a ski day; the newest is 
   t = at('2026-12-27T19:30:00Z'); await ana('message', { event: e.id, text: 'four' }); await app.events.flush(t); assert.deepEqual(pushes.slice(3).map((p) => p.quiet), [true, true], 'it is on tonight');
   t = at('2026-12-31T10:00:00Z'); assert.equal((await ana('message', { event: e.id, text: 'late' })).body.error, 'over'); assert.equal((await mine()).events[0].canMessage, false);
   await app.events.purge(t + 40 * 86400); assert.equal((await pool.query('SELECT 1 FROM event_messages')).rowCount, 0);
+});
+
+test('staff approve in one step, and only what they looked at', async () => {
+  await ana('send', { data: race({ show: 'country', showFrom: 'RO' }), photo: JPEG, rights: true }); let [s] = (await staff('list')).body.submissions;
+  t += 60; await ana('send', { id: s.id, data: race({ show: 'country', showFrom: 'RO', price: '5 lei' }) }); assert.equal((await staff('approve', { id: s.id, at: s.at })).status, 409, 'it changed since');
+  [s] = (await staff('list')).body.submissions; const { event } = (await staff('approve', { id: s.id, at: s.at })).body;
+  assert.equal(event.status, 'published'); assert.equal(event.owner, 'ana@example.com'); assert.equal(event.data.title.en, 'Cursa de noapte'); assert.ok(event.cover); assert.equal(event.data.price, '5 lei');
+  assert.equal((await staff('approve', { id: s.id, at: s.at })).status, 409, 'once'); assert.equal((await ana('approve', { id: s.id, at: s.at })).status, 404);
+  await ana('send', { event: event.id, data: race({ ...event.data, show: 'country', showFrom: 'RO', startTime: '18:00' }) });
+  [s] = (await staff('list')).body.submissions; assert.deepEqual(s.change.fields, [['startTime', '19:00', '18:00']]); assert.equal((await staff('approve', { id: s.id, at: s.at })).status, 200);
+  assert.equal((await mine()).events[0].data.startTime, '18:00'); assert.equal((await mine()).events[0].change, null); assert.equal((await staff('list')).body.submissions.length, 0);
+  await ana('send', { data: race({ locality: 'Aspen', country: 'US' }) }); [s] = (await staff('list')).body.submissions; assert.deepEqual(Object.keys(s.problems), ['tz']);
+  assert.equal((await staff('approve', { id: s.id, at: s.at })).body.error, 'incomplete'); assert.equal((await staff('list')).body.submissions.length, 1, 'nothing happened');
+  t = at('2026-12-28T10:00:00Z'); await pool.query("UPDATE event_submissions SET data = jsonb_set(data, '{event,country}', '\"RO\"')"); assert.equal((await staff('approve', { id: s.id, at: s.at })).body.error, 'already_started');
+});
+
+test('what staff send back says why, and can be fixed and sent again', async () => {
+  await ana('send', { data: race(), photo: JPEG, rights: true }); let [s] = (await staff('list')).body.submissions;
+  assert.equal((await staff('sendback', { id: s.id, at: s.at, reason: ' ' })).body.error, 'no_reason'); assert.equal((await staff('sendback', { id: s.id, at: 1, reason: 'x' })).status, 409);
+  assert.equal((await staff('sendback', { id: s.id, at: s.at, reason: 'Which bar?' })).status, 200); assert.equal((await staff('list')).body.submissions.length, 0);
+  let [b] = (await mine()).sent; assert.equal(b.status, 'dismissed'); assert.equal(b.reason, 'Which bar?');
+  t += 60; assert.equal((await ana('send', { id: b.id, data: race({ venue: 'Bar 2000' }) })).body.ok, true); [b] = (await mine()).sent; assert.equal(b.status, 'new'); assert.equal(b.reason, null); assert.equal(b.photo, true, 'the photo stays');
+  [s] = (await staff('list')).body.submissions; const { event } = (await staff('approve', { id: s.id, at: s.at })).body; const own = async () => (await mine()).events[0];
+  // A change that came back, and the one that replaces it.
+  const again = (x) => ana('send', { event: event.id, data: race({ ...event.data, ...x }) });
+  await again({ startTime: '18:00' }); [s] = (await staff('list')).body.submissions; await staff('sendback', { id: s.id, at: s.at, reason: 'Sure?' });
+  assert.equal((await own()).change.reason, 'Sure?'); assert.equal((await own()).change.data.startTime, '18:00'); assert.equal((await own()).data.startTime, '19:00');
+  t += 60; await again({ startTime: '17:00' }); [s] = (await staff('list')).body.submissions; await staff('approve', { id: s.id, at: s.at }); assert.equal((await own()).change, null); assert.equal((await own()).data.startTime, '17:00');
+  await again({ startTime: '16:00' }); [s] = (await staff('list')).body.submissions; await staff('sendback', { id: s.id, at: s.at, reason: 'No' }); assert.equal((await ana('withdraw', { id: s.id }, 'dan')).status, 409); await ana('withdraw', { id: s.id }); assert.equal((await own()).change, null);
 });
 
 test('without approval, what an organizer sends is live at once', async () => {

@@ -1,4 +1,4 @@
-// What the fields of /add-event and the staff's event page do: suggest resorts, finish web addresses, and show and shrink a photo.
+// What the fields of an event do, at /partners and on the staff's page: suggest resorts, finish web addresses, and show and shrink a photo.
 'use strict';
 window.PistioForms = (() => {
   // "Poiana Brasov" and "poiana brașov" are the same place to someone typing.
