@@ -37,6 +37,7 @@ struct WayBadge: View {
                     .overlay(Circle().stroke(.white, lineWidth: 1.5)).frame(width: 20, height: 20)
             }
             Text(model.speech.shortName(way: way)).font(.body(13, .bold)).foregroundStyle(Color.brandNavy).fitName()
+                .fixedSize(horizontal: false, vertical: true) // all its lines: without it a long name got two and "…"
         }
         .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color.brandPowder))
