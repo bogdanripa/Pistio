@@ -95,7 +95,7 @@ final class ScreenTourUITests: XCTestCase {
             shot("conditions-below")
             // The resort's page as a sheet: no white bar above its dark header.
             for _ in 0..<4 where !tap("allConditionsForecastAndWebcams", required: false) { app.swipeUp() }
-            if el("resortClose").waitForExistence(timeout: 5) {
+            if here(el("resortClose"), 5) {
                 sleep(1)
                 shot("resort-page-sheet")
                 app.swipeUp()
@@ -478,23 +478,22 @@ final class ScreenTourUITests: XCTestCase {
 
     /// Toilets nearby and the resort's page at the largest text.
     func test11c_nearby_and_resort_largest_text() {
-        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        launch(largest)
+        launch(Self.largest)
         tab(0)
         if tap("toilets") {
             sleep(1)
             shot("toilets-nearby-largest-text")
             for i in 1...2 { pageDown(x: 0.02); shot("toilets-nearby-largest-text-\(i)") }
         }
-        launch(largest, at: Self.bucharest)
+        launch(Self.largest, at: Self.bucharest)
         guard tap(id: "exploreResorts") else { return }
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exploreRow_'")).firstMatch
-        guard row.waitForExistence(timeout: 10) else { return XCTFail("no resort to open") }
+        guard here(row, 10) else { return XCTFail("no resort to open") }
         row.tap()
         sleep(2)
         shot("resort-page-largest-text")
         back()
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "back to the list")
+        XCTAssertTrue(here(row, 5), "back to the list")
     }
 
     func test14_events() {
