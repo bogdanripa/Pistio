@@ -426,7 +426,7 @@ export function createApp({
     for (const r of out) if (r.status === 'rejected') console.error('admin notice:', r.reason?.message);
   };
   // Events: the feed, saves and notices; the web page; and the staff page.
-  const eventCtx = { q, pool, HttpError, readJson, now, push, RAW, env, verify, client: GOOGLE_WEB_CLIENT, clientIp, limit: eventLimit, notifyAdmin, ...eventOptions };
+  const eventCtx = { q, pool, HttpError, readJson, now, push, RAW, env, verify, client: GOOGLE_WEB_CLIENT, clientIp, limit: eventLimit, notifyAdmin, maps, ...eventOptions };
   const events = eventRoutes(eventCtx);
   const eventPages = eventPageRoutes(eventCtx);
   const eventForm = eventSubmitRoutes(eventCtx);

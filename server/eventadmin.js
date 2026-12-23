@@ -5,7 +5,7 @@
 // it or cancelling it tells the people who saved it (events.js); anything else changes quietly.
 
 import { noticeText } from './events.js';
-import { draftOf, wishText } from './eventsubmit.js';
+import { draftOf, placeOf, wishText } from './eventsubmit.js';
 import { AVAILABILITY, CATEGORIES, COUNTRIES, audienceSummary, changedFields, cleanEvent, countryName, dateRange, discoverableUntil, interval, isMaterial, isReschedule,
   localParts, matches, reminder, slugOf } from './eventrules.js';
 
@@ -44,7 +44,7 @@ export function preview(input, t) {
   return out;
 }
 
-export function eventAdmin({ q, pool, HttpError, readJson, now, log = console }) {
+export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log = console }) {
   const row = (e) => ({ id: e.id, slug: e.slug, status: e.status, data: e.data, version: e.version, publishedAt: e.published_at,
     startsAt: e.starts_at, endsAt: e.ends_at, cover: e.cover_version ? `${PATH}/cover/${e.id}?v=${e.cover_version}` : null, saves: e.saves });
 
@@ -141,6 +141,9 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, log = console })
         }
         return { set, action: b.action, changes };
       });
+      // Its resort's map is ready before anyone taps through. Only for what staff published: a stranger's form fetches nothing.
+      const spot = data.pin ?? placeOf(data);
+      if (event.status === 'published' && spot) maps?.prepare(spot).catch((e) => log.error('events: map', e.message));
       return { event, problems };
     },
 

@@ -132,7 +132,7 @@
   const pic = F.photoField(f.querySelector('.snap'), (p) => {
     photo = p === undefined ? null : p || false; $('rightsLine').hidden = !p; $('rights').checked = false; say(p === undefined ? 'We can’t read this photo. Try another one.' : ''); if (current) later();
   });
-  F.suggestResorts(f.elements.locality, f.elements.country); F.finishAddress(f.elements.url);
+  F.suggestResorts(f.elements.locality, f.elements.country, (r) => { f.elements.lat.value = r.lat; f.elements.lon.value = r.lon; }); F.finishAddress(f.elements.url);
   f.elements.free.addEventListener('change', free); f.addEventListener('input', later); f.addEventListener('submit', (e) => e.preventDefault());
   $('new').onclick = () => edit({ data: { tz: 'Europe/Bucharest' } });
   try { for (const z of Intl.supportedValuesOf('timeZone')) $('zones').append(el('option', { value: z })); } catch { /* typed by hand */ }

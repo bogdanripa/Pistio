@@ -9,7 +9,7 @@ import { createApp, migrate } from '../server.js';
 const url = process.env.TEST_DATABASE_URL;
 const ADMIN = '/api/admin/events';
 let pool, server, base, app, t, fail = false;
-const pushes = []; const logged = [];
+const prepared = []; const pushes = []; const logged = [];
 const push = { send: async (tokens, msg) => { if (fail) return { sent: 0, gone: [], skipped: 0 }; pushes.push({ to: tokens.map((x) => x.token), ...msg }); return { sent: tokens.length, gone: [], skipped: 0 }; } };
 const CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
 const verify = async (x) => { if (x === 'bad') throw Error('bad'); return { id: `google:${x}`, name: x, email: `${x}@example.com`, emailVerified: true, audience: CLIENT }; };
@@ -22,7 +22,7 @@ before(async () => {
   pool = new pg.Pool({ connectionString: url });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(pool);
-  app = createApp({ pool, verify, push, overpass: {}, env, eventOptions: { sweepMs: 0, now: () => t, log, fetcher: turnstile },
+  app = createApp({ pool, verify, push, overpass: {}, env, maps: { prepare: async (spot) => { prepared.push(spot); } }, eventOptions: { sweepMs: 0, now: () => t, log, fetcher: turnstile },
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 }, briefingTiming: { sweepMs: 0 } });
   server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -73,8 +73,8 @@ test('only staff get in, only from our own page', async () => {
   assert.deepEqual((await get('session', 'stranger')).body, { email: null, roles: {} });
 });
 
-test('the staff pages are files of the website; their short and old addresses lead there', async () => {
-  for (const [from, to] of [['/admin', '/admin/'], ['/admin/events', '/admin/events/'], ['/admin/analytics', '/admin/analytics/'], [ADMIN, '/admin/events/'], ['/api/admin/reactivation', '/admin/analytics/']]) {
+test('the staff pages are files of the website; without the slash you get there too', async () => {
+  for (const [from, to] of [['/admin', '/admin/'], ['/admin/events', '/admin/events/'], ['/admin/analytics', '/admin/analytics/']]) {
     const r = await fetch(base + from, { redirect: 'manual' }); assert.equal(r.status, 302, from); assert.equal(r.headers.get('location'), to);
   }
   const site = new URL('../../site/', import.meta.url); const script = readFileSync(new URL('admin/staff.js', site), 'utf8');
@@ -182,6 +182,14 @@ test('changes reach those who saved it, and the old reminder never comes', async
   assert.deepEqual(h[3].changes, { startDate: ['2027-01-10', '2027-01-12'] });
 });
 
+test("publishing an event gets its resort's map ready; a draft or a sent-in one doesn't", async () => {
+  prepared.length = 0;
+  const draft = (await staff('save', { data: listing(), action: 'save' })).body.event; assert.deepEqual(prepared, []);
+  await edit(draft, 'publish'); assert.equal(prepared.length, 1); assert.ok(Math.abs(prepared[0].lat - 45.3) < 0.1, 'Val Thorens, by its name');
+  await publish(concert({ pin: { lat: 45.5, lon: 25.5 } })); assert.deepEqual(prepared[1], { lat: 45.5, lon: 25.5 });
+  await publish(concert({ venue: 'Somewhere', title: { en: 'C', ro: 'C' } })); assert.equal(prepared.length, 2);
+});
+
 test('pictures: only real ones we may use', async () => {
   const e = await publish(listing()); const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(200)]).toString('base64');
   assert.equal((await staff('cover', { id: e.id, version: e.version, image: png })).body.error, 'no_rights');
@@ -257,7 +265,7 @@ test('the sender can say who should see it; the draft is pinned to the resort an
     return [s.show, (await staff('submission', { id: s.id, use: true })).body];
   };
   try {
-    const cases = [[{ show: 'everyone' }, 'Everyone', { everyone: true }], [{ show: 'near', showKm: '100' }, 'Skiers within 100 km', { any: [{ within: 100 }] }],
+    const cases = [[{ show: 'everyone', locality: 'SINAIA' }, 'Everyone', { everyone: true }], [{ show: 'near', showKm: '100' }, 'Skiers within 100 km', { any: [{ within: 100 }] }],
       [{ show: 'either', showFrom: 'RO' }, 'Skiers from Romania, and everyone in Sinaia', { any: [{ home: ['RO'] }, { within: 25 }] }],
       [{ show: 'both', showFrom: 'RO' }, 'Skiers from Romania while they’re in Sinaia', { all: [{ home: ['RO'] }, { within: 25 }] }], [{ show: 'all your friends' }, '', undefined]];
     for (const [x, words, audience] of cases) {

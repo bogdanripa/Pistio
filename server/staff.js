@@ -5,9 +5,8 @@
 export const STAFF_API = '/api/admin';
 const COOKIE = '__Secure-pistioStaff';
 const ORIGIN = 'https://pistioapp.com';
-/** Pages by the address people type or bookmarked: without the slash, or under /api as they first were. */
-const PAGES = { '/admin': '/admin/', '/admin/events': '/admin/events/', '/admin/analytics': '/admin/analytics/',
-  '/api/admin/events': '/admin/events/', '/api/admin/reactivation': '/admin/analytics/' };
+/** Pages by the address people type or bookmarked: without the slash. */
+const PAGES = { '/admin': '/admin/', '/admin/events': '/admin/events/', '/admin/analytics': '/admin/analytics/' };
 
 const list = (s) => String(s || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
