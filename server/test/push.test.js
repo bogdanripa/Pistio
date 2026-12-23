@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { createPush, pushConfig, fcmAccount } from '../push.js';
+import { createPush, logPushes, pushConfig, fcmAccount } from '../push.js';
 
 const quietLog = { log() {}, error() {} };
 const ecKey = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' });
@@ -14,7 +14,7 @@ test('off without credentials: nothing is sent, nothing throws', async () => {
   const p = createPush({ env: {}, log: quietLog, fetchImpl: async () => { called++; }, apnsRequest: async () => { called++; } });
   assert.deepEqual(p.enabled, { apns: false, fcm: false });
   const r = await p.send([{ token: 'a', platform: 'ios' }, { token: 'b', platform: 'android' }], { title: 't', body: 'b' });
-  assert.deepEqual(r, { sent: 0, gone: [], skipped: 2 });
+  assert.deepEqual(r, { sent: 0, gone: [], skipped: 2, failed: 0 });
   assert.equal(called, 0);
 });
 
@@ -47,7 +47,7 @@ test('APNs: sandbox vs production host, quiet while skiing, gone tokens reported
   });
   const r = await p.send([{ token: 'dev', platform: 'ios', env: 'sandbox' }, { token: 'dead', platform: 'ios', env: 'production' }],
     { title: 'Bogdan wants to be your friend', body: 'Open Pistio', quiet: true, data: { kind: 'friend_request', requestId: 'r1' } });
-  assert.deepEqual(r, { sent: 1, gone: ['dead'], skipped: 0 });
+  assert.deepEqual(r, { sent: 1, gone: ['dead'], skipped: 0, failed: 0 });
   assert.equal(calls[0].host, 'api.sandbox.push.apple.com');
   assert.equal(calls[1].host, 'api.push.apple.com');
   assert.equal(calls[0].headers['apns-topic'], 'app.pistio.ios');
@@ -70,11 +70,26 @@ test('FCM: OAuth once, data-only message, unregistered token reported', async ()
   const p = createPush({ env: { FCM_SERVICE_ACCOUNT: JSON.stringify(account) }, fetchImpl, log: quietLog });
   const r = await p.send([{ token: 'live', platform: 'android' }, { token: 'dead', platform: 'android' }],
     { title: 'T', body: 'B', data: { kind: 'friend_request', requestId: 'r1' } });
-  assert.deepEqual(r, { sent: 1, gone: ['dead'], skipped: 0 });
+  assert.deepEqual(r, { sent: 1, gone: ['dead'], skipped: 0, failed: 0 });
   assert.equal(calls.filter((c) => c.url.includes('oauth2')).length, 1);
   const send = calls.find((c) => c.url.includes('pistio-test/messages:send'));
   assert.equal(send.opts.headers.authorization, 'Bearer at');
   const msg = JSON.parse(send.opts.body).message;
   assert.equal(msg.notification, undefined);
   assert.deepEqual(msg.data, { kind: 'friend_request', requestId: 'r1', title: 'T', body: 'B', quiet: '0' });
+});
+
+test('a refused or broken send counts as failed, and the message log line adds phones up without names or words', async () => {
+  const p = createPush({
+    env: { APNS_KEY_ID: 'KEY123', APNS_PRIVATE_KEY: ecKey }, log: quietLog,
+    apnsRequest: async (host, path) => {
+      if (path.endsWith('/broken')) throw new Error('apns timeout');
+      return path.endsWith('/refused') ? { status: 403, body: '{"reason":"InvalidProviderToken"}' } : { status: 200, body: '' };
+    },
+  });
+  const r = await p.send(['ok', 'refused', 'broken'].map((token) => ({ token, platform: 'ios' })), { title: 'Ana', body: 'Lunch?' });
+  assert.deepEqual(r, { sent: 1, gone: [], skipped: 0, failed: 2 });
+  const lines = [];
+  logPushes({ log: (...a) => lines.push(a.join(' ')) }, 'message', 4, [r, { sent: 0, gone: ['x'], skipped: 0, failed: 0 }], false);
+  assert.deepEqual(lines, ['push: message {"phones":4,"sent":1,"gone":1,"failed":2,"skipped":0,"quiet":false}']);
 });

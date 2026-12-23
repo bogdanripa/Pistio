@@ -29,6 +29,8 @@ final class QuickMessageStore {
     @ObservationIgnored var groupIds: () -> Set<String> = { [] }
     /// Called after a sync and after I read a chat, with the chats that still have something unread.
     @ObservationIgnored var onRead: (Set<String>) -> Void = { _ in }
+    /// Called when I send one: the answer comes as a notification.
+    @ObservationIgnored var onSend: () -> Void = {}
     @ObservationIgnored private var file: URL { FileStore.directory("social").appendingPathComponent("messages.json") }
 
     init(uploads: UploadStore, server: PistioServer) {
@@ -123,6 +125,7 @@ final class QuickMessageStore {
         if isDemo(friendId) { inbox.sent(id: m.id); changed(); return }
         uploads.add(kind: m.groupId != nil ? QuickInbox.companion.GROUP_KIND : QuickInbox.companion.KIND,
                     body: QuickMessages.shared.body(m: m), urgent: true)
+        onSend()
     }
 
     /// A `friend_message` or `group_message` push (shown or tapped): into the thread without asking the server.
