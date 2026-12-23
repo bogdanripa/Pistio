@@ -297,7 +297,7 @@ final class PistioServer {
     /// channel (App Store or TestFlight), so a newer build is announced once.
     func putPushToken(_ token: String, sandbox: Bool, lang: String) async throws {
         var body: [String: Any] = ["token": token, "platform": "ios", "env": sandbox ? "sandbox" : "production", "lang": lang,
-                                   "build": AppUpdate.build, "texts": true, "chat": true, "receipts": true]
+                                   "build": AppUpdate.build, "texts": true, "chat": true, "receipts": true, "tz": TimeZone.current.identifier]
         if let c = AppUpdate.channel { body["channel"] = c }
         _ = try await call("PUT", "/api/push-token", body)
         if !signOuts.isEmpty { signOuts = SignOut.shared.keepPush(pending: signOuts) }
@@ -419,6 +419,21 @@ final class PistioServer {
     func reportWebcam(_ id: String, _ problem: WebcamProblem) async throws {
         _ = try await call("POST", "/api/webcams/\(Self.escape(id))/report", ["reason": problem.key])
     }
+
+    // MARK: Events (server/events.js)
+
+    /// Every listing ahead, with who it's for; and one by its address. No sign-in needed.
+    func events() async throws -> String { String(decoding: try await raw("GET", "/api/events", nil, auth: false), as: UTF8.self) }
+    func event(_ slug: String) async throws -> String {
+        String(decoding: try await raw("GET", "/api/events/\(Self.escape(slug))", nil, auth: false), as: UTF8.self)
+    }
+    func savedEvents() async throws -> String { try await text("GET", "/api/event-saves", nil) }
+    func saveEvent(_ id: String, _ on: Bool) async throws { _ = try await call(on ? "PUT" : "DELETE", "/api/event-saves/\(Self.escape(id))") }
+    func sawEvents(_ ids: [String]) async throws { _ = try await call("POST", "/api/events/seen", ["ids": ids]) }
+    func homeCountry() async throws -> String? { try await call("GET", "/api/home-country")["country"] as? String }
+    func setHomeCountry(_ code: String?) async throws { _ = try await call("PUT", "/api/home-country", ["country": code ?? NSNull()]) }
+    /// The country this phone's connection comes from, only to fill in "Where do you live?".
+    func connectionCountry() async -> String? { (try? await call("GET", "/api/country-guess"))?["country"] as? String }
 
     func notificationPrefs() async throws -> NotifyPrefs {
         guard let p = PistioJson.shared.decodeNotificationPrefs(s: try await text("GET", "/api/notifications", nil)) else {

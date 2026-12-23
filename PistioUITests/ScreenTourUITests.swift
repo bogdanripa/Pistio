@@ -261,7 +261,7 @@ final class ScreenTourUITests: XCTestCase {
 
     func test09_more_and_settings() {
         launch(["-demoPace", "YES"])
-        tab(3)
+        tab(4)
         sleep(1)
         shot("more")
         if tap("notifications") {
@@ -373,14 +373,22 @@ final class ScreenTourUITests: XCTestCase {
         }
     }
 
-    /// The four tabs at the largest text.
+    /// The tabs at the largest text.
     func test11_largest_text() {
-        launch(["-demoGroup", "YES", "-demoPace", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        for (i, name) in ["ski", "friends", "logbook", "more"].enumerated() {
+        launch(["-demoGroup", "YES", "-demoPace", "YES", "-demoEvents", "list", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        for (i, name) in ["ski", "friends", "logbook", "events", "more"].enumerated() {
             tab(i)
             sleep(2)
             shot("\(name)-largest-text")
         }
+        tab(3)
+        pageDown()
+        shot("events-largest-text-below")
+        app.swipeDown(velocity: .fast)
+        guard tap(id: "nextEvent") else { return }
+        shot("event-largest-text")
+        for i in 1...2 { pageDown(); shot("event-largest-text-\(i)") }
+        tab(4)
         guard tap("settings") else { return }
         for i in 1...9 {
             pageDown()
@@ -403,6 +411,49 @@ final class ScreenTourUITests: XCTestCase {
         shot("slope-card-closed-for-good-largest-text")
         _ = tap(id: "closedForGood.undo")
         closeCard()
+    }
+
+    func test14_events() {
+        launch(["-demoEvents", "list", "-demoGroup", "YES"])
+        tab(3)
+        sleep(2)
+        shot("events")
+        for i in 1...2 { pageDown(); shot("events-\(i)") }
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        // "Yes / Another country" when something says where I live, else "Choose your country".
+        if tap(el("yesILiveThere").exists ? "anotherCountry" : "chooseCountry") {
+            sleep(1)
+            shot("country-picker")
+            _ = tap("cancel")
+        }
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        guard tap(id: "nextEvent") else { return }
+        shot("event")
+        pageDown()
+        shot("event-below")
+        for _ in 0..<2 { app.swipeDown(velocity: .fast) }
+        guard tap(id: "event_group") else { return }
+        shot("event-sent")
+        for _ in 0..<2 { app.swipeDown(velocity: .fast) }
+        _ = tap(id: "back") // an event's page has no tab bar
+        tab(1)
+        sleep(2)
+        if tap(id: "groupRow") { shot("group-chat-with-event") }
+    }
+
+    func test15_no_events_and_first_questions() {
+        for scene in ["none", "loading", "failed"] {
+            launch(["-demoEvents", scene], at: Self.bucharest)
+            tab(3)
+            sleep(1)
+            shot("events-\(scene)")
+            app.terminate()
+        }
+        launch(["-onboarding", "YES"])
+        sleep(2)
+        shot("first-questions")
+        pageDown()
+        shot("first-questions-below")
     }
 
     func test12_my_messages() {

@@ -40,6 +40,7 @@ struct SettingsView: View {
                         ForEach(AppSettings.Ability.allCases) { Text(SettingsWords.shared.level(key: $0.rawValue, sp: sp)).tag($0) }
                     }
                     .dynamicTypeSize(...DynamicTypeSize.accessibility3) // the menu keeps one line: bigger, it read "Inter…ediate"
+                    HomeCountryRow()
                 }
                 Section {
                     RoutePrefsRows()

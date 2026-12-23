@@ -93,7 +93,7 @@ class PushRegistrar(
     fun tokenChanged(token: String) {
         if (!server.hasSession || isReview()) return
         // Battery: sent once per token, account and language, not on every sync.
-        val key = "${userId()}|${speech().lang.tag}|$token|${AppUpdate.BUILD}"
+        val key = "${userId()}|${speech().lang.tag}|$token|${AppUpdate.BUILD}|${java.util.TimeZone.getDefault().id}"
         if (prefs.getString("sent", null) == key) return
         scope.launch {
             runCatching { server.putPushToken(token, speech().lang.tag, AppUpdate.BUILD, AppUpdate.channel(context)) }
@@ -237,6 +237,26 @@ class PushRegistrar(
                 .build())
     }
 
+    /** A new event, a reminder of a saved one or a change to it: the server's words. Tap: its page, or the list. */
+    private fun event(data: Map<String, String>) {
+        val title = data["title"] ?: return
+        val body = data["body"].orEmpty()
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(EVENT_CHANNEL, speech().texts.events, NotificationManager.IMPORTANCE_DEFAULT))
+        val id = ("event-" + data["what"] + data["slug"]).hashCode()
+        val open = PendingIntent.getActivity(context, id,
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_EVENT, data["slug"].orEmpty()).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        nm.notify(id, NotificationCompat.Builder(context, EVENT_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_ski)
+            .setContentTitle(title).setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(open).setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+            .setSilent(recording())
+            .build())
+    }
+
     fun received(data: Map<String, String>) {
         val kind = data["kind"] ?: return
         if (kind == "update") {
@@ -263,6 +283,12 @@ class PushRegistrar(
         }
         // Signed out without signal: the server may not have heard yet.
         if (!signedIn()) return
+        if (kind == "event") {
+            Diag.log("push", "received", mapOf("kind" to kind))
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+            event(data); return
+        }
         if (kind == "group") {
             Diag.log("push", "received", mapOf("kind" to kind))
             onFriendPush()
@@ -312,6 +338,9 @@ class PushRegistrar(
         const val UPDATE_CHANNEL = "app-updates"
         const val GROUP_CHANNEL = "friend-groups"
         const val BRIEFING_CHANNEL = "briefing"
+        const val EVENT_CHANNEL = "events"
+        /** Opens this event, or the list when it's empty. */
+        const val EXTRA_EVENT = "app.pistio.EVENT"
         const val EXTRA_BRIEFING = "app.pistio.BRIEFING"
         const val EXTRA_FRIENDS = "app.pistio.FRIENDS"
         const val MESSAGE_CHANNEL = "chat-messages"

@@ -4,6 +4,7 @@ import app.pistio.core.Coordinate
 import app.pistio.core.Geo
 import app.pistio.core.TrackPoint
 import app.pistio.core.activity.ActivityKind
+import app.pistio.core.events.EventLinks
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.MapWay
@@ -282,7 +283,8 @@ object QuickMessages {
     }
 
     fun text(m: QuickMessage, sp: Speech): String = when {
-        m.isTyped -> m.text.orEmpty()
+        // An event says what and when; its link is behind the tap.
+        m.isTyped -> m.text?.let(EventLinks::inMessage)?.words?.ifEmpty { null } ?: m.text.orEmpty()
         m.groupId != null -> m.quickCode?.let { groupText(it, m.place, m.placeKind, m.etaMin, sp) } ?: ""
         else -> m.quickCode?.let { text(it, m.place, m.placeKind, m.etaMin, sp) } ?: ""
     }

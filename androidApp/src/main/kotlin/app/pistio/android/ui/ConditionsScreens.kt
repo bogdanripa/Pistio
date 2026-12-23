@@ -731,8 +731,8 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             AutoStartSetting(vm, sp)
             SectionTitle(sp.texts.tellMeAbout)
-            NotifyType.entries.forEach { k ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            NotifyType.entries.filter { k -> k.under?.let(prefs::isOn) ?: true }.forEach { k ->
+                Row(Modifier.fillMaxWidth().padding(start = if (k.under == null) 0.dp else 20.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(k.title(sp.lang), fontWeight = FontWeight.SemiBold)
                         Text(k.detail(sp.lang), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

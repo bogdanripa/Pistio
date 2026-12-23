@@ -12,7 +12,9 @@ import kotlinx.serialization.Serializable
 /** One switch per type, by the server's key. All on by default. */
 enum class NotifyType(val key: String) {
     REQUESTS("requests"), FRIEND_DAYS("friendDays"), MESSAGES("messages"), GROUPS("groups"),
-    ARRIVAL("arrival"), BRIEFING("briefing"), SEASON("season"), SNOW("snow"), UPDATES("updates");
+    ARRIVAL("arrival"), BRIEFING("briefing"), SEASON("season"), SNOW("snow"),
+    /** The switch over the two after it. */
+    EVENTS("events"), EVENTS_NEW("eventsNew"), EVENT_REMINDERS("eventReminders"), UPDATES("updates");
 
     fun title(lang: Lang): String {
         return when (this) {
@@ -24,6 +26,9 @@ enum class NotifyType(val key: String) {
             BRIEFING -> lang.texts.n7AmWeather
             SEASON -> lang.texts.seasonOpening
             SNOW -> lang.texts.freshSnow
+            EVENTS -> lang.texts.events
+            EVENTS_NEW -> lang.texts.eventsNewNotify
+            EVENT_REMINDERS -> lang.texts.eventsSavedNotify
             UPDATES -> lang.texts.aNewAppVersion
         }
     }
@@ -38,9 +43,15 @@ enum class NotifyType(val key: String) {
             BRIEFING -> lang.texts.todayVsYesterdayOnMornings
             SEASON -> lang.texts.resortsYouveSkiedOnceA
             SNOW -> lang.texts.resortsFromTheLast30
+            EVENTS -> lang.texts.eventsNotifyDetail
+            EVENTS_NEW -> lang.texts.eventsNewNotifyDetail
+            EVENT_REMINDERS -> lang.texts.eventsSavedNotifyDetail
             UPDATES -> lang.texts.oneNoticePerNewBuild
         }
     }
+
+    /** Shown under another switch, and only while that one is on. */
+    val under: NotifyType? get() = if (this == EVENTS_NEW || this == EVENT_REMINDERS) EVENTS else null
 
     companion object {
         fun needHelpNote(lang: Lang) = lang.texts.needHelpAlertsFromFriends
@@ -59,12 +70,16 @@ data class NotifyPrefs(
     val snow: Boolean = true,
     val updates: Boolean = true,
     val briefing: Boolean = true,
+    val events: Boolean = true,
+    val eventsNew: Boolean = true,
+    val eventReminders: Boolean = true,
 ) {
     fun isOn(t: NotifyType): Boolean = when (t) {
         NotifyType.REQUESTS -> requests; NotifyType.FRIEND_DAYS -> friendDays; NotifyType.MESSAGES -> messages
         NotifyType.GROUPS -> groups; NotifyType.ARRIVAL -> arrival; NotifyType.SEASON -> season
         NotifyType.SNOW -> snow; NotifyType.UPDATES -> updates
         NotifyType.BRIEFING -> briefing
+        NotifyType.EVENTS -> events; NotifyType.EVENTS_NEW -> eventsNew; NotifyType.EVENT_REMINDERS -> eventReminders
     }
 
     fun with(t: NotifyType, on: Boolean): NotifyPrefs = when (t) {
@@ -73,6 +88,8 @@ data class NotifyPrefs(
         NotifyType.ARRIVAL -> copy(arrival = on); NotifyType.SEASON -> copy(season = on)
         NotifyType.SNOW -> copy(snow = on); NotifyType.UPDATES -> copy(updates = on)
         NotifyType.BRIEFING -> copy(briefing = on)
+        NotifyType.EVENTS -> copy(events = on); NotifyType.EVENTS_NEW -> copy(eventsNew = on)
+        NotifyType.EVENT_REMINDERS -> copy(eventReminders = on)
     }
 }
 

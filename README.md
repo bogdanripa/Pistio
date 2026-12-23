@@ -162,7 +162,7 @@ If the nearest toilets are not at slope level, the reply also gives the nearest 
 
 ## Home screen and tabs
 
-Four tabs: **Ski** (home), **Friends**, **Logbook**, **More**.
+Five tabs: **Ski** (home), **Friends**, **Logbook**, **Events**, **More**.
 
 - **Ski** shows the piste map edge to edge. At the top: a search bar (slopes, lifts, huts) and quick chips
   for Toilets, Food and "Wait for group". At the bottom: one big **START** button. While recording, it turns
@@ -175,6 +175,20 @@ Four tabs: **Ski** (home), **Friends**, **Logbook**, **More**.
 - **Friends** now holds "Plan where to meet" (it was its own tab). Until real live sharing exists, the skiers
   on the map are labelled as demo friends.
 - **More** holds ski-day reminders, "Improve the map" (it was its own tab) and settings.
+
+## Events
+
+The Events tab lists events for skiers. The server sends every phone the same list, each event with who it's for
+(everyone, or any/all of: lives in, is in, is within N km), and the phone picks (`core/events`, shared). So positions never
+reach the server. It knows only the home country, and uses it for "new event" pushes (at most one a day).
+
+- **Where someone is** comes from the last fix the app already had, looked up in small country outlines
+  (`shared/catalog/countries.tsv`, `tools/countries`). Nothing is asked in the background.
+- **Listings** are written by staff at `/api/admin/events`; nothing goes live by itself. People send theirs with the
+  form at `/add-event`, and staff turn them into drafts.
+- **Server env:** `EVENTS_STAFF` (emails that may open the staff page, comma separated; else `ANALYTICS_EMAIL`),
+  `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` (Cloudflare Turnstile; without both the form is closed).
+- **Screenshots:** `-demoEvents list|none|failed` on iPhone, `adb shell setprop debug.pistio.demoevents list` on Android.
 
 ## Recording on the Lock Screen
 

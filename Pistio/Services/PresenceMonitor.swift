@@ -737,6 +737,8 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
                 if let area { self.model.resortPage = area }
                 return
             }
+            // An event, or several new ones: its page, or the list.
+            if kind == "event" { self.model.openEvent(slug: info["slug"] as? String); return }
             // "New Pistio version": straight to where it's installed from (the App Store for App Store installs).
             if kind == "update" {
                 let link = AppUpdate.channel == "appstore" ? "https://apps.apple.com/app/pistio/id6848737771" : (info["url"] as? String ?? "")

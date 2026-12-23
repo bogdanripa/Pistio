@@ -176,7 +176,7 @@ final class LongNamesUITests: XCTestCase {
         }
         app.tabBars.buttons.element(boundBy: 2).tap()
         assertNothingCut("logbook")
-        app.tabBars.buttons.element(boundBy: 3).tap()
+        app.tabBars.buttons.element(boundBy: 4).tap()
         assertNothingCut("more")
     }
 }

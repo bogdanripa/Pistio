@@ -119,7 +119,7 @@ Hip, modern, fun and fast. The full look and feel is in the [Pistio design syste
 
 - Bold snowboard energy: poster type, night-blue and neon, colored icon tiles, never a plain list of blue text.
 - Every tap answers within 100 ms with motion or a haptic; screens load instantly from what’s on the phone.
-- Lean: no new tabs or map buttons. New features fold into what exists; we rearchitect rather than pile on.
+- Lean: no new tabs or map buttons (Events, the fifth tab, was Bogdan's call in December 2026). New features fold into what exists; we rearchitect rather than pile on.
 - Same look and feel on iPhone and Android.
 
 ## Offline-first
