@@ -20,6 +20,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import app.pistio.android.data.SkiAreas
+import app.pistio.android.data.TilePrefetch
 import app.pistio.core.Coordinate
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.tasks.Tasks
@@ -82,7 +84,7 @@ object T {
      */
     fun mapsSaved() {
         val e = ctx.getSharedPreferences("tiles", Context.MODE_PRIVATE).edit()
-        app.pistio.android.data.SkiAreas.catalog(ctx).areas.forEach { e.putInt(it.id, app.pistio.android.data.TilePrefetch.VERSION) }
+        SkiAreas.catalog(ctx).areas.forEach { e.putInt(it.id, TilePrefetch.VERSION) }
         e.commit()
     }
 
