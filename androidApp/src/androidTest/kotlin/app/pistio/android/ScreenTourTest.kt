@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import app.pistio.android.data.PresenceManager
 import app.pistio.core.Coordinate
 import app.pistio.core.conditions.ResortConditions
@@ -493,13 +494,14 @@ class ScreenTourTest {
         step("webcams") { rule.waitText(cams[0].name); down(); shot("14-webcams") }
         step("webcam page") {
             rule.tapText(cams[0].name)
-            // A real page that never stops drawing: looking for cut texts would wait for it to stop, and fail.
-            Thread.sleep(500)
+            // A real page that never stops drawing: looking for texts with the rule would wait for it to stop, and fail.
+            letRun(1_000)
             T.shot("14-webcam-loading")
-            Thread.sleep(12_000)
+            letRun(12_000)
             T.shot("14-webcam-page")
+            check(T.device.hasObject(By.text("webcamromania.ro"))) { "the page didn't open" }
             T.device.pressBack()
-            Thread.sleep(1_500)
+            letRun(1_500)
             rule.waitGone(hasText("webcamromania.ro")) // a tap while the page closes is lost
         }
         step("webcam offline") { rule.tapText(cams[1].name); rule.waitText(texts.checkYourInternetAndTry); shot("14-webcam-offline"); T.device.pressBack() }
@@ -530,6 +532,12 @@ class ScreenTourTest {
         T.inst.runOnMainSync { T.c.settings.update { it.copy(language = lang) } }
         scenario = T.launch()
         T.at(at)
+    }
+
+    /** Lets the app run without asking the rule anything: in a plain sleep the rule's clock stands still and nothing opens or closes. */
+    private fun letRun(ms: Long) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) { rule.mainClock.advanceTimeBy(100); Thread.sleep(100) }
     }
 
     /** A stop on the tour that fails is reported, and the tour goes on. */
