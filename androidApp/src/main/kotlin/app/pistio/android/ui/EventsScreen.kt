@@ -222,6 +222,8 @@ internal fun CountrySheet(sp: Speech, chosen: String?, clear: Boolean, close: ()
     val countries = remember(sp.lang) {
         val order = Collator.getInstance(Locale.forLanguageTag(sp.lang.tag))
         Countries.CODES.map { it to EventsRepository.countryName(it, sp.lang) }.sortedWith { a, b -> order.compare(a.second, b.second) }
+            // The one chosen and the phone's own region first.
+            .let { all -> val near = listOfNotNull(chosen, android.content.res.Resources.getSystem().configuration.locales[0]?.country); all.sortedBy { c -> near.indexOf(c.first).let { if (it < 0) near.size else it } } }
     }
     ModalBottomSheet(onDismissRequest = close, modifier = Modifier.statusBarsPadding(), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
         CountryList(countries, chosen, sp, clear, close) { pick(it); close() }

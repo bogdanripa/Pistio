@@ -288,7 +288,7 @@
   "eventCancelled": "Cancelled",
   "eventEnded": "This event has ended",
   "eventFree": "Free",
-  "eventLocalTime": "{time} local time",
+  "eventLocalTime": "{time} local\u00a0time",
   "eventNoDateYet": "No new date yet",
   "eventNotFound": "This event isn't on Pistio any more.",
   "eventOnNow": "On now",

@@ -82,7 +82,8 @@ data class EventBook(
 
     /** Everything the Events tab shows. [loading], [failed]: the last try to get the list. */
     fun page(who: Whereabouts, words: EventWords, now: Double, loading: Boolean, failed: Boolean): EventsPage {
-        val mine = forMe(who, now); val kept = savedNow(now)
+        val mine = forMe(who, now); val listed = mine.mapTo(HashSet()) { it.id }
+        val kept = savedNow(now).filter { it.id !in listed } // the others carry a bookmark where they are
         val never = fetchedAt == 0.0
         return EventsPage(mine.firstOrNull(), words.sections(mine.drop(1)), kept, askCountry = home == null && !homeAsked,
             state = if (never && loading) EventsState.LOADING else if (never && failed) EventsState.FAILED else if (never) EventsState.LOADING

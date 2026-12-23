@@ -282,7 +282,10 @@ struct CountryPicker: View {
         let sp = model.speech
         let all = Countries.companion.CODES.map { (code: $0, name: model.events.countryName($0)) }
             .sorted { $0.name.compare($1.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedAscending }
-        let found = search.isEmpty ? all : all.filter { $0.name.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        // The one chosen and the phone's own region first.
+        let near = [chosen, Locale.current.region?.identifier].compactMap { $0 }
+        let first = near.enumerated().filter { near.firstIndex(of: $0.element) == $0.offset }.compactMap { n in all.first { $0.code == n.element } }
+        let found = search.isEmpty ? first + all.filter { !near.contains($0.code) } : all.filter { $0.name.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
         NavigationStack {
             List {
                 if canClear, search.isEmpty {

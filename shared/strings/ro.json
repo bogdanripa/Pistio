@@ -291,7 +291,7 @@
   "eventCancelled": "Anulat",
   "eventEnded": "Evenimentul s-a terminat",
   "eventFree": "Gratis",
-  "eventLocalTime": "{time}, ora locală",
+  "eventLocalTime": "{time}, ora\u00a0locală",
   "eventNoDateYet": "Încă fără dată nouă",
   "eventNotFound": "Evenimentul nu mai e în Pistio.",
   "eventOnNow": "Acum",
