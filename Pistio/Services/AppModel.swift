@@ -567,7 +567,9 @@ final class AppModel {
         if UserDefaults.standard.bool(forKey: "fakeFriendRequests") { return }  // screenshots: no system prompt on top
         #endif
         UNUserNotificationCenter.current().getNotificationSettings { s in
-            guard s.authorizationStatus == .notDetermined else { return }
+            // "Deliver quietly" counts as not asked: the friends nudge takes it without a prompt, and with it messages and
+            // the morning weather would only ever land in Notification Center.
+            guard s.authorizationStatus == .notDetermined || s.authorizationStatus == .provisional else { return }
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
                 Task { @MainActor in
                     Diag.log("push", "permission", ["granted": granted])
