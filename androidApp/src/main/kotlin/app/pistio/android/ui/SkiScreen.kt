@@ -696,6 +696,9 @@ private fun StartPanel(
     }
     // At the largest text sizes the words need the card's whole width: START goes under them.
     val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    // Big text on a short phone: the slogan makes way, so the map keeps its microphone and credits.
+    val tight = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f &&
+        androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
     val words: @Composable (Modifier) -> Unit = { mod ->
             Column(mod, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val name = welcome ?: resortName
@@ -704,9 +707,10 @@ private fun StartPanel(
                     style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
                 FitText((name ?: sp.texts.letsGo).uppercase(), style = MaterialTheme.typography.headlineMedium,
                     color = Color.White, maxLines = 2, minScale = 0.6f)
-                if (skiing.isEmpty()) Text(sp.texts.runsLiftsSpeedAndWhere,
-                    style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
-                else FriendsSkiingRow(skiing, sp, pictureOf) { onSkiingTap(skiing) }
+                if (skiing.isEmpty()) {
+                    if (!tight) Text(sp.texts.runsLiftsSpeedAndWhere,
+                        style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
+                } else FriendsSkiingRow(skiing, sp, pictureOf) { onSkiingTap(skiing) }
                 if (settings.autoStartDay && vm.container.presence.hasBackgroundPermission) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp), tint = Brand.Teal)
                     Spacer(Modifier.width(4.dp))
