@@ -878,7 +878,7 @@ struct RecordingPanel: View {
                         Button { recorder.isPaused ? recorder.resumeRecording() : recorder.pause() } label: {
                             Label(recorder.isPaused ? sp.texts.resume : sp.texts.pause,
                                   systemImage: recorder.isPaused ? "play.fill" : "pause.fill")
-                                .font(.body(16, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .font(.body(16, .bold)).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
                                 .overlay(Capsule().stroke(Color.brandTeal, lineWidth: 1))
                                 .foregroundStyle(Color.brandTeal)
                         }
@@ -887,11 +887,12 @@ struct RecordingPanel: View {
                     Button { confirm = true } label: {
                         // Once a day, and never by accident: plain words beside Pause, not a second loud button.
                         Text(sp.texts.finishSkiDay).font(.body(16, .bold)).multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+                            .frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity).contentShape(Rectangle())
                             .foregroundStyle(.white.opacity(0.85))
                     }
                     .buttonStyle(.plain)
                 }
+                .fixedSize(horizontal: false, vertical: true) // both as tall as the taller one, at the largest text too
             }
         }
         .frame(maxHeight: stop == .full ? .infinity : nil, alignment: .top)
