@@ -59,6 +59,27 @@ final class AppModel {
         Diag.log("pace", "reset")
     }
 
+    /// The median skier your pace is shown against: the server's weekly one, kept on the phone for offline.
+    private(set) var paceReference = PaceReference.companion.decode(body: UserDefaults.standard.string(forKey: "paceReference"))
+    @ObservationIgnored private var paceSyncing = false
+
+    /// Sends my pace (when shared) and brings the median skier back: once a day, or when my pace or the switch changed.
+    func syncPace() async {
+        guard server.hasSession, Connectivity.shared.online, !paceSyncing else { return }
+        paceSyncing = true
+        defer { paceSyncing = false }
+        let d = UserDefaults.standard
+        let body = PaceSync.shared.body(book: pace, base: settings.profile, share: settings.sharePace)
+        let sent = userId + body
+        guard PaceSync.shared.due(body: sent, lastBody: d.string(forKey: "paceSync.body"), lastAt: d.double(forKey: "paceSync.at"), now: Date().epoch),
+              let reply = await server.postPace(body), let ref = PaceReference.companion.parse(body: reply) else { return }
+        d.set(sent, forKey: "paceSync.body")
+        d.set(Date().epoch, forKey: "paceSync.at")
+        d.set(reply, forKey: "paceReference")
+        paceReference = ref
+        Diag.log("pace", "reference", ["skiers": ref.skiers])
+    }
+
     /// Learns your pace from a recorded day at the current map's ski area.
     func learnPace(_ day: SkiDay) {
         guard let map, day.resortId == nil || day.resortId == map.id else { return }
@@ -395,6 +416,7 @@ final class AppModel {
         if fresh {
             askedForPushToken = false
             Task { await backup.sync("sign_in") }
+            Task { await syncPace() }
             // The open area's conditions were asked for before there was a session: ask now.
             if let info = resorts.currentInfo { Task { await weather.load(conditionsQuery(info)) } }
         }
@@ -456,6 +478,7 @@ final class AppModel {
         Task { await connectServer() }
         Task { await update.check() }
         Task { await backup.syncIfDue("open") }
+        Task { await syncPace() }
         // At a ski area: its conditions, once (fresh for 20 minutes; never polled).
         if let info = resorts.currentInfo, !autoResort.away, !autoResort.browsing {
             Task { await weather.load(conditionsQuery(info)) }
@@ -730,6 +753,8 @@ final class AppModel {
         }
         // `-discardDay YES` (UI tests): drop a day restored from the checkpoint, so tests start clean.
         if UserDefaults.standard.bool(forKey: "discardDay"), recorder.isRecording { recorder.discardRecording() }
+        // `-demoPace YES`: Settings > Your pace with a season behind it.
+        if UserDefaults.standard.bool(forKey: "demoPace") { pace = PaceBook.companion.sample() }
         // `-demoBriefing YES`: Madonna di Campiglio's page as the 7 AM briefing opens it, with made-up weather.
         if UserDefaults.standard.bool(forKey: "demoBriefing"),
            let area = SkiAreas.catalog.near(c: Coordinate(latitude: 46.23, longitude: 10.82), radius: 15_000).first {
@@ -1119,6 +1144,10 @@ final class AppSettings {
         }
     }
     /// Separate opt-in for using (de-identified) traces for map discovery.
+    /// "Count my pace in the median": off until the skier turns it on.
+    var sharePace: Bool {
+        didSet { UserDefaults.standard.set(sharePace, forKey: "sharePace") }
+    }
     var contributeTraces: Bool {
         didSet { UserDefaults.standard.set(contributeTraces, forKey: "contributeTraces") }
     }
@@ -1160,6 +1189,7 @@ final class AppSettings {
         messageRulesAgreed = d.bool(forKey: "messageRulesAgreed")
         shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
         notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
+        sharePace = d.bool(forKey: "sharePace")
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true

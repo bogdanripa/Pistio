@@ -259,6 +259,7 @@ class ScreenTourTest {
 
     @Test fun t09_moreAndSettings() {
         start(T.AWAY)
+        samplePace()
         step("more") {
             vm { it.tab.value = Tab.MORE }
             shot("09-more")
@@ -301,7 +302,15 @@ class ScreenTourTest {
                 if (tab == Tab.SKI) { microphone(); rule.waitText(texts.report) }
             }
         }
+        step("settings, largest text") {
+            samplePace()
+            vm { it.tab.value = Tab.MORE }
+            repeat(12) { down(); shot("11-settings-largest-text-${it + 1}") }
+        }
     }
+
+    /** Settings > Your pace with a season behind it. */
+    private fun samplePace() = T.inst.runOnMainSync { T.c.setPace(app.pistio.core.routing.PaceBook.sample()) }
 
     @Test fun t12_myMessages() {
         start(T.AWAY, "demogroup", "demomine")
