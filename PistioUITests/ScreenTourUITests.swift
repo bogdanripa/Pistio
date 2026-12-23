@@ -415,8 +415,8 @@ final class ScreenTourUITests: XCTestCase {
         app.swipeDown(velocity: .fast)
         guard tap(id: "nextEvent") else { return }
         shot("event-largest-text")
-        for i in 1...2 { pageDown(); shot("event-largest-text-\(i)") }
-        for _ in 0..<4 where !el("back").isHittable { app.swipeDown(velocity: .fast) }
+        for i in 1...5 { pageDown(); shot("event-largest-text-\(i)") } // down to the rows at its end
+        for _ in 0..<8 where !el("back").isHittable { app.swipeDown(velocity: .fast) }
         _ = tap(id: "back") // an event's page has no tab bar
         tab(4)
         guard tap("settings") else { return }
@@ -424,8 +424,18 @@ final class ScreenTourUITests: XCTestCase {
             pageDown()
             shot("settings-largest-text-\(i)")
         }
-        // The slope card, from the search.
+    }
+
+    /// The slope card at the largest text, from the search. On its own: Settings is a sheet over the tabs, and its Done is far up.
+    func test11b_slope_card_largest_text() {
+        launch(Self.largest)
         tab(0)
+        if tap("report", required: false) {
+            shot("live-report-largest-text")
+            for i in 1...2 { pageDown(); shot("live-report-largest-text-\(i)") }
+            for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+            close()
+        }
         guard tap(id: "topSearch") else { return }
         let field = app.searchFields.firstMatch
         guard here(field, 5) else { return XCTFail("nothing to type in") }
@@ -436,10 +446,19 @@ final class ScreenTourUITests: XCTestCase {
         row.tap()
         guard tap("showOnMap") else { return }
         shot("slope-card-largest-text")
+        for i in 1...8 { pageDown(x: 0.02); shot("slope-card-largest-text-\(i)") } // beside the buttons: a slow drag on one sent a report
+        for _ in 0..<8 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
         guard tap(id: "closedForGood.closed") else { return }
         sleep(1)
         shot("slope-card-closed-for-good-largest-text")
         _ = tap(id: "closedForGood.undo")
+        // A report just sent: the thanks with Undo, and my report's card with Remove.
+        let snow = el("slopeReport.GREAT_SNOW")
+        for _ in 0..<8 where !snow.isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
+        if tap(id: "slopeReport.GREAT_SNOW") {
+            sleep(1)
+            for i in 1...4 { pageDown(x: 0.02); shot("slope-card-reported-largest-text-\(i)") }
+        }
         closeCard()
     }
 
@@ -633,9 +652,9 @@ final class ScreenTourUITests: XCTestCase {
 
     private func tap(id: String, required: Bool = true) -> Bool { press(el(id), id, required: required) }
 
-    private func pageDown() {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
+    private func pageDown(x: CGFloat = 0.5) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.25)),
                    withVelocity: .default, thenHoldForDuration: 0.5) // held at the end: half a screen, no fling (on a slow machine 0.2 s threw Settings to its end)
     }
 
@@ -692,9 +711,14 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     /// Closes the slope card from anywhere in it: scrolled down its button is off screen, and a drag only makes it half as tall.
+    /// Never by a button's words: in Romanian the card's "Undo" says the same as "Cancel".
     private func closeCard() {
-        close()
         let x = el("wayClose")
+        for y in [0.09, 0.14, 0.52] where x.exists && !x.isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            sleep(1)
+        }
         if x.exists && x.isHittable {
             x.tap()
             sleep(1)
@@ -758,7 +782,7 @@ final class ScreenTourUITests: XCTestCase {
         var buttons: [(says: String, frame: CGRect)] = []
         func walk(_ e: XCUIElementSnapshot) {
             let seen = window.contains(CGPoint(x: e.frame.midX, y: e.frame.midY))
-            if seen, (e.value as? String)?.contains("TRUNCATED") == true { XCTFail("\(screen): cut off: “\(e.label)”") }
+            if seen, (e.value as? String)?.contains("TRUNCATED") == true { XCTFail("\(screen): cut off: “\(e.label)” (\(e.identifier), \(e.elementType.rawValue), at \(e.frame.integral))") }
             // (A comma: a whole row read as one, with its picture and lines, not a button with a label.)
             if seen, e.elementType == .button, !e.label.isEmpty, !e.label.contains(", ") { buttons.append((e.label, e.frame)) }
             e.children.forEach(walk)

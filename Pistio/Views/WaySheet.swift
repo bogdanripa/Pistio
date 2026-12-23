@@ -279,11 +279,12 @@ struct WaySheet: View {
                             HStack(spacing: 8) {
                                 if let w = same.first { MiniBadge(way: w) }
                                 Text(same.count > 1 ? "\(name) ×\(same.count)" : name).font(.body(14, .bold))
-                                    .foregroundStyle(Color.brandInk).fitLines(2, scale: 0.85).multilineTextAlignment(.leading)
+                                    .foregroundStyle(Color.brandInk).fitName(scale: 0.85).multilineTextAlignment(.leading)
                             }
                             .padding(.horizontal, 14).padding(.vertical, 10)
                             .frame(minHeight: 48)
-                            .background(Capsule().fill(Color(uiColor: .secondarySystemGroupedBackground)))
+                            // Round ends on one line; not a capsule, whose ends would cut into a name on three.
+                            .background(RoundedRectangle(cornerRadius: 24).fill(Color(uiColor: .secondarySystemGroupedBackground)))
                         }
                         .buttonStyle(.plain)
                     }
@@ -302,7 +303,7 @@ struct WaySheet: View {
                         Button { onPoi(p) } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(sp.poiName(poi: p, map: model.map)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(2)
+                                    Text(sp.poiName(poi: p, map: model.map)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitName().multilineTextAlignment(.leading)
                                     Text([p.servesFood ? sp.texts.foodLower : (p.servesDrinks ? sp.texts.drinks : nil),
                                           p.toiletsAtSlopeLevel ? sp.texts.wcAtSlopeLevel : (p.hasToilets ? "WC" : nil)]
                                         .compactMap { $0 }.joined(separator: " · "))
