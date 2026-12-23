@@ -359,9 +359,10 @@ internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, on
 /** One checkmark: sent. Two: delivered. Two in blue (white on "Need help"): read. Always as wide as two, so the bubble keeps its size. */
 @Composable
 private fun Checkmarks(r: Receipt, onSignal: Boolean, modifier: Modifier) {
-    val color by animateColorAsState(if (r != Receipt.READ) Brand.Night.copy(alpha = 0.6f) else if (onSignal) Color.White else Brand.Blue, label = "read")
+    val color by animateColorAsState(if (r != Receipt.READ) Brand.Night else if (onSignal) Color.White else Brand.Blue, label = "read")
     val k = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
-    Canvas(modifier.size(18.dp * k, 12.dp * k).testTag("receipt_${r.name.lowercase()}")) {
+    // Faded as one, or the two would show darker where they cross.
+    Canvas(modifier.size(18.dp * k, 12.dp * k).alpha(if (r == Receipt.READ) 1f else 0.6f).testTag("receipt_${r.name.lowercase()}")) {
         val u = size.width / 18f
         val line = Stroke(2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
         drawPath(Path().apply { moveTo(6.5f * u, 6.8f * u); lineTo(9.8f * u, 10f * u); lineTo(16.8f * u, 2f * u) }, color, style = line)

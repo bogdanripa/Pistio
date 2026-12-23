@@ -614,13 +614,15 @@ private struct Checkmarks: View {
 
     var body: some View {
         let k = min(unit, 1.5)
-        let color = receipt != .read ? Color.brandNight.opacity(0.6) : onSignal ? .white : .brandBlue
+        let color = receipt != .read ? Color.brandNight : onSignal ? .white : .brandBlue
         ZStack {
             Tick(x: 5.3).stroke(style: StrokeStyle(lineWidth: 2 * k, lineCap: .round, lineJoin: .round))
             if receipt != .sent { Tick(x: 0).stroke(style: StrokeStyle(lineWidth: 2 * k, lineCap: .round, lineJoin: .round)).transition(.opacity) }
         }
         .foregroundStyle(color)
         .frame(width: 18 * k, height: 12 * k)
+        // Faded as one, or the two would show darker where they cross.
+        .compositingGroup().opacity(receipt == .read ? 1 : 0.6)
         .animation(.easeOut(duration: 0.25), value: receipt)
         .accessibilityHidden(true)
     }
