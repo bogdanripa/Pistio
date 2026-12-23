@@ -340,10 +340,9 @@ final class ScreenTourUITests: XCTestCase {
             if tap(id: "exploreResorts") {
                 let sinaia = el("exploreRow_ska-249b71bbd0")
                 if !name.isEmpty { _ = sinaia.waitForExistence(timeout: 5); shot("explore-resorts\(name)") }
-                for _ in 0..<8 where !(sinaia.exists && sinaia.isHittable) { pageDown() }
+                // Clear of the search bar floating over the list's end: a tap on a row behind it goes to the bar.
+                for _ in 0..<8 where !(sinaia.exists && sinaia.isHittable && sinaia.frame.midY < app.frame.height * 0.75) { pageDown() }
                 if sinaia.exists { sinaia.tap() } else { XCTFail("Sinaia isn't in the list") }
-                // A tap while the list still settles can miss: once more, before saying anything about the page.
-                if !el("openSlopeMap").waitForExistence(timeout: 5), sinaia.exists, sinaia.isHittable { sinaia.tap() }
                 XCTAssertTrue(el("openSlopeMap").waitForExistence(timeout: 10), "Sinaia's page didn't open")
                 XCTAssertTrue(el("resortHours").waitForExistence(timeout: 10), "no hours on the resort's page")
                 shot("resort-page-hours\(name)")
