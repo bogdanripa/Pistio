@@ -133,8 +133,8 @@ object PistioCore {
 
     /** Builds the routing graph from an Overpass JSON response, with what screens need of it worked out: never on the main thread. */
     @Throws(Exception::class)
-    fun buildMap(id: String, name: String, overpassJson: String): ResortMap =
-        OsmImporter.build(id, name, overpassJson).prepared()
+    fun buildMap(id: String, name: String, overpassJson: String, skiAreas: app.pistio.core.map.SkiAreaCatalog): ResortMap =
+        OsmImporter.build(id, name, overpassJson, skiAreas = skiAreas).prepared()
 
     /** The resort map with verified community corrections applied. */
     fun applyCorrections(map: ResortMap, contributions: List<Contribution>, now: Double): ResortMap =

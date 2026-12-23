@@ -244,7 +244,7 @@ final class ResortStore {
         let (id, name) = (info.id, info.name)
         return try await Task.detached(priority: .userInitiated) {
             guard let text = String(data: data, encoding: .utf8) else { throw URLError(.cannotDecodeContentData) }
-            return try Perf.time("area.parse") { try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text) }
+            return try Perf.time("area.parse") { try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text, skiAreas: SkiAreas.catalog) }
         }.value
     }
 
@@ -316,7 +316,7 @@ final class ResortStore {
             let name = info.name
             // Only a map that opens and has slopes or lifts replaces the saved one.
             let map = await Task.detached(priority: .utility) {
-                try? PistioCore.shared.buildMap(id: id, name: name, overpassJson: text)
+                try? PistioCore.shared.buildMap(id: id, name: name, overpassJson: text, skiAreas: SkiAreas.catalog)
             }.value
             guard let map, !map.ways.isEmpty, (try? data.write(to: file, options: .atomic)) != nil else {
                 Diag.log("area", "refresh", ["id": id, "result": "unusable"], level: "warn")
