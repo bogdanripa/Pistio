@@ -293,12 +293,13 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.pace(sp))
         val pace by vm.container.pace.collectAsStateWithLifecycle()
-        val lines = pace.summary(sp)
+        val median by vm.container.paceReference.collectAsStateWithLifecycle()
+        val lines = pace.summary(sp, s.profile, median)
         if (lines.isEmpty()) Text(SettingsWords.paceEmpty(sp),
             style = MaterialTheme.typography.bodySmall)
         else {
             lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
-            Text(SettingsWords.paceHelp(sp), style = MaterialTheme.typography.bodySmall)
+            Text(SettingsWords.paceHelp(median, sp), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { vm.container.resetPace() }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.paceReset(sp)) }
         }
         SectionTitle(SettingsWords.area(sp))
@@ -328,7 +329,10 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             app.pistio.android.Diag.log("sharing", "toggled", mapOf("on" to v))
             vm.settings.update { it.copy(shareLiveLocation = v) }
         }
-        ToggleRow(SettingsWords.shareWaits(sp), s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
+        ToggleRow(SettingsWords.shareWaits(sp), s.contributeTraces) { v -> 
+            vm.settings.update { it.copy(contributeTraces = v) }
+            vm.container.scope.launch { vm.container.syncPace() }
+        }
         Text(SettingsWords.privacyHelp(sp), style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.account(sp))
         val account by vm.account.account.collectAsStateWithLifecycle()

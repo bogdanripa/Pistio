@@ -28,7 +28,7 @@ object SettingsWords {
 
     fun pace(sp: Speech) = sp.texts.yourPace
     fun paceEmpty(sp: Speech) = sp.texts.pistioLearnsHowFastYou
-    fun paceHelp(sp: Speech) = sp.texts.learnedFromYourRecordedDays
+    fun paceHelp(ref: app.pistio.core.routing.PaceReference, sp: Speech) = sp.texts.paceAgainstTheMedian(ref.skiers)
     fun paceReset(sp: Speech) = sp.texts.resetMyPace
 
     fun area(sp: Speech) = sp.texts.skiArea

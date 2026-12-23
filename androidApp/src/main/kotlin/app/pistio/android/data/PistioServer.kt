@@ -484,6 +484,9 @@ class PistioServer(context: Context) {
     /** Lift waits measured from my track. True once stored. */
     suspend fun postQueues(body: String): Boolean = token?.let { raw("POST", "/api/queues", body, it)?.first in 200..299 } ?: false
 
+    /** My pace ([app.pistio.core.routing.PaceSync.body]); the answer is the median skier. Null when it didn't get through. */
+    suspend fun postPace(body: String): String? = token?.let { raw("POST", "/api/pace", body, it) }?.takeIf { it.first in 200..299 }?.second
+
     /**
      * Live waits at [area] (GET /api/queues): the HTTP status and the raw JSON. Status 0 when there was
      * no answer (offline, timeout); null without a session.

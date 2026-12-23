@@ -46,7 +46,7 @@ struct SettingsView: View {
                     Text(SettingsWords.shared.slopesHelp(sp: sp))
                 }
                 Section {
-                    let lines = model.pace.summary(sp: model.speech)
+                    let lines = model.pace.summary(sp: model.speech, base: settings.profile, ref: model.paceReference)
                     if lines.isEmpty {
                         Text(SettingsWords.shared.paceEmpty(sp: sp))
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -57,7 +57,7 @@ struct SettingsView: View {
                 } header: {
                     Text(SettingsWords.shared.pace(sp: sp))
                 } footer: {
-                    Text(SettingsWords.shared.paceHelp(sp: sp))
+                    Text(SettingsWords.shared.paceHelp(ref: model.paceReference, sp: sp))
                 }
                 Section {
                     // The ski area follows where you are; nothing to pick.
@@ -83,6 +83,7 @@ struct SettingsView: View {
                 Section {
                     Toggle(SettingsWords.shared.shareLocation(sp: sp), isOn: $settings.shareLiveLocation)
                     Toggle(SettingsWords.shared.shareWaits(sp: sp), isOn: $settings.contributeTraces)
+                        .onChange(of: settings.contributeTraces) { _, _ in Task { await model.syncPace() } }
                 } header: {
                     Text(SettingsWords.shared.privacy(sp: sp))
                 } footer: {

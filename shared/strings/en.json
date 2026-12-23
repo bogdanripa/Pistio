@@ -486,7 +486,6 @@
   "lastSeenLower": "last seen",
   "lastSeenMinAgo": "{name}: last seen {mins} min ago",
   "later": "Later",
-  "learnedFromYourRecordedDays": "Learned from your recorded days; recent days count most.",
   "leave": "Leave {name}?",
   "leaveGroup": "Leave group",
   "leaveTheSlopeAndWalk": "Leave the slope and walk",
@@ -740,6 +739,11 @@
     "other": "{first}, {second} and {n} others are already skiing. Let's go!"
   },
   "ourNamesForLiftsAnd": "Our names for lifts and slopes",
+  "paceAgainstTheMedian": {
+    "one": "1× is the median Pistio skier; higher is faster. Worked out weekly, from 1 skier so far. Your own speed comes from your recorded days; recent days count most.",
+    "other": "1× is the median Pistio skier; higher is faster. Worked out weekly, from {n} skiers so far. Your own speed comes from your recorded days; recent days count most."
+  },
+  "paceNothingToCompare": "On {plural}: too few skiers to compare yet ({runs} runs)",
   "partlyCloudy": "Partly cloudy",
   "password": "Password",
   "pathKind": "connector",
@@ -931,7 +935,7 @@
   "shareExport": "Share export",
   "shareLink": "Share link",
   "shareMyBadge": "Share my badge",
-  "shareMyLiftWaits": "Share my lift waits",
+  "shareMyLiftWaits": "Share my lift waits and pace",
   "shareMyLiveLocation": "Share my live location",
   "shareMyLiveLocationWith": "Share my live location with friends",
   "shareMyLocation": "Share my location",
@@ -1301,7 +1305,7 @@
   "whichLiftQuestion": "Which lift?",
   "whichSlopeIsThis": "Which slope is this?",
   "whichSlopeOrLift": "Which slope or lift?",
-  "whileYouSkiFriendsAt": "While you ski, friends at the same ski area as you see where you are. Lift waits help everyone avoid the queues and never show your name.",
+  "whileYouSkiFriendsAt": "While you ski, friends at the same ski area as you see where you are. Lift waits help everyone avoid the queues, your pace helps work out the median skier, and neither shows your name.",
   "whileYouSkiFriendsAtThe": "While you ski, friends at the same ski area as you see where you are. Off anytime: they'll see \"location paused\".",
   "whileYouSkiFriendsAtTheSame": "While you ski, friends at the same ski area as you see where you are. Off anytime in Settings.",
   "whileYouSkiFriendsAtTheSameSki": "While you ski, friends at the same ski area as you see where you are. Off anytime: they'll see “location paused”.",
