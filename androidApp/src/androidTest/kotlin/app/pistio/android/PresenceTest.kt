@@ -197,7 +197,7 @@ class PresenceTest {
         assertTrue("Started your ski day notification", n.contains("Started your ski day"))
         assertTrue("with Undo", n.contains("Undo"))
         T.shot("autostart-burst-notification")
-        T.inst.runOnMainSync { T.c.presence.undoAutoStart() }
+        T.inst.runOnMainSync { T.c.presence.undoAutoStart("test") }
         assertFalse(T.c.tracker.state.value.isRecording)
     }
 

@@ -30,6 +30,8 @@ class SkiAreaCatalogTest {
         for (name in listOf("Sinaia", "Poiana Brașov", "Zermatt", "Whistler Blackcomb", "Niseko United")) {
             assertTrue(catalog.areas.any { it.name.startsWith(name) }, "$name missing")
         }
+        // The export calls two neighbours "Buscat"; the old slope is Băișoara.
+        assertEquals(listOf(1, 1), listOf("Buscat", "Băișoara").map { n -> catalog.areas.count { it.name == n } })
         val here = catalog.near(sinaiaSlope, 2_000.0)
         assertEquals("Sinaia", here.first().name)
         assertTrue(catalog.near(bucharest, 40_000.0).isEmpty())
