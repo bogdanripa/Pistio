@@ -204,7 +204,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
             for (i in book.openInvites(Time.now())) if (i in book.graph.sentInvites) runCatching { server.registerInvite(i) }
             for (g in book.pendingGroups) pushGroup(g.id)
             val account = book.account
-            val raw = server.socialAndRequests().third
+            val raw = server.socialSync()
             withContext(Dispatchers.Main.immediate) {
                 val got = book.sync(raw, account) ?: return@withContext
                 if (got.newRequests > 0) app.pistio.android.Diag.log("friends", "request_received", mapOf("count" to got.newRequests))
@@ -227,7 +227,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     }
 
     /** Friends and groups straight from a server reply (e.g. after shaking phones together). */
-    fun apply(st: PistioServer.SocialState) = book.server(st.friends, st.groups, book.account)
+    fun apply(st: SocialGraph) = book.server(st.friends, st.groups, book.account)
 
     // Groups
 
@@ -280,7 +280,7 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
         }
     }
 
-    private fun groupCall(lang: Lang, block: suspend () -> PistioServer.SocialState) {
+    private fun groupCall(lang: Lang, block: suspend () -> SocialGraph) {
         val account = book.account
         scope.launch {
             runCatching { block() }.onSuccess { st -> book.server(st.friends, st.groups, account) }

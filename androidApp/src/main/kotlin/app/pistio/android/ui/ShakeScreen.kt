@@ -50,16 +50,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pistio.android.AppViewModel
-import app.pistio.android.data.PistioServer
 import app.pistio.core.i18n.Speech
+import app.pistio.core.net.ShakePerson
 import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 
 private sealed interface ShakePhase {
     data object Ready : ShakePhase
     data object Searching : ShakePhase
-    data class Found(val people: List<PistioServer.ShakePerson>) : ShakePhase
-    data class Confirming(val person: PistioServer.ShakePerson) : ShakePhase
+    data class Found(val people: List<ShakePerson>) : ShakePhase
+    data class Confirming(val person: ShakePerson) : ShakePhase
     data class Friends(val name: String) : ShakePhase
     data object Nobody : ShakePhase
     data class Declined(val name: String) : ShakePhase
@@ -101,7 +101,7 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
         st.friends.any { it.id == id }
     }.getOrDefault(false)
 
-    fun confirm(p: PistioServer.ShakePerson) {
+    fun confirm(p: ShakePerson) {
         phase = ShakePhase.Confirming(p)
         scope.launch {
             phase = try {

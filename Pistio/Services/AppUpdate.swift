@@ -1,4 +1,5 @@
 import SwiftUI
+import Shared
 
 /// "A new version is available": this build and where it came from, and the newest build on that channel
 /// (GET /api/app/latest). Asked when the app comes to the front, at most every few hours, never on a timer.
@@ -27,16 +28,17 @@ final class AppUpdate {
         available = nil
     }
 
-    func check() async {
+    func check(_ server: PistioServer) async {
         guard let channel = Self.channel, Date().timeIntervalSince(lastCheck) > 4 * 3600 else { return }
         lastCheck = Date()
-        guard let latest = await PistioServer.latestBuild(channel: channel) else { return }
+        guard let latest = await server.latestBuild(channel: channel), let link = URL(string: latest.url) else { return }
         let dismissed = UserDefaults.standard.integer(forKey: "updateDismissedBuild")
-        guard latest.build > Self.build, latest.build > dismissed else { available = nil; return }
+        let build = Int(latest.build)
+        guard build > Self.build, build > dismissed else { available = nil; return }
         // App Store builds go to the App Store page, whatever the server says.
-        let url = channel == "appstore" ? URL(string: "https://apps.apple.com/app/pistio/id6848737771")! : latest.url
-        available = Available(version: latest.version, build: latest.build, url: url)
-        Diag.log("update", "available", ["build": latest.build, "channel": channel])
+        let url = channel == "appstore" ? URL(string: "https://apps.apple.com/app/pistio/id6848737771")! : link
+        available = Available(version: latest.version, build: build, url: url)
+        Diag.log("update", "available", ["build": build, "channel": channel])
     }
 }
 
