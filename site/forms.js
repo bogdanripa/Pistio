@@ -1,4 +1,4 @@
-// What the fields of /add-event and the staff's event page do: suggest resorts, finish web addresses, and show and shrink a photo.
+// What the fields of an event do, at /partners and on the staff's page: suggest resorts, finish web addresses, and show and shrink a photo.
 'use strict';
 window.PistioForms = (() => {
   // "Poiana Brasov" and "poiana brașov" are the same place to someone typing.
@@ -63,7 +63,7 @@ window.PistioForms = (() => {
 
   /**
    * A .snap field: its file input, preview and "Remove". Returns { photo(): shrunk photo, null, or throws when it can't be read;
-   * show(url): a picture that's already there }. [changed] hears of a new one, a removed one (null) and an unreadable one (undefined).
+   * show(url, removable): a picture that's already there }. [changed] hears of a new one, a removed one (null) and an unreadable one (undefined).
    */
   function photoField(root, changed = () => {}) {
     const input = root.querySelector('input[type=file]'), figure = root.querySelector('figure'), img = root.querySelector('img'), text = root.querySelector('figcaption'), choose = root.querySelector('.choose span'), drop = root.querySelector('.drop');
@@ -76,7 +76,7 @@ window.PistioForms = (() => {
       try { const p = await now; if (mine !== turn) return; draw(p.url, `${file.name}. ` + (p.width < 1000 ? `${NOTE} It’s only ${p.width} pixels wide, so it may look blurry.` : NOTE)); changed(p); } catch { if (mine === turn) { draw(null, ''); changed(undefined); } }
     });
     drop.addEventListener('click', () => { turn++; now = Promise.resolve(null); input.value = ''; draw(null, ''); changed(null); });
-    return { input, photo: () => now, show(url) { turn++; now = Promise.resolve(null); input.value = ''; draw(url, url ? NOTE : ''); } };
+    return { input, photo: () => now, show(url, removable = true) { turn++; now = Promise.resolve(null); input.value = ''; draw(url, url ? NOTE : ''); if (!removable) drop.hidden = true; } };
   }
-  return { plain, find, suggestResorts, webAddress, finishAddress, photoField };
+  return { plain, find, shrink, suggestResorts, webAddress, finishAddress, photoField };
 })();

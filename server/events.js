@@ -3,8 +3,9 @@
 //
 // - The feed is the same for everyone and carries each listing's audience rule. The phone decides what matches, so where
 //   someone is never comes here. The server knows only the home country, and uses it for "new event" pushes.
-// - Pushes, all through push.js: new listings (one a day at most, everything new in one notice), reminders and changes for
-//   saved events. Nothing routine from 21:00 to 8:00 where the recipient is, and nothing while they ski.
+// - Pushes, all through push.js: new listings (one a day at most, everything new in one notice); reminders, changes and the
+//   organizer's messages (partners.js) for the events someone is going to (event_saves). Nothing routine from 21:00 to 8:00
+//   where the recipient is, and nothing while they ski; only a message close to the event still comes, without sound.
 // - Every notice is claimed in event_notices first, so an event is announced or reminded of once per account and date,
 //   on however many phones. One that couldn't be sent is tried again while it's still useful.
 // - Only phones that say their time zone (builds with Events) get any.
@@ -65,6 +66,20 @@ CREATE TABLE IF NOT EXISTS event_notices (
   pushed boolean NOT NULL DEFAULT false,
   PRIMARY KEY (user_id, event_id, kind, occurrence)
 );
+-- Whose event it is: the Google address that manages it at /partners. Whoever made it, unless staff say otherwise.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS owner text;
+UPDATE events e SET owner = (SELECT lower(h.staff) FROM event_history h WHERE h.event_id = e.id ORDER BY h.id LIMIT 1) WHERE owner IS NULL;
+CREATE INDEX IF NOT EXISTS events_owner ON events(owner);
+-- What an organizer wrote to everyone going. One that was taken back stays, unseen, so that it still counts for the limit.
+CREATE TABLE IF NOT EXISTS event_messages (
+  id serial PRIMARY KEY,
+  event_id uuid NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  at double precision NOT NULL,
+  text text NOT NULL,
+  author text NOT NULL,
+  removed_at double precision
+);
+CREATE INDEX IF NOT EXISTS event_messages_event ON event_messages(event_id, id);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS home_country text;
 ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS tz text;
 `;
@@ -76,6 +91,10 @@ export const SETTLE_S = 30 * 60;
 /** At most one "new events" notice a day. */
 const DIGEST_EVERY_S = 20 * 3600;
 const CHANGE_TTL_S = 48 * 3600;
+/** From this long before the start until the end, a message can't wait for a ski day to finish. */
+const SOON_S = 3 * 3600;
+/** Someone going, as counted: not the stores' reviewers. */
+export const GOING = "(SELECT count(*)::int FROM event_saves s WHERE s.event_id = e.id AND s.user_id NOT LIKE 'review:%')";
 const MAX_TRIES = 4;
 /** Saves are deleted this long after the event, and marks of what was sent after two months. */
 const SAVE_KEPT_S = 30 * 86400;
@@ -93,10 +112,11 @@ export function eventJson(e) {
 
 export const isDiscoverable = (e, t) => e.status === 'published' && discoverableUntil(e.data) > t;
 
-/** What a notice says, in [lang]. kind: 'new' (one or several events), 'remind', 'change'. */
+/** What a notice says, in [lang]. kind: 'new' (one or several events), 'remind', 'change', 'message' (from its organizer). */
 export function noticeText(kind, events, lang, t, tz) {
   const say = texts(lang); const e = events[0]; const d = e.data;
   const title = d.title[say.lang] || d.title.en;
+  if (kind === 'message') return { title, body: e.message };
   const dates = dateRange(d, say.lang, localParts(t, tz).date.slice(0, 4));
   const about = [dates, placeOf(d, say.lang), ...(d.availability === 'soldOut' ? [say('eventSoldOut')] : [])].join(' · ');
   if (kind === 'new' && events.length > 1) {
@@ -115,7 +135,7 @@ export function noticeText(kind, events, lang, t, tz) {
   return { title: say(when, { title, time: d.startTime }), body: about };
 }
 
-export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = console }) {
+export function eventRoutes({ q, HttpError, readJson, now, push, RAW, limit = () => true, notifyAdmin = async () => {}, log = console }) {
   const publicEvent = async (slug) => {
     const e = (await q(`SELECT * FROM events WHERE slug = $1 AND status IN ${PUBLIC}`, [slug])).rows[0];
     if (!e) throw new HttpError(404, 'unknown_event');
@@ -140,10 +160,23 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = cons
       return RAW;
     },
 
-    /** What I saved, as it is now: only I see this. */
+    /** The events I'm going to, as they are now, with what their organizers wrote, newest first: only I see this. */
     'GET /api/event-saves': async (_req, me) => {
       const r = await q(`SELECT e.*, s.saved_at FROM event_saves s JOIN events e ON e.id = s.event_id WHERE s.user_id = $1 AND e.status IN ${PUBLIC} ORDER BY e.starts_at`, [me]);
-      return { now: now(), events: r.rows.map(eventJson) };
+      const said = (await q('SELECT id, event_id, at, text FROM event_messages WHERE event_id = ANY($1::uuid[]) AND removed_at IS NULL ORDER BY id DESC', [r.rows.map((e) => e.id)])).rows;
+      return { now: now(), events: r.rows.map((e) => {
+        const messages = said.filter((m) => m.event_id === e.id).slice(0, 50).map((m) => ({ id: String(m.id), at: m.at, text: m.text }));
+        return { ...eventJson(e), ...(messages.length ? { messages } : {}) };
+      }) };
+    },
+    /** An organizer's message that isn't all right: staff hear of it and can take it down. */
+    'POST /api/event-messages/:id/report': async (_req, me, { id }) => {
+      const m = /^\d{1,9}$/.test(id) ? (await q(`SELECT m.text, e.data, e.id FROM event_messages m JOIN events e ON e.id = m.event_id JOIN event_saves s ON s.event_id = e.id AND s.user_id = $2
+        WHERE m.id = $1 AND m.removed_at IS NULL`, [id, me])).rows[0] : null;
+      if (!m) throw new HttpError(404, 'unknown_message');
+      if (!limit(`event-report:${me}`)) throw new HttpError(429, 'too_many_requests');
+      notifyAdmin(`A message from a partner was reported: ${m.data.title.en}\n“${m.text}”\nhttps://pistioapp.com/admin/events/`).catch(() => {});
+      return { ok: true };
     },
     'PUT /api/event-saves/:id': async (_req, me, { id }) => {
       const t = now();
@@ -201,15 +234,15 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = cons
          WHERE NOT n.done AND n.tries < ${MAX_TRIES} AND n.at < $5 - 600 * n.tries
        RETURNING event_id`, [user, e.id, kind, occurrence, t])).rowCount > 0;
   }
-  const settle = (user, kind, list, pushed) => (list.length
-    ? q('UPDATE event_notices SET done = true, pushed = $3 WHERE user_id = $1 AND event_id = ANY($2::uuid[]) AND kind = $4 AND NOT done', [user, list, pushed, kind]) : null);
+  const settle = (user, kind, list, pushed, occurrence = null) => (list.length
+    ? q('UPDATE event_notices SET done = true, pushed = $3 WHERE user_id = $1 AND event_id = ANY($2::uuid[]) AND kind = $4 AND ($5::int IS NULL OR occurrence = $5) AND NOT done', [user, list, pushed, kind, occurrence]) : null);
 
   /** One notice to all of someone's phones, each in its language. */
-  async function send(p, kind, events, t, ttlS) {
+  async function send(p, kind, events, t, ttlS, { occurrence = null, quiet = false } = {}) {
     let sent = 0; const gone = [];
     for (const lang of new Set(p.tokens.map((x) => x.lang || 'en'))) {
       const out = await push.send(p.tokens.filter((x) => (x.lang || 'en') === lang), {
-        ...noticeText(kind, events, lang, t, p.tz), ttlS: Math.max(60, Math.round(ttlS)),
+        ...noticeText(kind, events, lang, t, p.tz), ttlS: Math.max(60, Math.round(ttlS)), ...(quiet ? { quiet } : {}),
         data: { kind: 'event', what: kind, ...(events.length === 1 ? { slug: events[0].slug } : {}) },
       });
       sent += out.sent; gone.push(...out.gone);
@@ -217,7 +250,7 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = cons
     if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
     // Nothing got through though there was a phone to send to: it stays claimed but not done, and is tried again.
     const failed = !sent && gone.length < p.tokens.length;
-    if (!failed) await settle(p.id, kind, events.map((e) => e.id), sent > 0);
+    if (!failed) await settle(p.id, kind, events.map((e) => e.id), sent > 0, occurrence);
     count(failed ? `${kind}_failed` : `${kind}_sent`);
     return sent;
   }
@@ -225,17 +258,16 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = cons
   let counts = {};
   const count = (k) => { counts[k] = (counts[k] || 0) + 1; };
 
-  /** Everyone with a phone that knows Events, and Events switched on; not while they ski. [only]: just these. */
-  async function people(t, only = null) {
+  /** Everyone with a phone that knows Events, and Events switched on; not while they ski, or marked busy with [skiers]. [only]: just these. */
+  async function people(t, only = null, { skiers = false } = {}) {
     const r = await q(
       `SELECT u.id, u.home_country, json_agg(json_build_object('token', p.token, 'platform', p.platform, 'env', p.env, 'lang', p.lang, 'tz', p.tz)
-                ORDER BY p.updated_at DESC) AS tokens
+                ORDER BY p.updated_at DESC) AS tokens,
+              (EXISTS (SELECT 1 FROM locations l WHERE l.user_id = u.id AND l.updated_at > $1) OR ${onlyDayPosition('u.id', '$2')}) AS busy
          FROM users u JOIN push_tokens p ON p.user_id = u.id
         WHERE p.tz IS NOT NULL AND u.id NOT LIKE 'review:%' AND ${allows('events', 'u.id')} AND ($3::text[] IS NULL OR u.id = ANY($3))
-          AND NOT EXISTS (SELECT 1 FROM locations l WHERE l.user_id = u.id AND l.updated_at > $1)
-          AND NOT ${onlyDayPosition('u.id', '$2')}
         GROUP BY u.id`, [t - RECORDING_WINDOW_S, t - DAY_POSITION_QUIET_S, only]);
-    return new Map(r.rows.map((u) => [u.id, { id: u.id, home: u.home_country, tokens: u.tokens, tz: isZone(u.tokens[0].tz) ? u.tokens[0].tz : 'Etc/UTC' }]));
+    return new Map(r.rows.filter((u) => skiers || !u.busy).map((u) => [u.id, { id: u.id, busy: u.busy, home: u.home_country, tokens: u.tokens, tz: isZone(u.tokens[0].tz) ? u.tokens[0].tz : 'Etc/UTC' }]));
   }
 
   let running = false;
@@ -245,7 +277,7 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = cons
     running = true; counts = {};
     try {
       let sent = 0;
-      for (const [name, step] of [['change', changes], ['remind', reminders], ['new', listings]]) {
+      for (const [name, step] of [['change', changes], ['message', messages], ['remind', reminders], ['new', listings]]) {
         try { sent += (await step(t)) || 0; } catch (e) { count(`${name}_error`); log.error(`events: ${name}`, e.message); }
       }
       if (Object.keys(counts).length) log.log(`events: ${JSON.stringify(counts)}`);
@@ -268,6 +300,28 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = cons
       sent += await send(p, 'change', [e], t, CHANGE_TTL_S - (t - e.changed_at));
       await q('UPDATE event_saves SET change_seq = $3 WHERE user_id = $1 AND event_id = $2 AND EXISTS (SELECT 1 FROM event_notices n WHERE n.user_id = $1 AND n.event_id = $2 AND n.kind = \'change\' AND n.occurrence = $3 AND n.done)',
         [p.id, e.id, e.change_seq]);
+    }
+    return sent;
+  }
+
+  /** What organizers wrote, to those who were going by then. When several waited (the night, a ski day), only the newest is pushed; all are on the event's page. */
+  async function messages(t) {
+    const due = (await q(
+      `SELECT x.* FROM (SELECT DISTINCT ON (s.user_id, m.event_id) e.*, s.user_id, m.id AS message_id, m.at AS message_at, m.text AS message
+          FROM event_messages m JOIN events e ON e.id = m.event_id JOIN event_saves s ON s.event_id = m.event_id AND s.saved_at <= m.at
+         WHERE m.removed_at IS NULL AND m.at > $1 AND e.status IN ${PUBLIC} ORDER BY s.user_id, m.event_id, m.id DESC) x
+        WHERE NOT EXISTS (SELECT 1 FROM event_notices n WHERE n.user_id = x.user_id AND n.event_id = x.id AND n.kind = 'message' AND n.occurrence >= x.message_id AND n.done)`,
+      [t - CHANGE_TTL_S])).rows;
+    if (!due.length) return 0;
+    const all = await people(t, due.map((e) => e.user_id), { skiers: true });
+    let sent = 0;
+    for (const e of due) {
+      const p = all.get(e.user_id); if (!p) continue;
+      const soon = e.status === 'published' && e.starts_at - t < SOON_S && e.ends_at > t; const night = isQuiet(t, p.tz);
+      // On skis: only close to the event. At night: only for that evening's event, not all week long at a festival.
+      if ((p.busy && !soon) || (night && !(soon && !isMultiDay(e.data)))) continue;
+      if (!(await claim(p.id, e, 'message', e.message_id, 'eventMessages', t))) continue;
+      sent += await send(p, 'message', [e], t, CHANGE_TTL_S - (t - e.message_at), { occurrence: e.message_id, quiet: p.busy || night });
     }
     return sent;
   }
@@ -311,6 +365,7 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = cons
 
   async function purge(t = now()) {
     await q('DELETE FROM event_saves s USING events e WHERE e.id = s.event_id AND e.ends_at < $1', [t - SAVE_KEPT_S]);
+    await q('DELETE FROM event_messages m USING events e WHERE e.id = m.event_id AND e.ends_at < $1', [t - SAVE_KEPT_S]);
     await q('DELETE FROM event_notices WHERE at < $1', [t - NOTICE_KEPT_S]);
   }
 
