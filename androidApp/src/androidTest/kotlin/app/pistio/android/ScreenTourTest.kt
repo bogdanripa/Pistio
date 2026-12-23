@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import app.pistio.android.data.PresenceManager
 import app.pistio.core.Coordinate
 import app.pistio.core.conditions.ResortConditions
@@ -414,7 +415,9 @@ class ScreenTourTest {
         step("event I'm going to, with messages") {
             vm { it.showEvent("demo-week") }
             rule.waitFor(hasTestTag("event_messages"))
-            shot("14-event-going"); down(); shot("14-event-going-below"); vm { it.showEvent("demo-race") }
+            shot("14-event-going"); down(); shot("14-event-going-below")
+            tapTag("message_more"); rule.waitText(texts.reportMessage); shot("14-event-message-menu"); T.device.pressBack()
+            vm { it.showEvent("demo-race") }
         }
         step("event sent to a group") {
             rule.tapText(texts.sendToAGroup)
@@ -509,12 +512,36 @@ class ScreenTourTest {
         step("webcams") { rule.waitText(cams[0].name); down(); shot("14-webcams") }
         step("webcam page") {
             rule.tapText(cams[0].name)
-            shot("14-webcam-loading")
-            Thread.sleep(12_000)
-            shot("14-webcam-page")
+            // A real page that never stops drawing: looking for texts with the rule would wait for it to stop, and fail.
+            letRun(1_000)
+            T.shot("14-webcam-loading")
+            letRun(12_000)
+            T.shot("14-webcam-page")
+            check(T.device.hasObject(By.text("webcamromania.ro"))) { "the page didn't open" }
             T.device.pressBack()
+            letRun(1_500)
+            rule.waitGone(hasText("webcamromania.ro")) // a tap while the page closes is lost
         }
         step("webcam offline") { rule.tapText(cams[1].name); rule.waitText(texts.checkYourInternetAndTry); shot("14-webcam-offline"); T.device.pressBack() }
+    }
+
+    /** Town names on the map of a big ski area: all of it on screen, closer, and one village (where they're gone). */
+    @Test fun t16_townNamesOnTheMap() {
+        start(T.AWAY)
+        rule.waitFor(hasTestTag("away_card"), 30_000)
+        val areas = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas
+        for ((id, slug) in listOf("ska-68b126bc31" to "les-3-vallees", "ska-b66cd0bd82" to "val-thorens")) step("towns $slug") {
+            val area = areas.first { it.id == id }
+            vm { it.visit(area) }
+            rule.waitUntil(120_000) { T.c.mapState.value?.first?.id == id }
+            Thread.sleep(12_000)
+            shot("16-towns-$slug")
+            for (zoom in listOf(11.0, 12.0, 13.0, 14.0)) {
+                T.panMap(scenario, area.box.center, zoom)
+                Thread.sleep(4_000)
+                shot("16-towns-$slug-zoom-${zoom.toInt()}")
+            }
+        }
     }
 
     private fun start(at: Coordinate, vararg switches: String, name: String = "Tester") {
@@ -523,6 +550,12 @@ class ScreenTourTest {
         T.inst.runOnMainSync { T.c.settings.update { it.copy(language = lang) } }
         scenario = T.launch()
         T.at(at)
+    }
+
+    /** Lets the app run without asking the rule anything: in a plain sleep the rule's clock stands still and nothing opens or closes. */
+    private fun letRun(ms: Long) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) { rule.mainClock.advanceTimeBy(100); Thread.sleep(100) }
     }
 
     /** A stop on the tour that fails is reported, and the tour goes on. */

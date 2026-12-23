@@ -36,8 +36,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Public
@@ -45,6 +47,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -78,6 +82,7 @@ import app.pistio.core.events.EventWords
 import app.pistio.core.events.EventsPage
 import app.pistio.core.events.EventsState
 import app.pistio.core.events.SkiEvent
+import app.pistio.core.i18n.Texts
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.Friend
 import app.pistio.core.map.Fuzzy
@@ -337,10 +342,24 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Words(words.sentAt(m), 13, color = Soft, modifier = Modifier.weight(1f))
                         if (m.id in x.reported) Words(t.reportedTitle, 15, FontWeight.ExtraBold, Soft, Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
-                        else Small(t.report) { on.report(m.id) }
+                        else MessageMenu(t) { on.report(m.id) }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Reporting a message is hardly ever used, so it's behind the dots. */
+@Composable
+private fun MessageMenu(t: Texts, onReport: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Box(Modifier.clip(CircleShape).clickable(role = Role.Button) { open = true }.testTag("message_more").size(48.dp), Alignment.Center) {
+            Icon(Icons.Filled.MoreHoriz, t.moreTab, Modifier.size(22.dp), tint = Soft)
+        }
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem(text = { Text(t.reportMessage) }, leadingIcon = { Icon(Icons.Filled.Flag, null) }, onClick = { open = false; onReport() })
         }
     }
 }
