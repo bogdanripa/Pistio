@@ -115,13 +115,16 @@ struct ReportTiles: View {
 /// It comes from the saved report, so it's still there when the sheet opens again, and it changes once it's sent.
 struct SentReport: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let way: MapWay?
 
     var body: some View {
         let sp = model.speech
         if let c = LiveReports.shared.latestMine(contributions: model.contributions.all, user: model.userId, resortId: model.map?.id,
                                                  wayId: way?.id, now: Date().epoch) {
-            HStack(spacing: 12) {
+            // Largest text: Undo under the words ("Anulează" broke in two beside them on an iPhone SE).
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 24)).foregroundStyle(Color.brandTeal).accessibilityHidden(true)
                 Text(SlopeCard.shared.sentLine(c: c, way: way, online: Connectivity.shared.online, sp: sp))
                     .font(.body(14, .semibold)).foregroundStyle(.white).fitLines(nil).padding(.vertical, 8)
@@ -132,12 +135,12 @@ struct SentReport: View {
                     withAnimation(.snappy) { model.contributions.dispute(c.id, by: model.userId) }
                 } label: {
                     Text(SlopeCard.shared.undo(sp: sp)).font(.body(14, .heavy)).foregroundStyle(Color.brandTeal)
-                        .padding(.horizontal, 10).frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+                        .padding(.horizontal, typeSize.isAccessibilitySize ? 0 : 10).frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("reportUndo")
             }
-            .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
+            .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, typeSize.isAccessibilitySize ? 12 : 6)
             .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
             .transition(.scale(scale: 0.95).combined(with: .opacity))
             .accessibilityElement(children: .contain)
@@ -159,6 +162,7 @@ struct NearbyReports: View {
     var wayID: String? = nil
     var limit = 6
     var title: String? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let sp = model.speech
@@ -179,8 +183,12 @@ struct NearbyReports: View {
     private func card(_ c: Contribution, sp: Speech, now: Double, canVote: Bool) -> some View {
         let way = c.wayId.flatMap { model.map?.ways[$0] }
         let mine = c.authorId == model.userId
+        // Largest text: one thing under the other ("Șterge" broke in two beside "Ce ai anunțat" on an iPhone SE).
+        let large = typeSize.isAccessibilitySize
+        let head = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        let ask = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
+            head {
                 Image(systemName: c.kind.reportSymbol).font(.system(size: 18, weight: .bold)).foregroundStyle(c.kind.onReportColor)
                     .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(c.kind.reportColor))
                 VStack(alignment: .leading, spacing: 4) {
@@ -191,15 +199,15 @@ struct NearbyReports: View {
                         .font(.body(12, .bold)).foregroundStyle(Color.brandNavy.opacity(0.8))
                     if wayID == nil, let way { WayBadge(way: way) }
                 }
-                Spacer(minLength: 0)
+                if !large { Spacer(minLength: 0) }
                 if let evidence = c.evidence, c.queuedVote == nil {
                     Label("\(evidence.confirmations)", systemImage: "person.2.fill").font(.body(12, .bold)).foregroundStyle(.secondary)
                 }
             }
-            if mine || canVote { HStack(spacing: 8) {
+            if mine || canVote { ask {
                 Text(mine ? sp.texts.yourReport : sp.texts.stillTrue)
                     .font(.body(13, .bold)).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
+                if !large { Spacer(minLength: 0) }
                 if !mine {
                     Button { model.contributions.confirm(c.id, by: model.userId) } label: {
                         Label(sp.texts.yesLabel, systemImage: "hand.thumbsup.fill").font(.body(14, .bold))
@@ -218,6 +226,7 @@ struct NearbyReports: View {
             } }
         }
         .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 20).fill(.white))
         .overlay(alignment: .leading) {
             UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 20).fill(c.kind.reportColor).frame(width: 6)

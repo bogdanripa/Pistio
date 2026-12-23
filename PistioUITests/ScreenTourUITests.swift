@@ -418,12 +418,19 @@ final class ScreenTourUITests: XCTestCase {
         row.tap()
         guard tap("showOnMap") else { return }
         shot("slope-card-largest-text")
-        for i in 1...8 { pageDown(); shot("slope-card-largest-text-\(i)") }
+        for i in 1...8 { pageDown(x: 0.02); shot("slope-card-largest-text-\(i)") } // beside the buttons: a slow drag on one sent a report
         for _ in 0..<8 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
         guard tap(id: "closedForGood.closed") else { return }
         sleep(1)
         shot("slope-card-closed-for-good-largest-text")
         _ = tap(id: "closedForGood.undo")
+        // A report just sent: the thanks with Undo, and my report's card with Remove.
+        let snow = el("slopeReport.GREAT_SNOW")
+        for _ in 0..<8 where !snow.isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
+        if tap(id: "slopeReport.GREAT_SNOW") {
+            sleep(1)
+            for i in 1...4 { pageDown(x: 0.02); shot("slope-card-reported-largest-text-\(i)") }
+        }
         closeCard()
     }
 
@@ -562,9 +569,9 @@ final class ScreenTourUITests: XCTestCase {
 
     private func tap(id: String, required: Bool = true) -> Bool { press(el(id), id, required: required) }
 
-    private func pageDown() {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
+    private func pageDown(x: CGFloat = 0.5) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.25)),
                    withVelocity: .slow, thenHoldForDuration: 0.5) // held at the end: half a screen, no fling (on a slow machine 0.2 s threw Settings to its end)
     }
 
