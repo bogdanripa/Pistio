@@ -249,7 +249,8 @@ class Router(val map: ResortMap) {
 
     private val elevation: Elevation get() = map.elevation
 
-    private val wayLength = HashMap<String, Double>()
+    /** Worked out once and never changed: routes are asked for from more than one thread. */
+    private val wayLength: Map<String, Double> by lazy { map.ways.values.filter { it.isLift }.associate { it.id to it.length } }
 
     /**
      * Riding edge [e] of lift [way]: its share of the whole ride, which is the crowd's median ride, else yours,
@@ -260,7 +261,7 @@ class Router(val map: ResortMap) {
                          profile: SkierProfile, conditions: RoutingConditions): Double {
         val known = conditions.liftRides[way.id] ?: profile.liftRide[way.id] ?: way.rideTime
             ?: return e.length / t.lineSpeed
-        val total = wayLength.getOrPut(way.id) { way.length }
+        val total = wayLength[way.id] ?: way.length
         if (total <= 0) return e.length / t.lineSpeed
         val nominal = total / t.lineSpeed
         if (known < nominal / 3 || known > nominal * 3) return e.length / t.lineSpeed

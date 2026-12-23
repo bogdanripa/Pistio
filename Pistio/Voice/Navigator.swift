@@ -187,12 +187,16 @@ final class Navigator {
         return navigate(to: WayEnds.shared.coordinate(way: way, end: end), name: WayEnds.shared.name(way: way, end: end, sp: sp), overview: overview)
     }
 
-    /// Top and bottom with their times from here, for the "Top or bottom?" buttons.
-    func endOptions(_ way: MapWay) -> [EndOption] {
+    /// Top and bottom with their times from here, for the "Top or bottom?" buttons. Two routes over the whole map:
+    /// worked out off the main thread, so the card opens at once and says "…" until they're there.
+    func endOptions(_ way: MapWay) async -> [EndOption] {
         guard let map = model.map else { return [] }
-        let me = model.recorder.lastPoint?.coordinate
-        return WayEnds.shared.options(way: way, map: map, router: model.router, from: inArea(me) ? me : nil,
-                                      profile: model.routingProfile, conditions: model.conditions, sp: model.speech)
+        let here = model.recorder.lastPoint?.coordinate
+        let me = inArea(here) ? here : nil
+        let router = model.router, profile = model.routingProfile, conditions = model.conditions, sp = model.speech
+        return await Task.detached(priority: .userInitiated) {
+            WayEnds.shared.options(way: way, map: map, router: router, from: me, profile: profile, conditions: conditions, sp: sp)
+        }.value
     }
 
     /// A lift is joined at its bottom station, a slope at its start.
