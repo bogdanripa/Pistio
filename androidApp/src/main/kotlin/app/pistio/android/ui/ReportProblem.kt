@@ -33,6 +33,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
@@ -70,6 +72,7 @@ import app.pistio.core.map.PointOfInterest
  * content, or the app misbehaving. About a slope or lift, a hut, or in general.
  * "Closed for good" is one of the choices for a slope or lift, from anywhere: it's gone from my map at once, with Undo here.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfInterest? = null, contributionId: String? = null, onDone: () -> Unit) {
     TrackScreen("report_problem")
@@ -107,9 +110,10 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Brand.Blue, letterSpacing = 1.5.sp)
             Text(sp.texts.whatsWrong.uppercase(), style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface)
-            if (way != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Text(sp.texts.about, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)); WayBadge(way, sp)
+            // Large text: the name goes on a line of its own.
+            if (way != null) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(sp.texts.about, Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                WayBadge(way, sp)
             } else poi?.let {
                 Text(sp.texts.aboutPart + sp.poiName(it, vm.map), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
