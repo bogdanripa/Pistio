@@ -95,4 +95,31 @@ class EventBookTest {
         for (l in listOf("https://pistioapp.com/i/abc", "https://evil.com/events/a", "https://pistioapp.com/events/", "pistio://invite/a", "https://pistioapp.com/events/a/b")) assertNull(EventLinks.slug(l), l)
         assertNull(EventLinks.slug(EventLinks.ADD_YOURS))
     }
+
+    @Test fun thePageTellsNothingOnFromNotLoaded() {
+        fun page(b: EventBook, loading: Boolean = false, failed: Boolean = false, who: Whereabouts = home) = b.page(who, words(), now, loading, failed)
+        assertEquals(EventsState.LOADING, page(EventBook(), loading = true).state); assertEquals(EventsState.FAILED, page(EventBook(), failed = true).state)
+        val none = EventBook().withFeed(list(), now)!!
+        assertEquals(EventsState.NOTHING, page(none).state); assertFalse(page(none).old)
+        val two = none.withFeed(list(event("a", "2027-01-02"), event("b", "2026-12-26")), now)!!
+        val p = page(two, failed = true)
+        assertEquals("b", p.next?.id); assertEquals(listOf("a"), p.sections.flatMap { it.events }.map { it.id }); assertTrue(p.old); assertTrue(p.hasNew); assertFalse(p.nearbyHint)
+        assertTrue(p.askCountry); assertFalse(page(two.livingIn(null)).askCountry)
+        assertTrue(page(two, who = Whereabouts("DE")).nearbyHint); assertEquals(EventsState.NOTHING, page(two, who = Whereabouts("DE")).state)
+    }
+
+    @Test fun theCountryFilledIn() {
+        assertEquals("RO", likelyHome("ro-RO", listOf("AT"), "AT")); assertEquals("RO", likelyHome("ro", emptyList(), null)); assertEquals("MD", likelyHome("ro_MD", emptyList(), null))
+        assertEquals("AT", likelyHome("en-GB", listOf("AT"), "DE")); assertEquals("DE", likelyHome("en", listOf("AT", "CH"), "DE"))
+        assertNull(likelyHome("en-US", emptyList(), null)); assertNull(likelyHome("en-US", emptyList(), "T1"))
+    }
+
+    @Test fun anEventInAChat() {
+        val e = one("a", "2027-03-13", ""","endDate":"2027-03-20"""")
+        assertEquals("E a · 13–20 March 2027 https://pistioapp.com/events/s-a", words().message(e))
+        assertEquals(EventInMessage("E a · 13–20 March 2027", "s-a"), EventLinks.inMessage(words().message(e)))
+        val long = e.copy(slug = "s".repeat(67), title = EventText("The longest name an event could ever have been given by anyone at all"))
+        assertTrue(words().message(long).length <= 140); assertEquals(long.slug, EventLinks.inMessage(words().message(long))?.slug)
+        assertNull(EventLinks.inMessage("see you at 5")); assertNull(EventLinks.inMessage("https://example.com/events/a")); assertEquals("", EventLinks.inMessage("https://pistioapp.com/events/a")?.words)
+    }
 }

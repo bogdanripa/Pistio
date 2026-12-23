@@ -1,6 +1,10 @@
 package app.pistio.core.events
 
 import app.pistio.core.i18n.Lang
+import app.pistio.core.map.Fuzzy
+import app.pistio.core.map.ResortInfo
+import app.pistio.core.map.SkiAreaCatalog
+import app.pistio.core.social.QuickMessages
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.Instant
@@ -72,6 +76,19 @@ data class EventBook(
 
     /** Some event asks which country I'm in: only then the outlines are read. */
     val needsCountry: Boolean get() = events.any { e -> (e.audience?.any ?: e.audience?.all).orEmpty().any { it.current != null } }
+    /** Some event could still turn out to be for me if the phone knew where I am. */
+    fun couldBeNearby(who: Whereabouts, now: Double): Boolean = who.at == null && events.any { it.isDiscoverable(now) && it.audience?.matches(who, it.pin) == Match.UNKNOWN
+        && (it.audience.any ?: it.audience.all).orEmpty().any { c -> c.current != null || c.within != null } }
+
+    /** Everything the Events tab shows. [loading], [failed]: the last try to get the list. */
+    fun page(who: Whereabouts, words: EventWords, now: Double, loading: Boolean, failed: Boolean): EventsPage {
+        val mine = forMe(who, now); val kept = savedNow(now)
+        val never = fetchedAt == 0.0
+        return EventsPage(mine.firstOrNull(), words.sections(mine.drop(1)), kept, askCountry = home == null && !homeAsked,
+            state = if (never && loading) EventsState.LOADING else if (never && failed) EventsState.FAILED else if (never) EventsState.LOADING
+                else if (mine.isEmpty()) EventsState.NOTHING else EventsState.LISTED,
+            old = failed && !never, nearbyHint = couldBeNearby(who, now), hasNew = hasNew(mine))
+    }
     fun isFresh(now: Double): Boolean = now - fetchedAt in 0.0..FRESH_S
 
     companion object {
@@ -98,6 +115,32 @@ data class EventBook(
 /** A titled part of the list. */
 data class EventSection(val title: String, val events: List<SkiEvent>)
 
+/** FAILED only when there has never been a list: later, the last one stays, marked as old. */
+enum class EventsState { LOADING, FAILED, NOTHING, LISTED }
+
+/** The Events tab: the next event large, the rest by when they are, and what I saved. */
+data class EventsPage(val next: SkiEvent?, val sections: List<EventSection>, val saved: List<SkiEvent>, val askCountry: Boolean, val state: EventsState,
+    val old: Boolean, val nearbyHint: Boolean, val hasNew: Boolean)
+
+/**
+ * The answer filled in to "Where do you live?": Romania for a phone in Romanian (Moldova when it says so), else the
+ * country the phone is in when that's certain, else the one its connection comes from; null when nothing says. The
+ * person confirms it or picks another.
+ */
+fun likelyHome(phoneLanguage: String, countries: List<String>, connection: String?): String? {
+    val tag = phoneLanguage.lowercase().split('-', '_')
+    if (tag.first() == "ro") return if ("md" in tag) "MD" else "RO"
+    return countries.singleOrNull() ?: connection?.takeIf { it in Countries.CODES }
+}
+
+/** The ski area an event is at, for its weather and webcams: the one around its pin, else the one called like its town. */
+fun SkiAreaCatalog.of(e: SkiEvent): ResortInfo? {
+    e.pin?.let { near(it.coordinate, 2_000.0).firstOrNull() }?.let { return it }
+    fun plain(s: String) = Fuzzy.stripAccents(s).filter { it.isLetterOrDigit() }
+    val town = plain(e.locality ?: return null)
+    return areas.firstOrNull { country(it.id) == e.country && plain(it.name) == town }
+}
+
 /** For the calendar: whole days by date, or two instants. */
 data class CalendarEntry(val title: String, val place: String, val notes: String, val allDay: Boolean, val startsAt: Double, val endsAt: Double,
     /** Midnight UTC of the first day, and of the day after the last: how calendars keep whole days. */
@@ -105,6 +148,10 @@ data class CalendarEntry(val title: String, val place: String, val notes: String
 
 /** Events in words, the same on both phones. Country names come from the phone ([country]: its name for a code). */
 class EventWords(private val lang: Lang, private val now: Double, private val zone: TimeZone, private val country: (String) -> String) {
+    /** [zoneId]: the phone's time zone. */
+    constructor(lang: Lang, now: Double, zoneId: String, country: (String) -> String) :
+        this(lang, now, runCatching { TimeZone.of(zoneId) }.getOrDefault(TimeZone.UTC), country)
+
     private val t = lang.texts
     private val months = t.monthNames.split(' ')
     private val weekdays = t.weekdayNames.split(' ')
@@ -163,14 +210,35 @@ class EventWords(private val lang: Lang, private val now: Double, private val zo
             utc(e.firstDay), utc(e.lastDay.plus(1, DateTimeUnit.DAY)), e.tz)
     }
 
+    fun title(e: SkiEvent): String = e.title.of(lang)
+    fun about(e: SkiEvent): String = e.description.of(lang)
+    fun price(e: SkiEvent): String? = if (e.free) t.eventFree else e.price
+
     /** What goes out with the link when I share it. */
     fun share(e: SkiEvent): String = "${e.title.of(lang)} · ${whenLine(e)}\n${EventLinks.web(e.slug)}"
+
+    /** The event as a message to a ski group: what and when in the room a message has, and its link, which the chat opens. */
+    fun message(e: SkiEvent): String {
+        val link = " " + EventLinks.web(e.slug); val room = QuickMessages.MAX_TEXT - link.length
+        val title = e.title.of(lang); val full = "$title · ${dates(e)}"
+        val words = if (full.length <= room) full else if (title.length <= room) title else title.take(room - 1).substringBeforeLast(' ') + "…"
+        return words + link
+    }
 }
+
+/** A chat message that is an event: what it says without the link, and which event. */
+data class EventInMessage(val words: String, val slug: String)
 
 object EventLinks {
     /** "Add your own event": the public form. Not under /events/, which opens the app itself. */
     const val ADD_YOURS = "https://pistioapp.com/add-event"
     fun web(slug: String): String = "https://pistioapp.com/events/$slug"
+
+    /** The event a message ends with, or null for any other message. */
+    fun inMessage(text: String): EventInMessage? {
+        val link = text.trim().substringAfterLast(' ')
+        return slug(link)?.takeIf { link.startsWith("https://") }?.let { EventInMessage(text.trim().removeSuffix(link).trim(), it) }
+    }
 
     /** The event a link is about: pistioapp.com/events/<slug> or pistio://events/<slug>; null for any other link. */
     fun slug(link: String): String? = Regex("""^(?:https://(?:www\.)?pistioapp\.com/events/|pistio://events/)([a-z0-9-]{1,80})/?(?:[?#].*)?$""").find(link.trim())?.groupValues?.get(1)

@@ -6,6 +6,8 @@ import app.pistio.core.events.EventPin
 import app.pistio.core.events.EventText
 import app.pistio.core.events.SkiEvent
 import app.pistio.core.events.Whereabouts
+import app.pistio.core.events.of
+import app.pistio.core.map.SkiAreaCatalog
 import kotlinx.serialization.json.*
 import java.io.File
 import kotlin.test.Test
@@ -41,8 +43,9 @@ class EventRulesTest {
         }
     }
 
+    private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "shared/catalog/countries.tsv").isFile }
+
     @Test fun whichCountry() {
-        val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "shared/catalog/countries.tsv").isFile }
         val map = Countries.parse(File(root, "shared/catalog/countries.tsv").readText())
         fun at(lat: Double, lon: Double, accuracy: Double = 20.0) = map.around(Coordinate(lat, lon), accuracy)
         assertEquals(listOf("RO"), at(45.35, 25.55), "Sinaia")
@@ -55,5 +58,13 @@ class EventRulesTest {
         assertEquals(emptyList(), at(35.0, -40.0), "the Atlantic")
         assertEquals(listOf("BG", "HU", "MD", "PL", "RO", "RS", "SK", "UA"), at(45.9, 25.0, 400_000.0), "a fix that could be anywhere around")
         assertTrue("VA" in at(41.903, 12.453) && "IT" in at(41.903, 12.453))
+    }
+
+    @Test fun whichResort() {
+        val catalog = SkiAreaCatalog.parse(File(root, "shared/catalog/skiareas.tsv").readText())
+        fun at(town: String?, country: String, pin: EventPin? = null) = catalog.of(SkiEvent("x", "x", title = EventText("x"), tz = "UTC", startDate = "2027-01-01", locality = town, country = country, pin = pin))?.name
+        assertEquals(listOf("Les Deux Alpes", "Val Thorens", "Livigno", "Serre-Chevalier"), listOf(at("Les Deux Alpes", "FR"), at("Val Thorens", "FR"), at("Livigno", "IT"), at("Serre Chevalier", "FR")))
+        assertEquals("Sinaia", at("Anywhere", "RO", EventPin(45.36, 25.52)))
+        assertEquals(null, at("Bucharest", "RO")); assertEquals(null, at("Livigno", "FR")); assertEquals(null, at(null, "FR"))
     }
 }
