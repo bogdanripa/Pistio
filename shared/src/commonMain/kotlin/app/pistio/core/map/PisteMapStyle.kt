@@ -2,6 +2,7 @@ package app.pistio.core.map
 
 import app.pistio.core.Coordinate
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.ln
@@ -11,7 +12,7 @@ import kotlin.math.pow
 import kotlin.math.tan
 
 /** What a label on the piste map is. */
-enum class MapSymbol { AREA, LIFT, PISTE_NUMBER, PISTE_NAME, STATION, RESTAURANT, BAR, TOILETS }
+enum class MapSymbol { AREA, TOWN, LIFT, PISTE_NUMBER, PISTE_NAME, STATION, RESTAURANT, BAR, TOILETS }
 
 /**
  * One thing written or drawn on the piste map. [minZoom] is the Web Mercator zoom from which it shows.
@@ -35,7 +36,7 @@ data class MapLabel(
 /**
  * The look of a printed piste map, shared by the apps: bold slope lines in the European colours with
  * a white edge, numbers in coloured discs along each run, thin black lifts with station blocks and
- * their number and name along the cable, area names in capitals, huts, bars and WCs (green when
+ * their number and name along the cable, area names in capitals, the towns of an area with several, huts, bars and WCs (green when
  * they're at slope level). Colours are ARGB.
  */
 object PisteMapStyle {
@@ -102,11 +103,24 @@ object PisteMapStyle {
     /** Station blocks show from here: further out they're specks, and a huge area has hundreds of them. */
     const val STATION_ZOOM = 14.5
 
+    /**
+     * Towns are named from these zooms: the first few, best known ones, then more as you come closer. From [TOWNS_UNTIL]
+     * a valley fills the screen, slope numbers take over, and the base map names every village itself.
+     */
+    private val TOWN_ZOOMS = listOf(6 to 8.5, 18 to 10.0, Int.MAX_VALUE to 11.25)
+    const val TOWNS_UNTIL = 13.5
+    /** Text size of a town's name (screen points): smaller than an area's. */
+    const val TOWN_SIZE = 13.0
+
     /** Everything to write on [map], unfiltered. Recompute when the map changes, not on every frame. */
     fun labels(map: ResortMap): List<MapLabel> {
         val out = mutableListOf<MapLabel>()
         for (p in map.places) if (p.isArea) {
             out += MapLabel("area-${p.id}", MapSymbol.AREA, p.name.uppercase(), p.destination, 11.5, wayId = p.wayId)
+        }
+
+        map.towns.forEachIndexed { i, t ->
+            out += MapLabel("town-$i", MapSymbol.TOWN, t.name, t.at, TOWN_ZOOMS.first { i < it.first }.second)
         }
 
         // Runs: one disc per numbered run, more on long ones; names only for runs without a number.
@@ -176,14 +190,15 @@ object PisteMapStyle {
      * A past day's map (the Logbook): [labels] of its resort, with the runs and lifts skied that day ([ways]) named
      * [DAY_ZOOM_BOOST] zoom levels further out, so the whole day fits on screen with its slope numbers and lift
      * names. Runs match by their label (number or name) and colour, since a run's disc sits on one of its parts.
-     * Everything else shows from its usual zoom; [visible] still keeps labels apart.
+     * Everything else shows from its usual zoom; [visible] still keeps labels apart. No towns: this map is about the
+     * day's own runs.
      */
     fun dayLabels(labels: List<MapLabel>, ways: List<MapWay>): List<MapLabel> {
         val lifts = ways.filter { it.isLift }.map { it.id }.toSet()
         val runs = ways.filter { it.type == WayType.PISTE }.mapNotNull { w ->
             (w.ref?.takeIf { it.isNotBlank() } ?: w.name?.takeIf { it.isNotBlank() })?.let { it.lowercase() to w.signedDifficulty }
         }.toSet()
-        return labels.map { l ->
+        return labels.filter { it.symbol != MapSymbol.TOWN }.map { l ->
             val skied = when (l.symbol) {
                 MapSymbol.LIFT -> l.wayId in lifts
                 MapSymbol.PISTE_NUMBER, MapSymbol.PISTE_NAME -> (l.text.lowercase() to l.difficulty) in runs
@@ -209,7 +224,7 @@ object PisteMapStyle {
             return out
         }
         val out = mutableListOf<MapLabel>()
-        for (l in labels.filter { zoom >= it.minZoom }.sortedBy { priority(it) }) {
+        for (l in labels.filter { zoom >= it.minZoom && (it.symbol != MapSymbol.TOWN || zoom < TOWNS_UNTIL) }.sortedBy { priority(it) }) {
             val (x, y0) = pixel(l.at, zoom)
             val y = y0 + offsetY(l.symbol)
             val (w, h) = size(l)
@@ -226,10 +241,25 @@ object PisteMapStyle {
 
     private const val CELL = 128.0
 
+    /**
+     * Whether town [l] would be written under the name of another ski area at [pill] on the zoomed-out map: those are
+     * markers of their own, which [visible] doesn't know about. The town gives way.
+     */
+    fun underAreaName(l: MapLabel, pill: Coordinate, pillName: String, zoom: Double): Boolean {
+        if (l.symbol != MapSymbol.TOWN) return false
+        val (x, y) = pixel(l.at, zoom)
+        val (px, py) = pixel(pill, zoom)
+        val (w, h) = size(l)
+        // The wider of the two apps' pills (Android writes up to 22 letters on one line, the iPhone wraps to two).
+        val pw = 8.0 * min(pillName.length, 22) + 44
+        return abs(x - px) < (w + pw) / 2 && abs(y - py) < (h + AREA_PILL_HEIGHT) / 2
+    }
+    private const val AREA_PILL_HEIGHT = 44.0
+
     /** Lower is placed first. Huts come before lift names: on a ski map, lunch matters. */
     private fun priority(l: MapLabel): Int = when (l.symbol) {
         MapSymbol.AREA -> 0
-        MapSymbol.STATION -> 1
+        MapSymbol.TOWN, MapSymbol.STATION -> 1 // Towns are already in order, the best known first.
         MapSymbol.RESTAURANT, MapSymbol.BAR -> if (l.toilets == ToiletLevel.SLOPE_LEVEL) 2 else 3
         MapSymbol.TOILETS -> if (l.toilets == ToiletLevel.SLOPE_LEVEL) 2 else 7
         MapSymbol.PISTE_NUMBER -> 4
@@ -240,6 +270,7 @@ object PisteMapStyle {
     /** Approximate footprint in screen points, generous so text never collides. */
     private fun size(l: MapLabel): Pair<Double, Double> = when (l.symbol) {
         MapSymbol.AREA -> 11.0 * l.text.length + 10 to 22.0
+        MapSymbol.TOWN -> 7.5 * l.text.length + 26 to 30.0 // with air around: names, not a list
         MapSymbol.LIFT -> 6.5 * l.text.length + 8 + 18 to 18.0 // + the lift icon ahead of the name
         MapSymbol.PISTE_NUMBER -> 24.0 to 24.0
         MapSymbol.PISTE_NAME -> 6.5 * l.text.length + 8 to 16.0

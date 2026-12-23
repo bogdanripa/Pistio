@@ -196,6 +196,7 @@ fun SkiMap(
         val t0 = System.nanoTime()
         piste?.faded = fadedPistes
         piste?.dayWays = dayWays
+        piste?.areaNames = items.filterIsInstance<MapItem.Area>().map { it.at to it.name }
         val old = HashMap(made)
         made.clear()
         var created = 0

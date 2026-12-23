@@ -536,6 +536,10 @@ struct PisteLabelView: View {
             }
                 .offset(y: -8)
                 .rotationEffect(.degrees(label.angle))
+        case .town:
+            // Taps go through to the slope or lift under the name.
+            Text(label.text).font(.system(size: style.TOWN_SIZE, weight: .semibold))
+                .foregroundStyle(Color(argb: style.AREA_TEXT)).haloed().allowsHitTesting(false)
         case .area:
             Text(label.text).font(.system(size: 19, weight: .bold, design: .serif))
                 .foregroundStyle(Color(argb: style.AREA_TEXT)).haloed()
