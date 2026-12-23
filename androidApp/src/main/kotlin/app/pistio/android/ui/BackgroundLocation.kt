@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,6 +66,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.android.Diag
 import app.pistio.core.i18n.Speech
+import com.google.android.gms.common.api.ResolvableApiException
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.location.Priority
 
 /** "Allow all the time" granted now: re-read whenever the screen comes back (the user may have been to Settings). */
 @Composable
@@ -216,6 +223,46 @@ fun BackgroundLocationOnce(vm: AppViewModel) {
     if (show) BackgroundLocationDisclosure(vm, "first_run") { show = false }
 }
 
+/** Google Location Accuracy is off: why that matters, and Android's own question to turn it on. Gone once it's on. */
+@Composable
+private fun AccuracyOff(vm: AppViewModel, sp: Speech) {
+    val context = LocalContext.current
+    val presence = vm.container.presence
+    var off by remember { mutableStateOf(presence.accuracyOff()) }
+    val look = {
+        val now = presence.accuracyOff()
+        if (now != off) {
+            Diag.log("permission", "accuracy_changed", mapOf("on" to !now))
+            if (!now) presence.refresh("accuracy")
+        }
+        off = now
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { look() }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) { // turned on in Android's settings meanwhile
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) look() }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    if (!off) return
+    LaunchedEffect(Unit) { Diag.log("permission", "accuracy_off") }
+    Text(sp.texts.cantTellWhenYouArrive, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    TextButton(onClick = {
+        Diag.log("ui", "tap", mapOf("control" to "accuracy_on"))
+        val settings = { runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } }
+        val request = LocationSettingsRequest.Builder()
+            .addLocationRequest(LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000).build()).setAlwaysShow(true).build()
+        LocationServices.getSettingsClient(context).checkLocationSettings(request)
+            .addOnSuccessListener { look(); if (off) settings() }
+            .addOnFailureListener { e ->
+                val question = (e as? ResolvableApiException)?.let { IntentSenderRequest.Builder(it.resolution).build() }
+                if (question == null || runCatching { ask.launch(question) }.isFailure) settings()
+            }
+    }, Modifier.heightIn(min = 48.dp).testTag("accuracy_on"), contentPadding = PaddingValues(0.dp)) {
+        Text(sp.texts.turnOn)
+    }
+}
+
 /** More > Notifications: "Start my ski day automatically", and the way to "Allow all the time" when it's missing. */
 @Composable
 fun AutoStartSetting(vm: AppViewModel, sp: Speech) {
@@ -241,5 +288,6 @@ fun AutoStartSetting(vm: AppViewModel, sp: Speech) {
             Text(sp.texts.needsLocationAllowAllThe)
         }
     }
+    if (s.autoStartDay && granted) AccuracyOff(vm, sp)
     if (disclose) BackgroundLocationDisclosure(vm, "settings") { disclose = false }
 }
