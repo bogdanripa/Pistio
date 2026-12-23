@@ -65,6 +65,12 @@ class EventRulesTest {
         fun at(town: String?, country: String, pin: EventPin? = null) = catalog.of(SkiEvent("x", "x", title = EventText("x"), tz = "UTC", startDate = "2027-01-01", locality = town, country = country, pin = pin))?.name
         assertEquals(listOf("Les Deux Alpes", "Val Thorens", "Livigno", "Serre-Chevalier"), listOf(at("Les Deux Alpes", "FR"), at("Val Thorens", "FR"), at("Livigno", "IT"), at("Serre Chevalier", "FR")))
         assertEquals("Sinaia", at("Anywhere", "RO", EventPin(45.36, 25.52)))
+        assertEquals("Livigno", at("Livigno", "IT", EventPin(46.5386, 10.1357)), "a bigger neighbour's box covers it too")
+        val same = catalog.areas.groupBy { it.name to catalog.country(it.id) }.values.first { it.size > 1 && it[0].name.isNotEmpty() && it[0].box.center.distanceTo(it[1].box.center) > 20_000 }.take(2)
+        for (r in same) {
+            val c = r.box.center
+            assertEquals(r.id, catalog.of(SkiEvent("x", "x", title = EventText("x"), tz = "UTC", startDate = "2027-01-01", locality = r.name, country = catalog.country(r.id)!!, pin = EventPin(c.latitude, c.longitude)))?.id, "two called ${r.name}")
+        }
         assertEquals(null, at("Bucharest", "RO")); assertEquals(null, at("Livigno", "FR")); assertEquals(null, at(null, "FR"))
     }
 }

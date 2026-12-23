@@ -136,12 +136,16 @@ fun likelyHome(phoneLanguage: String, countries: List<String>, connection: Strin
     return countries.singleOrNull() ?: connection?.takeIf { it in Countries.CODES }
 }
 
-/** The ski area an event is at, for its weather and webcams: the one around its pin, else the one called like its town. */
+/**
+ * The ski area an event is at, for its weather and webcams: the one called like its town (the closest to the pin when
+ * several are), else the one around its pin. The name goes first because boxes of big areas reach over their neighbours'.
+ */
 fun SkiAreaCatalog.of(e: SkiEvent): ResortInfo? {
-    e.pin?.let { near(it.coordinate, 2_000.0).firstOrNull() }?.let { return it }
+    val pin = e.pin?.coordinate
     fun plain(s: String) = Fuzzy.stripAccents(s).filter { it.isLetterOrDigit() }
-    val town = plain(e.locality ?: return null)
-    return areas.firstOrNull { country(it.id) == e.country && plain(it.name) == town }
+    val town = plain(e.locality.orEmpty())
+    val named = if (town.isEmpty()) emptyList() else areas.filter { country(it.id) == e.country && plain(it.name) == town }
+    return if (pin == null) named.firstOrNull() else named.minByOrNull { distance(it, pin) } ?: near(pin, 2_000.0).firstOrNull()
 }
 
 /** For the calendar: whole days by date, or two instants. */
