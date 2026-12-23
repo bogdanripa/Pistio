@@ -80,8 +80,8 @@ data class RoutingConditions(
     val now: Double,
     /** When the skier sets off: lift waits are looked up for the time each lift is reached. */
     val departAt: Double = now,
-    /** Lifts stop boarding at this time (null: no limit). */
-    val liftsCloseAt: Double? = null,
+    /** When each lift opens and closes today (null: no limit). */
+    val liftHours: LiftHours? = null,
     /** Reported or measured queue (s) per lift way id: replaces the default dead time when longer. */
     val queueDelay: Map<String, Double> = emptyMap(),
     /** Lift ids whose [queueDelay] is live (skiers measured or reported it in the last half hour). */
@@ -171,8 +171,12 @@ data class Route(
     val destinationNode: Int,
     /** Slopes on this route the skier asked to avoid: there was no other way ("Only way down includes black 12"). */
     val avoidedSlopes: List<String> = emptyList(),
-    /** The lifts on it have closed for the day: this is the way for when they open. */
+    /** Its lifts aren't running at this time: this is the way for when they open ([RouteAdvice.closedLine] says why). */
     val liftsClosed: Boolean = false,
+    /** With [liftsClosed]: they open later today, at this time ("08:30"). */
+    val liftsOpenAt: String? = null,
+    /** With [liftsClosed]: only going by the usual closing time, as nobody knows the hours here. */
+    val liftsClosedAssumed: Boolean = false,
 ) {
     /** "Red 53 → Chairlift Fortini → Blue 12". */
     val summary: String
@@ -232,7 +236,7 @@ class Router(val map: ResortMap) {
                 val t = way.liftType ?: return null
                 var cost = rideTime(way, t, e, profile, conditions)
                 if (e.boardsLift) {
-                    conditions.liftsCloseAt?.let { if (conditions.now + elapsed > it) return null }
+                    cost += openingWait(way, conditions, elapsed) ?: return null
                     cost += LiftWaits.estimate(way, t, profile, conditions, elapsed).seconds + LiftWaits.UNLOAD
                 }
                 cost
@@ -248,6 +252,14 @@ class Router(val map: ResortMap) {
             }
         }
     }
+
+    /** Seconds until [lift] opens for a skier reaching it after [elapsed]; null when it's shut by then. */
+    private fun openingWait(lift: app.pistio.core.map.MapWay, conditions: RoutingConditions, elapsed: Double): Double? =
+        when (val b = conditions.liftHours?.boarding(lift, conditions.departAt + elapsed)) {
+            null -> 0.0
+            is LiftHours.Boarding.Yes -> b.wait
+            else -> null
+        }
 
     private val elevation: Elevation get() = map.elevation
 
@@ -396,7 +408,7 @@ class Router(val map: ResortMap) {
                 val w = if (board) LiftWaits.estimate(way, way.liftType!!, profile, conditions, elapsed - dt) else null
                 steps += RouteStep(e.wayId, speech.shortName(way), way.type, e.length, dt, map.nodes[e.to],
                     startIndex = geometry.size - 2, endIndex = geometry.size - 1, startNode = e.from, endNode = e.to,
-                    wait = w?.seconds ?: 0.0,
+                    wait = (w?.seconds ?: 0.0) + if (board) openingWait(way, conditions, elapsed - dt) ?: 0.0 else 0.0,
                     liveWait = w?.source == WaitSource.LIVE,
                     waitSource = w?.source?.key ?: "", waitAt = w?.at ?: 0.0)
             }
@@ -437,13 +449,29 @@ class Router(val map: ResortMap) {
         return null
     }
 
+    /** [r], marked with why its first lift that isn't running keeps the skier from taking it now. */
+    private fun shut(r: Route, hours: LiftHours, conditions: RoutingConditions): Route {
+        var at = conditions.departAt
+        for (s in r.steps) {
+            val lift = map.ways[s.wayId]?.takeIf { it.isLift && !s.riding }
+            when (val b = lift?.let { hours.boarding(it, at) }) {
+                is LiftHours.Boarding.NotYet -> return r.copy(liftsClosed = true, liftsOpenAt = app.pistio.core.map.DayHours.clock(b.opens.opens))
+                is LiftHours.Boarding.Closed -> return r.copy(liftsClosed = true, liftsClosedAssumed = b.assumed)
+                is LiftHours.Boarding.Yes -> at += b.wait
+                null -> {}
+            }
+            at += s.duration
+        }
+        return r.copy(liftsClosed = true)
+    }
+
     /**
      * "Take me there": like [route], but after the lifts close it still gives the way (for when they open),
      * marked [Route.liftsClosed], rather than nothing.
      */
     fun directions(from: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
         route(from, toNode, profile, conditions)
-            ?: conditions.liftsCloseAt?.let { route(from, toNode, profile, conditions.copy(liftsCloseAt = null))?.copy(liftsClosed = true) }
+            ?: conditions.liftHours?.let { h -> route(from, toNode, profile, conditions.copy(liftHours = null))?.let { shut(it, h, conditions) } }
 
     fun route(from: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
         route(toNode, tree(from, profile, conditions), profile, conditions, 0.0, from)
@@ -473,7 +501,7 @@ class Router(val map: ResortMap) {
     fun directions(from: Coordinate, riding: app.pistio.core.map.MapWay?, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
         if (riding == null) directions(from, toNode, profile, conditions)
         else routeFromLift(riding, from, toNode, profile, conditions)
-            ?: conditions.liftsCloseAt?.let { routeFromLift(riding, from, toNode, profile, conditions.copy(liftsCloseAt = null))?.copy(liftsClosed = true) }
+            ?: conditions.liftHours?.let { h -> routeFromLift(riding, from, toNode, profile, conditions.copy(liftHours = null))?.let { shut(it, h, conditions) } }
 
     /**
      * On [lift] at [at]: the rest of the ride to its top (time from where you are along the line and the lift's ride

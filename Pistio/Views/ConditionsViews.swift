@@ -497,7 +497,8 @@ struct ResortPageView: View {
                         Button { Analytics.tap("open_slope_map", ["area": info.id]); model.visit(info) } label: {
                             Label(sp.texts.openSlopeMap, systemImage: "map")
                                 .font(.body(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10)
-                                .background(Color.brandTeal, in: Capsule()).foregroundStyle(Color.brandNavy)
+                                // A pill on one line; on several (large text) a round end would run into the icon.
+                                .background(Color.brandTeal, in: RoundedRectangle(cornerRadius: 20)).foregroundStyle(Color.brandNavy)
                         }
                         .padding(.top, 12)
                         .accessibilityIdentifier("openSlopeMap")
@@ -541,6 +542,11 @@ struct ResortPageView: View {
             // A count only, and only when someone is there ("0 skiers" helps nobody).
             if let c, c.skiersToday > 0 { stat("\(c.skiersToday)", c.skiersToday == 1 ? sp.texts.pistioSkierToday : sp.texts.pistioSkiersToday) }
         }
+        Label(LiftHours.companion.today(areaId: info.id, map: model.resorts.loadedMap(info.id), now: Date().epoch).resortLine(sp: sp), systemImage: "clock.fill")
+            .font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityIdentifier("resortHours")
     }
 
     private func stat(_ value: String, _ label: String) -> some View {

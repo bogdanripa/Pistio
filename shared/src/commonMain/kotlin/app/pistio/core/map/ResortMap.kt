@@ -91,6 +91,8 @@ data class MapWay(
     val hint: String? = null,
     /** Lifts: the ride from bottom to top (s), from OSM `aerialway:duration` when mapped. */
     val rideTime: Double? = null,
+    /** Lifts: when it takes skiers, as mapped (OSM `opening_hours`, see [OpeningHours]); read through `LiftHours`. */
+    val hours: String? = null,
     /**
      * Connectors: on foot (stairs, a footpath with no grooming). Other connectors (station exits, short gaps,
      * groomed cat tracks) are skied or skated.
@@ -225,6 +227,11 @@ data class ResortMap(
 ) {
     /** Every node's height, estimated from the map alone (tagged heights, lifts going up, slopes going down). */
     val elevation: Elevation by lazy { Elevation.of(this) }
+
+    /** Lifts' own mapped schedules by way id, read once: routes and lift cards ask for them all the time. */
+    internal val liftSchedules: Map<String, OpeningHours> by lazy {
+        ways.values.filter { it.isLift }.mapNotNull { w -> OpeningHours.parse(w.hours)?.let { w.id to it } }.toMap()
+    }
 
     /** Worked out once: screens and navigation ask for it on every update, and a big area has tens of thousands of nodes. */
     val boundingBox: BoundingBox? by lazy { BoundingBox.enclosing(nodes) }
