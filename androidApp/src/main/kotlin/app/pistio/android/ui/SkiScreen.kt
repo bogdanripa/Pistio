@@ -186,18 +186,11 @@ fun PistioRoot(vm: AppViewModel) {
                     Triple(Tab.SKI, sp.texts.ski, Icons.Filled.DownhillSkiing),
                     Triple(Tab.FRIENDS, sp.texts.friends, Icons.Filled.Groups),
                     Triple(Tab.LOGBOOK, sp.texts.logbook, Icons.Filled.Book),
-                    Triple(Tab.EVENTS, sp.texts.events, Icons.Filled.Event),
+                    Triple(Tab.EVENTS, sp.texts.eventsTab, Icons.Filled.Event),
                     Triple(Tab.MORE, sp.texts.moreTab, Icons.Filled.Menu),
                 )
-                // The labels grow with the phone's text up to 1.3, as far as the longest one has room.
                 val labelStyle = androidx.compose.material3.MaterialTheme.typography.labelMedium.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0f, androidx.compose.ui.unit.TextUnitType.Sp))
-                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                val phoneWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-                val labelScale = androidx.compose.runtime.remember(sp.lang, density, phoneWidth) {
-                    val room = with(density) { ((phoneWidth - 8 * (tabs.size - 1)) / tabs.size - 1).dp.toPx() }
-                    minOf(minOf(density.fontScale, 1.3f) / density.fontScale, room / tabs.maxOf { measurer.measure(it.second, labelStyle, softWrap = false).size.width })
-                }
+                val labelSize = tabLabelSize(tabs.map { it.second }, labelStyle, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
                 tabs.forEach { (t, label, icon) ->
                     val badge = if (t == Tab.FRIENDS) requests.incoming.size + unread else 0
                     NavigationBarItem(selected = tab == t, onClick = { vm.tab.value = t },
@@ -206,8 +199,8 @@ fun PistioRoot(vm: AppViewModel) {
                             else if (t == Tab.EVENTS && newEvents) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge(containerColor = Brand.Signal) }) { Icon(icon, null) }
                             else Icon(icon, null)
                         },
-                        // One line, always whole, all the same size ([labelScale]).
-                        label = { Text(label, maxLines = 1, softWrap = false, style = labelStyle.copy(fontSize = labelStyle.fontSize * labelScale)) })
+                        // One line, always whole, all the same size ([tabLabelSize]).
+                        label = { Text(label, maxLines = 1, softWrap = false, style = labelStyle.copy(fontSize = labelSize)) })
                 }
             }
         },
