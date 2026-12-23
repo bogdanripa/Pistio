@@ -89,6 +89,9 @@ object PisteMapStyle {
     fun liftWidth(zoom: Double): Double = (0.55 * (zoom - 11.0)).coerceIn(1.2, 3.0)
     fun casingWidth(zoom: Double): Double = if (zoom < 13) 1.0 else 2.0
 
+    /** A closed lift's dots are bigger than its cable is wide: that thin, they'd look like a white line. */
+    fun closedLiftWidth(zoom: Double): Double = liftWidth(zoom) * 1.7
+
     /**
      * A slope or lift that's closed today: round dots of its own colour on its white edge. Dotted lines mean only
      * this, everywhere on the map. The dash pattern (screen points) for a line [width] wide with

@@ -270,10 +270,11 @@ class PisteMapOverlay(
         line.strokeCap = Paint.Cap.ROUND
         if (b.closedLifts.isEmpty) return
         b.closedLifts.transform(m, path)
-        line.strokeWidth = lw + 2 * cw; line.color = fade(PisteMapStyle.CASING.c())
+        val dw = PisteMapStyle.closedLiftWidth(zoom).toFloat() * d * k
+        line.strokeWidth = dw + 2 * cw; line.color = fade(PisteMapStyle.CASING.c())
         canvas.drawPath(path, line)
-        line.pathEffect = dots(lw)
-        line.strokeWidth = lw; line.color = fade(PisteMapStyle.LIFT.c())
+        line.pathEffect = dots(dw)
+        line.strokeWidth = dw; line.color = fade(PisteMapStyle.LIFT.c())
         canvas.drawPath(path, line)
         line.pathEffect = null
     }

@@ -261,6 +261,7 @@ struct ResortOverlay: MapContent {
     @MapContentBuilder private var lines: some MapContent {
         let k = faded ? 0.6 : 1.0, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
+        let closedLift = showClosed ? style.closedLiftWidth(zoom: zoom) * k : lw
         let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
         let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
         let pistes = layers.lines(layers.pistes, zoom: zoom, view: view)
@@ -272,8 +273,9 @@ struct ResortOverlay: MapContent {
             MapPolyline(coordinates: l.coords).stroke(l.color.opacity(a), style: l.closed ? dots(pw) : round(pw))
         }
         ForEach(lifts, id: \.id) { l in
-            MapPolyline(coordinates: l.coords).stroke(casing, style: round(lw + 2 * cw))
-            MapPolyline(coordinates: l.coords).stroke(lift, style: l.closed ? dots(lw) : StrokeStyle(lineWidth: lw))
+            let w = l.closed ? closedLift : lw
+            MapPolyline(coordinates: l.coords).stroke(casing, style: round(w + 2 * cw))
+            MapPolyline(coordinates: l.coords).stroke(lift, style: l.closed ? dots(w) : StrokeStyle(lineWidth: lw))
         }
     }
 
@@ -295,6 +297,7 @@ struct ResortOverlay: MapContent {
     @MapContentBuilder private var nets: some MapContent {
         let k = (faded ? 0.6 : 1.0) / stretch, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
+        let closedLift = showClosed ? style.closedLiftWidth(zoom: zoom) * k : lw
         let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
         // The whole level is replaced at once, so its overlays are always added in this order.
         ForEach([layers.level(zoom: zoom)], id: \.id) { level in
@@ -305,7 +308,7 @@ struct ResortOverlay: MapContent {
                 NetOverlay(net: lifts, color: casing, width: lw + 2 * cw)
                 NetOverlay(net: lifts, color: lift, width: lw)
             }
-            closedLines(level.closedLifts, width: lw * stretch, edge: cw * stretch, opacity: a)
+            closedLines(level.closedLifts, width: closedLift * stretch, edge: cw * stretch, opacity: a)
         }
     }
 }
