@@ -49,6 +49,14 @@ test('every area gets a gzipped file with the licence; a second run fetches noth
   assert.deepEqual(await run(), { moved: 0, fetched: 0, failed: 0 });
 });
 
+test("a map someone will want is fetched ahead of its turn, once; one that's there is only kept fresh", async () => {
+  const [s, w, n, e] = areas.find((a) => a.id === 'ska-a').box; const spot = { lat: (s + n) / 2, lon: (w + e) / 2 };
+  assert.equal(await maps.prepare(spot), 'ska-a'); await maps.prepare(spot);
+  for (let i = 0; i < 100 && !objects.size; i++) await new Promise((r) => setTimeout(r, 20));
+  await maps.prepare(spot); assert.deepEqual([...objects.keys()], ['v1/ska-a.json']); assert.equal(asked.length, 1);
+  assert.equal(await maps.prepare({ lat: 0, lon: 0 }), null);
+});
+
 test('the same map gives the same bytes, whatever time the map server says it is', () => {
   assert.equal(tidy(osm(3, 'monday')).text, tidy(osm(3, 'tuesday')).text);
 });

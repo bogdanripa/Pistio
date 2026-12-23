@@ -136,6 +136,14 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     return row?.points ?? null;
   }
 
+  /** Someone will look at [spot] soon (an event there was published): its area's map is fetched ahead of its turn if it has none, and kept fresh. */
+  async function prepare(spot) {
+    const a = findArea(areas, { center: spot });
+    if (!a) return null;
+    if (!(await q('UPDATE map_files SET opened_at = $2 WHERE id = $1', [a.id, now()])).rowCount) want(a);
+    return a.id;
+  }
+
   /**
    * The background job for every area whose map was published before its points were worked out, or whose terrain
    * couldn't be read then. New and refreshed maps get theirs in publish().
@@ -259,5 +267,5 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     } finally { running = false; }
   }
 
-  return { get, run, due, publish, points, fillPoints, dropClosed, dropFrom, fetchAgain };
+  return { get, run, due, publish, points, prepare, fillPoints, dropClosed, dropFrom, fetchAgain };
 }

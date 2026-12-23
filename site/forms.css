@@ -1,0 +1,63 @@
+/* Form fields, on /add-event and the staff pages: one look for every control, none of the browser's own.
+   A field is a label.field: span.name (with an optional small), the control, and a line for what's wrong. */
+[hidden]{display:none!important}
+.field{display:block;font-weight:800;color:var(--navy);min-width:0}
+.field .name{display:block;line-height:1.5;margin:0 0 6px}
+.field small,.tick small{font-weight:500;color:var(--muted)}
+.field :is(input,select,textarea){-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;box-sizing:border-box;margin:0;padding:11px 14px;min-height:52px;font:500 17px/1.5 Manrope,system-ui,sans-serif;color:var(--navy);background:#fff;border:2px solid #cfd8ea;border-radius:14px;text-align:left;scroll-margin-top:130px}
+.field textarea{min-height:130px;resize:vertical}
+.field ::placeholder{color:#7f8bab;opacity:1}
+.field :is(input,select,textarea):hover{border-color:#a9b8d6}
+.field :is(input,select,textarea):focus-visible{outline:3px solid var(--teal);outline-offset:0;border-color:var(--blue)}
+.field :is(input,select,textarea):disabled{background:#eef2f9;color:var(--muted);border-color:#dfe5f1}
+.field [aria-invalid=true]{border-color:var(--signal)}
+.field select{padding-right:46px;text-overflow:ellipsis;cursor:pointer;background-repeat:no-repeat;background-position:right 16px center;background-size:16px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23051840' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 5.5 5 5 5-5'/%3E%3C/svg%3E")}
+.field input[list]::-webkit-calendar-picker-indicator{display:none!important}
+.field input::-webkit-calendar-picker-indicator{cursor:pointer;margin:0;padding:4px;opacity:.75}
+.field input::-webkit-date-and-time-value{text-align:left}
+.err{display:block;color:#a32108;font-weight:700;font-size:15px;line-height:1.4;margin-top:6px}
+
+/* Side by side: names, boxes and errors each keep one line, however long a name is. */
+.row{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));grid-template-rows:auto auto auto;gap:0 18px}
+.row>.field{display:grid;grid-row:span 3;grid-template-rows:subgrid;align-content:start}
+.row>.field>.name{align-self:end}
+.row>.tick{grid-area:2/2;align-self:center}
+@media(min-width:901px){.row.four{--n:4}}
+@media(max-width:900px){.row.four>.field:nth-child(n+3){margin-top:18px}}
+@media(max-width:560px){.row,.row.four{--n:1;grid-template-rows:none;gap:18px}.row>.field,.row.four>.field:nth-child(n){display:block;grid-row:auto;margin:0}.row>.tick{grid-area:auto}.row.pair{--n:2;gap:0 12px;grid-template-rows:auto auto auto}.row.pair>.field{display:grid;grid-row:span 3}}
+
+/* Checkboxes and radio buttons: a navy border, teal when chosen */
+.tick{display:flex;flex-wrap:wrap;gap:0 12px;align-items:center;min-height:52px;font-weight:600;color:var(--navy);cursor:pointer}
+.tick>span:not(.err){flex:1;min-width:0;line-height:1.45}
+.tick .err{flex:0 0 100%;margin:0}
+.tick input{-webkit-appearance:none;appearance:none;flex:none;width:28px;height:28px;margin:0;border:2px solid var(--navy);border-radius:9px;background:#fff center/18px no-repeat;cursor:pointer;scroll-margin-top:130px}
+.tick input:hover{border-color:var(--blue)}
+.tick input:checked{background-color:var(--teal);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23051840' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.4 3.4L13 4.8'/%3E%3C/svg%3E")}
+.tick input:focus-visible{outline:3px solid var(--teal);border-color:var(--blue)}
+.tick input[aria-invalid=true]{border-color:var(--signal)}
+
+fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0;font-weight:800;color:var(--navy);line-height:1.5}fieldset .hint{margin:2px 0 6px!important;font-size:15px;line-height:1.5;color:var(--muted)}
+fieldset .tick{padding:6px 0;box-sizing:border-box}.tick input[type=radio]{border-radius:50%}.tick input[type=radio]:checked{background-image:radial-gradient(circle,var(--navy) 0 5px,transparent 6px);background-size:100%}
+.more{margin:6px 0 4px 40px;max-width:380px}
+
+/* A list of suggestions under a box */
+.pick{display:block;position:relative}
+.pick ul{position:absolute;z-index:5;top:calc(100% + 6px);left:0;right:0;margin:0;padding:6px;list-style:none;background:#fff;border:2px solid #cfd8ea;border-radius:14px;box-shadow:0 14px 40px rgba(5,24,64,.18);max-height:320px;overflow:auto}
+.pick li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;margin:0;padding:11px 12px;min-height:48px;box-sizing:border-box;border-radius:10px;font-weight:700;line-height:1.5;color:var(--navy);cursor:pointer;overflow-wrap:anywhere}
+.pick li small{font-size:15px}
+.pick li[aria-selected=true],.pick li:hover{background:#e6edff}
+
+/* A photo: a button of ours over the browser's, and the picture as the app crops it */
+.snap{font-weight:800;color:var(--navy)}
+.snap .name{display:block;line-height:1.5}
+.snap p.hint{max-width:none;margin:2px 0 12px;font-weight:500;font-size:15px;line-height:1.5;color:var(--muted)}
+.snap .choose{position:relative;display:inline-flex;align-items:center;gap:10px;min-height:52px;box-sizing:border-box;padding:10px 22px;border:2px solid var(--blue);border-radius:999px;color:var(--blue);background:#fff;font-size:16px;cursor:pointer}
+.snap .choose:hover{background:#e6edff}
+.snap .choose:focus-within{outline:3px solid var(--teal)}
+.snap .choose input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;font-size:0}
+.snap .buttons{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.snap .drop{border:0;background:none;min-height:48px;padding:0 10px;font:800 16px Manrope,system-ui,sans-serif;color:#a32108;cursor:pointer}
+.snap figure{margin:0 0 12px;max-width:420px}
+.snap img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;background:#e3e9f6}
+.snap figcaption{overflow-wrap:anywhere;margin-top:6px;font-weight:500;font-size:15px;line-height:1.5;color:var(--muted)}

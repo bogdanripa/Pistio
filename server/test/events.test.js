@@ -1,6 +1,7 @@
 // Events against a real Postgres (TEST_DATABASE_URL), with a made-up clock and pushes that go nowhere.
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import http from 'node:http';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
@@ -8,7 +9,7 @@ import { createApp, migrate } from '../server.js';
 const url = process.env.TEST_DATABASE_URL;
 const ADMIN = '/api/admin/events';
 let pool, server, base, app, t, fail = false;
-const pushes = []; const logged = [];
+const prepared = []; const pushes = []; const logged = [];
 const push = { send: async (tokens, msg) => { if (fail) return { sent: 0, gone: [], skipped: 0 }; pushes.push({ to: tokens.map((x) => x.token), ...msg }); return { sent: tokens.length, gone: [], skipped: 0 }; } };
 const CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
 const verify = async (x) => { if (x === 'bad') throw Error('bad'); return { id: `google:${x}`, name: x, email: `${x}@example.com`, emailVerified: true, audience: CLIENT }; };
@@ -21,7 +22,7 @@ before(async () => {
   pool = new pg.Pool({ connectionString: url });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(pool);
-  app = createApp({ pool, verify, push, overpass: {}, env, eventOptions: { sweepMs: 0, now: () => t, log, fetcher: turnstile },
+  app = createApp({ pool, verify, push, overpass: {}, env, maps: { prepare: async (spot) => { prepared.push(spot); } }, eventOptions: { sweepMs: 0, now: () => t, log, fetcher: turnstile },
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 }, briefingTiming: { sweepMs: 0 } });
   server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -44,7 +45,7 @@ async function skier(sub, { home, tz = 'Europe/Bucharest', lang = 'en', phones =
   return s;
 }
 async function staff(path, body, { who = 'staff', origin = 'https://pistioapp.com' } = {}) {
-  const r = await fetch(`${base}${ADMIN}/${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', origin, cookie: `__Secure-pistioEvents=${who}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await fetch(`${base}${ADMIN}/${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', origin, cookie: `__Secure-pistioStaff=${who}` }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, body: await r.json() };
 }
 const RO = { any: [{ home: ['RO'] }, { current: ['RO'] }] };
@@ -65,8 +66,23 @@ test('only staff get in, only from our own page', async () => {
   assert.equal((await staff('save', { data: {}, action: 'save' }, { origin: 'https://evil.example' })).status, 403);
   assert.equal((await staff('list')).status, 200);
   assert.equal((await staff('constructor')).status, 404);
-  const p = await fetch(base + ADMIN); assert.equal(p.status, 200); assert.match(p.headers.get('content-security-policy'), /nonce-/);
-  assert.doesNotMatch(await p.text(), /staff@example/);
+  // Reports are for others; signed out is an answer, not an error.
+  const get = async (path, who) => { const r = await fetch(`${base}/api/admin/${path}`, { headers: { cookie: `__Secure-pistioStaff=${who}` } }); return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() }; };
+  assert.equal((await get('analytics', 'staff')).status, 403);
+  assert.deepEqual(await get('session', 'staff'), { status: 200, cache: 'no-store', body: { email: 'staff@example.com', roles: { events: true, analytics: false } } });
+  assert.deepEqual((await get('session', 'stranger')).body, { email: null, roles: {} });
+});
+
+test('the staff pages are files of the website; without the slash you get there too', async () => {
+  for (const [from, to] of [['/admin', '/admin/'], ['/admin/events', '/admin/events/'], ['/admin/analytics', '/admin/analytics/']]) {
+    const r = await fetch(base + from, { redirect: 'manual' }); assert.equal(r.status, 302, from); assert.equal(r.headers.get('location'), to);
+  }
+  const site = new URL('../../site/', import.meta.url); const script = readFileSync(new URL('admin/staff.js', site), 'utf8');
+  assert.ok(script.includes(CLIENT), 'the sign-in asks for the client the server accepts');
+  for (const page of ['admin/index.html', 'admin/events/index.html', 'admin/analytics/index.html']) {
+    const html = readFileSync(new URL(page, site), 'utf8'); assert.match(html, /noindex/); assert.doesNotMatch(html, /@gmail|<script>/);
+    for (const [, file] of html.matchAll(/(?:src|href)="(\/[^"]+\.(?:css|js|png))"/g)) assert.ok(existsSync(new URL(file.slice(1), site)) || file.startsWith('/assets/'), file);
+  }
 });
 
 test('a draft is nowhere to be seen; an incomplete one cannot be published', async () => {
@@ -166,13 +182,12 @@ test('changes reach those who saved it, and the old reminder never comes', async
   assert.deepEqual(h[3].changes, { startDate: ['2027-01-10', '2027-01-12'] });
 });
 
-test('Snow Fest comes in once, as drafts, without what has started', async () => {
-  assert.equal((await staff('seed', {})).body.added, 5); assert.equal((await staff('seed', {})).body.added, 0); assert.equal((await feed()).length, 0);
-  const { events } = (await staff('list')).body;
-  assert.ok(events.every((e) => e.status === 'draft' && !e.data.pin && JSON.stringify(e.data.audience) === JSON.stringify(RO)));
-  for (const e of events) assert.equal((await edit(e, 'publish')).status, 200);
-  const list = await feed(); assert.deepEqual(list.map((e) => e.startDate), ['2027-01-02', '2027-01-03', '2027-01-09', '2027-03-13', '2027-03-20']); assert.equal(list[1].availability, 'soldOut');
-  await pool.query('DELETE FROM events'); t = at('2027-01-05T10:00:00Z'); assert.equal((await staff('seed', {})).body.added, 3);
+test("publishing an event gets its resort's map ready; a draft or a sent-in one doesn't", async () => {
+  prepared.length = 0;
+  const draft = (await staff('save', { data: listing(), action: 'save' })).body.event; assert.deepEqual(prepared, []);
+  await edit(draft, 'publish'); assert.equal(prepared.length, 1); assert.ok(Math.abs(prepared[0].lat - 45.3) < 0.1, 'Val Thorens, by its name');
+  await publish(concert({ pin: { lat: 45.5, lon: 25.5 } })); assert.deepEqual(prepared[1], { lat: 45.5, lon: 25.5 });
+  await publish(concert({ venue: 'Somewhere', title: { en: 'C', ro: 'C' } })); assert.equal(prepared.length, 2);
 });
 
 test('pictures: only real ones we may use', async () => {
@@ -202,7 +217,11 @@ test('the preview works out who sees it and what the notices say', async () => {
 
 const CF = { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret' };
 const sentIn = (x = {}) => ({ title: 'Night race', startDate: '2027-02-06', locality: 'Sinaia', country: 'RO', allowed: true, token: 'ok', ...x });
-const send = (b) => call('POST', '/api/event-submissions', null, b);
+let ip = 0; // each from somewhere else: only so many an hour from one place
+const send = async (b) => {
+  const r = await fetch(`${base}/api/event-submissions`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': `192.0.2.${++ip}` }, body: JSON.stringify(b) });
+  return { status: r.status, body: await r.json() };
+};
 
 test('the public form: closed without its keys, asks for little, lets only people in', async () => {
   assert.equal((await send(sentIn())).body.error, 'closed'); assert.match(await (await fetch(`${base}/add-event`)).text(), /Not open right now/);
@@ -235,6 +254,28 @@ test('a sent-in event becomes a draft once, with its photo, and goes after 180 d
   assert.equal((await staff('submission', { id: a.id, use: true })).status, 409);
   await staff('submission', { id: b.id, use: false }); assert.equal((await staff('list')).body.submissions.length, 0);
   await app.eventForm.purge(t + 181 * 86400); assert.equal((await pool.query('SELECT 1 FROM event_submissions')).rowCount, 0);
+});
+
+test('the sender can say who should see it; the draft is pinned to the resort and starts with that', async () => {
+  const names = (await (await fetch(`${base}/api/resort-names`)).json()).resorts;
+  assert.ok(names.some(([n, c]) => n === 'Sinaia' && c === 'RO')); assert.deepEqual(names.filter(([n]) => n === 'Avoriaz' || n === 'Madonna di Campiglio').map(([, c]) => c), ['IT', 'FR']); assert.equal(new Set(names.map(String)).size, names.length);
+  Object.assign(env, CF);
+  const drafted = async (x) => {
+    assert.deepEqual((await send(sentIn(x))).body, { ok: true }); const [s] = (await staff('list')).body.submissions;
+    return [s.show, (await staff('submission', { id: s.id, use: true })).body];
+  };
+  try {
+    const cases = [[{ show: 'everyone', locality: 'SINAIA' }, 'Everyone', { everyone: true }], [{ show: 'near', showKm: '100' }, 'Skiers within 100 km', { any: [{ within: 100 }] }],
+      [{ show: 'either', showFrom: 'RO' }, 'Skiers from Romania, and everyone in Sinaia', { any: [{ home: ['RO'] }, { within: 25 }] }],
+      [{ show: 'both', showFrom: 'RO' }, 'Skiers from Romania while they’re in Sinaia', { all: [{ home: ['RO'] }, { within: 25 }] }], [{ show: 'all your friends' }, '', undefined]];
+    for (const [x, words, audience] of cases) {
+      const [show, { event }] = await drafted(x); assert.equal(show, words); assert.deepEqual(event.data.audience, audience); assert.ok(Math.abs(event.data.pin.lat - 45.36) < 0.1, 'Sinaia');
+      assert.equal((await staff('preview', { data: event.data })).body.problems.pin, undefined);
+    }
+    const [, { event }] = await drafted({ show: 'near', locality: 'Some village' }); assert.equal(event.data.pin, undefined);
+    assert.match((await staff('preview', { data: event.data })).body.problems.audience, /map pin/); // for staff to add
+    assert.deepEqual(Object.keys((await send(sentIn({ show: 'both' }))).body.problems), ['showFrom']);
+  } finally { for (const k of Object.keys(CF)) delete env[k]; }
 });
 
 test('the country a request comes from is offered, never kept', async () => {
