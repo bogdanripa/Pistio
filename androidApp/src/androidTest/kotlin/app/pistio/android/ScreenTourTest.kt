@@ -499,6 +499,8 @@ class ScreenTourTest {
             Thread.sleep(12_000)
             T.shot("14-webcam-page")
             T.device.pressBack()
+            Thread.sleep(1_500)
+            rule.waitGone(hasText("webcamromania.ro")) // a tap while the page closes is lost
         }
         step("webcam offline") { rule.tapText(cams[1].name); rule.waitText(texts.checkYourInternetAndTry); shot("14-webcam-offline"); T.device.pressBack() }
     }
