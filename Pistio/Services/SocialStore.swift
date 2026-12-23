@@ -16,6 +16,7 @@ struct InviteWelcome: Identifiable {
 /// Friends, groups, sent invites and lift/slope nicknames, stored on the phone in the same JSON
 /// format as Android, and synced with the friends server: invites I send are registered there,
 /// opening one makes us friends on both phones, and the server's friend list wins on every sync.
+/// What changes and when is decided in the shared SocialBook; here are the files, the calls and what the views watch.
 @MainActor
 @Observable
 final class SocialStore {
@@ -42,34 +43,78 @@ final class SocialStore {
     @ObservationIgnored var onChange: () -> Void = {}
     /// Called with every GET /api/social reply (quick messages ride along with it).
     @ObservationIgnored var onSocialReply: (String) -> Void = { _ in }
-    @ObservationIgnored private var synced = false
     @ObservationIgnored private let dir = FileStore.directory("social")
 
     init(server: PistioServer) { self.server = server }
+
+    @ObservationIgnored private lazy var book: SocialBook = {
+        let d = UserDefaults.standard
+        return SocialBook(graph: FileStore.readText(graphURL), requests: FileStore.readText(requestsURL), seenDays: Set(d.stringArray(forKey: "seenFriendDays") ?? []),
+                          mode: Self.loadMode(), madeUp: madeUp) { [weak self] part in
+            self?.changed(part)
+        }
+    }()
+    private var now: Double { Date().epoch }
+
+    /// Saved and shown.
+    private func changed(_ part: SocialBook.Part) {
+        let d = UserDefaults.standard
+        switch part {
+        case .graph:
+            let count = graph.friends.count
+            graph = book.graph
+            write(book.graphJson, to: graphURL)
+            if graph.friends.count != count { onChange() }
+        case .requests:
+            requests = book.requests
+            write(book.requestsJson, to: requestsURL)
+        case .seenDays:
+            seenFriendDays = book.seenDays
+            if !fake { d.set(Array(seenFriendDays), forKey: "seenFriendDays") }
+        case .mode:
+            let other = mode.groupId != book.mode.groupId
+            mode = book.mode
+            d.set(mode.groupId, forKey: "skiModeGroup")
+            d.set(mode.lastActiveAt, forKey: "skiModeAt")
+            if other { onModeChange() }
+        case .blocked:
+            blocked = book.blocked
+        default: break
+        }
+    }
+
+    private func write(_ text: String?, to url: URL) {
+        if let text { FileStore.writeText(text, to: url) } else { FileStore.remove(url) }
+    }
+
     private var graphURL: URL { dir.appendingPathComponent("social.json") }
     private var aliasURL: URL { dir.appendingPathComponent("aliases.json") }
     private var requestsURL: URL { dir.appendingPathComponent("requests.json") }
 
     func load() {
-        if let g = FileStore.read(graphURL, { try PistioJson.shared.decodeSocial(s: $0) }) { graph = g }
         if let a = FileStore.read(aliasURL, { try PistioJson.shared.decodeAliases(s: $0) }) { aliases = a }
-        if let r = FileStore.read(requestsURL, { PistioJson.shared.decodeFriendRequests(s: $0) }) { requests = r }
+        graph = book.graph
+        requests = book.requests
+        seenFriendDays = book.seenDays
         #if DEBUG
-        // Simulator screenshots (launch with -fakeFriendRequests YES): one request in, one out. Never in App Store builds.
-        if UserDefaults.standard.bool(forKey: "fakeFriendRequests") {
-            requests = FriendRequests(
-                incoming: [FriendRequest(id: "fake-in", from: RequestPerson(id: "fake:bogdan", name: "Bogdan", picture: nil), to: nil, createdAt: Date().epoch - 600)],
-                outgoing: [FriendRequest(id: "fake-out", from: nil, to: RequestPerson(id: "fake:sergiu", name: "Sergiu", picture: nil), createdAt: Date().epoch - 300)],
-                accepted: [FriendRequest(id: "fake-ok", from: nil, to: RequestPerson(id: "fake:ana", name: "Ana", picture: nil), createdAt: Date().epoch - 60)],
-                skiing: [FriendSkiing(id: "fake-day1", friendId: "fake:filip", name: "Filip", areaName: "Madonna di Campiglio", at: Date().epoch - 120),
-                         FriendSkiing(id: "fake-day2", friendId: "fake:daniel", name: "Daniel", areaName: "Madonna di Campiglio", at: Date().epoch - 60)])
-            seenFriendDays = []
-            switch UserDefaults.standard.string(forKey: "fakeFriendScene") {
-            case "friends": putOff = ["fake-in"]  // the request answered "Later": the Friends tab with the accepted banner
-            case "day": requests = FriendRequests(incoming: [], outgoing: requests.outgoing, accepted: [], skiing: requests.skiing)
-            default: break
-            }
-        }
+        // The request answered "Later": the Friends tab with the accepted banner.
+        if fake, UserDefaults.standard.string(forKey: "fakeFriendScene") == "friends" { putOff = ["fake-in"] }
+        #endif
+    }
+
+    /// Simulator screenshots (launch with -fakeFriendRequests YES): one request in, one out. Never in App Store builds.
+    private var madeUp: FriendRequests? {
+        #if DEBUG
+        guard fake else { return nil }
+        let day = UserDefaults.standard.string(forKey: "fakeFriendScene") == "day"
+        return FriendRequests(
+            incoming: day ? [] : [FriendRequest(id: "fake-in", from: RequestPerson(id: "fake:bogdan", name: "Bogdan", picture: nil), to: nil, createdAt: now - 600)],
+            outgoing: [FriendRequest(id: "fake-out", from: nil, to: RequestPerson(id: "fake:sergiu", name: "Sergiu", picture: nil), createdAt: now - 300)],
+            accepted: day ? [] : [FriendRequest(id: "fake-ok", from: nil, to: RequestPerson(id: "fake:ana", name: "Ana", picture: nil), createdAt: now - 60)],
+            skiing: [FriendSkiing(id: "fake-day1", friendId: "fake:filip", name: "Filip", areaName: "Madonna di Campiglio", at: now - 120),
+                     FriendSkiing(id: "fake-day2", friendId: "fake:daniel", name: "Daniel", areaName: "Madonna di Campiglio", at: now - 60)])
+        #else
+        return nil
         #endif
     }
 
@@ -81,35 +126,22 @@ final class SocialStore {
         #endif
     }
 
-    private func saveRequests(_ r: FriendRequests) {
-        requests = r
-        FileStore.writeText(PistioJson.shared.encodeFriendRequests(r: r), to: requestsURL)
-    }
-
-    /// Friends, groups and requests from a server reply that carries them all (accept / decline / cancel).
-    private func applyReply(_ s: String) {
-        if let g = try? PistioJson.shared.decodeServerSocial(s: s), s.contains("\"friends\"") {
-            save(graph.withServer(serverFriends: g.friends, serverGroups: g.groups))
-        }
-        saveRequests(PistioJson.shared.decodeFriendRequests(s: s))
-    }
-
     // MARK: Friend requests
 
     /// "Bogdan wants to be your friend" → Accept / Decline.
     func answer(_ r: FriendRequest, accept: Bool, lang: Lang) {
         let name = r.from?.name ?? ""
-        saveRequests(requests.withoutIncoming(id: r.id))
+        book.answered(r: r)
         Diag.log("friends", accept ? "request_accepted" : "request_declined")
         guard !fake else {
             if accept { requestNote = FriendRequestPrompt.shared.accepted(name: name, lang: lang) }
             return
         }
-        let server = self.server
+        let server = self.server, account = book.account
         Task {
             do {
-                applyReply(try await server.answerFriendRequest(r.id, accept: accept))
-                if accept { requestNote = FriendRequestPrompt.shared.accepted(name: name, lang: lang) }
+                book.reply(raw: try await server.answerFriendRequest(r.id, accept: accept), account: account)
+                if accept, account == book.account { requestNote = FriendRequestPrompt.shared.accepted(name: name, lang: lang) }
             } catch {
                 Diag.log("friends", "request_answer_failed", ["status": PistioServer.status(of: error)], level: "warn")
                 await sync(meName: nil)
@@ -117,18 +149,15 @@ final class SocialStore {
         }
     }
 
-    /// "Sergiu accepted your friend request" was shown: not again, on any of my phones.
+    /// "Filip started skiing" was shown.
     func friendDaysSeen(_ list: [FriendSkiing]) {
-        seenFriendDays.formUnion(list.map(\.id))
-        // Only recent ones matter (the server keeps them 12 hours); don't let the list grow forever.
-        let live = Set(requests.skiing.map(\.id))
-        if seenFriendDays.count > 50 { seenFriendDays = seenFriendDays.intersection(live) }
-        if !fake { UserDefaults.standard.set(Array(seenFriendDays), forKey: "seenFriendDays") }
+        book.daysSeen(list: list)
         Diag.log("friends", "friend_day_seen", ["count": list.count])
     }
 
+    /// "Sergiu accepted your friend request" was shown: not again, on any of my phones.
     func acceptedSeen(_ r: FriendRequest) {
-        saveRequests(requests.withoutAccepted(id: r.id))
+        book.acceptedSeen(r: r)
         Diag.log("friends", "accepted_seen")
         guard !fake else { return }
         let server = self.server
@@ -137,20 +166,20 @@ final class SocialStore {
 
     /// The sender takes back a request ("Waiting for Sergiu" → Cancel).
     func cancel(_ r: FriendRequest) {
-        saveRequests(requests.withoutOutgoing(id: r.id))
+        book.cancelled(r: r)
         Diag.log("friends", "request_cancelled")
         guard !fake else { return }
-        let server = self.server
-        Task { if let s = try? await server.cancelFriendRequest(r.id) { applyReply(s) } }
+        let server = self.server, account = book.account
+        Task { if let s = try? await server.cancelFriendRequest(r.id) { book.reply(raw: s, account: account) } }
     }
 
     /// Sends a request to someone from "people you skied near" or by exact email; returns what to tell the sender.
     func sendRequest(toId: String?, email: String?, typed: String, lang: Lang) async -> (ok: Bool, text: String) {
+        let account = book.account
         do {
             let (reply, raw) = try await server.sendFriendRequest(toId: toId, email: email)
             Diag.log("friends", "request_sent", ["via": email != nil ? "email" : "nearby", "status": reply.status])
-            if let r = reply.request, reply.status == "sent" { saveRequests(requests.withOutgoing(r: r)) }
-            if reply.status == "accepted" { applyReply(raw) }
+            book.sent(reply: reply, raw: raw, account: account)
             return (reply.status != "no_match", FriendRequestPrompt.shared.sendResult(reply: reply, typed: typed, lang: lang))
         } catch {
             let status = PistioServer.status(of: error)
@@ -161,11 +190,10 @@ final class SocialStore {
         }
     }
 
-    var activeGroups: [SkiGroup] { graph.activeGroups(now: Date().epoch) }
+    var activeGroups: [SkiGroup] { graph.activeGroups(now: now) }
 
     func createInvite(meId: String, meName: String, group: SkiGroup?, resortId: String?) -> InviteResult {
-        let r = graph.invite(meId: meId, meName: meName, group: group, resortId: resortId, now: Date().epoch)
-        save(r.graph)
+        let r = book.invite(meId: meId, meName: meName, group: group, resortId: resortId, now: now)
         // Registered before the friend can open it (they need a moment to tap the link).
         let server = self.server, invite = r.invite
         Task { try? await server.register(invite) }
@@ -176,22 +204,25 @@ final class SocialStore {
     @discardableResult
     func open(_ link: String, meId: String, lang: Lang) -> Bool {
         guard let invite = Invites.shared.parse(text: link) else { return false }
-        let result = graph.accept(invite: invite, meId: meId, now: Date().epoch)
+        let result = graph.accept(invite: invite, meId: meId, now: now)
         let localOnly = result.outcome == .ownInvite || result.outcome == .expired
         if localOnly || !server.hasSession {
             // Nothing to ask the server (or no session yet, e.g. a guest): keep it on this phone.
-            if !localOnly { save(result.graph) }
+            if !localOnly { book.acceptedHere(result: result) }
             welcome = InviteWelcome(invite: invite, result: result,
                                     text: Invites.shared.welcome(result: result, invite: invite, lang: lang))
             return true
         }
+        let account = book.account
         Task {
             do {
                 let st = try await server.accept(inviteId: invite.id)
-                save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
+                guard account == book.account else { return }
+                book.server(friends: st.friends, groups: st.groups, account: account)
                 welcome = InviteWelcome(invite: invite, result: result,
                                         text: Invites.shared.welcome(result: result, invite: invite, lang: lang))
             } catch {
+                guard account == book.account else { return }
                 let code = (error as? PistioServer.ServerError)?.code ?? "offline"
                 welcome = InviteWelcome(invite: invite, result: result,
                                         text: Invites.shared.notConnected(invite: invite, error: code, lang: lang),
@@ -206,48 +237,28 @@ final class SocialStore {
     func sync(meName: String?) async {
         guard server.hasSession else { return }
         if let meName { try? await server.setName(meName) }
-        let now = Date().epoch
-        for i in graph.sentInvites where i.expiresAt > now && graph.sentInvites.contains(where: { $0.id == i.id }) { try? await server.register(i) }
-        for g in graph.groups where g.pending { await pushGroup(g.id) }
-        if let reply = try? await server.socialAndRequests() {
-            let st = reply.graph, reqs = reply.requests
-            let known = Set(graph.friends.map(\.id))
-            save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
-            if !fake {
-                let newIn = reqs.incoming.filter { r in !requests.incoming.contains { $0.id == r.id } }
-                if synced, !newIn.isEmpty { Diag.log("friends", "request_received", ["count": newIn.count]) }
-                saveRequests(reqs)
-            }
-            // Friends from an accepted request get "Sergiu accepted your friend request" in the app instead.
-            let fresh = st.friends.filter { !known.contains($0.id) && $0.viaInvite != "request" }
-            // The first sync after launch only catches up (no "new friend" for everyone already there).
-            if synced, !fresh.isEmpty { onNewFriends(fresh) }
-            synced = true
-            if let list = PistioJson.shared.decodeBlocked(s: reply.raw) { blocked = list }
-            onSocialReply(reply.raw)
-        }
+        for i in book.openInvites(now: now) where graph.sentInvites.contains(where: { $0.id == i.id }) { try? await server.register(i) }
+        for g in book.pendingGroups { await pushGroup(g.id) }
+        let account = book.account
+        guard let raw = try? await server.socialAndRequests().raw, let got = book.sync(raw: raw, account: account) else { return }
+        if got.newRequests > 0 { Diag.log("friends", "request_received", ["count": Int(got.newRequests)]) }
+        if !got.newFriends.isEmpty { onNewFriends(got.newFriends) }
+        onSocialReply(raw)
     }
 
     /// Signed out: friends, groups, invites and requests go from this phone (the server has them for the next sign-in).
     /// Lift and slope nicknames stay: only this phone has them, and they work only for the account that made them.
     func clear() {
-        if !fake { requests = FriendRequests(incoming: [], outgoing: [], accepted: [], skiing: []) }
-        blocked = []
-        seenFriendDays = []
+        book.clear()
         putOff = []
         welcome = nil
         requestNote = nil
         groupNote = nil
-        synced = false
-        UserDefaults.standard.removeObject(forKey: "seenFriendDays")
-        saveMode(SkiModeState(groupId: nil, lastActiveAt: 0))
-        save(SocialGraph(friends: [], groups: [], sentInvites: []))
-        for url in [graphURL, requestsURL] { try? FileManager.default.removeItem(at: url) }
     }
 
     /// Friends and groups straight from a server reply (e.g. after shaking phones together).
     func apply(server st: SocialGraph) {
-        save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
+        book.server(friends: st.friends, groups: st.groups, account: book.account)
     }
 
     // MARK: Groups
@@ -260,51 +271,33 @@ final class SocialStore {
     var groupNote: String?
 
     /// The group I'm skiing with (group mode), or nil for friends mode.
-    var skiGroup: SkiGroup? { SkiMode.shared.group(graph: graph, state: mode, now: Date().epoch) }
+    var skiGroup: SkiGroup? { SkiMode.shared.group(graph: graph, state: mode, now: now) }
 
     private static func loadMode() -> SkiModeState {
         let d = UserDefaults.standard
         return SkiModeState(groupId: d.string(forKey: "skiModeGroup"), lastActiveAt: d.double(forKey: "skiModeAt"))
     }
-    private func saveMode(_ m: SkiModeState) {
-        let changed = m.groupId != mode.groupId
-        mode = m
-        UserDefaults.standard.set(m.groupId, forKey: "skiModeGroup")
-        UserDefaults.standard.set(m.lastActiveAt, forKey: "skiModeAt")
-        if changed { onModeChange() }
-    }
 
     /// "Friends nearby" (nil) or a group.
     func choose(groupId: String?) {
         Diag.log("friends", "mode", ["group": groupId != nil])
-        saveMode(SkiMode.shared.choose(groupId: groupId, now: Date().epoch))
+        book.choose(groupId: groupId, now: now)
     }
 
     /// Recording: group mode stays on (three days without skiing turn it off).
-    func skied() {
-        let now = Date().epoch
-        let current = SkiMode.shared.current(graph: graph, state: mode, now: now)
-        guard current.groupId == nil || now - current.lastActiveAt > 600 else { return }
-        saveMode(SkiMode.shared.skied(state: current, now: now))
-    }
+    func skied() { book.skied(now: now) }
 
     /// A friend or someone in one of my groups, with their name and photo.
-    func person(_ id: String) -> GroupMember? {
-        if let f = graph.friends.first(where: { $0.id == id }) { return GroupMember(id: f.id, name: f.name, picture: f.picture) }
-        for g in graph.groups { if let m = g.members.first(where: { $0.id == id }) { return m } }
-        return nil
-    }
+    func person(_ id: String) -> GroupMember? { book.person(id: id) }
 
     /// Everyone I can message: friends, and people in a group with me.
-    var linkedIds: Set<String> {
-        Set(graph.friends.map(\.id)).union(activeGroups.flatMap { $0.memberIds })
-    }
+    var linkedIds: Set<String> { book.linkedIds(now: now) }
 
     /// A lasting group with some of my friends. Made on the phone first, so it works offline.
     @discardableResult
     func createGroup(name: String, friendIds: [String], meId: String, meName: String, activate: Bool = false) -> String {
         let id = UUID().uuidString.lowercased()
-        save(graph.createGroup(id: id, name: name, meId: meId, meName: meName, friendIds: friendIds, now: Date().epoch))
+        book.createGroup(id: id, name: name, meId: meId, meName: meName, friendIds: friendIds, now: now)
         if activate { choose(groupId: id) }
         Diag.log("friends", "group_created", ["members": friendIds.count])
         Task { await pushGroup(id) }
@@ -312,38 +305,34 @@ final class SocialStore {
     }
 
     private func pushGroup(_ id: String) async {
-        guard server.hasSession, let g = graph.groups.first(where: { $0.id == id }), g.pending else { return }
+        guard server.hasSession, let g = book.pendingGroup(id: id) else { return }
+        let account = book.account
         if let st = try? await server.createGroup(id: g.id, name: g.name, memberIds: g.memberIds) {
-            save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
+            book.server(friends: st.friends, groups: st.groups, account: account)
+        }
+    }
+
+    private func groupCall(_ lang: Lang, _ call: @escaping () async throws -> SocialGraph) {
+        let account = book.account
+        Task {
+            do {
+                let st = try await call()
+                book.server(friends: st.friends, groups: st.groups, account: account)
+            } catch { if account == book.account { groupNote = Self.offline(lang) } }
         }
     }
 
     func addMembers(_ group: SkiGroup, friendIds: [String], lang: Lang) {
         guard !friendIds.isEmpty else { return }
-        Task {
-            do {
-                let st = try await server.addGroupMembers(group.id, memberIds: friendIds)
-                save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
-            } catch { groupNote = Self.offline(lang) }
-        }
+        groupCall(lang) { [server] in try await server.addGroupMembers(group.id, memberIds: friendIds) }
     }
 
     func removeMember(_ group: SkiGroup, userId: String, lang: Lang) {
-        Task {
-            do {
-                let st = try await server.removeGroupMember(group.id, userId: userId)
-                save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
-            } catch { groupNote = Self.offline(lang) }
-        }
+        groupCall(lang) { [server] in try await server.removeGroupMember(group.id, userId: userId) }
     }
 
     func rename(_ group: SkiGroup, to name: String, lang: Lang) {
-        Task {
-            do {
-                let st = try await server.renameGroup(group.id, name: name)
-                save(graph.withServer(serverFriends: st.friends, serverGroups: st.groups))
-            } catch { groupNote = Self.offline(lang) }
-        }
+        groupCall(lang) { [server] in try await server.renameGroup(group.id, name: name) }
     }
 
     /// The text to share (a WhatsApp group, say): the group's link with a line about it. Nil offline.
@@ -380,9 +369,11 @@ final class SocialStore {
                        GroupMember(id: "demo-mihai", name: mihai, picture: nil), GroupMember(id: "demo-george", name: george, picture: nil)]
         let g = SkiGroup(id: "demo-group", name: long ? "Mayrhofen Hippach Freeride Crew 2026" : "Madonna crew", ownerId: meId, memberIds: members.map(\.id), createdAt: t - 86_400 * 3,
                          expiresAt: nil, members: members, hasLink: true, pending: false)
-        graph = SocialGraph(friends: friends, groups: [g], sentInvites: [])
-        mode = SkiModeState(groupId: g.id, lastActiveAt: t)
-        blocked = [RequestPerson(id: "demo-blocked", name: "Vlad", picture: nil)]
+        book.demo(graph: SocialGraph(friends: friends, groups: [g], sentInvites: []), mode: SkiModeState(groupId: g.id, lastActiveAt: t),
+                  blocked: [RequestPerson(id: "demo-blocked", name: "Vlad", picture: nil)])
+        graph = book.graph
+        mode = book.mode
+        blocked = book.blocked
     }
     #endif
 
@@ -391,7 +382,7 @@ final class SocialStore {
     }
 
     func removeFriend(_ id: String) {
-        save(graph.removeFriend(id: id))
+        book.removeFriend(id: id)
         let server = self.server
         Task { try? await server.removeFriend(id) }
     }
@@ -399,10 +390,11 @@ final class SocialStore {
     /// Block [person] on the server, then here. False when the server couldn't be reached (nothing changes then).
     func block(_ person: RequestPerson) async -> Bool {
         // Demo friends live on this phone only.
-        if person.id.hasPrefix("demo-") { blocked = blocked.filter { $0.id != person.id } + [person]; return true }
+        if book.isDemo(id: person.id) { book.blockDemo(person: person, block: true); return true }
+        let account = book.account
         do {
-            if let list = PistioJson.shared.decodeBlocked(s: try await server.block(person.id)) { blocked = list }
-            save(graph.removeFriend(id: person.id))
+            book.blockedReply(raw: try await server.block(person.id), account: account)
+            book.removeFriend(id: person.id)
             Diag.log("friends", "blocked")
             return true
         } catch {
@@ -413,9 +405,10 @@ final class SocialStore {
 
     /// Takes the block back. It doesn't make us friends again.
     func unblock(_ person: RequestPerson) async -> Bool {
-        if person.id.hasPrefix("demo-") { blocked.removeAll { $0.id == person.id }; return true }
+        if book.isDemo(id: person.id) { book.blockDemo(person: person, block: false); return true }
+        let account = book.account
         do {
-            if let list = PistioJson.shared.decodeBlocked(s: try await server.unblock(person.id)) { blocked = list }
+            book.blockedReply(raw: try await server.unblock(person.id), account: account)
             Diag.log("friends", "unblocked")
             return true
         } catch {
@@ -426,7 +419,7 @@ final class SocialStore {
 
     /// Report what [userId] typed to me. False when the server couldn't be reached.
     func reportMessages(_ userId: String) async -> Bool {
-        if userId.hasPrefix("demo-") { return true }
+        if book.isDemo(id: userId) { return true }
         do {
             try await server.reportMessages(id: QuickMessages.shared.doNewId(), userId: userId)
             Diag.log("messages", "reported")
@@ -438,8 +431,7 @@ final class SocialStore {
     }
 
     func leaveGroup(_ id: String) {
-        if mode.groupId == id { choose(groupId: nil) }
-        save(graph.leaveGroup(id: id))
+        book.leaveGroup(id: id, now: now)
         let server = self.server
         Task { try? await server.leaveGroup(id) }
     }
@@ -457,12 +449,5 @@ final class SocialStore {
     func removeAlias(_ id: String) {
         aliases.removeAll { $0.id == id }
         FileStore.writeText(PistioJson.shared.encodeAliases(list: aliases), to: aliasURL)
-    }
-
-    private func save(_ g: SocialGraph) {
-        let changed = g.friends.count != graph.friends.count
-        graph = g
-        FileStore.writeText(PistioJson.shared.encodeSocial(graph: g), to: graphURL)
-        if changed { onChange() }
     }
 }

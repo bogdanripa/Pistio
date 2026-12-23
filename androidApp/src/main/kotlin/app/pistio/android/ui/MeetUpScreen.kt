@@ -74,7 +74,9 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
     TrackScreen("meet_up")
     onBack?.let { androidx.activity.compose.BackHandler(onBack = it) }
     val mapState by vm.mapState.collectAsStateWithLifecycle()
-    val friends by vm.friends.friends.collectAsStateWithLifecycle()
+    val live by vm.friends.friends.collectAsStateWithLifecycle()
+    // Sharing turned off: no place to route from.
+    val friends = remember(live) { live.filter { !it.sharingPaused } }
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     val selected = remember { mutableStateListOf<String>() }
