@@ -8,9 +8,9 @@ import kotlinx.datetime.toLocalDateTime
 
 /** Made-up events for screenshots and UI tests (debug builds, `demoEvents`): never asked from or sent to the server. */
 object DemoEvents {
-    /** [scene]: "list" (default), "none" (nothing for me) or "failed" (never loaded: an empty book). */
+    /** [scene]: "list" (default), "none" (nothing for me) "loading" or "failed" (never loaded: an empty book). */
     fun book(scene: String, now: Double): EventBook {
-        if (scene == "failed") return EventBook()
+        if (scene == "failed" || scene == "loading") return EventBook()
         if (scene == "none") return EventBook(fetchedAt = now, homeAsked = true, home = "RO")
         val today = Instant.fromEpochSeconds(now.toLong()).toLocalDateTime(TimeZone.UTC).date
         fun day(n: Int) = today.plus(n, DateTimeUnit.DAY).toString()

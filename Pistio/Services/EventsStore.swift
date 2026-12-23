@@ -30,12 +30,12 @@ final class EventsStore {
         book = saved
         who = Whereabouts(home: saved.home, countries: [], at: nil, accuracyM: 0)
         #if DEBUG
-        if let scene = demo { book = DemoEvents.shared.book(scene: scene, now: Date().epoch); failed = scene == "failed"; relocate() }
+        if let scene = demo { book = DemoEvents.shared.book(scene: scene, now: Date().epoch); failed = scene == "failed"; loading = scene == "loading"; relocate() }
         #endif
     }
 
     #if DEBUG
-    /// `-demoEvents list|none|failed`: made-up events for screenshots; nothing is asked or sent.
+    /// `-demoEvents list|none|loading|failed`: made-up events for screenshots; nothing is asked or sent.
     private var demo: String? { UserDefaults.standard.string(forKey: "demoEvents") }
     #else
     private var demo: String? { nil }

@@ -344,7 +344,7 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("save_event"))
         }
         step("events, nothing and not loaded") {
-            for (scene in listOf("none", "failed")) {
+            for (scene in listOf("none", "loading", "failed")) {
                 T.inst.runOnMainSync { T.c.events.showForTest(scene) }
                 vm { it.showEvent(null) }
                 shot("14-events-$scene")

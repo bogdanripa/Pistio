@@ -55,7 +55,7 @@ class EventsRepository(private val context: Context, private val server: PistioS
         val scene = demo
         val book = if (scene != null) DemoEvents.book(scene, Time.now())
             else EventBook.parse(runCatching { file.readFully().decodeToString() }.getOrNull())
-        _state = MutableStateFlow(State(book, failed = scene == "failed"))
+        _state = MutableStateFlow(State(book, loading = scene == "loading", failed = scene == "failed"))
         state = _state.asStateFlow()
     }
 
@@ -67,7 +67,7 @@ class EventsRepository(private val context: Context, private val server: PistioS
     @androidx.annotation.VisibleForTesting
     fun showForTest(scene: String) {
         demo = scene
-        _state.value = State(DemoEvents.book(scene, Time.now()), failed = scene == "failed")
+        _state.value = State(DemoEvents.book(scene, Time.now()), loading = scene == "loading", failed = scene == "failed")
     }
 
     // Getting it

@@ -355,7 +355,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test15_no_events_and_first_questions() {
-        for scene in ["none", "failed"] {
+        for scene in ["none", "loading", "failed"] {
             launch(["-demoEvents", scene], at: Self.bucharest)
             tab(3)
             sleep(1)
