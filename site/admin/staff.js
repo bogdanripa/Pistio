@@ -79,7 +79,11 @@ window.Staff = (() => {
   /** Runs [run] once, as soon as someone who may see this page ([role]; null: any staff) is signed in. */
   async function start(role, run) {
     begin = { role, run };
-    $('signout').onclick = async () => { await call('session', null, 'DELETE').catch(() => {}); window.google?.accounts.id.disableAutoSelect(); location.reload(); };
+    // Nothing of Google's here: after a reload its script isn't loaded, and window.google is our <div id="google">.
+    $('signout').onclick = async () => {
+      try { await call('session', null, 'DELETE'); } catch { $('signout').textContent = 'Didn’t work. Try again'; return; }
+      location.reload();
+    };
     try { const me = await call('session'); if (me.email) signedIn(me); else askSignIn(); }
     catch { askSignIn('Pistio’s server didn’t answer. Reload the page in a moment.'); }
   }
