@@ -122,7 +122,7 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = cons
     return e;
   };
   const routes = {
-    /** Every listing whose start is still ahead, soonest first, with its audience rule: the phone decides which it shows. */
+    /** Every listing still worth going to (discoverableUntil), soonest first, with its audience rule: the phone decides which it shows. */
     'GET /api/events': async () => {
       const t = now();
       const r = await q("SELECT * FROM events WHERE status = 'published' AND ends_at > $1 ORDER BY starts_at, slug", [t]);

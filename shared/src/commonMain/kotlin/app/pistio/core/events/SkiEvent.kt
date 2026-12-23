@@ -68,8 +68,8 @@ data class SkiEvent(
 
     val startsAt: Double get() = startTime?.let { at(firstDay, it) } ?: midnight(firstDay)
     val endsAt: Double get() = endTime?.let { at(lastDay, it) } ?: midnight(lastDay.plus(1, DateTimeUnit.DAY))
-    /** Offered until it starts or, when nobody said at what hour, through its first day. */
-    val discoverableUntil: Double get() = if (hasTime) startsAt else midnight(firstDay.plus(1, DateTimeUnit.DAY))
+    /** Offered to its end when it lasts several days; else until it starts or, when nobody said at what hour, through its day. */
+    val discoverableUntil: Double get() = if (isMultiDay) endsAt else if (hasTime) startsAt else midnight(firstDay.plus(1, DateTimeUnit.DAY))
     /** Several days, as opposed to one evening that ends after midnight. */
     val isMultiDay: Boolean get() = lastDay != firstDay && !(startTime != null && endTime != null && endsAt - startsAt < 86_400)
 
