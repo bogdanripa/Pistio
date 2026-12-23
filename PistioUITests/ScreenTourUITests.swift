@@ -180,7 +180,7 @@ final class ScreenTourUITests: XCTestCase {
         _ = tap(id: "drawerHandle")
         shot("started-by-itself-next")
         guard tap(id: "undoAutoStart") else { return }
-        question("undo-question") { tap(id: "undoAutoStart") }
+        question("undo-question", dismiss: { _ = self.tap("keepRecording") }) { tap(id: "undoAutoStart") }
         guard tap("dropIt") else { return }
         XCTAssertTrue(here(el("startButton"), 10), "the recording is still there")
     }
@@ -189,7 +189,7 @@ final class ScreenTourUITests: XCTestCase {
         startedByItself(Self.largest)
         shot("started-by-itself-largest-text")
         guard tap(id: "undoAutoStart") else { return }
-        question("undo-question-largest-text") { tap(id: "undoAutoStart") }
+        question("undo-question-largest-text", dismiss: { _ = self.tap("keepRecording") }) { tap(id: "undoAutoStart") }
         _ = tap("dropIt")
     }
 
