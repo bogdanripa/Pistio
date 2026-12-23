@@ -1,10 +1,10 @@
-// Organizers: what the page /partners (site/partners) fetches, under /api/partners/events. Anyone with a Google account can
+// Partners, who organize events: what the page /partners (site/partners) fetches, under /api/partners/events. Anyone with a Google account can
 // sign in (accountRoutes in staff.js); their address is all we keep of them. They see their own events, add one, ask for changes,
 // say it's sold out or cancelled, and write to everyone going.
 //
 // - An event is theirs when events.owner is their address. Every request asks the database for the event and the owner together.
 // - A new event and a change to one wait for staff (event_submissions), who publish them. With EVENTS_APPROVAL=off they go
-//   live at once when nothing is missing.
+//   live at once when nothing is missing. Staff can also send it back with a reason; then it can be fixed and sent again.
 // - They learn how many are going, never who.
 // - One message an hour per event, taken back or not. It goes out with the next sweep (events.js).
 
@@ -78,7 +78,7 @@ export function withChanges(data, { event, fields }) {
 /** A draft of what an organizer sent in. */
 export const draftFrom = ({ event }) => cleanEvent({ ...event, ...located(event) }).data;
 
-/** With nobody to look at it first: one language stands for both. */
+/** What was sent in, ready to go live: one language stands for both. */
 export function completed(data) {
   const both = (v) => v && { en: v.en ?? v.ro, ro: v.ro ?? v.en };
   return { ...data, title: both(data.title), description: both(data.description), audience: data.audience ?? ruleOf({ show: 'country', showFrom: data.country }) };
@@ -102,9 +102,9 @@ export function partnerEvents({ q, HttpError, readJson, now, admin, env, limit =
       const ids = events.map((e) => e.id);
       const said = (await q(`SELECT m.id, m.event_id, m.at, m.text, m.removed_at, (SELECT count(*)::int FROM event_notices n WHERE n.event_id = m.event_id AND n.kind = 'message' AND n.occurrence = m.id AND n.pushed) AS notified
         FROM event_messages m WHERE m.event_id = ANY($1::uuid[]) ORDER BY m.id DESC`, [ids])).rows;
-      const sent = (await q(`SELECT id, event_id, at, data, status, photo IS NOT NULL AS photo FROM event_submissions
+      const sent = (await q(`SELECT id, event_id, at, data, status, reason, photo IS NOT NULL AS photo FROM event_submissions
         WHERE owner = $1 AND (status = 'new' OR status = 'dismissed' AND at > $2) ORDER BY at DESC`, [email, t - ANSWER_S])).rows;
-      const proposal = (s) => ({ id: s.id, at: s.at, status: s.status, data: s.data.event, who: choiceOf(s.data.event.audience), notes: s.data.notes, photo: s.photo });
+      const proposal = (s) => ({ id: s.id, at: s.at, status: s.status, reason: s.reason, data: s.data.event, who: choiceOf(s.data.event.audience), notes: s.data.notes, photo: s.photo });
       const changed = (e, s) => { const d = withChanges(e.data, s.data); return { ...proposal(s), data: theirs(d), who: choiceOf(d.audience, d.pin) }; };
       return {
         events: events.map((e) => {
@@ -113,7 +113,7 @@ export function partnerEvents({ q, HttpError, readJson, now, admin, env, limit =
           return { id: e.id, slug: e.slug, status: e.status, over: e.ends_at !== null && e.ends_at <= t, data: theirs(e.data), who: choiceOf(e.data.audience, e.data.pin), soldOut: e.data.availability === 'soldOut', going: e.going,
             cover: e.cover_version ? `${PARTNERS_API}/events/cover/${e.id}?v=${e.cover_version}` : null, canMessage: open(e, t), nextMessageAt: next > t ? next : null,
             messages: mine.filter((m) => m.removed_at === null).map(({ id, at, text, notified }) => ({ id, at, text, notified })),
-            change: waiting ? changed(e, waiting) : null, refused: !waiting && about[0] ? about[0].at : null };
+            change: about.length ? changed(e, waiting ?? about[0]) : null };
         }),
         sent: sent.filter((s) => !s.event_id).map(proposal), now: t, approval: env.EVENTS_APPROVAL !== 'off',
         choices: { categories: CATEGORIES, countries: COUNTRIES.map((c) => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'en')) },
@@ -122,11 +122,11 @@ export function partnerEvents({ q, HttpError, readJson, now, admin, env, limit =
 
     /**
      * { id?, event?, data, notes, photo?, rights }: a new event, or with [event] a change to that one. [id]: instead of what
-     * they sent before, while it still waits. photo: base64 JPEG; null removes the one they sent; left out keeps it.
+     * they sent before, while it waits or after it came back. photo: base64 JPEG; null removes the one they sent; left out keeps it.
      */
     'POST send': async (email, b) => {
       const t = now(); const event = b.event ? await own(email, b.event) : null;
-      const waiting = async (where, v) => (await q(`SELECT * FROM event_submissions WHERE ${where} AND owner = $2 AND status = 'new'`, [v, email])).rows[0];
+      const waiting = async (where, v) => (await q(`SELECT * FROM event_submissions WHERE ${where} AND owner = $2 AND (status = 'new' OR status = 'dismissed' AND at > $3) ORDER BY status = 'new' DESC, at DESC LIMIT 1`, [v, email, t - ANSWER_S])).rows[0];
       const before = event ? await waiting('event_id = $1', event.id) : uuid(b.id) ? await waiting('event_id IS NULL AND id = $1', b.id) : null;
       if (!event && b.id && !before) throw new HttpError(409, 'already_taken');
       const { data, problems } = cleanProposal(b.data, new Date(t * 1000).toISOString().slice(0, 10), event?.data ?? before?.data.event);
@@ -141,21 +141,21 @@ export function partnerEvents({ q, HttpError, readJson, now, admin, env, limit =
       if (!limit(`partner:${email}`)) throw new HttpError(429, 'too_many_requests');
       const kept = JSON.stringify({ event: data, fields, notes });
       let s;
-      if (before) s = (await q("UPDATE event_submissions SET at = $2, data = $3, photo = $4 WHERE id = $1 AND status = 'new' RETURNING *", [before.id, t, kept, photo])).rows[0];
+      if (before) s = (await q("UPDATE event_submissions SET at = $2, data = $3, photo = $4, status = 'new', reason = NULL WHERE id = $1 AND at = $5 AND status <> 'drafted' RETURNING *", [before.id, t, kept, photo, before.at])).rows[0];
       else {
         if ((await q("SELECT count(*)::int AS n FROM event_submissions WHERE owner = $1 AND status = 'new'", [email])).rows[0].n >= MAX_WAITING) throw new HttpError(429, 'too_many_waiting');
         s = (await q('INSERT INTO event_submissions (at, data, photo, owner, event_id) VALUES ($1, $2, $3, $4, $5) RETURNING *', [t, kept, photo, email, event?.id ?? null])).rows[0];
       }
       if (!s) throw new HttpError(409, 'already_taken');
-      log.log(`events: organizer sent ${event ? 'a change' : 'an event'} photo=${!!photo}`);
+      log.log(`events: partner sent ${event ? 'a change' : 'an event'} photo=${!!photo}`);
       if (await published(email, s, event)) return { ok: true, live: true };
       const title = data.title.en || data.title.ro;
-      notifyAdmin(`${event ? 'An organizer changed' : 'New event from an organizer'}: ${title}\n${data.startDate} · ${data.locality}, ${countryName(data.country)}\nhttps://pistioapp.com/admin/events/`).catch(() => {});
+      notifyAdmin(`${event ? 'A partner changed' : 'New event from a partner'}: ${title}\n${data.startDate} · ${data.locality}, ${countryName(data.country)}\nhttps://pistioapp.com/admin/events/`).catch(() => {});
       return { ok: true, live: false };
     },
-    /** { id }: they don't want it any more, before staff got to it. */
+    /** { id }: they don't want it any more, before staff approved it. */
     'POST withdraw': async (email, b) => {
-      const r = await q("DELETE FROM event_submissions WHERE id = $1 AND owner = $2 AND status = 'new'", [uuid(b.id), email]);
+      const r = await q("DELETE FROM event_submissions WHERE id = $1 AND owner = $2 AND status <> 'drafted'", [uuid(b.id), email]);
       if (!r.rowCount) throw new HttpError(409, 'already_taken');
       return { ok: true };
     },
@@ -173,7 +173,7 @@ export function partnerEvents({ q, HttpError, readJson, now, admin, env, limit =
         title = e.data.title?.en;
         return { set: {}, action: 'message', changes: { message: [null, text] } };
       });
-      notifyAdmin(`An organizer wrote to everyone going: ${title}\n“${text}”\nhttps://pistioapp.com/admin/events/`).catch(() => {});
+      notifyAdmin(`A partner wrote to everyone going: ${title}\n“${text}”\nhttps://pistioapp.com/admin/events/`).catch(() => {});
       return { ok: true };
     },
     /** { event, message }: gone from the event's page, and not sent to anyone it hasn't reached yet. */
@@ -191,7 +191,7 @@ export function partnerEvents({ q, HttpError, readJson, now, admin, env, limit =
       const e = await own(email, b.event);
       if (e.ends_at <= now()) throw new HttpError(400, 'over');
       await admin.save(email, { id: e.id, version: e.version, action: 'cancel', data: e.data });
-      notifyAdmin(`An organizer cancelled: ${e.data.title.en}\nhttps://pistioapp.com/admin/events/`).catch(() => {});
+      notifyAdmin(`A partner cancelled: ${e.data.title.en}\nhttps://pistioapp.com/admin/events/`).catch(() => {});
       return { ok: true };
     },
   };
@@ -199,13 +199,7 @@ export function partnerEvents({ q, HttpError, readJson, now, admin, env, limit =
   /** Without approval: live at once, unless something only staff can add is missing. */
   async function published(email, s, event) {
     if (env.EVENTS_APPROVAL !== 'off' || (event && !['published', 'draft'].includes(event.status))) return false;
-    const data = completed(event ? withChanges(event.data, s.data) : draftFrom(s.data));
-    if (Object.keys(cleanEvent(data).problems).length) return false;
-    try {
-      const e = event ?? (await admin.draft(email, s.id)).event;
-      await admin.save(email, { id: e.id, version: e.version, data, action: e.status === 'draft' ? 'publish' : 'save', submission: event ? s.id : undefined });
-      return true;
-    } catch (e) { if (!(e instanceof HttpError)) throw e; return false; }
+    try { await admin.approve(email, s.id, s.at); return true; } catch (e) { if (!(e instanceof HttpError)) throw e; return false; }
   }
 
   const picture = async (res, sql, params) => {

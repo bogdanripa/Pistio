@@ -41,9 +41,16 @@
 .tag{display:inline-block;border-radius:99px;padding:3px 12px;font-size:14px;line-height:1.4;font-weight:800;background:#dfe6f4;color:var(--navy)}
 .tag.published{background:#c8f3ef}.tag.cancelled,.tag.postponed{background:#ffd9d1}
 .empty{color:var(--muted);margin:0}
-.sent{border-top:1px solid #e3e9f4;padding:16px 0 4px}.sent:first-child{border:0;padding-top:0}
-.sent dl{margin:0 0 14px;display:grid;gap:10px}.sent dt{font-size:14px;font-weight:700;color:var(--muted)}.sent dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
-.sent img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;margin:0 0 14px}
+.tag.wait{background:#ffe9b8}
+.filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px}
+.staff .filter button:not(.drop){display:flex;justify-content:center;align-items:center;gap:8px;padding:8px 14px;font-size:15px}.staff .filter button[aria-pressed=true]:not(.drop){background:var(--navy);color:#fff}
+.filter .n{font-weight:600;opacity:.75}
+/* What a partner sent in, and our answer */
+#review{display:grid;gap:16px;scroll-margin-top:12px}#review[hidden]{display:none}#review>*{min-width:0}#review .from{margin:-10px 0 0;color:var(--muted);overflow-wrap:anywhere}#review h3{margin:10px 0 -6px}#review .bar,#review .hint{margin:0}#review .hint{font-size:15px;color:var(--muted)}#review .err{margin:0}#review .err:empty{display:none}
+.facts{margin:0;display:grid;gap:12px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.facts dt{font-size:15px;font-weight:700;color:var(--muted)}.facts dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}.facts a{display:inline-flex;align-items:center;min-height:44px;margin:-9px 0;font-weight:700}
+.facts del{color:var(--muted)}.facts ins{text-decoration:none;font-weight:800;color:var(--navy)}
+.stop{margin:0;background:#fff3d6;border-radius:14px;padding:14px 18px;font-weight:700;color:var(--navy)}
+.staff .decide button.go:not(.drop){min-width:160px}.staff .why button:not(.drop){font-weight:600;font-size:15px;text-align:left}
 
 #f{display:grid;gap:18px}
 .head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.head h2{margin:0}

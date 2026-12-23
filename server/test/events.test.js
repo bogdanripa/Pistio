@@ -16,13 +16,12 @@ const verify = async (x) => { if (x === 'bad') throw Error('bad'); return { id: 
 const at = (s) => Date.parse(s) / 1000;
 const log = { log: (m) => logged.push(m), error: (...m) => logged.push(m.join(' ')) };
 const env = { EVENTS_STAFF: 'staff@example.com, other@example.com' };
-const turnstile = async (_url, o) => { const { response } = JSON.parse(o.body); if (response === 'down') throw Error('down'); return { json: async () => ({ success: response !== 'robot', action: response === 'other-form' ? 'login' : 'add-event' }) }; };
 
 before(async () => {
   pool = new pg.Pool({ connectionString: url });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(pool);
-  app = createApp({ pool, verify, push, overpass: {}, env, maps: { prepare: async (spot) => { prepared.push(spot); } }, eventOptions: { sweepMs: 0, now: () => t, log, fetcher: turnstile },
+  app = createApp({ pool, verify, push, overpass: {}, env, maps: { prepare: async (spot) => { prepared.push(spot); } }, eventOptions: { sweepMs: 0, now: () => t, log },
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 }, briefingTiming: { sweepMs: 0 } });
   server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -215,67 +214,11 @@ test('the preview works out who sees it and what the notices say', async () => {
   assert.ok((await staff('preview', { data: {} })).body.problems.title);
 });
 
-const CF = { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret' };
-const sentIn = (x = {}) => ({ title: 'Night race', startDate: '2027-02-06', locality: 'Sinaia', country: 'RO', allowed: true, token: 'ok', ...x });
-let ip = 0; // each from somewhere else: only so many an hour from one place
-const send = async (b) => {
-  const r = await fetch(`${base}/api/event-submissions`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': `192.0.2.${++ip}` }, body: JSON.stringify(b) });
-  return { status: r.status, body: await r.json() };
-};
-
-test('the public form: closed without its keys, asks for little, lets only people in', async () => {
-  assert.equal((await send(sentIn())).body.error, 'closed'); assert.match(await (await fetch(`${base}/add-event`)).text(), /Not open right now/);
-  Object.assign(env, CF);
-  try {
-    const p = await fetch(`${base}/add-event`); assert.match(p.headers.get('content-security-policy'), /frame-src https:\/\/challenges.cloudflare.com/);
-    assert.match(await p.text(), /data-sitekey="site"/);
-    assert.deepEqual(Object.keys((await send({ token: 'ok' })).body.problems).sort(), ['allowed', 'country', 'locality', 'startDate', 'title']);
-    assert.deepEqual(Object.keys((await send(sentIn({ endDate: '2027-02-01', email: 'x', url: 'javascript:alert(1)', startDate: '2027-02-06', startTime: '25:00' }))).body.problems).sort(), ['email', 'endDate', 'startTime', 'url']);
-    assert.ok((await send(sentIn({ startDate: '2026-01-06' }))).body.problems.startDate);
-    for (const token of [undefined, 'robot', 'other-form']) assert.equal((await send(sentIn({ token }))).body.error, 'not_human');
-    assert.equal((await send(sentIn({ token: 'down' }))).body.error, 'check_unavailable');
-    assert.equal((await pool.query('SELECT 1 FROM event_submissions')).rowCount, 0);
-  } finally { for (const k of Object.keys(CF)) delete env[k]; }
-});
-
-test('a sent-in event becomes a draft once, with its photo, and goes after 180 days', async () => {
-  const photo = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
-  Object.assign(env, CF);
-  try {
-    assert.deepEqual((await send(sentIn({ url: 'http://race.example.com', email: 'org@example.com', free: true, title: '<b>Night race</b>', photo }))).body, { ok: true });
-    for (const bad of ['PHN2Zz4=', Buffer.concat([Buffer.from(photo, 'base64'), Buffer.alloc(1024 * 1024)]).toString('base64')]) assert.deepEqual(Object.keys((await send(sentIn({ photo: bad }))).body.problems), ['photo']);
-    await send(sentIn({ title: 'Spam' }));
-  } finally { for (const k of Object.keys(CF)) delete env[k]; }
-  assert.equal((await feed()).length, 0); assert.doesNotMatch(logged.join(), /org@example|race.example/);
-  const [a, b] = (await staff('list')).body.submissions; assert.equal(a.data.email, 'org@example.com');
-  const e = (await staff('submission', { id: a.id, use: true })).body.event;
-  assert.equal(e.status, 'draft'); assert.equal(e.data.tz, 'Europe/Bucharest'); assert.equal(e.data.url, 'https://race.example.com/'); assert.equal(e.data.email, undefined); assert.equal(e.data.audience, undefined);
-  assert.equal(a.photo, true); assert.equal(b.photo, false); assert.match(e.cover, /cover/); assert.equal((await fetch(`${base}/api/events/${e.slug}/cover`)).status, 404); // staff only until it's published
-  assert.equal((await staff('submission', { id: a.id, use: true })).status, 409);
-  await staff('submission', { id: b.id, use: false }); assert.equal((await staff('list')).body.submissions.length, 0);
-  await app.eventForm.purge(t + 181 * 86400); assert.equal((await pool.query('SELECT 1 FROM event_submissions')).rowCount, 0);
-});
-
-test('the sender can say who should see it; the draft is pinned to the resort and starts with that', async () => {
+test('the address of the old public form leads to the partners’ form; its resort suggestions are open', async () => {
+  const r = await fetch(`${base}/add-event`, { redirect: 'manual' }); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/partners/?new');
+  assert.equal((await fetch(`${base}/api/event-submissions`, { method: 'POST', body: '{}' })).status, 404);
   const names = (await (await fetch(`${base}/api/resort-names`)).json()).resorts;
   assert.ok(names.some(([n, c]) => n === 'Sinaia' && c === 'RO')); assert.deepEqual(names.filter(([n]) => n === 'Avoriaz' || n === 'Madonna di Campiglio').map(([, c]) => c), ['IT', 'FR']); assert.equal(new Set(names.map(String)).size, names.length);
-  Object.assign(env, CF);
-  const drafted = async (x) => {
-    assert.deepEqual((await send(sentIn(x))).body, { ok: true }); const [s] = (await staff('list')).body.submissions;
-    return [s.show, (await staff('submission', { id: s.id, use: true })).body];
-  };
-  try {
-    const cases = [[{ show: 'everyone', locality: 'SINAIA' }, 'Everyone', { everyone: true }], [{ show: 'near', showKm: '100' }, 'Skiers within 100 km', { any: [{ within: 100 }] }],
-      [{ show: 'either', showFrom: 'RO' }, 'Skiers from Romania, and everyone in Sinaia', { any: [{ home: ['RO'] }, { within: 25 }] }],
-      [{ show: 'both', showFrom: 'RO' }, 'Skiers from Romania while they’re in Sinaia', { all: [{ home: ['RO'] }, { within: 25 }] }], [{ show: 'all your friends' }, '', undefined]];
-    for (const [x, words, audience] of cases) {
-      const [show, { event }] = await drafted(x); assert.equal(show, words); assert.deepEqual(event.data.audience, audience); assert.ok(Math.abs(event.data.pin.lat - 45.36) < 0.1, 'Sinaia');
-      assert.equal((await staff('preview', { data: event.data })).body.problems.pin, undefined);
-    }
-    const [, { event }] = await drafted({ show: 'near', locality: 'Some village' }); assert.equal(event.data.pin, undefined);
-    assert.match((await staff('preview', { data: event.data })).body.problems.audience, /map pin/); // for staff to add
-    assert.deepEqual(Object.keys((await send(sentIn({ show: 'both' }))).body.problems), ['showFrom']);
-  } finally { for (const k of Object.keys(CF)) delete env[k]; }
 });
 
 test('the country a request comes from is offered, never kept', async () => {

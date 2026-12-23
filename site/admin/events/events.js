@@ -1,16 +1,15 @@
-// /admin/events/: the listings, what people sent in, and the form for one event. Data and rules: server/eventadmin.js.
+// /admin/events/: what partners sent in, the listings, and the form for one event. Data and rules: server/eventadmin.js.
 'use strict';
 (() => {
   const { $, el, start, ask, day } = window.Staff, F = window.PistioForms, f = $('f');
   const call = (path, body) => window.Staff.call('events/' + path, body);
-  let change = null, state = { events: [], submissions: [], choices: { categories: [], availability: [], countries: [] } }, current = null, audience = null, timer, photo = null;
+  let change = null, state = { events: [], submissions: [], choices: { categories: [], availability: [], countries: [] } }, current = null, reviewing = null, filter = null, audience = null, timer, photo = null;
   const WORDS = { incomplete: 'Something is missing: see the fields in red.', already_started: 'It has already started. Change the dates first.', cancel_first: 'People can still see it: cancel it first.', changed_meanwhile: 'Someone else changed it. Reload the page to see their version.',
-    bad_owner: 'Managed by: that isn’t an email address.', bad_image: 'The photo must be a JPEG, PNG or WebP.', no_rights: 'Confirm that we have the right to use the photo.' };
+    no_reason: 'Tell them why first.', bad_owner: 'Managed by: that isn’t an email address.', bad_image: 'The photo must be a JPEG, PNG or WebP.', no_rights: 'Confirm that we have the right to use the photo.' };
   const STATUS = { draft: 'Draft', published: 'Published', postponed: 'Postponed', cancelled: 'Cancelled', archived: 'Archived' };
   const PLACES = { unknown: 'Not known', available: 'Available', soldOut: 'Sold out' };
   const KIND = { festival: 'Festival', trip: 'Trip', concert: 'Concert', party: 'Party', race: 'Race', workshop: 'Course or camp', other: 'Something else' };
-  const SENT = { title: 'Name', description: 'What happens', venue: 'Venue', organizer: 'Organizer', price: 'Price', url: 'Website', notes: 'Notes', email: 'Email' };
-  const FIELD = { ...SENT, title: 'Title', category: 'Kind', locality: 'Resort or town', country: 'Country', startDate: 'First day', startTime: 'Starts at', endDate: 'Last day', endTime: 'Ends at', free: 'Free', audience: 'Who sees it' };
+  const FIELD = { description: 'What happens', venue: 'Venue', organizer: 'Organizer', price: 'Price', url: 'Website', title: 'Title', category: 'Kind', locality: 'Resort or town', country: 'Country', startDate: 'First day', startTime: 'Starts at', endDate: 'Last day', endTime: 'Ends at', free: 'Free', audience: 'Who sees it' };
   const nation = (code) => state.choices.countries.find((c) => c[0] === code)?.[1] || code || '';
   /** 2027-03-13 as 13 Mar 2027, wherever it is in a text. */
   const dates = (s) => String(s ?? '').replace(/(\d{4})-(\d\d)-(\d\d)/g, (d) => new Date(`${d}T12:00Z`).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }));
@@ -20,30 +19,66 @@
   const tell = (where) => (e) => { if (e.message !== 'sign_in') say(WORDS[e.message] || `It didn’t work (${e.message}). Nothing was changed.`, where); };
   const button = (textContent, onclick, className = '') => el('button', { type: 'button', textContent, onclick, className });
 
+  // One list, filtered: what waits for us, what skiers see, what isn't finished, and what's over.
+  const FILTERS = [['approve', 'To approve'], ['listed', 'Listed'], ['drafts', 'Drafts'], ['past', 'Past']];
+  const EMPTY = { approve: 'Nothing to approve.', listed: 'Skiers don’t see any event right now.', drafts: 'No drafts.', past: 'Nothing here yet.' };
+  const place = (e) => (e.status === 'draft' ? 'drafts' : ['cancelled', 'archived'].includes(e.status) || (e.status === 'published' && e.endsAt * 1000 < Date.now()) ? 'past' : 'listed');
+  const shows = (e) => place(e) === filter;
+  const inFilter = (k) => (k === 'approve' ? state.submissions : state.events.filter((e) => place(e) === k).sort((a, b) => ((a.startsAt ?? 0) - (b.startsAt ?? 0)) * (k === 'past' ? -1 : 1)));
+
   async function load() {
-    state = await call('list');
-    $('list').replaceChildren(...state.events.map((e) => {
-      const b = button('', () => edit(e), 'item'); b.append(el('b', { textContent: e.data.title?.en || 'No title yet' }), el('span', {}, el('span', { className: 'tag ' + e.status, textContent: STATUS[e.status] }), el('small', { textContent: [dates(e.data.startDate), e.data.locality || e.data.venue, e.going ? `${e.going} going` : ''].filter(Boolean).join(' · ') })));
+    state = await call('list'); filter ??= state.submissions.length ? 'approve' : 'listed'; list();
+  }
+  function list() {
+    $('filter').replaceChildren(...FILTERS.map(([k, t]) => {
+      const n = inFilter(k).length, b = button(t, () => { filter = k; list(); say('', 'said'); if (k === 'approve' && state.submissions.length && !reviewing && innerWidth > 900) review(state.submissions[0], false); });
+      if (n) b.append(el('span', { className: k === 'approve' ? 'count' : 'n', textContent: n })); b.setAttribute('aria-pressed', String(k === filter)); return b;
+    }));
+    $('list').replaceChildren(...inFilter(filter).map((x) => {
+      const sent = filter === 'approve', b = button('', () => (sent ? review(x) : edit(x)), 'item'); b.dataset.id = x.id;
+      const kind = !sent ? STATUS[x.status] : x.change ? 'Change' : 'New';
+      b.append(el('b', { textContent: x.data.title?.en || 'No title yet' }), el('span', {}, el('span', { className: `tag ${sent ? 'wait' : x.status}`, textContent: kind }), el('small', { textContent: [dates(x.data.startDate), x.data.locality || x.data.venue, x.going ? `${x.going} get updates` : ''].filter(Boolean).join(' · ') })));
       return b;
     }));
-    if (!state.events.length) $('list').append(el('p', { className: 'empty', textContent: 'No events yet.' }));
-    $('sentIn').hidden = !state.submissions.length; $('submissions').replaceChildren(...state.submissions.map(sent)); mark();
+    if (!$('list').childElementCount) $('list').append(el('p', { className: 'empty', textContent: EMPTY[filter] })); mark();
   }
-  const mark = () => [...$('list').querySelectorAll('.item')].forEach((b, i) => (current?.id && state.events[i].id === current.id ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+  const mark = () => $('list').querySelectorAll('.item').forEach((b) => (b.dataset.id === (reviewing ?? current)?.id ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
 
   const shown = (k, v) => (!v ? 'nothing' : k === 'country' ? nation(v) : k === 'category' ? KIND[v] : dates(v));
-  function sent(s) {
-    const d = s.data, decide = async (use) => {
-      try { const { event } = await call('submission', { id: s.id, use }); await load(); const e = event && state.events.find((x) => x.id === event.id); if (e) edit(e, true); } catch (e) { tell('said')(e); }
+  const REASONS = ['The date or the place isn’t clear.', 'Tell skiers more about what happens.', 'Please use a photo of the event itself.', 'It isn’t an event for skiers.'];
+
+  /** What a partner sent in, as skiers would see it: approve it, or say why not. */
+  function review(s, go = innerWidth <= 900 || $('review').getBoundingClientRect().top < 0) {
+    const box = $('review'); reviewing = s ?? null; current = null; box.hidden = !s; $('editor').hidden = !!s; f.hidden = true; $('none').hidden = false; mark(); say('', 'said'); if (!s) return;
+    const d = s.data, wrong = el('p', { className: 'err' }), why = el('textarea', { maxLength: 500, placeholder: 'What should they change?' }), missing = Object.values(s.problems);
+    wrong.setAttribute('role', 'alert'); why.addEventListener('input', () => { wrong.textContent = ''; });
+    /** Decides, then shows the next one. */
+    const decide = async (path, body, done) => {
+      const all = [...box.querySelectorAll('button')]; all.forEach((b) => { b.disabled = true; }); wrong.textContent = '';
+      try { await call(path, { id: s.id, at: s.at, ...body }); await load(); window.Staff.counts(); review(state.submissions[0], false); say(done, 'said'); $('said').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      catch (e) { all.forEach((b) => { b.disabled = false; }); if (e.message !== 'sign_in') wrong.textContent = e.message === 'changed_meanwhile' ? 'It isn’t the same any more: the partner changed it, or someone else answered. Reload the page.' : WORDS[e.message] || `It didn’t work (${e.message}). Nothing was changed.`; }
     };
-    const lines = [['Sent', day(s.at) + (d.mine || s.owner ? ', by an organizer' : '')], ...(s.owner ? [['Organizer’s account', s.owner]] : []), ...(s.change ? [['A change to', s.change.title], ...s.change.fields.map(([k, was, is]) => [FIELD[k] || k, `${shown(k, was)} → ${shown(k, is)}`])] : []), ...Object.entries(SENT).filter(([k]) => d[k]).map(([k, t]) => [t, d[k]]), ['Kind', KIND[d.category]], ['When', s.change ? '' : dates(`${[d.startDate, d.startTime].filter(Boolean).join(', ')}${d.endDate || d.endTime ? ` to ${[d.endDate, d.endTime].filter(Boolean).join(', ')}` : ''}`)],
-      ['Where', [d.locality, nation(d.country)].filter(Boolean).join(', ')], ['Price', d.free ? 'Free' : ''], ['They’d like it shown to', s.show]].filter(([, v]) => v);
-    return el('div', { className: 'sent' }, ...(s.photo ? [el('img', { src: `/api/admin/events/photo/${s.id}`, alt: 'The photo they sent', loading: 'lazy' })] : []), el('dl', {}, ...lines.map(([t, v]) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: v })))),
-      el('div', { className: 'bar' }, s.change ? button('Check and save', () => { const e = state.events.find((x) => x.id === s.change.event); if (e) { edit({ ...e, data: s.change.data }, true); change = s.id; say(`The organizer’s changes are filled in below. Nothing is saved yet.${s.photo ? ' Their new photo goes along when you save.' : ''}`); } }, 'go') : button('Make a draft', () => decide(true), 'go'), button('Put away', async () => { if (await ask(s.change ? 'Put it away? The event stays as it is.' : 'Put it away? It won’t become an event.', 'Put it away', { bad: true })) decide(false); }, 'bad')));
+    const finish = async () => {
+      const e = s.change && state.events.find((x) => x.id === s.change.event);
+      if (e) { edit({ ...e, data: d }, true); change = s.id; return say(`The partner’s changes are filled in below. Nothing is saved yet.${s.change.photo ? ' Their new photo goes along when you save.' : ''}`); }
+      try { const { event } = await call('submission', { id: s.id }); filter = 'drafts'; await load(); window.Staff.counts(); edit(state.events.find((x) => x.id === event.id) || event, true); } catch (x) { tell('said')(x); }
+    };
+    const same = d.title?.en === d.title?.ro && d.description?.en === d.description?.ro, when = dates([d.startDate, d.endDate].filter(Boolean).join(' to '));
+    const facts = [['Organizer', d.organizer], ['Kind', KIND[d.category]], ['Ends at', d.endTime], ['Price', d.free ? 'Free' : d.price], ['Who sees it', s.who], ['They wrote to us', s.notes]].filter(([, v]) => v);
+    box.replaceChildren(el('div', { className: 'head' }, el('h2', { textContent: s.change ? `A change to ${s.change.title}` : 'A new event' })), el('p', { className: 'from', textContent: `From ${s.owner}, ${day(s.at)}` }),
+      ...(s.change ? [el('h3', { textContent: 'What changes' }), el('dl', { className: 'facts' }, ...[...s.change.fields.map(([k, was, is]) => [FIELD[k] || k, shown(k, was), shown(k, is)]), ...(s.change.photo ? [['Photo', '', 'A new one, below']] : [])].map(([t, was, is]) => el('div', {}, el('dt', { textContent: t }), el('dd', {}, ...(was ? [el('del', { textContent: was }), ' '] : []), el('ins', { textContent: is })))))] : []),
+      el('h3', { textContent: 'As skiers will see it' }), el('div', { className: 'looks' }, ...(same ? ['en'] : ['en', 'ro']).map((l) => look(d, l, when, s.photo))), ...(same ? [el('p', { className: 'hint', textContent: 'It’s in one language, so everyone sees the same text. To translate it, edit it first.' })] : []),
+      el('dl', { className: 'facts' }, ...facts.map(([t, v]) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: v }))), ...(d.url ? [el('div', {}, el('dt', { textContent: 'Website' }), el('dd', {}, el('a', { href: d.url, target: '_blank', rel: 'noopener noreferrer', textContent: d.url })))] : [])),
+      ...(missing.length ? [el('p', { className: 'stop', textContent: `It can’t go out yet: ${missing.join('. ')}. Edit it first.` })] : []),
+      el('div', { className: 'bar decide' }, ...(missing.length ? [] : [button('Approve', () => decide('approve', {}, s.change ? 'Approved. Skiers see the change now.' : 'Approved. Skiers see it now.'), 'go')]), button('Edit it first', finish, missing.length ? 'go' : '')),
+      el('h3', { textContent: 'Or send it back' }), el('div', { className: 'bar why' }, ...REASONS.map((r) => button(r, () => { why.value = [why.value.trim(), r].filter(Boolean).join(' '); wrong.textContent = ''; why.focus(); }))),
+      el('label', { className: 'field' }, el('span', { className: 'name' }, 'Why ', el('small', { textContent: 'the partner reads this' })), why), wrong,
+      el('div', { className: 'bar' }, button('Send it back', () => (why.value.trim() ? decide('sendback', { reason: why.value }, 'Sent back. The partner sees why at /partners.') : (wrong.textContent = WORDS.no_reason, why.focus())), 'bad')));
+    if (go) box.scrollIntoView({ behavior: 'smooth' });
   }
 
   function edit(e, go = innerWidth <= 900 || $('editor').getBoundingClientRect().top < 0) {
-    current = e; change = null; audience = e.data.audience ? structuredClone(e.data.audience) : null; f.hidden = false; $('none').hidden = true; f.reset(); problems({}); say(''); say('', 'said');
+    current = e; change = null; reviewing = null; $('review').hidden = true; $('editor').hidden = false; audience = e.data.audience ? structuredClone(e.data.audience) : null; f.hidden = false; $('none').hidden = true; f.reset(); problems({}); say(''); say('', 'said');
     const d = e.data, set = (n, v) => { const i = f.elements[n]; if (i.type === 'checkbox') i.checked = !!v; else i.value = v ?? ''; };
     for (const k of ['title', 'description', 'coverAlt']) for (const l of ['en', 'ro']) set(`${k}.${l}`, d[k]?.[l]);
     for (const k of ['organizer', 'startDate', 'startTime', 'endDate', 'endTime', 'tz', 'venue', 'locality', 'country', 'url', 'price', 'free']) set(k, d[k]);
@@ -96,6 +131,9 @@
       });
     }
   }
+  /** The event as its card in the app, in [l]. */
+  const look = (d, l, when, cover) => el('div', { className: 'look' }, ...(cover ? [el('img', { src: cover, alt: d.coverAlt?.[l] || '' })] : []), el('div', {}, el('small', { textContent: [when, d.startTime].filter(Boolean).join(', ') || 'No date yet' }), el('b', { textContent: d.title?.[l] || 'No title yet' }),
+    el('span', { textContent: [d.venue, d.locality, nation(d.country)].filter(Boolean).join(', ') }), ...(d.availability === 'soldOut' ? [el('p', { textContent: 'Sold out' })] : []), el('p', { textContent: d.description?.[l] || '' })));
   const later = () => { clearTimeout(timer); timer = setTimeout(check, 400); };
   async function check() {
     const of = current, d = read(), p = await call('preview', { data: d }).catch(() => null); if (!p || of !== current) return;
@@ -104,8 +142,7 @@
     rows($('times'), (p.times || []).map(([w, v]) => [w, dates(v)])); $('timesPart').hidden = !p.times; rows($('examples'), (p.examples || []).map(([w, y]) => [w, y ? 'Sees it' : 'Doesn’t see it']));
     $('noticesPart').hidden = !p.notices; $('notices').replaceChildren(...(p.notices || []).map((n) => el('div', { className: 'push' }, el('b', { textContent: n.title }), n.body)));
     const when = (p.times?.[0]?.[1] || ' / ').split(' / '), cover = photo ? photo.url : photo === false ? null : current.cover;
-    $('cards').replaceChildren(...['en', 'ro'].map((l, i) => el('div', { className: 'look' }, ...(cover ? [el('img', { src: cover, alt: d.coverAlt[l] })] : []), el('div', {}, el('small', { textContent: [when[i], d.startTime].filter(Boolean).join(', ') || 'No date yet' }), el('b', { textContent: d.title[l] || 'No title yet' }),
-      el('span', { textContent: [d.venue, d.locality, nation(d.country)].filter(Boolean).join(', ') }), ...(d.availability === 'soldOut' ? [el('p', { textContent: 'Sold out' })] : []), el('p', { textContent: d.description[l] })))));
+    $('cards').replaceChildren(...['en', 'ro'].map((l, i) => look(d, l, when[i], cover)));
     const pin = d.pin?.lat && d.pin?.lon; if (pin) $('map').href = `https://www.openstreetmap.org/?mlat=${d.pin.lat}&mlon=${d.pin.lon}#map=16/${d.pin.lat}/${d.pin.lon}`; $('map').hidden = !pin;
   }
   async function past() {
@@ -135,7 +172,7 @@
       if (photo && !$('rights').checked) throw new Error('no_rights');
       let e = (await call('save', { id: current.id, version: current.version, data: read(), action, owner: f.elements.owner.value, submission: change || undefined })).event, note = { save: 'Saved.', publish: 'Published.', postpone: 'Postponed.', cancel: 'Cancelled.', archive: 'Archived.' }[action];
       try { if (photo || (photo === false && e.cover)) e = (await call('cover', { id: e.id, version: e.version, image: photo ? photo.base64 : null, rights: true })).event; } catch (x) { note = `${note} But the photo didn’t go through. ${WORDS[x.message] || ''}`; }
-      await load(); edit(state.events.find((x) => x.id === e.id) || e, false); say(note);
+      await load(); if (!shows(e)) { filter = place(state.events.find((x) => x.id === e.id) || e); list(); } edit(state.events.find((x) => x.id === e.id) || e, false); say(note); window.Staff.counts();
     } catch (e) { current.tried = true; tell('message')(e); check(); }
     all.forEach((b) => { b.disabled = false; }); $('editor').scrollIntoView({ behavior: 'smooth' });
   }
@@ -145,12 +182,12 @@
   });
   F.suggestResorts(f.elements.locality, f.elements.country, (r) => { f.elements.lat.value = r.lat; f.elements.lon.value = r.lon; }); F.finishAddress(f.elements.url);
   f.elements.free.addEventListener('change', free); f.addEventListener('input', later); f.addEventListener('submit', (e) => e.preventDefault());
-  $('new').onclick = () => edit({ data: { tz: 'Europe/Bucharest' } });
+  $('new').onclick = () => edit({ data: { tz: 'Europe/Bucharest' } }, true);
   try { for (const z of Intl.supportedValuesOf('timeZone')) $('zones').append(el('option', { value: z })); } catch { /* typed by hand */ }
 
   start('events', async () => {
     try {
-      await load(); f.elements.category.replaceChildren(...state.choices.categories.map((c) => option([c, KIND[c] || c]))); f.elements.availability.replaceChildren(...state.choices.availability.map((a) => option([a, PLACES[a] || a])));
+      await load(); if (filter === 'approve') review(state.submissions[0], false); f.elements.category.replaceChildren(...state.choices.categories.map((c) => option([c, KIND[c] || c]))); f.elements.availability.replaceChildren(...state.choices.availability.map((a) => option([a, PLACES[a] || a])));
       f.elements.country.replaceChildren(option(['', 'Choose…']), ...state.choices.countries.map(option));
     } catch (e) { tell('said')(e); }
   });

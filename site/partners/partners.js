@@ -1,4 +1,4 @@
-// /partners/: an organizer's own events: add one, change it, see how many are going and write to them. Data and rules: server/partners.js.
+// /partners/: a partner's own events: add one, change it, and notify everyone going. Data and rules: server/partners.js.
 'use strict';
 (() => {
   const { $, el, start, ask, day } = window.Staff, F = window.PistioForms, f = $('f');
@@ -18,22 +18,23 @@
   const date = (s) => new Date(`${s}T12:00Z`).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
   const when = (d) => (d.startDate ? date(d.startDate) + (d.endDate ? ` to ${date(d.endDate)}` : '') + (d.startTime ? `, ${d.startTime}` : '') : 'No date yet');
   const nation = (code) => state.choices.countries.find((c) => c[0] === code)?.[1] || '';
-  const people = (n) => (n === 1 ? '1 person' : `${n} people`);
+  // How many skiers tapped "I'm going" in Pistio. Never shown as how many come to the event, and never as a zero.
+  const people = (n) => (n === 1 ? '1 skier' : `${n} skiers`);
   const clock = (t) => new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
   /** What an event is right now: [label, class]. */
-  const status = (x) => (x.status === 'new' || x.status === 'draft' ? ['Being checked', 'wait'] : x.status === 'dismissed' ? ['Not listed', 'cancelled'] : x.status === 'cancelled' ? ['Cancelled', 'cancelled']
+  const status = (x) => (x.status === 'new' || x.status === 'draft' ? ['Being checked', 'wait'] : x.status === 'dismissed' ? ['Sent back', 'cancelled'] : x.status === 'cancelled' ? ['Cancelled', 'cancelled']
     : x.over && x.status !== 'postponed' ? ['Over', ''] : x.status === 'postponed' ? ['Postponed', 'postponed'] : x.soldOut ? ['Sold out', 'published'] : ['Live', 'published']);
   const tag = (x) => { const [t, c] = status(x); return text('span', t, `tag ${c}`); };
-  // One list, soonest first; what's over or won't happen comes last, latest first.
-  const past = (x) => x.over || ['cancelled', 'dismissed'].includes(x.status), at = (x) => `${x.data.startDate || '9999'} ${x.data.startTime || ''}`;
+  // One list, the next event to happen first; what's over or cancelled comes last, latest first.
+  const past = (x) => x.over || x.status === 'cancelled' || (x.data.endDate || x.data.startDate || '9999') < new Date().toISOString().slice(0, 10), at = (x) => `${x.data.startDate || '9999'} ${x.data.startTime || ''}`;
   const all = () => [...state.sent, ...state.events].sort((a, b) => past(a) - past(b) || (at(a) < at(b) ? -1 : 1) * (past(a) ? -1 : 1));
 
   async function load() {
     state = await call('list');
     $('list').replaceChildren(...all().map((x) => {
       const b = button('', () => leave(() => show(x.id, true)), 'item'); b.dataset.id = x.id;
-      b.append(text('b', name(x.data)), el('span', {}, tag(x), text('small', [when(x.data), x.data.locality].filter(Boolean).join(' · ')), ...(x.going ? [text('small', `${x.going} going`)] : [])));
+      b.append(text('b', name(x.data)), el('span', {}, tag(x), text('small', [when(x.data), x.data.locality].filter(Boolean).join(' · ')), ...(x.going ? [text('small', `${people(x.going)} get${x.going === 1 ? 's' : ''} your updates`)] : [])));
       return b;
     }));
     $('side').hidden = !all().length; $('page').classList.toggle('alone', !all().length);
@@ -58,37 +59,37 @@
     el('div', {}, tag(x), text('h2', name(x.data)), text('p', [when(x.data), [x.data.venue, x.data.locality, nation(x.data.country)].filter(Boolean).join(', ')].join(' · ')), ...more));
 
   function sentParts(s) {
-    const note = s.status === 'new' ? 'We look at every new event before skiers see it. It turns up here as Live once it’s out. You can still change it.' : 'We didn’t list this one. If you think that’s wrong, write to support@pistioapp.com.';
+    const back = s.status === 'dismissed', note = back ? 'Skiers don’t see it yet. Fix it and send it again.' : 'We look at every new event before skiers see it. It turns up here as Live once it’s out. You can still change it.';
     const cover = s.photo && `/api/partners/events/photo/${s.id}?${s.at}`;
-    return [hero(s, cover, text('p', note)), ...(s.status === 'new' ? [el('section', { className: 'panel', id: 'manage' }, el('div', { className: 'bar' }, button('Change it', () => edit({ id: s.id, data: s.data, who: s.who, notes: s.notes, cover, photoSent: s.photo }), 'go'), again(s, cover),
-      button('Take it back', () => act('Take it back? We won’t look at it any more.', 'Take it back', 'withdraw', { id: s.id }, 'Taken back.', null), 'bad')))] : [])];
+    return [hero(s, cover, text('p', note)), ...(back ? [el('section', { className: 'note' }, text('b', 'Why we sent it back'), text('p', s.reason || 'Write to support@pistioapp.com and we’ll tell you.'))] : []), el('section', { className: 'panel', id: 'manage' }, el('div', { className: 'bar' }, button(back ? 'Fix it' : 'Change it', () => edit({ id: s.id, data: s.data, who: s.who, notes: s.notes, cover, photoSent: s.photo }), 'go'), again(s, cover),
+      button(back ? 'Delete it' : 'Take it back', () => act(back ? 'Delete it? What you typed is lost.' : 'Take it back? We won’t look at it any more.', back ? 'Delete it' : 'Take it back', 'withdraw', { id: s.id }, back ? 'Deleted.' : 'Taken back.', null), 'bad')))];
   }
 
   function eventParts(e) {
     const out = [hero(e, e.cover, ...(e.status === 'draft' ? [text('p', 'We’re getting it ready. Skiers see it as soon as it’s live.')]
-      : [el('div', { className: 'going' }, text('b', String(e.going)), text('span', e.over || e.status === 'cancelled' ? (e.going === 1 ? 'person was going' : 'people were going') : e.going === 1 ? 'person is going' : 'people are going')), el('a', { href: `/events/${e.slug}`, target: '_blank', rel: 'noopener', textContent: 'See its page' })]))];
+      : [...(e.going ? [el('div', { className: 'going' }, text('b', String(e.going)), text('span', `${e.going === 1 ? 'skier gets' : 'skiers get'} your updates in Pistio`))] : []), el('a', { href: `/events/${e.slug}`, target: '_blank', rel: 'noopener', textContent: 'See event page' })]))];
     const cover = e.change?.photo ? `/api/partners/events/photo/${e.change.id}?${e.change.at}` : e.cover;
     const change = () => edit({ event: e.id, data: e.change?.data ?? e.data, who: (e.change ?? e).who, notes: e.change?.notes, cover, photoSent: !!e.change?.photo });
-    if (e.change) out.push(el('section', { className: 'note' }, text('p', 'We’re checking the change you sent. Until then skiers see the event as it was.'), el('div', { className: 'bar' }, button('Look at it again', change), button('Take the change back', () => act('Take the change back? The event stays as it is.', 'Take it back', 'withdraw', { id: e.change.id }, 'Taken back.'), 'bad'))));
-    else if (e.refused) out.push(el('section', { className: 'note' }, text('p', 'We didn’t make your last change. If you think that’s wrong, write to support@pistioapp.com.')));
+    if (e.change?.status === 'dismissed') out.push(el('section', { className: 'note' }, text('b', 'We sent your change back'), text('p', e.change.reason || 'Write to support@pistioapp.com and we’ll tell you why.'), text('p', 'Skiers still see the event as it was.'), el('div', { className: 'bar' }, button('Fix it', change, 'go'), button('Drop the change', () => act('Drop the change? The event stays as it is.', 'Drop it', 'withdraw', { id: e.change.id }, 'Dropped.'), 'bad'))));
+    else if (e.change) out.push(el('section', { className: 'note' }, text('p', 'We’re checking the change you sent. Until then skiers see the event as it was.'), el('div', { className: 'bar' }, button('Look at it again', change), button('Take the change back', () => act('Take the change back? The event stays as it is.', 'Take it back', 'withdraw', { id: e.change.id }, 'Taken back.'), 'bad'))));
     if (e.status !== 'draft') out.push(messages(e));
     const live = e.status === 'published' && !e.over;
     if (e.over || e.status === 'cancelled') out.push(el('section', { className: 'panel', id: 'manage' }, el('div', { className: 'bar' }, again(e, e.cover))));
     else out.push(el('section', { className: 'panel', id: 'manage' }, text('h2', 'Manage it'), el('div', { className: 'bar' }, ...(e.change ? [] : [button('Change the details', change)]), again(e, e.cover),
       ...(live ? [button(e.soldOut ? 'Not sold out' : 'Sold out', () => act(e.soldOut ? 'Show that there are places again?' : 'Show it as sold out? It stays in the app.', e.soldOut ? 'Not sold out' : 'Sold out', 'soldout', { event: e.id, soldOut: !e.soldOut }, 'Done. Skiers see it now.'))] : []),
-      ...(e.status !== 'draft' ? [button('Cancel the event', () => act(`Cancel the event? ${e.going ? `${people(e.going)} going will be told. ` : ''}Only we can bring it back.`, 'Cancel the event', 'cancel', { event: e.id }, 'Cancelled.', e.id, 'Keep the event'), 'bad')] : []))));
+      ...(e.status !== 'draft' ? [button('Cancel the event', () => act(`Cancel the event? ${e.going ? `We tell the ${people(e.going)} who get${e.going === 1 ? 's' : ''} your updates. ` : ''}Only we can bring it back.`, 'Cancel the event', 'cancel', { event: e.id }, 'Cancelled.', e.id, 'Keep the event'), 'bad')] : []))));
     return out;
   }
 
   function messages(e) {
-    const box = el('section', { className: 'panel' }, text('h2', 'Write to everyone going'));
+    const box = el('section', { className: 'panel' }, text('h2', 'Notify everyone going'));
     if (e.canMessage) {
       const area = el('textarea', { maxLength: MAX, value: drafts.get(e.id) || '', placeholder: 'Meet at the gondola at 18:30. Bring a headlamp.' }), left = text('small', ''), send = button('Send', go, 'go'), wait = text('p', '', 'hint'), wrong = text('p', '', 'err');
       wrong.setAttribute('role', 'alert');
       const draw = () => {
         left.textContent = `${area.value.length} of ${MAX} characters`; const later = e.nextMessageAt && e.nextMessageAt * 1000 > Date.now();
         send.disabled = !!later || !e.going; send.textContent = e.going ? `Send to ${people(e.going)}` : 'Send';
-        wait.textContent = !e.going ? 'Nobody is going yet. You can write as soon as someone is.' : later ? `One message an hour. You can send the next one at ${clock(e.nextMessageAt)}.` : 'They get it as a notification, and find it on the event’s page. One message an hour.';
+        wait.textContent = !e.going ? 'It goes to skiers who tap “I’m going” in Pistio. You can write as soon as someone has.' : later ? `One message an hour. You can send the next one at ${clock(e.nextMessageAt)}.` : 'It goes to skiers who tapped “I’m going” in Pistio, as a notification, and stays on the event’s page. One message an hour.';
         if (later) timer = setTimeout(draw, Math.min(e.nextMessageAt * 1000 - Date.now() + 500, 60000));
       };
       async function go() {
@@ -186,6 +187,8 @@
       f.elements.category.replaceChildren(...state.choices.categories.map((c) => option([c, KIND[c] || c]))); for (const k of ['country', 'showFrom']) f.elements[k].replaceChildren(option(['', 'Choose…']), ...state.choices.countries.map(option));
       // Straight to the one event there is, or the next one.
       show(all()[0]?.id);
+      // From "Add a new community event" in the app: straight to the form.
+      if (new URLSearchParams(location.search).has('new')) { history.replaceState(null, '', location.pathname); $('new').onclick(); }
     } catch (e) { tell('said')(e); }
   });
 })();

@@ -1,4 +1,4 @@
-// What every staff page shares: the Google sign-in, requests to /api/admin, and small helpers. The organizers' page uses it
+// What every staff page shares: the Google sign-in, requests to /api/admin, and small helpers. The partners' page uses it
 // too, with its own address in <html data-api> and no tabs. These files are public and
 // hold nothing private; the server checks who asks on every request. Everything is in functions: a global called open()
 // once replaced the browser's, and Google's window couldn't.
