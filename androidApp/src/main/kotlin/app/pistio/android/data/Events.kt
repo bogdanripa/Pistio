@@ -78,6 +78,7 @@ class EventsRepository(private val context: Context, private val server: PistioS
         val start = Time.now()
         try {
             val body = server.events()
+            if (demo != null) return // the made-up events came while this was on its way
             val next = book.withFeed(body, Time.now()) ?: throw PistioServer.Error(0, "bad_reply")
             keep(next)
             _state.value = _state.value.copy(failed = false)
@@ -86,10 +87,11 @@ class EventsRepository(private val context: Context, private val server: PistioS
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (demo != null) return
             _state.value = _state.value.copy(failed = true)
             Diag.log("events", "load_failed", mapOf("status" to PistioServer.status(e), "cached" to (book.fetchedAt > 0)), "warn")
         } finally {
-            _state.value = _state.value.copy(loading = false)
+            if (demo == null) _state.value = _state.value.copy(loading = false)
         }
         syncAccount(force)
     }
