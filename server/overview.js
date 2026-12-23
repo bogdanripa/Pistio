@@ -96,7 +96,9 @@ export function overviewReport(q) {
     const resorts = (await q(`SELECT COALESCE(max(area_name), area) AS name, count(DISTINCT user_id)::int AS skiers, count(*)::int AS days
       FROM ski_visits WHERE first_at > extract(epoch FROM now()) - 30 * 86400 AND user_id IN ${SKIERS}
       GROUP BY area ORDER BY skiers DESC, days DESC, name LIMIT 8`)).rows;
-    const crashes = await one(`SELECT count(*)::int AS crashes, count(DISTINCT device_id)::int AS phones FROM logs
+    // An iPhone tells of one crash twice, in the same moment: our own trace and Apple's.
+    const crashes = await one(`SELECT count(DISTINCT (device_id, date_trunc('minute', ts)))::int AS crashes, count(DISTINCT device_id)::int AS phones,
+        max(COALESCE(data->>'build', build)::int) FILTER (WHERE COALESCE(data->>'build', build) ~ '^[0-9]{1,6}$') AS build FROM logs
       WHERE category = 'crash' AND ts > now() - interval '7 days' AND user_id IN ${SKIERS}`);
     return { at: Math.round(Date.now() / 1000), ...totals, opened, days, doing, phones, snow: { ...snow, resorts }, crashes };
   }

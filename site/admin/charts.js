@@ -76,7 +76,11 @@ window.Charts = (() => {
 
   function table(labels, rows) {
     const line = (tag, cells) => el('tr', {}, ...cells.map((c) => el(tag, { textContent: c ?? '–', className: c === null ? 'none' : '' })));
-    return el('div', { className: 'scroll', tabIndex: 0 }, el('table', { className: 'numbers' }, el('thead', {}, line('th', labels)), el('tbody', {}, ...rows.map((r) => line('td', r)))));
+    const scroll = el('div', { className: 'scroll', tabIndex: 0 }, el('table', { className: 'numbers' }, el('thead', {}, line('th', labels)), el('tbody', {}, ...rows.map((r) => line('td', r)))));
+    // A fade at the right edge while there is more to scroll to.
+    const box = el('div', { className: 'numbers-box' }, scroll), fade = () => box.classList.toggle('goes-on', scroll.scrollWidth - scroll.clientWidth - scroll.scrollLeft > 4);
+    scroll.onscroll = fade; new ResizeObserver(fade).observe(scroll);
+    return box;
   }
   const panel = (title, sub, ...kids) => el('section', { className: 'panel' }, el('h2', { textContent: title }), ...(sub ? [el('p', { className: 'sub', textContent: sub })] : []), ...kids);
   return { overDays, keys, meter, table, panel, percent, date };
