@@ -28,6 +28,9 @@ object DemoSwitch {
     /** `adb shell setprop debug.pistio.quickthread 1` (debug builds): a short message thread with demo Mihai, for screenshots. */
     val fakeQuickThread: Boolean get() = (app.pistio.android.BuildConfig.DEBUG || app.pistio.android.BuildConfig.TEST_HOOKS) && prop("debug.pistio.quickthread") == "1"
 
+    /** `adb shell setprop debug.pistio.demomine 1`, with demogroup: the demo chats end with messages of mine, one per checkmark. */
+    val demoMine: Boolean get() = prop("debug.pistio.demomine") == "1"
+
     /** `adb shell setprop debug.pistio.friendsskiing 1`: two made-up friends already skiing, for screenshots. */
     fun friendsSkiing(): Boolean = prop("debug.pistio.friendsskiing") == "1"
 

@@ -173,7 +173,7 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
     /** Screenshots and UI tests, debug builds only (`setprop debug.pistio.demogroup 1`): the demo group's conversation, 3 unread. */
     fun seedDemoGroup() {
         // The first time after the app starts: without what the last run wrote and read there.
-        if (!demoSeeded) { demoSeeded = true; inbox.forgetGroup("demo-group") }
+        if (!demoSeeded) { demoSeeded = true; inbox.forgetGroup("demo-group"); inbox.forget("demo-ana", meId()) }
         if (groupThread("demo-group").isNotEmpty()) return
         val now = Time.now()
         val me = meId()
@@ -185,7 +185,27 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
                 m("3", "demo-george", QuickCode.WAIT_FOR_ME, 300, "Fortini", QuickPlaceKind.LIFT_BOTTOM),
                 m("4", "demo-george", QuickCode.TEXT, 240, text = "Lost a glove on the lift"),
                 m("5", "demo-ana", QuickCode.LUNCH, 60, "Baita Rosa", "hut")).forEach { if (it.fromId == me) inbox.add(it) else inbox.received(it) }
+            if (DemoSwitch.demoMine) seedMine(me, now)
         }
+    }
+
+    /**
+     * `setprop debug.pistio.demomine 1`, with the demo group: it and the chat with Ana end with messages of mine, one per
+     * checkmark: sent, delivered, read, "Need help" both ways, and one still waiting for signal.
+     */
+    private fun seedMine(me: String, now: Double) {
+        fun add(id: String, code: QuickCode, ago: Int, state: String, text: String? = null, group: String? = null) =
+            inbox.add(QuickMessage("demo-m$id", me, if (group == null) "demo-ana" else "", code.wire, at = now - ago, state = state, text = text,
+                groupId = group, createdAt = if (group == null) null else now - ago))
+        val long = "I'm at the hut by the top of the blue lift, table on the terrace"
+        add("1", QuickCode.TEXT, 40, QuickMessage.SENT, long, "demo-group")
+        add("2", QuickCode.NEED_HELP, 30, QuickMessage.DELIVERED, group = "demo-group")
+        add("3", QuickCode.TEXT, 20, QuickMessage.PENDING, "Skis are by the door", "demo-group")
+        add("4", QuickCode.LUNCH, 400, QuickMessage.READ)
+        inbox.received(QuickMessage("demo-m5", "demo-ana", me, QuickCode.NOT_YET.wire, replyTo = "demo-m4", at = now - 340))
+        add("6", QuickCode.TEXT, 60, QuickMessage.DELIVERED, long)
+        add("7", QuickCode.NEED_HELP, 50, QuickMessage.READ)
+        add("8", QuickCode.TEXT, 20, QuickMessage.PENDING, "Skis are by the door")
     }
 
     /** Emulator screenshots (adb shell setprop debug.pistio.quickthread 1): a short conversation with demo Mihai. */

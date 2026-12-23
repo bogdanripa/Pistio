@@ -216,6 +216,7 @@ final class QuickMessageStore {
     func seedDemoGroup() {
         // Without what the last run wrote and read there.
         inbox.forgetGroup(groupId: "demo-group")
+        inbox.forget(friendId: "demo-ana", meId: meId())
         let now = Date().epoch, me = meId()
         func m(_ n: Int, _ from: String, _ code: String, _ ago: Double, place: String? = nil, kind: String? = nil, text: String? = nil, state: String = QuickMessage.companion.SENT) -> QuickMessage {
             QuickMessage(id: "demo-g\(n)", fromId: from, toId: "", code: code, place: place, placeKind: kind, lat: nil, lon: nil, etaMin: nil,
@@ -226,7 +227,29 @@ final class QuickMessageStore {
                         m(3, "demo-george", "wait_for_me", 300, place: "Fortini", kind: QuickPlaceKind.shared.LIFT_BOTTOM),
                         m(4, "demo-george", "text", 240, text: "Lost a glove on the lift"),
                         m(5, "demo-ana", "lunch", 60, place: "Baita Rosa", kind: "hut")] { if message.fromId == me { inbox.add(m: message) } else { _ = inbox.received(m: message) } }
+        if UserDefaults.standard.bool(forKey: "demoMine") { seedMine(me: me, now: now) }
         changed()
+    }
+
+    /// `-demoMine YES`, with the demo group: it and the chat with Ana end with messages of mine, one per checkmark: sent,
+    /// delivered, read, "Need help" both ways, and one still waiting for signal.
+    private func seedMine(me: String, now: Double) {
+        func add(_ id: String, _ code: String, _ ago: Double, _ state: String, text: String? = nil, group: String? = nil) {
+            inbox.add(m: QuickMessage(id: "demo-m\(id)", fromId: me, toId: group == nil ? "demo-ana" : "", code: code, place: nil, placeKind: nil,
+                                      lat: nil, lon: nil, etaMin: nil, replyTo: nil, at: now - ago, state: state, text: text, groupId: group,
+                                      createdAt: group == nil ? nil : KotlinDouble(value: now - ago)))
+        }
+        let long = "I'm at the hut by the top of the blue lift, table on the terrace"
+        let state = QuickMessage.companion
+        add("1", "text", 40, state.SENT, text: long, group: "demo-group")
+        add("2", "need_help", 30, state.DELIVERED, group: "demo-group")
+        add("3", "text", 20, state.PENDING, text: "Skis are by the door", group: "demo-group")
+        add("4", "lunch", 400, state.READ)
+        _ = inbox.received(m: QuickMessage(id: "demo-m5", fromId: "demo-ana", toId: me, code: "not_yet", place: nil, placeKind: nil, lat: nil, lon: nil,
+                                           etaMin: nil, replyTo: "demo-m4", at: now - 340, state: nil, text: nil, groupId: nil, createdAt: nil))
+        add("6", "text", 60, state.DELIVERED, text: long)
+        add("7", "need_help", 50, state.READ)
+        add("8", "text", 20, state.PENDING, text: "Skis are by the door")
     }
     #endif
 }
