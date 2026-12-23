@@ -147,7 +147,7 @@ data class EventsTab(val page: EventsPage, val saved: Set<String>, val home: Str
 
 class EventsActions(val open: (SkiEvent) -> Unit, val retry: () -> Unit, val add: () -> Unit, val chooseCountry: () -> Unit, val liveIn: (String?) -> Unit, val findMe: () -> Unit)
 
-/** The next event large on the header, the others by when they are, what I saved, and "Add your own event". */
+/** The next event large on the header, the others by when they are, what I saved, and "Add a new community event". */
 @Composable
 fun EventsList(s: EventsTab, words: EventWords, sp: Speech, countryName: (String) -> String, cover: EventCover, on: EventsActions) {
     val t = sp.texts; val page = s.page
@@ -175,7 +175,7 @@ fun EventsList(s: EventsTab, words: EventWords, sp: Speech, countryName: (String
             WideButton(t.findMe, onClick = on.findMe)
         }
         RowCard {
-            Link(Icons.Filled.Add, t.addYourOwnEvent, null, Modifier.testTag("add_your_own_event"), on.add)
+            Link(Icons.Filled.Add, t.addCommunityEvent, null, Modifier.testTag("add_community_event"), on.add)
             if (!page.askCountry) {
                 RowLine()
                 Link(Icons.Filled.Home, t.changeHomeCountry, s.home?.let(countryName), Modifier.testTag("change_home_country"), on.chooseCountry)

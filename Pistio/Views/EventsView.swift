@@ -3,7 +3,7 @@ import EventKit
 import EventKitUI
 import Shared
 
-/// The Events tab: the next one large, the others by when they are, what I saved, and "Add your own event".
+/// The Events tab: the next one large, the others by when they are, what I saved, and "Add a new community event".
 struct EventsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -49,8 +49,8 @@ struct EventsView: View {
                             }
                         }
                         RowCard {
-                            row("plus", sp.texts.addYourOwnEvent) { openURL(URL(string: EventLinks.shared.ADD_YOURS)!) }
-                                .accessibilityIdentifier("addYourOwnEvent")
+                            row("plus", sp.texts.addCommunityEvent) { openURL(URL(string: EventLinks.shared.ADD_YOURS)!) }
+                                .accessibilityIdentifier("addCommunityEvent")
                             if !page.askCountry {
                                 Divider().padding(.leading, 66)
                                 row("house.fill", sp.texts.changeHomeCountry, detail: store.book.home.map(store.countryName)) { picking = true }

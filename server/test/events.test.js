@@ -219,16 +219,19 @@ test('the public form: closed without its keys, asks for little, lets only peopl
   } finally { for (const k of Object.keys(CF)) delete env[k]; }
 });
 
-test('a sent-in event becomes a draft once, and goes after 180 days', async () => {
+test('a sent-in event becomes a draft once, with its photo, and goes after 180 days', async () => {
+  const photo = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
   Object.assign(env, CF);
   try {
-    assert.deepEqual((await send(sentIn({ url: 'http://race.example.com', email: 'org@example.com', free: true, title: '<b>Night race</b>' }))).body, { ok: true });
+    assert.deepEqual((await send(sentIn({ url: 'http://race.example.com', email: 'org@example.com', free: true, title: '<b>Night race</b>', photo }))).body, { ok: true });
+    for (const bad of ['PHN2Zz4=', Buffer.concat([Buffer.from(photo, 'base64'), Buffer.alloc(1024 * 1024)]).toString('base64')]) assert.deepEqual(Object.keys((await send(sentIn({ photo: bad }))).body.problems), ['photo']);
     await send(sentIn({ title: 'Spam' }));
   } finally { for (const k of Object.keys(CF)) delete env[k]; }
   assert.equal((await feed()).length, 0); assert.doesNotMatch(logged.join(), /org@example|race.example/);
   const [a, b] = (await staff('list')).body.submissions; assert.equal(a.data.email, 'org@example.com');
   const e = (await staff('submission', { id: a.id, use: true })).body.event;
   assert.equal(e.status, 'draft'); assert.equal(e.data.tz, 'Europe/Bucharest'); assert.equal(e.data.url, 'https://race.example.com/'); assert.equal(e.data.email, undefined); assert.equal(e.data.audience, undefined);
+  assert.equal(a.photo, true); assert.equal(b.photo, false); assert.match(e.cover, /cover/); assert.equal((await fetch(`${base}/api/events/${e.slug}/cover`)).status, 404); // staff only until it's published
   assert.equal((await staff('submission', { id: a.id, use: true })).status, 409);
   await staff('submission', { id: b.id, use: false }); assert.equal((await staff('list')).body.submissions.length, 0);
   await app.eventForm.purge(t + 181 * 86400); assert.equal((await pool.query('SELECT 1 FROM event_submissions')).rowCount, 0);

@@ -233,7 +233,7 @@ class EventWords(private val lang: Lang, private val now: Double, private val zo
 data class EventInMessage(val words: String, val slug: String)
 
 object EventLinks {
-    /** "Add your own event": the public form. Not under /events/, which opens the app itself. */
+    /** "Add a new community event": the public form. Not under /events/, which opens the app itself. */
     const val ADD_YOURS = "https://pistioapp.com/add-event"
     fun web(slug: String): String = "https://pistioapp.com/events/$slug"
 

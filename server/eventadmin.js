@@ -80,7 +80,7 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, verify, client, 
     } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
   }
 
-  async function create(email, data, { action = 'create', seedKey = null } = {}) {
+  async function create(email, data, { action = 'create', seedKey = null, photo = null } = {}) {
     const t = now(); const base = slugOf(data.title?.en, data.startDate);
     const times = data.startDate && data.tz ? interval(data) : {};
     for (let n = 1; n < 50; n++) {
@@ -89,7 +89,9 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, verify, client, 
         [slug, seedKey, JSON.stringify(data), times.startsAt ?? null, times.endsAt ?? null, t])).rows[0];
       if (r) {
         await q('INSERT INTO event_history (event_id, at, staff, action) VALUES ($1, $2, $3, $4)', [r.id, t, email, action]);
-        return row(r);
+        if (!photo) return row(r);
+        await q('INSERT INTO event_covers (event_id, type, bytes) VALUES ($1, $2, $3)', [r.id, 'image/jpeg', photo]);
+        return row((await q('UPDATE events SET cover_version = $2 WHERE id = $1 RETURNING *', [r.id, Date.now()])).rows[0]);
       }
       if (seedKey && (await q('SELECT 1 FROM events WHERE seed_key = $1', [seedKey])).rowCount) return null;
     }
@@ -100,7 +102,7 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, verify, client, 
     'GET list': async () => {
       const events = (await q(`SELECT e.*, (SELECT count(*)::int FROM event_saves s WHERE s.event_id = e.id) AS saves FROM events e WHERE status <> 'archived' OR updated_at > $1 ORDER BY starts_at DESC NULLS FIRST`,
         [now() - 90 * 86400])).rows.map(row);
-      const submissions = (await q("SELECT id, at, data FROM event_submissions WHERE status = 'new' ORDER BY at")).rows;
+      const submissions = (await q("SELECT id, at, data, photo IS NOT NULL AS photo FROM event_submissions WHERE status = 'new' ORDER BY at")).rows;
       return { events, submissions };
     },
     'GET history': async ({ id }) => ({ history: (await q('SELECT at, staff, action, changes FROM event_history WHERE event_id = $1 ORDER BY id DESC LIMIT 200', [id])).rows }),
@@ -158,9 +160,9 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, verify, client, 
 
     /** { id, use }: a sent-in event becomes a draft, or is put away. */
     'POST submission': async (_p, email, b) => {
-      const s = (await q("UPDATE event_submissions SET status = $2 WHERE id = $1 AND status = 'new' RETURNING data", [b.id, b.use === true ? 'drafted' : 'dismissed'])).rows[0];
+      const s = (await q("UPDATE event_submissions SET status = $2 WHERE id = $1 AND status = 'new' RETURNING data, photo", [b.id, b.use === true ? 'drafted' : 'dismissed'])).rows[0];
       if (!s) throw new HttpError(409, 'changed_meanwhile');
-      return { event: b.use === true ? await create(email, draftOf(s.data), { action: 'from the form' }) : null };
+      return { event: b.use === true ? await create(email, draftOf(s.data), { action: 'from the form', photo: s.photo }) : null };
     },
 
     /** { id, version, image: base64, rights: true } or { id, version, image: null }. */
@@ -299,7 +301,7 @@ async function load(id) {
   $('sentIn').hidden = !state.submissions.length;
   $('submissions').replaceChildren(...state.submissions.map((s) => {
     const decide = async (use) => { const { event } = await call('submission', { id: s.id, use }); await load(event?.id); if (event) open(state.events.find((e) => e.id === event.id)); };
-    const t = el('table'); rows(t, [['sent', day(s.at)], ...Object.entries(s.data).map(([k, v]) => [k, String(v)])]);
+    const t = el('table'); rows(t, [['sent', day(s.at)], ...Object.entries(s.data).map(([k, v]) => [k, String(v)]), ...(s.photo ? [['photo', 'yes, it comes with the draft']] : [])]);
     return el('div', { className: 'sent' }, t, el('div', { className: 'bar' }, el('button', { type: 'button', className: 'go', textContent: 'Make a draft', onclick: () => decide(true) }),
       el('button', { type: 'button', className: 'bad', textContent: 'Put away', onclick: () => confirm('Put it away?') && decide(false) })));
   }));

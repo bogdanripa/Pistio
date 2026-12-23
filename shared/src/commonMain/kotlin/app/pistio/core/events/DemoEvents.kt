@@ -19,7 +19,8 @@ object DemoEvents {
                 organizer = "Demo Ski Club", audience = Audience(everyone = true),
                 description = EventText("Two runs under the lights, open to everyone who can ski a red slope.\n\nNumbers from 17:00 at the bottom of the gondola.", "Două manșe la nocturnă, pentru oricine schiază pe roșu.\n\nNumerele se iau de la 17:00, jos la gondolă."))
         val race = event("race", "Night race", "Cursă de noapte", 1, venue = "Carp", town = "Sinaia", country = "RO", tz = "Europe/Bucharest", time = "19:00", end = "22:00")
-            .copy(price = "50 lei", url = "https://example.com/night-race", pin = EventPin(45.357, 25.52), availability = Availability.AVAILABLE)
+            .copy(price = "50 lei", url = "https://example.com/night-race", pin = EventPin(45.357, 25.52), availability = Availability.AVAILABLE,
+                cover = "https://pistioapp.com/assets/banner.jpg", coverAlt = EventText("A slope under rocky peaks", "O pârtie sub vârfuri de stâncă"))
         val week = event("week", "Snow week with an extraordinarily long name", "Săptămână de schi cu un nume extraordinar de lung", 12, 19, town = "Les Deux Alpes", country = "FR", tz = "Europe/Paris")
         val party = event("party", "Closing party", "Petrecere de final de sezon", 40, venue = "Mountain bar", town = "Livigno", country = "IT", tz = "Europe/Rome", time = "16:00").copy(free = true, availability = Availability.SOLD_OUT)
         val camp = event("camp", "Freeride camp", "Tabără de freeride", 20, 22, town = "Val Thorens", country = "FR", tz = "Europe/Paris").copy(status = "cancelled")
