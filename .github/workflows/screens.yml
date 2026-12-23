@@ -73,7 +73,6 @@ jobs:
           PHONES: ${{ matrix.phone }}
           LANGS: ${{ matrix.lang }}
           ONLY: ${{ inputs.only }}
-          EARLY_BOOT: 1
         run: OUT="$PWD/build/screens/ios" tools/screens/ios.sh
       - uses: actions/upload-artifact@v4
         if: always()

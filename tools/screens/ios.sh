@@ -5,7 +5,6 @@
 #   PHONES="iPhone SE (3rd generation)" LANGS=ro tools/screens/ios.sh
 #   AT_ONCE=1 tools/screens/ios.sh                # all phones together: half the time, on a Mac with memory to spare
 #   ONLY="05 09b" tools/screens/ios.sh            # some stops, by number
-#   EARLY_BOOT=1                                  # the phones start while the app builds (GitHub; too much for a busy Mac)
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
@@ -23,16 +22,6 @@ for o in ${ONLY:-}; do
   for n in $names; do TESTS+=("-only-testing:PistioUITests/ScreenTourUITests/$n"); done
 done
 [ ${#TESTS[@]} -gt 0 ] || TESTS=("-only-testing:PistioUITests/ScreenTourUITests")
-slug() { echo "$(echo "$1" | sed 's/ (.*//; s/ /-/g')-$2"; } # phone, language
-turn_on() { # phone, language: a new phone, its id in a file
-  local id
-  id=$(xcrun simctl create "tour-$(slug "$1" "$2")" "$1") || return 2
-  echo "$id" > "$OUT/$(slug "$1" "$2").id"
-  xcrun simctl boot "$id"
-}
-if [ -n "${EARLY_BOOT:-}" ]; then
-  for phone in "${PHONE_LIST[@]}"; do for lang in $LANGS; do turn_on "$phone" "$lang"; done; done
-fi
 if [ -z "${SKIP_BUILD:-}" ]; then
   xcodebuild build-for-testing -project Pistio.xcodeproj -scheme Pistio -configuration Debug -derivedDataPath "$DERIVED" \
     -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
@@ -42,9 +31,9 @@ RUN=$(find "$DERIVED/Build/Products" -name "*.xctestrun" | head -1)
 echo "$(date +%T) built"
 one() { # phone, language
   local slug id rc
-  slug=$(slug "$1" "$2")
-  [ -f "$OUT/$slug.id" ] || turn_on "$1" "$2" || return 2
-  id=$(cat "$OUT/$slug.id")
+  slug=$(echo "$1" | sed 's/ (.*//; s/ /-/g')-$2
+  id=$(xcrun simctl create "tour-$slug" "$1") || return 2
+  xcrun simctl boot "$id" # not while the app builds: on GitHub's Macs that made the build three times as long
   xcrun simctl bootstatus "$id" > /dev/null
   echo "$(date +%T) $slug is on"
   # The regular iPhone in Romanian is in dark mode: both looks are in every tour, at no extra time.
@@ -54,7 +43,6 @@ one() { # phone, language
   rc=$?
   echo "$(date +%T) $slug toured"
   xcrun simctl delete "$id"
-  rm "$OUT/$slug.id"
   python3 tools/screens/sheet.py "$OUT/$slug" "$OUT/$slug.jpg"
   grep -E "error: -\[|Test Case .* (passed|failed) \(|Executed [0-9]+ tests" "$OUT/$slug.log" | sed 's/.*error: -/- /' | sort -u > "$OUT/$slug.txt"
   return $rc
