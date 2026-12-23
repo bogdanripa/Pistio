@@ -669,7 +669,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                                     Spacer(Modifier.width(12.dp))
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text(r.area.name, fontWeight = FontWeight.Bold, color = Ink, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                                    FitText(r.area.name, fontWeight = FontWeight.Bold, color = Ink, maxLines = lines)
                                     Text(r.subtitle(sp), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = lines, overflow = TextOverflow.Ellipsis)
                                     if (large) t?.let { Text(ConditionsWords.temp(it), fontWeight = FontWeight.Bold, color = Ink) }
                                 }

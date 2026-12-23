@@ -607,7 +607,7 @@ fun SkiScreen(vm: AppViewModel) {
                 val tick by produceState(Time.now()) { while (true) { kotlinx.coroutines.delay(30_000); value = Time.now() } }
                 key(tick) {
                     Text(vm.navigator.arrivalLine(if (r.awaitingStart) r.route.duration else r.remainingSeconds),
-                        fontFamily = PistioType.Display, fontSize = 28.sp, color = Brand.Blue)
+                        fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 34.sp, color = Brand.Blue)
                 }
                 Text(app.pistio.core.routing.RouteAdvice.detailLine(r.route, sp),
                     style = MaterialTheme.typography.titleMedium, color = Brand.Navy)

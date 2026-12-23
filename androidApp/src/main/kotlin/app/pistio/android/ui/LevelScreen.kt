@@ -15,8 +15,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -62,9 +64,10 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
                 Box(Modifier.size(12.dp).background(colour, CircleShape)); Spacer(Modifier.width(8.dp))
                 Text(title, color = Brand.Navy, style = MaterialTheme.typography.titleSmall)
             }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            // All three as tall as the tallest: with two lines in the middle one only, it stuck out of the row.
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Min)) {
                 SlopeChoice.entries.forEachIndexed { i, c ->
-                    SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size),
+                    SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size), Modifier.fillMaxHeight(),
                         // The colour says which one; the check mark took the room of the words.
                         // Two lines at large text ("Rather / not"): on one line it shrank to half the size of its neighbours.
                         icon = {}) { FitText(c.label(sp), maxLines = 2, minScale = 0.4f, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
