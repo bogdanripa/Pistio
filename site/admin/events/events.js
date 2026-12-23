@@ -10,7 +10,7 @@
   const PLACES = { unknown: 'Not known', available: 'Available', soldOut: 'Sold out' };
   const KIND = { festival: 'Festival', trip: 'Trip', concert: 'Concert', party: 'Party', race: 'Race', workshop: 'Course or camp', other: 'Something else' };
   const SENT = { title: 'Name', description: 'What happens', venue: 'Venue', organizer: 'Organizer', price: 'Price', url: 'Website', notes: 'Notes', email: 'Email' };
-  const FIELD = { ...SENT, title: 'Title', category: 'Kind', locality: 'Resort or town', country: 'Country', startDate: 'First day', startTime: 'Starts at', endDate: 'Last day', endTime: 'Ends at', free: 'Free' };
+  const FIELD = { ...SENT, title: 'Title', category: 'Kind', locality: 'Resort or town', country: 'Country', startDate: 'First day', startTime: 'Starts at', endDate: 'Last day', endTime: 'Ends at', free: 'Free', audience: 'Who sees it' };
   const nation = (code) => state.choices.countries.find((c) => c[0] === code)?.[1] || code || '';
   /** 2027-03-13 as 13 Mar 2027, wherever it is in a text. */
   const dates = (s) => String(s ?? '').replace(/(\d{4})-(\d\d)-(\d\d)/g, (d) => new Date(`${d}T12:00Z`).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }));

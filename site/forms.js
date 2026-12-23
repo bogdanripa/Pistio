@@ -78,5 +78,5 @@ window.PistioForms = (() => {
     drop.addEventListener('click', () => { turn++; now = Promise.resolve(null); input.value = ''; draw(null, ''); changed(null); });
     return { input, photo: () => now, show(url, removable = true) { turn++; now = Promise.resolve(null); input.value = ''; draw(url, url ? NOTE : ''); if (!removable) drop.hidden = true; } };
   }
-  return { plain, find, suggestResorts, webAddress, finishAddress, photoField };
+  return { plain, find, shrink, suggestResorts, webAddress, finishAddress, photoField };
 })();

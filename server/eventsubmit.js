@@ -65,7 +65,8 @@ export function placeOf(d) { const p = d.locality && catalog().find(d.locality, 
 const TEXTS = [['title', 120], ['description', 1500], ['venue', 120], ['locality', 120], ['organizer', 120], ['price', 60], ['notes', 1000]];
 
 /** Who should see it, as the sender would like it; staff have the last word. "In" the resort is this close to it. */
-const SHOW = ['everyone', 'either', 'both', 'near']; const FROM = ['either', 'both']; const RADII = [25, 50, 100, 200]; const IN_KM = 25;
+const SHOW = ['everyone', 'either', 'both', 'near']; const FROM = ['either', 'both']; const RADII = [25, 50, 100, 200];
+export const IN_KM = 25;
 const wish = (d) => ({ everyone: { everyone: true }, either: { any: [{ home: [d.showFrom] }, { within: IN_KM }] }, both: { all: [{ home: [d.showFrom] }, { within: IN_KM }] }, near: { any: [{ within: d.showKm }] } })[d.show];
 /** The same for staff to read; '' when they left it to us. */
 export function wishText(d) {

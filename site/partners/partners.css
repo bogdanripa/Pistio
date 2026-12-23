@@ -26,6 +26,7 @@
 /* What just happened, wherever the page is scrolled to */
 .partners #said{pointer-events:none;border:1px solid rgba(255,255,255,.35);position:fixed;z-index:9;left:50%;bottom:20px;translate:-50% 0;width:max-content;max-width:min(520px,calc(100% - 32px));box-sizing:border-box;margin:0;box-shadow:0 14px 40px rgba(2,11,34,.35)}
 .partners main.alone{grid-template-columns:minmax(0,760px);justify-content:center}
+#show{margin:26px 0 0}#show legend{font-size:20px}
 .partners dialog p{white-space:pre-line;overflow-wrap:anywhere}
 #signin .small{margin:28px 0 0;font-size:15px}#signin a{color:#fff}
 #signin>div{max-width:560px}
