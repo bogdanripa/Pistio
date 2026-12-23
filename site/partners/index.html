@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-api="/api/partners/" data-refused="This Google account has no confirmed email address. Try another one.">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Organizers · Pistio</title>
+<meta name="description" content="Put your event in front of skiers in Pistio, see how many are going and write to all of them.">
+<meta name="theme-color" content="#020B22">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/forms.css">
+<link rel="stylesheet" href="/admin/admin.css">
+<link rel="stylesheet" href="/partners/partners.css">
+</head>
+<body class="staff partners">
+<header class="top"><div class="in"><a class="brand" href="/"><img src="/assets/icon.png" alt="">Pistio</a><span id="me"></span><button type="button" class="quiet" id="signout" hidden>Sign out</button></div></header>
+<main id="page" class="split" hidden>
+<div class="side" id="side">
+<section class="panel"><h2>Your events</h2><div class="bar"><button type="button" class="go" id="new">New event</button></div><div id="list"></div></section>
+</div>
+<div id="main">
+<div class="panel" id="none"><h2 class="display">What’s on?</h2><p>A race, a party, a camp, a festival. Tell us about it and we’ll show it to the skiers it fits. You’ll see how many are going, and can write to all of them.</p><div class="bar"><button type="button" class="go" id="first">Add your first event</button></div></div>
+<div id="event" hidden></div>
+<div class="panel" id="editor" hidden>
+<form id="f" novalidate>
+<h2 id="heading" tabindex="-1"></h2>
+<p id="message" role="status" hidden></p>
+<p class="hint" id="how"></p>
+<div class="row"><label class="field"><span class="name">Name <small>in English</small></span><input name="title.en" maxlength="120" placeholder="Night race"></label><label class="field"><span class="name">Name <small>in Romanian</small></span><input name="title.ro" maxlength="120" placeholder="Cursă de noapte"></label></div>
+<div class="row"><label class="field"><span class="name">What happens <small>in English, up to 1,500 characters</small></span><textarea name="description.en" maxlength="1500" placeholder="What people will do, who it’s for, what to bring"></textarea></label><label class="field"><span class="name">What happens <small>in Romanian, up to 1,500 characters</small></span><textarea name="description.ro" maxlength="1500" placeholder="Ce se întâmplă, pentru cine e, ce să aducă"></textarea></label></div>
+<p class="hint">One language is enough: we translate the rest.</p>
+<div class="row"><label class="field"><span class="name">Organizer</span><input name="organizer" maxlength="120" autocomplete="organization" placeholder="Club, bar or person"></label><label class="field"><span class="name">What kind</span><select name="category"></select></label></div>
+<h3>When, in local time</h3>
+<div class="row four"><label class="field"><span class="name">First day</span><input type="date" name="startDate"></label><label class="field"><span class="name">Starts at <small>optional</small></span><input type="time" name="startTime"></label><label class="field"><span class="name">Last day <small>optional</small></span><input type="date" name="endDate"></label><label class="field"><span class="name">Ends at <small>optional</small></span><input type="time" name="endTime"></label></div>
+<h3>Where</h3>
+<div class="row"><label class="field"><span class="name">Resort or town</span><input name="locality" maxlength="120" placeholder="Start typing, like Sinaia"></label><label class="field"><span class="name">Country</span><select name="country"></select></label></div>
+<label class="field"><span class="name">Venue <small>optional: bar, slope, hotel</small></span><input name="venue" maxlength="120" placeholder="The bar at the gondola"></label>
+<h3>Details</h3>
+<label class="field"><span class="name">Website or tickets <small>optional</small></span><input name="url" maxlength="500" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://"></label>
+<div class="row"><label class="field"><span class="name">Price <small>optional</small></span><input name="price" maxlength="60" placeholder="50 lei"></label><label class="tick"><input type="checkbox" name="free"><span>It’s free</span></label></div>
+<div class="snap"><span class="name" id="photo-name">Photo <small>optional</small></span><p class="hint" id="photo-hint">Wide, 1600 × 900 pixels is best (16:9), with what matters in the middle. JPEG, PNG or WebP, any file size: we make it smaller.</p>
+<figure hidden><img alt="Your photo, as the app shows it"><figcaption></figcaption></figure>
+<div class="buttons"><label class="choose"><span>Add a photo</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-labelledby="photo-name" aria-describedby="photo-hint"></label><button type="button" class="drop" hidden>Remove</button></div>
+<label class="tick" id="rightsLine" hidden><input type="checkbox" name="rights"><span>It’s mine, or I may use it, and Pistio may show it with the event</span></label></div>
+<label class="field"><span class="name">Anything else we should know <small>optional, only we read it</small></span><textarea name="notes" maxlength="1000"></textarea></label>
+<div class="bar" id="actions"></div>
+</form>
+</div>
+</div>
+</main>
+<p id="said" role="status" hidden></p>
+<section id="signin" hidden><div><h1 class="display">Organizers.</h1><p>Put your event in front of skiers, see how many are going, and write to all of them. It’s free.</p><p><b>Sign in or sign up with Google.</b></p><div id="google"></div><p id="signinError" role="alert"></p><p class="small">We keep your email address with your events and show it to nobody. <a href="/privacy.html#events">Privacy</a></p></div></section>
+<dialog id="ask"><p></p><div class="bar"><button type="button" class="go" value="yes"></button><button type="button" value="no">Not now</button></div></dialog>
+<noscript><p class="empty">This page needs JavaScript.</p></noscript>
+<script src="/forms.js"></script>
+<script src="/admin/staff.js"></script>
+<script src="/partners/partners.js"></script>
+</body>
+</html>

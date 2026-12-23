@@ -43,7 +43,8 @@ import { EVENTS_SCHEMA, eventRoutes } from './events.js';
 import { eventPageRoutes } from './eventpages.js';
 import { SUBMISSIONS_SCHEMA, eventSubmitRoutes } from './eventsubmit.js';
 import { eventAdmin } from './eventadmin.js';
-import { desk, resortNames, staffRoutes } from './staff.js';
+import { accountRoutes, desk, resortNames, staffRoutes } from './staff.js';
+import { PARTNERS_API, PARTNERS_COOKIE, PARTNERS_PAGES, partnerEvents } from './partners.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
 import { WEBCAM_RETIRED, WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
@@ -433,6 +434,7 @@ export function createApp({
   const events = eventRoutes(eventCtx);
   const eventPages = eventPageRoutes(eventCtx);
   const eventForm = eventSubmitRoutes(eventCtx);
+  const eventStaff = eventAdmin(eventCtx);
   const resorts = resortNames();
   const moderation = moderationRoutes({ q, HttpError, readJson, str, now, PIC, notifyAdmin, adminKey: env.RELEASE_KEY, limit: reportLimit });
 
@@ -461,7 +463,7 @@ export function createApp({
   const desks = { closed: closedWays.staff, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
   const overview = overviewReport(q, latestApk);
   const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
-    events: { role: 'events', handle: eventAdmin(eventCtx) },
+    events: { role: 'events', handle: eventStaff },
     overview: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await overview()) },
     analytics: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await reports(q)) },
     ...Object.fromEntries(Object.entries(desks).map(([name, d]) => [name, { role: 'moderation', handle: desk({ HttpError, readJson }, d) }])),
@@ -471,6 +473,10 @@ export function createApp({
       json(Object.fromEntries(await Promise.all(counts.map(async ([name, n]) => [name, await n]))));
     } },
   } });
+
+  // Organizers of events, at /partners: anyone with a Google account, and only their own events.
+  const partners = accountRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, api: PARTNERS_API, cookieName: PARTNERS_COOKIE, pages: PARTNERS_PAGES,
+    roles: () => ({ organizer: true }), parts: { events: { handle: partnerEvents({ ...eventCtx, admin: eventStaff }) } } });
 
   const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore,
     onRecording: (me, day) => badgeStep('day', () => syncBadgeDay(pool, me, day, resortBoxes, now())) });
@@ -1228,7 +1234,7 @@ export function createApp({
     try {
       if (req.method === 'GET' && path === '/.well-known/apple-app-site-association') return send(res, 200, AASA);
       if (req.method === 'GET' && path === '/.well-known/assetlinks.json') return send(res, 200, ASSETLINKS);
-      if (await staff(req, res, path)) return undefined;
+      if (await staff(req, res, path) || await partners(req, res, path)) return undefined;
       for (const r of compiled) {
         const m = r.re.exec(path);
         if (!m) continue;
