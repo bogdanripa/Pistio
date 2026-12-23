@@ -359,6 +359,7 @@ struct WebcamCarousel: View {
                     ForEach(c.webcams, id: \.id) { w in
                         Button { Analytics.tap("webcam_open", ["id": w.id]); if let u = w.openUrl.flatMap(URL.init(string:)) { open = IdentifiedURL(url: u) } } label: { card(w) }
                             .buttonStyle(.plain)
+                            .accessibilityIdentifier("webcam_\(w.id)")
                             .contextMenu {
                                 Button(sp.texts.reportAProblem, systemImage: "exclamationmark.bubble") { reporting = w }
                             }

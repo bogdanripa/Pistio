@@ -13,6 +13,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.pistio.android.data.PresenceManager
 import app.pistio.core.Coordinate
+import app.pistio.core.conditions.ResortConditions
+import app.pistio.core.conditions.Webcam
 import app.pistio.core.i18n.Texts
 import org.junit.After
 import org.junit.Rule
@@ -273,6 +275,25 @@ class ScreenTourTest {
                 if (tab == Tab.SKI) { microphone(); rule.waitText(texts.report) }
             }
         }
+    }
+
+    /** The webcams on a resort's page, a camera's page, and a page that doesn't open. */
+    @Test fun t12_webcams() {
+        start(T.AWAY)
+        val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.name.contains("Mayrhofen", ignoreCase = true) }
+        val pages = listOf("Clăbucet, Predeal" to "https://webcamromania.ro/webcam-partii-de-schi/webcam-partia-clabucet/",
+            "Carosello 3000" to "https://webcam.invalid/")
+        val cams = pages.map { (name, url) -> Webcam(name, name, area.box.center.latitude, area.box.center.longitude, pageUrl = url) }
+        vm { T.c.weather.showForTest(it.conditionsQuery(area), ResortConditions(webcams = cams)); it.resortPage.value = area }
+        step("webcams") { rule.waitText(cams[0].name); down(); shot("12-webcams") }
+        step("webcam page") {
+            rule.tapText(cams[0].name)
+            shot("12-webcam-loading")
+            Thread.sleep(12_000)
+            shot("12-webcam-page")
+            T.device.pressBack()
+        }
+        step("webcam offline") { rule.tapText(cams[1].name); rule.waitText(texts.checkYourInternetAndTry); shot("12-webcam-offline"); T.device.pressBack() }
     }
 
     private fun start(at: Coordinate, vararg switches: String, name: String = "Tester") {
