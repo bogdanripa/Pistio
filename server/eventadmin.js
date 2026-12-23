@@ -2,10 +2,14 @@
 // listings. staff.js has checked who asks.
 //
 // Every change is kept in event_history with who made it. Changing the dates or the place of a published event, postponing
-// it or cancelling it tells the people who saved it (events.js); anything else changes quietly.
+// it or cancelling it tells the people going (events.js); anything else changes quietly.
+//
+// Organizers (partners.js) send new events and changes here too, and go through the same `save` and `change`.
 
-import { noticeText } from './events.js';
+import { GOING, noticeText } from './events.js';
 import { draftOf, placeOf, wishText } from './eventsubmit.js';
+import { draftFrom, withChanges } from './partners.js';
+import { validEmail } from './testflight.js';
 import { AVAILABILITY, CATEGORIES, COUNTRIES, audienceSummary, changedFields, cleanEvent, countryName, dateRange, discoverableUntil, interval, isMaterial, isReschedule,
   localParts, matches, reminder, slugOf } from './eventrules.js';
 
@@ -46,7 +50,8 @@ export function preview(input, t) {
 
 export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log = console }) {
   const row = (e) => ({ id: e.id, slug: e.slug, status: e.status, data: e.data, version: e.version, publishedAt: e.published_at,
-    startsAt: e.starts_at, endsAt: e.ends_at, cover: e.cover_version ? `${PATH}/cover/${e.id}?v=${e.cover_version}` : null, saves: e.saves });
+    startsAt: e.starts_at, endsAt: e.ends_at, cover: e.cover_version ? `${PATH}/cover/${e.id}?v=${e.cover_version}` : null, owner: e.owner, going: e.going });
+  const address = (v) => { const a = String(v).trim().toLowerCase(); if (!validEmail(a)) throw new HttpError(400, 'bad_owner'); return a; };
 
   /** One change to one listing, with its line in the history, or nothing at all. */
   async function change(id, version, email, work) {
@@ -67,13 +72,13 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
     } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
   }
 
-  async function create(email, data, { action = 'create', photo = null } = {}) {
-    const t = now(); const base = slugOf(data.title?.en, data.startDate);
+  async function create(email, data, { action = 'create', photo = null, owner = email } = {}) {
+    const t = now(); const base = slugOf(data.title?.en ?? data.title?.ro, data.startDate);
     const times = data.startDate && data.tz ? interval(data) : {};
     for (let n = 1; n < 50; n++) {
       const slug = n > 1 ? `${base}-${n}` : base;
-      const r = (await q(`INSERT INTO events (slug, data, starts_at, ends_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5) ON CONFLICT DO NOTHING RETURNING *`,
-        [slug, JSON.stringify(data), times.startsAt ?? null, times.endsAt ?? null, t])).rows[0];
+      const r = (await q(`INSERT INTO events (slug, data, starts_at, ends_at, created_at, updated_at, owner) VALUES ($1, $2, $3, $4, $5, $5, $6) ON CONFLICT DO NOTHING RETURNING *`,
+        [slug, JSON.stringify(data), times.startsAt ?? null, times.endsAt ?? null, t, owner])).rows[0];
       if (r) {
         await q('INSERT INTO event_history (event_id, at, staff, action) VALUES ($1, $2, $3, $4)', [r.id, t, email, action]);
         if (!photo) return row(r);
@@ -84,32 +89,72 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
     throw new HttpError(409, 'no_free_address');
   }
 
+  const cover = (email, { id, version }, bytes) => change(id, version, email, async (e, c) => {
+    if (bytes) await c.query('INSERT INTO event_covers (event_id, type, bytes) VALUES ($1, $2, $3) ON CONFLICT (event_id) DO UPDATE SET type = $2, bytes = $3', [e.id, imageType(bytes), bytes]);
+    else await c.query('DELETE FROM event_covers WHERE event_id = $1', [e.id]);
+    return { set: { cover_version: bytes ? Date.now() : null }, action: bytes ? 'cover' : 'cover_removed' };
+  });
+
+  /** A new event that was sent in becomes a draft, once; it belongs to whoever says they organize it. */
+  async function draft(email, id) {
+    const s = (await q("UPDATE event_submissions SET status = 'drafted' WHERE id = $1 AND event_id IS NULL AND status = 'new' RETURNING data, photo, owner", [id])).rows[0];
+    if (!s) throw new HttpError(409, 'changed_meanwhile');
+    const owner = s.owner ?? (s.data.mine && s.data.email ? s.data.email.toLowerCase() : email);
+    return { event: await create(email, s.owner ? draftFrom(s.data) : draftOf(s.data), { action: s.owner ? 'from an organizer' : 'from the form', photo: s.photo, owner }) };
+  }
+
+  /** { event, message }: off the event's page, and not sent to anyone it hasn't reached. It still counts for the hour. */
+  async function unmessage(email, b) {
+    if (!Number.isInteger(b.message) || !/^[0-9a-f-]{36}$/i.test(b.event)) throw new HttpError(400, 'bad_id');
+    await change(b.event, undefined, email, async (_e, c) => {
+      const m = (await c.query('UPDATE event_messages SET removed_at = $3 WHERE id = $1 AND event_id = $2 AND removed_at IS NULL RETURNING text', [b.message, b.event, now()])).rows[0];
+      if (!m) throw new HttpError(404, 'unknown_message');
+      return { set: {}, action: 'message_removed', changes: { message: [m.text, null] } };
+    });
+    return { ok: true };
+  }
+
+  /** What was sent in, for staff to read: an organizer's looks like the public form's, and a change says what differs. */
+  function sentIn(s) {
+    if (!s.owner) return { id: s.id, at: s.at, photo: s.photo, data: s.data, show: wishText(s.data) };
+    const { event: d, fields, notes } = s.data; const both = (v) => (v ? [...new Set([v.en, v.ro])].filter(Boolean).join('\n\n') : undefined);
+    const out = { id: s.id, at: s.at, photo: s.photo, owner: s.owner, show: '' };
+    if (!s.event_id) return { ...out, data: { ...d, title: d.title.en ?? d.title.ro, description: both(d.description), notes, mine: true } };
+    const text = (v) => (v === undefined || v === null ? '' : typeof v === 'object' ? both(v) : v === true ? 'yes' : String(v));
+    return { ...out, data: { notes }, change: { event: s.event_id, title: s.now.title?.en ?? s.now.title?.ro, fields: fields.map((f) => [f, text(s.now[f]), text(d[f])]), data: withChanges(s.now, s.data) } };
+  }
+
   const api = {
     'GET list': async () => {
-      const events = (await q(`SELECT e.*, (SELECT count(*)::int FROM event_saves s WHERE s.event_id = e.id) AS saves FROM events e WHERE status <> 'archived' OR updated_at > $1 ORDER BY starts_at DESC NULLS FIRST`,
+      const events = (await q(`SELECT e.*, ${GOING} AS going FROM events e WHERE status <> 'archived' OR updated_at > $1 ORDER BY starts_at DESC NULLS FIRST`,
         [now() - 90 * 86400])).rows.map(row);
-      const submissions = (await q("SELECT id, at, data, photo IS NOT NULL AS photo FROM event_submissions WHERE status = 'new' ORDER BY at")).rows.map((s) => ({ ...s, show: wishText(s.data) }));
+      const submissions = (await q("SELECT s.id, s.at, s.data, s.owner, s.event_id, s.photo IS NOT NULL AS photo, (SELECT e.data FROM events e WHERE e.id = s.event_id) AS now FROM event_submissions s WHERE s.status = 'new' ORDER BY s.at")).rows.map(sentIn);
       return { events, submissions, choices: CHOICES };
     },
-    'GET history': async ({ id }) => ({ history: (await q('SELECT at, staff, action, changes FROM event_history WHERE event_id = $1 ORDER BY id DESC LIMIT 200', [id])).rows }),
+    'GET history': async ({ id }) => ({ history: (await q('SELECT at, staff, action, changes FROM event_history WHERE event_id = $1 ORDER BY id DESC LIMIT 200', [id])).rows,
+      messages: (await q('SELECT id, at, text, author, removed_at IS NOT NULL AS removed FROM event_messages WHERE event_id = $1 ORDER BY id DESC', [id])).rows }),
+    /** { event, message }: takes an organizer's message off the event's page. */
+    'POST unmessage': async (_p, email, b) => unmessage(email, b),
     'POST preview': async (_p, _email, b) => preview(b.data, now()),
 
     /**
-     * { id?, version, data, action: save | publish | postpone | cancel | archive }. A listing people can
-     * already see is only saved when nothing is missing.
+     * { id?, version, data, action: save | publish | postpone | cancel | archive, owner?, submission? }. A listing people can
+     * already see is only saved when nothing is missing. owner: who manages it at /partners. submission: the organizer's
+     * change that is in [data] now; its photo goes along.
      */
     'POST save': async (_p, email, b) => {
       const { data, problems } = cleanEvent(b.data);
       const bad = Object.keys(problems).length > 0;
-      const t = now();
+      const t = now(); const owner = typeof b.owner === 'string' && b.owner.trim() ? address(b.owner) : undefined;
       let { id, version } = b;
-      if (!id) { const e = await create(email, data); id = e.id; version = e.version; if (b.action === 'save') return { event: e, problems }; }
-      const event = await change(id, version, email, (e) => {
+      if (!id) { const e = await create(email, data, { owner }); id = e.id; version = e.version; if (b.action === 'save') return { event: e, problems }; }
+      let event = await change(id, version, email, async (e, c) => {
         const fields = changedFields(e.data, data);
         const changes = Object.fromEntries(fields.map((f) => [f, [e.data[f] ?? null, data[f] ?? null]]));
         const times = data.startDate && data.tz && !problems.endDate ? interval(data) : { startsAt: null, endsAt: null };
         const set = { data, starts_at: times.startsAt, ends_at: times.endsAt };
-                const need = () => { if (bad) throw new HttpError(400, 'incomplete'); };
+        if (owner && owner !== e.owner) { set.owner = owner; changes.owner = [e.owner, owner]; }
+        const need = () => { if (bad) throw new HttpError(400, 'incomplete'); };
         const tell = () => { set.change_seq = e.change_seq + 1; set.changed_at = t; };
         const upcoming = () => { if (discoverableUntil(data) <= t) throw new HttpError(400, 'already_started'); };
         switch (b.action) {
@@ -135,12 +180,17 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
           case 'archive':
             // Nobody should find a saved event simply gone.
             if (e.status === 'published' && e.ends_at > t || e.status === 'postponed') throw new HttpError(400, 'cancel_first');
+            await c.query("UPDATE event_submissions SET status = 'dismissed' WHERE event_id = $1 AND status = 'new'", [e.id]);
             Object.assign(set, { status: 'archived', data: e.data, starts_at: e.starts_at, ends_at: e.ends_at });
             break;
           default: throw new HttpError(400, 'bad_action');
         }
         return { set, action: b.action, changes };
       });
+      if (b.submission) {
+        const s = (await q("UPDATE event_submissions SET status = 'drafted' WHERE id = $1 AND event_id = $2 AND status = 'new' RETURNING photo", [b.submission, event.id])).rows[0];
+        if (s?.photo) event = await cover(email, event, s.photo);
+      }
       // Its resort's map is ready before anyone taps through. Only for what staff published: a stranger's form fetches nothing.
       const spot = data.pin ?? placeOf(data);
       if (event.status === 'published' && spot) maps?.prepare(spot).catch((e) => log.error('events: map', e.message));
@@ -149,9 +199,10 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
 
     /** { id, use }: a sent-in event becomes a draft, or is put away. */
     'POST submission': async (_p, email, b) => {
-      const s = (await q("UPDATE event_submissions SET status = $2 WHERE id = $1 AND status = 'new' RETURNING data, photo", [b.id, b.use === true ? 'drafted' : 'dismissed'])).rows[0];
+      if (b.use === true) return draft(email, b.id);
+      const s = (await q("UPDATE event_submissions SET status = 'dismissed' WHERE id = $1 AND status = 'new' RETURNING id", [b.id])).rows[0];
       if (!s) throw new HttpError(409, 'changed_meanwhile');
-      return { event: b.use === true ? await create(email, draftOf(s.data), { action: 'from the form', photo: s.photo }) : null };
+      return { event: null };
     },
 
     /** { id, version, image: base64, rights: true } or { id, version, image: null }. */
@@ -159,16 +210,15 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
       const bytes = typeof b.image === 'string' ? Buffer.from(b.image, 'base64') : null;
       if (bytes && (bytes.length > MAX_COVER || !imageType(bytes))) throw new HttpError(400, 'bad_image');
       if (bytes && b.rights !== true) throw new HttpError(400, 'no_rights');
-      return { event: await change(b.id, b.version, email, async (e, c) => {
-        if (bytes) await c.query('INSERT INTO event_covers (event_id, type, bytes) VALUES ($1, $2, $3) ON CONFLICT (event_id) DO UPDATE SET type = $2, bytes = $3', [e.id, imageType(bytes), bytes]);
-        else await c.query('DELETE FROM event_covers WHERE event_id = $1', [e.id]);
-        return { set: { cover_version: bytes ? Date.now() : null }, action: bytes ? 'cover' : 'cover_removed' };
-      }) };
+      return { event: await cover(email, b, bytes) };
     },
   };
 
+  /** What partners.js does with an organizer's own event. */
+  const forOwners = { change, unmessage, draft, save: (email, b) => api['POST save'](null, email, b) };
+
   /** A request of staff's: [name, id] is what follows /api/admin/events; throws HttpError for server.js to send. */
-  return async function handle(req, res, [name = '', id], email, json) {
+  return Object.assign(async function handle(req, res, [name = '', id], email, json) {
     if (id !== undefined && !/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(404, 'not_found');
     if (req.method === 'GET' && name === 'cover' && id) {
       const c = (await q('SELECT type, bytes FROM event_covers WHERE event_id = $1', [id])).rows[0];
@@ -187,5 +237,5 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
     const body = req.method === 'POST' ? await readJson(req, name === 'cover' ? MAX_COVER * 1.4 + 1024 : 64 * 1024) : null;
     if (body?.id !== undefined && body.id !== null && !/^[0-9a-f-]{36}$/i.test(body.id)) throw new HttpError(400, 'bad_id');
     json(await act({ id }, email, body));
-  };
+  }, forOwners);
 }

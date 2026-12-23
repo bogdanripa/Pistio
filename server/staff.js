@@ -2,6 +2,7 @@
 // Sign-in is a Google account; the signed ID token is the cookie and is checked again on every request. No Pistio
 // account is made. Events: EVENTS_STAFF (comma-separated; ANALYTICS_EMAIL when unset). Analytics and moderation (closed
 // slopes and lifts, webcams, reported messages, problem reports): ANALYTICS_EMAIL.
+// Organizers sign in the same way at /partners (partners.js), with a cookie of their own.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { distanceM } from './conditions.js';
@@ -46,35 +47,40 @@ export function resortNames() {
   };
 }
 
-/**
- * [parts]: what's under /api/admin besides the session: name -> { role (none: any staff), handle(req, res, rest, email, json, roles) }.
- * The answer is a function that handles a request, or returns false when [path] isn't staff's.
- */
-export function staffRoutes({ HttpError, readJson, verify, client, env, parts }) {
+/** The staff pages: see accountRoutes. */
+export function staffRoutes({ env, ...rest }) {
   const roles = (email) => ({ events: list(env.EVENTS_STAFF || env.ANALYTICS_EMAIL).includes(email), analytics: list(env.ANALYTICS_EMAIL).includes(email), moderation: list(env.ANALYTICS_EMAIL).includes(email) });
+  return accountRoutes({ ...rest, api: STAFF_API, cookieName: COOKIE, pages: PAGES, roles });
+}
 
-  /** { email, roles } of the member of staff the token belongs to, or throws 401 / 403. */
+/**
+ * Pages people sign in to with Google. [api]: the address their data is under; [pages]: address without the slash -> with it;
+ * [roles]: what an email address may do; [parts]: what's under [api] besides the session: name -> { role (none: any of them),
+ * handle(req, res, rest, email, json, roles) }. The answer is a function that handles a request, or returns false when [path] isn't theirs.
+ */
+export function accountRoutes({ HttpError, readJson, verify, client, api, cookieName, pages, roles, parts }) {
+  /** { email, roles } of whoever the token belongs to, or throws 401 / 403. */
   async function who(token) {
     const user = typeof token === 'string' && token ? await verify(token, 'google').catch(() => null) : null;
     if (!user) throw new HttpError(401, 'sign_in');
-    const email = user.email?.toLowerCase(); const may = roles(email);
+    const email = user.email?.toLowerCase(); const may = email ? roles(email) : {};
     if (!user.emailVerified || user.audience !== client || !Object.values(may).some(Boolean)) throw new HttpError(403, 'not_staff');
     return { email, roles: may };
   }
 
   return async function handle(req, res, path) {
-    if (req.method === 'GET' && Object.hasOwn(PAGES, path)) { res.writeHead(302, { location: PAGES[path], 'cache-control': 'no-store' }); res.end(); return true; }
-    if (!path.startsWith(`${STAFF_API}/`)) return false;
+    if (req.method === 'GET' && Object.hasOwn(pages, path)) { res.writeHead(302, { location: pages[path], 'cache-control': 'no-store' }); res.end(); return true; }
+    if (!path.startsWith(`${api}/`)) return false;
     res.setHeader('Cache-Control', 'no-store');
     const json = (body, headers = {}) => { res.writeHead(200, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(body)); };
-    const cookie = (value, age) => ({ 'set-cookie': `${COOKIE}=${value}; Path=${STAFF_API}; Max-Age=${age}; Secure; HttpOnly; SameSite=Strict` });
+    const cookie = (value, age) => ({ 'set-cookie': `${cookieName}=${value}; Path=${api}; Max-Age=${age}; Secure; HttpOnly; SameSite=Strict` });
     if (req.method !== 'GET' && req.headers.origin !== ORIGIN) throw new HttpError(403, 'bad_origin');
-    const [name, ...rest] = path.slice(STAFF_API.length + 1).split('/');
+    const [name, ...rest] = path.slice(api.length + 1).split('/');
     if (name === 'session' && !rest.length) {
       if (req.method === 'DELETE') { json({}, cookie('', 0)); return true; }
       if (req.method === 'POST') { const { credential } = await readJson(req, 8192); json(await who(credential), cookie(credential, 3600)); return true; }
     }
-    const token = req.headers.cookie?.match(new RegExp(`(?:^|; *)${COOKIE}=([^;]+)`))?.[1];
+    const token = req.headers.cookie?.match(new RegExp(`(?:^|; *)${cookieName}=([^;]+)`))?.[1];
     if (name === 'session' && !rest.length && req.method === 'GET') { json(await who(token).catch(() => ({ email: null, roles: {} }))); return true; }
     const me = await who(token);
     if (!Object.hasOwn(parts, name)) throw new HttpError(404, 'not_found');
