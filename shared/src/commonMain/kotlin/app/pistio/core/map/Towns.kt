@@ -39,7 +39,7 @@ object Towns {
      * Méribel ("Meribel-les-Allues" on the map) has as many lifts near it as Belvedere, a few houses 900 m away.
      */
     fun across(places: List<Pair<Map<String, String>, Coordinate>>, stations: List<Coordinate>, resorts: List<ResortInfo> = emptyList()): List<Town> {
-        class Found(val town: Town, val score: Int, val people: Int)
+        class Found(val town: Town, val score: Int, val people: Int, val nearest: Double)
         val spots = stations.distinct() // two sections of a gondola meet in one station
         val found = places.mapNotNull { (tags, at) ->
             val kind = Kind.of(tags) ?: return@mapNotNull null
@@ -50,8 +50,8 @@ object Towns {
             // A mapped population usually means a municipality, not one of its quarters.
             val resort = resorts.any { isNamedAfter(it, name, at) }
             Found(Town(name, at), kind.weight + own + (if ("population" in tags) 2 else 0) + if (resort) RESORT else 0,
-                tags["population"]?.filter { it.isDigit() }?.toIntOrNull() ?: 0)
-        }.sortedWith(compareByDescending<Found> { it.score }.thenByDescending { it.people }.thenBy { it.town.name }).map { it.town }.distinctBy { Places.fold(it.name) }
+                tags["population"]?.filter { it.isDigit() }?.toIntOrNull() ?: 0, metres.min())
+        }.sortedWith(compareByDescending<Found> { it.score }.thenByDescending { it.people }.thenBy { it.nearest }.thenBy { it.town.name }).map { it.town }.distinctBy { Places.fold(it.name) }
             .fold(emptyList<Town>()) { kept, t -> if (kept.any { it.at.distanceTo(t.at) < SAME_PLACE }) kept else kept + t }
         val apart = found.any { a -> found.any { b -> a.at.distanceTo(b.at) >= SPREAD } }
         return if (apart) asSkiersCallThem(found, resorts) else emptyList()
