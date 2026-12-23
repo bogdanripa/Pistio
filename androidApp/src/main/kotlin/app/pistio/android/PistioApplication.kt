@@ -67,6 +67,8 @@ import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.activity.SkiDay
 import app.pistio.core.activity.TrackSource
 import app.pistio.core.routing.PaceBook
+import app.pistio.core.routing.PaceReference
+import app.pistio.core.routing.PaceSync
 import app.pistio.core.telemetry.Telemetry
 import kotlinx.coroutines.flow.asStateFlow
 import app.pistio.core.telemetry.withServerQueues
@@ -262,6 +264,26 @@ class AppContainer(app: Application) {
         Diag.log("pace", "reset")
     }
 
+    private val _paceReference = MutableStateFlow(PaceReference.decode(pacePrefs.getString("reference", null)))
+    /** The median skier your pace is shown against: the server's weekly one, kept on the phone for offline. */
+    val paceReference: StateFlow<PaceReference> = _paceReference.asStateFlow()
+    private val paceSync = kotlinx.coroutines.sync.Mutex()
+
+    /** Sends my pace (when shared) and brings the median skier back: once a day, or when my pace or the switch changed. */
+    suspend fun syncPace() {
+        if (!server.hasSession || !Connectivity.isOnline || !paceSync.tryLock()) return
+        try {
+            val body = PaceSync.body(pace.value, settings.current.profile, settings.current.sharePace)
+            val sent = userId + body
+            if (!PaceSync.due(sent, pacePrefs.getString("syncBody", null), pacePrefs.getLong("syncAtS", 0).toDouble(), Time.now())) return
+            val reply = server.postPace(body) ?: return
+            val ref = PaceReference.parse(reply) ?: return
+            pacePrefs.edit().putString("syncBody", sent).putLong("syncAtS", Time.now().toLong()).putString("reference", reply).apply()
+            _paceReference.value = ref
+            Diag.log("pace", "reference", mapOf("skiers" to ref.skiers))
+        } finally { paceSync.unlock() }
+    }
+
     /** Learns your pace from a recorded day at the current map's ski area. */
     private suspend fun learnPace(day: SkiDay) {
         val map = mapState.value?.first ?: return
@@ -344,6 +366,7 @@ class AppContainer(app: Application) {
             if (!ok) return
             // Just signed in: this account's ski days come back (not waited for).
             scope.launch { backup.sync("sign_in") }
+            scope.launch { syncPace() }
             // The open area's conditions were asked for before there was a session: ask now.
             resorts.info.value?.let { info ->
                 scope.launch { weather.load(ConditionsAsk.of(info, resorts.current.value?.takeIf { it.id == info.id })) }
