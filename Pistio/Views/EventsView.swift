@@ -181,7 +181,8 @@ private struct EventTag: View {
             let bad = event.status != "published" || event.availability == .soldOut
             Text(label).font(.body(13, .heavy)).foregroundStyle(bad ? .white : Color.brandNight).fitLines(nil)
                 .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(bad ? CardColor.badge : Color.brandTeal, in: Capsule())
+                // A pill on one line. On two lines (largest text) a capsule's round ends would cut into the words.
+                .background(bad ? CardColor.badge : Color.brandTeal, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 }
