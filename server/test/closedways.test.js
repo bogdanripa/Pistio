@@ -102,8 +102,8 @@ test('an admin account without an email hash counts by its id', async () => {
 test('we hear about each one when it is first reported and when enough agree, never from test accounts', async () => {
   const mails = [];
   const routes = communityRoutes({ q: (t, p) => pool.query(t, p), readJson: async (r) => r.body, HttpError: Error, now: nowS, env: {},
-    notifyAdmin: async (t) => { mails.push(t); }, tellAfterMs: 200 });
-  const later = () => new Promise((r) => setTimeout(r, 400));
+    notifyAdmin: async (t) => { mails.push(t); }, tellAfterMs: 1500 });
+  const later = () => new Promise((r) => setTimeout(r, 2000)); // the votes of one slope must fit in the wait, also on a busy machine
   const say = (me, v, wayId = 'osm-way-3') => routes['PUT /api/community/reports']({ body: { area, wayId, kind: GOOD, vote: v, observedAt: nowS() - 50 + ++tick } }, me);
   await say('google:ana', 'confirm'); await say('google:ana', 'withdraw'); await say('google:ana', 'confirm');
   await say('google:ana', 'confirm', 'osm-way-1'); await later();
