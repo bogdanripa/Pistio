@@ -37,6 +37,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +82,7 @@ internal fun LevelScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val name = rememberNameField(vm)
+        val checking by vm.container.checkingName.collectAsStateWithLifecycle()
         NameField(vm, name)
         Text(texts.howDoYouSki, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
         Text(texts.pistioPicksRoutesYoullEnjoy, color = Color(0xFF5B6475))
@@ -95,9 +97,9 @@ internal fun LevelScreen(vm: AppViewModel) {
         Text(texts.slopesOnMyRoutesTitle, style = MaterialTheme.typography.titleMedium, color = Brand.Navy, modifier = Modifier.padding(top = 6.dp))
         RoutePrefsRows(vm)
         Button({ if (name.save(vm)) vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth().height(50.dp),
-            enabled = name.problem == null,
+            enabled = name.problem == null && !checking,
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(texts.done) }
-        TextButton({ name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth()) { Text(texts.skip, color = Color(0xFF5B6475)) }
+        TextButton({ name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Color(0xFF5B6475)) }
     }
 }
 
@@ -125,11 +127,17 @@ internal class NameFieldState(val suggestion: String, initial: String) {
 @Composable
 internal fun rememberNameField(vm: AppViewModel): NameFieldState {
     val account by vm.account.account.collectAsStateWithLifecycle()
-    return remember {
+    val settings by vm.settings.state.collectAsStateWithLifecycle()
+    val field = remember {
         val suggestion = DisplayName.suggest(account?.name)
         val current = vm.settings.current.displayName.takeIf { it != "Me" && DisplayName.problem(it) == null }
         NameFieldState(suggestion, current ?: suggestion)
     }
+    // The name the account already has arrived after this screen opened.
+    LaunchedEffect(settings.displayName) {
+        if (settings.nameConfirmed && field.text == field.suggestion) field.text = settings.displayName
+    }
+    return field
 }
 
 /** "Your name" · "Friends see this name". */
@@ -155,12 +163,13 @@ internal fun ConfirmNameScreen(vm: AppViewModel) {
     TrackScreen("confirm_name", "existing_user")
     val sp = vm.container.speech()
     val name = rememberNameField(vm)
+    val checking by vm.container.checkingName.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(sp.texts.itIsThisYourName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
         Text(sp.texts.itsHowFriendsFindYou, color = Color(0xFF5B6475))
         NameField(vm, name)
-        Button({ name.save(vm) }, Modifier.fillMaxWidth().height(50.dp), enabled = name.problem == null,
+        Button({ name.save(vm) }, Modifier.fillMaxWidth().height(50.dp), enabled = name.problem == null && !checking,
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.continueLabel) }
     }
 }

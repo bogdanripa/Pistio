@@ -65,10 +65,12 @@ struct LevelView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Color.brandBlue)
+                .disabled(model.checkingName)
                 .padding(.top, 8)
                 Button(texts.skip) { model.confirmName(name); settings.askedLevel = true }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
+                    .disabled(model.checkingName)
             }
             .padding(24)
         }
@@ -99,7 +101,11 @@ struct NameField: View {
             Text(problemText(sp) ?? sp.texts.friendsSeeThisNameSentence)
                 .font(.footnote).foregroundStyle(problemText(sp) == nil ? Color(uiColor: .secondaryLabel) : Color.brandSignal)
         }
-        .onAppear { if name.isEmpty { name = model.suggestedName } }
+        .onAppear { if name.isEmpty { name = model.serverName ?? model.suggestedName } }
+        // The name the account already has arrived after this screen opened.
+        .onChange(of: model.serverName) { _, known in
+            if let known, name.isEmpty || name == model.suggestedName { name = known }
+        }
     }
 
     private func problemText(_ sp: Speech) -> String? {
@@ -128,7 +134,7 @@ struct NameConfirmView: View {
                 Text(sp.texts.done).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
             }
             .buttonStyle(.borderedProminent).tint(Color.brandBlue)
-            .disabled(DisplayName.shared.problem(raw: name) != nil)
+            .disabled(DisplayName.shared.problem(raw: name) != nil || model.checkingName)
             Spacer()
         }
         .padding(24)

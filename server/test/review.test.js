@@ -61,6 +61,7 @@ async function withApp(env, fn, limit) {
   const pool = {
     query: async (text, params = []) => {
       queries.push({ text, params });
+      if (/^INSERT INTO users/.test(text.trim())) return { rows: [{ name: params[1], existed: false }], rowCount: 1 };
       if (/^SELECT .* AS picture FROM users/.test(text.trim())) return { rows: [{ picture: null }], rowCount: 1 };
       return { rows: [], rowCount: 1 };
     },
