@@ -463,6 +463,28 @@ final class ScreenTourUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "back to the list")
     }
 
+    /// Town names on the map of a big ski area: all of it on screen, closer, and one village (where they're gone).
+    func test16_town_names_on_the_map() {
+        for (id, slug, search) in [("ska-68b126bc31", "les-3-vallees", "Trois"), ("ska-b66cd0bd82", "val-thorens", "Val Thorens")] {
+            launch(at: Self.bucharest)
+            guard tap(id: "exploreResorts") else { return }
+            let field = app.searchFields.firstMatch
+            guard field.waitForExistence(timeout: 10) else { return XCTFail("no search in Explore") }
+            field.tap()
+            field.typeText(search)
+            guard tap(id: "exploreRow_\(id)"), tap(id: "openSlopeMap") else { continue }
+            _ = el("exploringBar").waitForExistence(timeout: 60)
+            sleep(15) // a big area's map, fetched for the first time
+            shot("towns-\(slug)", checked: false)
+            let map = app.maps.firstMatch
+            for i in 1...4 {
+                map.pinch(withScale: 2, velocity: 2)
+                sleep(4)
+                shot("towns-\(slug)-closer-\(i)", checked: false)
+            }
+        }
+    }
+
     func test14_events() {
         launch(["-demoEvents", "list", "-demoGroup", "YES"])
         tab(3)

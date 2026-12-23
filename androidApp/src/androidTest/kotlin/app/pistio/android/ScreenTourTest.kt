@@ -501,6 +501,25 @@ class ScreenTourTest {
         step("webcam offline") { rule.tapText(cams[1].name); rule.waitText(texts.checkYourInternetAndTry); shot("14-webcam-offline"); T.device.pressBack() }
     }
 
+    /** Town names on the map of a big ski area: all of it on screen, closer, and one village (where they're gone). */
+    @Test fun t16_townNamesOnTheMap() {
+        start(T.AWAY)
+        rule.waitFor(hasTestTag("away_card"), 30_000)
+        val areas = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas
+        for ((id, slug) in listOf("ska-68b126bc31" to "les-3-vallees", "ska-b66cd0bd82" to "val-thorens")) step("towns $slug") {
+            val area = areas.first { it.id == id }
+            vm { it.visit(area) }
+            rule.waitUntil(120_000) { T.c.mapState.value?.first?.id == id }
+            Thread.sleep(12_000)
+            shot("16-towns-$slug")
+            for (zoom in listOf(11.0, 12.0, 13.0, 14.0)) {
+                T.panMap(scenario, area.box.center, zoom)
+                Thread.sleep(4_000)
+                shot("16-towns-$slug-zoom-${zoom.toInt()}")
+            }
+        }
+    }
+
     private fun start(at: Coordinate, vararg switches: String, name: String = "Tester") {
         switches.forEach { used += it; T.shell("setprop debug.pistio.$it 1") }
         T.ready(name = name, at = at)
