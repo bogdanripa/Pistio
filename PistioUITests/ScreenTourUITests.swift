@@ -387,8 +387,8 @@ final class ScreenTourUITests: XCTestCase {
         app.swipeDown(velocity: .fast)
         guard tap(id: "nextEvent") else { return }
         shot("event-largest-text")
-        for i in 1...2 { pageDown(); shot("event-largest-text-\(i)") }
-        for _ in 0..<4 where !el("back").isHittable { app.swipeDown(velocity: .fast) }
+        for i in 1...5 { pageDown(); shot("event-largest-text-\(i)") } // down to the rows at its end
+        for _ in 0..<8 where !el("back").isHittable { app.swipeDown(velocity: .fast) }
         _ = tap(id: "back") // an event's page has no tab bar
         tab(4)
         guard tap("settings") else { return }
@@ -396,7 +396,11 @@ final class ScreenTourUITests: XCTestCase {
             pageDown()
             shot("settings-largest-text-\(i)")
         }
-        // The slope card, from the search.
+    }
+
+    /// The slope card at the largest text, from the search. On its own: Settings is a sheet over the tabs, and its Done is far up.
+    func test11b_slope_card_largest_text() {
+        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         tab(0)
         guard tap(id: "topSearch") else { return }
         let field = app.searchFields.firstMatch
