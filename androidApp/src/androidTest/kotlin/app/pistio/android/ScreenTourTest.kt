@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
@@ -96,6 +98,7 @@ class ScreenTourTest {
             // Saved: now it's listed, to change or remove.
             rule.tapText(texts.nicknameIt)
             shot("03-nickname-saved")
+            check(rule.has("“N1”")) { "the saved nickname isn't listed" }
             rule.tapText(texts.cancel)
         }
         vm { it.selectedWay.value = null }
@@ -229,7 +232,7 @@ class ScreenTourTest {
     @Test fun t09b_foundingSkierShare() {
         start(T.AWAY, "demobadge")
         step("share badge") { reopenMore(); rule.tapText(texts.shareMyBadge); shareSheetStays("09-share-badge") }
-        step("invite friends") { reopenMore(); shot("09-founding-skier"); rule.tapText(texts.inviteFriends); shareSheetStays("09-share-invite") }
+        step("invite friends") { reopenMore(); rule.waitText(texts.inviteFriends); rule.onNode(hasText(texts.inviteFriends)).performScrollTo(); shot("09-founding-skier"); rule.tapText(texts.inviteFriends); shareSheetStays("09-share-invite") }
     }
 
     @Test fun t10_offline() {

@@ -264,7 +264,8 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
 fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> Unit) {
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     val aliases by vm.social.aliases.collectAsStateWithLifecycle()
-    val existing = remember(aliases, way.id) { sp.aliases?.forWay(way.id).orEmpty() }
+    // From the names as they are now: [sp] was made before the last change to them.
+    val existing = remember(aliases, way.id) { vm.container.speech().aliases?.forWay(way.id).orEmpty() }
     val groups = graph.activeGroups(Time.now())
     var phrase by remember { mutableStateOf("") }
     var groupId by remember { mutableStateOf(groups.maxByOrNull { it.createdAt }?.id) }
