@@ -402,6 +402,12 @@ final class ScreenTourUITests: XCTestCase {
     func test11b_slope_card_largest_text() {
         launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         tab(0)
+        if tap("report", required: false) {
+            shot("live-report-largest-text")
+            for i in 1...2 { pageDown(); shot("live-report-largest-text-\(i)") }
+            for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+            close()
+        }
         guard tap(id: "topSearch") else { return }
         let field = app.searchFields.firstMatch
         guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
@@ -412,7 +418,8 @@ final class ScreenTourUITests: XCTestCase {
         row.tap()
         guard tap("showOnMap") else { return }
         shot("slope-card-largest-text")
-        for i in 1...5 { pageDown(); shot("slope-card-largest-text-\(i)") }
+        for i in 1...8 { pageDown(); shot("slope-card-largest-text-\(i)") }
+        for _ in 0..<8 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
         guard tap(id: "closedForGood.closed") else { return }
         sleep(1)
         shot("slope-card-closed-for-good-largest-text")
@@ -655,7 +662,7 @@ final class ScreenTourUITests: XCTestCase {
         var buttons: [(says: String, frame: CGRect)] = []
         func walk(_ e: XCUIElementSnapshot) {
             let seen = window.contains(CGPoint(x: e.frame.midX, y: e.frame.midY))
-            if seen, (e.value as? String)?.contains("TRUNCATED") == true { XCTFail("\(screen): cut off: “\(e.label)”") }
+            if seen, (e.value as? String)?.contains("TRUNCATED") == true { XCTFail("\(screen): cut off: “\(e.label)” (\(e.identifier), \(e.elementType.rawValue), at \(e.frame.integral))") }
             // (A comma: a whole row read as one, with its picture and lines, not a button with a label.)
             if seen, e.elementType == .button, !e.label.isEmpty, !e.label.contains(", ") { buttons.append((e.label, e.frame)) }
             e.children.forEach(walk)
