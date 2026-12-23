@@ -175,7 +175,7 @@ struct SkiView: View {
         .onChange(of: model.showFriendOnMap, initial: true) { _, id in
             guard let id else { return }
             model.showFriendOnMap = nil
-            guard let f = model.friends.friends.first(where: { $0.id == id }) else { return }
+            guard let f = model.friends.friends.first(where: { $0.id == id }), !f.sharingPaused else { return }
             var pts = [f.position]
             if let me = model.recorder.lastPoint?.coordinate,
                CLLocation(latitude: me.latitude, longitude: me.longitude)
@@ -551,7 +551,7 @@ struct SkiView: View {
                 RouteOverlay(route: route, ways: model.map?.ways ?? [:], focus: model.navigator.focusedLeg)
             }
             if let g = model.regroup.summary {
-                ForEach(g.members, id: \.id) { m in
+                ForEach(g.members.filter { $0.status != .paused }, id: \.id) { m in
                     if let r = m.route {
                         MapPolyline(coordinates: r.geometry.map(\.cl)).stroke(Color.brandNavy.opacity(0.35), lineWidth: 4)
                     }
@@ -561,8 +561,9 @@ struct SkiView: View {
                     }
                 }
             } else {
-                // Group mode or friends nearby: the service already shows only who the mode says.
-                ForEach(model.friends.friends) { f in
+                // Group mode or friends nearby: the service already shows only who the mode says. Whoever turned sharing
+                // off has no place on the map (the friends list says "Location paused").
+                ForEach(model.friends.friends.filter { !$0.sharingPaused }) { f in
                     Annotation("", coordinate: f.position.cl, anchor: .bottom) {
                         FriendBubble(name: f.name, picture: picture(f.id), status: f.activity.color, statusSymbol: f.activity.symbol,
                                      liftKind: LiveStatus.shared.friendLiftKind(activity: f.activity, map: model.map, at: f.position),

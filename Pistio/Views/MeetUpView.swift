@@ -44,7 +44,7 @@ struct MeetUpView: View {
             .onChange(of: model.friends.friends.isEmpty, initial: true) { _, none in
                 guard !none, !picked else { return }
                 picked = true
-                for f in model.friends.friends where !f.isStale() && (crew?.contains(f.id) ?? true) { selected.insert(f.id) }
+                for f in model.friends.friends where !f.sharingPaused && !f.isStale() && (crew?.contains(f.id) ?? true) { selected.insert(f.id) }
             }
         }
     }
@@ -58,7 +58,8 @@ struct MeetUpView: View {
                 Spacer()
                 Text(model.settings.ability.label).foregroundStyle(.secondary)
             }
-            ForEach(model.friends.friends) { f in
+            // Sharing turned off: no place to route from.
+            ForEach(model.friends.friends.filter { !$0.sharingPaused }) { f in
                 Button { toggle(f.id) } label: {
                     HStack {
                         Image(systemName: selected.contains(f.id) ? "checkmark.circle.fill" : "circle")
@@ -186,7 +187,7 @@ struct MeetUpView: View {
             list.append(Participant(id: Self.meID, displayName: model.settings.displayName,
                                     position: me.coordinate, profile: model.settings.profile, updatedAt: me.time))
         }
-        list += model.friends.friends.filter { selected.contains($0.id) }.map(\.participant)
+        list += model.friends.friends.filter { !$0.sharingPaused && selected.contains($0.id) }.map(\.participant)
         return list
     }
 
