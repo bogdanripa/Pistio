@@ -114,6 +114,7 @@ import app.pistio.core.conditions.Explore
 import app.pistio.core.notify.NotifyType
 import app.pistio.core.conditions.ReportKind
 import app.pistio.core.conditions.Webcam
+import app.pistio.core.conditions.WebcamAds
 import app.pistio.core.conditions.WebcamProblem
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortInfo
@@ -413,7 +414,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
         confirmButton = { TextButton(onClick = { reported = false }) { Text("OK") } })
 }
 
-/** Webcam pages, inside the app. */
+/** Webcam pages, inside the app, without the ads that push the camera off the screen ([WebcamAds]). */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun InAppBrowser(url: String, onClose: () -> Unit) {
@@ -431,7 +432,11 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
                         settings.domStorageEnabled = true
                         settings.loadWithOverviewMode = true
                         settings.useWideViewPort = true
-                        webViewClient = WebViewClient()
+                        webViewClient = object : WebViewClient() {
+                            // As soon as there's a page to see, and once more when it's all there.
+                            override fun onPageCommitVisible(view: WebView, url: String?) = view.evaluateJavascript(WebcamAds.script, null)
+                            override fun onPageFinished(view: WebView, url: String?) = view.evaluateJavascript(WebcamAds.script, null)
+                        }
                         loadUrl(url)
                     }
                 }, onRelease = { it.destroy() }, modifier = Modifier.fillMaxSize().navigationBarsPadding())
