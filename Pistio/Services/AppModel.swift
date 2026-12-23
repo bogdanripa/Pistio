@@ -69,7 +69,7 @@ final class AppModel {
         paceSyncing = true
         defer { paceSyncing = false }
         let d = UserDefaults.standard
-        let body = PaceSync.shared.body(book: pace, base: settings.profile, share: settings.contributeTraces)
+        let body = PaceSync.shared.body(book: pace, base: settings.profile, share: settings.sharePace)
         let sent = userId + body
         guard PaceSync.shared.due(body: sent, lastBody: d.string(forKey: "paceSync.body"), lastAt: d.double(forKey: "paceSync.at"), now: Date().epoch),
               let reply = await server.postPace(body), let ref = PaceReference.companion.parse(body: reply) else { return }
@@ -1136,6 +1136,10 @@ final class AppSettings {
         }
     }
     /// Separate opt-in for using (de-identified) traces for map discovery.
+    /// "Count my pace in the median": off until the skier turns it on.
+    var sharePace: Bool {
+        didSet { UserDefaults.standard.set(sharePace, forKey: "sharePace") }
+    }
     var contributeTraces: Bool {
         didSet { UserDefaults.standard.set(contributeTraces, forKey: "contributeTraces") }
     }
@@ -1177,6 +1181,7 @@ final class AppSettings {
         messageRulesAgreed = d.bool(forKey: "messageRulesAgreed")
         shareLiveLocation = d.object(forKey: "shareLiveLocation") as? Bool ?? true  // on by default: the point is finding your friends
         notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
+        sharePace = d.bool(forKey: "sharePace")
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true

@@ -39,7 +39,7 @@ No tracking, no ads, no third-party analytics, no data sold. Data is encrypted i
 | Email address | Yes | Account | From Google sign-in |
 | User ID | Yes | Account | Google account id |
 | Precise location | Yes | App functionality | Live location shared with friends; ski days (GPS tracks) backed up to the user's account once a day |
-| Fitness (ski days: runs, speed, distance) | Yes | App functionality | Private backup of the Logbook, deleted with the day or the account |
+| Fitness (ski days: runs, speed, distance) | Yes | App functionality | Private backup of the Logbook, deleted with the day or the account. Speed per slope colour, only if "Count my pace in the median" is on (off by default): same type and purpose, optional |
 | Other user content (map contributions, problem reports) | Yes | App functionality | Shown to other users after moderation |
 | Messages (one-tap and typed, 1:1 with friends and group members) | Yes | App functionality | Apple: "Emails or Text Messages"; Play: Messages > "Other in-app messages". Kept 14 days; reported ones up to 12 months |
 | Audio (voice commands) | – | – | Processed on device, not collected |

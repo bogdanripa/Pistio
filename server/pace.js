@@ -77,7 +77,7 @@ export function paceRoutes({ q, readJson, HttpError, now, limit }) {
   return {
     routes: {
       /**
-       * { pace: { easy: { speed, seconds }, … } } replaces what I sent before; an empty pace (sharing off, pace
+       * { pace: { easy: { speed, seconds }, … } } replaces what I sent before; an empty pace (not counted, pace
        * reset) deletes it; no pace (nothing learned on this phone) leaves it. -> the median skier.
        */
       'POST /api/pace': async (req, me) => {

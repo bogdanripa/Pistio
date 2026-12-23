@@ -29,6 +29,9 @@ object SettingsWords {
     fun pace(sp: Speech) = sp.texts.yourPace
     fun paceEmpty(sp: Speech) = sp.texts.pistioLearnsHowFastYou
     fun paceHelp(ref: app.pistio.core.routing.PaceReference, sp: Speech) = sp.texts.paceAgainstTheMedian(ref.skiers)
+    /** Its own switch, off until turned on: the lift waits switch never covered it. */
+    fun paceCount(sp: Speech) = sp.texts.paceCount
+    fun paceCountHelp(sp: Speech) = sp.texts.paceCountHelp
     fun paceReset(sp: Speech) = sp.texts.resetMyPace
 
     fun area(sp: Speech) = sp.texts.skiArea

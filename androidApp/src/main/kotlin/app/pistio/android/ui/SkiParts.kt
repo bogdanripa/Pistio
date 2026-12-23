@@ -302,6 +302,11 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             Text(SettingsWords.paceHelp(median, sp), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { vm.container.resetPace() }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.paceReset(sp)) }
         }
+        ToggleRow(SettingsWords.paceCount(sp), s.sharePace) { v ->
+            vm.settings.update { it.copy(sharePace = v) }
+            vm.container.scope.launch { vm.container.syncPace() }
+        }
+        Text(SettingsWords.paceCountHelp(sp), style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.area(sp))
         // The ski area follows where you are; nothing to pick.
         Text(info?.name ?: SettingsWords.notAtArea(sp), Modifier.padding(vertical = 6.dp))
@@ -329,10 +334,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             app.pistio.android.Diag.log("sharing", "toggled", mapOf("on" to v))
             vm.settings.update { it.copy(shareLiveLocation = v) }
         }
-        ToggleRow(SettingsWords.shareWaits(sp), s.contributeTraces) { v -> 
-            vm.settings.update { it.copy(contributeTraces = v) }
-            vm.container.scope.launch { vm.container.syncPace() }
-        }
+        ToggleRow(SettingsWords.shareWaits(sp), s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
         Text(SettingsWords.privacyHelp(sp), style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.account(sp))
         val account by vm.account.account.collectAsStateWithLifecycle()

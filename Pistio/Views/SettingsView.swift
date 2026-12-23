@@ -54,10 +54,12 @@ struct SettingsView: View {
                         ForEach(lines, id: \.self) { Text($0) }
                         Button(SettingsWords.shared.paceReset(sp: sp), role: .destructive) { model.resetPace() }
                     }
+                    Toggle(SettingsWords.shared.paceCount(sp: sp), isOn: $settings.sharePace)
+                        .onChange(of: settings.sharePace) { _, _ in Task { await model.syncPace() } }
                 } header: {
                     Text(SettingsWords.shared.pace(sp: sp))
                 } footer: {
-                    Text(SettingsWords.shared.paceHelp(ref: model.paceReference, sp: sp))
+                    Text(SettingsWords.shared.paceHelp(ref: model.paceReference, sp: sp) + "\n\n" + SettingsWords.shared.paceCountHelp(sp: sp))
                 }
                 Section {
                     // The ski area follows where you are; nothing to pick.
@@ -83,7 +85,6 @@ struct SettingsView: View {
                 Section {
                     Toggle(SettingsWords.shared.shareLocation(sp: sp), isOn: $settings.shareLiveLocation)
                     Toggle(SettingsWords.shared.shareWaits(sp: sp), isOn: $settings.contributeTraces)
-                        .onChange(of: settings.contributeTraces) { _, _ in Task { await model.syncPace() } }
                 } header: {
                     Text(SettingsWords.shared.privacy(sp: sp))
                 } footer: {

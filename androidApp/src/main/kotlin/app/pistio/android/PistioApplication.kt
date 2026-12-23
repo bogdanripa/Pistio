@@ -265,7 +265,7 @@ class AppContainer(app: Application) {
     suspend fun syncPace() {
         if (!server.hasSession || !Connectivity.isOnline || !paceSync.tryLock()) return
         try {
-            val body = PaceSync.body(pace.value, settings.current.profile, settings.current.contributeTraces)
+            val body = PaceSync.body(pace.value, settings.current.profile, settings.current.sharePace)
             val sent = userId + body
             if (!PaceSync.due(sent, pacePrefs.getString("syncBody", null), pacePrefs.getLong("syncAtS", 0).toDouble(), Time.now())) return
             val reply = server.postPace(body) ?: return

@@ -33,6 +33,8 @@ data class SettingsState(
     val ability: Ability = Ability.INTERMEDIATE,
     /** On by default: the point is finding your friends. Shared only while recording. */
     val shareLiveLocation: Boolean = true,
+    /** "Count my pace in the median": off until the skier turns it on. */
+    val sharePace: Boolean = false,
     /** Separate opt-in for de-identified traces used in map discovery. */
     val contributeTraces: Boolean = true,
     val liftsCloseHour: Int = 16,
@@ -88,6 +90,7 @@ class Settings(context: Context) {
             displayName = prefs.getString("displayName", "Me") ?: "Me",
             ability = runCatching { Ability.valueOf(prefs.getString("ability", "")!!) }.getOrDefault(Ability.INTERMEDIATE),
             shareLiveLocation = prefs.getBoolean("shareLiveLocation", true),
+            sharePace = prefs.getBoolean("sharePace", false),
             contributeTraces = prefs.getBoolean("contributeTraces", true),
             liftsCloseHour = prefs.getInt("liftsCloseHour", 16),
             lastResortId = prefs.getString("lastResort", null),
@@ -126,6 +129,7 @@ class Settings(context: Context) {
             .putString("displayName", s.displayName)
             .putString("ability", s.ability.name)
             .putBoolean("shareLiveLocation", s.shareLiveLocation)
+            .putBoolean("sharePace", s.sharePace)
             .putBoolean("contributeTraces", s.contributeTraces)
             .putInt("liftsCloseHour", s.liftsCloseHour)
             .putString("lastResort", s.lastResortId)
