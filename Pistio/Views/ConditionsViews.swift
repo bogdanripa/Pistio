@@ -563,6 +563,8 @@ struct ResortPageView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let info: ResortInfo
+    /// Set when the page is a sheet of its own: ✕ closes it. Nil on a page opened from the list in Explore: ‹ goes back.
+    var close: (() -> Void)?
     @State private var suggesting = false
 
     var body: some View { trackedBody.tracked("ResortPageView") }
@@ -578,7 +580,9 @@ struct ResortPageView: View {
             VStack(alignment: .leading, spacing: 18) {
                 HeroHeader(eyebrow: atIt ? sp.texts.youreHere
                            : km.map { sp.texts.exploringKmAway(n: $0) } ?? sp.texts.exploring,
-                           title: info.name) { EmptyView() } content: {
+                           title: info.name, top: close == nil ? 60 : 24) {
+                    if close != nil { Color.clear.frame(width: 40, height: 40) } // the ✕ on top of it
+                } content: {
                     if !atIt {
                         Button { Analytics.tap("open_slope_map", ["area": info.id]); model.visit(info) } label: {
                             Label(sp.texts.openSlopeMap, systemImage: "map")
@@ -590,6 +594,8 @@ struct ResortPageView: View {
                         .accessibilityIdentifier("openSlopeMap")
                     }
                 }
+                // Pulled down, the page stays dark above the header.
+                .background(alignment: .top) { Color.brandNight.frame(height: 800).offset(y: -800).accessibilityHidden(true) }
                 .padding(.horizontal, -16)
                 stats(c)
                 if let c {
@@ -614,7 +620,20 @@ struct ResortPageView: View {
         .refreshable { await model.weather.load(q, force: true) }
         .task(id: q.key) { await model.weather.load(q) }
         .sheet(isPresented: $suggesting) { SuggestWebcamSheet(info: info) }
-        .navigationBarTitleDisplayMode(.inline)
+        // No navigation bar: it was a white strip above the dark header. The button stays while the page scrolls.
+        .overlay(alignment: close == nil ? .topLeading : .topTrailing) {
+            Button { if let close { close() } else { dismiss() } } label: {
+                Image(systemName: close == nil ? "chevron.backward" : "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 36, height: 36).background(Circle().fill(Color.brandNight.opacity(0.6)))
+                    .overlay(Circle().stroke(.white.opacity(0.25)))
+                    .frame(width: 48, height: 48).contentShape(Rectangle())
+            }
+            .buttonStyle(TilePress())
+            .accessibilityLabel(close == nil ? sp.texts.back : sp.texts.close)
+            .accessibilityIdentifier(close == nil ? "back" : "resortClose")
+            .padding(.top, 10).padding(.horizontal, 10)
+        }
+        .ownHeader { if let close { close() } else { dismiss() } }
     }
 
     @ViewBuilder private func stats(_ c: ResortConditions?) -> some View {

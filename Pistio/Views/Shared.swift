@@ -61,6 +61,8 @@ struct Ridge: Shape {
 struct HeroHeader<Trailing: View, Content: View>: View {
     var eyebrow: String?
     var title: String
+    /// Room above the words, more on a page with a button up there.
+    var top: CGFloat = 12
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
 
@@ -75,7 +77,7 @@ struct HeroHeader<Trailing: View, Content: View>: View {
             }
             content
         }
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+        .padding(.horizontal, 20).padding(.top, top).padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             ZStack {
