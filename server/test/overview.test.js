@@ -41,5 +41,7 @@ test('overview: skiers apart from store robots, test accounts never, totals only
   assert.deepEqual(o.phones, [{ platform: 'ios', version: '1.0.7', build: 42, skiers: 2, current: 1 }]);
   assert.deepEqual(o.snow, { today: 1, skiers: 1, days: 1, resorts: [{ name: 'Sinaia', skiers: 1, days: 1 }] });
   assert.equal(o.crashes.crashes, 0, 'a crash on a test phone is not a skier’s');
+  for (const event of ['previous_run', 'metrickit']) await q(`INSERT INTO logs (ts, user_id, device_id, platform, build, category, event) VALUES (date_trunc('minute', now()), 'google:1', 'p', 'ios', '39', 'crash', $1)`, [event]);
+  assert.deepEqual((await overviewReport(q)()).crashes, { crashes: 1, phones: 1, build: 39 }, 'one crash, told twice');
   assert.doesNotMatch(JSON.stringify(o), /Secret|google:/);
 });

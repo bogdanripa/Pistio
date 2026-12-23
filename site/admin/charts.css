@@ -38,5 +38,6 @@
 .staff .numbers{font-variant-numeric:tabular-nums}.staff .numbers th{font-size:14px;color:var(--muted);border-top:0}
 .staff .numbers :is(td,th){text-align:right;white-space:nowrap;padding:10px 0 10px 20px}.staff .numbers :is(td,th):first-child{text-align:left;padding-left:0}
 .staff .numbers .none{color:var(--muted)}
+.numbers-box{position:relative}.numbers-box.goes-on::after{content:"";position:absolute;inset:0 0 0 auto;width:44px;background:linear-gradient(90deg,transparent,#fff);pointer-events:none}
 .notes{margin:0;font-size:15px;color:var(--muted);max-width:90ch}
 .staff [aria-busy=true]{color:var(--muted)}
