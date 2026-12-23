@@ -639,7 +639,7 @@
    },
    "startsAt": 1804892400,
    "endsAt": 1805583600,
-   "discoverableUntil": 1804978800,
+   "discoverableUntil": 1805583600,
    "multiDay": true,
    "reminder": {
     "tz": "Europe/Bucharest",
@@ -739,7 +739,7 @@
    },
    "startsAt": 1806102000,
    "endsAt": 1806271200,
-   "discoverableUntil": 1806188400,
+   "discoverableUntil": 1806271200,
    "multiDay": true
   },
   {
@@ -751,7 +751,7 @@
    },
    "startsAt": 1824847200,
    "endsAt": 1825023600,
-   "discoverableUntil": 1824933600,
+   "discoverableUntil": 1825023600,
    "multiDay": true
   },
   {
@@ -789,7 +789,7 @@
    },
    "startsAt": 1798585200,
    "endsAt": 1798930800,
-   "discoverableUntil": 1798671600,
+   "discoverableUntil": 1798930800,
    "multiDay": true
   },
   {
@@ -813,7 +813,7 @@
    },
    "startsAt": 1804892400,
    "endsAt": 1805583600,
-   "discoverableUntil": 1804978800,
+   "discoverableUntil": 1805583600,
    "multiDay": true,
    "reminder": {
     "tz": "America/Denver",

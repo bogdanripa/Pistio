@@ -1,4 +1,5 @@
 -- #73. Run with psql -f against the Pistio database. Counts are per platform.
+-- Only skiers (the view account_kinds, server/overview.js): no store robots, reviewers or test accounts.
 -- Active = authenticated upload of a ui/screen event dated within the last 168 hours.
 -- Upload identity may differ from identity at capture for buffered events.
 -- Prefer the latest explicit snapshot across devices in the window. Only use
@@ -9,7 +10,7 @@ WITH bounds AS (SELECT now() AS cutoff), recent AS (
     SELECT user_id, platform, ts, id, category, event, data
     FROM logs CROSS JOIN bounds
     WHERE ts >= cutoff - interval '168 hours' AND ts < cutoff
-      AND user_id IS NOT NULL AND user_id <> ''
+      AND user_id IN (SELECT id FROM account_kinds WHERE kind = 'skier')
       AND platform IN ('ios', 'android')
       AND ((category = 'ui' AND event = 'screen')
         OR (category = 'presence' AND (

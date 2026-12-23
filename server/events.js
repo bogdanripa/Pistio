@@ -19,7 +19,6 @@ export const EVENTS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   slug text NOT NULL UNIQUE,
-  seed_key text UNIQUE,
   status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'postponed', 'cancelled', 'archived')),
   data jsonb NOT NULL,
   starts_at double precision,
@@ -123,7 +122,7 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, log = cons
     return e;
   };
   const routes = {
-    /** Every listing whose start is still ahead, soonest first, with its audience rule: the phone decides which it shows. */
+    /** Every listing still worth going to (discoverableUntil), soonest first, with its audience rule: the phone decides which it shows. */
     'GET /api/events': async () => {
       const t = now();
       const r = await q("SELECT * FROM events WHERE status = 'published' AND ends_at > $1 ORDER BY starts_at, slug", [t]);

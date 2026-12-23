@@ -378,12 +378,13 @@ private fun CardHeading(text: String) {
 /** A way's small badge: its number on its colour, or a lift icon. */
 @Composable
 private fun MiniBadge(way: MapWay) {
-    // Grows with the text at large font sizes, so the number is never cut.
-    Box(Modifier.defaultMinSize(22.dp, 22.dp).background(if (way.isLift) Brand.Blue else way.color, RoundedCornerShape(6.dp))
+    // Grows with the text at large font sizes, both ways: the number is never cut and the badge stays a square.
+    val side = with(androidx.compose.ui.platform.LocalDensity.current) { 22.sp.toDp() }.coerceAtLeast(22.dp)
+    Box(Modifier.defaultMinSize(side, side).background(if (way.isLift) Brand.Blue else way.color, RoundedCornerShape(6.dp))
         .padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
         val ref = way.ref
-        if (ref != null && !way.isLift) Text(ref, color = Color.White, fontFamily = PistioType.Display, fontSize = if (ref.length > 2) 9.sp else 13.sp, maxLines = 1, softWrap = false)
-        else Icon(way.icon, null, tint = Color.White, modifier = Modifier.size(14.dp))
+        if (ref != null && !way.isLift) Text(ref, color = Color.White, fontFamily = PistioType.Display, fontSize = if (ref.length > 2) 9.sp else 13.sp, lineHeight = 18.sp, maxLines = 1, softWrap = false)
+        else Icon(way.icon, null, tint = Color.White, modifier = Modifier.size(side * 0.64f))
     }
 }
 

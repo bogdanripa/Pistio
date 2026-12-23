@@ -1,0 +1,44 @@
+/* Numbers and charts of the staff pages: the overview (/admin/) and the reports (/admin/analytics/). One blue for skiers,
+   one grey for what's apart; text is never in a chart's color. */
+.staff main>h1:has(+.lead){margin-bottom:10px}
+.tiles{display:grid;gap:18px;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 20px}
+.tile{display:flex;flex-direction:column;gap:4px}
+.tile b{font-size:15px;color:var(--muted)}.tile strong{font:800 52px/1.1 Manrope,system-ui,sans-serif;letter-spacing:-.03em;color:var(--navy)}
+.tile span{font-size:15px;line-height:1.45;color:var(--muted)}
+.tile.main{background:linear-gradient(150deg,var(--navy),var(--deep));color:#fff}.tile.main b,.tile.main span{color:#c9d6f5}.tile.main strong{color:#fff}
+.pair{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 20px}
+.pair>.panel.wide{grid-column:1/-1}
+@media(max-width:1000px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.tiles{gap:12px}.tile{padding:16px}.tile strong{font-size:42px}.pair{gap:12px;margin-bottom:12px}}
+.panel>h2{margin-bottom:4px}.panel>.sub{margin:0 0 16px;font-size:15px;line-height:1.5;color:var(--muted)}
+.range{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
+.staff .range button:not(.drop){background:#dfe6f4}.staff .range button:not(.drop)[aria-pressed=true]{background:var(--navy);color:#fff}
+
+.chart{position:relative;outline-offset:4px;border-radius:8px}.chart:focus-visible{outline:3px solid var(--teal)}
+.chart svg{display:block;width:100%;touch-action:pan-y}
+.chart text{font:600 13px Manrope,system-ui,sans-serif;fill:var(--muted)}.chart text.now{font-weight:800;font-size:15px;fill:var(--navy)}
+.chart .grid{stroke:#e3e9f4}.chart .base{stroke:#c3cee3}.chart .line{fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .area{fill:var(--blue);opacity:.1}.chart .dot{fill:var(--blue);stroke:#fff;stroke-width:2}.chart .bar{fill:var(--blue)}.chart .bar.apart{fill:#8593B3}
+.chart .here{stroke:var(--navy);stroke-width:1;opacity:.35}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--navy);color:#fff;border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.45;white-space:nowrap;z-index:2}
+.tip b{display:block}
+.keys{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;font-size:15px;color:#2d3a5c}.keys i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px;background:var(--blue)}.keys i.apart{background:#8593B3}
+
+.meters{display:grid;gap:16px}
+.meter>div{display:flex;justify-content:space-between;gap:14px;align-items:baseline;color:#2d3a5c}.meter b{color:var(--navy);white-space:nowrap}
+.meter small{display:block;font-size:14px;line-height:1.45;color:var(--muted)}
+.meter .track{display:block;height:10px;border-radius:99px;background:#dce6ff;margin:7px 0 0;overflow:hidden}.meter .track i{display:block;height:100%;border-radius:99px;background:var(--blue)}
+.rows{list-style:none;margin:0;padding:0}.rows li{border-top:1px solid #e3e9f4}.rows li:first-child{border-top:0}
+.rows li>*{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:52px;color:#2d3a5c;text-decoration:none}
+.rows a:hover{color:var(--blue)}.rows b{color:var(--navy);font-size:18px}
+.rows .tag.wait{background:#ffd9d1;color:#8a1c06}
+.panel>details{margin:20px 0 0;border-top:1px solid #e3e9f4}.panel>details>summary{cursor:pointer;font-weight:700;color:var(--blue);min-height:48px;display:flex;align-items:center}
+.panel>details .scroll{max-height:380px;overflow:auto}
+.panel.every{padding-block:6px}.panel.every>details{margin:0;border:0}
+.staff .numbers{font-variant-numeric:tabular-nums}.staff .numbers th{font-size:14px;color:var(--muted);border-top:0}
+.staff .numbers :is(td,th){text-align:right;white-space:nowrap;padding:10px 0 10px 20px}.staff .numbers :is(td,th):first-child{text-align:left;padding-left:0}
+.staff .numbers .none{color:var(--muted)}
+.numbers-box{position:relative}.numbers-box.goes-on::after{content:"";position:absolute;inset:0 0 0 auto;width:44px;background:linear-gradient(90deg,transparent,#fff);pointer-events:none}
+.notes{margin:0;font-size:15px;color:var(--muted);max-width:90ch}
+.staff [aria-busy=true]{color:var(--muted)}

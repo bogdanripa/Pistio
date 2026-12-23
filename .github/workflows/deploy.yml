@@ -203,10 +203,10 @@ jobs:
       - name: Package the bundle
         run: |
           cd site
-          # Browsers keep style.css for hours, so new HTML could meet an old
-          # stylesheet. A new address on every deploy makes them fetch it.
-          sed -i -E "s#(href=\"/?style\.css)\"#\1?v=${GITHUB_SHA::8}\"#" *.html
-          if grep -n 'style\.css["'"'"']' *.html; then echo "stylesheet link without a version"; exit 1; fi
+          # Browsers keep styles and scripts for hours, so new HTML could meet
+          # old ones. A new address on every deploy makes them fetch it.
+          find . -name '*.html' -exec sed -i -E "s#((href|src)=\"/?([a-z-]+/)*[a-z-]+\.(css|js))\"#\1?v=${GITHUB_SHA::8}\"#" {} +
+          if grep -rnE --include='*.html' '(href|src)="[^":]*\.(css|js)"' .; then echo "stylesheet or script without a version"; exit 1; fi
           zip -qr "$GITHUB_WORKSPACE/site.zip" . \
             -i '*.html' '*.htm' '*.css' '*.js' '*.mjs' \
                '*.map' '*.json' '*.txt' '*.xml' '*.svg' \

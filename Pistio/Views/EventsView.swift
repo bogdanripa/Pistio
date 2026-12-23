@@ -115,21 +115,28 @@ struct EventsView: View {
 
 /// An icon square, words, and a line under them.
 private struct CardRow: View {
+    @Environment(\.dynamicTypeSize) private var type
     let symbol: String
     let title: String
     var detail: String?
 
     var body: some View {
-        HStack(spacing: 12) {
+        // Large words get the whole width: beside the icon, "webcamurile" and "organizatorului" broke in the middle.
+        let large = type.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(CardColor.icon)
                 .frame(width: 38, height: 38).background(CardColor.iconBox, in: RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body(16, .bold)).foregroundStyle(CardColor.ink).multilineTextAlignment(.leading).fitLines(nil)
                 if let detail { Text(detail).font(.body(14)).foregroundStyle(CardColor.muted).multilineTextAlignment(.leading).fitLines(nil) }
             }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(CardColor.muted).accessibilityHidden(true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !large {
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(CardColor.muted).accessibilityHidden(true)
+            }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility4) // the longest word, "evenimentului", still fits an iPhone SE
         .padding(.horizontal, 14).padding(.vertical, 11).frame(minHeight: 60).contentShape(Rectangle())
     }
 }
@@ -181,7 +188,8 @@ private struct EventTag: View {
             let bad = event.status != "published" || event.availability == .soldOut
             Text(label).font(.body(13, .heavy)).foregroundStyle(bad ? .white : Color.brandNight).fitLines(nil)
                 .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(bad ? CardColor.badge : Color.brandTeal, in: Capsule())
+                // A pill on one line. On two lines (largest text) a capsule's round ends would cut into the words.
+                .background(bad ? CardColor.badge : Color.brandTeal, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 }

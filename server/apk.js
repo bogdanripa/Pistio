@@ -12,16 +12,17 @@ export function createApkResolver({ fetchImpl = fetch, repo = REPO, ttlMs = 10 *
   let inflight = null;
 
   async function lookup() {
-    const r = await fetchImpl(`https://api.github.com/repos/${repo}/releases?per_page=30`, {
+    const r = await fetchImpl(`https://api.github.com/repos/${repo}/releases?per_page=100`, {
       headers: { accept: 'application/vnd.github+json', 'user-agent': 'pistio-server' },
     });
     if (!r.ok) throw new Error(`github ${r.status}`);
     const releases = await r.json();
-    const candidates = [];
+    const candidates = []; let downloads = 0;
     for (const rel of releases) {
       if (rel.draft) continue;
       for (const a of rel.assets || []) {
         if (!/\.apk$/i.test(a.name)) continue;
+        downloads += a.download_count || 0;
         candidates.push({
           url: a.browser_download_url,
           name: a.name,
@@ -34,10 +35,10 @@ export function createApkResolver({ fetchImpl = fetch, repo = REPO, ttlMs = 10 *
     }
     // Newest upload wins, so a re-uploaded build beats an older release that happens to sort first.
     candidates.sort((x, y) => String(y.publishedAt).localeCompare(String(x.publishedAt)));
-    return candidates[0] || null;
+    return candidates[0] ? { ...candidates[0], downloads } : null;
   }
 
-  /** The newest APK ({ url, name, size, version, tag }) or null. A stale answer beats none if GitHub is down. */
+  /** The newest APK ({ url, name, size, version, tag, downloads: of every build so far }) or null. A stale answer beats none if GitHub is down. */
   return async function latest() {
     if (cached && now() - cached.at < ttlMs) return cached.value;
     if (!inflight) {

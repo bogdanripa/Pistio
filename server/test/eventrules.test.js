@@ -57,6 +57,6 @@ test('words', () => {
   assert.equal(dateRange({ startDate: '2027-03-13', endDate: '2027-03-20' }, 'ro', 2027), '13–20 martie');
   assert.equal(dateRange({ startDate: '2026-12-30', endDate: '2027-01-02' }, 'en', 2026), '30 December 2026 – 2 January 2027');
   assert.equal(dateRange({ startDate: '2027-01-02' }, 'en', 2026), '2 January 2027');
-  assert.equal(slugOf('Snow Fest Les 2 Alpes', '2027-03-20'), 'snow-fest-les-2-alpes-2027');
+  assert.equal(slugOf('Ski Week Les 2 Alpes', '2027-03-20'), 'ski-week-les-2-alpes-2027');
   assert.equal(slugOf('Întâlnire la schi 2027', '2027-03-20'), 'intalnire-la-schi-2027');
 });

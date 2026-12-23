@@ -151,7 +151,7 @@ Like a friend on the lift: short, warm, a bit cheeky, never corporate.
 
 ## UI/UX review checklist
 
-Every build that touches UI passes this before shipping. Open each changed screen on the smallest phone, light and dark, iOS and Android. A failure blocks the release: fix it, or take that change out of the build.
+Every build that touches UI passes this before shipping. Open each changed screen on the smallest phone, light and dark, iOS and Android. A failure blocks the release: fix it, or take that change out of the build. Web pages count too: see "Web pages" below.
 
 ### Screen tour: every build, before upload
 
@@ -171,6 +171,17 @@ Nothing is released (TestFlight, the App Store, Google Play or the APK on the we
 2. Look at each one in the build's own pictures, not an earlier run's: both platforms, small and regular phone, English and Romanian, and at the largest text size, next to the same screen in the build before. Go through the list below for it. A passing tour is not a review.
 3. A touched screen, or a state of it, that the tour doesn't show: add it to the tour, or open it by hand and take the picture.
 4. Write the result in the build's pull request: every touched screen, what was looked at, and what was found. A build without that list isn't released.
+
+### Web pages: before anyone gets the link
+
+Every page we serve (site, forms, event pages, `/admin`) is reviewed like a screen, before Bogdan or anybody else gets its link. Take pictures with Playwright at 1280 and 375 px wide, in English and Romanian if it has both; forms empty, filled in, with every error showing, and after sending. Then use it like a person: tab through, type half a word, pick a file.
+
+- [ ] Everything on a row lines up: fields, checkboxes and buttons share one middle line, labels one baseline, and the edges match.
+- [ ] No bare browser controls: dropdowns, checkboxes, file pickers and dates look like Pistio. The dropdown's arrow has as much room on its side as the text.
+- [ ] A field with known answers suggests them while typing (resorts, towns, countries).
+- [ ] A field with a format shows it (`https://`), and takes what people type without it.
+- [ ] Limits are written next to the field before anyone hits them: photo size and shape, length, what's required.
+- [ ] An error sits at its field, says what to do, and keeps everything already typed, also when offline.
 
 ### For each screen
 
