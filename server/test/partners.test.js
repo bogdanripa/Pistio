@@ -43,7 +43,7 @@ async function skier(sub, lang = 'en') {
   await app1('PUT', '/api/push-token', s, { token: `${sub}-0`, platform: 'ios', lang, tz: 'Europe/Bucharest' });
   return s;
 }
-const race = (x = {}) => ({ title: { ro: 'Cursa de noapte' }, description: { en: 'Two runs under the lights.' }, organizer: 'Club', category: 'race', locality: 'Sinaia', country: 'RO', startDate: '2026-12-27', startTime: '19:00', ...x });
+const race = (x = {}) => ({ title: { ro: 'Cursa de noapte' }, description: { en: 'Two runs under the lights.' }, organizer: 'Club', category: 'race', locality: 'Sinaia', country: 'RO', startDate: '2026-12-27', startTime: '19:00', show: 'everyone', ...x });
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
 /** An event of ana's that people can see. */
 async function live(x = {}, who = 'ana') {
@@ -71,20 +71,40 @@ test('anyone with a Google account gets in, only from our page, and never into t
 });
 
 test('a new event waits for staff, can be changed or taken back, and is its organizer’s once it is a draft', async () => {
-  assert.deepEqual(Object.keys((await ana('send', { data: {} })).body.problems).sort(), ['country', 'description', 'locality', 'organizer', 'startDate', 'title']);
+  assert.deepEqual(Object.keys((await ana('send', { data: {} })).body.problems).sort(), ['country', 'description', 'locality', 'organizer', 'show', 'startDate', 'title']);
   assert.deepEqual(Object.keys((await ana('send', { data: race({ startDate: '2026-12-01', url: 'javascript:x', startTime: '25:00' }), photo: JPEG })).body.problems).sort(), ['rights', 'startDate', 'startTime', 'url']);
-  assert.deepEqual((await ana('send', { data: race({ audience: { everyone: true }, owner: 'x', availability: 'soldOut', pin: { lat: 1, lon: 1 } }), notes: 'Hi', photo: JPEG, rights: true })).body, { ok: true, live: false });
+  assert.deepEqual((await ana('send', { data: race({ audience: { any: [{ within: 9 }] }, owner: 'x', availability: 'soldOut', pin: { lat: 1, lon: 1 } }), notes: 'Hi', photo: JPEG, rights: true })).body, { ok: true, live: false });
   assert.match(told[0], /^New event from an organizer: Cursa de noapte\n/);
-  let [s] = (await mine()).sent; assert.equal(s.photo, true); assert.equal(s.notes, 'Hi'); assert.deepEqual(Object.keys(s.data).sort(), Object.keys(race()).sort(), 'only what is theirs to say');
+  let [s] = (await mine()).sent; assert.equal(s.photo, true); assert.equal(s.notes, 'Hi'); assert.deepEqual(Object.keys(s.data).sort(), Object.keys(race()).map((k) => (k === 'show' ? 'audience' : k)).sort(), 'only what is theirs to say');
   assert.deepEqual((await mine('dan')).sent, []); assert.equal((await ana(`photo/${s.id}`)).status, 200); assert.equal((await ana(`photo/${s.id}`, undefined, 'dan')).status, 404);
   assert.equal((await ana('withdraw', { id: s.id }, 'dan')).status, 409); assert.equal((await ana('send', { id: s.id, data: race() }, 'dan')).status, 409);
   await ana('send', { id: s.id, data: race({ price: '50 lei' }) }); assert.equal((await mine()).sent.length, 1); [s] = (await mine()).sent; assert.equal(s.data.price, '50 lei'); assert.equal(s.photo, true, 'the photo stays');
   const seen = (await staff('list')).body.submissions[0]; assert.equal(seen.owner, 'ana@example.com'); assert.equal(seen.data.title, 'Cursa de noapte'); assert.equal(seen.data.notes, undefined);
   const { event } = (await staff('submission', { id: s.id, use: true })).body;
-  assert.equal(event.owner, 'ana@example.com'); assert.equal(event.data.tz, 'Europe/Bucharest'); assert.ok(event.data.pin); assert.equal(event.data.audience, undefined); assert.match(event.slug, /^cursa-de-noapte/); assert.ok(event.cover);
+  assert.equal(event.owner, 'ana@example.com'); assert.equal(event.data.tz, 'Europe/Bucharest'); assert.ok(event.data.pin); assert.deepEqual(event.data.audience, { everyone: true }); assert.match(event.slug, /^cursa-de-noapte/); assert.ok(event.cover);
   assert.equal((await ana('send', { id: s.id, data: race() })).status, 409, 'staff have it now');
   assert.equal((await mine()).events[0].status, 'draft'); assert.equal((await mine('dan')).events.length, 0);
   await ana('send', { data: race({ title: { en: 'B' } }) }); await ana('withdraw', { id: (await mine()).sent[0].id }); assert.equal((await mine()).sent.length, 0);
+});
+
+test('a festival for a country and a concert for whoever is at the resort; a rule staff made stays until they choose another', async () => {
+  const problems = async (x) => (await ana('send', { data: race(x) })).body.problems;
+  assert.deepEqual(Object.keys(await problems({ show: undefined })), ['show']); assert.deepEqual(Object.keys(await problems({ show: 'same' })), ['show'], 'nothing to keep yet');
+  assert.deepEqual(Object.keys(await problems({ show: 'country', showFrom: 'xx' })), ['showFrom']); assert.match((await problems({ show: 'resort', locality: 'Nowhere at all' })).show, /Pick a resort/);
+  await ana('send', { data: race({ title: { en: 'Festival' }, category: 'festival', startTime: '', endDate: '2027-01-03', show: 'country', showFrom: 'RO' }) });
+  await ana('send', { data: race({ title: { en: 'Concert' }, category: 'concert', show: 'resort' }) });
+  const { sent } = await mine(); const of = (t) => sent.find((s) => s.data.title.en === t);
+  assert.deepEqual(of('Festival').who, { show: 'country', showFrom: 'RO' }); assert.deepEqual(of('Concert').who, { show: 'resort' });
+  assert.deepEqual((await staff('list')).body.submissions.map((s) => s.show).sort(), ['Home country is Romania, or in Romania when opening Pistio', 'Less than 25 km from the venue']);
+  const { event } = (await staff('submission', { id: of('Concert').id, use: true })).body; assert.deepEqual(event.data.audience, { any: [{ within: 25 }] }); assert.ok(event.data.pin);
+
+  const e = await live({ show: 'resort' }); const rule = { any: [{ home: ['RO', 'MD'] }] }; const own = async () => (await mine()).events.find((x) => x.id === e.id);
+  const now = (await staff('list')).body.events.find((x) => x.id === e.id); await staff('save', { id: e.id, version: now.version, data: { ...now.data, audience: rule }, action: 'save' });
+  assert.deepEqual((await own()).who, { show: 'same', showNow: 'Home country is Romania or Moldova' });
+  const same = race({ title: e.data.title, description: e.data.description, show: 'same' });
+  assert.deepEqual(Object.keys((await ana('send', { event: e.id, data: same })).body.problems), ['nothing']);
+  await ana('send', { event: e.id, data: { ...same, show: 'resort' } }); assert.deepEqual((await own()).change.who, { show: 'resort' });
+  assert.deepEqual((await staff('list')).body.submissions.find((s) => s.change).change.fields, [['audience', 'Home country is Romania or Moldova', 'Less than 25 km from the venue']]);
 });
 
 test('nobody touches somebody else’s event', async () => {
@@ -171,7 +191,7 @@ test('messages wait for the morning and for the end of a ski day; the newest is 
 test('without approval, what an organizer sends is live at once', async () => {
   env.EVENTS_APPROVAL = 'off'; assert.equal((await mine()).approval, false);
   assert.deepEqual((await ana('send', { data: race(), photo: JPEG, rights: true })).body, { ok: true, live: true });
-  const [e] = (await app1('GET', '/api/events')).body.events; assert.equal(e.title.en, 'Cursa de noapte'); assert.equal(e.description.ro, 'Two runs under the lights.'); assert.ok(e.cover); assert.deepEqual(e.audience, { any: [{ home: ['RO'] }, { within: 100 }] });
+  const [e] = (await app1('GET', '/api/events')).body.events; assert.equal(e.title.en, 'Cursa de noapte'); assert.equal(e.description.ro, 'Two runs under the lights.'); assert.ok(e.cover); assert.deepEqual(e.audience, { everyone: true });
   assert.deepEqual((await ana('send', { event: e.id, data: race({ title: e.title, description: e.description, startTime: '18:00' }) })).body, { ok: true, live: true });
   assert.equal((await app1('GET', '/api/events')).body.events[0].startTime, '18:00'); assert.equal((await staff('list')).body.submissions.length, 0);
   assert.deepEqual((await ana('send', { data: race({ locality: 'Aspen', country: 'US' }) })).body, { ok: true, live: false }, 'which time zone is for staff to say');

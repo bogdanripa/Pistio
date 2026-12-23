@@ -9,8 +9,8 @@
 // - One message an hour per event, taken back or not. It goes out with the next sweep (events.js).
 
 import { GOING } from './events.js';
-import { located } from './eventsubmit.js';
-import { CATEGORIES, COUNTRIES, changedFields, cleanEvent, countryName } from './eventrules.js';
+import { IN_KM, located } from './eventsubmit.js';
+import { CATEGORIES, COUNTRIES, audienceSummary, changedFields, cleanEvent, countryName, isCountry } from './eventrules.js';
 
 export const PARTNERS_API = '/api/partners';
 export const PARTNERS_COOKIE = '__Secure-pistioPartner';
@@ -21,18 +21,32 @@ export const MESSAGE_MAX = 300;
 /** Messages can still be sent this long after the end: thanks, photos, a lost glove. */
 const AFTER_S = 2 * 86400;
 const MAX_PHOTO = 1024 * 1024;
-const MAX_WAITING = 10;
+/** A festival sends in every concert as an event of its own. */
+const MAX_WAITING = 60;
 /** An answer from staff stays on the page this long. */
 const ANSWER_S = 30 * 86400;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** What an organizer can write about an event; who sees it, the pin and the time zone are staff's. */
-const FIELDS = ['title', 'description', 'organizer', 'category', 'venue', 'locality', 'country', 'startDate', 'startTime', 'endDate', 'endTime', 'url', 'free', 'price'];
+/** What an organizer can say about an event; the pin and the time zone are staff's. */
+const FIELDS = ['title', 'description', 'organizer', 'category', 'venue', 'locality', 'country', 'startDate', 'startTime', 'endDate', 'endTime', 'url', 'free', 'price', 'audience'];
 const theirs = (d) => Object.fromEntries(FIELDS.filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
 
-/** What an organizer typed, cleaned: { data, problems }. */
-export function cleanProposal(b, today) {
-  const { data: all, problems: p } = cleanEvent({ ...b, tz: 'Etc/UTC' });
+/**
+ * Who sees it, as an organizer chooses: { show: 'country', showFrom }, skiers from there and everyone who is there; 'resort', only
+ * people at the event's resort; 'everyone'; or 'same', a rule staff made that is none of these.
+ */
+const ruleOf = (b, same) => ({ country: isCountry(b?.showFrom) ? { any: [{ home: [b.showFrom] }, { current: [b.showFrom] }] } : undefined, resort: { any: [{ within: IN_KM }] }, everyone: { everyone: true }, same })[b?.show];
+export function choiceOf(rule, pin) {
+  if (!rule) return {};
+  const country = rule.any?.[0]?.home?.[0];
+  for (const c of [{ show: 'everyone' }, { show: 'resort' }, { show: 'country', showFrom: country }]) if (JSON.stringify(ruleOf(c)) === JSON.stringify(rule)) return c;
+  return { show: 'same', showNow: audienceSummary(rule, pin) };
+}
+
+/** What an organizer typed, cleaned: { data, problems }. [was]: the event as it is, for a change. */
+export function cleanProposal(b, today, was = {}) {
+  const audience = ruleOf(b, was.audience);
+  const { data: all, problems: p } = cleanEvent({ ...b, audience, tz: 'Etc/UTC' });
   const data = theirs(all); const problems = {};
   for (const k of ['startTime', 'endDate', 'endTime']) if (p[k]) problems[k] = p[k];
   if (p.url) problems.url = 'That isn’t a web address';
@@ -43,6 +57,9 @@ export function cleanProposal(b, today) {
   if (!data.country) problems.country = 'Which country?';
   if (!data.startDate) problems.startDate = 'When does it start?';
   else if ((data.endDate || data.startDate) < today) problems[data.endDate ? 'endDate' : 'startDate'] = 'That’s in the past';
+  const moved = data.locality !== was.locality || data.country !== was.country;
+  if (!audience) problems[b?.show === 'country' ? 'showFrom' : 'show'] = b?.show === 'country' ? 'Choose a country' : 'Who should see it?';
+  else if (b.show === 'resort' && data.locality && data.country && !(moved ? located(data).pin : was.pin)) problems.show = 'We don’t know where this place is. Pick a resort from the suggestions, or show it to a country';
   return { data, problems };
 }
 
@@ -61,11 +78,10 @@ export function withChanges(data, { event, fields }) {
 /** A draft of what an organizer sent in. */
 export const draftFrom = ({ event }) => cleanEvent({ ...event, ...located(event) }).data;
 
-/** With nobody to look at it first: one language stands for both, and it's for skiers from there and nearby. */
+/** With nobody to look at it first: one language stands for both. */
 export function completed(data) {
   const both = (v) => v && { en: v.en ?? v.ro, ro: v.ro ?? v.en };
-  return { ...data, title: both(data.title), description: both(data.description),
-    audience: data.audience ?? { any: [{ home: [data.country] }, data.pin ? { within: 100 } : { current: [data.country] }] } };
+  return { ...data, title: both(data.title), description: both(data.description), audience: data.audience ?? ruleOf({ show: 'country', showFrom: data.country }) };
 }
 
 export function partnerEvents({ q, HttpError, readJson, now, admin, env, limit = () => true, notifyAdmin = async () => {}, log = console }) {
@@ -88,15 +104,16 @@ export function partnerEvents({ q, HttpError, readJson, now, admin, env, limit =
         FROM event_messages m WHERE m.event_id = ANY($1::uuid[]) ORDER BY m.id DESC`, [ids])).rows;
       const sent = (await q(`SELECT id, event_id, at, data, status, photo IS NOT NULL AS photo FROM event_submissions
         WHERE owner = $1 AND (status = 'new' OR status = 'dismissed' AND at > $2) ORDER BY at DESC`, [email, t - ANSWER_S])).rows;
-      const proposal = (s) => ({ id: s.id, at: s.at, status: s.status, data: s.data.event, notes: s.data.notes, photo: s.photo });
+      const proposal = (s) => ({ id: s.id, at: s.at, status: s.status, data: s.data.event, who: choiceOf(s.data.event.audience), notes: s.data.notes, photo: s.photo });
+      const changed = (e, s) => { const d = withChanges(e.data, s.data); return { ...proposal(s), data: theirs(d), who: choiceOf(d.audience, d.pin) }; };
       return {
         events: events.map((e) => {
           const mine = said.filter((m) => m.event_id === e.id); const next = mine.length ? mine[0].at + MESSAGE_EVERY_S : 0;
           const about = sent.filter((s) => s.event_id === e.id); const waiting = about.find((s) => s.status === 'new');
-          return { id: e.id, slug: e.slug, status: e.status, over: e.ends_at !== null && e.ends_at <= t, data: theirs(e.data), soldOut: e.data.availability === 'soldOut', going: e.going,
+          return { id: e.id, slug: e.slug, status: e.status, over: e.ends_at !== null && e.ends_at <= t, data: theirs(e.data), who: choiceOf(e.data.audience, e.data.pin), soldOut: e.data.availability === 'soldOut', going: e.going,
             cover: e.cover_version ? `${PARTNERS_API}/events/cover/${e.id}?v=${e.cover_version}` : null, canMessage: open(e, t), nextMessageAt: next > t ? next : null,
             messages: mine.filter((m) => m.removed_at === null).map(({ id, at, text, notified }) => ({ id, at, text, notified })),
-            change: waiting ? { ...proposal(waiting), data: theirs(withChanges(e.data, waiting.data)) } : null, refused: !waiting && about[0] ? about[0].at : null };
+            change: waiting ? changed(e, waiting) : null, refused: !waiting && about[0] ? about[0].at : null };
         }),
         sent: sent.filter((s) => !s.event_id).map(proposal), now: t, approval: env.EVENTS_APPROVAL !== 'off',
         choices: { categories: CATEGORIES, countries: COUNTRIES.map((c) => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'en')) },
@@ -112,7 +129,7 @@ export function partnerEvents({ q, HttpError, readJson, now, admin, env, limit =
       const waiting = async (where, v) => (await q(`SELECT * FROM event_submissions WHERE ${where} AND owner = $2 AND status = 'new'`, [v, email])).rows[0];
       const before = event ? await waiting('event_id = $1', event.id) : uuid(b.id) ? await waiting('event_id IS NULL AND id = $1', b.id) : null;
       if (!event && b.id && !before) throw new HttpError(409, 'already_taken');
-      const { data, problems } = cleanProposal(b.data, new Date(t * 1000).toISOString().slice(0, 10));
+      const { data, problems } = cleanProposal(b.data, new Date(t * 1000).toISOString().slice(0, 10), event?.data ?? before?.data.event);
       const notes = typeof b.notes === 'string' ? b.notes.trim().slice(0, 1000) || undefined : undefined;
       const fresh = typeof b.photo === 'string' && b.photo ? Buffer.from(b.photo, 'base64') : null;
       if (fresh && (fresh.length > MAX_PHOTO || fresh[0] !== 0xff || fresh[1] !== 0xd8)) problems.photo = 'We can’t read this photo. Try another one';
