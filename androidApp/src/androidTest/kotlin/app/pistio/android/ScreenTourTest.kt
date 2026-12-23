@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
@@ -115,9 +116,17 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("lift_hours"))
             shot("03-lift-card"); down(); shot("03-lift-card-below")
             // Said on the phone only: a guest's reports never leave it.
-            vm { it.closedForGood(lift, ClosedAnswer.CLOSED) }
-            Thread.sleep(500)
-            down(); shot("03-lift-card-closed-for-good")
+            rule.tapText(texts.reportAProblem)
+            rule.waitFor(hasTestTag("closed_for_good_choice"))
+            shot("03-report-a-problem")
+            tapTag("closed_for_good_choice")
+            shot("03-report-a-problem-closed-for-good")
+            tapTag("send_report")
+            rule.waitFor(hasTestTag("closed_for_good_undo"))
+            shot("03-closed-for-good-sent")
+            rule.tapText(texts.done)
+            Thread.sleep(1_000)
+            up(); shot("03-lift-card-closed-for-good")
             vm { it.selectedWay.value = null }
             Thread.sleep(1_500)
             shot("03-map-without-the-closed-lift")
@@ -338,10 +347,17 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("lift_hours"), 15_000)
             shot("11-lift-card-largest-text")
             repeat(6) { n -> down(); shot("11-lift-card-largest-text-${n + 1}") }
-            vm { it.closedForGood(lift, ClosedAnswer.CLOSED) }
-            Thread.sleep(500)
-            shot("11-lift-card-closed-for-good-largest-text")
-            vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
+            rule.tapText(texts.reportAProblem)
+            rule.waitFor(hasTestTag("closed_for_good_choice"))
+            shot("11-report-a-problem-largest-text")
+            tapTag("closed_for_good_choice")
+            shot("11-report-a-problem-closed-for-good-largest-text")
+            tapTag("send_report")
+            rule.waitFor(hasTestTag("closed_for_good_undo"))
+            shot("11-closed-for-good-sent-largest-text")
+            rule.onAllNodes(hasTestTag("closed_for_good_undo"), useUnmergedTree = true).onLast().performClickSafe() // the card under it has one too
+            rule.waitFor(hasTestTag("closed_for_good_choice"))
+            T.device.pressBack()
         }
         step("toilets nearby at the largest text") {
             vm { it.selectedWay.value = null; it.tab.value = Tab.SKI; it.findNearby(app.pistio.core.routing.Need.TOILETS) }

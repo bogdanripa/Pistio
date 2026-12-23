@@ -134,8 +134,14 @@ final class ScreenTourUITests: XCTestCase {
             close()
         }
         // Said on the phone only: this account has no server. The card stays, the slope leaves the map and the search.
-        for _ in 0..<4 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
-        if tap(id: "closedForGood.closed") {
+        if tap("reportAProblem") {
+            shot("report-a-problem")
+            guard tap(id: "closedForGood") else { return close() }
+            shot("report-a-problem-closed-for-good")
+            guard tap(id: "sendReport") else { return close() }
+            sleep(1)
+            shot("closed-for-good-sent")
+            _ = tap("done")
             sleep(1)
             shot("slope-card-closed-for-good")
             closeCard()
@@ -460,11 +466,21 @@ final class ScreenTourUITests: XCTestCase {
         guard tap("showOnMap") else { return }
         shot("slope-card-largest-text")
         for i in 1...8 { pageDown(x: 0.06); shot("slope-card-largest-text-\(i)") } // beside the buttons: a slow drag on one sent a report
-        for _ in 0..<8 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
-        guard tap(id: "closedForGood.closed") else { return }
+        guard tap("reportAProblem") else { return }
         sleep(1)
-        shot("slope-card-closed-for-good-largest-text")
-        _ = tap(id: "closedForGood.undo")
+        shot("report-a-problem-largest-text")
+        for _ in 0..<4 where !el("closedForGood").isHittable { pageDown() }
+        if tap(id: "closedForGood") {
+            shot("report-a-problem-closed-for-good-largest-text")
+            if tap(id: "sendReport") {
+                sleep(1)
+                shot("closed-for-good-sent-largest-text")
+                for _ in 0..<4 where !el("closedForGood.undo").isHittable { pageDown() }
+                _ = tap(id: "closedForGood.undo")
+                sleep(1)
+            }
+        }
+        close()
         // A report just sent: the thanks with Undo, and my report's card with Remove.
         let snow = el("slopeReport.GREAT_SNOW")
         for _ in 0..<8 where !snow.isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
