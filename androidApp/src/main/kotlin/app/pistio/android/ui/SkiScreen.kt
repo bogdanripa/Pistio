@@ -197,11 +197,12 @@ fun PistioRoot(vm: AppViewModel) {
                             else Icon(icon, null)
                         },
                         // One line, always whole.
-                        // All the same size: past 1.15 they stop growing, or the short ones would outgrow the long ones.
+                        // All the same size: they grow only as far as five fit, or the short ones would outgrow the long ones.
                         label = {
                             val style = androidx.compose.material3.LocalTextStyle.current
                             val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-                            FitText(label, maxLines = 1, minScale = 0.4f, fontSize = style.fontSize * (minOf(scale, 1.15f) / scale))
+                            val grow = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400) 1f else 1.15f
+                            FitText(label, maxLines = 1, minScale = 0.4f, fontSize = style.fontSize * (minOf(scale, grow) / scale))
                         })
                 }
             }
@@ -600,8 +601,9 @@ fun SkiScreen(vm: AppViewModel) {
                 if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
                 if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ " + sp.texts.onlyWayThereIncludes(r.route.avoidedSlopes.joinToString()),
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
-                if (r.route.liftsClosed) Text(sp.texts.theLiftsHaveClosedForToday,
-                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                app.pistio.core.routing.RouteAdvice.closedLine(r.route, sp)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                }
                 if (r.awaitingStart) androidx.compose.material3.Button(onClick = { vm.startRoute(); showRoute = false },
                     Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }

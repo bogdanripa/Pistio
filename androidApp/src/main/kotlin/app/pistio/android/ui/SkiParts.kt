@@ -58,7 +58,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -312,8 +311,6 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         // The ski area follows where you are; nothing to pick.
         Text(info?.name ?: SettingsWords.notAtArea(sp), Modifier.padding(vertical = 6.dp))
         info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.refreshMap(sp)) } }
-        Text(SettingsWords.liftsClose(s.liftsCloseHour, sp))
-        Slider(s.liftsCloseHour.toFloat(), { v -> vm.settings.update { it.copy(liftsCloseHour = v.toInt()) } }, valueRange = 12f..22f, steps = 9)
         Text("${SettingsWords.areaHelp(sp)} ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.voice(sp))
         Text(SettingsWords.LANGUAGE)

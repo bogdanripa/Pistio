@@ -62,6 +62,7 @@ import app.pistio.core.Time
 import app.pistio.core.social.SocialPoll
 import app.pistio.core.community.applying
 import app.pistio.core.map.ResortMap
+import app.pistio.core.routing.LiftHours
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.activity.SkiDay
@@ -222,7 +223,7 @@ class AppContainer(app: Application) {
 
     /** Routing conditions with fresh community reports for the current resort. */
     fun conditions(): RoutingConditions =
-        RoutingConditions(Time.now(), liftsCloseAt = settings.current.liftsCloseToday())
+        RoutingConditions(Time.now(), liftHours = mapState.value?.first?.let { LiftHours.today(it, Time.now()) })
             .applying(contributions.forResort(mapState.value?.first?.id))
             .let { c -> liveWaits.value?.takeIf { it.first == mapState.value?.first?.id && Time.now() - it.third < 6 * 3600 }?.let { c.withServerQueues(it.second, Time.now()) } ?: c }
 
@@ -659,8 +660,11 @@ class AppContainer(app: Application) {
         // Ski area loaded (or changed).
         scope.launch {
             mapState.map { it?.first }.distinctUntilChanged { a, b -> a?.id == b?.id }.collect { m ->
-                if (m != null) Diag.log("area", "loaded", mapOf("id" to m.id, "name" to m.name, "ways" to m.ways.size,
-                    "nodes" to m.nodes.size, "pois" to m.pointsOfInterest.size))
+                if (m != null) {
+                    val hours = LiftHours.today(m, Time.now())
+                    Diag.log("area", "loaded", mapOf("id" to m.id, "name" to m.name, "ways" to m.ways.size,
+                        "nodes" to m.nodes.size, "pois" to m.pointsOfInterest.size, "hours" to hours.resort.source.key, "liftsWithHours" to hours.ownCount))
+                }
             }
         }
         // Your pace from days recorded before this version: learned once per day, in the background.

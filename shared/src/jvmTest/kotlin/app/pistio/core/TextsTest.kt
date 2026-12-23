@@ -46,7 +46,7 @@ class TextsTest {
     @Test fun noTextIsWrittenInTheCode() {
         val romanian = Regex(""""[^"\n]*[ăâîșțĂÂÎȘȚ][^"\n]*"""")
         // What the skier may say or type (matched, never shown), names of resorts, made-up events, and the language's own name.
-        val vocabulary = setOf("VoiceCommands.kt", "VoiceInput.swift", "WayEnds.kt", "ResortMap.kt", "ResortInfo.kt", "Explore.kt", "DemoEvents.kt")
+        val vocabulary = setOf("VoiceCommands.kt", "VoiceInput.swift", "WayEnds.kt", "ResortMap.kt", "ResortInfo.kt", "ResortHours.kt", "Explore.kt", "DemoEvents.kt")
         val names = setOf("\"Română\"")
         val found = listOf("shared/src/commonMain", "androidApp/src/main", "wearApp/src/main", "Pistio", "PistioWatch", "PistioWidgets")
             .flatMap { File(repo, it).walk().filter { f -> f.extension in setOf("kt", "swift") && f.name !in vocabulary } }

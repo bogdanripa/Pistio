@@ -963,7 +963,7 @@ final class AppModel {
     /// Routing conditions including fresh community reports for the current resort.
     var conditions: RoutingConditions {
         let c = PistioCore.shared.conditions(now: Date().epoch,
-                                     liftsCloseAt: settings.liftsCloseToday.map { KotlinDouble(value: $0.epoch) },
+                                     map: map,
                                      contributions: contributions.items(for: resorts.current?.id))
         // Live waits fade by themselves; usual waits, today's factor and ride times stay good for hours.
         guard let live = liveWaits, live.area == resorts.current?.id, Date().timeIntervalSince(live.at) < 6 * 3600 else { return c }
@@ -981,7 +981,9 @@ final class AppModel {
         let m = Perf.time("area.applyCorrections") { PistioCore.shared.applyCorrections(map: base, contributions: contributions.items(for: base.id),
                                                    now: Date().epoch) }
         if map?.id != m.id {
-            Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count])
+            let hours = LiftHours.companion.today(map: m, now: Date().epoch)
+            Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count,
+                                        "hours": hours.resort.source.key, "liftsWithHours": Int(hours.ownCount)])
             backfillPace(areaId: m.id)
         }
         map = m
@@ -1199,9 +1201,6 @@ final class AppSettings {
     var autoStartDay: Bool {
         didSet { UserDefaults.standard.set(autoStartDay, forKey: "autoStartDay") }
     }
-    var liftsCloseHour: Int {
-        didSet { UserDefaults.standard.set(liftsCloseHour, forKey: "liftsCloseHour") }
-    }
     /// "system" (follow the phone), "en" or "ro".
     var language: String {
         didSet { UserDefaults.standard.set(language, forKey: "language") }
@@ -1225,7 +1224,6 @@ final class AppSettings {
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
-        liftsCloseHour = d.object(forKey: "liftsCloseHour") as? Int ?? 16
         skiDayReminders = d.object(forKey: "skiDayReminders") as? Bool ?? true
         autoStartDay = d.object(forKey: "autoStartDay") as? Bool ?? true
         language = d.string(forKey: "language") ?? "system"
@@ -1243,8 +1241,4 @@ final class AppSettings {
     }
 
     var profile: SkierProfile { routePrefs.applyTo(base: ability.profile) }
-
-    var liftsCloseToday: Date? {
-        Calendar.current.date(bySettingHour: liftsCloseHour, minute: 0, second: 0, of: Date())
-    }
 }
