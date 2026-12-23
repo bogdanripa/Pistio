@@ -809,7 +809,8 @@ export function createApp({
       const body = await readJson(req);
       const credential = str(body.credential, 4096);
       if (!credential) throw new HttpError(400, 'no_id_token');
-      const who = await verify(credential, 'google');
+      let who;
+      try { who = await verify(credential, 'google'); } catch (e) { throw e instanceof HttpError ? e : new HttpError(401, 'bad_id_token'); }
       await saveUser(who);
       const r = await acceptInvite(who.id, params.id);
       return { joined: r.joined, name: who.name === NO_NAME ? undefined : who.name, friend: r.friend?.name, group: r.group?.name };
