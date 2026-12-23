@@ -41,7 +41,7 @@ class PaceReferenceTest {
     @Test
     fun coloursTooFewHaveSkiedSaySo() {
         val lines = PaceBook.sample().summary(Speech.EN, base, PaceReference.FIRST)
-        assertEquals("On greens: too few skiers to compare yet (8 runs)", lines[0])
+        assertEquals("On greens: too few skiers to compare yet", lines[0])
         assertEquals("1.35× on blues (from 96 runs)", lines[1])
         assertEquals("1.25× on reds (from 101 runs)", lines[2])
         assertEquals("1.46× on blacks (from 22 runs)", lines[3])

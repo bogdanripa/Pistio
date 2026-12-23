@@ -299,7 +299,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             style = MaterialTheme.typography.bodySmall)
         else {
             lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
-            Text(SettingsWords.paceHelp(median, sp), style = MaterialTheme.typography.bodySmall)
+            Text(SettingsWords.paceHelp(median, sp), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
             TextButton(onClick = { vm.container.resetPace() }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.paceReset(sp)) }
         }
         ToggleRow(SettingsWords.paceCount(sp), s.sharePace) { v ->

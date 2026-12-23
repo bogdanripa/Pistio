@@ -165,7 +165,7 @@ data class PaceBook(
             val speed = mine[k] ?: continue
             val runs = slopes.getValue(k).runs
             val median = ref.speeds[k]
-            out += if (median == null) sp.texts.paceNothingToCompare(plural = plural(k, sp), runs = runs)
+            out += if (median == null) sp.texts.paceNothingToCompare(plural(k, sp))
                 else sp.texts.onFromRuns(times = times(speed / median), plural = plural(k, sp), runs = runs)
         }
         val flat = mine[FLAT]

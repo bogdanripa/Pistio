@@ -745,7 +745,7 @@
   },
   "paceCount": "Count my pace in the median",
   "paceCountHelp": "Off unless you turn it on. Sends only your speed on each colour and on the flat, not where you skied. Other skiers never see your name or your numbers.",
-  "paceNothingToCompare": "On {plural}: too few skiers to compare yet ({runs} runs)",
+  "paceNothingToCompare": "On {plural}: too few skiers to compare yet",
   "partlyCloudy": "Partly cloudy",
   "password": "Password",
   "pathKind": "connector",
