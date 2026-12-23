@@ -311,6 +311,7 @@ class ScreenTourTest {
         start(T.AWAY, "demogroup")
         T.inst.runOnMainSync { T.c.events.showForTest("list") }
         step("events") {
+            friends() // the made-up group comes with the Friends tab
             vm { it.tab.value = Tab.EVENTS }
             rule.waitFor(hasTestTag("next_event"))
             shot("14-events"); down(); shot("14-events-below"); down(); shot("14-events-end"); up(); up(); up()
