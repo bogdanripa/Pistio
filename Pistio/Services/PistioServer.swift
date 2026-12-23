@@ -51,7 +51,17 @@ final class PistioServer {
         return -1
     }
 
-    private func signedIn(_ t: String) {
+    /// The name friends already know this account by, from the sign-in that just happened; nil for a new account.
+    /// Taken once.
+    private var knownName: String?
+    func takeKnownName() -> String? {
+        defer { knownName = nil }
+        return knownName
+    }
+
+    private func signedIn(_ t: String, _ reply: [String: Any]) {
+        let user = reply["user"] as? [String: Any]
+        knownName = user?["known"] as? Bool == true ? user?["name"] as? String : nil
         token = t
         signInNeeded = nil
     }
@@ -62,7 +72,7 @@ final class PistioServer {
         if let name { body["name"] = name }
         guard let r = try? await call("POST", "/api/session", body, auth: false),
               let t = r["token"] as? String else { return false }
-        signedIn(t)
+        signedIn(t, r)
         return true
     }
 
@@ -74,7 +84,7 @@ final class PistioServer {
         if let fullName { body["fullName"] = fullName }
         guard let r = try? await call("POST", "/api/auth/apple", body, auth: false),
               let t = r["token"] as? String else { return false }
-        signedIn(t)
+        signedIn(t, r)
         return true
     }
 
@@ -87,7 +97,7 @@ final class PistioServer {
         guard let t = r["token"] as? String, let user = r["user"] as? [String: Any], let id = user["id"] as? String else {
             throw ServerError(status: 0, code: "bad_response")
         }
-        signedIn(t)
+        signedIn(t, r)
         return (id, user["name"] as? String ?? "Play Reviewer")
     }
 
@@ -100,7 +110,7 @@ final class PistioServer {
         guard let t = r["token"] as? String, let user = r["user"] as? [String: Any], let id = user["id"] as? String else {
             throw ServerError(status: 0, code: "bad_response")
         }
-        signedIn(t)
+        signedIn(t, r)
         return (id, user["name"] as? String ?? "Test")
     }
     #endif
@@ -119,6 +129,7 @@ final class PistioServer {
     /// At once on this phone, signal or not; the server hears it now or at the next chance.
     func signOut(pushToken: String?) {
         signInNeeded = nil
+        knownName = nil
         guard let t = token else { return }
         token = nil
         signOuts = SignOut.shared.add(pending: signOuts, token: t, push: pushToken)

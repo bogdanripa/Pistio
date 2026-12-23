@@ -49,15 +49,23 @@ class PistioServer(context: Context) {
         set(v) { prefs.edit().apply { if (v) putBoolean("signedOutElsewhere", true) else remove("signedOutElsewhere") }.apply() }
     @Volatile private var deletingAccount = false
 
-    private fun signedIn(t: String) {
-        token = t
+    /**
+     * The name friends already know this account by, from the sign-in that just happened; null for a new account.
+     * Taken once ([takeKnownName]).
+     */
+    @Volatile private var knownName: String? = null
+    fun takeKnownName(): String? = knownName.also { knownName = null }
+
+    private fun signedIn(reply: JSONObject) {
+        knownName = reply.optJSONObject("user")?.takeIf { it.optBoolean("known") }?.optString("name")?.takeIf { it.isNotBlank() }
+        token = reply.getString("token")
         signedOutElsewhere = false
     }
 
     suspend fun signIn(idToken: String, name: String?): Boolean = runCatching {
         sendSignOuts()
         val r = call("POST", "/api/session", JSONObject().put("idToken", idToken).apply { if (name != null) put("name", name) }, auth = false)
-        signedIn(r.getString("token"))
+        signedIn(r)
         true
     }.getOrDefault(false)
 
@@ -70,7 +78,7 @@ class PistioServer(context: Context) {
         sendSignOuts()
         val r = call("POST", "/api/auth/review", JSONObject().put("email", email).put("password", password), auth = false)
         val user = r.getJSONObject("user")
-        signedIn(r.getString("token"))
+        signedIn(r)
         return user.getString("id") to user.optString("name", "Play Reviewer")
     }
 
@@ -82,7 +90,7 @@ class PistioServer(context: Context) {
         sendSignOuts()
         val r = call("POST", "/api/auth/test", JSONObject().put("key", key).put("slot", slot), auth = false)
         val user = r.getJSONObject("user")
-        signedIn(r.getString("token"))
+        signedIn(r)
         return user.getString("id") to user.optString("name", "Test")
     }
 
@@ -97,6 +105,7 @@ class PistioServer(context: Context) {
     /** At once on this phone, signal or not; the server hears it with the next [sendSignOuts]. */
     fun signOut(pushToken: String?) {
         signedOutElsewhere = false
+        knownName = null
         val t = token ?: return
         token = null
         synchronized(signOutsLock) { signOuts = SignOut.add(signOuts, t, pushToken) }

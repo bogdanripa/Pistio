@@ -176,7 +176,9 @@ class AccountRepository(private val context: Context) {
     fun continueAsDeveloper() = continueAsGuest()
 
     /** Guests get demo friends to try regrouping; signed-in users never do. */
-    val isGuest: Boolean get() = account.value?.id?.let { it.startsWith("guest-") || it.startsWith("dev-") } ?: false
+    val isGuest: Boolean get() = account.value?.id?.let(::isLocal) ?: false
+    /** A profile on this phone only: the server doesn't know it. */
+    fun isLocal(id: String): Boolean = id.startsWith("guest-") || id.startsWith("dev-")
 
     /** This phone's notifications: told about a sign-out, so the next sign-in registers them again. Returns the old token. */
     var forgetPush: () -> String? = { null }

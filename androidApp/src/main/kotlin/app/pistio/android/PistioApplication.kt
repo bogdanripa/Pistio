@@ -3,6 +3,7 @@ package app.pistio.android
 import app.pistio.android.data.AppLanguage
 import app.pistio.core.conditions.ConditionsAsk
 import app.pistio.core.i18n.Lang
+import app.pistio.core.account.DisplayName
 import app.pistio.core.social.LiveSharing
 
 import app.pistio.android.data.StayReporter
@@ -310,6 +311,9 @@ class AppContainer(app: Application) {
         friendCount = { social.graph.value.friends.size }, recording = { tracker.state.value.isRecording },
         demo = { account.isGuest || account.isReview }, speech = { speech() })
 
+    /** Just signed in, and the server hasn't said yet whether the account has a name: the name step waits (5 s at most). */
+    val checkingName = MutableStateFlow(false)
+
     /**
      * Makes sure this phone has a friends-server session (trading a Google ID token for one), then
      * syncs friends. Without [activity] it only uses a token from a sign-in that just happened.
@@ -337,6 +341,12 @@ class AppContainer(app: Application) {
                 scope.launch { weather.load(ConditionsAsk.of(info, resorts.current.value?.takeIf { it.id == info.id })) }
             }
         }
+        // An account that has a name already keeps it, and isn't asked for it again.
+        server.takeKnownName()?.takeIf { !settings.current.nameConfirmed && DisplayName.problem(it) == null }?.let { known ->
+            settings.update { it.copy(displayName = known, nameConfirmed = true) }
+            Diag.log("onboarding", "name_from_server")
+        }
+        checkingName.value = false
         server.sendSignOuts()
         problems.flush()
         social.sync(settings.current.displayName.takeIf { it != "Me" })
@@ -477,7 +487,13 @@ class AppContainer(app: Application) {
             // Friends' names and messages in the notification shade; a running recording's own notification stays.
             runCatching { context.getSystemService(android.app.NotificationManager::class.java).cancelAll() }
         }
-        account.onSigningIn = { settings.nameFor(it.id) }
+        account.onSigningIn = {
+            settings.nameFor(it.id)
+            if (!settings.current.nameConfirmed && !account.isLocal(it.id)) {
+                checkingName.value = true
+                scope.launch { kotlinx.coroutines.delay(5000); checkingName.value = false }
+            }
+        }
         // Signed out with a version that left them here.
         account.account.value?.let { settings.nameIsOf(it.id) } ?: forgetPeople()
         friends.checkFriends = { connectServer(null) }
