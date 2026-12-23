@@ -527,7 +527,7 @@ struct EventDetailView: View {
                             }
                             if let resort {
                                 if e.url != nil || e.pin != nil { Divider().padding(.leading, 66) }
-                                Button { model.resortPage = resort } label: { CardRow(symbol: "cloud.snow.fill", title: sp.texts.weatherAndWebcamsAt(name: resort.name)) }
+                                Button { model.resortPage = resort } label: { CardRow(symbol: "map.fill", title: sp.texts.exploreResortAt(name: resort.name), detail: sp.texts.slopeMapWeatherWebcams) }
                                     .buttonStyle(TilePress()).accessibilityIdentifier("eventResort")
                             }
                         }

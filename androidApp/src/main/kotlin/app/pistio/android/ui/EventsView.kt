@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MyLocation
@@ -43,7 +44,6 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -324,7 +324,7 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
             if (pin != null) Link(Icons.Filled.Place, t.openInMaps, words.place(e)) { on.map(pin.coordinate) }
             if (x.resort != null) {
                 if (url != null || pin != null) RowLine()
-                Link(Icons.Filled.WbSunny, t.weatherAndWebcamsAt(name = x.resort), null, Modifier.testTag("event_resort"), on.resort)
+                Link(Icons.Filled.Map, t.exploreResortAt(name = x.resort), t.slopeMapWeatherWebcams, Modifier.testTag("event_resort"), on.resort)
             }
         }
         // At the end of the page, newest first.
