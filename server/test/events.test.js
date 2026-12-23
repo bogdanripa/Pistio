@@ -69,7 +69,7 @@ test('only staff get in, only from our own page', async () => {
   // Reports are for others; signed out is an answer, not an error.
   const get = async (path, who) => { const r = await fetch(`${base}/api/admin/${path}`, { headers: { cookie: `__Secure-pistioStaff=${who}` } }); return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() }; };
   assert.equal((await get('analytics', 'staff')).status, 403);
-  assert.deepEqual(await get('session', 'staff'), { status: 200, cache: 'no-store', body: { email: 'staff@example.com', roles: { events: true, analytics: false } } });
+  assert.deepEqual(await get('session', 'staff'), { status: 200, cache: 'no-store', body: { email: 'staff@example.com', roles: { events: true, analytics: false, moderation: false } } });
   assert.deepEqual((await get('session', 'stranger')).body, { email: null, roles: {} });
 });
 
