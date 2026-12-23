@@ -149,7 +149,7 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("started_by_itself"))
             shot("04-started-by-itself")
             val map = T.c.mapState.value?.first ?: error("no map open")
-            T.inst.runOnMainSync { T.c.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(map, mayrhofen, app.pistio.core.Time.now())) }
+            T.inst.runOnMainSync { T.c.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(map, mayrhofen, app.pistio.core.Time.now()), isDemo = false) }
             Thread.sleep(4_000)
             shot("04-started-by-itself-runs"); tapTag("drawer_handle"); shot("04-started-by-itself-next")
         }
@@ -159,6 +159,22 @@ class ScreenTourTest {
             shot("04-undo-question")
             rule.tapText(texts.dropIt)
             rule.waitFor(hasTestTag("start_panel"), 20_000)
+        }
+    }
+
+    @Test fun t04c_dayStartedByItselfLargestText() {
+        T.shell("settings put system font_scale 2.0")
+        PresenceManager.forceUndo = true
+        start(mayrhofen)
+        step("started by itself, largest text") {
+            rule.waitFor(hasTestTag("start_panel"), 120_000)
+            T.inst.runOnMainSync { T.c.tracker.startRecording() }
+            rule.waitFor(hasTestTag("started_by_itself"))
+            shot("04-started-by-itself-largest-text")
+            tapTag("undo_auto_start")
+            rule.waitText(texts.dropThisRecording)
+            shot("04-undo-question-largest-text")
+            rule.tapText(texts.dropIt)
         }
     }
 

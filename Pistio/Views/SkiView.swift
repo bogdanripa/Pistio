@@ -911,7 +911,8 @@ struct RecordingPanel: View {
             Button(sp.texts.finishAndSave) { model.finishByHand() }
             Button(sp.texts.keepRecording, role: .cancel) {}
         }
-        .confirmationDialog(sp.texts.dropThisRecording, isPresented: $confirmUndo, titleVisibility: .visible) {
+        // An alert, not a bubble on the drawer: both answers are always there to read.
+        .alert(sp.texts.dropThisRecording, isPresented: $confirmUndo) {
             Button(sp.texts.dropIt, role: .destructive) { model.presence.undoAutoStart(from: "app") }
             Button(sp.texts.keepRecording, role: .cancel) {}
         } message: { Text(sp.texts.whatsRecordedSoFarIsnt) }
