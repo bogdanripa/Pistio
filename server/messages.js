@@ -144,7 +144,7 @@ export function messageRoutes(ctx) {
     try {
       const urgent = URGENT.has(row.code);
       // "Need help" always rings; the rest follow the person's Quick messages switch.
-      const tokens = (await q(`SELECT token, platform, env, lang, texts, chat FROM push_tokens WHERE user_id = $1${urgent ? '' : ` AND ${allows('messages')}`}`,
+      const tokens = (await q(`SELECT token, platform, env, lang, texts, chat, receipts FROM push_tokens WHERE user_id = $1${urgent ? '' : ` AND ${allows('messages')}`}`,
         [row.to_id])).rows;
       if (!tokens.length) return;
       const loc = (await q('SELECT activity, paused, updated_at FROM locations WHERE user_id = $1', [row.to_id])).rows[0];
@@ -161,7 +161,7 @@ export function messageRoutes(ctx) {
         const old = row.code === TEXT ? mine.filter((x) => x.platform === 'android' && !x.texts) : [];
         for (const [to, d] of [[mine.filter((x) => !old.includes(x)), data], [old, { kind: 'friend_day', name: fromName }]]) {
           if (!to.length) continue;
-          const out = await push.send(to, { title: fromName, body: messageText(row, lang), quiet, data: d, badge });
+          const out = await push.send(to, { title: fromName, body: messageText(row, lang), quiet, data: d, badge, wake: true });
           gone = gone.concat(out.gone);
         }
       }

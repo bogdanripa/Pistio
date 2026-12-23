@@ -6,6 +6,7 @@ import app.pistio.core.i18n.Speech
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
+import app.pistio.core.social.ChatKey
 import app.pistio.core.social.HeadingTo
 import app.pistio.core.social.QuickCode
 import app.pistio.core.social.QuickFriendNow
@@ -14,6 +15,7 @@ import app.pistio.core.social.QuickMeNow
 import app.pistio.core.social.QuickMessage
 import app.pistio.core.social.QuickMessages
 import app.pistio.core.social.QuickPlaceKind
+import app.pistio.core.social.Receipt
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -287,6 +289,44 @@ class QuickMessagesTest {
         assertEquals(listOf(QuickCode.OK, QuickCode.NOT_NOW), s.filter { it.isReply }.map { it.code })
         assertTrue(s.none { it.code == QuickCode.TEXT })
         assertEquals("q", s.first().replyTo)
+    }
+
+    @Test
+    fun checkmarksOnlyGoUpAndStayAcrossASync() {
+        val box = QuickInbox()
+        val now = at(10)
+        val chat = ChatKey.person(sergiu)
+        fun receipt() = box.all.first { it.id == "m1" }.receipt
+        box.add(msg("m1", me, QuickCode.ETA, now).copy(state = QuickMessage.PENDING))
+        assertNull(receipt())
+        assertTrue(box.awaitsReceipt(chat, me, now))
+        box.sent("m1")
+        assertEquals(Receipt.SENT, receipt())
+        assertEquals(1, box.receipts("""{"receipts":{"m1":"delivered","someone-elses":"read"}}"""))
+        assertEquals(Receipt.DELIVERED, receipt())
+        // The answer to the send came late, and the sync brings the message again: nothing is taken back.
+        box.sent("m1")
+        box.merge("""{"messages":[{"id":"m1","fromId":"me","toId":"sergiu","code":"eta","at":$now}],"receipts":{}}""", setOf(sergiu), emptySet(), me, now)
+        assertEquals(Receipt.DELIVERED, receipt())
+        box.merge("""{"messages":[{"id":"m1","fromId":"me","toId":"sergiu","code":"eta","at":$now}],"receipts":{"m1":"read"}}""", setOf(sergiu), emptySet(), me, now)
+        assertEquals(Receipt.READ, receipt())
+        assertEquals(0, box.receipts("""{"receipts":{"m1":"delivered"}}"""))
+        assertEquals(Receipt.READ, QuickInbox().apply { load(box.encode()) }.all.first().receipt)
+        assertNull(QuickMessages.stateLine(box.all.first(), en))
+        assertFalse(box.awaitsReceipt(chat, me, now))
+        // The lost answer: marks come while the phone still thinks it's waiting.
+        box.add(msg("m2", me, QuickCode.OK, now).copy(state = QuickMessage.PENDING))
+        assertEquals(1, box.receipts("""{"receipts":{"m2":"delivered"}}"""))
+        // Not sent, theirs, or older than the server answers for: nothing to ask.
+        box.failed("m2")
+        assertNull(box.all.first { it.id == "m2" }.receipt)
+        box.received(msg("r1", sergiu, QuickCode.OK, now))
+        box.add(msg("old", me, QuickCode.OK, now - 4 * 86_400))
+        assertFalse(box.awaitsReceipt(chat, me, now))
+        assertEquals(0, box.receipts("not json"))
+        assertEquals("""{"ids":["m2"]}""", QuickMessages.receivedBody("m2"))
+        assertEquals(listOf("Livrat", "Read"), listOf(QuickMessages.receiptWord(Receipt.DELIVERED, ro), QuickMessages.receiptWord(Receipt.READ, en)))
+        assertTrue(QuickMessages.RECEIPT_WAITS_S.zipWithNext().all { (a, b) -> b > a })
     }
 
     @Test

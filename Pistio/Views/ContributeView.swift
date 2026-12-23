@@ -2,11 +2,10 @@ import SwiftUI
 import Shared
 
 /// Waze-style contributions: one-tap condition tiles, live reports with "still true?", a "what is this called?"
-/// card next to an unnamed slope or lift (only while stopped), map facts waiting for confirmation, and corrections.
+/// card next to an unnamed slope or lift (only while stopped) and map facts waiting for confirmation. Fixing a slope or lift is on its own card.
 struct ContributeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var correcting: MapWay?
     @State private var thanks = 0
 
     var body: some View { trackedBody.tracked("ContributeView") }
@@ -22,8 +21,6 @@ struct ContributeView: View {
                         ReportTiles(way: model.recorder.lastPoint.flatMap { PistioCore.shared.liveReportPin(map: map, at: $0.coordinate) })
                         NearbyReports(limit: 8, title: sp.texts.liveOnTheMountain)
                         pending(map, sp: sp)
-                        NavigationLink { WayPicker(map: map) { correcting = $0 } } label: { correctCard(sp: sp) }
-                            .buttonStyle(.plain)
                         Text(sp.texts.mapFixesGoLiveOnce)
                             .font(.caption).foregroundStyle(.secondary)
                     } else {
@@ -35,7 +32,6 @@ struct ContributeView: View {
             }
             .background(Color.brandPowder.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(item: $correcting) { way in CorrectionForm(way: way) { kind, value in submit(kind, way: way, value: value) } }
             .sensoryFeedback(.success, trigger: thanks)
         }
     }
@@ -67,21 +63,6 @@ struct ContributeView: View {
             .accessibilityLabel(sp.texts.close)
         }
         .padding(.top, 20)
-    }
-
-    private func correctCard(sp: Speech) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: "pencil.and.list.clipboard").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.brandBlue)
-                .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(Color.brandBlue.opacity(0.1)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(sp.texts.correctASlopeOrLift).font(.body(16, .bold)).foregroundStyle(Color.brandNavy)
-                Text(sp.texts.nameNumberColourLandmark).font(.body(13)).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(.tertiary)
-        }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20).fill(.white))
     }
 
     /// Map facts others sent, waiting for a second pair of eyes.
@@ -169,20 +150,6 @@ struct NamePrompt: View {
         }
         .padding(16)
         .background(Brand.hero, in: RoundedRectangle(cornerRadius: 22))
-    }
-}
-
-struct WayPicker: View {
-    let map: ResortMap
-    var onPick: (MapWay) -> Void
-    @State private var query = ""
-
-    var body: some View {
-        List(map.search(query: query)) { way in
-            Button { onPick(way) } label: { SlopeRow(way: way) }.buttonStyle(.plain)
-        }
-        .searchable(text: $query)
-        .navigationTitle(texts.choose)
     }
 }
 
