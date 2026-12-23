@@ -55,8 +55,8 @@ export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin 
         const osm = osmId(wayId);
         return ['', `${wayId}: ${confirmations} say it's closed for good, ${disputes} say it runs.${confirmed ? " It's off everyone's map in the app now." : ''}`,
           `Area: ${area}`, ...(osm ? [`https://www.openstreetmap.org/way/${osm}`] : []),
-          `Decide: PUT /api/closed-ways/${wayId} {"closed":true,"area":"${area}","note":"source"}`];
-      })].join('\n')).catch(() => {});
+        ];
+      }), '', 'Decide: https://pistioapp.com/admin/closed/'].join('\n')).catch(() => {});
   }
 
   // One snapshot replaces the client's previous list for this resort. Never return individual votes.

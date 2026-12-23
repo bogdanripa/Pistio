@@ -99,7 +99,7 @@ export async function openMeteoPoint({ lat, lon, alt }, fetchImpl = fetch) {
   };
 }
 
-export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt = openMeteoPoint, areaPoints = async () => null, notifyAdmin = async () => {}, adminKey, log = console }) {
+export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt = openMeteoPoint, areaPoints = async () => null, notifyAdmin = async () => {}, adminKey, resorts = { near: () => null }, log = console }) {
   const cache = new Map();
   async function weather(p) {
     const key = `${p.lat.toFixed(3)},${p.lon.toFixed(3)},${Number.isFinite(p.alt) ? Math.round(p.alt / 25) * 25 : ''}`;
@@ -152,6 +152,24 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
     const s = str(v, 500);
     if (!s) return null;
     try { const u = new URL(s); return u.protocol === 'https:' ? u.toString() : null; } catch { return null; }
+  };
+
+  /** A decision about a webcam: live | hidden | pending. Its reports have been dealt with then. */
+  async function setWebcam(id, status) {
+    if (!['live', 'hidden', 'pending'].includes(status) || !/^\d{1,18}$/.test(id)) throw new HttpError(400, 'bad_status');
+    const r = await q('UPDATE webcams SET status = $2 WHERE id = $1', [id, status]);
+    if (!r.rowCount) throw new HttpError(404, 'not_found');
+    if (status !== 'pending') await q('DELETE FROM webcam_reports WHERE webcam_id = $1', [id]);
+    return { ok: true };
+  }
+
+  /** The page at /admin/webcams/ (staff.js). */
+  const staff = {
+    list: async () => ({ webcams: (await q(`SELECT w.id::text AS id, w.name, w.lat, w.lon, w.image_url AS "imageUrl", w.page_url AS "pageUrl", w.status, w.created_at AS at,
+          w.added_by IS NOT NULL AS suggested, (SELECT json_object_agg(reason, n) FROM (SELECT reason, count(*)::int AS n FROM webcam_reports r WHERE r.webcam_id = w.id GROUP BY reason) x) AS reports
+        FROM webcams w ORDER BY w.created_at DESC, w.name`)).rows.map(({ lat, lon, ...w }) => ({ ...w, reports: w.reports || {}, resort: resorts.near(lat, lon) })) }),
+    decide: async (b) => setWebcam(String(b.id), b.status),
+    waiting: async () => (await q(`SELECT count(*)::int AS n FROM webcams w WHERE status = 'pending' OR EXISTS (SELECT 1 FROM webcam_reports r WHERE r.webcam_id = w.id)`)).rows[0].n,
   };
 
   const routes = {
@@ -212,7 +230,7 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
       const r = await q(`INSERT INTO webcams (name, lat, lon, alt, image_url, page_url, source, status, added_by, created_at)
                          VALUES ($1, $2, $3, $4, $5, $6, 'user', 'pending', $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
         [name, p.lat, p.lon, p.alt ?? null, imageUrl, pageUrl, me, now()]);
-      if (r.rowCount) notifyAdmin(`New Pistio webcam to review (#${r.rows[0].id}): ${name}\n${imageUrl || ''}\n${pageUrl || ''}\nApprove: PUT /api/webcams/${r.rows[0].id} {"status":"live"}`).catch(() => {});
+      if (r.rowCount) notifyAdmin(`New Pistio webcam to review (#${r.rows[0].id}): ${name}\n${imageUrl || ''}\n${pageUrl || ''}\nLook at it and decide: https://pistioapp.com/admin/webcams/`).catch(() => {});
       return { ok: true, id: r.rowCount ? String(r.rows[0].id) : null };
     },
 
@@ -228,19 +246,14 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
                ON CONFLICT (webcam_id, user_id, reason) DO UPDATE SET at = EXCLUDED.at`, [w.id, me, b.reason, t]);
       const broken = (await q(`SELECT count(*)::int AS n FROM webcam_reports WHERE webcam_id = $1 AND reason = 'broken' AND at > $2`, [w.id, t - 7 * 86400])).rows[0].n;
       if (w.status === 'live' && broken >= HIDE_AFTER_BROKEN) await q(`UPDATE webcams SET status = 'hidden' WHERE id = $1`, [w.id]);
-      if (b.reason !== 'broken') notifyAdmin(`Pistio webcam #${w.id} (${w.name}) reported: ${b.reason}`).catch(() => {});
+      if (b.reason !== 'broken') notifyAdmin(`Pistio webcam #${w.id} (${w.name}) reported: ${b.reason}\nhttps://pistioapp.com/admin/webcams/`).catch(() => {});
       return { ok: true };
     },
 
-    /** Moderation (Bearer the server's admin key): { status: live | hidden | pending }. */
+    /** The same decision with the server's admin key (Bearer): { status: live | hidden | pending }. */
     'PUT /api/webcams/:id': async (req, _me, params) => {
       if (!adminKey || req.headers.authorization !== `Bearer ${adminKey}`) throw new HttpError(401, 'no_admin_key');
-      const b = await readJson(req);
-      if (!['live', 'hidden', 'pending'].includes(b.status) || !/^\d+$/.test(params.id)) throw new HttpError(400, 'bad_status');
-      const r = await q('UPDATE webcams SET status = $2 WHERE id = $1', [params.id, b.status]);
-      if (!r.rowCount) throw new HttpError(404, 'not_found');
-      if (b.status === 'live') await q('DELETE FROM webcam_reports WHERE webcam_id = $1', [params.id]);
-      return { ok: true };
+      return setWebcam(params.id, (await readJson(req)).status);
     },
   };
 
@@ -262,5 +275,5 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
     await q('DELETE FROM condition_reports WHERE at < $1', [t - 7 * 86400]);
   }
 
-  return { routes, seed, retire, purge, weather };
+  return { routes, staff, seed, retire, purge, weather };
 }

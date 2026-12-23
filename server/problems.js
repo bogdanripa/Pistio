@@ -1,6 +1,6 @@
 // "Report a problem" and map corrections from the apps: stored, and emailed to the admin so each one is read.
 // The phone keeps a report until this answers, so a repeat of the same id is fine.
-import { isSandbox } from './testaccounts.js';
+import { isSandbox, worldSql } from './testaccounts.js';
 
 export const PROBLEM_SCHEMA = `
 CREATE TABLE IF NOT EXISTS problem_reports (
@@ -27,9 +27,21 @@ export const PROBLEM_KINDS = ['MAP_WRONG', 'DANGER', 'HUT_INFO', 'BAD_REPORT', '
 export const PROBLEM_RETENTION_S = 365 * 86400;
 export const MAX_PROBLEM_TEXT = 2000;
 
-export function problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, limit, log = console }) {
+export function problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, limit, resorts = { name: (id) => id }, log = console }) {
   const num = (v, max) => (typeof v === 'number' && Math.abs(v) <= max ? v : null);
+  const REAL = `${worldSql('user_id')} = 'real'`;
   return {
+    /** The page at /admin/problems/ (staff.js). One that's dealt with is deleted, as site/privacy.html promises. */
+    staff: {
+      list: async () => ({ problems: (await q(`SELECT id, kind, text, area, way_id AS "wayId", poi_id AS "poiId", client, at FROM problem_reports
+          WHERE ${REAL} ORDER BY created_at DESC LIMIT 500`)).rows.map((p) => ({ ...p, resort: p.area && resorts.name(p.area) })) }),
+      decide: async (b) => {
+        if (b.done !== true) throw new HttpError(400, 'bad_action');
+        if (!(await q('DELETE FROM problem_reports WHERE id = $1', [str(b.id, 64)])).rowCount) throw new HttpError(404, 'not_found');
+        return { ok: true };
+      },
+      waiting: async () => (await q(`SELECT count(*)::int AS n FROM problem_reports WHERE ${REAL}`)).rows[0].n,
+    },
     purge: () => q('DELETE FROM problem_reports WHERE created_at < $1', [now() - PROBLEM_RETENTION_S]),
     routes: {
       'POST /api/problems': async (req, me) => {
@@ -51,6 +63,7 @@ export function problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, l
         if (made.rowCount && !isSandbox(me)) {
           notifyAdmin([`Problem report: ${b.kind}`, text || '(no text)', '',
             ...[['Area', area], ['Slope or lift', way], ['Place', poi], ['App', client], ['Report', id]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`),
+            '', 'https://pistioapp.com/admin/problems/',
           ].join('\n')).catch(() => {});
         }
         return { ok: true };

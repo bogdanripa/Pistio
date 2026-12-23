@@ -6,7 +6,13 @@ window.Staff = (() => {
   const CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const x = Object.assign(document.createElement(tag), props); x.append(...kids); return x; };
-  let begin = null, begun = false, drawn = false;
+  /** Every page of /admin: address, name, who may open it (null: any staff), and its number in /api/admin/waiting. */
+  const TABS = [
+    ['/admin/', 'Overview', null], ['/admin/events/', 'Events', 'events', 'events'], ['/admin/closed/', 'Closed runs', 'moderation', 'closed'],
+    ['/admin/webcams/', 'Webcams', 'moderation', 'webcams'], ['/admin/messages/', 'Messages', 'moderation', 'messages'],
+    ['/admin/problems/', 'Problems', 'moderation', 'problems'], ['/admin/analytics/', 'Analytics', 'analytics'],
+  ];
+  let counted = false, begin = null, begun = false, drawn = false;
 
   /** /api/admin/[path] as JSON; with a [body] it's a POST. Throws Error(code); asks to sign in when that has run out. */
   async function call(path, body, method = body === undefined ? 'GET' : 'POST') {
@@ -34,8 +40,32 @@ window.Staff = (() => {
     document.head.append(s);
   }
 
+  function drawTabs(roles) {
+    $('tabs').replaceChildren(...TABS.filter(([, , role]) => !role || roles[role]).map(([href, name, , key]) => {
+      const a = el('a', { href, textContent: name }); if (key) a.dataset.key = key;
+      if (href === location.pathname.replace(/index\.html$/, '')) a.setAttribute('aria-current', 'page');
+      return a;
+    }));
+    toHere();
+  }
+  /** On a phone the bar scrolls sideways: show the tab we're on. */
+  function toHere() {
+    const bar = $('tabs'), here = bar.querySelector('[aria-current]');
+    if (here) bar.scrollLeft = here.offsetLeft - (bar.clientWidth - here.offsetWidth) / 2;
+  }
+
+  /** The numbers on the tabs: what waits for a decision. Call it again after making one. */
+  async function counts() {
+    const waiting = await call('waiting').catch(() => null); if (!waiting) return;
+    for (const a of $('tabs').querySelectorAll('[data-key]')) {
+      a.querySelector('.count')?.remove(); const n = waiting[a.dataset.key];
+      if (n) a.append(el('span', { className: 'count' }, String(n > 99 ? '99+' : n), el('span', { className: 'spoken', textContent: ' waiting' })));
+    }
+    if (!counted) { counted = true; toHere(); } // the numbers made the tabs wider
+  }
+
   function signedIn(me) {
-    $('me').textContent = me.email; $('signout').hidden = false;
+    $('me').textContent = me.email; $('signout').hidden = false; drawTabs(me.roles); counts();
     document.querySelectorAll('[data-role]').forEach((a) => { a.hidden = !me.roles[a.dataset.role]; });
     if (begin.role && !me.roles[begin.role]) { $('page').hidden = true; return askSignIn('This account can’t open this page. Try another one.'); }
     $('signin').hidden = true; $('page').hidden = false;
@@ -56,5 +86,5 @@ window.Staff = (() => {
     return new Promise((done) => { d.returnValue = ''; ok.onclick = () => d.close('yes'); no.onclick = () => d.close('no'); d.onclose = () => done(d.returnValue === 'yes'); d.showModal(); });
   }
   const day = (t) => new Date(t * 1000).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-  return { $, el, call, start, ask, day };
+  return { $, el, call, start, ask, day, counts };
 })();
