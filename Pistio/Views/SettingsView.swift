@@ -39,6 +39,8 @@ struct SettingsView: View {
                     Picker(SettingsWords.shared.ability(sp: sp), selection: Binding(get: { settings.ability }, set: { settings.setLevel($0) })) {
                         ForEach(AppSettings.Ability.allCases) { Text(SettingsWords.shared.level(key: $0.rawValue, sp: sp)).tag($0) }
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3) // the menu keeps one line: bigger, it read "Inter…ediate"
+                    HomeCountryRow()
                 }
                 Section {
                     RoutePrefsRows()

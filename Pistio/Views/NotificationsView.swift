@@ -23,7 +23,7 @@ struct NotificationsView: View {
                 }
             } header: { Text(sp.texts.skiDay) }
             Section {
-                ForEach(NotifyType.entries, id: \.key) { k in
+                ForEach(NotifyType.entries.filter { $0.under.map { store.prefs.isOn(t: $0) } ?? true }, id: \.key) { k in
                     Toggle(isOn: Binding(get: { store.prefs.isOn(t: k) }, set: { on in
                         if k == .friendDays {
                             model.settings.notifyFriendDays = on
@@ -37,6 +37,7 @@ struct NotificationsView: View {
                             Text(k.detail(lang: sp.lang)).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    .padding(.leading, k.under == nil ? 0 : 20)
                     .disabled(!model.server.hasSession)
                 }
             } header: {

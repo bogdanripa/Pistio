@@ -21,7 +21,7 @@ settings:
     DEVELOPMENT_TEAM: Y6SUP9Q5H2
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0.8"
-    CURRENT_PROJECT_VERSION: "44"
+    CURRENT_PROJECT_VERSION: "46"
 
 targets:
   Pistio:
@@ -33,6 +33,9 @@ targets:
       - path: LiveActivity
       # The world's ski areas, for recognising a first visit offline (tools/skiareas).
       - path: shared/catalog/skiareas.tsv
+        buildPhase: resources
+      # Rough country outlines, for events in the country I'm in (tools/countries).
+      - path: shared/catalog/countries.tsv
         buildPhase: resources
     configFiles:
       Debug: Config/Pistio.xcconfig

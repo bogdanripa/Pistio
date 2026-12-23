@@ -648,6 +648,9 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                     placeholder = { Text(sp.texts.searchAnySkiArea) }, singleLine = true,
                     shape = RoundedCornerShape(50))
                 val list = sections
+                // Large text: the name gets the row's whole width, and as many lines as it needs.
+                val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+                val lines = if (large) Int.MAX_VALUE else 2
                 if (list == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else LazyColumn(Modifier.fillMaxSize().imePadding().navigationBarsPadding(), contentPadding = PaddingValues(bottom = DialogFoot)) {
                     list.forEach { s ->
@@ -659,15 +662,18 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
                             val t = all[ConditionsAsk.of(r.area).key]?.main?.tempC
                             Row(Modifier.fillMaxWidth().testTag("explore_row").clickable { app.pistio.android.Usage.tap("explore_pick", mapOf("area" to r.area.id, "section" to s.title, "searched" to query.isNotBlank())); vm.resortPage.value = r.area }.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(40.dp).background(Brand.glow, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                                    Text(r.area.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 18.sp, color = Color.White)
+                                if (!large) {
+                                    Box(Modifier.size(40.dp).background(Brand.glow, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                        Text(r.area.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 18.sp, color = Color.White)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
                                 }
-                                Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(r.area.name, fontWeight = FontWeight.Bold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(r.subtitle(sp), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(r.area.name, fontWeight = FontWeight.Bold, color = Ink, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                                    Text(r.subtitle(sp), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                                    if (large) t?.let { Text(ConditionsWords.temp(it), fontWeight = FontWeight.Bold, color = Ink) }
                                 }
-                                t?.let { Text(ConditionsWords.temp(it), fontWeight = FontWeight.Bold, color = Ink) }
+                                if (!large) t?.let { Text(ConditionsWords.temp(it), fontWeight = FontWeight.Bold, color = Ink) }
                             }
                         }
                     }
@@ -725,8 +731,8 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             AutoStartSetting(vm, sp)
             SectionTitle(sp.texts.tellMeAbout)
-            NotifyType.entries.forEach { k ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            NotifyType.entries.filter { k -> k.under?.let(prefs::isOn) ?: true }.forEach { k ->
+                Row(Modifier.fillMaxWidth().padding(start = if (k.under == null) 0.dp else 20.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(k.title(sp.lang), fontWeight = FontWeight.SemiBold)
                         Text(k.detail(sp.lang), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

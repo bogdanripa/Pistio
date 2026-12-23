@@ -32,6 +32,8 @@ struct FriendSheet: View {
             .presentationBackground(CardColor.page)
             .modifier(ChatOnScreen(chat: ChatKey.shared.person(id: friendId)))
             .onChange(of: writing) { _, now in if now { detent = .large } }
+            // An event in the conversation was opened: it's on its tab, under this card.
+            .onChange(of: model.selectedTab) { _, tab in if tab == .events { dismiss() } }
             .tracked("FriendSheet")
     }
 
@@ -576,6 +578,8 @@ struct MessageBubble: View {
     let go: (QuickMessage, Coordinate) -> Void
     @State private var slide: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var room: CGFloat = 64
+    /// An event someone sent: a tap opens it.
+    private var event: EventInMessage? { message.text.flatMap { EventLinks.shared.inMessage(text: $0) } }
     private var receipt: Receipt? { mine ? message.receipt : nil }
 
     var body: some View {
@@ -598,8 +602,8 @@ struct MessageBubble: View {
                 .onEnded { _ in withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { slide = 0 } })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel([said, time, receipt.map { QuickMessages.shared.receiptWord(r: $0, sp: sp) }].compactMap { $0 }.joined(separator: ", "))
-            .accessibilityAddTraits(message.pin == nil ? [] : .isButton)
-            .accessibilityAction { if let pin = message.pin { go(message, pin) } }
+            .accessibilityAddTraits(message.pin == nil && event == nil ? [] : .isButton)
+            .accessibilityAction { if let pin = message.pin { go(message, pin) } else if let event { model.openEvent(slug: event.slug) } }
             if mine, let state = QuickMessages.shared.stateLine(m: message, sp: sp) {
                 Text(state).font(.body(12, .semibold)).foregroundStyle(message.isFailed ? CardColor.failed : CardColor.muted).multilineTextAlignment(.trailing).fitLines(nil)
             }
@@ -611,18 +615,24 @@ struct MessageBubble: View {
         let look = HStack(alignment: .bottom, spacing: 8) {
             HStack(spacing: 8) {
                 if message.pin != nil { Image(systemName: "mappin.and.ellipse").font(.system(size: 17, weight: .bold)) }
-                Text(said).font(.body(16, .bold)).multilineTextAlignment(.leading).fitLines(nil)
+                if event != nil { Image(systemName: "calendar").font(.system(size: 17, weight: .bold)) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(said).font(.body(16, .bold)).multilineTextAlignment(.leading).fitLines(nil)
+                    if event != nil { Text(model.speech.texts.seeTheEvent).font(.body(14, .heavy)).underline().multilineTextAlignment(.leading).fitLines(nil) }
+                }
             }
             if let receipt { Checkmarks(receipt: receipt, onSignal: help).padding(.bottom, 2) }
         }
         .foregroundStyle(help || mine ? Color.brandNight : CardColor.ink)
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .frame(minHeight: message.pin == nil ? 0 : 48)
+        .frame(minHeight: message.pin == nil && event == nil ? 0 : 48)
         .background(help ? Color.brandSignal : mine ? Color.brandTeal : CardColor.tile,
                     in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: mine ? 18 : 5, bottomTrailingRadius: mine ? 5 : 18, topTrailingRadius: 18))
         .frame(maxWidth: 290, alignment: mine ? .trailing : .leading)
         if let pin = message.pin {
             Button { go(message, pin) } label: { look }.buttonStyle(TilePress())
+        } else if let event {
+            Button { model.openEvent(slug: event.slug) } label: { look }.buttonStyle(TilePress()).accessibilityIdentifier("eventMessage")
         } else {
             look
         }

@@ -37,6 +37,10 @@ import { VERSION_SCHEMA, versionRoutes } from './versions.js';
 import { REENGAGE_SCHEMA, reengageRoutes } from './reengage.js';
 import { CONDITIONS_SCHEMA, conditionsRoutes } from './conditions.js';
 import { BRIEFING_SCHEMA, briefingRoutes } from './briefing.js';
+import { EVENTS_SCHEMA, eventRoutes } from './events.js';
+import { eventPageRoutes } from './eventpages.js';
+import { SUBMISSIONS_SCHEMA, eventSubmitRoutes } from './eventsubmit.js';
+import { ADMIN_PATH, eventAdmin } from './eventadmin.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
 import { WEBCAM_RETIRED, WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
@@ -73,7 +77,10 @@ const MAX_BODY = 64 * 1024;
 
 const AASA = {
   applinks: {
-    details: [{ appIDs: ['Y6SUP9Q5H2.app.pistio.ios'], components: [{ '/': '/i/*', comment: 'Friend invites' }] }],
+    details: [{ appIDs: ['Y6SUP9Q5H2.app.pistio.ios'], components: [
+      { '/': '/i/*', comment: 'Friend invites' },
+      { '/': '/events/*', comment: 'Events' },
+    ] }],
   },
 };
 const ASSETLINKS = [{
@@ -327,6 +334,8 @@ export function createApp({
   conditionsOptions = {},
   resortBoxes = new Map(Object.entries(PRESETS)),
   briefingTiming = {},
+  eventLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  eventOptions = {},
   env = process.env,
   backupStore = createStore(env),
 }) {
@@ -415,6 +424,12 @@ export function createApp({
     const out = await Promise.allSettled(jobs);
     for (const r of out) if (r.status === 'rejected') console.error('admin notice:', r.reason?.message);
   };
+  // Events: the feed, saves and notices; the web page; and the staff page.
+  const eventCtx = { q, pool, HttpError, readJson, now, push, RAW, env, verify, client: GOOGLE_WEB_CLIENT, clientIp, limit: eventLimit, notifyAdmin, ...eventOptions };
+  const events = eventRoutes(eventCtx);
+  const eventPages = eventPageRoutes(eventCtx);
+  const eventForm = eventSubmitRoutes(eventCtx);
+  const staffEvents = eventAdmin(eventCtx);
   const moderation = moderationRoutes({ q, HttpError, readJson, str, now, PIC, notifyAdmin, adminKey: env.RELEASE_KEY, limit: reportLimit });
 
   const pace = paceRoutes({ q, readJson, HttpError, now, limit: paceLimit });
@@ -462,6 +477,9 @@ export function createApp({
     },
     'GET /api/founders/progress': async (_req, me) => founderProgress(pool, me),
     ...briefing.routes,
+    ...events.routes,
+    ...eventPages.routes,
+    ...eventForm.routes,
     ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin, admins }),
     ...closedWayRoutes({ q, HttpError, readJson, str, now, adminKey: env.RELEASE_KEY, maps, admins }),
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
@@ -1142,7 +1160,7 @@ export function createApp({
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
     return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/auth/test', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
-      'GET /api/message-reports/:id', 'PUT /api/message-reports/:id', 'GET /api/closed-ways', 'PUT /api/closed-ways/:id'].includes(key) };
+      'GET /api/message-reports/:id', 'PUT /api/message-reports/:id', 'GET /api/closed-ways', 'PUT /api/closed-ways/:id'].includes(key) || events.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) };
   });
 
   // Starts waiting for their batch go out once due: a cheap server-side sweep (phones don't poll).
@@ -1168,6 +1186,10 @@ export function createApp({
   if (briefingTiming.sweepMs !== 0) {
     setInterval(() => briefing.flush().catch((e) => console.error('briefing sweep:', e.message)), briefingTiming.sweepMs || 60000).unref();
   }
+  // Events: what's new, changed or about to start.
+  if (eventOptions.sweepMs !== 0) {
+    setInterval(() => events.flush().catch((e) => console.error('event sweep:', e.message)), eventOptions.sweepMs || 5 * 60000).unref();
+  }
   // Update pushes: a sweep every 10 minutes (phones never poll; they ask once when opened).
   if (versionTiming.sweepMs !== 0) {
     setInterval(() => versions.flush().catch((e) => console.error('update sweep:', e.message)), versionTiming.sweepMs || 600000).unref();
@@ -1183,6 +1205,7 @@ export function createApp({
           email: env.ANALYTICS_EMAIL, client: GOOGLE_WEB_CLIENT, verify, readJson,
         });
       }
+      if (path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`)) return await staffEvents(req, res, path);
       for (const r of compiled) {
         const m = r.re.exec(path);
         if (!m) continue;
@@ -1213,6 +1236,7 @@ export function createApp({
   handle.conditions = conditions;
   handle.briefing = briefing;
   handle.backup = backup;
+  handle.events = events; handle.eventForm = eventForm;
   return handle;
 }
 
@@ -1229,6 +1253,7 @@ export async function migrate(pool) {
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
   await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(PACE_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
+  await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -1305,6 +1330,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       handle.briefing.purge(),
       handle.moderation.purge(),
       handle.problems.purge(),
+      handle.events.purge(), handle.eventForm.purge(),
       handle.pace.purge(),
       pool.query('DELETE FROM way_votes WHERE expires <= $1', [now()]),
     ]).catch(e => console.error('report cleanup:', e.message));

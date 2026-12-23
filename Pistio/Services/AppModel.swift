@@ -10,7 +10,7 @@ import Shared
 @Observable
 final class AppModel {
     /// The map is home; friends, the logbook and everything else are one tap away.
-    enum Tab: Hashable { case ski, friends, logbook, more }
+    enum Tab: Hashable { case ski, friends, logbook, events, more }
 
     var selectedTab: Tab = .ski
     /// The day just finished on the screen, for the Logbook to open; nil once it has.
@@ -106,6 +106,8 @@ final class AppModel {
     let server = PistioServer()
     /// Weather, reports and webcams per ski area (asked when a panel or page opens, never polled).
     let weather: ConditionsStore
+    /// The Events tab: what's on, what I saved, and the country I live in.
+    let events: EventsStore
     /// More > Notifications.
     let notificationSettings: NotificationSettings
     /// A resort page to show (Explore, the Conditions panel, a snow or season notification).
@@ -186,6 +188,7 @@ final class AppModel {
         backup = DayBackupStore(server: server, logbook: logbook)
         weather = ConditionsStore(server: server)
         notificationSettings = NotificationSettings(server: server)
+        events = EventsStore(server: server)
         friends = ServerFriendsService(server: server)
         uploads = UploadStore(server: server)
         messages = QuickMessageStore(uploads: uploads, server: server)
@@ -440,6 +443,7 @@ final class AppModel {
         }
         await syncFriendDaysSetting()
         stays.refresh()
+        await events.syncAccount()
     }
 
     /// "When friends start skiing" changed since the server last heard: tell it (one call, only after a change).
@@ -479,6 +483,8 @@ final class AppModel {
         social.putOff = []
         Task { await connectServer() }
         Task { await update.check() }
+        // Not on a run: the list is for before and after skiing.
+        if !recorder.isRecording { Task { await events.load(); placeEvents() } }
         Task { await backup.syncIfDue("open") }
         Task { await syncPace() }
         // At a ski area: its conditions, once (fresh for 20 minutes; never polled).
@@ -594,7 +600,7 @@ final class AppModel {
         #endif
         let server = self.server, lang = speech.lang.texts.en
         // Battery: sent once per token, account and language, not every time the app comes to the front.
-        let key = "\(userId)|\(lang)|\(token)|\(AppUpdate.build)"
+        let key = "\(userId)|\(lang)|\(token)|\(AppUpdate.build)|\(TimeZone.current.identifier)"
         guard UserDefaults.standard.string(forKey: "pushTokenSent") != key else { return }
         Task {
             do {
@@ -702,6 +708,7 @@ final class AppModel {
         friends.clear()
         rideShares.clear()
         nearby.clear()
+        events.clear()
         openFriendSheet = nil
         // The next account hears about "When friends start skiing" again.
         UserDefaults.standard.removeObject(forKey: "notifyFriendDaysSynced")
@@ -746,7 +753,11 @@ final class AppModel {
         // `-importTrack <.skiz|.gpx>`: imports a day into the Logbook (screenshots of past days, tools/replay).
         if let path = UserDefaults.standard.string(forKey: "importTrack") { importer.enqueue(urls: [URL(fileURLWithPath: path)]) }
         // `-devSignIn YES -openLatestDay YES`: signed in as the developer, straight to the newest Logbook day.
-        if UserDefaults.standard.bool(forKey: "devSignIn"), account.account == nil { account.continueAsDeveloper(); settings.askedLevel = true }
+        // `-onboarding YES`: with the first screen's questions still to answer.
+        if UserDefaults.standard.bool(forKey: "devSignIn") {
+            if account.account == nil { account.continueAsDeveloper() }
+            settings.askedLevel = !UserDefaults.standard.bool(forKey: "onboarding")
+        }
         #if DEBUG
         // `-testAccount <slot> -testKey <key>`: the build Mac's server test account (server/testaccounts.js).
         if let slot = UserDefaults.standard.string(forKey: "testAccount"), let key = UserDefaults.standard.string(forKey: "testKey"),
@@ -834,6 +845,25 @@ final class AppModel {
         pendingInvite = url.absoluteString
         openPendingInvite()
         return true
+    }
+
+    /// pistioapp.com/events/… or pistio://events/…: that event, on its tab. False for any other link.
+    func openEvent(_ url: URL) -> Bool {
+        guard let slug = EventLinks.shared.slug(link: url.absoluteString) else { return false }
+        openEvent(slug: slug)
+        return true
+    }
+
+    /// The event [slug] (nil: the list). Before signing in it waits: the tab opens on it after.
+    func openEvent(slug: String?) {
+        events.toOpen = slug
+        selectedTab = .events
+    }
+
+    /// Where I am, for what's on around me: the last fix the app has anyway, on this phone only.
+    func placeEvents() {
+        if let p = recorder.lastPoint { events.place(p.coordinate, accuracy: p.horizontalAccuracy?.doubleValue, at: p.time) }
+        else if let (c, at) = presence.lastFix { events.place(c, accuracy: nil, at: at) }
     }
 
     func openPendingInvite() {
@@ -1068,6 +1098,7 @@ final class AppModel {
 
     private func handle(_ point: TrackPoint) {
         autoResort.onLocation(point.coordinate)
+        if events.placeIsOld { placeEvents() }
         stays.passing(point.coordinate, at: point.time)
         checkNearby(point.coordinate)
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }

@@ -305,6 +305,7 @@ class ScreenTourTest {
     @Test fun t11_largestText() {
         T.shell("settings put system font_scale 2.0")
         start(mayrhofen, "demogroup")
+        T.inst.runOnMainSync { T.c.events.showForTest("list") }
         step("largest text") {
             rule.waitFor(hasTestTag("start_panel"), 120_000)
             for (tab in Tab.entries) {
@@ -313,6 +314,9 @@ class ScreenTourTest {
                 shot("11-${tab.name.lowercase()}-largest-text", rowsMayCut = tab == Tab.FRIENDS)
                 if (tab == Tab.SKI) { microphone(); rule.waitText(texts.report) }
             }
+            vm { it.showEvent("demo-week") }
+            Thread.sleep(1_000)
+            shot("11-event-largest-text"); down(); shot("11-event-largest-text-below")
         }
         step("lift card at the largest text") {
             val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift && it.name == "Ahornbahn" } ?: error("no lift")
@@ -332,6 +336,12 @@ class ScreenTourTest {
             shot("11-resort-page-largest-text"); down(); shot("11-resort-page-below-largest-text")
             vm { it.resortPage.value = null }
         }
+        step("ski areas, largest text") {
+            vm { it.showExplore.value = true }
+            rule.waitFor(hasTestTag("explore_row"), 20_000)
+            shot("11-explore-resorts-largest-text")
+            vm { it.showExplore.value = false }
+        }
         step("settings, largest text") {
             samplePace()
             vm { it.tab.value = Tab.MORE }
@@ -339,25 +349,73 @@ class ScreenTourTest {
         }
     }
 
+    @Test fun t14_events() {
+        start(T.AWAY, "demogroup")
+        T.inst.runOnMainSync { T.c.events.showForTest("list") }
+        step("events") {
+            friends() // the made-up group comes with the Friends tab
+            vm { it.tab.value = Tab.EVENTS }
+            rule.waitFor(hasTestTag("next_event"))
+            shot("14-events"); down(); shot("14-events-below"); down(); shot("14-events-end"); up(); up(); up()
+        }
+        step("country") {
+            rule.tapText(if (rule.has(texts.anotherCountry)) texts.anotherCountry else texts.chooseCountry)
+            rule.waitFor(hasTestTag("country_search"))
+            shot("14-country-picker")
+            T.device.pressBack()
+        }
+        step("event") {
+            vm { it.showEvent("demo-race") }
+            rule.waitFor(hasTestTag("save_event"))
+            shot("14-event"); down(); shot("14-event-below"); up(); up()
+        }
+        step("event sent to a group") {
+            rule.tapText(texts.sendToAGroup)
+            shot("14-event-sent")
+            friends()
+            tapTag("group_row")
+            rule.waitFor(hasTestTag("event_message"))
+            shot("14-group-chat-with-event")
+            tapTag("event_message")
+            rule.waitFor(hasTestTag("save_event"))
+        }
+        step("events, nothing and not loaded") {
+            for (scene in listOf("none", "loading", "failed")) {
+                T.inst.runOnMainSync { T.c.events.showForTest(scene) }
+                vm { it.showEvent(null) }
+                shot("14-events-$scene")
+            }
+        }
+    }
+
+    @Test fun t15_firstQuestions() {
+        start(T.AWAY)
+        step("first questions") {
+            T.inst.runOnMainSync { T.c.settings.update { it.copy(askedLevel = false) } }
+            rule.waitFor(hasTestTag("where_do_you_live"))
+            shot("15-first-questions"); down(); shot("15-first-questions-below")
+        }
+    }
+
     /** Dotted: the slopes and lifts that are closed today, and nothing else. A route's lifts and walks are whole lines. */
-    @Test fun t14_closedToday() {
+    @Test fun t16_closedToday() {
         start(mayrhofen, "closed")
         step("closed today") { rule.waitFor(hasTestTag("start_panel"), 120_000)
             Thread.sleep(4_000)
             // Penken, with slopes of every colour, below the search bar and above the Start panel.
             T.panMap(scenario, Coordinate(47.1650, 11.8050), 14.5)
             Thread.sleep(6_000)
-            shot("14-ski-closed-today")
+            shot("16-ski-closed-today")
         }
         step("route") {
             val map = T.c.mapState.value?.first ?: error("no map open")
             val way = map.ways.values.firstOrNull { it.name?.contains("Rastkogel", ignoreCase = true) == true } ?: map.ways.values.first { !it.isLift }
             vm { it.navigateTo(way, app.pistio.core.routing.WayEnd.TOP) }
             Thread.sleep(5_000)
-            shot("14-ski-route")
+            shot("16-ski-route")
             T.device.pressBack() // the steps' sheet, off the route
             Thread.sleep(3_000)
-            shot("14-ski-route-map")
+            shot("16-ski-route-map")
         }
     }
 

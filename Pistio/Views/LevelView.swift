@@ -15,7 +15,11 @@ struct RoutePrefsRows: View {
 
     private func row(_ title: String, _ colour: Color, _ value: SlopeChoice, _ set: @escaping (SlopeChoice) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label { Text(title).foregroundStyle(Color.brandInk) } icon: { Circle().fill(colour).frame(width: 14, height: 14) }
+            // Not a Label: at the largest text its second line goes under the dot.
+            HStack(spacing: 12) {
+                Circle().fill(colour).frame(width: 14, height: 14)
+                Text(title).foregroundStyle(Color.brandInk).fixedSize(horizontal: false, vertical: true)
+            }
             Picker(title, selection: Binding(get: { value }, set: set)) {
                 ForEach(SlopeChoice.entries, id: \.self) { c in Text(c.label(s: model.speech)).tag(c) }
             }
@@ -30,6 +34,9 @@ struct RoutePrefsRows: View {
 struct LevelView: View {
     @Environment(AppModel.self) private var model
     @State private var name = ""
+    /// "Where do you live?", filled in when something says; kept only with Done.
+    @State private var country: String?
+    @State private var choosing = false
 
     var body: some View { trackedBody.tracked("LevelView") }
 
@@ -58,9 +65,30 @@ struct LevelView: View {
                     .buttonStyle(.plain)
                 }
                 NameField(name: $name).padding(.top, 6)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(texts.whereDoYouLive).font(.headline).foregroundStyle(Color.brandInk)
+                    Button { choosing = true } label: {
+                        HStack {
+                            Text(country.map { model.events.countryName($0) } ?? texts.chooseCountry).foregroundStyle(Color.brandInk)
+                                .multilineTextAlignment(.leading).fitLines(nil)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.body(14, .bold)).foregroundStyle(.secondary).accessibilityHidden(true)
+                        }
+                        .padding(14).frame(minHeight: 50)
+                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(TilePress())
+                    .accessibilityIdentifier("whereDoYouLive")
+                    Text(texts.doYouLiveInWhy).font(.footnote).foregroundStyle(Color(uiColor: .secondaryLabel))
+                }
+                .padding(.top, 6)
                 Text(texts.slopesOnMyRoutesTitle).font(.headline).foregroundStyle(Color.brandInk).padding(.top, 6)
                 RoutePrefsRows()
-                Button { model.confirmName(name); settings.askedLevel = true } label: {
+                Button {
+                    model.confirmName(name)
+                    if let country { model.events.live(in: country, from: "onboarding") }
+                    settings.askedLevel = true
+                } label: {
                     Text(texts.done).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
@@ -75,6 +103,8 @@ struct LevelView: View {
             .padding(24)
         }
         .background(Color(uiColor: .systemBackground))
+        .sheet(isPresented: $choosing) { CountryPicker(chosen: country, canClear: false) { country = $0 } }
+        .task { let likely = await model.events.likelyHome(); if country == nil { country = model.events.book.home ?? likely } }
     }
 
     private func blurb(_ a: AppSettings.Ability) -> String {

@@ -288,6 +288,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(SettingsWords.level(a.name, sp)) }) }
         }
+        HomeCountryRow(vm)
         SectionTitle(SettingsWords.slopes(sp))
         RoutePrefsRows(vm)
         Text(SettingsWords.slopesHelp(sp),
