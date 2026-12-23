@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import { migrate } from '../server.js';
+import http from 'node:http';
+import { createApp, migrate } from '../server.js';
 import { overviewReport, overviewRollup } from '../overview.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -44,4 +45,25 @@ test('overview: skiers apart from store robots, test accounts never, totals only
   for (const event of ['previous_run', 'metrickit']) await q(`INSERT INTO logs (ts, user_id, device_id, platform, build, category, event) VALUES (date_trunc('minute', now()), 'google:1', 'p', 'ios', '39', 'crash', $1)`, [event]);
   assert.deepEqual((await overviewReport(q)()).crashes, { crashes: 1, phones: 1, build: 39 }, 'one crash, told twice');
   assert.doesNotMatch(JSON.stringify(o), /Secret|google:/);
+});
+
+test('website visitors: once a day each, robots never, and yesterday’s hashes are gone', { skip: !url }, async (t) => {
+  const pool = new pg.Pool({ connectionString: url }), q = (sql, args) => pool.query(sql, args);
+  await migrate(pool);
+  await q('DELETE FROM site_daily; DELETE FROM site_seen; DELETE FROM site_secret');
+  const app = createApp({ pool, latestApk: async () => ({ downloads: 12 }) });
+  const server = http.createServer(app); await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(async () => { server.close(); await pool.end(); });
+  const visit = async (ip, browser = 'Mozilla/5.0 Safari') => { const r = await fetch(`http://127.0.0.1:${server.address().port}/api/visit`, { method: 'POST', headers: { 'x-forwarded-for': ip, 'user-agent': browser } }); assert.equal(r.status, 200); };
+  await visit('1.1.1.1'); await visit('1.1.1.1'); await visit('2.2.2.2'); await visit('1.1.1.1', 'Mozilla/5.0 Firefox'); await visit('3.3.3.3', 'Googlebot/2.1');
+  const total = async () => (await q('SELECT sum(visitors)::int AS n FROM site_daily')).rows[0].n;
+  assert.equal(await total(), 3);
+  assert.doesNotMatch(JSON.stringify((await q('SELECT * FROM site_seen')).rows), /1\.1\.1\.1|Mozilla/);
+  for (const table of ['site_seen', 'site_secret', 'site_daily']) await q(`UPDATE ${table} SET day = day - 1`);
+  await visit('1.1.1.1');
+  assert.equal(await total(), 4, 'the same person on another day counts again');
+  assert.equal((await q('SELECT 1 FROM site_seen')).rowCount, 1); assert.equal((await q('SELECT 1 FROM site_secret')).rowCount, 1);
+  const o = await overviewReport(q, async () => ({ downloads: 12 }))();
+  assert.equal(o.apkDownloads, 12); assert.equal(o.days.at(-1).visitors, 1);
+  assert.equal((await overviewReport(q, async () => { throw new Error('github 500'); })()).apkDownloads, null);
 });

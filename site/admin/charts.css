@@ -35,6 +35,7 @@
 .rows .tag.wait{background:#ffd9d1;color:#8a1c06}
 .panel>details{margin:20px 0 0;border-top:1px solid #e3e9f4}.panel>details>summary{cursor:pointer;font-weight:700;color:var(--blue);min-height:48px;display:flex;align-items:center}
 .panel>details .scroll{max-height:380px;overflow:auto}
+.panel.every{padding-block:6px}.panel.every>details{margin:0;border:0}
 .staff .numbers{font-variant-numeric:tabular-nums}.staff .numbers th{font-size:14px;color:var(--muted);border-top:0}
 .staff .numbers :is(td,th){text-align:right;white-space:nowrap;padding:10px 0 10px 20px}.staff .numbers :is(td,th):first-child{text-align:left;padding-left:0}
 .staff .numbers .none{color:var(--muted)}

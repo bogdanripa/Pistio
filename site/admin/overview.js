@@ -17,13 +17,15 @@
     const buttons = days.length > 30 && el('div', { className: 'range' }, ...[[30, '30 days'], [90, '90 days'], [0, 'Since launch']].map(([k, name]) => {
       const b = el('button', { type: 'button', textContent: name, onclick: () => { range = k; growth(); $('growth').querySelector('[aria-pressed=true]').focus(); } }); b.setAttribute('aria-pressed', String(range === k)); return b;
     }));
-    const opened = panel('Who opens the app', 'Skiers with the app open at least once that day.', overDays({ days: dates, kind: 'columns', series: [{ name: 'Opened the app', values: col('opened') }], label: `Skiers who opened the app each day; ${last.opened ?? 0} today` }),
-      el('details', {}, el('summary', { textContent: 'Every day as a table' }), table(['Day', 'Skiers in all', 'Joined', APART, 'Opened the app'], [...shown].reverse().map((d) => [date(d.day), d.total, d.skiers, d.once, d.opened]))));
-    opened.classList.add('wide');
+    const { apkDownloads } = data;
+    const visitors = panel('Website visitors', `People who looked at pistioapp.com that day.${apkDownloads === null ? '' : ` The Android app was downloaded there ${n(apkDownloads, 'time')} so far, updates and our own tries included.`}`,
+      overDays({ days: dates, kind: 'columns', series: [{ name: 'Visitors', values: col('visitors') }], label: `Website visitors each day; ${last.visitors ?? 0} today` }));
+    const opened = panel('Who opens the app', 'Skiers with the app open at least once that day.', overDays({ days: dates, kind: 'columns', series: [{ name: 'Opened the app', values: col('opened') }], label: `Skiers who opened the app each day; ${last.opened ?? 0} today` }));
+    const every = el('section', { className: 'panel wide every' }, el('details', {}, el('summary', { textContent: 'Every day as a table' }), table(['Day', 'Website visitors', 'Skiers in all', 'Joined', APART, 'Opened the app'], [...shown].reverse().map((d) => [date(d.day), d.visitors, d.total, d.skiers, d.once, d.opened]))));
     $('growth').replaceChildren(...(buttons ? [buttons] : []),
       panel('Skiers in all', `Since ${date(days[0].day)}, when the first one joined.`, overDays({ days: dates, kind: 'line', series: [{ name: 'Skiers', values: col('total') }], label: `Skiers in all, from ${shown[0].total} to ${last.total}` })),
       panel('Who joined', `${n(sum('skiers'), 'skier')}, and ${n(sum('once'), 'account')} that only opened the app once.`, overDays({ days: dates, kind: 'columns', series: joined, label: `Accounts made each day: ${sum('skiers')} skiers, ${sum('once')} that opened once` }), keys(joined)),
-      opened);
+      visitors, opened, every);
   }
 
   function more(waiting) {
@@ -48,7 +50,7 @@
       $('tiles').replaceChildren(tile('Skiers', skiers, `+${new7} this week, ${before7 ? `+${before7}` : 'none'} the week before`, true), tile('Opened the app today', opened.today, `${opened.week.toLocaleString('en')} in the last 7 days`),
         tile('On the snow today', snow.today, `${snow.skiers.toLocaleString('en')} in the last 30 days`), tile(APART, once, 'Signed up, looked and never came back'));
       $('overview').hidden = false; growth(); more(waiting);
-      $('notes').textContent = `“${APART}” is mostly the stores’ test robots: gone within an hour of signing up, no friends, never back. A person who only had a look counts there too. Someone new counts as a skier until their first day is over. Our own test phones and the stores’ shared login are left out everywhere.`
+      $('notes').textContent = `“${APART}” is mostly the stores’ test robots: gone within an hour of signing up, no friends, never back. A person who only had a look counts there too. Someone new counts as a skier until their first day is over. Our own test phones and the stores’ shared login are left out everywhere. Website visitors are counted without cookies, once a day each, so someone who comes back tomorrow counts again; days before 23 December weren’t counted.`
         + (opened.silent ? ` ${n(opened.silent, 'skier’s phone', 'skiers’ phones')} reached us this week without telling us if the app was open, so “opened the app” may be a little low.` : '');
     } catch (e) {
       if (e.message === 'sign_in') return;
