@@ -351,7 +351,7 @@ internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, on
         }
         if (mine) QuickMessages.stateLine(m, sp)?.let {
             Text(it, color = if (m.isFailed) FailedInk else Muted, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+                fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.padding(top = 3.dp))
         }
     }
 }

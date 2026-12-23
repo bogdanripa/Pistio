@@ -577,7 +577,7 @@ struct MessageBubble: View {
             .accessibilityAddTraits(message.pin == nil ? [] : .isButton)
             .accessibilityAction { if let pin = message.pin { go(message, pin) } }
             if mine, let state = QuickMessages.shared.stateLine(m: message, sp: sp) {
-                Text(state).font(.body(12, .semibold)).foregroundStyle(message.isFailed ? CardColor.failed : CardColor.muted).fitLines(nil)
+                Text(state).font(.body(12, .semibold)).foregroundStyle(message.isFailed ? CardColor.failed : CardColor.muted).multilineTextAlignment(.trailing).fitLines(nil)
             }
         }
     }
