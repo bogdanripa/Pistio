@@ -51,10 +51,10 @@ struct EventsView: View {
                         RowCard {
                             row("plus", sp.texts.addCommunityEvent) { openURL(URL(string: EventLinks.shared.ADD_YOURS)!) }
                                 .accessibilityIdentifier("addCommunityEvent")
-                            if !page.askCountry {
+                            if !page.askCountry, store.book.home == nil { // set, it's changed in Settings
                                 Divider().padding(.leading, 66)
-                                row("house.fill", sp.texts.changeHomeCountry, detail: store.book.home.map(store.countryName)) { picking = true }
-                                    .accessibilityIdentifier("changeHomeCountry")
+                                row("house.fill", sp.texts.chooseCountry) { picking = true }
+                                    .accessibilityIdentifier("chooseHomeCountry")
                             }
                         }
                     }

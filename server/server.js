@@ -405,8 +405,10 @@ export function createApp({
   // when WHATSAPP_NOTIFY_URL is set (a webhook that takes { text }). No Telegram (Bogdan's choice).
   const adminMailer = env.SMTP_URL ? nodemailer.createTransport(env.SMTP_URL) : null;
   const adminTo = env.ADMIN_NOTIFY_TO || env.TESTFLIGHT_NOTIFY_TO;
-  // Whoever signs in with that address: their "closed for good" needs nobody else to agree.
-  const adminHashes = (adminTo || '').split(',').map((a) => a.trim()).filter(Boolean).map((a) => emailHash(a, env.EMAIL_HASH_SALT || ''));
+  // Whose "closed for good" needs nobody else to agree: whoever signs in with that address, and the accounts in ADMIN_USER_IDS
+  // (one that last signed in before the address's hash was kept has none).
+  const list = (v) => (v || '').split(',').map((a) => a.trim()).filter(Boolean);
+  const admins = [...list(adminTo).map((a) => emailHash(a, env.EMAIL_HASH_SALT || '')), ...list(env.ADMIN_USER_IDS)];
   const notifyAdmin = async (text) => {
     const jobs = [];
     if (adminMailer && adminTo) {
@@ -478,8 +480,8 @@ export function createApp({
     ...events.routes,
     ...eventPages.routes,
     ...eventForm.routes,
-    ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin, adminHashes }),
-    ...closedWayRoutes({ q, HttpError, readJson, str, now, adminKey: env.RELEASE_KEY, maps, adminHashes }),
+    ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin, admins }),
+    ...closedWayRoutes({ q, HttpError, readJson, str, now, adminKey: env.RELEASE_KEY, maps, admins }),
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */

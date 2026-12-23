@@ -26,7 +26,7 @@ before(async () => {
   const overpass = createOverpass({ pool, log: quiet, fetchImpl: async () => { fetched++; return { ok: true, status: 200, text: async () => osm }; } });
   maps = createMaps({ pool, overpass, store, areas: [{ id: area, box: [45, 25, 45.1, 25.1] }], heightsAt: async (p) => p.map(() => 1000), log: quiet });
   await maps.run({ sleep: async () => {} });
-  server = http.createServer(createApp({ pool, overpass, maps, env: { RELEASE_KEY: 'rk', ADMIN_NOTIFY_TO: 'boss@example.com' }, dayStartTiming: { sweepMs: 0 },
+  server = http.createServer(createApp({ pool, overpass, maps, env: { RELEASE_KEY: 'rk', ADMIN_NOTIFY_TO: 'boss@example.com', ADMIN_USER_IDS: 'google:old' }, dayStartTiming: { sweepMs: 0 },
     verify: async (t) => ({ id: `google:${t}`, name: t, email: t === 'boss' ? 'boss@example.com' : null }) }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -89,6 +89,14 @@ test('the admin needs nobody to agree, but can be outvoted', async () => {
   assert.equal((await call('GET', '/api/closed-ways', 'rk')).body.reported.find((r) => r.wayId === 'osm-way-1').trusted, true);
   assert.equal((await vote(eve, 'dispute', 'osm-way-1')).avoid, false);
   assert.equal(await vote(boss, 'withdraw', 'osm-way-1'), undefined);
+});
+
+test('an admin account without an email hash counts by its id', async () => {
+  const old = await signIn('old');
+  assert.equal((await pool.query(`SELECT email_hash FROM users WHERE id = 'google:old'`)).rows[0].email_hash, null);
+  assert.equal((await vote(old, 'confirm', 'osm-way-3')).required, 1);
+  assert.equal((await call('GET', '/api/closed-ways', 'rk')).body.reported.find((r) => r.wayId === 'osm-way-3').trusted, true);
+  assert.equal(await vote(old, 'withdraw', 'osm-way-3'), undefined);
 });
 
 test('we hear about each one when it is first reported and when enough agree, never from test accounts', async () => {

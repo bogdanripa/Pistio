@@ -176,9 +176,9 @@ fun EventsList(s: EventsTab, words: EventWords, sp: Speech, countryName: (String
         }
         RowCard {
             Link(Icons.Filled.Add, t.addCommunityEvent, null, Modifier.testTag("add_community_event"), on.add)
-            if (!page.askCountry) {
+            if (!page.askCountry && s.home == null) { // set, it's changed in Settings
                 RowLine()
-                Link(Icons.Filled.Home, t.changeHomeCountry, s.home?.let(countryName), Modifier.testTag("change_home_country"), on.chooseCountry)
+                Link(Icons.Filled.Home, t.chooseCountry, null, Modifier.testTag("choose_home_country"), on.chooseCountry)
             }
         }
     }
