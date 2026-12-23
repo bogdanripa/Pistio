@@ -184,12 +184,12 @@ reach the server. It knows only the home country, and uses it for "new event" pu
 
 - **Where someone is** comes from the last fix the app already had, looked up in small country outlines
   (`shared/catalog/countries.tsv`, `tools/countries`). Nothing is asked in the background.
-- **Listings** are written by staff at `/admin/events/` (staff pages are static, `site/admin`; their data is under `/api/admin`); nothing goes live by itself. People send theirs with the
-  form at `/add-event`, and staff turn them into drafts.
+- **Listings** are written by staff at `/admin/events/` (staff pages are static, `site/admin`; their data is under `/api/admin`); nothing goes live by itself. Partners
+  add theirs at `/partners/` (`site/partners`, `server/partners.js`), and staff approve them or send them back. `/add-event` leads there.
 - **Staff tabs:** the bar is drawn by `site/admin/staff.js` (`TABS`); a new tab is a line there, a page, and a part in `server/server.js`
   (`staffRoutes`). Pages that are a list and a decision share `site/admin/desk.js` and `desk` in `server/staff.js`.
 - **Server env:** `EVENTS_STAFF` (emails that may open the staff page, comma separated; else `ANALYTICS_EMAIL`),
-  `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` (Cloudflare Turnstile; without both the form is closed).
+  `EVENTS_APPROVAL=off` (what partners send in goes live without staff).
 - **Screenshots:** `-demoEvents list|none|failed` on iPhone, `adb shell setprop debug.pistio.demoevents list` on Android.
 
 ## Recording on the Lock Screen

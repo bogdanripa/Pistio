@@ -4,17 +4,19 @@
 // Every change is kept in event_history with who made it. Changing the dates or the place of a published event, postponing
 // it or cancelling it tells the people going (events.js); anything else changes quietly.
 //
-// Organizers (partners.js) send new events and changes here too, and go through the same `save` and `change`.
+// Partners (partners.js) send in new events and changes: staff approve them or send them back with a reason. What partners do
+// to their own events goes through the same `save` and `change`.
 
 import { GOING, noticeText } from './events.js';
-import { draftOf, placeOf, wishText } from './eventsubmit.js';
-import { draftFrom, withChanges } from './partners.js';
+import { placeOf } from './eventsubmit.js';
+import { completed, draftFrom, withChanges } from './partners.js';
 import { validEmail } from './testflight.js';
 import { AVAILABILITY, CATEGORIES, COUNTRIES, audienceSummary, changedFields, cleanEvent, countryName, dateRange, discoverableUntil, interval, isMaterial, isReschedule,
   localParts, matches, reminder, slugOf } from './eventrules.js';
 
 const PATH = '/api/admin/events';
 const MAX_COVER = 1024 * 1024;
+const MAX_REASON = 500;
 
 /** What the page's lists offer. */
 const CHOICES = { categories: CATEGORIES, availability: AVAILABILITY, countries: COUNTRIES.map((c) => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'en')) };
@@ -95,12 +97,26 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
     return { set: { cover_version: bytes ? Date.now() : null }, action: bytes ? 'cover' : 'cover_removed' };
   });
 
-  /** A new event that was sent in becomes a draft, once; it belongs to whoever says they organize it. */
+  /** The listing as it would be once approved; [was]: the event's data, for a change. */
+  const listing = (s, was) => completed(was ? withChanges(was, s.data) : draftFrom(s.data));
+
+  /** What a partner sent in goes live: a new event is published, a change is saved. Nothing happens when something is missing. */
+  async function approve(email, id, at) {
+    const s = (await q("SELECT * FROM event_submissions WHERE id = $1 AND status = 'new'", [id])).rows[0];
+    if (!s || s.at !== at) throw new HttpError(409, 'changed_meanwhile');
+    const was = s.event_id && (await q('SELECT id, version, status, data FROM events WHERE id = $1', [s.event_id])).rows[0];
+    const data = listing(s, was?.data);
+    if (Object.keys(cleanEvent(data).problems).length) throw new HttpError(400, 'incomplete');
+    if (!was && discoverableUntil(data) <= now()) throw new HttpError(400, 'already_started');
+    const e = was || (await draft(email, id)).event;
+    return api['POST save'](null, email, { id: e.id, version: e.version, data, action: e.status === 'draft' ? 'publish' : 'save', submission: was ? id : undefined });
+  }
+
+  /** A new event that was sent in becomes a draft, once. */
   async function draft(email, id) {
     const s = (await q("UPDATE event_submissions SET status = 'drafted' WHERE id = $1 AND event_id IS NULL AND status = 'new' RETURNING data, photo, owner", [id])).rows[0];
     if (!s) throw new HttpError(409, 'changed_meanwhile');
-    const owner = s.owner ?? (s.data.mine && s.data.email ? s.data.email.toLowerCase() : email);
-    return { event: await create(email, s.owner ? draftFrom(s.data) : draftOf(s.data), { action: s.owner ? 'from an organizer' : 'from the form', photo: s.photo, owner }) };
+    return { event: await create(email, draftFrom(s.data), { action: 'from a partner', photo: s.photo, owner: s.owner ?? email }) };
   }
 
   /** { event, message }: off the event's page, and not sent to anyone it hasn't reached. It still counts for the hour. */
@@ -114,33 +130,31 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
     return { ok: true };
   }
 
-  /** What was sent in, for staff to read: an organizer's looks like the public form's, and a change says what differs. */
+  /** What was sent in, for staff: as skiers would see it, what's missing, and for a change what differs. */
   function sentIn(s) {
-    const who = (rule, pin = { lat: 1, lon: 1 }) => (rule ? audienceSummary(rule, pin) : ''); // the pin is there once it's a draft
-    if (!s.owner) return { id: s.id, at: s.at, photo: s.photo, data: s.data, show: wishText(s.data) };
-    const { event: d, fields, notes } = s.data; const both = (v) => (v ? [...new Set([v.en, v.ro])].filter(Boolean).join('\n\n') : undefined);
-    const out = { id: s.id, at: s.at, photo: s.photo, owner: s.owner, show: s.event_id ? '' : who(d.audience) };
-    if (!s.event_id) return { ...out, data: { ...d, title: d.title.en ?? d.title.ro, description: both(d.description), notes, mine: true } };
-    const text = (v) => (v === undefined || v === null ? '' : typeof v === 'object' ? both(v) : v === true ? 'yes' : String(v));
-    return { ...out, data: { notes }, change: { event: s.event_id, title: s.now.title?.en ?? s.now.title?.ro, fields: fields.map((f) => [f, ...[s.now, d].map((x) => (f === 'audience' ? who(x[f]) : text(x[f])))]), data: withChanges(s.now, s.data) } };
+    const data = listing(s, s.now); const text = (v) => (v === undefined || v === null ? '' : typeof v === 'object' ? [...new Set([v.en, v.ro])].filter(Boolean).join('\n\n') : v === true ? 'yes' : String(v));
+    const line = (f, d) => (f === 'audience' ? (d.audience ? audienceSummary(d.audience, d.pin) : '') : text(d[f]));
+    return { id: s.id, at: s.at, owner: s.owner, notes: s.data.notes, data, problems: cleanEvent(data).problems, who: audienceSummary(data.audience, data.pin),
+      photo: s.photo ? `${PATH}/photo/${s.id}?${s.at}` : s.cover ? `${PATH}/cover/${s.event_id}?v=${s.cover}` : null,
+      change: s.event_id ? { event: s.event_id, title: s.now.title?.en ?? s.now.title?.ro, photo: s.photo, fields: s.data.fields.map((f) => [f, line(f, s.now), line(f, data)]) } : null };
   }
 
   const api = {
     'GET list': async () => {
       const events = (await q(`SELECT e.*, ${GOING} AS going FROM events e WHERE status <> 'archived' OR updated_at > $1 ORDER BY starts_at DESC NULLS FIRST`,
         [now() - 90 * 86400])).rows.map(row);
-      const submissions = (await q("SELECT s.id, s.at, s.data, s.owner, s.event_id, s.photo IS NOT NULL AS photo, (SELECT e.data FROM events e WHERE e.id = s.event_id) AS now FROM event_submissions s WHERE s.status = 'new' ORDER BY s.at")).rows.map(sentIn);
+      const submissions = (await q("SELECT s.id, s.at, s.data, s.owner, s.event_id, s.photo IS NOT NULL AS photo, (SELECT e.data FROM events e WHERE e.id = s.event_id) AS now, (SELECT e.cover_version FROM events e WHERE e.id = s.event_id) AS cover FROM event_submissions s WHERE s.status = 'new' ORDER BY s.at")).rows.map(sentIn);
       return { events, submissions, choices: CHOICES };
     },
     'GET history': async ({ id }) => ({ history: (await q('SELECT at, staff, action, changes FROM event_history WHERE event_id = $1 ORDER BY id DESC LIMIT 200', [id])).rows,
       messages: (await q('SELECT id, at, text, author, removed_at IS NOT NULL AS removed FROM event_messages WHERE event_id = $1 ORDER BY id DESC', [id])).rows }),
-    /** { event, message }: takes an organizer's message off the event's page. */
+    /** { event, message }: takes a partner's message off the event's page. */
     'POST unmessage': async (_p, email, b) => unmessage(email, b),
     'POST preview': async (_p, _email, b) => preview(b.data, now()),
 
     /**
      * { id?, version, data, action: save | publish | postpone | cancel | archive, owner?, submission? }. A listing people can
-     * already see is only saved when nothing is missing. owner: who manages it at /partners. submission: the organizer's
+     * already see is only saved when nothing is missing. owner: who manages it at /partners. submission: the partner's
      * change that is in [data] now; its photo goes along.
      */
     'POST save': async (_p, email, b) => {
@@ -198,12 +212,17 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
       return { event, problems };
     },
 
-    /** { id, use }: a sent-in event becomes a draft, or is put away. */
-    'POST submission': async (_p, email, b) => {
-      if (b.use === true) return draft(email, b.id);
-      const s = (await q("UPDATE event_submissions SET status = 'dismissed' WHERE id = $1 AND status = 'new' RETURNING id", [b.id])).rows[0];
-      if (!s) throw new HttpError(409, 'changed_meanwhile');
-      return { event: null };
+    /** { id }: a sent-in event becomes a draft, for staff to finish. */
+    'POST submission': async (_p, email, b) => draft(email, b.id),
+    /** { id, at }: what was sent in is right; at: the one staff looked at, since the partner may have changed it since. */
+    'POST approve': async (_p, email, b) => approve(email, b.id, b.at),
+    /** { id, at, reason }: back to the partner, who reads why, and can fix it and send it again. */
+    'POST sendback': async (_p, _email, b) => {
+      const reason = typeof b.reason === 'string' ? b.reason.trim().slice(0, MAX_REASON) : '';
+      if (!reason) throw new HttpError(400, 'no_reason');
+      const r = await q("UPDATE event_submissions SET status = 'dismissed', reason = $3 WHERE id = $1 AND at = $2 AND status = 'new'", [b.id, Number(b.at), reason]);
+      if (!r.rowCount) throw new HttpError(409, 'changed_meanwhile');
+      return { ok: true };
     },
 
     /** { id, version, image: base64, rights: true } or { id, version, image: null }. */
@@ -215,8 +234,8 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
     },
   };
 
-  /** What partners.js does with an organizer's own event. */
-  const forOwners = { change, unmessage, draft, save: (email, b) => api['POST save'](null, email, b) };
+  /** What partners.js does with a partner's own event. */
+  const forOwners = { change, unmessage, approve, save: (email, b) => api['POST save'](null, email, b) };
 
   /** A request of staff's: [name, id] is what follows /api/admin/events; throws HttpError for server.js to send. */
   return Object.assign(async function handle(req, res, [name = '', id], email, json) {
