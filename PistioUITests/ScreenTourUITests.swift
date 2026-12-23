@@ -81,15 +81,17 @@ final class ScreenTourUITests: XCTestCase {
         shot("slope-card")
         app.scrollViews.firstMatch.swipeUp()
         shot("slope-card-below")
-        if tap(id: "closedForGood.closed", required: false) {
-            shot("slope-card-closed-for-good")
-            _ = tap(id: "closedForGood.undo", required: false)
-        }
         app.scrollViews.firstMatch.swipeUp()
         shot("slope-card-end")
         for (key, name) in [("nicknameIt", "nickname"), ("fixTheMap", "fix-the-map")] where tap(key, required: false) {
             shot(name)
             close()
+        }
+        // Said on the phone only: this account has no server. The card stays, the slope leaves the map and the search.
+        if tap(id: "closedForGood.closed") {
+            shot("slope-card-closed-for-good")
+            close()
+            shot("map-without-the-closed-slope")
         }
     }
 
@@ -262,6 +264,21 @@ final class ScreenTourUITests: XCTestCase {
             sleep(2)
             shot("\(name)-largest-text")
         }
+        // The slope card, from the search.
+        tab(0)
+        guard tap(id: "topSearch") else { return }
+        let field = app.searchFields.firstMatch
+        guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
+        field.tap()
+        field.typeText("Rastkogel")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
+        guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
+        row.tap()
+        guard tap("showOnMap") else { return }
+        shot("slope-card-largest-text")
+        guard tap(id: "closedForGood.closed") else { return }
+        shot("slope-card-closed-for-good-largest-text")
+        _ = tap(id: "closedForGood.undo")
     }
 
     // MARK: getting around
@@ -285,7 +302,7 @@ final class ScreenTourUITests: XCTestCase {
 
     private func press(_ e: XCUIElement, _ what: String, required: Bool) -> Bool {
         if !e.waitForExistence(timeout: 5) || !e.isHittable {
-            for _ in 0..<5 where !(e.exists && e.isHittable) { pageDown() }
+            for _ in 0..<12 where !(e.exists && e.isHittable) { pageDown() }
         }
         guard e.exists, e.isHittable else {
             if required {

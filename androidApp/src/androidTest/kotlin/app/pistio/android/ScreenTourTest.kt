@@ -98,6 +98,9 @@ class ScreenTourTest {
             vm { it.closedForGood(lift, AppViewModel.ClosedAnswer.CLOSED) }
             Thread.sleep(500)
             down(); shot("03-lift-card-closed-for-good")
+            vm { it.selectedWay.value = null }
+            Thread.sleep(1_500)
+            shot("03-map-without-the-closed-lift")
             vm { it.closedForGood(lift, AppViewModel.ClosedAnswer.UNDO) }
         }
     }
@@ -228,6 +231,17 @@ class ScreenTourTest {
                 shot("11-${tab.name.lowercase()}-largest-text", rowsMayCut = tab == Tab.FRIENDS)
                 if (tab == Tab.SKI) { microphone(); rule.waitText(texts.report) }
             }
+        }
+        step("lift card at the largest text") {
+            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift } ?: error("no lift")
+            vm { it.tab.value = Tab.SKI; it.selectedWay.value = lift }
+            rule.waitFor(hasTestTag("take_me_to"), 15_000)
+            shot("11-lift-card-largest-text")
+            repeat(6) { n -> down(); shot("11-lift-card-largest-text-${n + 1}") }
+            vm { it.closedForGood(lift, AppViewModel.ClosedAnswer.CLOSED) }
+            Thread.sleep(500)
+            shot("11-lift-card-closed-for-good-largest-text")
+            vm { it.closedForGood(lift, AppViewModel.ClosedAnswer.UNDO) }
         }
     }
 
