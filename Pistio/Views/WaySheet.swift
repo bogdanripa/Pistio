@@ -471,8 +471,8 @@ struct EndChoice: View {
         }
         .fixedSize(horizontal: false, vertical: true) // both as tall as the taller one
         .task(id: way.id) {
-            let nav = model.navigator, w = way
-            options = nav.endOptions(w)
+            let found = await model.navigator.endOptions(way)
+            if !Task.isCancelled { options = found }
         }
     }
 }
