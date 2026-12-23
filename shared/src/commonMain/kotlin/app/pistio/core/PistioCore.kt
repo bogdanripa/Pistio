@@ -138,9 +138,9 @@ object PistioCore {
     fun applyCorrections(map: ResortMap, contributions: List<Contribution>, now: Double): ResortMap =
         map.applying(contributions, now)
 
-    /** Routing conditions for now, with lift closing time and fresh community reports folded in. */
-    fun conditions(now: Double, liftsCloseAt: Double?, contributions: List<Contribution>): RoutingConditions =
-        RoutingConditions(now = now, liftsCloseAt = liftsCloseAt).applying(contributions)
+    /** Routing conditions for now on [map], with its lifts' hours and fresh community reports folded in. */
+    fun conditions(now: Double, map: ResortMap?, contributions: List<Contribution>): RoutingConditions =
+        RoutingConditions(now = now, liftHours = map?.let { app.pistio.core.routing.LiftHours.today(it, now) }).applying(contributions)
 
     fun recommend(planner: MeetUpPlanner, group: List<Participant>): List<MeetUpPlan> = planner.recommend(group)
 

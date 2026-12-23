@@ -8,7 +8,6 @@ import app.pistio.core.routing.SlopeChoice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.Calendar
 import java.util.UUID
 
 enum class Ability(val profile: SkierProfile, val prefs: RoutePreferences) {
@@ -37,7 +36,6 @@ data class SettingsState(
     val sharePace: Boolean = false,
     /** Separate opt-in for de-identified traces used in map discovery. */
     val contributeTraces: Boolean = true,
-    val liftsCloseHour: Int = 16,
     val lastResortId: String? = null,
     /** Spoken turn-by-turn guidance while following a route. */
     val voiceGuidance: Boolean = true,
@@ -66,14 +64,6 @@ data class SettingsState(
 
     /** Language tag for speech: the chosen one, or the phone's. */
     fun languageTag(): String = if (language == "system") java.util.Locale.getDefault().toLanguageTag() else language
-
-    /** Epoch seconds of today's lift closing time. */
-    fun liftsCloseToday(): Double {
-        val c = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, liftsCloseHour); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
-        }
-        return c.timeInMillis / 1000.0
-    }
 }
 
 /** User preferences backed by SharedPreferences, exposed as a StateFlow. */
@@ -92,7 +82,6 @@ class Settings(context: Context) {
             shareLiveLocation = prefs.getBoolean("shareLiveLocation", true),
             sharePace = prefs.getBoolean("sharePace", false),
             contributeTraces = prefs.getBoolean("contributeTraces", true),
-            liftsCloseHour = prefs.getInt("liftsCloseHour", 16),
             lastResortId = prefs.getString("lastResort", null),
             voiceGuidance = prefs.getBoolean("voiceGuidance", true),
             language = prefs.getString("language", "system") ?: "system",
@@ -131,7 +120,6 @@ class Settings(context: Context) {
             .putBoolean("shareLiveLocation", s.shareLiveLocation)
             .putBoolean("sharePace", s.sharePace)
             .putBoolean("contributeTraces", s.contributeTraces)
-            .putInt("liftsCloseHour", s.liftsCloseHour)
             .putString("lastResort", s.lastResortId)
             .putBoolean("voiceGuidance", s.voiceGuidance)
             .putString("language", s.language)
