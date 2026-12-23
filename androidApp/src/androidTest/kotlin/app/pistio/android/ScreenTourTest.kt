@@ -303,6 +303,35 @@ class ScreenTourTest {
         }
     }
 
+    @Test fun t12_myMessages() {
+        start(T.AWAY, "demogroup", "demomine")
+        myMessages("")
+    }
+
+    @Test fun t13_myMessagesLargestText() {
+        T.shell("settings put system font_scale 2.0")
+        start(T.AWAY, "demogroup", "demomine")
+        myMessages("-largest-text")
+    }
+
+    /** The checkmarks: a friend's chat and a group's, both ending with messages of mine (sent, delivered, read, waiting). */
+    private fun myMessages(suffix: String) {
+        val n = if (suffix.isEmpty()) "12" else "13"
+        step("my messages, friend$suffix") {
+            friends()
+            tapTag("friend_row") // Ana, the first by name
+            rule.waitFor(hasTestTag("conversation"))
+            shot("$n-my-messages-friend$suffix"); down(); shot("$n-my-messages-friend-below$suffix")
+            closeCard()
+        }
+        step("my messages, group$suffix") {
+            friends()
+            tapTag("group_row")
+            rule.waitFor(hasTestTag("conversation"))
+            shot("$n-my-messages-group$suffix"); up(); shot("$n-my-messages-group-above$suffix")
+        }
+    }
+
     private fun start(at: Coordinate, vararg switches: String, name: String = "Tester") {
         switches.forEach { used += it; T.shell("setprop debug.pistio.$it 1") }
         T.ready(name = name, at = at)

@@ -318,6 +318,33 @@ final class ScreenTourUITests: XCTestCase {
         }
     }
 
+    func test12_my_messages() {
+        myMessages(["-demoGroup", "YES", "-demoMine", "YES"], "")
+    }
+
+    func test13_my_messages_largest_text() {
+        myMessages(["-demoGroup", "YES", "-demoMine", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
+                   "-largest-text")
+    }
+
+    /// The checkmarks: a friend's chat and a group's, both ending with messages of mine (sent, delivered, read, waiting).
+    private func myMessages(_ switches: [String], _ suffix: String) {
+        launch(switches)
+        tab(1)
+        sleep(3)
+        if tap(id: "friendRow") { // Ana, the first by name
+            shot("my-messages-friend\(suffix)")
+            app.scrollViews.firstMatch.swipeUp()
+            shot("my-messages-friend-below\(suffix)")
+            close()
+        }
+        app.swipeDown(velocity: .fast)
+        guard tap(id: "groupRow") else { return }
+        shot("my-messages-group\(suffix)")
+        app.swipeDown()
+        shot("my-messages-group-above\(suffix)")
+    }
+
     // MARK: getting around
 
     private func launch(_ extra: [String] = [], at place: CLLocation = LongNamesUITests.mayrhofen, signedIn: Bool = true, name: String = "Tester") {

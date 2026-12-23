@@ -300,8 +300,8 @@ extension QuickCode {
     }
 }
 
-/// While [chat] is on screen (and the app in front) its messages are read: no red number, no banner. [covered]: a
-/// person's card is on top of it.
+/// While [chat] is on screen (and the app in front) its messages are read (no red number, no banner) and my checkmarks
+/// there keep up. [covered]: a person's card is on top of it.
 struct ChatOnScreen: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
@@ -317,7 +317,13 @@ struct ChatOnScreen: ViewModifier {
             .onChange(of: model.messages.version) { read() }
             .onChange(of: phase) { read() }
             .onChange(of: covered) { _, now in if !now { model.visibleChat = chat; read() } }
+            // My checkmarks: a new message (mine or theirs) starts the checks over; closing the chat stops them.
+            .task(id: Watch(last: model.messages.last(chat), on: phase == .active && !covered)) {
+                if phase == .active, !covered { await model.messages.watchReceipts(chat) }
+            }
     }
+
+    private struct Watch: Equatable { let last: String?; let on: Bool }
 
     /// (Still alive on another tab, but not `visibleChat` then.)
     private func read() { if !covered, phase == .active, model.visibleChat == chat { model.messages.read(chat) } }
@@ -570,6 +576,7 @@ struct MessageBubble: View {
     let go: (QuickMessage, Coordinate) -> Void
     @State private var slide: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var room: CGFloat = 64
+    private var receipt: Receipt? { mine ? message.receipt : nil }
 
     var body: some View {
         let sp = model.speech
@@ -590,20 +597,23 @@ struct MessageBubble: View {
                 }
                 .onEnded { _ in withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { slide = 0 } })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(said), \(time)")
+            .accessibilityLabel([said, time, receipt.map { QuickMessages.shared.receiptWord(r: $0, sp: sp) }].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(message.pin == nil ? [] : .isButton)
             .accessibilityAction { if let pin = message.pin { go(message, pin) } }
             if mine, let state = QuickMessages.shared.stateLine(m: message, sp: sp) {
-                Text(state).font(.body(12, .semibold)).foregroundStyle(message.isFailed ? CardColor.failed : CardColor.muted).fitLines(nil)
+                Text(state).font(.body(12, .semibold)).foregroundStyle(message.isFailed ? CardColor.failed : CardColor.muted).multilineTextAlignment(.trailing).fitLines(nil)
             }
         }
     }
 
     @ViewBuilder private func bubble(_ said: String) -> some View {
         let help = message.code == QuickCode.needHelp.wire
-        let look = HStack(spacing: 8) {
-            if message.pin != nil { Image(systemName: "mappin.and.ellipse").font(.system(size: 17, weight: .bold)) }
-            Text(said).font(.body(16, .bold)).multilineTextAlignment(.leading).fitLines(nil)
+        let look = HStack(alignment: .bottom, spacing: 8) {
+            HStack(spacing: 8) {
+                if message.pin != nil { Image(systemName: "mappin.and.ellipse").font(.system(size: 17, weight: .bold)) }
+                Text(said).font(.body(16, .bold)).multilineTextAlignment(.leading).fitLines(nil)
+            }
+            if let receipt { Checkmarks(receipt: receipt, onSignal: help).padding(.bottom, 2) }
         }
         .foregroundStyle(help || mine ? Color.brandNight : CardColor.ink)
         .padding(.horizontal, 14).padding(.vertical, 10)
@@ -615,6 +625,41 @@ struct MessageBubble: View {
             Button { go(message, pin) } label: { look }.buttonStyle(TilePress())
         } else {
             look
+        }
+    }
+}
+
+/// One checkmark: sent. Two: delivered. Two in blue (white on "Need help"): read. Always as wide as two, so the bubble
+/// keeps its size.
+private struct Checkmarks: View {
+    let receipt: Receipt
+    let onSignal: Bool
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
+
+    var body: some View {
+        let k = min(unit, 1.5)
+        let color = receipt != .read ? Color.brandNight : onSignal ? .white : .brandBlue
+        ZStack {
+            Tick(x: 5.3).stroke(style: StrokeStyle(lineWidth: 2 * k, lineCap: .round, lineJoin: .round))
+            if receipt != .sent { Tick(x: 0).stroke(style: StrokeStyle(lineWidth: 2 * k, lineCap: .round, lineJoin: .round)).transition(.opacity) }
+        }
+        .foregroundStyle(color)
+        .frame(width: 18 * k, height: 12 * k)
+        // Faded as one, or the two would show darker where they cross.
+        .compositingGroup().opacity(receipt == .read ? 1 : 0.6)
+        .animation(.easeOut(duration: 0.25), value: receipt)
+        .accessibilityHidden(true)
+    }
+
+    private struct Tick: Shape {
+        let x: CGFloat
+        func path(in r: CGRect) -> Path {
+            let u = r.width / 18
+            return Path { p in
+                p.move(to: CGPoint(x: (1.2 + x) * u, y: 6.8 * u))
+                p.addLine(to: CGPoint(x: (4.5 + x) * u, y: 10 * u))
+                p.addLine(to: CGPoint(x: (11.5 + x) * u, y: 2 * u))
+            }
         }
     }
 }
