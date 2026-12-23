@@ -113,10 +113,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val userId: String get() = container.userId
 
     init {
-        tracker.listeners += { p ->
-            if (settings.current.shareLiveLocation) friends.publish(p, tracker.state.value.activity)
-            if (tracker.state.value.isRecording) container.social.skied()
-        }
         tracker.resumeIfNeeded()
         // The ski area opens from where you are (AutoResort), never from last time.
         viewModelScope.launch { mapState.collect { friends.refresh(it?.first) } }

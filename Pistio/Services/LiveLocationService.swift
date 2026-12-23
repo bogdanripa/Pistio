@@ -101,19 +101,9 @@ final class DemoFriendsService: LiveLocationService {
     }
 }
 
-/// Live locations through the friends server. Built for no signal on the slopes and for the battery:
-///
-/// - My position goes through a Shared `LiveChannel`: at most every 30 s while moving, every 5 min standing still,
-///   with where I'm heading and my ETA while navigating. Offline, only the latest fix waits, and it goes (with the
-///   time it was taken) as soon as the connection is back.
-/// - Friends' positions come down every 15 s while the app is on screen, every minute while recording in the
-///   pocket, every 2 minutes otherwise, and not at all offline. When the server is down or restarting, polls back
-///   off (15 s doubling to 10 min, with jitter) and the failure is logged once per streak.
-/// - Nobody to share with (no friend, no group with someone else in it): neither happens. My position isn't sent
-///   live and nobody's is asked for; one position goes per ski day (`DayPosition`), for "you skied near" and the snow
-///   and season notices. A first friend turns both on by themselves.
-/// - My position is only ever sent from inside a ski area. When I leave it, the server is told to drop the last one.
-/// - Guests get the demo friends instead. Nothing is asked without a session.
+/// Live locations through the friends server: my position to friends, theirs to the map. What goes when, and when to
+/// ask, is decided in the shared `LiveFriends`, the same for Android; here are the calls and the phone's side of it.
+/// Guests get the demo friends instead. Nothing is asked without a session.
 @MainActor
 @Observable
 final class ServerFriendsService: LiveLocationService {
@@ -159,122 +149,62 @@ final class ServerFriendsService: LiveLocationService {
     func clear() {
         serverFriends = []
         loadedAt = nil
-        fetchedAt = nil
-        lastFix = nil
-        hadAudience = false
-        channel.clear()
-        day.clear()
+        live.clear()
     }
 
-    /// When friends' positions last came from the server (nil: not yet this launch).
-    private(set) var fetchedAt: Date?
 
-    @ObservationIgnored private var lastPoll = Date.distantPast
-    @ObservationIgnored private let backoff = Backoff(baseS: 15, maxS: 600)
-    @ObservationIgnored let channel = LiveChannel(movingIntervalS: 30, idleIntervalS: 300, sameSpotM: 25, maxAgeS: 12 * 3600)
-    @ObservationIgnored private var pausedSent = false
-    @ObservationIgnored private let day = DayPosition(sentDay: UserDefaults.standard.string(forKey: "dayPosition.sent"))
-    /// My last fix, for a friend who shows up while I'm standing still.
-    @ObservationIgnored private var lastFix: (TrackPoint, ActivityKind)?
-    @ObservationIgnored private var hadAudience = false
-    @ObservationIgnored private var lastFriendCheck = Date.distantPast
-    @ObservationIgnored private var leaving = false
-    @ObservationIgnored private var leftTriedAt = Date.distantPast
-    /// The server has a position of mine at a ski area: to be dropped once I've left. Kept across launches.
-    @ObservationIgnored private var placed = UserDefaults.standard.bool(forKey: "livePosition.placed") {
-        didSet { if placed != oldValue { UserDefaults.standard.set(placed, forKey: "livePosition.placed") } }
-    }
+    @ObservationIgnored private let live: LiveFriends
     @ObservationIgnored private var loop: Task<Void, Never>?
 
     init(server: PistioServer) {
         self.server = server
+        let store = UserDefaults.standard
+        live = LiveFriends(sentDay: store.string(forKey: "dayPosition.sent"), placed: store.bool(forKey: "livePosition.placed")) { day, placed in
+            UserDefaults.standard.set(day, forKey: "dayPosition.sent")
+            UserDefaults.standard.set(placed.boolValue, forKey: "livePosition.placed")
+        }
         demo.enabled = { [weak self] in self?.isGuest() ?? false }
         Connectivity.shared.onBackOnline.append { [weak self] in
             guard let self else { return }
-            self.flush()
-            self.refresh(around: nil)
+            Task { await self.flush() }
+            if !self.isGuest() { self.refresh(around: nil) }
         }
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                let online = Connectivity.shared.online
-                let every: TimeInterval = self.foreground ? 15 : self.recording() ? 60 : 120
-                if !self.isGuest() && self.server.hasSession && online {
-                    let audience = self.hasAudience()
-                    if audience, !self.hadAudience {
-                        self.lastPoll = .distantPast
-                        if let (p, a) = self.lastFix, Date().epoch - p.time < 600 { self.publish(p, activity: a) }
-                    }
-                    self.hadAudience = audience
-                    if Date().timeIntervalSince(self.lastPoll) >= every - 1 && self.backoff.ready(now: Date().epoch) {
-                        await self.poll()
-                    }
-                    // On screen, friends are looked for every 20 s anyway (see AppModel); not while recording in the pocket.
-                    if !audience, !self.foreground, self.recording(),
-                       Date().timeIntervalSince(self.lastFriendCheck) >= LiveSharing.shared.FRIEND_CHECK_S {
-                        self.lastFriendCheck = Date()
-                        await self.checkFriends()
-                    }
-                    // Turned sharing off: friends see "location paused" instead of a stale dot.
-                    if !self.sharing() && !self.pausedSent {
-                        self.channel.clear()
-                        self.day.clear()
-                        if (try? await self.server.pauseLocation()) != nil { self.pausedSent = true }
-                    }
-                    if self.sharing() { self.pausedSent = false }
-                    // Paused: low-power fixes come rarely (only after moving 50 m); the channel re-sends every 5 min.
-                    if let p = self.pausedAt() { self.publish(p, activity: .stopped) }
-                    self.flush()
-                }
-                try? await Task.sleep(for: .seconds(self.foreground ? 15 : 60))
+                let round = self.live.round(now: self.now)
+                if round.again, let p = self.live.lastPoint { self.publish(p, activity: self.live.lastActivity) }
+                if round.poll { await self.poll() }
+                if round.checkFriends { await self.checkFriends() }
+                // Paused: low-power fixes come rarely (only after moving 50 m); friends are told again every 5 min.
+                if let p = self.pausedAt() { self.publish(p, activity: .stopped) }
+                await self.flush()
+                try? await Task.sleep(for: .seconds(LiveFriends.companion.tickS(foreground: self.foreground)))
             }
         }
+    }
+
+    private var now: LiveFriends.Now {
+        LiveFriends.Now(time: Date().epoch, online: Connectivity.shared.online, signedIn: !isGuest() && server.hasSession, sharing: sharing(),
+                        audience: hasAudience(), recording: recording(), foreground: foreground,
+                        dayStart: dayStart().map { KotlinDouble(value: $0) })
     }
 
     func publish(_ point: TrackPoint, activity: ActivityKind) {
         if isGuest() { demo.publish(point, activity: activity); return }
         guard server.hasSession, sharing() else { return }
-        lastFix = (point, activity)
-        guard let area = areaAt(point.coordinate) else {
-            if (point.horizontalAccuracy?.doubleValue ?? 0) <= LiveSharing.shared.LEFT_ACCURACY_M { left() }
-            return
-        }
-        if hasAudience() { channel.offer(fix: liveFix(point, activity, area)) } else {
-            channel.clear()
-            if dayStart() != nil {
-                let today = Self.localDay(point.time)
-                if day.wants(day: today) { day.offer(fix: liveFix(point, activity, area), day: today) }
-            }
-        }
-        flush()
-    }
-
-    private static func localDay(_ t: Double) -> String {
-        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: t))
-        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
-    }
-
-    /// Out of the ski area: nothing more goes, and the server drops the position it has.
-    private func left() {
-        channel.clear()
-        // A server that can't answer is asked again a minute later, not with every fix.
-        guard placed, !leaving, Connectivity.shared.online, Date().timeIntervalSince(leftTriedAt) >= 60 else { return }
-        leaving = true
-        leftTriedAt = Date()
-        Task {
-            let status = await server.post(path: "/api/location", body: DayPosition.companion.AWAY_BODY, method: "PUT")
-            if (200..<300).contains(status) { placed = false; Diag.log("friends", "location_left_area") }
-            leaving = false
-        }
+        // Built only when it's wanted; outside a ski area it never is.
+        let area = areaAt(point.coordinate)
+        live.publish(point: point, activity: activity, inArea: area != nil, now: now) { self.liveFix(point, activity, area!) }
+        Task { await flush() }
     }
 
     /// Before "How is it?": the server takes a report only from where I'm skiing now, which it doesn't know when
     /// nobody sees me live. One position, for this report.
     func locateForReport() async {
-        guard !isGuest(), server.hasSession, sharing(), !hasAudience(), dayStart() != nil,
-              let (p, a) = lastFix, let area = areaAt(p.coordinate) else { return }
-        let status = await server.post(path: "/api/location", body: LiveChannel.companion.body(fix: liveFix(p, a, area)), method: "PUT")
-        if (200..<300).contains(status) { placed = true }
+        guard live.wantsReport(now: now), let p = live.lastPoint, let area = areaAt(p.coordinate) else { return }
+        let status = await server.post(path: "/api/location", body: LiveChannel.companion.body(fix: liveFix(p, live.lastActivity, area)), method: "PUT")
+        live.reported(status: Int32(status))
     }
 
     private func liveFix(_ point: TrackPoint, _ activity: ActivityKind, _ area: ResortInfo) -> LiveFix {
@@ -297,38 +227,20 @@ final class ServerFriendsService: LiveLocationService {
                        dayStart: dayStart().map { KotlinDouble(value: $0) }, areaName: area.name)
     }
 
-    /// Sends the waiting fix, if the channel says it's time (online, not too soon, not backing off), and the day's
-    /// one position when that's all there is to send.
-    func flush() {
-        guard !isGuest(), server.hasSession, sharing() else { return }
-        if let fix = day.next(now: Date().epoch, online: Connectivity.shared.online) {
-            Task {
-                let status = await server.post(path: "/api/location", body: LiveChannel.companion.body(fix: fix), method: "PUT")
-                if day.done(status: Int32(status), now: Date().epoch) {
-                    placed = true
-                    UserDefaults.standard.set(day.sentDay, forKey: "dayPosition.sent")
-                    Diag.log("friends", "day_position_sent")
-                }
-            }
-        }
-        guard hasAudience(),
-              let fix = channel.next(now: Date().epoch, online: Connectivity.shared.online) else { return }
-        Task {
-            let status = await server.post(path: "/api/location", body: LiveChannel.companion.body(fix: fix), method: "PUT")
-            if (200..<300).contains(status) {
-                let late = Date().epoch - fix.at
-                channel.sent(fix: fix, now: Date().epoch)
-                placed = true
-                if late > 120 { Diag.log("friends", "location_flushed_late", ["lateS": Int(late)]) }
-            } else if channel.failed(fix: fix, status: Int32(status), now: Date().epoch) {
-                Diag.log("friends", "location_send_failed", ["status": status], level: status == 0 ? "debug" : "warn")
-            }
+    /// Sends what's due, one after the other.
+    private func flush() async {
+        while let send = live.next(now: now) {
+            let status = await server.post(path: "/api/location", body: send.body, method: "PUT")
+            if let l = live.answered(send: send, status: Int32(status), time: Date().epoch) { log(l) }
+            guard (200..<300).contains(status) else { return }
         }
     }
 
+    private func log(_ l: LiveFriends.Log) { Diag.log("friends", l.event, l.data, level: l.level) }
+
     func refresh(around map: ResortMap?) {
         if isGuest() { demo.refresh(around: map); return }
-        guard server.hasSession, Connectivity.shared.online, backoff.ready(now: Date().epoch) else { return }
+        guard live.mayPoll(now: now) else { return }
         Task { await poll() }
     }
 
@@ -340,7 +252,7 @@ final class ServerFriendsService: LiveLocationService {
     private func poll() async {
         // Nobody whose place I could see: nothing to ask. (Once more after the last one is gone, to empty the map.)
         guard hasAudience() || !serverFriends.isEmpty else {
-            lastPoll = Date()
+            live.polling(time: Date().epoch)
             await everyRound?()
             return
         }
@@ -354,21 +266,19 @@ final class ServerFriendsService: LiveLocationService {
     /// True when the server answered.
     private func pollLocations() async -> Bool {
         guard server.hasSession else { return false }
-        lastPoll = Date()
+        live.polling(time: Date().epoch)
         let list: [PistioServer.Location]
         do { list = try await server.locations(here: sharing() ? here() : nil) } catch {
             let status = PistioServer.status(of: error)
-            // Signed out on the server: the token is gone, so polling stops by itself (see onSessionLost).
-            if Backoff.companion.isSignedOut(status: Int32(status)) { return false }
-            if backoff.failed(now: Date().epoch) {
+            if live.pollFailed(status: Int32(status), time: Date().epoch) {
                 Diag.error("friends", "locations_failed", error,
-                           ["status": status, "retryInS": Int(backoff.waitS(now: Date().epoch))])
+                           ["status": status, "retryInS": Int(live.backoff.waitS(now: Date().epoch))])
             }
             return false
         }
-        let ended = backoff.succeeded()
-        if ended > 0 { Diag.log("friends", "locations_recovered", ["failures": Int(ended)]) }
-        fetchedAt = Date()
+        if let l = live.polled() { log(l) }
+        // Signed out while it was on its way.
+        guard server.hasSession else { return false }
         let now = Date().epoch
         serverFriends = list.map { l in
             Friend(id: l.id, name: l.name, ability: .intermediate,
