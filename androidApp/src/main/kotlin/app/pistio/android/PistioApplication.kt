@@ -324,7 +324,7 @@ class AppContainer(app: Application) {
     /** Weather, reports and webcams per ski area (asked when a panel or page opens, never polled). */
     val weather = ConditionsRepository(app, server)
     /** The Events tab: what's on, what I saved, and the country I live in. */
-    val events = EventsRepository(app, server, scope, lastPoint = { tracker.state.value.lastPoint })
+    val events = EventsRepository(app, server, scope, lastPoint = { tracker.state.value.lastPoint }, keepMap = resorts::keep)
     /** More > Notifications. */
     val notificationSettings = NotificationSettingsRepository(app, server)
 

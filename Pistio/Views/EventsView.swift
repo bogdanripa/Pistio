@@ -4,7 +4,7 @@ import EventKitUI
 import SafariServices
 import Shared
 
-/// The Events tab: the next one large, the others by when they are, what I saved, and "Add a new community event".
+/// The Events tab: the next one large, the others by when they are, where I'm going, and "Add a new community event".
 struct EventsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -42,7 +42,7 @@ struct EventsView: View {
                         default:
                             ForEach(page.sections, id: \.title) { s in list(s.title, s.events, words) }
                         }
-                        if !page.saved.isEmpty { list(sp.texts.savedEvents, page.saved, words) }
+                        if !page.saved.isEmpty { list(sp.texts.eventsGoing, page.saved, words) }
                         if page.nearbyHint, !model.recorder.allowed {
                             VStack(alignment: .leading, spacing: 10) {
                                 note(sp.texts.eventsNearby, "location")
@@ -194,6 +194,48 @@ private struct EventTag: View {
     }
 }
 
+/// The faces of up to three friends and "Ana is going" or "5 friends going"; nothing when none is.
+private struct FriendsGoing: View {
+    let friends: [Shared.Friend]
+    let words: EventWords
+    let color: Color
+    var big = false
+
+    var body: some View {
+        if let text = words.friendsGoing(who: friends) {
+            HStack(spacing: 8) {
+                HStack(spacing: big ? -9 : -7) {
+                    ForEach(friends.prefix(3), id: \.id) { Avatar(name: $0.name, picture: $0.picture, size: big ? 36 : 26, ring: .white, ringWidth: 2) }
+                }
+                .accessibilityHidden(true)
+                Text(text).font(.body(big ? 16 : 14, .heavy)).foregroundStyle(color).multilineTextAlignment(.leading).fitLines(nil)
+            }
+        }
+    }
+}
+
+/// Who of my friends is going, by name.
+private struct WhoIsGoing: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let friends: [Shared.Friend]
+
+    var body: some View {
+        NavigationStack {
+            List(friends, id: \.id) { f in
+                HStack(spacing: 14) {
+                    Avatar(name: f.name, picture: f.picture, size: 40)
+                    Text(f.name).font(.body(17, .bold)).fitLines(nil)
+                }
+                .frame(minHeight: 48)
+            }
+            .navigationTitle(model.speech.texts.eventFriendsGoingTitle).navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button(model.speech.texts.done) { dismiss() } }
+        }
+        .presentationDetents([.medium, .large]).presentationBackground(Color(.systemGroupedBackground)) // else the page's buttons shine through the glass
+    }
+}
+
 /// The next event, on the header.
 private struct NextEvent: View {
     @Environment(AppModel.self) private var model
@@ -206,11 +248,12 @@ private struct NextEvent: View {
             VStack(alignment: .leading, spacing: 0) {
                 Cover(event: event, height: 150)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(model.speech.texts.eventsNext.uppercased()).font(.body(13, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
+                    Text(words.headline(e: event).uppercased()).font(.body(13, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
                     WholeWordsTitle(text: words.title(e: event).uppercased(), size: 30)
                     Text(words.whenLine(e: event)).font(.body(16, .heavy)).foregroundStyle(.white).fitLines(nil)
                     Text(words.place(e: event)).font(.body(15, .semibold)).foregroundStyle(CardColor.onHero).fitLines(nil)
-                    EventTag(event: event, words: words).padding(.top, 4)
+                    if words.label(e: event) != words.headline(e: event) { EventTag(event: event, words: words).padding(.top, 4) }
+                    FriendsGoing(friends: model.events.book.friendsGoing(id: event.id, all: model.social.graph.friends), words: words, color: .white).padding(.top, 4)
                 }
                 .multilineTextAlignment(.leading).padding(16).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -234,11 +277,12 @@ private struct EventRow: View {
                 Text(words.title(e: event)).font(.body(18, .heavy)).foregroundStyle(CardColor.ink).fitLines(nil)
                 Text(words.place(e: event)).font(.body(14)).foregroundStyle(CardColor.muted).fitLines(nil)
                 EventTag(event: event, words: words).padding(.top, 2)
+                FriendsGoing(friends: model.events.book.friendsGoing(id: event.id, all: model.social.graph.friends), words: words, color: CardColor.ink).padding(.top, 4)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-            if model.events.book.isSaved(id: event.id) {
-                Image(systemName: "bookmark.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.brandLink)
-                    .accessibilityLabel(model.speech.texts.savedEvent)
+            if model.events.book.isGoing(id: event.id) {
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.brandLink)
+                    .accessibilityLabel(model.speech.texts.eventGoing)
             }
         }
         .padding(16).background(CardColor.tile, in: RoundedRectangle(cornerRadius: 20))
@@ -356,6 +400,9 @@ struct EventDetailView: View {
     @State private var calendar = false
     @State private var groups = false
     @State private var sent = false
+    @State private var reported: Set<String> = []
+    @State private var notReported = false
+    @State private var who = false
 
     private enum Problem { case gone, notLoaded }
 
@@ -395,7 +442,8 @@ struct EventDetailView: View {
 
     private func page(_ e: SkiEvent, _ sp: Speech) -> some View {
         let words = model.events.words(sp)
-        let saved = model.events.book.isSaved(id: e.id)
+        let going = model.events.book.isGoing(id: e.id)
+        let friends = model.events.book.friendsGoing(id: e.id, all: model.social.graph.friends)
         let over = e.phase(now: Date().epoch) == .ended
         let resort = SkiAreas.catalog.of(e: e)
         let myGroups = model.social.activeGroups.sorted { $0.name < $1.name }
@@ -413,7 +461,19 @@ struct EventDetailView: View {
                         EventTag(event: e, words: words)
                         WholeWordsTitle(text: words.title(e: e).uppercased(), size: 36).accessibilityAddTraits(.isHeader)
                         Text(words.whenLine(e: e)).font(.body(18, .heavy)).foregroundStyle(Color.brandTeal).fitLines(nil)
-                        Text(words.place(e: e)).font(.body(16, .semibold)).foregroundStyle(CardColor.onHero).fitLines(nil)
+                        // The resort itself, in one tap: its weather, webcams and lifts.
+                        if let resort {
+                            Button { model.resortPage = resort } label: {
+                                HStack(spacing: 8) {
+                                    Text(words.place(e: e)).font(.body(16, .heavy)).foregroundStyle(.white).multilineTextAlignment(.leading).fitLines(nil)
+                                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.brandTeal).accessibilityHidden(true)
+                                }
+                                .frame(minHeight: 48).contentShape(Rectangle())
+                            }
+                            .buttonStyle(TilePress()).accessibilityHint(resort.name).accessibilityIdentifier("eventPlace")
+                        } else {
+                            Text(words.place(e: e)).font(.body(16, .semibold)).foregroundStyle(CardColor.onHero).fitLines(nil)
+                        }
                     }
                     .padding(.horizontal, 14)
                 }
@@ -422,14 +482,30 @@ struct EventDetailView: View {
                 .background { UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28).fill(Brand.hero).padding(.top, -600) }
 
                 VStack(alignment: .leading, spacing: 16) {
-                    if !over || saved {
-                        Button { model.events.toggle(e); if !saved { model.askForNotificationsIfNeeded() } } label: {
-                            Label(saved ? sp.texts.savedEvent : sp.texts.saveEvent, systemImage: saved ? "bookmark.fill" : "bookmark")
-                                .font(.body(17, .heavy)).foregroundStyle(saved ? Color.brandNight : .white)
-                                .frame(maxWidth: .infinity, minHeight: 56).background(saved ? AnyShapeStyle(Color.brandTeal) : AnyShapeStyle(Color.brandBlue), in: Capsule())
+                    if !friends.isEmpty {
+                        RowCard {
+                            Button { who = true } label: {
+                                HStack(spacing: 12) {
+                                    FriendsGoing(friends: friends, words: words, color: CardColor.ink, big: true).frame(maxWidth: .infinity, alignment: .leading)
+                                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(CardColor.muted).accessibilityHidden(true)
+                                }
+                                .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 56).contentShape(Rectangle())
+                            }
+                            .buttonStyle(TilePress()).accessibilityIdentifier("eventFriends")
                         }
-                        .buttonStyle(TilePress()).sensoryFeedback(.success, trigger: saved)
-                        .accessibilityAddTraits(saved ? .isSelected : []).accessibilityIdentifier("saveEvent")
+                    }
+                    let canGo = model.events.book.canGo(e: e, now: Date().epoch)
+                    if canGo {
+                        Button { model.events.toggle(e); if !going { model.askForNotificationsIfNeeded() } } label: {
+                            Label(going ? sp.texts.eventGoing : sp.texts.eventImGoing, systemImage: going ? "checkmark.circle.fill" : "figure.skiing.downhill")
+                                .font(.body(17, .heavy)).foregroundStyle(going ? Color.brandNight : .white)
+                                .frame(maxWidth: .infinity, minHeight: 56).background(going ? AnyShapeStyle(Color.brandTeal) : AnyShapeStyle(Color.brandBlue), in: Capsule())
+                        }
+                        .buttonStyle(TilePress()).sensoryFeedback(.success, trigger: going)
+                        .accessibilityAddTraits(going ? .isSelected : []).accessibilityIdentifier("imGoing")
+                    }
+                    if canGo, !going {
+                        Text(sp.texts.eventFriendsWillSee).font(.body(14)).foregroundStyle(CardColor.muted).multilineTextAlignment(.center).fitLines(nil).frame(maxWidth: .infinity)
                     }
                     tiles(e, over: over, groups: myGroups, sp)
                     Cover(event: e, height: 200).clipShape(RoundedRectangle(cornerRadius: 20))
@@ -456,6 +532,19 @@ struct EventDetailView: View {
                             }
                         }
                     }
+                    // At the end of the page, newest first.
+                    let messages = model.events.book.messages(id: e.id)
+                    if !messages.isEmpty {
+                        RowCard {
+                            Text(sp.texts.eventFromOrganizer).font(.body(13, .bold)).foregroundStyle(CardColor.muted).fitLines(nil)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 12)
+                                .accessibilityIdentifier("eventMessages")
+                            ForEach(messages, id: \.id) { m in
+                                if m.id != messages[0].id { Divider().padding(.leading, 16) }
+                                message(m, words.sentAt(m: m), sp)
+                            }
+                        }
+                    }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 28)
             }
@@ -463,6 +552,8 @@ struct EventDetailView: View {
         .sheet(isPresented: Binding(get: { site != nil }, set: { if !$0 { site = nil } })) { if let site { SafariView(url: site).ignoresSafeArea() } }
         .sheet(isPresented: $sharing) { ShareSheet(items: [words.share(e: e)]).presentationDetents([.medium, .large]) }
         .sheet(isPresented: $calendar) { AddToCalendar(entry: words.calendar(e: e)) { calendar = false }.ignoresSafeArea() }
+        .sheet(isPresented: $who) { WhoIsGoing(friends: friends) }
+        .alert(sp.texts.couldntSendItTryAgain, isPresented: $notReported) { Button(sp.texts.done, role: .cancel) {} }
         .confirmationDialog(sp.texts.sendToAGroup, isPresented: $groups, titleVisibility: .visible) {
             ForEach(myGroups, id: \.id) { g in Button(g.name) { send(e, g, words) } }
             Button(sp.texts.cancel, role: .cancel) {}
@@ -493,6 +584,26 @@ struct EventDetailView: View {
             // Another group can have it too, in a moment.
             Task { try? await Task.sleep(for: .seconds(3)); sent = false }
         }
+    }
+
+    private func message(_ m: EventMessage, _ at: String, _ sp: Speech) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(m.text).font(.body(16)).foregroundStyle(CardColor.ink).fitLines(nil).padding(.trailing, 16)
+            HStack(spacing: 8) {
+                Text(at).font(.body(13)).foregroundStyle(CardColor.muted).fitLines(nil).frame(maxWidth: .infinity, alignment: .leading)
+                Button { report(m.id) } label: {
+                    Text(reported.contains(m.id) ? sp.texts.reportedTitle : sp.texts.report).font(.body(15, .heavy))
+                        .foregroundStyle(reported.contains(m.id) ? CardColor.muted : Color.brandLink)
+                        .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(TilePress()).disabled(reported.contains(m.id))
+            }
+        }
+        .padding(.leading, 16).padding(.top, 11)
+    }
+
+    private func report(_ id: String) {
+        Task { if await model.events.report(message: id) { reported.insert(id) } else { notReported = true } }
     }
 
     private func fact(_ name: String, _ value: String) -> some View {

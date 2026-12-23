@@ -237,7 +237,7 @@ class PushRegistrar(
                 .build())
     }
 
-    /** A new event, a reminder of a saved one or a change to it: the server's words. Tap: its page, or the list. */
+    /** A new event, a reminder of one I'm going to, a change to it or the organizer's message: the server's words. Tap: its page, or the list. */
     private fun event(data: Map<String, String>) {
         val title = data["title"] ?: return
         val body = data["body"].orEmpty()

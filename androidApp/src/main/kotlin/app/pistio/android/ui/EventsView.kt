@@ -29,12 +29,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
@@ -73,11 +73,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pistio.core.Coordinate
 import app.pistio.core.events.Availability
+import app.pistio.core.events.EventMessage
 import app.pistio.core.events.EventWords
 import app.pistio.core.events.EventsPage
 import app.pistio.core.events.EventsState
 import app.pistio.core.events.SkiEvent
 import app.pistio.core.i18n.Speech
+import app.pistio.core.social.Friend
 import app.pistio.core.map.Fuzzy
 import app.pistio.core.social.FriendCard
 
@@ -142,17 +144,35 @@ private fun Tag(e: SkiEvent, words: EventWords) {
         Modifier.background(if (bad) BadNews else Brand.Teal, RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 3.dp))
 }
 
-/** What the Events tab shows. [likely]: the country to offer in "Do you live in…?", by code. */
-data class EventsTab(val page: EventsPage, val saved: Set<String>, val home: String?, val likely: String?, val refreshing: Boolean, val canFindMe: Boolean)
+/** The faces of up to three friends and "Ana is going" or "5 friends going"; nothing when none is. */
+@Composable
+private fun FriendsGoing(friends: List<Friend>, words: EventWords, color: Color, modifier: Modifier = Modifier, big: Boolean = false) {
+    val text = words.friendsGoing(friends) ?: return
+    val size = if (big) 36 else 26
+    Row(modifier.padding(top = if (big) 0.dp else 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy((-size / 4).dp)) { friends.take(3).forEach { PersonAvatar(it.name, it.picture, size, Color.White, 2) } }
+        Words(text, if (big) 16 else 14, FontWeight.ExtraBold, color)
+    }
+}
+
+/** One friend in the list of who's going. */
+@Composable
+fun FriendGoing(f: Friend) = Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 6.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    PersonAvatar(f.name, f.picture, 40)
+    Words(f.name, 17, FontWeight.ExtraBold)
+}
+
+/** What the Events tab shows. [going]: my events; [friends]: my friends' events. [likely]: the country to offer in "Do you live in…?", by code. */
+data class EventsTab(val page: EventsPage, val going: Set<String>, val friends: Map<String, List<Friend>>, val home: String?, val likely: String?, val refreshing: Boolean, val canFindMe: Boolean)
 
 class EventsActions(val open: (SkiEvent) -> Unit, val retry: () -> Unit, val add: () -> Unit, val chooseCountry: () -> Unit, val liveIn: (String?) -> Unit, val findMe: () -> Unit)
 
-/** The next event large on the header, the others by when they are, what I saved, and "Add a new community event". */
+/** The next event large on the header, the others by when they are, where I'm going, and "Add a new community event". */
 @Composable
 fun EventsList(s: EventsTab, words: EventWords, sp: Speech, countryName: (String) -> String, cover: EventCover, on: EventsActions) {
     val t = sp.texts; val page = s.page
     HeroHeader(t.eventsEyebrow, t.events) {
-        page.next?.let { e -> NextUp(e, words, sp, cover) { on.open(e) } }
+        page.next?.let { e -> NextUp(e, words, s.friends[e.id].orEmpty(), cover) { on.open(e) } }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp), Arrangement.spacedBy(20.dp)) {
         if (page.askCountry) CountryQuestion(s.likely, sp, countryName, on)
@@ -167,9 +187,9 @@ fun EventsList(s: EventsTab, words: EventWords, sp: Speech, countryName: (String
                 WideButton(t.tryAgain, Modifier.testTag("events_try_again"), busy = s.refreshing, onClick = on.retry)
             }
             EventsState.NOTHING -> Nothing(Icons.Filled.Event, t.eventsNone)
-            EventsState.LISTED -> page.sections.forEach { Part(it.title, it.events, s.saved, words, sp, on.open) }
+            EventsState.LISTED -> page.sections.forEach { Part(it.title, it.events, s, words, sp, on.open) }
         }
-        if (page.saved.isNotEmpty()) Part(t.savedEvents, page.saved, s.saved, words, sp, on.open)
+        if (page.saved.isNotEmpty()) Part(t.eventsGoing, page.saved, s, words, sp, on.open)
         if (page.nearbyHint && s.canFindMe) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Note(t.eventsNearby, Icons.Filled.MyLocation)
             WideButton(t.findMe, onClick = on.findMe)
@@ -191,21 +211,22 @@ private fun Nothing(icon: ImageVector, text: String) = Column(Modifier.fillMaxWi
 }
 
 @Composable
-private fun NextUp(e: SkiEvent, words: EventWords, sp: Speech, cover: EventCover, open: () -> Unit) =
+private fun NextUp(e: SkiEvent, words: EventWords, friends: List<Friend>, cover: EventCover, open: () -> Unit) =
     Column(Modifier.padding(top = 14.dp, end = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(HeaderCard)
         .clickable(role = Role.Button, onClick = open).testTag("next_event")) {
         cover(e, 150.dp, Modifier)
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-            Words(sp.texts.eventsNext.uppercase(), 13, FontWeight.ExtraBold, Brand.Teal, spacing = 1.2.sp)
+            Words(words.headline(e).uppercase(), 13, FontWeight.ExtraBold, Brand.Teal, spacing = 1.2.sp)
             Poster(words.title(e), 30)
             Words(words.whenLine(e), 16, FontWeight.ExtraBold, Color.White)
             Words(words.place(e), 15, color = OnNight)
-            Tag(e, words)
+            if (words.label(e) != words.headline(e)) Tag(e, words)
+            FriendsGoing(friends, words, Color.White)
         }
     }
 
 @Composable
-private fun Part(title: String, events: List<SkiEvent>, saved: Set<String>, words: EventWords, sp: Speech, open: (SkiEvent) -> Unit) =
+private fun Part(title: String, events: List<SkiEvent>, s: EventsTab, words: EventWords, sp: Speech, open: (SkiEvent) -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FriendCardHeading(title)
         events.forEach { e ->
@@ -216,8 +237,9 @@ private fun Part(title: String, events: List<SkiEvent>, saved: Set<String>, word
                     Words(words.title(e), 18, FontWeight.ExtraBold)
                     Words(words.place(e), 14, color = Soft)
                     Tag(e, words)
+                    FriendsGoing(s.friends[e.id].orEmpty(), words, Brand.Navy)
                 }
-                if (e.id in saved) Icon(Icons.Filled.Bookmark, sp.texts.savedEvent, Modifier.padding(start = 10.dp).size(24.dp), tint = Brand.Blue)
+                if (e.id in s.going) Icon(Icons.Filled.CheckCircle, sp.texts.eventGoing, Modifier.padding(start = 10.dp).size(24.dp), tint = Brand.Blue)
             }
         }
     }
@@ -240,11 +262,11 @@ private fun CountryQuestion(likely: String?, sp: Speech, countryName: (String) -
 private fun Small(text: String, onClick: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick)
     .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp), Alignment.Center) { Words(text, 15, FontWeight.ExtraBold, Brand.Blue, align = TextAlign.Center) }
 
-/** What an event's page knows besides the event. [resort]: the ski area it's at. [sent]: a group just got it. */
-data class EventExtras(val saved: Boolean, val over: Boolean, val resort: String?, val hasGroups: Boolean, val sent: Boolean)
+/** What an event's page knows besides the event. [going]: I'm going, and friends see it. [canGo]: "I'm going" is offered. [resort]: the ski area it's at. [sent]: a group just got it. */
+data class EventExtras(val going: Boolean, val canGo: Boolean, val over: Boolean, val resort: String?, val hasGroups: Boolean, val sent: Boolean, val messages: List<EventMessage> = emptyList(), val reported: Set<String> = emptySet(), val friends: List<Friend> = emptyList())
 
 class EventPageActions(val back: () -> Unit, val save: () -> Unit, val calendar: () -> Unit, val group: () -> Unit, val share: () -> Unit,
-                       val site: (String) -> Unit, val map: (Coordinate) -> Unit, val resort: () -> Unit)
+                       val site: (String) -> Unit, val map: (Coordinate) -> Unit, val resort: () -> Unit, val report: (String) -> Unit, val friends: () -> Unit)
 
 /** One event: when, where, what, and what to do about it. */
 @Composable
@@ -256,12 +278,25 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
             Tag(e, words)
             Poster(words.title(e), 36)
             Words(words.whenLine(e), 18, FontWeight.ExtraBold, Brand.Teal)
-            Words(words.place(e), 16, color = OnNight)
+            // The resort itself, in one tap: its weather, webcams and lifts.
+            if (x.resort == null) Words(words.place(e), 16, color = OnNight)
+            else Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = x.resort, onClick = on.resort).heightIn(min = 48.dp).testTag("event_place"),
+                Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                Words(words.place(e), 16, FontWeight.ExtraBold, Color.White, Modifier.weight(1f, fill = false))
+                Icon(Icons.Filled.ChevronRight, null, Modifier.size(24.dp), tint = Brand.Teal)
+            }
         }
     }
     Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
-        if (!x.over || x.saved) WideButton(if (x.saved) t.savedEvent else t.saveEvent, Modifier.testTag("save_event").semantics { selected = x.saved },
-            if (x.saved) Brand.Teal else Brand.Blue, if (x.saved) Brand.Night else Color.White, if (x.saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, onClick = on.save)
+        if (x.friends.isNotEmpty()) RowCard {
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = on.friends).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp).testTag("event_friends"), verticalAlignment = Alignment.CenterVertically) {
+                FriendsGoing(x.friends, words, Brand.Navy, Modifier.weight(1f), big = true)
+                Icon(Icons.Filled.ChevronRight, null, Modifier.size(24.dp), tint = Soft)
+            }
+        }
+        if (x.canGo) WideButton(if (x.going) t.eventGoing else t.eventImGoing, Modifier.testTag("im_going").semantics { selected = x.going },
+            if (x.going) Brand.Teal else Brand.Blue, if (x.going) Brand.Night else Color.White, if (x.going) Icons.Filled.CheckCircle else Icons.Filled.DownhillSkiing, onClick = on.save)
+        if (x.canGo && !x.going) Words(t.eventFriendsWillSee, 14, color = Soft, modifier = Modifier.fillMaxWidth(), align = TextAlign.Center)
         val tiles = listOfNotNull(
             Triple(Icons.Filled.Event, t.addToCalendar, on.calendar).takeIf { !x.over && e.status == "published" },
             if (!x.hasGroups) null else if (x.sent) Triple(Icons.Filled.Check, t.sentToGroup, {}) else Triple(Icons.Filled.Groups, t.sendToAGroup, on.group),
@@ -290,6 +325,21 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
             if (x.resort != null) {
                 if (url != null || pin != null) RowLine()
                 Link(Icons.Filled.WbSunny, t.weatherAndWebcamsAt(name = x.resort), null, Modifier.testTag("event_resort"), on.resort)
+            }
+        }
+        // At the end of the page, newest first.
+        if (x.messages.isNotEmpty()) RowCard(Modifier.testTag("event_messages")) {
+            Words(t.eventFromOrganizer, 13, FontWeight.ExtraBold, Soft, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+            x.messages.forEachIndexed { i, m ->
+                if (i > 0) RowLine()
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 11.dp)) {
+                    Words(m.text, 16, modifier = Modifier.padding(end = 16.dp))
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Words(words.sentAt(m), 13, color = Soft, modifier = Modifier.weight(1f))
+                        if (m.id in x.reported) Words(t.reportedTitle, 15, FontWeight.ExtraBold, Soft, Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
+                        else Small(t.report) { on.report(m.id) }
+                    }
+                }
             }
         }
     }

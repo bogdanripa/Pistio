@@ -94,6 +94,8 @@ private fun ListScreen(vm: AppViewModel) {
     val location = rememberLocationAsk(vm, "events")
     var pulled by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
+    val graph by vm.social.graph.collectAsStateWithLifecycle()
+    val friends = remember(s, graph) { s.book.friends.keys.associateWith { s.book.friendsGoing(it, graph.friends) } }
     val words = remember(s, sp.lang) { store.words(sp.lang) }
     val page = remember(s, words) { s.book.page(s.who, words, Time.now(), s.loading, s.failed) }
     val likely by produceState<String?>(null, page.askCountry) { if (page.askCountry) value = store.likelyHome() }
@@ -104,7 +106,7 @@ private fun ListScreen(vm: AppViewModel) {
     val scroll = rememberScrollState()
     PullToRefreshBox(isRefreshing = pulled, onRefresh = { pulled = true; scope.launch { store.load(force = true); pulled = false } }, modifier = Modifier.fillMaxSize().background(Brand.Powder)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            EventsList(EventsTab(page, s.book.saved.mapTo(HashSet()) { it.id }, s.book.home, likely, s.loading, canFindMe = !location.granted), words, sp,
+            EventsList(EventsTab(page, s.book.saved.filter { it.shown }.mapTo(HashSet()) { it.id }, friends, s.book.home, likely, s.loading, canFindMe = !location.granted), words, sp,
                 { EventsRepository.countryName(it, sp.lang) }, Cover, EventsActions(
                     open = { vm.openEvent.value = it.slug }, retry = again,
                     add = { Diag.log("events", "action", mapOf("what" to "add")); runCatching { uri.openUri(EventLinks.ADD_YOURS) } },
@@ -142,6 +144,8 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
     var tries by remember(slug) { mutableIntStateOf(0) }
     var groups by remember(slug) { mutableStateOf(false) }
     var sent by remember(slug) { mutableStateOf(false) }
+    var showFriends by remember(slug) { mutableStateOf(false) }
+    var reported by remember(slug) { mutableStateOf(emptySet<String>()) }
     // What the list says is shown at once; the newest word on it (cancelled, sold out) replaces it.
     LaunchedEffect(slug, tries) {
         problem = null
@@ -152,10 +156,11 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
     val e = asked ?: s.book.find(slug)
     if (e == null) { EventMissing(problem, sp, back, if (problem != null && !gone) ({ tries++ }) else null); return }
     val words = remember(e, sp.lang) { store.words(sp.lang) }
-    val saved = s.book.isSaved(e.id)
+    val going = s.book.isGoing(e.id)
     val resort by produceState<ResortInfo?>(null, e) { value = withContext(Dispatchers.Default) { SkiAreas.catalog(context).of(e) } }
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     val mine = remember(graph) { graph.activeGroups(Time.now()).sortedBy { it.name } }
+    val friends = remember(s.book, graph, e.id) { s.book.friendsGoing(e.id, graph.friends) }
     fun send(id: String) {
         if (!vm.container.messages.sendGroupText(words.message(e), id)) return
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -168,9 +173,9 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Brand.Powder)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             LightStatusBarIcons()
-            EventPage(e, EventExtras(saved, e.phase(Time.now()) == EventPhase.ENDED, resort?.name, mine.isNotEmpty(), sent), words, sp, Cover, EventPageActions(
+            EventPage(e, EventExtras(going, s.book.canGo(e, Time.now()), e.phase(Time.now()) == EventPhase.ENDED, resort?.name, mine.isNotEmpty(), sent, s.book.messages(e.id), reported, friends), words, sp, Cover, EventPageActions(
                 back = back,
-                save = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); store.toggle(e); if (!saved) askNotifications() },
+                save = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); store.toggle(e); if (!going) askNotifications() },
                 calendar = { did("calendar"); addToCalendar(context, e, words, sp) },
                 group = { did("group"); if (mine.size == 1) send(mine[0].id) else groups = true },
                 share = {
@@ -180,9 +185,17 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
                 },
                 site = { did("site"); if (it.startsWith("https://") || it.startsWith("http://")) runCatching { uri.openUri(it) } },
                 map = { did("map"); openMap(context, it, e.venue ?: words.title(e)) },
-                resort = { did("resort"); vm.resortPage.value = resort }))
+                resort = { did("resort"); vm.resortPage.value = resort },
+                report = { id -> scope.launch { if (store.report(id)) reported = reported + id else Toast.makeText(context, sp.texts.couldntSendItTryAgain, Toast.LENGTH_LONG).show() } },
+                friends = { did("friends"); showFriends = true }))
         }
         NightStatusBar(scroll)
+    }
+    if (showFriends) ModalBottomSheet(onDismissRequest = { showFriends = false }, containerColor = Color.White) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("friends_going")) {
+            Text(sp.texts.eventFriendsGoingTitle, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Brand.Navy)
+            friends.forEach { FriendGoing(it) }
+        }
     }
     if (groups) ModalBottomSheet(onDismissRequest = { groups = false }) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {

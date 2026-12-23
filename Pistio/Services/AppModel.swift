@@ -188,7 +188,8 @@ final class AppModel {
         backup = DayBackupStore(server: server, logbook: logbook)
         weather = ConditionsStore(server: server)
         notificationSettings = NotificationSettings(server: server)
-        events = EventsStore(server: server)
+        let resorts = self.resorts
+        events = EventsStore(server: server) { await resorts.keep($0) }
         friends = ServerFriendsService(server: server)
         uploads = UploadStore(server: server)
         messages = QuickMessageStore(uploads: uploads, server: server)

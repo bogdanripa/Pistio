@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,7 +66,9 @@ fun PersonAvatar(name: String, picture: String?, size: Int = 38, ring: Color? = 
     ) {
         if (photo != null) Image(photo, null, Modifier.size(size.dp).clip(CircleShape), contentScale = ContentScale.Crop)
         else Text(clean.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" },
-            color = Color.White, fontFamily = PistioType.Display, fontSize = (size * 0.4 / androidx.compose.ui.platform.LocalDensity.current.fontScale).sp)
+            // Sized by the circle, not by the phone's text size: the line's height too, or large text pushes the letters out of it.
+            color = Color.White, fontFamily = PistioType.Display, maxLines = 1,
+            fontSize = with(LocalDensity.current) { (size * 0.4f).dp.toSp() }, lineHeight = with(LocalDensity.current) { (size * 0.6f).dp.toSp() })
     }
 }
 
