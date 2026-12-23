@@ -3,7 +3,7 @@ import Shared
 
 /// A tapped slope or lift: the slope card (approved mockup, Dec 22). A dark header in the slope's colour with its
 /// name and a live line, TAKE ME TO (only on location), "How is it right now?" one-tap tiles (only on location),
-/// what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
+/// "Closed for good?" (from anywhere), what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
 struct WaySheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -44,6 +44,12 @@ struct WaySheet: View {
                     }
                     if model.canReport { reportGrid(sp) }
                     NearbyReports(wayID: way.id, limit: 8, title: sp.texts.skierReports)
+                    // Not only on location: people who know the place know what's gone.
+                    ClosedForGoodView(card: ClosedForGood.shared.card(way: way, all: model.contributions.items(for: map.id),
+                                                                      online: Connectivity.shared.online, now: Date().epoch, sp: sp)) { answer in
+                        withAnimation(.snappy) { model.closedForGood(way, answer) }
+                        taps += 1
+                    }
                     links(d.leadsToLabel, d.leadsTo)
                     links(d.reachedFromLabel, d.reachedFrom)
                     huts(d, sp: sp)
@@ -53,6 +59,7 @@ struct WaySheet: View {
             }
         }
         .background(Color(uiColor: .systemGroupedBackground))
+        .sensoryFeedback(.success, trigger: taps)
         .sheet(isPresented: $naming) { NicknameSheet(way: way) }
         .sheet(isPresented: $problem) { ReportProblemSheet(way: way) }
         .sheet(isPresented: $correcting) {
@@ -215,7 +222,6 @@ struct WaySheet: View {
             EvenPairs(count: kinds.count) { reportTile(kinds[$0], sp: sp) }
             SentReport(way: way)
         }
-        .sensoryFeedback(.success, trigger: taps)
     }
 
     /// One line: colour icon square + name; once sent it fills with its colour and shows a ✓.
@@ -342,6 +348,61 @@ struct WaySheet: View {
         case .inferred: return sp.texts.inferredNotVerified
         default: return "OpenStreetMap"
         }
+    }
+}
+
+/// "Closed for good?" on the slope card: what's known, "It's closed" / "It still runs", and Undo.
+struct ClosedForGoodView: View {
+    let card: ClosedForGoodCard
+    let say: (ClosedAnswer) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var ink: Color { card.off ? .white : .brandInk }
+
+    var body: some View {
+        // Large text: the words get the card's whole width, under the icon, and the buttons stand under each other.
+        let head = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        let buttons = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        VStack(alignment: .leading, spacing: 12) {
+            head {
+                Image(systemName: "nosign").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(card.off ? Color.white.opacity(0.18) : Color(argb: 0xFF475569)))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(card.title.uppercased()).font(.display(20)).tracking(0.6).foregroundStyle(ink)
+                        .fitLines(nil).accessibilityAddTraits(.isHeader)
+                    Text(card.text).font(.body(14, .semibold)).foregroundStyle(ink.opacity(0.85)).fitLines(nil)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            buttons {
+                if let t = card.closed { choice(t, .closed, fill: .brandBlue, ink: .white, edge: nil) }
+                if let t = card.runs { choice(t, .runs, fill: .clear, ink: ink, edge: ink.opacity(0.35)) }
+                if let t = card.undo {
+                    choice(t, .undo, fill: .clear, ink: card.off ? .brandTeal : ink, edge: card.off ? .brandTeal : ink.opacity(0.35))
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true) // equally tall
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(card.off ? Color.brandNavy : Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("closedForGood")
+    }
+
+    private func choice(_ title: String, _ answer: ClosedAnswer, fill: Color, ink: Color, edge: Color?) -> some View {
+        Button { say(answer) } label: {
+            Text(title).font(.body(15, .heavy)).foregroundStyle(ink).fitLines(nil).multilineTextAlignment(.center)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
+                .background(RoundedRectangle(cornerRadius: 16).fill(fill))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(edge ?? .clear, lineWidth: 1.5))
+                .contentShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(TilePress())
+        .accessibilityIdentifier("closedForGood.\(answer.name.lowercased())")
     }
 }
 

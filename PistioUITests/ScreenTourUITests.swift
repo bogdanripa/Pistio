@@ -94,6 +94,14 @@ final class ScreenTourUITests: XCTestCase {
             if tap(id: "removeNickname") { shot("nickname-removed") }
             close()
         }
+        // Said on the phone only: this account has no server. The card stays, the slope leaves the map and the search.
+        for _ in 0..<4 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
+        if tap(id: "closedForGood.closed") {
+            sleep(1)
+            shot("slope-card-closed-for-good")
+            close()
+            shot("map-without-the-closed-slope")
+        }
     }
 
     func test04_recording_day() {
@@ -339,6 +347,22 @@ final class ScreenTourUITests: XCTestCase {
             sleep(2)
             shot("\(name)-largest-text")
         }
+        // The slope card, from the search.
+        tab(0)
+        guard tap(id: "topSearch") else { return }
+        let field = app.searchFields.firstMatch
+        guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
+        field.tap()
+        field.typeText("Rastkogel")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
+        guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
+        row.tap()
+        guard tap("showOnMap") else { return }
+        shot("slope-card-largest-text")
+        guard tap(id: "closedForGood.closed") else { return }
+        sleep(1)
+        shot("slope-card-closed-for-good-largest-text")
+        _ = tap(id: "closedForGood.undo")
     }
 
     func test12_my_messages() {
@@ -389,7 +413,7 @@ final class ScreenTourUITests: XCTestCase {
 
     private func press(_ e: XCUIElement, _ what: String, required: Bool) -> Bool {
         if !e.waitForExistence(timeout: 5) || !e.isHittable {
-            for _ in 0..<5 where !(e.exists && e.isHittable) { pageDown() }
+            for _ in 0..<12 where !(e.exists && e.isHittable) { pageDown() }
         }
         guard e.exists, e.isHittable else {
             if required {

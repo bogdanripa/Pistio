@@ -100,9 +100,9 @@ class PathsOverlay(private val styles: List<PathStyle>) : Overlay() {
  * the last two are kept (an area with other slopes closed is drawn anew).
  */
 object PisteLayersCache {
-    private val cache = LinkedHashMap<Triple<String, Int, Set<String>>, PisteLayers>()
+    private val cache = LinkedHashMap<Pair<String, Set<String>>, PisteLayers>()
 
-    fun cached(map: ResortMap, closed: Set<String>): PisteLayers? = synchronized(cache) { cache[Triple(map.id, map.ways.size, closed)] }
+    fun cached(map: ResortMap, closed: Set<String>): PisteLayers? = synchronized(cache) { cache[map.drawnKey to closed] }
 
     /** Builds (on the calling thread, so call it off the main thread) or returns the cached layers. */
     fun build(map: ResortMap, closed: Set<String>): PisteLayers {
@@ -112,7 +112,7 @@ object PisteLayersCache {
         android.util.Log.i("PistioPerf", "PisteLayers.build ${map.id}: ${map.ways.size} ways -> ${l.lineCount} lines in " +
             "${(System.nanoTime() - t0) / 1_000_000} ms; points per level ${(0 until PisteLayers.LEVEL_MAX_ZOOM.size).map { l.pointCount(it) }}")
         synchronized(cache) {
-            cache[Triple(map.id, map.ways.size, closed)] = l
+            cache[map.drawnKey to closed] = l
             while (cache.size > 2) cache.remove(cache.keys.first())
         }
         return l

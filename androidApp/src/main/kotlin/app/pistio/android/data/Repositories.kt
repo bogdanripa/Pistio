@@ -659,6 +659,9 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
     }
     fun confirm(id: String, user: String) = change { confirm(id, user, Time.now()) }
     fun dispute(id: String, user: String) = change { dispute(id, user, Time.now()) }
+    /** What [user] says about a slope or lift that may be closed for good. */
+    fun closedForGood(way: app.pistio.core.map.MapWay, answer: app.pistio.core.community.ClosedAnswer, map: ResortMap, user: String) =
+        change { app.pistio.core.community.ClosedForGood.say(answer, way, map, this, user, Time.now()) }
 
     /** Every report or correction made on this phone. */
     var onSubmit: (Contribution) -> Unit = {}
@@ -700,6 +703,18 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
         for (vote in book.nextVotes(map.id, user, Time.now())) {
             if (user != currentUser()) return
             if (exchange(vote)) received = true
+        }
+        // Said from home about a ski area that isn't open any more: the answer isn't about this map.
+        for (vote in book.nextVotesElsewhere(map.id, user, Time.now())) {
+            if (user != currentUser()) return
+            try {
+                server.wayReports(vote.area, vote)
+                change { delivered(vote, Time.now()) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                book.retryLater(vote, PistioServer.status(e), Time.now())
+            }
         }
         // A vote's answer is the whole list, so it counts as a fetch.
         if (received) { pacer.asked(map.id, Time.now()); return }

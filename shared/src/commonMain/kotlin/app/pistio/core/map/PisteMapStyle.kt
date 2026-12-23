@@ -113,7 +113,7 @@ object PisteMapStyle {
         // A run's label is its number, else its name. Grouped by that text, its difficulty and whether it is
         // a number, so a run named "7" and a run numbered 7 never share a group.
         fun labelOf(w: MapWay): String? = w.ref?.takeIf { it.isNotBlank() } ?: w.name?.takeIf { it.isNotBlank() }
-        val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 && labelOf(it) != null }
+        val pistes = map.ways.values.filter { it.type == WayType.PISTE && it.geometry.size >= 2 && !it.closedForGood && labelOf(it) != null }
         for ((key, parts) in pistes.groupBy { Triple(labelOf(it)!!.lowercase(), it.signedDifficulty, !it.ref.isNullOrBlank()) }) {
             val numbered = key.third
             val chosen = mutableListOf<Coordinate>()
@@ -134,7 +134,7 @@ object PisteMapStyle {
         }
 
         val stations = mutableListOf<Coordinate>()
-        for (lift in map.ways.values.filter { it.isLift && it.geometry.size >= 2 }) {
+        for (lift in map.ways.values.filter { it.isLift && it.geometry.size >= 2 && !it.closedForGood }) {
             val text = listOfNotNull(lift.ref, lift.name).joinToString(" ")
             if (text.isNotEmpty() && lift.length > 150) {
                 val mid = pointAlong(lift.geometry, 0.5)

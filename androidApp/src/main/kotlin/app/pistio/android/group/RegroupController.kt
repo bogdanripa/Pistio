@@ -105,7 +105,7 @@ class RegroupController(
     private fun placeName(map: ResortMap, p: Coordinate, s: Speech): String {
         map.pointsOfInterest.filter { it.coordinate.distanceTo(p) < 80 }.minByOrNull { it.coordinate.distanceTo(p) }
             ?.let { return s.poiName(it, map) }
-        map.ways.values.filter { it.type == WayType.LIFT && it.geometry.first().distanceTo(p) < 100 }
+        map.ways.values.filter { it.type == WayType.LIFT && !it.closedForGood && it.geometry.first().distanceTo(p) < 100 }
             .minByOrNull { it.geometry.first().distanceTo(p) }
             ?.let { return s.texts.theBottomOfLower(nickname = s.nickname(it) ?: s.shortName(it), nickname2 = s.nickname(it) ?: s.officialName(it)) }
         return s.texts.yourPosition
