@@ -260,7 +260,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test09_more_and_settings() {
-        launch()
+        launch(["-demoPace", "YES"])
         tab(3)
         sleep(1)
         shot("more")
@@ -341,12 +341,16 @@ final class ScreenTourUITests: XCTestCase {
 
     /// The four tabs at the largest text.
     func test11_largest_text() {
-        launch(["-demoGroup", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        launch(["-demoGroup", "YES", "-demoPace", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         for (i, name) in ["ski", "friends", "logbook", "more"].enumerated() {
             tab(i)
             sleep(2)
             shot("\(name)-largest-text")
         }
+        if tap("settings") { for i in 1...9 {
+            pageDown()
+            shot("settings-largest-text-\(i)")
+        } }
         // The slope card, from the search.
         tab(0)
         guard tap(id: "topSearch") else { return }

@@ -507,7 +507,6 @@
   "lastSeenLower": "ultima dată",
   "lastSeenMinAgo": "{name}: ultima dată acum {mins} min",
   "later": "Mai târziu",
-  "learnedFromYourRecordedDays": "Învățat din zilele tale; alea recente contează cel mai mult.",
   "leave": "Ieși din {name}?",
   "leaveGroup": "Ieși din grup",
   "leaveTheSlopeAndWalk": "Ieși de pe pârtie și mergi pe jos",
@@ -767,6 +766,14 @@
     "few": "{first}, {second} și încă {n} prieteni sunt deja pe pârtie. Hai și tu!",
     "other": "{first}, {second} și încă {n} de prieteni sunt deja pe pârtie. Hai și tu!"
   },
+  "paceAgainstTheMedian": {
+    "one": "1× e schiorul median din Pistio; mai mult înseamnă mai rapid. Calculat săptămânal, deocamdată dintr-un schior. Viteza ta vine din zilele tale; alea recente contează cel mai mult.",
+    "few": "1× e schiorul median din Pistio; mai mult înseamnă mai rapid. Calculat săptămânal, deocamdată din {n} schiori. Viteza ta vine din zilele tale; alea recente contează cel mai mult.",
+    "other": "1× e schiorul median din Pistio; mai mult înseamnă mai rapid. Calculat săptămânal, deocamdată din {n} de schiori. Viteza ta vine din zilele tale; alea recente contează cel mai mult."
+  },
+  "paceCount": "Pune și ritmul meu în mediană",
+  "paceCountHelp": "Oprit până îl pornești tu. Trimitem doar viteza ta pe fiecare culoare și pe plat, nu și unde ai schiat. Ceilalți nu-ți văd nici numele, nici cifrele.",
+  "paceNothingToCompare": "Pe {plural}: prea puțini schiori ca să comparăm",
   "partlyCloudy": "Parțial noros",
   "password": "Parolă",
   "pathKind": "legătură",

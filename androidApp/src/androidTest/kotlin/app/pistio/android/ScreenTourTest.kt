@@ -268,6 +268,7 @@ class ScreenTourTest {
 
     @Test fun t09_moreAndSettings() {
         start(T.AWAY)
+        samplePace()
         step("more") {
             vm { it.tab.value = Tab.MORE }
             shot("09-more")
@@ -319,7 +320,12 @@ class ScreenTourTest {
             vm { it.closedForGood(lift, ClosedAnswer.CLOSED) }
             Thread.sleep(500)
             shot("11-lift-card-closed-for-good-largest-text")
-            vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
+            vm { it.closedForGood(lift, ClosedAnswer.UNDO); it.selectedWay.value = null }
+        }
+        step("settings, largest text") {
+            samplePace()
+            vm { it.tab.value = Tab.MORE }
+            repeat(12) { down(); shot("11-settings-largest-text-${it + 1}") }
         }
     }
 
@@ -344,6 +350,9 @@ class ScreenTourTest {
             shot("14-ski-route-map")
         }
     }
+
+    /** Settings > Your pace with a season behind it. */
+    private fun samplePace() = T.inst.runOnMainSync { T.c.setPace(app.pistio.core.routing.PaceBook.sample()) }
 
     @Test fun t12_myMessages() {
         start(T.AWAY, "demogroup", "demomine")
