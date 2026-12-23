@@ -90,10 +90,11 @@ class ScreenTourTest {
             vm { it.selectedWay.value = null }
         }
         step("lift") {
-            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift } ?: error("no lift")
+            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift && it.name == "Ahornbahn" } ?: error("no lift")
             vm { it.selectedWay.value = lift }
             rule.waitFor(hasTestTag("take_me_to"), 15_000)
-            shot("03-lift-card")
+            rule.waitFor(hasTestTag("lift_hours"))
+            shot("03-lift-card"); down(); shot("03-lift-card-below")
         }
     }
 
@@ -224,6 +225,19 @@ class ScreenTourTest {
                 if (tab == Tab.SKI) { microphone(); rule.waitText(texts.report) }
             }
         }
+        step("opening hours, largest text") {
+            reopenMore()
+            repeat(14) { if (!onScreen("resort_hours")) down() }
+            shot("11-settings-hours-largest-text")
+            val lift = T.c.mapState.value?.first?.ways?.values?.firstOrNull { it.isLift && it.name == "Ahornbahn" } ?: error("no lift")
+            vm { it.tab.value = Tab.SKI; it.selectedWay.value = lift }
+            rule.waitFor(hasTestTag("lift_hours"), 15_000)
+            shot("11-lift-card-largest-text"); down(); shot("11-lift-card-below-largest-text")
+            val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.id == "ska-249b71bbd0" }
+            vm { it.selectedWay.value = null; it.resortPage.value = area }
+            rule.waitFor(hasTestTag("resort_hours"), 15_000)
+            shot("11-resort-page-largest-text"); down(); shot("11-resort-page-below-largest-text")
+        }
     }
 
     private fun start(at: Coordinate, vararg switches: String, name: String = "Tester") {
@@ -265,6 +279,9 @@ class ScreenTourTest {
         vm { it.tab.value = Tab.MORE }
         rule.waitText(texts.settingsCommunity)
     }
+
+    private fun onScreen(tag: String): Boolean = rule.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes()
+        .any { it.boundsInWindow.height > 0 && it.boundsInWindow.bottom < T.device.displayHeight * 0.9 }
 
     private fun tapTag(tag: String) {
         rule.waitFor(hasTestTag(tag))

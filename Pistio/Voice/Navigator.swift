@@ -97,13 +97,13 @@ final class Navigator {
             Diag.log("routing", "route", ["to": name, "toNode": node.intValue, "from": me, "eta": r.duration, "distance": r.distance,
                 "steps": r.steps.map(\.wayId).joined(separator: ","),
                 "waits": r.steps.filter { $0.wait > 0 }.map { "\($0.wayId):\(Int($0.wait))\($0.liveWait ? "L" : "")" }.joined(separator: ","),
-                "liftsClosed": r.liftsClosed, "riding": riding?.id, "avoided": r.avoidedSlopes.joined(separator: ","), "profile": profileTag,
+                "liftsClosed": r.liftsClosed, "liftsOpenAt": r.liftsOpenAt, "liftsClosedAssumed": r.liftsClosedAssumed, "riding": riding?.id, "avoided": r.avoidedSlopes.joined(separator: ","), "profile": profileTag,
                 "ms": Int(Date().timeIntervalSince(t0) * 1000)])
             pending = nil; previewArea = nil
             rerouteGate.reset()
             if overview { showOverview(r, title: name) } else { follow(r, title: name, announce: announce && !r.liftsClosed) }
-            if r.liftsClosed {
-                reply(sp.texts.theLiftsHaveClosedFor(name: name))
+            if let closed = RouteAdvice.shared.closedReply(route: r, name: name, sp: sp) {
+                reply(closed)
             } else if !r.avoidedSlopes.isEmpty {
                 reply(sp.texts.onlyWayThereIncludes(route: r.avoidedSlopes.joined(separator: ", "))) }
             return true

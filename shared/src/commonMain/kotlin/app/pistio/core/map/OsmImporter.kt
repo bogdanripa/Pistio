@@ -179,6 +179,8 @@ object OsmImporter {
                 occupancy = tags["aerialway:occupancy"]?.toIntOrNull(),
                 rideTime = if (draft.type == WayType.LIFT) parseDuration(tags["aerialway:duration"])
                     ?.takeIf { Geo.pathLength(coords) / it in 0.3..12.0 } else null,
+                // Going up is what matters: the way down often stays open longer.
+                hours = if (draft.type == WayType.LIFT) tags["opening_hours:ascent"] ?: tags["opening_hours"] else null,
             )
             ways[wayId] = way
             val ids = refs.map { g.node(it, osmNodes.getValue(it)) }

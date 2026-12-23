@@ -10,12 +10,14 @@ import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortMap
+import app.pistio.core.routing.LiftHours
 import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Participant
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -128,10 +130,10 @@ class RoutingTest {
 
     @Test
     fun afterTheLiftsCloseTheRouteIsStillShownButMarked() {
-        val closed = cond.copy(liftsCloseAt = cond.now - 60)
-        val r = router.directions(SampleResort.bottom, node(SampleResort.top), SkierProfile.ADVANCED, closed)
-        assertNotNull(r)
-        kotlin.test.assertTrue(r.liftsClosed)
+        // 22:13 UTC, at an area whose hours nobody knows: past the usual closing time.
+        val closed = cond.copy(liftHours = LiftHours.today("sample", map, now, TimeZone.UTC))
+        val r = assertNotNull(router.directions(SampleResort.bottom, node(SampleResort.top), SkierProfile.ADVANCED, closed))
+        assertTrue(r.liftsClosed && r.liftsClosedAssumed)
     }
 
     @Test
@@ -158,7 +160,7 @@ class RoutingTest {
 
     @Test
     fun liftsClosedMakesTopUnreachable() {
-        assertNull(router.route(SampleResort.bottom, node(SampleResort.top), SkierProfile.ADVANCED, cond.copy(liftsCloseAt = now - 1)))
+        assertNull(router.route(SampleResort.bottom, node(SampleResort.top), SkierProfile.ADVANCED, cond.copy(liftHours = LiftHours.today("sample", map, now, TimeZone.UTC))))
         assertNotNull(router.route(SampleResort.bottom, node(SampleResort.top), SkierProfile.ADVANCED, cond))
     }
 

@@ -250,6 +250,45 @@ final class ScreenTourUITests: XCTestCase {
         shot("friends-offline")
     }
 
+    /// Opening hours, where they show: a lift's card, Settings and a resort's page, at the normal and the largest text.
+    func test12_opening_hours() {
+        for (size, name) in [([], ""), (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], "-largest-text")] {
+            launch(size)
+            _ = el("startButton").waitForExistence(timeout: 90)
+            if tap(id: "topSearch") {
+                let field = app.searchFields.firstMatch
+                _ = field.waitForExistence(timeout: 5)
+                field.tap()
+                field.typeText("Ahornbahn")
+                let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ahornbahn'")).firstMatch
+                if row.waitForExistence(timeout: 10) { row.tap() } else { XCTFail("the lift isn't found") }
+                sleep(1)
+                if tap("showOnMap") {
+                    XCTAssertTrue(el("liftHours").waitForExistence(timeout: 15), "no hours on the lift's card")
+                    shot("lift-card\(name)")
+                    app.scrollViews.firstMatch.swipeUp()
+                    shot("lift-card-below\(name)")
+                }
+            }
+            launch(size)
+            _ = el("startButton").waitForExistence(timeout: 90) // the map is open: Settings shows its hours
+            tab(3)
+            if tap("settings") {
+                for _ in 0..<12 where !(el("resortHours").exists && el("resortHours").isHittable) { pageDown() }
+                XCTAssertTrue(el("resortHours").exists, "no resort hours in Settings")
+                shot("settings-hours\(name)")
+            }
+            launch(size, at: Self.bucharest)
+            if tap(id: "exploreResorts") {
+                let sinaia = el("exploreRow_ska-249b71bbd0")
+                for _ in 0..<8 where !(sinaia.exists && sinaia.isHittable) { pageDown() }
+                if sinaia.exists { sinaia.tap() } else { XCTFail("Sinaia isn't in the list") }
+                XCTAssertTrue(el("resortHours").waitForExistence(timeout: 10), "no hours on the resort's page")
+                shot("resort-page-hours\(name)")
+            }
+        }
+    }
+
     /// The four tabs at the largest text.
     func test11_largest_text() {
         launch(["-demoGroup", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])

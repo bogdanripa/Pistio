@@ -602,8 +602,8 @@ struct SkiView: View {
                             Label(model.speech.texts.onlyWayThereIncludes(route: route.avoidedSlopes.joined(separator: ", ")), systemImage: "exclamationmark.triangle.fill")
                                 .font(.subheadline).foregroundStyle(.orange)
                         }
-                        if route.liftsClosed {
-                            Label(model.speech.texts.theLiftsHaveClosedForToday, systemImage: "moon.zzz")
+                        if let closed = RouteAdvice.shared.closedLine(route: route, sp: model.speech) {
+                            Label(closed, systemImage: "moon.zzz")
                                 .font(.subheadline).foregroundStyle(.orange)
                         }
                         if let area = model.navigator.previewArea {

@@ -172,8 +172,11 @@ struct WaySheet: View {
             let info = LiftWaitInfo.companion.of(way: way, profile: model.routingProfile, conditions: model.conditions,
                                                  today: model.recorder.isRecording ? model.todayQueues : nil, sp: sp)
             let busy = model.conditions.busyLine(liftId: way.id, sp: sp)
-            if queueNow != nil || !info.isEmpty || busy != nil {
+            if let map = model.map {
                 VStack(alignment: .leading, spacing: 8) {
+                    Label(LiftHours.companion.today(map: map, now: Date().epoch).liftLine(lift: way, sp: sp), systemImage: "clock.fill")
+                        .font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)
+                        .accessibilityIdentifier("liftHours")
                     if let e = queueNow {
                         // "Typical queue now", from skiers' measured waits and reports in the last half hour.
                         HStack(spacing: 8) {

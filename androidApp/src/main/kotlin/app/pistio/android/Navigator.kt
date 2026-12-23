@@ -126,14 +126,14 @@ class Navigator(
                 }
             Diag.log("routing", "route", mapOf("to" to name, "toNode" to node, "from" to me, "eta" to route.duration,
                 "distance" to route.distance, "steps" to route.steps.map { it.wayId }, "waits" to route.steps.filter { it.wait > 0 }.map { "${it.wayId}:${it.wait.toInt()}${if (it.liveWait) "L" else ""}" },
-                "liftsClosed" to route.liftsClosed, "riding" to riding?.id, "avoided" to route.avoidedSlopes, "profile" to profileTag(), "ms" to (System.nanoTime() - t0) / 1_000_000))
+                "liftsClosed" to route.liftsClosed, "liftsOpenAt" to route.liftsOpenAt, "liftsClosedAssumed" to route.liftsClosedAssumed, "riding" to riding?.id, "avoided" to route.avoidedSlopes, "profile" to profileTag(), "ms" to (System.nanoTime() - t0) / 1_000_000))
             pending = null
             rerouteGate.reset()
             if (overview) {
                 stop()
                 _active.value = ActiveRoute(route, name, remainingSeconds = route.duration, awaitingStart = true)
             } else follow(route, name, announce && !route.liftsClosed)
-            if (route.liftsClosed) reply(s.texts.theLiftsHaveClosedFor(name))
+            if (route.liftsClosed) app.pistio.core.routing.RouteAdvice.closedReply(route, name, s)?.let { reply(it) }
             else if (route.avoidedSlopes.isNotEmpty()) reply(s.texts.onlyWayThereIncludes(route.avoidedSlopes.joinToString()))
             return true
         }
