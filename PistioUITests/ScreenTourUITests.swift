@@ -285,7 +285,7 @@ final class ScreenTourUITests: XCTestCase {
 
     /// Dotted: the slopes and lifts that are closed today, and nothing else. A route's lifts and walks are whole lines.
     func test12_closed_today() {
-        launch(["-demoClosed", "YES", "-zoomTo", "47.164,11.842,4000", "-zoomAfter", "20"])
+        launch(["-demoClosed", "YES", "-zoomTo", "47.165,11.805,4500", "-zoomAfter", "20"])
         guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
         sleep(25)
         shot("ski-closed-today")
@@ -301,6 +301,9 @@ final class ScreenTourUITests: XCTestCase {
         guard tap("showOnMap"), tap(id: "takeMeTop") else { return }
         sleep(5)
         shot("ski-route")
+        close() // the steps' sheet, off the route
+        sleep(3)
+        shot("ski-route-map")
     }
 
     /// The four tabs at the largest text.
