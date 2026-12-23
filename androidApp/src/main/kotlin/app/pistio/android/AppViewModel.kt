@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.pistio.core.Coordinate
 import app.pistio.core.Time
+import app.pistio.core.community.ClosedAnswer
 import app.pistio.core.community.Contribution
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.map.MapWay
@@ -192,19 +193,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return ReportResult(true, way, null)
     }
 
-    enum class ClosedAnswer { CLOSED, RUNS, UNDO }
-
     /** "Closed for good?" about [way], from anywhere. It goes to the server at once if it can, else with the next round. */
     fun closedForGood(way: MapWay, answer: ClosedAnswer) {
         val map = map ?: return
-        val now = Time.now()
-        val said = app.pistio.core.community.ClosedForGood.about(way, contributions.forResort(map.id))
-        when (answer) {
-            ClosedAnswer.CLOSED -> if (said != null) contributions.confirm(said.id, userId)
-                else contributions.submit(app.pistio.core.community.ClosedForGood.report(way, map.id, userId, now))
-            ClosedAnswer.RUNS -> said?.let { contributions.dispute(it.id, userId) }
-            ClosedAnswer.UNDO -> said?.let { contributions.withdraw(it.id, userId) }
-        }
+        contributions.closedForGood(way, answer, map, userId)
         Diag.log("report", "closed_for_good", mapOf("answer" to answer.name, "way" to way.id))
         container.sendReports()
     }

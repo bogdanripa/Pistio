@@ -27,23 +27,36 @@ CREATE INDEX IF NOT EXISTS locations_area_activity ON locations (area, updated_a
 const positive = (v, fallback) => Number.isSafeInteger(+v) && +v > 0 ? +v : fallback;
 const validId = (v, max) => typeof v === 'string' && v.length <= max && v.trim() === v && !!v && !/[\x00-\x1f]/.test(v);
 
-export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin = async () => {}, adminHashes = [] }) {
+export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin = async () => {}, adminHashes = [], tellAfterMs = 60000 }) {
   const step = positive(env.COMMUNITY_SKIER_STEP, 50);
   const window = positive(env.COMMUNITY_ACTIVITY_SECONDS, HERE_S);
   const limit = createRateLimiter({ max: 30, windowMs: 60000 });
 
-  /** We hear about each slope or lift once when it's first reported, and once when enough people agree. */
+  /**
+   * We hear about each slope or lift once when it's first reported, and once when enough people agree. The pieces of
+   * one slope come right after each other, so what comes in within [tellAfterMs] is one message.
+   */
   const told = new Set();
+  let waiting = new Map(), sending = null;
   function tell(report, area) {
     const key = `${report.wayId}/${report.confirmed}`;
     if (told.has(key)) return;
     if (told.size > 5000) told.clear();
     told.add(key);
-    const osm = osmId(report.wayId);
-    notifyAdmin([`Closed for good? ${report.wayId}`,
-      `${report.confirmations} say it's closed for good, ${report.disputes} say it runs.${report.confirmed ? " It's off everyone's map in the app now." : ''}`,
-      `Area: ${area}`, ...(osm ? [`https://www.openstreetmap.org/way/${osm}`] : []),
-      `Decide: PUT /api/closed-ways/${report.wayId} {"closed":true,"area":"${area}","note":"source"}`].join('\n')).catch(() => {});
+    waiting.set(report.wayId, { ...report, area });
+    sending ??= setTimeout(send, tellAfterMs);
+    sending.unref?.();
+  }
+  function send() {
+    const all = [...waiting.values()];
+    waiting = new Map(); sending = null;
+    notifyAdmin([`Closed for good? ${all[0].wayId}${all.length > 1 ? ` and ${all.length - 1} more` : ''}`,
+      ...all.flatMap(({ wayId, area, confirmations, disputes, confirmed }) => {
+        const osm = osmId(wayId);
+        return ['', `${wayId}: ${confirmations} say it's closed for good, ${disputes} say it runs.${confirmed ? " It's off everyone's map in the app now." : ''}`,
+          `Area: ${area}`, ...(osm ? [`https://www.openstreetmap.org/way/${osm}`] : []),
+          `Decide: PUT /api/closed-ways/${wayId} {"closed":true,"area":"${area}","note":"source"}`];
+      })].join('\n')).catch(() => {});
   }
 
   // One snapshot replaces the client's previous list for this resort. Never return individual votes.

@@ -825,21 +825,11 @@ final class AppModel {
             authorId: userId, now: Date().epoch, reporterAccuracy: p?.horizontalAccuracy, poiId: nil))
     }
 
-    enum ClosedAnswer: String { case closed, runs, undo }
-
     /// "Closed for good?" about `way`, from anywhere. It goes to the server at once if it can, else with the next round.
     func closedForGood(_ way: MapWay, _ answer: ClosedAnswer) {
         guard let map else { return }
-        let said = ClosedForGood.shared.about(way: way, all: contributions.items(for: map.id))
-        switch answer {
-        case .closed:
-            if let said { contributions.confirm(said.id, by: userId) } else {
-                contributions.submit(ClosedForGood.shared.report(way: way, resortId: map.id, user: userId, now: Date().epoch))
-            }
-        case .runs: if let said { contributions.dispute(said.id, by: userId) }
-        case .undo: if let said { contributions.withdraw(said.id, by: userId) }
-        }
-        Diag.log("report", "closed_for_good", ["answer": answer.rawValue, "way": way.id])
+        contributions.closedForGood(way, answer, on: map, by: userId)
+        Diag.log("report", "closed_for_good", ["answer": answer.name, "way": way.id])
         Task { await syncReports() }
     }
 

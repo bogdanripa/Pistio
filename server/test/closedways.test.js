@@ -94,16 +94,20 @@ test('the admin needs nobody to agree, but can be outvoted', async () => {
 test('we hear about each one when it is first reported and when enough agree, never from test accounts', async () => {
   const mails = [];
   const routes = communityRoutes({ q: (t, p) => pool.query(t, p), readJson: async (r) => r.body, HttpError: Error, now: nowS, env: {},
-    notifyAdmin: async (t) => { mails.push(t); } });
+    notifyAdmin: async (t) => { mails.push(t); }, tellAfterMs: 200 });
+  const later = () => new Promise((r) => setTimeout(r, 400));
   const say = (me, v, wayId = 'osm-way-3') => routes['PUT /api/community/reports']({ body: { area, wayId, kind: GOOD, vote: v, observedAt: nowS() - 50 + ++tick } }, me);
   await say('google:ana', 'confirm'); await say('google:ana', 'withdraw'); await say('google:ana', 'confirm');
-  assert.equal(mails.length, 1);
+  await say('google:ana', 'confirm', 'osm-way-1'); await later();
+  assert.equal(mails.length, 1, 'the pieces of a slope are one message');
+  assert.match(mails[0], /osm-way-3 and 1 more\n/);
+  assert.match(mails[0], /way\/1\n/);
   assert.match(mails[0], /openstreetmap\.org\/way\/3/);
   assert.doesNotMatch(mails[0], /ana/);
-  await say('google:bob', 'confirm'); await say('google:cat', 'confirm');
+  await say('google:bob', 'confirm'); await say('google:cat', 'confirm'); await later();
   assert.equal(mails.length, 2);
   assert.match(mails[1], /off everyone's map/);
   await pool.query(`INSERT INTO users (id, name) VALUES ('review:apple', 'R') ON CONFLICT DO NOTHING`).catch(() => {});
-  await say('review:apple', 'confirm', 'osm-way-1').catch(() => {});
+  await say('review:apple', 'confirm', 'osm-way-2').catch(() => {}); await later();
   assert.equal(mails.length, 2);
 });

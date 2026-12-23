@@ -90,6 +90,7 @@ final class ScreenTourUITests: XCTestCase {
         // Said on the phone only: this account has no server. The card stays, the slope leaves the map and the search.
         for _ in 0..<4 where !el("closedForGood.closed").isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
         if tap(id: "closedForGood.closed") {
+            sleep(1)
             shot("slope-card-closed-for-good")
             close()
             shot("map-without-the-closed-slope")
@@ -278,6 +279,7 @@ final class ScreenTourUITests: XCTestCase {
         guard tap("showOnMap") else { return }
         shot("slope-card-largest-text")
         guard tap(id: "closedForGood.closed") else { return }
+        sleep(1)
         shot("slope-card-closed-for-good-largest-text")
         _ = tap(id: "closedForGood.undo")
     }

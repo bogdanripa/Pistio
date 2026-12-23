@@ -204,6 +204,9 @@ data class MapEdge(
     val boardsLift: Boolean,
 )
 
+/** How far apart (m) two pieces of one slope can be drawn, as where a lift line or a road cuts it. */
+private const val SLOPE_PIECE_GAP = 60.0
+
 /** The directed piste/lift network of one resort. */
 @Serializable
 data class ResortMap(
@@ -289,6 +292,31 @@ data class ResortMap(
     /** Share of catalog entries that have a name or number. */
     private fun slopeGroup(w: MapWay): String =
         "${w.ref?.trim()?.lowercase().orEmpty()}|${w.name?.trim()?.lowercase().orEmpty()}"
+
+    /**
+     * The whole slope [way] belongs to: the map often has it in pieces, all with its name and number. Only pieces that
+     * touch, so another slope with the same number across the mountain isn't one. A lift is just itself.
+     */
+    fun slopePieces(way: MapWay): List<MapWay> {
+        if (way.type != WayType.PISTE || !way.isNamed) return listOf(way)
+        val same = ways.values.filter { it.type == WayType.PISTE && it.id != way.id && slopeGroup(it) == slopeGroup(way) }.toMutableList()
+        val found = mutableListOf(way)
+        var i = 0
+        while (i < found.size) {
+            val at = found[i++]
+            val next = same.filter { touches(at, it) }
+            found += next
+            same -= next.toSet()
+        }
+        return found
+    }
+
+    private fun touches(a: MapWay, b: MapWay): Boolean {
+        fun ends(w: MapWay) = listOfNotNull(w.geometry.firstOrNull(), w.geometry.lastOrNull())
+        fun near(p: Coordinate, w: MapWay) =
+            (0 until w.geometry.size - 1).any { Geo.distanceToSegment(p, w.geometry[it], w.geometry[it + 1]) <= SLOPE_PIECE_GAP }
+        return ends(a).any { near(it, b) } || ends(b).any { near(it, a) }
+    }
 
     /** Changes when what's drawn does, for what is built once per map. */
     val drawnKey: String by lazy {

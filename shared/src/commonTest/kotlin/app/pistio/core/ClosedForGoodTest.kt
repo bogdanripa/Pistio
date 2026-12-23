@@ -2,7 +2,9 @@ package app.pistio.core
 
 import app.pistio.core.community.*
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.MapWay
 import app.pistio.core.map.OperatingStatus
+import app.pistio.core.map.WayType
 import app.pistio.core.map.PisteLayers
 import app.pistio.core.map.PisteMapStyle
 import app.pistio.core.routing.Router
@@ -93,5 +95,21 @@ class ClosedForGoodTest {
         book.delivered(book.nextVotesElsewhere("other", "me", now + 60).single(), now + 60)
         assertTrue(book.nextVotesElsewhere("other", "me", now + 60).isEmpty())
         assertFalse(shown())
+    }
+
+    @Test fun aSlopeInPiecesIsOneSlope() {
+        fun at(metres: Double) = Coordinate(46.0 + metres / 111_195.0, 11.0)
+        fun piece(id: String, from: Double, to: Double, name: String = "Lunga") =
+            MapWay(id, WayType.PISTE, name = name, ref = "7", geometry = listOf(at(from), at(to)))
+        val ways = listOf(piece("a", 0.0, 500.0), piece("b", 520.0, 900.0), piece("c", 900.0, 1_400.0),
+            piece("far", 3_000.0, 3_500.0), piece("other", 500.0, 520.0, name = "Corta"))
+        val map = base.copy(ways = ways.associateBy { it.id })
+        assertEquals(setOf("a", "b", "c"), map.slopePieces(ways[1]).map { it.id }.toSet())
+        ClosedForGood.say(ClosedAnswer.CLOSED, ways[1], map, book, "me", now)
+        val mine = map.applying(book.forResort(map.id), now)
+        assertEquals(setOf("far", "other"), mine.catalog.map { it.id }.toSet())
+        assertEquals(setOf("a", "b", "c"), book.nextVotes(map.id, "me", now).map { it.wayId }.toSet())
+        ClosedForGood.say(ClosedAnswer.UNDO, ways[0], mine, book, "me", now + 1)
+        assertEquals(5, map.applying(book.forResort(map.id), now + 1).catalog.size)
     }
 }

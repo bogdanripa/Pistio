@@ -40,7 +40,11 @@ final class ContributionStore {
     func confirm(_ id: String, by user: String) { book.confirm(id: id, user: user, now: Date().epoch); changed() }
     func dispute(_ id: String, by user: String) { book.dispute(id: id, user: user, now: Date().epoch); changed() }
 
-    func withdraw(_ id: String, by user: String) { book.withdraw(id: id, user: user, now: Date().epoch); changed() }
+    /// What `user` says about a slope or lift that may be closed for good.
+    func closedForGood(_ way: MapWay, _ answer: ClosedAnswer, on map: ResortMap, by user: String) {
+        ClosedForGood.shared.say(answer: answer, way: way, map: map, book: book, user: user, now: Date().epoch)
+        changed()
+    }
 
     @ObservationIgnored private let pacer = ReportPacer()
     @ObservationIgnored private var syncing = false

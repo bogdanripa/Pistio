@@ -354,7 +354,7 @@ struct WaySheet: View {
 /// "Closed for good?" on the slope card: what's known, "It's closed" / "It still runs", and Undo.
 struct ClosedForGoodView: View {
     let card: ClosedForGoodCard
-    let say: (AppModel.ClosedAnswer) -> Void
+    let say: (ClosedAnswer) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var ink: Color { card.off ? .white : .brandInk }
@@ -392,7 +392,7 @@ struct ClosedForGoodView: View {
         .accessibilityIdentifier("closedForGood")
     }
 
-    private func choice(_ title: String, _ answer: AppModel.ClosedAnswer, fill: Color, ink: Color, edge: Color?) -> some View {
+    private func choice(_ title: String, _ answer: ClosedAnswer, fill: Color, ink: Color, edge: Color?) -> some View {
         Button { say(answer) } label: {
             Text(title).font(.body(15, .heavy)).foregroundStyle(ink).fitLines(nil).multilineTextAlignment(.center)
                 .padding(.horizontal, 12).padding(.vertical, 10)
@@ -402,7 +402,7 @@ struct ClosedForGoodView: View {
                 .contentShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(TilePress())
-        .accessibilityIdentifier("closedForGood.\(answer.rawValue)")
+        .accessibilityIdentifier("closedForGood.\(answer.name.lowercased())")
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.pistio.core.community.ClosedAnswer
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Texts
 import org.junit.After
@@ -95,13 +96,13 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("take_me_to"), 15_000)
             shot("03-lift-card")
             // Said on the phone only: a guest's reports never leave it.
-            vm { it.closedForGood(lift, AppViewModel.ClosedAnswer.CLOSED) }
+            vm { it.closedForGood(lift, ClosedAnswer.CLOSED) }
             Thread.sleep(500)
             down(); shot("03-lift-card-closed-for-good")
             vm { it.selectedWay.value = null }
             Thread.sleep(1_500)
             shot("03-map-without-the-closed-lift")
-            vm { it.closedForGood(lift, AppViewModel.ClosedAnswer.UNDO) }
+            vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
         }
     }
 
@@ -238,10 +239,10 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("take_me_to"), 15_000)
             shot("11-lift-card-largest-text")
             repeat(6) { n -> down(); shot("11-lift-card-largest-text-${n + 1}") }
-            vm { it.closedForGood(lift, AppViewModel.ClosedAnswer.CLOSED) }
+            vm { it.closedForGood(lift, ClosedAnswer.CLOSED) }
             Thread.sleep(500)
             shot("11-lift-card-closed-for-good-largest-text")
-            vm { it.closedForGood(lift, AppViewModel.ClosedAnswer.UNDO) }
+            vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
         }
     }
 

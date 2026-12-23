@@ -659,7 +659,9 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
     }
     fun confirm(id: String, user: String) = change { confirm(id, user, Time.now()) }
     fun dispute(id: String, user: String) = change { dispute(id, user, Time.now()) }
-    fun withdraw(id: String, user: String) = change { withdraw(id, user, Time.now()) }
+    /** What [user] says about a slope or lift that may be closed for good. */
+    fun closedForGood(way: app.pistio.core.map.MapWay, answer: app.pistio.core.community.ClosedAnswer, map: ResortMap, user: String) =
+        change { app.pistio.core.community.ClosedForGood.say(answer, way, map, this, user, Time.now()) }
 
     /** Every report or correction made on this phone. */
     var onSubmit: (Contribution) -> Unit = {}
