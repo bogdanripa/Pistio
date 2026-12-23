@@ -39,6 +39,8 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
     private data class State(
         /** The day that last started by itself: once a day only. */
         val startedDay: String? = null,
+        /** When it did (epoch s), for Undo in the app. Null once undone. */
+        val startedAt: Double? = null,
         /** The ski area whose lifts are watched, and since which day. */
         val area: String? = null,
         val areaDay: String? = null,
@@ -56,6 +58,9 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
         /** Left the ski area with a day that started by itself: stop and save it. */
         STOP_DAY,
     }
+
+    /** Undo on the Ski screen, for a recording that started by itself. ASK: there's a real track to lose by now. */
+    enum class Undo { HIDDEN, AT_ONCE, ASK }
 
     /** [reason] is for the log. [checkAtStart]: too early now, so look again just after [FIRST_HOUR]. */
     data class Step(val action: Action, val reason: String, val checkAtStart: Boolean = false)
@@ -186,8 +191,28 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
     /** The day started by itself (or the phone wouldn't let it): no second try today. */
     fun started(day: String) { state = state.copy(startedDay = day) }
 
+    /** The day started by itself at [time] (epoch s), and is being recorded. */
+    fun started(day: String, time: Double) { state = state.copy(startedDay = day, startedAt = time) }
+
     /** The day that started by itself was stopped ([Action.STOP_DAY]): back at a ski area today, it may start again. */
-    fun stopped() { state = state.copy(startedDay = null) }
+    fun stopped() { state = state.copy(startedDay = null, startedAt = null) }
+
+    /** Undone, in the app or from the notification: nothing left to undo. */
+    fun undone() { state = state.copy(startedAt = null) }
+
+    /**
+     * Whether the recording on screen can be undone at [now]. [since]: its first point (null: none yet). One started by
+     * hand later the same day is somebody's choice, so not that one.
+     */
+    fun undo(now: Double, since: Double?): Undo {
+        val at = state.startedAt ?: return Undo.HIDDEN
+        val ours = since == null || since - at in -60.0..FIRST_POINT_S
+        return when {
+            !ours || now - at !in -60.0..<UNDO_S -> Undo.HIDDEN
+            now - at < UNDO_ASK_S -> Undo.AT_ONCE
+            else -> Undo.ASK
+        }
+    }
 
     /** Debug hooks and tests: a fence to fire by hand, with no cooldown. */
     fun debugFence(id: String, center: Coordinate) {
@@ -204,6 +229,11 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
         /** A burst ends after this long with no lift ride or run. */
         const val BURST_S = 5 * 60.0
         const val MAX_ACCURACY_M = 50.0
+        /** The Ski screen offers Undo this long, and asks first after [UNDO_ASK_S]. */
+        const val UNDO_S = 30 * 60.0
+        const val UNDO_ASK_S = 5 * 60.0
+        /** A recording's first point comes at most this long after it starts. */
+        private const val FIRST_POINT_S = 3 * 60.0
         const val MAX_ALTITUDE_ACCURACY_M = 30.0
     }
 }

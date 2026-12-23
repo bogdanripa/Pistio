@@ -472,7 +472,7 @@ final class PresenceMonitor: NSObject {
         let sign = auto.burstFix(s: sample, accuracy: location.horizontalAccuracy, altitudeAccuracy: location.verticalAccuracy)
         guard sign != SkiStartDetector.Sign.none else { return }
         endBurst(sign == SkiStartDetector.Sign.lift ? "lift" : "run")
-        auto.started(day: Self.localDay(Date()))
+        auto.started(day: Self.localDay(Date()), time: Date().epoch)
         disarmLiftFences(reason: "auto_started")
         model.selectedTab = .ski
         model.recorder.startRecording()
@@ -484,6 +484,26 @@ final class PresenceMonitor: NSObject {
         notifyAuto(title: name.map { sp.texts.startedYourSkiDayAt(name: $0) }
                        ?? sp.texts.startedYourSkiDay,
                    body: sp.texts.youreOnTheSlopesSo, undo: true)
+    }
+
+    /// Undo on the Ski screen: whether the recording there started by itself a little while ago.
+    var undo: AutoStart.Undo {
+        guard model.recorder.isRecording else { return .hidden }
+        #if DEBUG
+        // Screen tour: `-forceUndo YES`, as if the day had started by itself ten minutes ago.
+        if UserDefaults.standard.bool(forKey: "forceUndo") { return .ask }
+        #endif
+        return auto.undo(now: Date().epoch, since: model.recorder.points.first.map { KotlinDouble(value: $0.time) })
+    }
+
+    /// Not skiing after all: the recording goes, and nothing more starts (or reminds) today.
+    func undoAutoStart(from: String) {
+        Diag.log("presence", "auto_undo", ["points": model.recorder.points.count, "from": from])
+        model.recorder.discardRecording()
+        memory = policy.quietToday(memory: memory, localDay: Self.localDay(Date()))
+        auto.undone()
+        disarmLiftFences(reason: "undo")
+        center.removeDeliveredNotifications(withIdentifiers: ["pistio.presence.auto"])
     }
 
     private func notifyAuto(title: String, body: String, undo: Bool) {
@@ -579,9 +599,7 @@ final class PresenceMonitor: NSObject {
         if category == Self.autoCategory {
             Diag.log("presence", "auto_action", ["action": action])
             if action == "undo" {
-                // Not skiing after all: drop the recording, and no more automatic start (or reminders) today.
-                model.recorder.discardRecording()
-                memory = policy.quietToday(memory: memory, localDay: Self.localDay(Date()))
+                undoAutoStart(from: "notification")
             } else { model.selectedTab = .ski }
             center.removeDeliveredNotifications(withIdentifiers: ["pistio.presence.auto"])
             return
