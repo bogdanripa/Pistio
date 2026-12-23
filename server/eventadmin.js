@@ -116,12 +116,13 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log
 
   /** What was sent in, for staff to read: an organizer's looks like the public form's, and a change says what differs. */
   function sentIn(s) {
+    const who = (rule, pin = { lat: 1, lon: 1 }) => (rule ? audienceSummary(rule, pin) : ''); // the pin is there once it's a draft
     if (!s.owner) return { id: s.id, at: s.at, photo: s.photo, data: s.data, show: wishText(s.data) };
     const { event: d, fields, notes } = s.data; const both = (v) => (v ? [...new Set([v.en, v.ro])].filter(Boolean).join('\n\n') : undefined);
-    const out = { id: s.id, at: s.at, photo: s.photo, owner: s.owner, show: '' };
+    const out = { id: s.id, at: s.at, photo: s.photo, owner: s.owner, show: s.event_id ? '' : who(d.audience) };
     if (!s.event_id) return { ...out, data: { ...d, title: d.title.en ?? d.title.ro, description: both(d.description), notes, mine: true } };
     const text = (v) => (v === undefined || v === null ? '' : typeof v === 'object' ? both(v) : v === true ? 'yes' : String(v));
-    return { ...out, data: { notes }, change: { event: s.event_id, title: s.now.title?.en ?? s.now.title?.ro, fields: fields.map((f) => [f, text(s.now[f]), text(d[f])]), data: withChanges(s.now, s.data) } };
+    return { ...out, data: { notes }, change: { event: s.event_id, title: s.now.title?.en ?? s.now.title?.ro, fields: fields.map((f) => [f, ...[s.now, d].map((x) => (f === 'audience' ? who(x[f]) : text(x[f])))]), data: withChanges(s.now, s.data) } };
   }
 
   const api = {

@@ -36,6 +36,12 @@
 <h3>Where</h3>
 <div class="row"><label class="field"><span class="name">Resort or town</span><input name="locality" maxlength="120" placeholder="Start typing, like Sinaia"></label><label class="field"><span class="name">Country</span><select name="country"></select></label></div>
 <label class="field"><span class="name">Venue <small>optional: bar, slope, hotel</small></span><input name="venue" maxlength="120" placeholder="The bar at the gondola"></label>
+<fieldset id="show"><legend>Who sees it</legend><p class="hint">A festival is one event over several days, for a whole country. Each concert or party in it is an event of its own, for people who are there.</p>
+<label class="tick"><input type="radio" name="show" value="country"><span>Skiers from <b data-from></b>, and everyone who’s there</span></label>
+<div class="more" id="fromPart"><label class="field"><span class="name">Which country</span><select name="showFrom"></select></label></div>
+<label class="tick"><input type="radio" name="show" value="resort"><span>Only people in <b data-place></b>, while they’re there</span></label>
+<label class="tick"><input type="radio" name="show" value="everyone"><span>All skiers in Pistio</span></label>
+<label class="tick" id="samePart" hidden><input type="radio" name="show" value="same"><span></span></label></fieldset>
 <h3>Details</h3>
 <label class="field"><span class="name">Website or tickets <small>optional</small></span><input name="url" maxlength="500" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://"></label>
 <div class="row"><label class="field"><span class="name">Price <small>optional</small></span><input name="price" maxlength="60" placeholder="50 lei"></label><label class="tick"><input type="checkbox" name="free"><span>It’s free</span></label></div>

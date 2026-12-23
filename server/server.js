@@ -340,6 +340,7 @@ export function createApp({
   resortBoxes = new Map(Object.entries(PRESETS)),
   briefingTiming = {},
   eventLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
+  partnerLimit = createRateLimiter({ max: 60, windowMs: 3600 * 1000 }), // a festival's concerts, one after the other
   eventOptions = {},
   env = process.env,
   backupStore = createStore(env),
@@ -476,7 +477,7 @@ export function createApp({
 
   // Organizers of events, at /partners: anyone with a Google account, and only their own events.
   const partners = accountRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, api: PARTNERS_API, cookieName: PARTNERS_COOKIE, pages: PARTNERS_PAGES,
-    roles: () => ({ organizer: true }), parts: { events: { handle: partnerEvents({ ...eventCtx, admin: eventStaff }) } } });
+    roles: () => ({ organizer: true }), parts: { events: { handle: partnerEvents({ ...eventCtx, limit: partnerLimit, admin: eventStaff }) } } });
 
   const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore,
     onRecording: (me, day) => badgeStep('day', () => syncBadgeDay(pool, me, day, resortBoxes, now())) });
