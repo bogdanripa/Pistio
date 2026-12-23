@@ -5,8 +5,7 @@
 // it or cancelling it tells the people who saved it (events.js); anything else changes quietly.
 
 import { noticeText } from './events.js';
-import { draftOf, wishText } from './eventsubmit.js';
-import { SNOW_FEST } from './events-seed.js';
+import { draftOf, placeOf, wishText } from './eventsubmit.js';
 import { AVAILABILITY, CATEGORIES, COUNTRIES, audienceSummary, changedFields, cleanEvent, countryName, dateRange, discoverableUntil, interval, isMaterial, isReschedule,
   localParts, matches, reminder, slugOf } from './eventrules.js';
 
@@ -45,9 +44,9 @@ export function preview(input, t) {
   return out;
 }
 
-export function eventAdmin({ q, pool, HttpError, readJson, now, log = console }) {
+export function eventAdmin({ q, pool, HttpError, readJson, now, maps = null, log = console }) {
   const row = (e) => ({ id: e.id, slug: e.slug, status: e.status, data: e.data, version: e.version, publishedAt: e.published_at,
-    startsAt: e.starts_at, endsAt: e.ends_at, cover: e.cover_version ? `${PATH}/cover/${e.id}?v=${e.cover_version}` : null, seeded: !!e.seed_key, saves: e.saves });
+    startsAt: e.starts_at, endsAt: e.ends_at, cover: e.cover_version ? `${PATH}/cover/${e.id}?v=${e.cover_version}` : null, saves: e.saves });
 
   /** One change to one listing, with its line in the history, or nothing at all. */
   async function change(id, version, email, work) {
@@ -68,20 +67,19 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, log = console })
     } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
   }
 
-  async function create(email, data, { action = 'create', seedKey = null, photo = null } = {}) {
+  async function create(email, data, { action = 'create', photo = null } = {}) {
     const t = now(); const base = slugOf(data.title?.en, data.startDate);
     const times = data.startDate && data.tz ? interval(data) : {};
     for (let n = 1; n < 50; n++) {
       const slug = n > 1 ? `${base}-${n}` : base;
-      const r = (await q(`INSERT INTO events (slug, seed_key, data, starts_at, ends_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT DO NOTHING RETURNING *`,
-        [slug, seedKey, JSON.stringify(data), times.startsAt ?? null, times.endsAt ?? null, t])).rows[0];
+      const r = (await q(`INSERT INTO events (slug, data, starts_at, ends_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5) ON CONFLICT DO NOTHING RETURNING *`,
+        [slug, JSON.stringify(data), times.startsAt ?? null, times.endsAt ?? null, t])).rows[0];
       if (r) {
         await q('INSERT INTO event_history (event_id, at, staff, action) VALUES ($1, $2, $3, $4)', [r.id, t, email, action]);
         if (!photo) return row(r);
         await q('INSERT INTO event_covers (event_id, type, bytes) VALUES ($1, $2, $3)', [r.id, 'image/jpeg', photo]);
         return row((await q('UPDATE events SET cover_version = $2 WHERE id = $1 RETURNING *', [r.id, Date.now()])).rows[0]);
       }
-      if (seedKey && (await q('SELECT 1 FROM events WHERE seed_key = $1', [seedKey])).rowCount) return null;
     }
     throw new HttpError(409, 'no_free_address');
   }
@@ -143,6 +141,9 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, log = console })
         }
         return { set, action: b.action, changes };
       });
+      // Its resort's map is ready before anyone taps through. Only for what staff published: a stranger's form fetches nothing.
+      const spot = data.pin ?? placeOf(data);
+      if (event.status === 'published' && spot) maps?.prepare(spot).catch((e) => log.error('events: map', e.message));
       return { event, problems };
     },
 
@@ -163,13 +164,6 @@ export function eventAdmin({ q, pool, HttpError, readJson, now, log = console })
         else await c.query('DELETE FROM event_covers WHERE event_id = $1', [e.id]);
         return { set: { cover_version: bytes ? Date.now() : null }, action: bytes ? 'cover' : 'cover_removed' };
       }) };
-    },
-
-    /** The Snow Fest listings as drafts, once each; those that have started are left out. */
-    'POST seed': async (_p, email) => {
-      let added = 0;
-      for (const s of SNOW_FEST) if (discoverableUntil(s.data) > now() && await create(email, cleanEvent(s.data).data, { action: 'import', seedKey: s.key })) added++;
-      return { added };
     },
   };
 

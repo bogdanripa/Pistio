@@ -19,7 +19,6 @@ export const EVENTS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   slug text NOT NULL UNIQUE,
-  seed_key text UNIQUE,
   status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'postponed', 'cancelled', 'archived')),
   data jsonb NOT NULL,
   starts_at double precision,

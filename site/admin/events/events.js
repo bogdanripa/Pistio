@@ -94,7 +94,7 @@
     const of = current, d = read(), p = await call('preview', { data: d }).catch(() => null); if (!p || of !== current) return;
     // A new event isn't red all over before anyone typed a thing.
     problems(of.id || of.tried ? p.problems : Object.fromEntries(Object.entries(p.problems).filter(([k]) => k !== 'audience' && f.elements[k]?.value))); $('summary').textContent = p.audience;
-    rows($('times'), p.times || []); rows($('examples'), (p.examples || []).map(([w, y]) => [w, y ? 'Sees it' : 'Doesn’t see it']));
+    rows($('times'), p.times || []); $('timesPart').hidden = !p.times; rows($('examples'), (p.examples || []).map(([w, y]) => [w, y ? 'Sees it' : 'Doesn’t see it']));
     $('noticesPart').hidden = !p.notices; $('notices').replaceChildren(...(p.notices || []).map((n) => el('div', { className: 'push' }, el('b', { textContent: n.title }), n.body)));
     const dates = (p.times?.[0]?.[1] || ' / ').split(' / '), cover = photo ? photo.url : photo === false ? null : current.cover;
     $('cards').replaceChildren(...['en', 'ro'].map((l, i) => el('div', { className: 'look' }, ...(cover ? [el('img', { src: cover, alt: d.coverAlt[l] })] : []), el('div', {}, el('small', { textContent: [dates[i], d.startTime].filter(Boolean).join(', ') || 'No date yet' }), el('b', { textContent: d.title[l] || 'No title yet' }),
@@ -132,10 +132,9 @@
   const pic = F.photoField(f.querySelector('.snap'), (p) => {
     photo = p === undefined ? null : p || false; $('rightsLine').hidden = !p; $('rights').checked = false; say(p === undefined ? 'We can’t read this photo. Try another one.' : ''); if (current) later();
   });
-  F.suggestResorts(f.elements.locality, f.elements.country); F.finishAddress(f.elements.url);
+  F.suggestResorts(f.elements.locality, f.elements.country, (r) => { f.elements.lat.value = r.lat; f.elements.lon.value = r.lon; }); F.finishAddress(f.elements.url);
   f.elements.free.addEventListener('change', free); f.addEventListener('input', later); f.addEventListener('submit', (e) => e.preventDefault());
   $('new').onclick = () => edit({ data: { tz: 'Europe/Bucharest' } });
-  $('seed').onclick = async () => { try { const { added } = await call('seed', {}); await load(); say(added ? `${added} drafts added. Check the dates, places and links on snow-fest.ro before publishing.` : 'They’re all here already.', 'said'); } catch (e) { tell('said')(e); } };
   try { for (const z of Intl.supportedValuesOf('timeZone')) $('zones').append(el('option', { value: z })); } catch { /* typed by hand */ }
 
   start('events', async () => {

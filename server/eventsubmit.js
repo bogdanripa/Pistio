@@ -41,19 +41,22 @@ const TOWNS = [
 ];
 
 let areas = null;
-/** The catalog's ski areas, and those towns: json, { resorts: [[name, country]] } with each name once per country, and pins, "name\tcountry" -> its middle. */
+const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const placeKey = (name, country) => `${plain(name)} ${country}`;
+/** The catalog's ski areas and those towns: find, a place's name and middle by what's typed; json, { resorts: [[name, country, lat, lon]] }, each name once per country. */
 function catalog() {
   if (areas) return areas;
   const file = [new URL('./skiareas.tsv', import.meta.url), new URL('../shared/catalog/skiareas.tsv', import.meta.url)].find((f) => existsSync(f));
   const rows = file ? readFileSync(file, 'utf8').trim().split('\n').slice(1).map((l) => l.split('\t')).filter((r) => r[1] && COUNTRIES.includes(r[2])) : [];
   const middle = (a, b) => Number(((Number(a) + Number(b)) / 2).toFixed(4));
-  const pins = new Map(rows.map((r) => [`${r[1]}\t${r[2]}`, { lat: middle(r[3], r[5]), lon: middle(r[4], r[6]) }]));
-  for (const [name, country, lat, lon] of TOWNS) {
-    for (const k of pins.keys()) if (k.startsWith(`${name}\t`)) pins.delete(k);
-    pins.set(`${name}\t${country}`, { lat, lon });
-  }
-  return (areas = { pins, json: JSON.stringify({ resorts: [...pins.keys()].map((k) => k.split('\t')) }) });
+  const towns = new Set(TOWNS.map(([name]) => plain(name))); const all = new Map();
+  for (const [, name, country, s, w, n, e] of rows) if (!towns.has(plain(name)) && !all.has(placeKey(name, country))) all.set(placeKey(name, country), [name, country, middle(s, n), middle(w, e)]);
+  for (const t of TOWNS) all.set(placeKey(t[0], t[1]), t);
+  return (areas = { find: (name, country) => all.get(placeKey(name, country)), json: JSON.stringify({ resorts: [...all.values()] }) });
 }
+
+/** Where a listing without a pin is, going by its resort or town; null when that isn't a place we know. */
+export function placeOf(d) { const p = d.locality && catalog().find(d.locality, d.country); return p ? { lat: p[2], lon: p[3] } : null; }
 
 /** [name, longest]: the texts of the form. */
 const TEXTS = [['title', 120], ['description', 1500], ['venue', 120], ['locality', 120], ['organizer', 120], ['price', 60], ['notes', 1000]];
@@ -101,9 +104,9 @@ export function cleanSubmission(b, today) {
 
 /** A draft from a submission, pinned to the middle of its resort when we know it. The Romanian text and, where a country has several, the time zone are for staff to add. */
 export function draftOf(d) {
-  let zones = [];
+  let zones = []; const place = catalog().find(d.locality, d.country);
   try { const l = new Intl.Locale(`und-${d.country}`); zones = l.getTimeZones?.() ?? l.timeZones ?? []; } catch { /* left empty */ }
-  return cleanEvent({ ...d, title: { en: d.title }, description: d.description ? { en: d.description } : undefined, tz: zones.length === 1 ? zones[0] : undefined, pin: catalog().pins.get(`${d.locality}\t${d.country}`), audience: wish(d) }).data;
+  return cleanEvent({ ...d, locality: place?.[0] ?? d.locality, title: { en: d.title }, description: d.description ? { en: d.description } : undefined, tz: zones.length === 1 ? zones[0] : undefined, pin: place && { lat: place[2], lon: place[3] }, audience: wish(d) }).data;
 }
 
 export function eventSubmitRoutes({ q, HttpError, readJson, now, RAW, env, clientIp, limit, notifyAdmin = async () => {}, fetcher = fetch, log = console }) {
@@ -150,7 +153,7 @@ export function eventSubmitRoutes({ q, HttpError, readJson, now, RAW, env, clien
 
 // --- The page --------------------------------------------------------------------------------------------------------
 
-const STYLE = `#done{scroll-margin-top:120px}.add h1{font-size:clamp(40px,8vw,80px)}#add{display:grid;gap:18px;margin:0}#add h2{margin:18px 0 0}#add p{margin:0}
+const STYLE = `#done{scroll-margin-top:120px}.add h1{font-size:clamp(40px,8vw,80px)}#add{display:grid;gap:18px;margin:0}#add h2{margin:18px 0 0}#add>p{margin:0}
 #said{font-weight:800;color:#a32108}#said:empty{display:none}#add>button{justify-self:start;border:0;cursor:pointer;font-family:inherit;min-height:52px}#add>button[disabled]{opacity:.6}@media(max-width:560px){#add>button{justify-self:stretch;justify-content:center}}`;
 
 const SCRIPT = `
@@ -211,8 +214,8 @@ function formPage(key, from) {
   const countries = COUNTRIES.map((c) => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'en'));
   const form = `<form id="add" novalidate>
 ${field('Name of the event', '<input name="title" maxlength="120" required placeholder="Night race under the lights">')}
-<div class="row pair">${field('First day', '<input type="date" name="startDate" required>')}${field('Last day', '<input type="date" name="endDate">', 'optional')}</div>
-<div class="row pair">${field('Starts at', '<input type="time" name="startTime">', 'optional, local time')}${field('Ends at', '<input type="time" name="endTime">', 'optional')}</div>
+<div class="row">${field('First day', '<input type="date" name="startDate" required>')}${field('Last day', '<input type="date" name="endDate">', 'optional')}</div>
+<div class="row pair">${field('Starts at', '<input type="time" name="startTime">', 'optional')}${field('Ends at', '<input type="time" name="endTime">', 'optional')}</div>
 <div class="row">${field('Resort or town', '<input name="locality" maxlength="120" required placeholder="Start typing, like Sinaia">')}${field('Country', `<select name="country" required><option value="">Choose…</option>${options(countries)}</select>`)}</div>
 <h2>Tell us more</h2><p>All optional. The more we know, the sooner it’s up.</p>
 ${field('What happens', '<textarea name="description" maxlength="1500" placeholder="What people will do, who it’s for, what to bring"></textarea>', 'up to 1,500 characters')}

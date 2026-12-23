@@ -5,7 +5,7 @@ window.PistioForms = (() => {
   const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ł/g, 'l').replace(/ø/g, 'o').replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   let list = null;
   const resorts = () => (list ??= fetch('/api/resort-names').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then((j) => j.resorts.map(([name, country]) => ({ name, country, key: plain(name) }))).catch(() => { list = null; return []; }));
+    .then((j) => j.resorts.map(([name, country, lat, lon]) => ({ name, country, lat, lon, key: plain(name) }))).catch(() => { list = null; return []; }));
 
   /** The best few for what's typed: names that begin with it, then names with a word that does. */
   function find(all, typed, max = 7) {
@@ -73,7 +73,7 @@ window.PistioForms = (() => {
     input.addEventListener('change', async () => {
       const file = input.files[0]; if (!file) return;
       const mine = ++turn; now = shrink(file); now.catch(() => {});
-      try { const p = await now; if (mine !== turn) return; draw(p.url, p.width < 1000 ? `${NOTE} It’s only ${p.width} pixels wide, so it may look blurry.` : NOTE); changed(p); } catch { if (mine === turn) { draw(null, ''); changed(undefined); } }
+      try { const p = await now; if (mine !== turn) return; draw(p.url, `${file.name}. ` + (p.width < 1000 ? `${NOTE} It’s only ${p.width} pixels wide, so it may look blurry.` : NOTE)); changed(p); } catch { if (mine === turn) { draw(null, ''); changed(undefined); } }
     });
     drop.addEventListener('click', () => { turn++; now = Promise.resolve(null); input.value = ''; draw(null, ''); changed(null); });
     return { input, photo: () => now, show(url) { turn++; now = Promise.resolve(null); input.value = ''; draw(url, url ? NOTE : ''); } };
