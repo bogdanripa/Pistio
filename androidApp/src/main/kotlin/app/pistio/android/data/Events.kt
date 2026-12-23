@@ -2,7 +2,7 @@ package app.pistio.android.data
 
 import android.content.Context
 import android.content.res.Resources
-import androidx.core.util.AtomicFile
+import android.util.AtomicFile
 import androidx.core.util.writeText
 import app.pistio.android.Diag
 import app.pistio.core.Time
@@ -52,9 +52,10 @@ class EventsRepository(private val context: Context, private val server: PistioS
     private var placedAt = 0.0
 
     init {
-        val book = if (demo != null) DemoEvents.book(demo, Time.now())
+        val scene = demo
+        val book = if (scene != null) DemoEvents.book(scene, Time.now())
             else EventBook.parse(runCatching { file.readFully().decodeToString() }.getOrNull())
-        _state = MutableStateFlow(State(book, failed = demo == "failed"))
+        _state = MutableStateFlow(State(book, failed = scene == "failed"))
         state = _state.asStateFlow()
     }
 
