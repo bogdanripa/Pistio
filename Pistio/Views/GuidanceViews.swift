@@ -42,7 +42,7 @@ struct GuidanceBanner: View {
                             Text(d < 1000 ? "\(Int((d / 10).rounded() * 10)) m" : Format.distance(d)).font(.title2.bold().monospacedDigit())
                         }
                         Text(nav.next?.short_ ?? texts.followTheRouteTo + " " + (nav.title ?? texts.yourDestination))
-                            .font(.subheadline.weight(.medium)).lineLimit(2)
+                            .font(.subheadline.weight(.medium)).fitLines(3, scale: 0.85)
                     }
                 }
                 Spacer(minLength: 0)

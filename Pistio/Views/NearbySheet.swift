@@ -84,7 +84,7 @@ struct NearbySheet: View {
                 .background(Color.brandBlue, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(Nearby.shared.title(option: o, s: sp))
-                    .font(.body.weight(.semibold)).foregroundStyle(Color.brandInk).lineLimit(2)
+                    .font(.body.weight(.semibold)).foregroundStyle(Color.brandInk).fitName()
                 Text(Nearby.shared.detail(option: o, need: panel.need, s: sp, away: panel.away))
                     .font(.subheadline).foregroundStyle(Color(uiColor: .secondaryLabel))
             }

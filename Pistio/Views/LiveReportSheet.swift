@@ -36,11 +36,11 @@ struct WayBadge: View {
                 Circle().fill(Color(argb: PisteMapStyle.shared.pisteColor(d: way.difficulty))).frame(width: 14, height: 14)
                     .overlay(Circle().stroke(.white, lineWidth: 1.5)).frame(width: 20, height: 20)
             }
-            Text(model.speech.shortName(way: way)).font(.body(13, .bold)).foregroundStyle(Color.brandNavy).fitLines(2)
+            Text(model.speech.shortName(way: way)).font(.body(13, .bold)).foregroundStyle(Color.brandNavy).fitName()
         }
         .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
-        .background(Capsule().fill(Color.brandPowder))
-        .overlay(Capsule().stroke(Color.brandNavy.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.brandPowder))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.brandNavy.opacity(0.08)))
     }
 }
 

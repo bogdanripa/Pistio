@@ -11,6 +11,21 @@ extension View {
     func fitLines(_ lines: Int?, scale: CGFloat = 1) -> some View {
         modifier(FitLines(lines: lines, scale: scale))
     }
+
+    /// The name of a slope, a lift or a hut in a list that scrolls: two lines, and as many as it needs at the
+    /// accessibility text sizes ("Albastră 14 Penken Tappenalm" takes three on an iPhone SE).
+    func fitName(scale: CGFloat = 1) -> some View {
+        modifier(FitName(scale: scale))
+    }
+}
+
+private struct FitName: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let scale: CGFloat
+
+    func body(content: Content) -> some View {
+        content.fitLines(textSize.isAccessibilitySize ? nil : 2, scale: textSize.isAccessibilitySize ? 1 : scale)
+    }
 }
 
 private struct FitLines: ViewModifier {
