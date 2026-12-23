@@ -475,8 +475,11 @@ final class ScreenTourUITests: XCTestCase {
             if tap(id: "sendReport") {
                 sleep(1)
                 shot("closed-for-good-sent-largest-text")
-                for _ in 0..<4 where !el("closedForGood.undo").isHittable { pageDown() }
-                _ = tap(id: "closedForGood.undo")
+                // The slope card behind this page has an Undo too: the one that can be tapped.
+                let undos = app.buttons.matching(identifier: "closedForGood.undo")
+                let undo = { undos.allElementsBoundByIndex.first { $0.isHittable } }
+                for _ in 0..<4 where undo() == nil { pageDown() }
+                if let u = undo() { u.tap() } else { XCTFail("no Undo to tap") }
                 sleep(1)
             }
         }
@@ -514,6 +517,7 @@ final class ScreenTourUITests: XCTestCase {
     /// Town names on the map of a big ski area: all of it on screen, closer, and one village (where they're gone).
     func test16_town_names_on_the_map() {
         for (id, slug, search) in [("ska-68b126bc31", "les-3-vallees", "Trois"), ("ska-b66cd0bd82", "val-thorens", "Val Thorens")] {
+            Self.running = nil // from the start: the area before is still open on the Ski tab
             launch(at: Self.bucharest)
             guard tap(id: "exploreResorts") else { return }
             let field = app.searchFields.firstMatch
