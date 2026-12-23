@@ -80,7 +80,7 @@ fun headingItems(vm: AppViewModel, f: Friend): List<MapItem> {
         router.directions(f.position, riding, node, vm.navigator.profile(), vm.container.conditions())?.geometry
     }.getOrNull() ?: listOf(f.position, h.coordinate)
     return listOf(
-        MapItem.Line(line, Brand.Blue.copy(alpha = 0.75f), 10f, dash = floatArrayOf(18f, 14f)),
+        MapItem.Line(line, Brand.Blue.copy(alpha = 0.75f), 10f),
         MapItem.Pin(h.coordinate, FriendLive.headingTitle(h, vm.container.speech())),
     )
 }

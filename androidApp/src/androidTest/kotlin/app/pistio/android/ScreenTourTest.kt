@@ -339,6 +339,28 @@ class ScreenTourTest {
         }
     }
 
+    /** Dotted: the slopes and lifts that are closed today, and nothing else. A route's lifts and walks are whole lines. */
+    @Test fun t14_closedToday() {
+        start(mayrhofen, "closed")
+        step("closed today") { rule.waitFor(hasTestTag("start_panel"), 120_000)
+            Thread.sleep(4_000)
+            // Penken, with slopes of every colour, below the search bar and above the Start panel.
+            T.panMap(scenario, Coordinate(47.1650, 11.8050), 14.5)
+            Thread.sleep(6_000)
+            shot("14-ski-closed-today")
+        }
+        step("route") {
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            val way = map.ways.values.firstOrNull { it.name?.contains("Rastkogel", ignoreCase = true) == true } ?: map.ways.values.first { !it.isLift }
+            vm { it.navigateTo(way, app.pistio.core.routing.WayEnd.TOP) }
+            Thread.sleep(5_000)
+            shot("14-ski-route")
+            T.device.pressBack() // the steps' sheet, off the route
+            Thread.sleep(3_000)
+            shot("14-ski-route-map")
+        }
+    }
+
     /** Settings > Your pace with a season behind it. */
     private fun samplePace() = T.inst.runOnMainSync { T.c.setPace(app.pistio.core.routing.PaceBook.sample()) }
 

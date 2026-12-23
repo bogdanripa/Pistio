@@ -19,6 +19,8 @@ for phone in ${PHONES:-small regular}; do
     slug=$phone-$lang
     SHOTS="$OUT/$slug" GRADLE_EXTRA="-Pandroid.testInstrumentationRunnerArguments.tourLang=$lang" \
       androidApp/uitest/run_android_tests.sh ScreenTourTest > "$OUT/$slug.log" 2>&1 || rc=1
+    # The app's own lines, for a screen that didn't come (a map that didn't load).
+    grep -aiE "pistio|AndroidRuntime" androidApp/build/outputs/uitest-logcat.txt > "$OUT/$slug.logcat.txt" 2>/dev/null
     python3 tools/screens/sheet.py "$OUT/$slug" "$OUT/$slug.jpg"
     grep -E "AssertionError: |Tests [0-9]+/|error: |e: |What went wrong" "$OUT/$slug.log" | sed 's/.*AssertionError: /- /' | sort -u > "$OUT/$slug.txt"
     cat "$OUT/$slug.txt"

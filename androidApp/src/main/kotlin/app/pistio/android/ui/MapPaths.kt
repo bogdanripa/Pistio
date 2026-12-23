@@ -1,7 +1,6 @@
 package app.pistio.android.ui
 
 import android.graphics.Canvas
-import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -62,8 +61,6 @@ class PathStyle(
     val color: Int,
     /** Screen pixels. */
     val width: Float,
-    val dash: FloatArray? = null,
-    val round: Boolean = true,
 )
 
 /**
@@ -75,8 +72,7 @@ class PathsOverlay(private val styles: List<PathStyle>) : Overlay() {
     private val origin = first?.let { GeoPoint(it.latitude, it.longitude) }
     private val paths: List<Path>
     private val screen = styles.map { Path() }
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
-    private val dashes = styles.map { st -> st.dash?.let { DashPathEffect(it, 0f) } }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
     private val tmp = Point()
     private val m = Matrix()
 
@@ -94,8 +90,6 @@ class PathsOverlay(private val styles: List<PathStyle>) : Overlay() {
             paths[i].transform(m, screen[i])
             paint.color = st.color
             paint.strokeWidth = st.width
-            paint.strokeCap = if (st.round) Paint.Cap.ROUND else Paint.Cap.BUTT
-            paint.pathEffect = dashes[i]
             canvas.drawPath(screen[i], paint)
         }
     }
@@ -103,22 +97,22 @@ class PathsOverlay(private val styles: List<PathStyle>) : Overlay() {
 
 /**
  * [PisteLayers] per ski area, built once off the main thread and shared by every map (Ski tab, Logbook):
- * the last two areas are kept.
+ * the last two are kept (an area with other slopes closed is drawn anew).
  */
 object PisteLayersCache {
-    private val cache = LinkedHashMap<String, PisteLayers>()
+    private val cache = LinkedHashMap<Pair<String, Set<String>>, PisteLayers>()
 
-    fun cached(map: ResortMap): PisteLayers? = synchronized(cache) { cache[map.drawnKey] }
+    fun cached(map: ResortMap, closed: Set<String>): PisteLayers? = synchronized(cache) { cache[map.drawnKey to closed] }
 
     /** Builds (on the calling thread, so call it off the main thread) or returns the cached layers. */
-    fun build(map: ResortMap): PisteLayers {
-        cached(map)?.let { return it }
+    fun build(map: ResortMap, closed: Set<String>): PisteLayers {
+        cached(map, closed)?.let { return it }
         val t0 = System.nanoTime()
-        val l = PisteLayers.build(map)
+        val l = PisteLayers.build(map, closed)
         android.util.Log.i("PistioPerf", "PisteLayers.build ${map.id}: ${map.ways.size} ways -> ${l.lineCount} lines in " +
             "${(System.nanoTime() - t0) / 1_000_000} ms; points per level ${(0 until PisteLayers.LEVEL_MAX_ZOOM.size).map { l.pointCount(it) }}")
         synchronized(cache) {
-            cache[map.drawnKey] = l
+            cache[map.drawnKey to closed] = l
             while (cache.size > 2) cache.remove(cache.keys.first())
         }
         return l

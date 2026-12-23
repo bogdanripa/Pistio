@@ -254,6 +254,13 @@ fun RoutingConditions.applying(contributions: List<Contribution>, policy: Modera
     return copy(closedWays = closed, queueDelay = queues)
 }
 
+/**
+ * The slopes and lifts to draw as closed today: closed on the map itself, or by verified reports still standing.
+ * Not the ones that only stopped for the evening: at night everything would be.
+ */
+fun ResortMap.closedToday(contributions: List<Contribution>, now: Double): Set<String> =
+    closedWays + RoutingConditions(now).applying(contributions.filter { it.resortId == id && it.kind == ContributionKind.CLOSURE }).closedWays
+
 /** "Typical queue now": what the community's recent measurements and reports say about one lift. */
 data class QueueEstimate(val liftId: String, val seconds: Double, val samples: Int, val latestAt: Double) {
     val minutes: Int get() = kotlin.math.round(seconds / 60).toInt()

@@ -228,7 +228,7 @@ object SpeedBands {
 
 /**
  * One run or lift ride of today's track. Draw [LiveTrackLines.units] one after another, each whole (a run's thin
- * light edge, then its colours; a lift's cable, then its dashes): a later run then covers the edges of the runs it
+ * light edge, then its colours; a lift's cable, then its light core): a later run then covers the edges of the runs it
  * crosses or laps, so ten laps of one piste read as the latest lap, not as a band of stacked dark outlines.
  */
 class TrackUnit(
@@ -249,9 +249,9 @@ object TrackStyle {
     const val WIDTH = 5.0
     /** The light edge each side of it: thin, so the colour (not the edge) is what you see. */
     const val CASING_EDGE = 0.75
-    /** A lift's dark cable and its light dashes, as shares of [WIDTH]. */
+    /** A lift's dark cable and the light line along its middle, as shares of [WIDTH]. */
     const val LIFT_CABLE = 0.6
-    const val LIFT_DASH = 0.4
+    const val LIFT_CORE = 0.4
     /** The Logbook's line for one picked run or lift, as a share of [WIDTH]: a touch wider, the rest steps back. */
     const val PICKED = 1.35
 
@@ -259,7 +259,7 @@ object TrackStyle {
     fun casingWidth(width: Double): Double = width + 2 * CASING_EDGE
 }
 
-/** Today's track as the live map draws it: descents by speed band over a light edge, lifts dashed. */
+/** Today's track as the live map draws it: descents by speed band over a light edge, lifts as cables. */
 class LiveTrackLines(
     /** Descents, one line each: the light edge ([SpeedBands.CASING]) drawn under the coloured lines. */
     val casings: List<List<Coordinate>>,

@@ -313,7 +313,7 @@ struct DayDetailView: View {
     }
 }
 
-/// The day's track on the resort: each run in its slope's colour with a white edge, lifts dark and dashed,
+/// The day's track on the resort: each run in its slope's colour with a white edge, lifts dark,
 /// over the faded piste map. With `selected` that run or lift stands out and the camera fits it.
 private struct DayMapView: View {
     @Environment(AppModel.self) private var model
@@ -332,7 +332,7 @@ private struct DayMapView: View {
         GeometryReader { geo in
         Map(position: $position, interactionModes: interactive ? .all : []) {
             if let resort, let layers = MapLayerCache.shared.layers(for: resort) {
-                ResortOverlay(layers: layers, zoom: 13, faded: true, stretch: stretch)
+                ResortOverlay(layers: layers, zoom: 13, faded: true, stretch: stretch, showClosed: false)
                 // Annotations: drawn above the track's lines, like on the live map.
                 PisteLabels(labels: (labels ?? layers.labelSet).labels(zoom: zoom, view: viewBox))
             }
@@ -367,7 +367,7 @@ private struct DayTrackOverlay: MapContent {
         let id: Int
         let coords: [CLLocationCoordinate2D]
         let color: Color
-        let dashed: Bool
+        let lift: Bool
     }
 
     private struct Speed: Identifiable {
@@ -376,7 +376,7 @@ private struct DayTrackOverlay: MapContent {
         let band: Int
     }
 
-    /// One piece of the day, drawn whole: a run's edge and colours (or its slope's colour), a lift's edge and dashes.
+    /// One piece of the day, drawn whole: a run's edge and colours (or its slope's colour), a lift's edge and dark line.
     private struct Unit: Identifiable {
         let id: String
         let lift: Bool
@@ -389,7 +389,7 @@ private struct DayTrackOverlay: MapContent {
         // A break has no track of its own: picking one marks the spot and leaves the whole day drawn.
         let focus = selected.flatMap { i in i < insights.entries.count && !insights.entries[i].isBreak ? i : nil }
         let off = insights.pieces.enumerated().filter { focus != nil && Int($0.element.entry) != focus }.map { i, p in
-            Piece(id: i, coords: p.path.map(\.cl), color: Color(argb: p.color), dashed: p.dashed)
+            Piece(id: i, coords: p.path.map(\.cl), color: Color(argb: p.color), lift: p.lift)
         }
         let dim = insights.speedLines.enumerated().filter { focus != nil && Int($0.element.entry) != focus }.map { i, l in
             Speed(id: i, coords: l.coordinates.map(\.cl), band: Int(l.band))
@@ -407,9 +407,9 @@ private struct DayTrackOverlay: MapContent {
         let w: Double = focus == nil ? style.WIDTH : style.WIDTH * style.PICKED
         let round = StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round)
         // Everything else steps back when one run or lift is picked.
-        ForEach(off.filter(\.dashed)) { p in
+        ForEach(off.filter(\.lift)) { p in
             MapPolyline(coordinates: p.coords).stroke(p.color.opacity(0.22),
-                style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: [5, 5]))
+                style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         }
         ForEach(dim) { l in
             MapPolyline(coordinates: l.coords).stroke(Color.speedBand(l.band).opacity(0.25), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
@@ -419,7 +419,7 @@ private struct DayTrackOverlay: MapContent {
             if u.lift {
                 MapPolyline(coordinates: u.line).stroke(.white, style: StrokeStyle(lineWidth: w * 0.55 + 3, lineCap: .round, lineJoin: .round))
                     .mapOverlayLevel(level: .aboveLabels)
-                MapPolyline(coordinates: u.line).stroke(u.color, style: StrokeStyle(lineWidth: w * 0.55, lineCap: .butt, dash: [6, 5]))
+                MapPolyline(coordinates: u.line).stroke(u.color, style: StrokeStyle(lineWidth: w * 0.55, lineCap: .round, lineJoin: .round))
                     .mapOverlayLevel(level: .aboveLabels)
             } else {
                 MapPolyline(coordinates: u.line).stroke(Color.trackCasing, style: StrokeStyle(lineWidth: style.casingWidth(width: w), lineCap: .round, lineJoin: .round))
