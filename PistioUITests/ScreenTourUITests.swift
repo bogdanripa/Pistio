@@ -457,6 +457,14 @@ final class ScreenTourUITests: XCTestCase {
         shot("event-sent")
         for _ in 0..<2 { app.swipeDown(velocity: .fast) }
         _ = tap(id: "back") // an event's page has no tab bar
+        // One I'm going to, with messages from its organizer.
+        if tap(id: "eventRow") {
+            shot("event-going")
+            for _ in 0..<2 { pageDown() }
+            shot("event-going-below")
+            for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+            _ = tap(id: "back")
+        }
         tab(1)
         sleep(2)
         if tap(id: "groupRow") { shot("group-chat-with-event") }
