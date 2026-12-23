@@ -26,6 +26,7 @@ object SlopeCard {
      * is none, an invitation (only if [canReport]: exploring from afar can't report).
      */
     fun liveLine(way: MapWay, reports: List<Contribution>, now: Double, canReport: Boolean, sp: Speech): String {
+        if (ClosedForGood.about(way, reports)?.let { ClosedForGood.applies(it, now) } == true) return sp.texts.closedForGood
         val mine = reports.filter { it.wayId == way.id && it.visibleReport(now) }.sortedByDescending { it.createdAt }
         val first = mine.firstOrNull()
             ?: return if (canReport) sp.texts.noReportsRightNowBe

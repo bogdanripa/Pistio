@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.core.Time
+import app.pistio.core.community.ClosedForGood
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.community.LiveReportStyle
 import app.pistio.core.community.LiveReports
@@ -86,7 +87,7 @@ private val LiveGlass = Color(0xD11A2338)
 /**
  * A tapped slope or lift: the slope card (approved mockup, Dec 22). Dark header in the slope's colour with its
  * name and a live line, TAKE ME TO (only on location), "How is it right now?" one-tap tiles (only on location),
- * what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
+ * "Closed for good?" (from anywhere), what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -230,6 +231,14 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
             }
 
             NearbyReports(vm, sp, sp.texts.skierReports, way.id)
+
+            // Not only on location: people who know the place know what's gone.
+            val online by app.pistio.android.data.Connectivity.online.collectAsStateWithLifecycle()
+            val tick = LocalHapticFeedback.current
+            fun say(what: AppViewModel.ClosedAnswer) { vm.closedForGood(way, what); tick.performHapticFeedback(HapticFeedbackType.LongPress) }
+            ClosedForGoodView(ClosedForGood.card(way, all.filter { it.resortId == map.id }, online, now, sp),
+                onClosed = { say(AppViewModel.ClosedAnswer.CLOSED) }, onRuns = { say(AppViewModel.ClosedAnswer.RUNS) },
+                onUndo = { say(AppViewModel.ClosedAnswer.UNDO) })
 
             listOf(d.leadsToLabel to d.leadsTo, d.reachedFromLabel to d.reachedFrom).filter { it.second.isNotEmpty() }.forEach { (label, ways) ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

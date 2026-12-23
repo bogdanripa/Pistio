@@ -40,6 +40,8 @@ final class ContributionStore {
     func confirm(_ id: String, by user: String) { book.confirm(id: id, user: user, now: Date().epoch); changed() }
     func dispute(_ id: String, by user: String) { book.dispute(id: id, user: user, now: Date().epoch); changed() }
 
+    func withdraw(_ id: String, by user: String) { book.withdraw(id: id, user: user, now: Date().epoch); changed() }
+
     @ObservationIgnored private let pacer = ReportPacer()
     @ObservationIgnored private var syncing = false
 
@@ -58,6 +60,17 @@ final class ContributionStore {
         for vote in votes {
             guard currentUser() == user else { return }
             if await exchange(map, user, server, vote) { received = true }
+        }
+        // Said from home about a ski area that isn't open any more: the answer isn't about this map.
+        for vote in book.nextVotesElsewhere(area: map.id, user: user, now: Date().epoch) {
+            guard currentUser() == user else { return }
+            do {
+                _ = try await server.wayReports(area: vote.area, vote: vote)
+                book.delivered(vote: vote, now: Date().epoch)
+                changed()
+            } catch {
+                book.retryLater(vote: vote, status: Int32(PistioServer.status(of: error)), now: Date().epoch)
+            }
         }
         // A vote's answer is the whole list, so it counts as a fetch.
         if received { pacer.asked(area: map.id, now: Date().epoch); return }

@@ -40,6 +40,7 @@ import { BRIEFING_SCHEMA, briefingRoutes } from './briefing.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
 import { WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
+import { closedWayRoutes } from './closedways.js';
 import { PROBLEM_SCHEMA, problemRoutes } from './problems.js';
 import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
@@ -450,7 +451,8 @@ export function createApp({
     },
     'GET /api/founders/progress': async (_req, me) => founderProgress(pool, me),
     ...briefing.routes,
-    ...communityRoutes({ q, readJson, HttpError, now, env }),
+    ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin }),
+    ...closedWayRoutes({ q, HttpError, readJson, str, now, adminKey: env.RELEASE_KEY, maps }),
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */
@@ -1121,7 +1123,7 @@ export function createApp({
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
     return { method, re, names, handler, open: ['GET /api/health', 'GET /download/pistio.apk', 'GET /api/android/latest', 'POST /api/testflight', 'POST /api/session', 'POST /api/auth/apple', 'POST /api/auth/review', 'POST /api/auth/test', 'POST /api/area', 'GET /api/photos/:id', 'POST /api/logs', 'GET /api/app/latest', 'POST /api/app/builds', 'PUT /api/webcams/:id',
-      'GET /api/message-reports/:id', 'PUT /api/message-reports/:id'].includes(key) };
+      'GET /api/message-reports/:id', 'PUT /api/message-reports/:id', 'GET /api/closed-ways', 'PUT /api/closed-ways/:id'].includes(key) };
   });
 
   // Starts waiting for their batch go out once due: a cheap server-side sweep (phones don't poll).

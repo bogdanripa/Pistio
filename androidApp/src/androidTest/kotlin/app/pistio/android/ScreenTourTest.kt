@@ -94,6 +94,11 @@ class ScreenTourTest {
             vm { it.selectedWay.value = lift }
             rule.waitFor(hasTestTag("take_me_to"), 15_000)
             shot("03-lift-card")
+            // Said on the phone only: a guest's reports never leave it.
+            vm { it.closedForGood(lift, AppViewModel.ClosedAnswer.CLOSED) }
+            Thread.sleep(500)
+            down(); shot("03-lift-card-closed-for-good")
+            vm { it.closedForGood(lift, AppViewModel.ClosedAnswer.UNDO) }
         }
     }
 

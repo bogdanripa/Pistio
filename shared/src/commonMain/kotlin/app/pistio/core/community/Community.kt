@@ -3,6 +3,7 @@ package app.pistio.core.community
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.LiftType
+import app.pistio.core.map.OperatingStatus
 import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortMap
@@ -26,6 +27,8 @@ enum class ContributionKind(val isTemporary: Boolean, /** Seconds without re-con
     LANDMARK(false, Double.POSITIVE_INFINITY),
     /** At a hut: "slope level", "stairs" or "none". */
     TOILETS(false, Double.POSITIVE_INFINITY),
+    /** Doesn't run any more, ever. Anyone who knows the place can say so, from anywhere (see [ClosedForGood]). */
+    CLOSED_FOR_GOOD(false, Double.POSITIVE_INFINITY),
     // Temporary conditions
     CLOSURE(true, 3 * 3600.0),
     LONG_QUEUE(true, 45 * 60.0),
@@ -48,6 +51,7 @@ enum class ContributionKind(val isTemporary: Boolean, /** Seconds without re-con
         POINT_OF_INTEREST -> sp.texts.restaurantMeetingPoint
         LANDMARK -> sp.texts.howToRecogniseIt
         TOILETS -> sp.texts.toilets
+        CLOSED_FOR_GOOD -> sp.texts.closedForGood
         CLOSURE -> sp.texts.closed
         LONG_QUEUE -> sp.texts.longQueue
         CROWDING -> sp.texts.crowded
@@ -64,6 +68,9 @@ enum class ContributionKind(val isTemporary: Boolean, /** Seconds without re-con
 
     /** Live, Waze-style conditions a skier reports with one tap. */
     val isLiveReport: Boolean get() = this in liveReports
+
+    /** Goes to the server as this person's vote, and comes back as what everyone there says ([WayVote]). */
+    val isShared: Boolean get() = isLiveReport || this == CLOSED_FOR_GOOD
 
     companion object {
         /** One-tap live reports, most common first (the order of the report grid). */
@@ -115,7 +122,8 @@ data class Contribution(
         status != ContributionStatus.REJECTED && now < createdAt + kind.lifetime
 
     fun communityConfirmed(now: Double): Boolean = evidence?.let {
-        visibleReport(now) && queuedVote == null && it.confirmed && now < it.refreshAt &&
+        val stands = visibleReport(now) || kind == ContributionKind.CLOSED_FOR_GOOD
+        stands && queuedVote == null && it.confirmed && now < it.refreshAt &&
             it.confirmations - it.disputes >= maxOf(2, it.required)
     } == true
 
@@ -164,7 +172,7 @@ data class ModerationPolicy(
         if (c.status == ContributionStatus.REJECTED) return ContributionStatus.REJECTED
         c.expiresAt?.let { if (now >= it) return ContributionStatus.EXPIRED }
         // Never promote a local report or trust a legacy VERIFIED flag for a community closure.
-        if (c.kind.isLiveReport && (c.kind == ContributionKind.CLOSURE || c.evidence != null || c.queuedVote != null)) {
+        if (c.kind == ContributionKind.CLOSED_FOR_GOOD || c.kind.isLiveReport && (c.kind == ContributionKind.CLOSURE || c.evidence != null || c.queuedVote != null)) {
             return if (c.communityConfirmed(now)) ContributionStatus.VERIFIED else ContributionStatus.PENDING
         }
         if ((c.disputes - c.confirmations).size >= disputesToReject && c.score <= 0) return ContributionStatus.REJECTED
@@ -182,6 +190,11 @@ fun ResortMap.applying(contributions: List<Contribution>, now: Double, policy: M
     val updated = ways.toMutableMap()
     val toiletReports = mutableListOf<Contribution>()
     for (c in contributions) {
+        if (c.resortId == id && c.kind == ContributionKind.CLOSED_FOR_GOOD) {
+            val way = updated[c.wayId]
+            if (way != null && ClosedForGood.applies(c, now)) updated[way.id] = way.copy(status = OperatingStatus.CLOSED, closedForGood = true)
+            continue
+        }
         if (c.resortId != id || c.kind.isTemporary || policy.evaluate(c, now) != ContributionStatus.VERIFIED) continue
         if (c.kind == ContributionKind.TOILETS) { toiletReports += c; continue }
         val wid = c.wayId ?: continue
@@ -337,13 +350,13 @@ class ContributionBook(initial: List<Contribution> = emptyList(), val policy: Mo
     fun forResort(resortId: String?): List<Contribution> = items.filter { it.resortId == resortId }
 
     fun pending(resortId: String?): List<Contribution> =
-        forResort(resortId).filter { it.status == ContributionStatus.PENDING && !it.kind.isLiveReport }.sortedByDescending { it.createdAt }
+        forResort(resortId).filter { it.status == ContributionStatus.PENDING && !it.kind.isShared }.sortedByDescending { it.createdAt }
 
     fun activeReports(resortId: String?): List<Contribution> =
         forResort(resortId).filter { it.visibleReport(app.pistio.core.Time.now()) || (it.kind == ContributionKind.QUEUE_TIME && it.status == ContributionStatus.VERIFIED) }
 
     fun submit(c: Contribution, now: Double) {
-        if (c.kind.isLiveReport && c.wayId != null) {
+        if (c.kind.isShared && c.wayId != null) {
             items.removeAll { it.resortId == c.resortId && it.wayId == c.wayId && it.kind == c.kind }
             items += c.withVote(c.authorId, "confirm", c.createdAt)
         } else items += c
@@ -388,11 +401,11 @@ class ContributionBook(initial: List<Contribution> = emptyList(), val policy: Mo
         if (sent != null) retryAt.remove(sent)
         val pending = votes(map.id, user, now).filterNot { it == sent }
         val fresh = snapshot.reports.mapNotNull { it.contribution(map, user, snapshot.required) }
-            .filter { it.visibleReport(now) }
+            .filter { it.visibleReport(now) || it.kind == ContributionKind.CLOSED_FOR_GOOD }
             .filterNot { c -> pending.any { it.wayId == c.wayId && it.kind == c.kind } }
         val before = all
         items.removeAll { c ->
-            c.resortId == map.id && c.kind.isLiveReport && c.wayId != null &&
+            c.resortId == map.id && c.kind.isShared && c.wayId != null &&
                 (c.queuedVote == null || (c.voter == user && c.queuedVote !in pending))
         }
         items += fresh
@@ -404,18 +417,34 @@ class ContributionBook(initial: List<Contribution> = emptyList(), val policy: Mo
     fun confirm(id: String, user: String, now: Double) =
         mutate(id, now) {
             val changed = it.copy(confirmations = it.confirmations + user, disputes = it.disputes - user)
-            if (it.kind.isLiveReport) changed.withVote(user, "confirm", now) else changed
+            if (it.kind.isShared) changed.withVote(user, "confirm", now) else changed
         }
 
     fun dispute(id: String, user: String, now: Double) =
         mutate(id, now) {
             val changed = it.copy(disputes = it.disputes + user, confirmations = it.confirmations - user)
             when {
-                !it.kind.isLiveReport -> changed
+                !it.kind.isShared -> changed
                 it.wayId == null -> changed.copy(status = ContributionStatus.REJECTED)
                 else -> changed.withVote(user, if (it.authorId == user) "withdraw" else "dispute", now)
             }
         }
+
+    /** Takes back what [user] said about it, whichever it was. */
+    fun withdraw(id: String, user: String, now: Double) =
+        mutate(id, now) { it.copy(confirmations = it.confirmations - user, disputes = it.disputes - user).withVote(user, "withdraw", now) }
+
+    /** What [user] said is closed for good at other ski areas than [area] and the server doesn't have yet: it goes from anywhere. */
+    fun nextVotesElsewhere(area: String, user: String, now: Double): List<WayVote> =
+        items.filter { it.voter == user && it.resortId != area }.mapNotNull { it.queuedVote }
+            .filter { it.kind == ContributionKind.CLOSED_FOR_GOOD && (retryAt[it] ?: 0.0) <= now }.take(5)
+
+    /** The server has [vote], about a ski area that isn't open now. */
+    fun delivered(vote: WayVote, now: Double) {
+        retryAt.remove(vote)
+        items.removeAll { it.queuedVote == vote && vote.vote == "withdraw" }
+        for (i in items.indices) if (items[i].queuedVote == vote) items[i] = items[i].copy(queuedVote = null, syncedAt = now)
+    }
 
     fun moderate(id: String, approve: Boolean, now: Double) =
         mutate(id, now) { it.copy(status = if (approve) ContributionStatus.VERIFIED else ContributionStatus.REJECTED) }

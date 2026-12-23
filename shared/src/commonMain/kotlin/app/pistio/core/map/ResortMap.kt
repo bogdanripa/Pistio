@@ -103,6 +103,8 @@ data class MapWay(
      * routing. Null when not worked out (then [difficulty]).
      */
     val slopeDifficulty: PisteDifficulty? = null,
+    /** Skiers say it doesn't run any more: off the drawn map and out of routes, still found by search. */
+    val closedForGood: Boolean = false,
 ) {
     /** The colour a slope is called by and shown in: [slopeDifficulty], else this way's own [difficulty]. */
     val signedDifficulty: PisteDifficulty? get() = slopeDifficulty ?: difficulty
@@ -288,6 +290,11 @@ data class ResortMap(
     private fun slopeGroup(w: MapWay): String =
         "${w.ref?.trim()?.lowercase().orEmpty()}|${w.name?.trim()?.lowercase().orEmpty()}"
 
+    /** Changes when what's drawn does, for what is built once per map. */
+    val drawnKey: String by lazy {
+        "$id/${ways.size}/" + ways.values.filter { it.closedForGood }.map { it.id }.sorted().joinToString(",")
+    }
+
     val namedCoverage: Double
         get() = if (catalog.isEmpty()) 0.0 else catalog.count { it.isNamed }.toDouble() / catalog.size
 
@@ -296,7 +303,7 @@ data class ResortMap(
     /** The slope or lift passing closest to a coordinate, within [maxDistance] metres. */
     /** Lifts and slopes within [maxDistance] of [to] as drawn, nearest first, one per name (a slope in pieces counts once). */
     fun waysNear(to: Coordinate, maxDistance: Double): List<MapWay> =
-        ways.values.filter { it.type != WayType.CONNECTOR && it.isNamed }.mapNotNull { way ->
+        ways.values.filter { it.type != WayType.CONNECTOR && it.isNamed && !it.closedForGood }.mapNotNull { way ->
             val g = way.geometry
             val d = (0 until g.size - 1).minOfOrNull { Geo.distanceToSegment(to, g[it], g[it + 1]) } ?: return@mapNotNull null
             if (d <= maxDistance) way to d else null
@@ -307,7 +314,7 @@ data class ResortMap(
         var best: MapWay? = null
         var bestD = maxDistance
         for (way in ways.values) {
-            if (way.type == WayType.CONNECTOR) continue
+            if (way.type == WayType.CONNECTOR || way.closedForGood) continue
             val g = way.geometry
             for (i in 0 until g.size - 1) {
                 val d = Geo.distanceToSegment(to, g[i], g[i + 1])

@@ -81,6 +81,10 @@ final class ScreenTourUITests: XCTestCase {
         shot("slope-card")
         app.scrollViews.firstMatch.swipeUp()
         shot("slope-card-below")
+        if tap(id: "closedForGood.closed", required: false) {
+            shot("slope-card-closed-for-good")
+            _ = tap(id: "closedForGood.undo", required: false)
+        }
         app.scrollViews.firstMatch.swipeUp()
         shot("slope-card-end")
         for (key, name) in [("nicknameIt", "nickname"), ("fixTheMap", "fix-the-map")] where tap(key, required: false) {
