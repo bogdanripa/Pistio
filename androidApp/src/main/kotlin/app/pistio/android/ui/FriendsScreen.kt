@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
@@ -258,6 +259,7 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
 }
 
 /** What you (or your group) call this lift or slope: add a name, change one or remove it. Opened from its card only. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> Unit) {
     val graph by vm.social.graph.collectAsStateWithLifecycle()
