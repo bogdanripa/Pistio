@@ -493,9 +493,11 @@ class ScreenTourTest {
         step("webcams") { rule.waitText(cams[0].name); down(); shot("14-webcams") }
         step("webcam page") {
             rule.tapText(cams[0].name)
-            shot("14-webcam-loading")
+            // A real page that never stops drawing: looking for cut texts would wait for it to stop, and fail.
+            Thread.sleep(500)
+            T.shot("14-webcam-loading")
             Thread.sleep(12_000)
-            shot("14-webcam-page")
+            T.shot("14-webcam-page")
             T.device.pressBack()
         }
         step("webcam offline") { rule.tapText(cams[1].name); rule.waitText(texts.checkYourInternetAndTry); shot("14-webcam-offline"); T.device.pressBack() }

@@ -499,7 +499,7 @@ struct EventDetailView: View {
                         Button { model.events.toggle(e); if !going { model.askForNotificationsIfNeeded() } } label: {
                             Label(going ? sp.texts.eventGoing : sp.texts.eventImGoing, systemImage: going ? "checkmark.circle.fill" : "figure.skiing.downhill")
                                 .font(.body(17, .heavy)).foregroundStyle(going ? Color.brandNight : .white)
-                                .frame(maxWidth: .infinity, minHeight: 56).background(going ? AnyShapeStyle(Color.brandTeal) : AnyShapeStyle(Color.brandBlue), in: Capsule())
+                                .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 56).background(going ? AnyShapeStyle(Color.brandTeal) : AnyShapeStyle(Color.brandBlue), in: Capsule())
                         }
                         .buttonStyle(TilePress()).sensoryFeedback(.success, trigger: going)
                         .accessibilityAddTraits(going ? .isSelected : []).accessibilityIdentifier("imGoing")
@@ -592,7 +592,7 @@ struct EventDetailView: View {
             HStack(spacing: 8) {
                 Text(at).font(.body(13)).foregroundStyle(CardColor.muted).fitLines(nil).frame(maxWidth: .infinity, alignment: .leading)
                 Button { report(m.id) } label: {
-                    Text(reported.contains(m.id) ? sp.texts.reportedTitle : sp.texts.report).font(.body(15, .heavy))
+                    Text(reported.contains(m.id) ? sp.texts.reportedTitle : sp.texts.reportMessage).font(.body(15, .heavy))
                         .foregroundStyle(reported.contains(m.id) ? CardColor.muted : Color.brandLink)
                         .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
                 }

@@ -450,7 +450,7 @@ final class ScreenTourUITests: XCTestCase {
         if tap("toilets") {
             sleep(1)
             shot("toilets-nearby-largest-text")
-            for i in 1...2 { pageDown(x: 0.02); shot("toilets-nearby-largest-text-\(i)") }
+            for i in 1...2 { pageDown(x: 0.08); shot("toilets-nearby-largest-text-\(i)") }
         }
         launch(largest, at: Self.bucharest)
         guard tap(id: "exploreResorts") else { return }

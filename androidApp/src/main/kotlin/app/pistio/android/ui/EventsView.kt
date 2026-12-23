@@ -337,7 +337,7 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Words(words.sentAt(m), 13, color = Soft, modifier = Modifier.weight(1f))
                         if (m.id in x.reported) Words(t.reportedTitle, 15, FontWeight.ExtraBold, Soft, Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
-                        else Small(t.report) { on.report(m.id) }
+                        else Small(t.reportMessage) { on.report(m.id) }
                     }
                 }
             }
