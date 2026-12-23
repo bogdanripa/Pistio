@@ -197,11 +197,11 @@ fun PistioRoot(vm: AppViewModel) {
                             else Icon(icon, null)
                         },
                         // One line, always whole.
-                        // All the same size: past 1.3 they stop growing, or the short ones would outgrow the long ones.
+                        // All the same size: past 1.15 they stop growing, or the short ones would outgrow the long ones.
                         label = {
                             val style = androidx.compose.material3.LocalTextStyle.current
                             val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-                            FitText(label, maxLines = 1, minScale = 0.4f, fontSize = style.fontSize * (minOf(scale, 1.3f) / scale))
+                            FitText(label, maxLines = 1, minScale = 0.4f, fontSize = style.fontSize * (minOf(scale, 1.15f) / scale))
                         })
                 }
             }

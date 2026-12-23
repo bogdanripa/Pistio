@@ -252,7 +252,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test09_more_and_settings() {
-        launch()
+        launch(["-demoPace", "YES"])
         tab(4)
         sleep(1)
         shot("more")
@@ -310,7 +310,7 @@ final class ScreenTourUITests: XCTestCase {
 
     /// The tabs at the largest text.
     func test11_largest_text() {
-        launch(["-demoGroup", "YES", "-demoEvents", "list", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        launch(["-demoGroup", "YES", "-demoPace", "YES", "-demoEvents", "list", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         for (i, name) in ["ski", "friends", "logbook", "events", "more"].enumerated() {
             tab(i)
             sleep(2)
@@ -323,6 +323,12 @@ final class ScreenTourUITests: XCTestCase {
         guard tap(id: "nextEvent") else { return }
         shot("event-largest-text")
         for i in 1...2 { pageDown(); shot("event-largest-text-\(i)") }
+        tab(4)
+        guard tap("settings") else { return }
+        for i in 1...9 {
+            pageDown()
+            shot("settings-largest-text-\(i)")
+        }
     }
 
     func test14_events() {

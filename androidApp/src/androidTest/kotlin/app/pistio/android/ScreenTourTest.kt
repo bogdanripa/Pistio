@@ -259,6 +259,7 @@ class ScreenTourTest {
 
     @Test fun t09_moreAndSettings() {
         start(T.AWAY)
+        samplePace()
         step("more") {
             vm { it.tab.value = Tab.MORE }
             shot("09-more")
@@ -304,6 +305,11 @@ class ScreenTourTest {
             vm { it.showEvent("demo-week") }
             Thread.sleep(1_000)
             shot("11-event-largest-text"); down(); shot("11-event-largest-text-below")
+        }
+        step("settings, largest text") {
+            samplePace()
+            vm { it.tab.value = Tab.MORE }
+            repeat(12) { down(); shot("11-settings-largest-text-${it + 1}") }
         }
     }
 
@@ -354,6 +360,9 @@ class ScreenTourTest {
             shot("15-first-questions"); down(); shot("15-first-questions-below")
         }
     }
+
+    /** Settings > Your pace with a season behind it. */
+    private fun samplePace() = T.inst.runOnMainSync { T.c.setPace(app.pistio.core.routing.PaceBook.sample()) }
 
     @Test fun t12_myMessages() {
         start(T.AWAY, "demogroup", "demomine")

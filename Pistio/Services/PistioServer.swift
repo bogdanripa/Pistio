@@ -662,6 +662,12 @@ final class PistioServer {
         return await rawString("POST", "/api/queues", body, bearer: token) != nil
     }
 
+    /// My pace (`PaceSync.body`); the answer is the median skier. Nil when it didn't get through.
+    func postPace(_ body: String) async -> String? {
+        guard let token else { return nil }
+        return await rawString("POST", "/api/pace", body, bearer: token)
+    }
+
     /// Live waits at [area]: the HTTP status and the raw JSON (status 0 when there was no answer:
     /// offline, timeout). Nil without a session.
     func liveQueues(area: String) async -> (status: Int, body: String)? {

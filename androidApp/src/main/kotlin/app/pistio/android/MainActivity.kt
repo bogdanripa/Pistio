@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
         vm.container.scope.launch { vm.container.backup.syncIfDue("open") }
         // Not on a run: the list is for before and after skiing.
         if (!vm.tracker.state.value.isRecording) lifecycleScope.launch { vm.container.events.relocate(); vm.container.events.load() }
+        vm.container.scope.launch { vm.container.syncPace() }
         // At a ski area: its conditions, once (kept 20 minutes, never polled).
         lifecycleScope.launch {
             val info = vm.resorts.info.value ?: return@launch

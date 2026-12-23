@@ -44,6 +44,7 @@ import { ADMIN_PATH, eventAdmin } from './eventadmin.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
 import { WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
+import { PACE_SCHEMA, paceRoutes } from './pace.js';
 import { PROBLEM_SCHEMA, problemRoutes } from './problems.js';
 import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
@@ -307,6 +308,7 @@ export function createApp({
   shakes = createShakeMatcher(), latestApk = createApkResolver(), notifyTestflight = createNotifier(),
   testflightLimit = createRateLimiter({ max: 5, windowMs: 3600 * 1000 }),
   queueLimit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }),
+  paceLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
   logLimit = createRateLimiter({ max: 240, windowMs: 3600 * 1000 }),
   // Logs come in without signing in too, so what a day of them may take is capped: per account, and for everyone
   // who isn't signed in together (December 2026: about 2 MB a day).
@@ -425,6 +427,7 @@ export function createApp({
   const staffEvents = eventAdmin(eventCtx);
   const moderation = moderationRoutes({ q, HttpError, readJson, str, now, PIC, notifyAdmin, adminKey: env.RELEASE_KEY, limit: reportLimit });
 
+  const pace = paceRoutes({ q, readJson, HttpError, now, limit: paceLimit });
   const problems = problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, limit: problemLimit });
 
   const requests = friendRequestRoutes({
@@ -455,6 +458,7 @@ export function createApp({
     ...groupChat.routes,
     ...receipts.routes,
     ...moderation.routes,
+    ...pace.routes,
     ...problems.routes,
     ...dayStarts.routes,
     ...versions.routes,
@@ -1217,6 +1221,7 @@ export function createApp({
   handle.dayStarts = dayStarts;
   handle.versions = versions;
   handle.moderation = moderation;
+  handle.pace = pace;
   handle.problems = problems;
   handle.groups = groups;
   handle.groupChat = groupChat;
@@ -1240,7 +1245,7 @@ export async function migrate(pool) {
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
-  await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
+  await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(PACE_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
   await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
 }
@@ -1319,6 +1324,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       handle.moderation.purge(),
       handle.problems.purge(),
       handle.events.purge(), handle.eventForm.purge(),
+      handle.pace.purge(),
       pool.query('DELETE FROM way_votes WHERE expires <= $1', [now()]),
     ]).catch(e => console.error('report cleanup:', e.message));
     purgeReports(); setInterval(purgeReports, 24 * 3600 * 1000).unref();
