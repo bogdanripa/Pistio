@@ -695,16 +695,19 @@ struct TileRows<Tile: View>: View {
 }
 
 /// Two by two, each pair as tall as its taller one (a `LazyVGrid` leaves the shorter one short).
+/// One under the other at the accessibility text sizes: in half the width a long word ("AGLOMERAT") broke in the middle.
 struct EvenPairs<Tile: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let count: Int
     @ViewBuilder let tile: (Int) -> Tile
 
     var body: some View {
+        let across = textSize.isAccessibilitySize ? 1 : 2
         VStack(spacing: 10) {
-            ForEach(Array(stride(from: 0, to: count, by: 2)), id: \.self) { i in
+            ForEach(Array(stride(from: 0, to: count, by: across)), id: \.self) { i in
                 HStack(spacing: 10) {
                     tile(i)
-                    if i + 1 < count { tile(i + 1) } else { Color.clear }
+                    if across == 2 { if i + 1 < count { tile(i + 1) } else { Color.clear } }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

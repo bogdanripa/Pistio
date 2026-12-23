@@ -1001,7 +1001,7 @@ struct LiveLiftRow: View {
                 .background(Circle().fill(.white.opacity(0.08)))
                 .overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1.5))
             VStack(alignment: .leading, spacing: 1) {
-                Text(DayTimeline.shared.title(ride: ride, sp: sp)).font(.body(15, .bold)).foregroundStyle(.white.opacity(0.8)).fitLines(2)
+                Text(DayTimeline.shared.title(ride: ride, sp: sp)).font(.body(15, .bold)).foregroundStyle(.white.opacity(0.8)).fitName()
                 Text(details).font(.body(13)).foregroundStyle(.white.opacity(0.55)).fitLines(2)
             }
             Spacer()
