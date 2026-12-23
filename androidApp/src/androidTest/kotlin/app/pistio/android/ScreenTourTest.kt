@@ -264,6 +264,7 @@ class ScreenTourTest {
     @Test fun t11_largestText() {
         T.shell("settings put system font_scale 2.0")
         start(mayrhofen, "demogroup")
+        T.inst.runOnMainSync { T.c.events.showForTest("list") }
         step("largest text") {
             rule.waitFor(hasTestTag("start_panel"), 120_000)
             for (tab in Tab.entries) {
@@ -272,6 +273,56 @@ class ScreenTourTest {
                 shot("11-${tab.name.lowercase()}-largest-text", rowsMayCut = tab == Tab.FRIENDS)
                 if (tab == Tab.SKI) { microphone(); rule.waitText(texts.report) }
             }
+            vm { it.showEvent("demo-week") }
+            Thread.sleep(1_000)
+            shot("11-event-largest-text"); down(); shot("11-event-largest-text-below")
+        }
+    }
+
+    @Test fun t12_events() {
+        start(T.AWAY, "demogroup")
+        T.inst.runOnMainSync { T.c.events.showForTest("list") }
+        step("events") {
+            vm { it.tab.value = Tab.EVENTS }
+            rule.waitFor(hasTestTag("next_event"))
+            shot("12-events"); down(); shot("12-events-below"); down(); shot("12-events-end"); up(); up(); up()
+        }
+        step("country") {
+            rule.tapText(if (rule.has(texts.anotherCountry)) texts.anotherCountry else texts.chooseCountry)
+            rule.waitFor(hasTestTag("country_search"))
+            shot("12-country-picker")
+            T.device.pressBack()
+        }
+        step("event") {
+            vm { it.showEvent("demo-race") }
+            rule.waitFor(hasTestTag("save_event"))
+            shot("12-event"); down(); shot("12-event-below"); up(); up()
+        }
+        step("event sent to a group") {
+            rule.tapText(texts.sendToAGroup)
+            shot("12-event-sent")
+            friends()
+            tapTag("group_row")
+            rule.waitFor(hasTestTag("event_message"))
+            shot("12-group-chat-with-event")
+            tapTag("event_message")
+            rule.waitFor(hasTestTag("save_event"))
+        }
+        step("events, nothing and not loaded") {
+            for (scene in listOf("none", "failed")) {
+                T.inst.runOnMainSync { T.c.events.showForTest(scene) }
+                vm { it.showEvent(null) }
+                shot("12-events-$scene")
+            }
+        }
+    }
+
+    @Test fun t13_firstQuestions() {
+        start(T.AWAY)
+        step("first questions") {
+            T.inst.runOnMainSync { T.c.settings.update { it.copy(askedLevel = false) } }
+            rule.waitFor(hasTestTag("where_do_you_live"))
+            shot("13-first-questions"); down(); shot("13-first-questions-below")
         }
     }
 

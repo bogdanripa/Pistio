@@ -37,6 +37,7 @@ struct SettingsView: View {
                     Picker(SettingsWords.shared.ability(sp: sp), selection: Binding(get: { settings.ability }, set: { settings.setLevel($0) })) {
                         ForEach(AppSettings.Ability.allCases) { Text(SettingsWords.shared.level(key: $0.rawValue, sp: sp)).tag($0) }
                     }
+                    HomeCountryRow()
                 }
                 Section {
                     RoutePrefsRows()

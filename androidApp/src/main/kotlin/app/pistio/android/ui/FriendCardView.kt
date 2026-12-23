@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PanTool
@@ -57,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -85,11 +87,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pistio.core.Coordinate
+import app.pistio.core.events.EventLinks
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.BatteryGauge
 import app.pistio.core.social.Bond
@@ -311,6 +315,9 @@ private fun Conversation(messages: List<QuickMessage>, meId: String, sp: Speech,
     }
 }
 
+/** Opens an event someone sent, by its address. */
+val LocalOpenEvent = staticCompositionLocalOf<(String) -> Unit> { {} }
+
 /** One message. Slide it to see when it was sent; a pinned one opens the way there. */
 @Composable
 internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, onPin: (QuickMessage, Coordinate) -> Unit) {
@@ -320,6 +327,9 @@ internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, on
     val help = m.quickCode == QuickCode.NEED_HELP
     val bg = when { help -> Brand.Signal; mine -> Brand.Teal; else -> Color.White }
     val fg = if (help || mine) Brand.Night else Brand.Navy
+    // An event someone sent: a tap opens it.
+    val event = remember(m.text) { m.text?.let(EventLinks::inMessage) }
+    val openEvent = LocalOpenEvent.current
     val said = QuickMessages.text(m, sp)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Box(Modifier.fillMaxWidth().draggable(rememberDraggableState { d ->
@@ -333,11 +343,17 @@ internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, on
                 .widthIn(max = 290.dp)
                 .clip(RoundedCornerShape(18.dp, 18.dp, if (mine) 5.dp else 18.dp, if (mine) 18.dp else 5.dp))
                 .background(bg)
-                .then(m.pin?.let { p -> Modifier.clickable(role = Role.Button) { onPin(m, p) }.heightIn(min = 48.dp) } ?: Modifier)
+                .then(m.pin?.let { p -> Modifier.clickable(role = Role.Button) { onPin(m, p) }.heightIn(min = 48.dp) }
+                    ?: event?.let { Modifier.clickable(role = Role.Button) { openEvent(it.slug) }.heightIn(min = 48.dp).testTag("event_message") } ?: Modifier)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
-                .semantics(mergeDescendants = true) { contentDescription = "$said, $time" }, verticalAlignment = Alignment.CenterVertically) {
+                .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(said, event?.let { sp.texts.seeTheEvent }, time).joinToString(", ") }, verticalAlignment = Alignment.CenterVertically) {
                 if (m.pin != null) { Icon(Icons.Filled.Place, null, Modifier.size(20.dp), tint = fg); Spacer(Modifier.width(8.dp)) }
-                Text(said, color = fg, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp)
+                if (event != null) { Icon(Icons.Filled.Event, null, Modifier.size(20.dp), tint = fg); Spacer(Modifier.width(8.dp)) }
+                Column {
+                    Text(said, color = fg, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp)
+                    if (event != null) Text(sp.texts.seeTheEvent, color = fg, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, lineHeight = 18.sp,
+                        textDecoration = TextDecoration.Underline)
+                }
             }
         }
         if (mine) QuickMessages.stateLine(m, sp)?.let {

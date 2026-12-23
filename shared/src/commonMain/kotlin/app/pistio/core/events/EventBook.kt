@@ -146,11 +146,13 @@ data class CalendarEntry(val title: String, val place: String, val notes: String
     /** Midnight UTC of the first day, and of the day after the last: how calendars keep whole days. */
     val firstDayUtc: Double, val afterLastDayUtc: Double, val tz: String)
 
+private fun zoneOf(id: String): TimeZone = runCatching { TimeZone.of(id) }.getOrDefault(TimeZone.UTC)
+
 /** Events in words, the same on both phones. Country names come from the phone ([country]: its name for a code). */
 class EventWords(private val lang: Lang, private val now: Double, private val zone: TimeZone, private val country: (String) -> String) {
     /** [zoneId]: the phone's time zone. */
     constructor(lang: Lang, now: Double, zoneId: String, country: (String) -> String) :
-        this(lang, now, runCatching { TimeZone.of(zoneId) }.getOrDefault(TimeZone.UTC), country)
+        this(lang, now, zoneOf(zoneId), country)
 
     private val t = lang.texts
     private val months = t.monthNames.split(' ')

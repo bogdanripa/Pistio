@@ -31,6 +31,9 @@ object DemoSwitch {
     /** `adb shell setprop debug.pistio.friendsskiing 1`: two made-up friends already skiing, for screenshots. */
     fun friendsSkiing(): Boolean = prop("debug.pistio.friendsskiing") == "1"
 
+    /** `adb shell setprop debug.pistio.demoevents list` (or none, failed), debug builds: made-up events, for screenshots. */
+    fun events(): String? = prop("debug.pistio.demoevents").takeIf { app.pistio.android.BuildConfig.DEBUG && it.isNotEmpty() && it != "0" }
+
     /** Developer replay (tools/replay), debuggable builds (or release with -Ppistio.replay=true) only: `debug.pistio.replay` names a fixture in the app's external files. */
     class Replay(val file: String, val from: Double?, val wallStart: Double?, val speed: Double, val autoStart: Boolean)
 

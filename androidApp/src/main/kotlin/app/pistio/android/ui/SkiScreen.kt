@@ -152,8 +152,9 @@ import app.pistio.core.routing.Need
 import app.pistio.core.community.LiveReportStyle
 import app.pistio.core.community.QueueTimes
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Event
 
-/** Four tabs: the map is home; friends, the logbook and everything else are one tap away. */
+/** Five tabs: the map is home; friends, the logbook, events and everything else are one tap away. */
 @Composable
 fun PistioRoot(vm: AppViewModel) {
     val tab by vm.tab.collectAsStateWithLifecycle()
@@ -170,10 +171,13 @@ fun PistioRoot(vm: AppViewModel) {
     val messages by vm.container.messages.version.collectAsStateWithLifecycle()
     val unread = remember(messages) { vm.container.messages.unread().values.sum() }
     val groupChat by vm.groupChat.collectAsStateWithLifecycle()
+    // Events I haven't seen yet: a dot, no number.
+    val events by vm.container.events.state.collectAsStateWithLifecycle()
+    val newEvents = remember(events, tab) { events.book.hasNew(events.book.forMe(events.who, Time.now())) }
     // A day finished on the screen opens in the Logbook.
     val finishedDay by vm.container.finishedDay.collectAsStateWithLifecycle()
     LaunchedEffect(finishedDay) { if (finishedDay != null) vm.tab.value = Tab.LOGBOOK }
-    Scaffold(
+    CompositionLocalProvider(LocalOpenEvent provides vm::showEvent) { Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             // A group's chat has the whole screen.
@@ -182,16 +186,18 @@ fun PistioRoot(vm: AppViewModel) {
                     Triple(Tab.SKI, sp.texts.ski, Icons.Filled.DownhillSkiing),
                     Triple(Tab.FRIENDS, sp.texts.friends, Icons.Filled.Groups),
                     Triple(Tab.LOGBOOK, sp.texts.logbook, Icons.Filled.Book),
+                    Triple(Tab.EVENTS, sp.texts.events, Icons.Filled.Event),
                     Triple(Tab.MORE, sp.texts.moreTab, Icons.Filled.Menu),
                 ).forEach { (t, label, icon) ->
                     val badge = if (t == Tab.FRIENDS) requests.incoming.size + unread else 0
                     NavigationBarItem(selected = tab == t, onClick = { vm.tab.value = t },
                         icon = {
                             if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp, grows = false) }) { Icon(icon, null) }
+                            else if (t == Tab.EVENTS && newEvents) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge(containerColor = Brand.Signal) }) { Icon(icon, null) }
                             else Icon(icon, null)
                         },
                         // One line, always whole.
-                        // All four the same size: past 1.3 they stop growing, or the short ones would outgrow the long ones.
+                        // All the same size: past 1.3 they stop growing, or the short ones would outgrow the long ones.
                         label = {
                             val style = androidx.compose.material3.LocalTextStyle.current
                             val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
@@ -215,13 +221,14 @@ fun PistioRoot(vm: AppViewModel) {
                 Tab.SKI -> CardsStayOffTheMap { SkiScreen(vm) }
                 Tab.FRIENDS -> FriendsScreen(vm)
                 Tab.LOGBOOK -> LogbookScreen(vm)
+                Tab.EVENTS -> EventsScreen(vm)
                 Tab.MORE -> MoreScreen(vm)
             }
             AcceptedBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
             FriendDayBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
             UpdateBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
         }
-    }
+    } }
 }
 
 /**

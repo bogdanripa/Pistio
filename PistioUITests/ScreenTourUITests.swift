@@ -235,7 +235,7 @@ final class ScreenTourUITests: XCTestCase {
 
     func test09_more_and_settings() {
         launch()
-        tab(3)
+        tab(4)
         sleep(1)
         shot("more")
         if tap("notifications") {
@@ -283,14 +283,59 @@ final class ScreenTourUITests: XCTestCase {
         shot("friends-offline")
     }
 
-    /// The four tabs at the largest text.
+    /// The tabs at the largest text.
     func test11_largest_text() {
-        launch(["-demoGroup", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        for (i, name) in ["ski", "friends", "logbook", "more"].enumerated() {
+        launch(["-demoGroup", "YES", "-demoEvents", "list", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        for (i, name) in ["ski", "friends", "logbook", "events", "more"].enumerated() {
             tab(i)
             sleep(2)
             shot("\(name)-largest-text")
         }
+        tab(3)
+        pageDown()
+        shot("events-largest-text-below")
+        app.swipeDown(velocity: .fast)
+        guard tap(id: "nextEvent") else { return }
+        shot("event-largest-text")
+        for i in 1...2 { pageDown(); shot("event-largest-text-\(i)") }
+    }
+
+    func test12_events() {
+        launch(["-demoEvents", "list", "-demoGroup", "YES"])
+        tab(3)
+        sleep(2)
+        shot("events")
+        for i in 1...2 { pageDown(); shot("events-\(i)") }
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        if tap("anotherCountry", required: false) || tap("chooseCountry") {
+            shot("country-picker")
+            _ = tap("cancel")
+        }
+        guard tap(id: "nextEvent") else { return }
+        shot("event")
+        pageDown()
+        shot("event-below")
+        for _ in 0..<2 { app.swipeDown(velocity: .fast) }
+        guard tap(id: "event_group") else { return }
+        shot("event-sent")
+        tab(1)
+        sleep(2)
+        if tap(id: "groupRow") { shot("group-chat-with-event") }
+    }
+
+    func test13_no_events_and_first_questions() {
+        for scene in ["none", "failed"] {
+            launch(["-demoEvents", scene], at: Self.bucharest)
+            tab(3)
+            sleep(1)
+            shot("events-\(scene)")
+            app.terminate()
+        }
+        launch(["-onboarding", "YES"])
+        sleep(2)
+        shot("first-questions")
+        pageDown()
+        shot("first-questions-below")
     }
 
     // MARK: getting around

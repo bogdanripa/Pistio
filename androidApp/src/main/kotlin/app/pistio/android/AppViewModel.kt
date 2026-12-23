@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Tab { SKI, FRIENDS, LOGBOOK, MORE }
+enum class Tab { SKI, FRIENDS, LOGBOOK, EVENTS, MORE }
 
 /** Screen-facing state. Navigation, guidance and voice live in [Navigator] so they outlive the screen. */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -64,6 +64,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val openFriendSheet = MutableStateFlow<String?>(null)
     /** The group whose chat is open in Friends (full screen, no tabs). */
     val groupChat = MutableStateFlow<String?>(null)
+
+    /** The event open on the Events tab (its address); null: the list. */
+    val openEvent = MutableStateFlow<String?>(null)
+
+    /** From a link, a notification or a chat message: that event (null or empty: the list), on its tab. */
+    fun showEvent(slug: String?) {
+        openEvent.value = slug?.takeIf { it.isNotEmpty() }
+        tab.value = Tab.EVENTS
+    }
 
     /** A ski area's page (conditions, forecast, webcams), from Explore, the Conditions panel or a snow notification. */
     val resortPage = MutableStateFlow<app.pistio.core.map.ResortInfo?>(null)

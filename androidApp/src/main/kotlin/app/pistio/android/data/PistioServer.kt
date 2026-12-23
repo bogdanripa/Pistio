@@ -240,6 +240,8 @@ class PistioServer(context: Context) {
         call("PUT", "/api/push-token", JSONObject().put("token", token).put("platform", "android").put("lang", lang)
             // This build shows typed messages (older ones get them as a plain notification).
             .put("texts", true)
+            // Reminders about saved events come at a good hour here.
+            .put("tz", java.util.TimeZone.getDefault().id)
             // And has group chat (older ones get a group's message as a plain notification).
             .put("chat", true)
             .put("build", build).apply { if (channel != null) put("channel", channel) })
@@ -329,6 +331,20 @@ class PistioServer(context: Context) {
     suspend fun reportWebcam(id: String, problem: app.pistio.core.conditions.WebcamProblem) {
         call("POST", "/api/webcams/${enc(id)}/report", JSONObject().put("reason", problem.key))
     }
+
+    // Events (server/events.js)
+
+    /** Every listing ahead, with who it's for; and one by its address. No sign-in needed. */
+    suspend fun events(): String = call("GET", "/api/events", auth = false).toString()
+    suspend fun event(slug: String): String = call("GET", "/api/events/${enc(slug)}", auth = false).toString()
+    suspend fun savedEvents(): String = call("GET", "/api/event-saves").toString()
+    suspend fun saveEvent(id: String, on: Boolean) { call(if (on) "PUT" else "DELETE", "/api/event-saves/${enc(id)}") }
+    suspend fun sawEvents(ids: List<String>) { call("POST", "/api/events/seen", JSONObject().put("ids", JSONArray(ids))) }
+    suspend fun homeCountry(): String? = call("GET", "/api/home-country").country()
+    suspend fun setHomeCountry(code: String?) { call("PUT", "/api/home-country", JSONObject().put("country", code ?: JSONObject.NULL)) }
+    /** The country this phone's connection comes from, only to fill in "Where do you live?". */
+    suspend fun connectionCountry(): String? = runCatching { call("GET", "/api/country-guess").country() }.getOrNull()
+    private fun JSONObject.country(): String? = if (isNull("country")) null else optString("country").takeIf { it.isNotEmpty() }
 
     suspend fun notificationPrefs(): app.pistio.core.notify.NotifyPrefs =
         app.pistio.core.PistioJson.decodeNotificationPrefs(call("GET", "/api/notifications").toString()) ?: throw Error(0, "bad_reply")

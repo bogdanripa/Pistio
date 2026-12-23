@@ -110,6 +110,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { vm.container.connectServer(activity) }
         lifecycleScope.launch { vm.container.update.check() }
         vm.container.scope.launch { vm.container.backup.syncIfDue("open") }
+        // Not on a run: the list is for before and after skiing.
+        if (!vm.tracker.state.value.isRecording) lifecycleScope.launch { vm.container.events.relocate(); vm.container.events.load() }
         // At a ski area: its conditions, once (kept 20 minutes, never polled).
         lifecycleScope.launch {
             val info = vm.resorts.info.value ?: return@launch
@@ -207,6 +209,13 @@ class MainActivity : ComponentActivity() {
             vm.tab.value = Tab.FRIENDS
             return
         }
+        // An event, or several new ones: its page, or the list.
+        intent?.getStringExtra(app.pistio.android.data.PushRegistrar.EXTRA_EVENT)?.let { slug ->
+            intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_EVENT)
+            Diag.log("ui", "notification_opened", mapOf("type" to "event"))
+            vm.showEvent(slug)
+            return
+        }
         // A friend-request notification: Friends, where the prompt and the requests are.
         if (intent?.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS, false) == true) {
             intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS)
@@ -267,7 +276,11 @@ class MainActivity : ComponentActivity() {
         }
         // Invite links: https://pistioapp.com/i/… (or the old pistio-coolify.bogdanripa.com host) or pistio://invite/…
         val link = intent?.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme in setOf("https", "pistio") }
-        if (link != null) { vm.openInvite(link.toString()); return }
+        if (link != null) {
+            // pistioapp.com/events/… or pistio://events/…: that event. It waits for the sign-in, like an invite.
+            app.pistio.core.events.EventLinks.slug(link.toString())?.let { vm.showEvent(it); return }
+            vm.openInvite(link.toString()); return
+        }
         val uris: List<Uri> = when (intent?.action) {
             Intent.ACTION_VIEW -> listOfNotNull(intent.data)
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))

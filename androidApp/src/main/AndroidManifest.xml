@@ -51,6 +51,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="pistioapp.com" android:pathPrefix="/i/" />
                 <data android:scheme="https" android:host="www.pistioapp.com" android:pathPrefix="/i/" />
+                <data android:scheme="https" android:host="pistioapp.com" android:pathPrefix="/events/" />
                 <data android:scheme="https" android:host="pistio-coolify.bogdanripa.com" android:pathPrefix="/i/" />
             </intent-filter>
             <intent-filter>
@@ -58,6 +59,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="pistio" android:host="invite" />
+                <data android:scheme="pistio" android:host="events" />
             </intent-filter>
             <!-- Open .gpx / .skiz files shared from other apps -->
             <intent-filter>

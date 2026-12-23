@@ -80,7 +80,7 @@ final class NotificationSettings {
     init(server: PistioServer) {
         self.server = server
         prefs = UserDefaults.standard.string(forKey: Self.key).flatMap { PistioJson.shared.decodeNotificationPrefs(s: $0) }
-            ?? NotifyPrefs(requests: true, friendDays: true, messages: true, groups: true, arrival: true, season: true, snow: true, updates: true, briefing: true)
+            ?? NotifyPrefs(requests: true, friendDays: true, messages: true, groups: true, arrival: true, season: true, snow: true, updates: true, briefing: true, events: true, eventsNew: true, eventReminders: true)
     }
 
     func refresh() async {

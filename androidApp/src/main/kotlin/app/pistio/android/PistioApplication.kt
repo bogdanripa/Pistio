@@ -16,6 +16,7 @@ import app.pistio.android.data.AccountRepository
 import app.pistio.android.data.AppUpdate
 import app.pistio.android.data.ContributionRepository
 import app.pistio.android.data.ConditionsRepository
+import app.pistio.android.data.EventsRepository
 import app.pistio.android.data.NotificationSettingsRepository
 import app.pistio.android.data.SkiAreas
 import app.pistio.android.data.DemoFriendsService
@@ -292,6 +293,8 @@ class AppContainer(app: Application) {
     }
     /** Weather, reports and webcams per ski area (asked when a panel or page opens, never polled). */
     val weather = ConditionsRepository(app, server)
+    /** The Events tab: what's on, what I saved, and the country I live in. */
+    val events = EventsRepository(app, server, scope, lastPoint = { tracker.state.value.lastPoint })
     /** More > Notifications. */
     val notificationSettings = NotificationSettingsRepository(app, server)
 
@@ -353,6 +356,7 @@ class AppContainer(app: Application) {
         push.register()
         syncFriendDaysSetting()
         stays.refresh()
+        events.syncAccount()
     }
 
     private val friendDayPrefs = app.getSharedPreferences("friend-days", android.content.Context.MODE_PRIVATE)
@@ -441,6 +445,7 @@ class AppContainer(app: Application) {
         friends.clear()
         rideShares.clear()
         nearby.clear()
+        events.clear()
         // The next account hears about "When friends start skiing" again.
         friendDayPrefs.edit().remove("synced").apply()
     }
@@ -480,6 +485,7 @@ class AppContainer(app: Application) {
             ProblemReport.correction(c, "android ${BuildConfigShim.VERSION}")?.let(problems::submit)
         }
         social.onNewFriends = ::announceNewFriends
+        scope.launch { tracker.state.map { it.lastPoint?.time }.distinctUntilChanged().collect { events.moved() } }
         friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
         account.forgetPush = { push.forget() }
         account.onSignedOut = {
