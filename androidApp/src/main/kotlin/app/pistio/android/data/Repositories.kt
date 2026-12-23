@@ -348,7 +348,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         synchronized(recent) { recent[id] }?.let { return it }
         val file = File(dir, "$id.json")
         if (!file.exists()) return null
-        return runCatching { withContext(Dispatchers.IO) { OsmImporter.build(id, name, file.readText()) } }.getOrNull()
+        return runCatching { withContext(Dispatchers.IO) { OsmImporter.build(id, name, file.readText()).prepared() } }.getOrNull()
             ?.takeIf { it.ways.isNotEmpty() }?.also { m -> synchronized(recent) { recent[id] = m } }
     }
 
@@ -460,7 +460,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         if (!fresh && file.exists()) {
             val text = file.readText()
             try {
-                val map = OsmImporter.build(info.id, info.name, text)
+                val map = OsmImporter.build(info.id, info.name, text).prepared()
                 if (emptyIsFine || map.ways.isNotEmpty()) return Loaded(map, "disk", 0)
             } catch (e: Exception) {
                 app.pistio.android.Diag.error("area", "saved_map_unusable", e, mapOf("id" to info.id, "bytes" to file.length()))
@@ -470,7 +470,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         val t = System.currentTimeMillis()
         val (text, source, etag) = download(info)
         val downloadMs = System.currentTimeMillis() - t
-        val map = OsmImporter.build(info.id, info.name, text)
+        val map = OsmImporter.build(info.id, info.name, text).prepared()
         // An answer with nothing in it never replaces a map I have.
         if ((map.ways.isNotEmpty() || !file.exists()) && file.writeWhole(text)) {
             checked(info.id, etag)
