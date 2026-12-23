@@ -631,6 +631,7 @@ struct ExploreView: View {
             Spacer(minLength: 0)
             if !large { temperature(c) }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // larger, a long name ("Mayrhofen") breaks inside the word
     }
 
     @ViewBuilder private func temperature(_ c: ResortConditions?) -> some View {
