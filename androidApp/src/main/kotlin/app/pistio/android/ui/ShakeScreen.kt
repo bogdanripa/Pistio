@@ -130,7 +130,7 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Spacer(Modifier.weight(0.6f))
-            Text(title(phase, sp), color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp, textAlign = TextAlign.Center)
+            Text(title(phase, sp), color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
             Text(subtitle(phase, sp), color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
             when (val p = phase) {
                 is ShakePhase.Found -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

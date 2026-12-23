@@ -299,7 +299,7 @@ final class ScreenTourUITests: XCTestCase {
     /// Both share buttons of the Founding Skier card, with an earned badge.
     func test09b_founding_skier_share() {
         launch(["-demoBadge", "YES"])
-        tab(3)
+        tab(4)
         sleep(1)
         guard tap("settings"), tap("inviteFriends") else { return }
         shareSheetStays("share-invite", over: "inviteFriends")
@@ -326,7 +326,7 @@ final class ScreenTourUITests: XCTestCase {
         let field = app.searchFields.firstMatch
         guard field.waitForExistence(timeout: 5) else { return XCTFail("nothing to type in") }
         field.tap()
-        field.typeText("Panorama")
+        field.typeText("Rastkogel") // not the Panoramaabfahrt: test03 says that one is closed for good, and it leaves the search
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
         guard row.waitForExistence(timeout: 10) else { return XCTFail("the slope isn't found") }
         row.tap()
@@ -388,6 +388,8 @@ final class ScreenTourUITests: XCTestCase {
         guard tap(id: "nextEvent") else { return }
         shot("event-largest-text")
         for i in 1...2 { pageDown(); shot("event-largest-text-\(i)") }
+        for _ in 0..<4 where !el("back").isHittable { app.swipeDown(velocity: .fast) }
+        _ = tap(id: "back") // an event's page has no tab bar
         tab(4)
         guard tap("settings") else { return }
         for i in 1...9 {
