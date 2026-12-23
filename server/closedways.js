@@ -8,6 +8,8 @@ export const CLOSED_RULES = 1;
 const CLOSED = new Map([
   // azugaski.ro (the operator, 2019: "not opened in recent years"); info-turism-azuga.ro, read 2026-12-23: "nu functioneaza".
   [1469811660, 'Azuga, Teleschi Sorica Sud'],
+  // Bogdan, who skis there, 2026-12-23. The operator's list (sinaiago.ro) still has it.
+  [239038569, 'Sinaia, Pârtia Nouă'],
 ]);
 
 /** Whether an Overpass element is a slope or lift that no longer runs. Closed for the day or the season isn't that. */

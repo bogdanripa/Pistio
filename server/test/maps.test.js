@@ -128,7 +128,7 @@ const mixed = JSON.stringify({ elements: [{ type: 'node', id: 1, lat: 45, lon: 2
   way(1, { 'piste:type': 'downhill' }), way(2, { 'piste:type': 'downhill', 'piste:status': 'closed' }), way(3, { aerialway: 'chair_lift' }),
   way(4, { 'piste:type': 'downhill', highway: 'track', abandoned: 'yes' }), way(5, { 'piste:type': 'downhill', 'piste:abandoned': 'no' }),
   way(11, { aerialway: 'chair_lift', abandoned: 'yes' }), way(12, { aerialway: 'platter', disused: 'yes' }), way(13, { 'piste:type': 'downhill', abandoned: 'yes' }),
-  way(14, { 'piste:type': 'downhill', 'piste:abandoned': 'yes' }), way(1469811660, { aerialway: 'drag_lift', name: 'Teleschi Sorica Sud' })] });
+  way(14, { 'piste:type': 'downhill', 'piste:abandoned': 'yes' }), way(1469811660, { aerialway: 'drag_lift', name: 'Teleschi Sorica Sud' }), way(239038569, { 'piste:type': 'downhill', name: 'Pârtia Nouă' })] });
 const wayIds = (map) => map.elements.filter((e) => e.type === 'way').map((e) => e.id);
 
 test("slopes and lifts closed for good aren't published; closed for now, or an old road under a slope, are", async () => {
