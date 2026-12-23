@@ -22,6 +22,8 @@ for phone in ${PHONES:-small regular}; do
     python3 tools/screens/sheet.py "$OUT/$slug" "$OUT/$slug.jpg"
     grep -E "AssertionError: |Tests [0-9]+/|error: |e: |What went wrong" "$OUT/$slug.log" | sed 's/.*AssertionError: /- /' | sort -u > "$OUT/$slug.txt"
     cat "$OUT/$slug.txt"
+    # adb waits forever for a phone that's gone: stop here, so the pictures taken so far are kept.
+    [ "$($ADB get-state 2>/dev/null)" = device ] || { echo "The phone went away during $slug"; exit 1; }
   done
 done
 $ADB shell wm size reset

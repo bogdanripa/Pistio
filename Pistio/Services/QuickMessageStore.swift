@@ -14,7 +14,8 @@ struct FreshMessages: Hashable {
 /// Battery first: nothing polls. A message I tap goes through the offline `UploadStore` right away when there's
 /// signal (one POST), or waits there until there is. Theirs arrive by push (and the app adds them from the push
 /// itself, no fetch), and the conversation catches up with the `/api/social` sync the app already does when it opens.
-/// What I've read is one small POST when I open a chat with something new in it.
+/// What I've read is one small POST when I open a chat with something new in it. How far mine have got (the checkmarks)
+/// comes with that sync and, while their chat is open, from a few checks further and further apart (`watchReceipts`).
 @MainActor
 @Observable
 final class QuickMessageStore {
@@ -22,6 +23,7 @@ final class QuickMessageStore {
     /// Bumped on every change, so views reading threads redraw.
     private(set) var version = 0
     @ObservationIgnored private let uploads: UploadStore
+    @ObservationIgnored private let server: PistioServer
     @ObservationIgnored var meId: () -> String = { "" }
     @ObservationIgnored var friendIds: () -> Set<String> = { [] }
     @ObservationIgnored var groupIds: () -> Set<String> = { [] }
@@ -29,8 +31,9 @@ final class QuickMessageStore {
     @ObservationIgnored var onRead: (Set<String>) -> Void = { _ in }
     @ObservationIgnored private var file: URL { FileStore.directory("social").appendingPathComponent("messages.json") }
 
-    init(uploads: UploadStore) {
+    init(uploads: UploadStore, server: PistioServer) {
         self.uploads = uploads
+        self.server = server
         inbox.load(s: FileStore.readText(file))
         // The queue tells us when one of mine reached the server (or never will).
         uploads.onResult = { [weak self] u, status in
@@ -131,8 +134,38 @@ final class QuickMessageStore {
         if inbox.received(m: m) {
             Diag.log("messages", "received", ["code": m.code])
             changed()
+            // The sender's second checkmark.
+            uploads.add(kind: QuickInbox.companion.RECEIVED_KIND, body: QuickMessages.shared.receivedBody(id: m.id), urgent: true)
         }
         return m
+    }
+
+    /// Woken for a push: until what it queued has gone out.
+    func settle() async { await uploads.settle() }
+
+    /// The newest message of [chat] that isn't waiting for signal.
+    func last(_ chat: String) -> String? {
+        _ = version
+        let me = meId()
+        return inbox.all.filter { !$0.isPending && $0.chat(meId: me) == chat }.max { $0.at < $1.at }?.id
+    }
+
+    /// [chat] is on screen: how far my messages there have got, asked at growing intervals (Shared `RECEIPT_WAITS_S`)
+    /// while one isn't read yet. Cancelled when the chat closes, started over with every new message.
+    func watchReceipts(_ chat: String) async {
+        guard !chat.contains(":demo-") else { return }
+        var checks = 0, changes = 0, failed = 0
+        for s in QuickMessages.shared.RECEIPT_WAITS_S {
+            guard inbox.awaitsReceipt(chat: chat, meId: meId(), now: Date().epoch) else { break }
+            try? await Task.sleep(for: .seconds(s.intValue))
+            if Task.isCancelled { break }
+            guard Connectivity.shared.online else { continue }
+            checks += 1
+            guard let raw = try? await server.messageReceipts(chat) else { failed += Task.isCancelled ? 0 : 1; continue }
+            let n = Int(inbox.receipts(raw: raw))
+            if n > 0 { changes += n; changed() }
+        }
+        if checks > 0 { Diag.log("messages", "receipts", ["group": chat.hasPrefix("g:"), "checks": checks, "changed": changes, "failed": failed]) }
     }
 
     /// The `messages` part of GET /api/social (the sync the app does when it opens).
@@ -170,8 +203,8 @@ final class QuickMessageStore {
     private func seedDemoThread(me: String) {
         let now = Date().epoch, mihai = "demo-1"
         inbox.load(s: "[]")
-        _ = inbox.received(m: QuickMessage(id: "demo-q1", fromId: me, toId: mihai, code: QuickCode.lunch.wire, place: nil, placeKind: nil,
-                                           lat: nil, lon: nil, etaMin: nil, replyTo: nil, at: now - 1500, state: nil, text: nil, groupId: nil, createdAt: nil))
+        inbox.add(m: QuickMessage(id: "demo-q1", fromId: me, toId: mihai, code: QuickCode.lunch.wire, place: nil, placeKind: nil,
+                                           lat: nil, lon: nil, etaMin: nil, replyTo: nil, at: now - 1500, state: QuickMessage.companion.READ, text: nil, groupId: nil, createdAt: nil))
         _ = inbox.received(m: QuickMessage(id: "demo-q2", fromId: mihai, toId: me, code: QuickCode.notYet.wire, place: nil, placeKind: nil,
                                            lat: nil, lon: nil, etaMin: nil, replyTo: "demo-q1", at: now - 1440, state: nil, text: nil, groupId: nil, createdAt: nil))
         _ = inbox.received(m: QuickMessage(id: "demo-q3", fromId: mihai, toId: me, code: QuickCode.waitForMe.wire, place: "Fortini",
@@ -183,17 +216,40 @@ final class QuickMessageStore {
     func seedDemoGroup() {
         // Without what the last run wrote and read there.
         inbox.forgetGroup(groupId: "demo-group")
+        inbox.forget(friendId: "demo-ana", meId: meId())
         let now = Date().epoch, me = meId()
-        func m(_ n: Int, _ from: String, _ code: String, _ ago: Double, place: String? = nil, kind: String? = nil, text: String? = nil) -> QuickMessage {
+        func m(_ n: Int, _ from: String, _ code: String, _ ago: Double, place: String? = nil, kind: String? = nil, text: String? = nil, state: String = QuickMessage.companion.SENT) -> QuickMessage {
             QuickMessage(id: "demo-g\(n)", fromId: from, toId: "", code: code, place: place, placeKind: kind, lat: nil, lon: nil, etaMin: nil,
-                         replyTo: nil, at: now - ago, state: QuickMessage.companion.SENT, text: text, groupId: "demo-group", createdAt: KotlinDouble(value: now - ago))
+                         replyTo: nil, at: now - ago, state: state, text: text, groupId: "demo-group", createdAt: KotlinDouble(value: now - ago))
         }
         inbox.merge(raw: "{\"messages\":[],\"unreadFrom\":\(now - 500)}", friendIds: friendIds(), groupIds: ["demo-group"], meId: me, now: now)
-        for message in [m(1, me, "where", 900), m(2, "demo-mihai", "here", 840, place: "Fortini"),
+        for message in [m(1, me, "where", 900, state: QuickMessage.companion.READ), m(2, "demo-mihai", "here", 840, place: "Fortini"),
                         m(3, "demo-george", "wait_for_me", 300, place: "Fortini", kind: QuickPlaceKind.shared.LIFT_BOTTOM),
                         m(4, "demo-george", "text", 240, text: "Lost a glove on the lift"),
-                        m(5, "demo-ana", "lunch", 60, place: "Baita Rosa", kind: "hut")] { _ = inbox.received(m: message) }
+                        m(5, "demo-ana", "lunch", 60, place: "Baita Rosa", kind: "hut")] { if message.fromId == me { inbox.add(m: message) } else { _ = inbox.received(m: message) } }
+        if UserDefaults.standard.bool(forKey: "demoMine") { seedMine(me: me, now: now) }
         changed()
+    }
+
+    /// `-demoMine YES`, with the demo group: it and the chat with Ana end with messages of mine, one per checkmark: sent,
+    /// delivered, read, "Need help" both ways, and one still waiting for signal.
+    private func seedMine(me: String, now: Double) {
+        func add(_ id: String, _ code: String, _ ago: Double, _ state: String, text: String? = nil, group: String? = nil) {
+            inbox.add(m: QuickMessage(id: "demo-m\(id)", fromId: me, toId: group == nil ? "demo-ana" : "", code: code, place: nil, placeKind: nil,
+                                      lat: nil, lon: nil, etaMin: nil, replyTo: nil, at: now - ago, state: state, text: text, groupId: group,
+                                      createdAt: group == nil ? nil : KotlinDouble(value: now - ago)))
+        }
+        let long = "I'm at the hut by the top of the blue lift, table on the terrace"
+        let state = QuickMessage.companion
+        add("1", "text", 40, state.SENT, text: long, group: "demo-group")
+        add("2", "need_help", 30, state.DELIVERED, group: "demo-group")
+        add("3", "text", 20, state.PENDING, text: "Skis are by the door", group: "demo-group")
+        add("4", "lunch", 400, state.READ)
+        _ = inbox.received(m: QuickMessage(id: "demo-m5", fromId: "demo-ana", toId: me, code: "not_yet", place: nil, placeKind: nil, lat: nil, lon: nil,
+                                           etaMin: nil, replyTo: "demo-m4", at: now - 340, state: nil, text: nil, groupId: nil, createdAt: nil))
+        add("6", "text", 60, state.DELIVERED, text: long)
+        add("7", "need_help", 50, state.READ)
+        add("8", "text", 20, state.PENDING, text: "Skis are by the door")
     }
     #endif
 }

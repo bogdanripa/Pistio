@@ -66,7 +66,8 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
                 SlopeChoice.entries.forEachIndexed { i, c ->
                     SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size),
                         // The colour says which one; the check mark took the room of the words.
-                        icon = {}) { FitText(c.label(sp), maxLines = 1, minScale = 0.4f) }
+                        // Two lines at large text ("Rather / not"): on one line it shrank to half the size of its neighbours.
+                        icon = {}) { FitText(c.label(sp), maxLines = 2, minScale = 0.4f, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                 }
             }
         }

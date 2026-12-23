@@ -48,6 +48,7 @@ import { PROBLEM_SCHEMA, problemRoutes } from './problems.js';
 import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes, stillSince } from './messages.js';
 import { GROUP_CHAT_SCHEMA, groupChatRoutes } from './groupchat.js';
+import { RECEIPT_SCHEMA, receiptRoutes } from './receipts.js';
 import { TELEMETRY_SCHEMA, forgetTelemetry, purgeTelemetry, cleanSamples, plausibleRide, TYPICAL_RIDE_SAMPLES, liveWaits, liftRides, typicalWaits, todayForecast, HISTORY_DAYS, cleanLogs, LIVE_WINDOW_S } from './telemetry.js';
 
 const GOOGLE_WEB_CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
@@ -433,6 +434,7 @@ export function createApp({
 
   const messages = messageRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
   const groupChat = groupChatRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
+  const receipts = receiptRoutes({ q, HttpError, readJson, now });
   const versions = versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey: env.RELEASE_KEY, ...(versionTiming.quiet ? { quiet: versionTiming.quiet } : {}) });
 
   const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
@@ -451,6 +453,7 @@ export function createApp({
     ...groups.routes,
     ...messages.routes,
     ...groupChat.routes,
+    ...receipts.routes,
     ...moderation.routes,
     ...problems.routes,
     ...dayStarts.routes,
@@ -745,11 +748,19 @@ export function createApp({
     },
 
     /** Friends, groups, and friend requests waiting for an answer ({ incoming, outgoing }). */
-    'GET /api/social': async (req, me) => ({
-      ...(await social(me)), ...(await requests.pending(me)), skiing: await dayStarts.notices(me), ...(await messages.recent(me)), blocked: await moderation.blocked(me),
-      // Group chat and what's read, for the apps that have it (they ask with ?chat=1).
-      ...(new URL(req.url, 'http://x').searchParams.get('chat') === '1' ? await groupChat.sync(me) : {}),
-    }),
+    'GET /api/social': async (req, me) => {
+      const chat = new URL(req.url, 'http://x').searchParams.get('chat') === '1';
+      const mine = await messages.recent(me);
+      const out = {
+        ...(await social(me)), ...(await requests.pending(me)), skiing: await dayStarts.notices(me), ...mine, blocked: await moderation.blocked(me),
+        // Group chat, what's read and the checkmarks, for the apps that have them (they ask with ?chat=1).
+        ...(chat ? { ...(await groupChat.sync(me)), receipts: await receipts.marks(me) } : {}),
+      };
+      // What this phone now has of what others wrote. Older apps don't show typed or group messages: those don't count.
+      const got = [...mine.messages, ...(chat ? [...mine.texts, ...out.groupMessages] : [])].filter((m) => m.fromId !== me).map((m) => m.id);
+      await receipts.delivered(me, got);
+      return out;
+    },
 
     /**
      * Shake to add a friend, step 1 { lat?, lon?, accuracy? }: waits up to ~10 s for others shaking
@@ -1209,6 +1220,7 @@ export function createApp({
   handle.problems = problems;
   handle.groups = groups;
   handle.groupChat = groupChat;
+  handle.receipts = receipts;
   handle.reengage = reengage;
   handle.conditions = conditions;
   handle.briefing = briefing;
@@ -1228,7 +1240,7 @@ export async function migrate(pool) {
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA);
-  await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA);
+  await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
   await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
 }
@@ -1290,7 +1302,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     purgeShares(); setInterval(purgeShares, 6 * 3600 * 1000).unref();
     // Messages, one-to-one and in groups, are kept 14 days.
     const purgeMessages = () => Promise.all([
-      pool.query('DELETE FROM quick_messages WHERE created_at < $1', [Date.now() / 1000 - MESSAGE_RETENTION_S]), handle.groupChat.purge(),
+      pool.query('DELETE FROM quick_messages WHERE created_at < $1', [Date.now() / 1000 - MESSAGE_RETENTION_S]), handle.groupChat.purge(), handle.receipts.purge(),
     ]).catch((e) => console.error('message cleanup:', e.message));
     purgeMessages(); setInterval(purgeMessages, 24 * 3600 * 1000).unref();
     // Sign-ins nobody used for over a year.

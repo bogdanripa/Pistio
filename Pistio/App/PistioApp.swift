@@ -16,10 +16,13 @@ final class PushDelegate: NSObject, UIApplicationDelegate {
         Task { @MainActor in AppModel.shared.pushTokenReceived(deviceToken) }
     }
 
-    /// A silent push (content-available). kind=snow: "35 cm of fresh snow at Sinaia", shown only when this phone was
+    /// A push that runs the app in the background (content-available). A message: into its thread, and its sender hears that
+    /// it's here (the second checkmark; when iOS doesn't run us, that happens at the next open). kind=snow: "35 cm of fresh snow at Sinaia", shown only when this phone was
     /// last seen within radiusKm of the area (the server never knows where we are).
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
-        guard (userInfo["kind"] as? String) == "snow" else { return .noData }
+        let kind = userInfo["kind"] as? String
+        if kind == "friend_message" || kind == "group_message" { return await AppModel.shared.messageArrived(userInfo) ? .newData : .noData }
+        guard kind == "snow" else { return .noData }
         let (last, lastAt) = await MainActor.run { (AppModel.shared.lastKnownPlace, AppModel.shared.lastKnownPlaceAt) }
         await FreshSnow.received(userInfo, last: last, lastAt: lastAt)
         return .newData

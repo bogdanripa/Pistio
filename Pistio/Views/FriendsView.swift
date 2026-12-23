@@ -6,8 +6,6 @@ import Shared
 struct FriendsView: View {
     @Environment(AppModel.self) private var model
     @State private var newGroup = false
-    @State private var naming: MapWay?
-    @State private var picking = false
     @State private var friendSheet: FriendID?
 
     private var sp: Speech { model.speech }
@@ -100,34 +98,7 @@ struct FriendsView: View {
                     }
                 }
 
-                Section {
-                    ForEach(myAliases, id: \.id) { a in
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text("“\(a.phrase)”").fontWeight(.medium)
-                                Text(aliasDetail(a)).font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if a.ownerId == model.userId {
-                                Button { model.social.removeAlias(a.id) } label: {
-                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                                }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel(sp.texts.remove)
-                            }
-                        }
-                        .swipeActions {
-                            if a.ownerId == model.userId {
-                                Button(sp.texts.remove, role: .destructive) { model.social.removeAlias(a.id) }
-                            }
-                        }
-                    }
-                    if model.map != nil { Button(sp.texts.addAName) { picking = true } }
-                } header: {
-                    FriendCardHeading(text: sp.texts.ourNamesForLiftsAnd).textCase(nil)
-                } footer: {
-                    Text(sp.texts.sayTakeMeToN1And)
-                }
+                BlockedSection()
 
                 Section {
                     @Bindable var settings = model.settings
@@ -154,8 +125,6 @@ struct FriendsView: View {
             #if DEBUG || PISTIO_REPLAY
             .task { if UserDefaults.standard.bool(forKey: "demoGroup"), UserDefaults.standard.bool(forKey: "openGroup") { openGroup = GroupRef(id: "demo-group") } }
             #endif
-            .sheet(isPresented: $picking) { GroupWayPicker { picking = false; naming = $0 } }
-            .sheet(item: Binding(get: { naming.map(IdentifiedWay.init) }, set: { naming = $0?.way })) { NicknameSheet(way: $0.way) }
         }
     }
 
@@ -166,23 +135,6 @@ struct FriendsView: View {
         return model.social.graph.friends.sorted { waits($0) != waits($1) ? waits($0) : $0.name < $1.name }
     }
 
-    private var myAliases: [Alias] {
-        guard let map = model.map else { return [] }
-        return (sp.aliases?.aliases ?? []).filter { $0.resortId == map.id }.sorted { $0.phrase.lowercased() < $1.phrase.lowercased() }
-    }
-
-    private func aliasDetail(_ a: Alias) -> String {
-        let way = model.map?.ways[a.wayId].map { sp.shortName(way: $0) }
-        let who = a.scope == .personal ? sp.texts.justMe
-            : model.social.graph.groups.first { $0.id == a.groupId }?.name ?? sp.texts.group
-        let by = a.ownerId == model.userId ? nil : a.ownerName
-        return [way, who, by].compactMap { $0 }.joined(separator: " · ")
-    }
-}
-
-private struct IdentifiedWay: Identifiable {
-    let way: MapWay
-    var id: String { way.id }
 }
 
 /// Icon and words of a header button. The List's own label keeps a column for the icon and wraps words that would fit.
@@ -196,7 +148,22 @@ private struct HeroLabel: LabelStyle {
             if wide { configuration.title.multilineTextAlignment(.leading) } else { configuration.title.lineLimit(1) }
         }
         .font(.body(16, .bold))
-        .frame(maxWidth: wide ? .infinity : nil, minHeight: 34)
+        .frame(maxWidth: wide ? .infinity : nil)
+    }
+}
+
+/// A header button is 48 pt high: these are used sitting down. The system's own sizes add padding we don't control (64 pt in build 44).
+private struct HeroButton: ButtonStyle {
+    let fill: Color
+    let ink: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(ink)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .frame(minHeight: 48)
+            .background(fill, in: Capsule()).contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -213,16 +180,15 @@ private struct FriendsHero: View {
                 HStack(spacing: 10) { buttons(sp) }.labelStyle(HeroLabel(wide: false)).fixedSize()
                 VStack(spacing: 10) { buttons(sp) }.labelStyle(HeroLabel(wide: true))
             }
-            .controlSize(.large)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1) // past that two buttons fill the whole screen
             .padding(.top, 14)
         }
     }
 
     @ViewBuilder private func buttons(_ sp: Speech) -> some View {
-        InviteButton(group: nil, prominent: true)
-        Button(action: meetUp) { Label(GroupChat.shared.meetUp(sp: sp), systemImage: "mappin.and.ellipse").fontWeight(.bold) }
-            .buttonStyle(.borderedProminent).tint(CardColor.sent).foregroundStyle(.white)
+        InviteButton(group: nil)
+        Button(action: meetUp) { Label(GroupChat.shared.meetUp(sp: sp), systemImage: "mappin.and.ellipse") }
+            .buttonStyle(HeroButton(fill: CardColor.sent, ink: .white))
             .accessibilityIdentifier("meetUp")
     }
 }
@@ -231,7 +197,6 @@ private struct FriendsHero: View {
 struct InviteButton: View {
     @Environment(AppModel.self) private var model
     let group: SkiGroup?
-    var prominent = false
     @State private var message: String?
     @State private var askNearby = false
     @State private var shaking = false
@@ -243,13 +208,9 @@ struct InviteButton: View {
             // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
             if group == nil { askNearby = true } else { shareLink() }
         } label: {
-            Label(prominent ? sp.texts.addAFriend : sp.texts.invite,
-                  systemImage: prominent ? "person.crop.circle.badge.plus" : "square.and.arrow.up")
-                .fontWeight(prominent ? .bold : .regular)
+            Label(sp.texts.addAFriend, systemImage: "person.crop.circle.badge.plus")
         }
-        .buttonStyle(.borderedProminent)
-        .tint(prominent ? .brandTeal : .brandBlue)
-        .foregroundStyle(prominent ? Color.brandNavy : .white)
+        .buttonStyle(HeroButton(fill: .brandTeal, ink: .brandNavy))
         .confirmationDialog(sp.texts.itIsYourFriendNextTo,
                             isPresented: $askNearby, titleVisibility: .visible) {
             Button(sp.texts.yesShakePhonesTogether) { shaking = true }
@@ -386,82 +347,6 @@ private struct FriendRow: View {
         if l.isStale(now: now) { return FriendCard.shared.kicker(updatedAt: l.updatedAt.epoch, now: now.epoch, stale: true, sp: sp) }
         return FriendCard.shared.placeWords(way: l.currentWay, activity: l.activity, sp: sp) + " · "
             + FriendLive.shared.ago(seconds: now.timeIntervalSince(l.updatedAt), sp: sp)
-    }
-}
-
-private struct GroupWayPicker: View {
-    @Environment(AppModel.self) private var model
-    @State private var query = ""
-    var onPick: (MapWay) -> Void
-
-    var body: some View {
-        let sp = model.speech
-        NavigationStack {
-            List((model.map?.catalog ?? []).filter { query.isEmpty || "\($0.displayName) \(sp.shortName(way: $0))".localizedCaseInsensitiveContains(query) },
-                 id: \.id) { w in
-                Button { onPick(w) } label: { SlopeRow(way: w) }.buttonStyle(.plain)
-            }
-            .searchable(text: $query, prompt: sp.texts.nameNumberOrColour)
-            .navigationTitle(sp.texts.whichLiftOrSlope)
-        }
-    }
-}
-
-/// Add what you (or your group) call this lift or slope.
-struct NicknameSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let way: MapWay
-    @State private var phrase = ""
-    @State private var groupId: String?
-    @State private var chosen = false
-
-    var body: some View { trackedBody.tracked("NicknameSheet") }
-
-    @ViewBuilder private var trackedBody: some View {
-        let sp = model.speech
-        let groups = model.social.activeGroups
-        NavigationStack {
-            Form {
-                // The question is a heading, not the bar's title: there a slope's name never fits.
-                Section {
-                    TextField(sp.texts.n1TheYellowBubble, text: $phrase)
-                } header: {
-                    Text(sp.texts.whatDoYouCall(shortName: sp.shortName(way: way)))
-                        .font(.body(17, .heavy)).foregroundStyle(CardColor.ink).textCase(nil).fitLines(nil)
-                }
-                Picker(sp.texts.whoUsesThisName, selection: $groupId) {
-                    Text(sp.texts.justMeTitle).tag(String?.none)
-                    ForEach(groups, id: \.id) { g in Text(g.name).tag(Optional(g.id)) }
-                }
-                let existing = sp.aliases?.forWay(wayId: way.id) ?? []
-                if !existing.isEmpty {
-                    Section(sp.texts.alreadyCalled) {
-                        ForEach(existing, id: \.id) { Text("“\($0.phrase)”") }
-                    }
-                }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .onAppear {
-                if !chosen { groupId = groups.max { $0.createdAt < $1.createdAt }?.id; chosen = true }
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(sp.texts.save) {
-                        if let map = model.map {
-                            model.social.addAlias(resortId: map.id, wayId: way.id, phrase: phrase,
-                                                  scope: groupId == nil ? .personal : .group, groupId: groupId,
-                                                  meId: model.userId, meName: model.settings.displayName)
-                        }
-                        dismiss()
-                    }
-                    .disabled(phrase.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-        }
-        .presentationDetents([.medium])
-        .presentationBackground(Color(uiColor: .systemGroupedBackground))
     }
 }
 
