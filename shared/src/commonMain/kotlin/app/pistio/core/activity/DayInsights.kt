@@ -57,7 +57,7 @@ data class DayEntry(
     val isBreak: Boolean get() = kind == DayEntryKind.BREAK
 }
 
-/** A stretch of track to draw: coloured like the slope it followed, lifts dashed. [entry] indexes [DayInsights.entries]. */
+/** A stretch of track to draw: coloured like the slope it followed, lifts dark. [entry] indexes [DayInsights.entries]. */
 data class TrackPiece(
     val kind: ActivityKind,
     val way: MapWay?,
@@ -66,7 +66,7 @@ data class TrackPiece(
     val path: List<Coordinate>,
     /** ARGB. */
     val color: Long,
-    val dashed: Boolean,
+    val lift: Boolean,
     val entry: Int,
 )
 
@@ -173,7 +173,7 @@ class DayInsights private constructor(
 
         /** Track colour away from every mapped slope. */
         const val UNMATCHED: Long = 0xFF4B5563
-        /** Lifts ridden: dark dashes. */
+        /** Lifts ridden: dark. */
         const val LIFT: Long = PisteMapStyle.LIFT
 
         fun of(day: SkiDay, map: ResortMap?): DayInsights = of(day.points, day.liftQueues, map)
@@ -261,7 +261,7 @@ class DayInsights private constructor(
                 TrackPiece(l.kind, l.way, a, b, thin(points, a, b, step), if (lift) LIFT else colorOf(l.way), lift, entry)
             }
             // Descents by speed, on the day's own scale.
-            val descents = pieces.filter { !it.dashed }
+            val descents = pieces.filter { !it.lift }
             val scale = SpeedBands.scaleFor(points, descents.map { it.startIndex..it.endIndex })
             val bands = SpeedBands.bands(points, scale)
             val linesOf = descents.associateWith { SpeedBands.lines(points, bands, it.startIndex, it.endIndex, step, it.entry) }
@@ -269,7 +269,7 @@ class DayInsights private constructor(
             // Drawn piece by piece in time order, each whole (see TrackUnit); a run without speed lines keeps its path.
             val units = pieces.map { p ->
                 val lines = linesOf[p].orEmpty()
-                TrackUnit(p.dashed, p.startIndex, if (lines.isEmpty()) p.path else SpeedBands.casing(lines), lines, p.entry)
+                TrackUnit(p.lift, p.startIndex, if (lines.isEmpty()) p.path else SpeedBands.casing(lines), lines, p.entry)
             }
             // The header counts what the list shows: a cabin ride in pieces is one ride there too.
             val shown = if (onMap) stats.copy(liftRides = entries.count { it.isLift }) else stats

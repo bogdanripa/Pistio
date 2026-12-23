@@ -970,8 +970,17 @@ final class AppModel {
         router?.speech = speech
         mapLabels = Perf.time("area.labels") { PisteMapStyle.shared.labels(map: m) }
         // Slopes, lifts and labels pre-built for the map, off the main thread.
-        MapLayerCache.shared.prepare(m, labels: mapLabels)
+        MapLayerCache.shared.prepare(m, labels: mapLabels, closed: closedToday(on: m))
         friends.refresh(around: m)
+    }
+
+    /// The slopes and lifts drawn dotted. A report that changes or runs out makes a new map ([refreshMap]), so this is up to date.
+    private func closedToday(on map: ResortMap) -> Set<String> {
+        #if DEBUG
+        // Screenshots: launch with -demoClosed YES for some closed slopes and lifts.
+        if UserDefaults.standard.bool(forKey: "demoClosed") { return PistioCore.shared.demoClosed(map: map) }
+        #endif
+        return PistioCore.shared.closedToday(map: map, contributions: contributions.items(for: map.id), now: Date().epoch)
     }
 
     /// Your pace from days recorded before this version: learned once per day.

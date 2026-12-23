@@ -246,6 +246,8 @@ struct ResortOverlay: MapContent {
     let stretch: Double
     /// Around the visible map, for leaving out lines where each is an overlay of its own.
     var view: ViewBox? = nil
+    /// What's closed today is dotted. Not on a past day's map: that isn't about today.
+    var showClosed: Bool = true
 
     private var style: PisteMapStyle { PisteMapStyle.shared }
 
@@ -259,6 +261,7 @@ struct ResortOverlay: MapContent {
     @MapContentBuilder private var lines: some MapContent {
         let k = faded ? 0.6 : 1.0, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
+        let closedLift = showClosed ? style.closedLiftWidth(zoom: zoom) * k : lw
         let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
         let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
         let pistes = layers.lines(layers.pistes, zoom: zoom, view: view)
@@ -267,26 +270,45 @@ struct ResortOverlay: MapContent {
             MapPolyline(coordinates: l.coords).stroke(casing, style: round(pw + 2 * cw))
         }
         ForEach(pistes, id: \.id) { l in
-            MapPolyline(coordinates: l.coords).stroke(l.color.opacity(a), style: round(pw))
+            MapPolyline(coordinates: l.coords).stroke(l.color.opacity(a), style: l.closed ? dots(pw) : round(pw))
         }
         ForEach(lifts, id: \.id) { l in
-            MapPolyline(coordinates: l.coords).stroke(casing, style: round(lw + 2 * cw))
-            MapPolyline(coordinates: l.coords).stroke(lift, lineWidth: lw)
+            let w = l.closed ? closedLift : lw
+            MapPolyline(coordinates: l.coords).stroke(casing, style: round(w + 2 * cw))
+            MapPolyline(coordinates: l.coords).stroke(lift, style: l.closed ? dots(w) : StrokeStyle(lineWidth: lw))
+        }
+    }
+
+    /// Closed today: round dots of the line's own colour on its white edge ([PisteMapStyle.closedDots]).
+    private func dots(_ width: Double) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round,
+                    dash: showClosed ? style.closedDots(width: width).map { CGFloat($0.doubleValue) } : [])
+    }
+
+    /// Closed slopes or lifts ([MapLayers.Closed]), [width] wide on an edge [edge] wide. Not stretched like a [LineNet].
+    private func closedLines(_ lines: [MapLayers.Closed], width: Double, edge: Double, opacity: Double) -> some MapContent {
+        ForEach(lines) { l in
+            MapPolyline(coordinates: l.coords).stroke(Color(argb: style.CASING).opacity(opacity),
+                                                      style: StrokeStyle(lineWidth: width + 2 * edge, lineCap: .round, lineJoin: .round))
+            MapPolyline(coordinates: l.coords).stroke(l.color.opacity(opacity), style: dots(width))
         }
     }
 
     @MapContentBuilder private var nets: some MapContent {
         let k = (faded ? 0.6 : 1.0) / stretch, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
+        let closedLift = showClosed ? style.closedLiftWidth(zoom: zoom) * k : lw
         let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
         // The whole level is replaced at once, so its overlays are always added in this order.
         ForEach([layers.level(zoom: zoom)], id: \.id) { level in
             if let slopes = level.slopes { NetOverlay(net: slopes, color: casing, width: pw + 2 * cw) }
             ForEach(level.colors) { c in NetOverlay(net: c.net, color: c.color.opacity(a), width: pw) }
+            closedLines(level.closedSlopes, width: pw * stretch, edge: cw * stretch, opacity: a)
             if let lifts = level.lifts {
                 NetOverlay(net: lifts, color: casing, width: lw + 2 * cw)
                 NetOverlay(net: lifts, color: lift, width: lw)
             }
+            closedLines(level.closedLifts, width: closedLift * stretch, edge: cw * stretch, opacity: a)
         }
     }
 }
@@ -401,7 +423,7 @@ final class LiveTrackLayer {
 
 /// Where you skied: one connected line, descents coloured by speed (yellow slow → orange → clear red fast, [SpeedBands])
 /// over a thin light edge, thin like Ski Tracks so crossing laps stay apart (the slopes are faded while recording);
-/// lifts you rode as a thinner dark line with light dashes, so a ride up never looks like a descent. [LiveTrack] also
+/// lifts you rode as a thinner dark line with a light line along it, so a ride up never looks like a descent. [LiveTrack] also
 /// draws a climb the live analysis hasn't confirmed yet (still on the gondola) as a lift.
 /// Run by run and lift by lift in time order, each whole and opaque ([TrackUnit]): a later lap covers the edges of the
 /// earlier ones, so laps never stack into a dark band. Above the slopes whatever order the map adds lines in (the
@@ -416,11 +438,11 @@ struct TrackOverlay: MapContent {
         let round = StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
         let edge = StrokeStyle(lineWidth: style.casingWidth(width: width), lineCap: .round, lineJoin: .round)
         let cable = StrokeStyle(lineWidth: width * style.LIFT_CABLE + 2, lineCap: .round, lineJoin: .round)
-        let dash = StrokeStyle(lineWidth: width * style.LIFT_DASH, lineCap: .butt, lineJoin: .round, dash: [7, 5])
+        let core = StrokeStyle(lineWidth: width * style.LIFT_CORE, lineCap: .round, lineJoin: .round)
         ForEach(lines.units) { u in
             if u.lift {
                 MapPolyline(coordinates: u.line).stroke(Color.trackLiftCasing, style: cable).mapOverlayLevel(level: .aboveLabels)
-                MapPolyline(coordinates: u.line).stroke(Color.trackLiftDash, style: dash).mapOverlayLevel(level: .aboveLabels)
+                MapPolyline(coordinates: u.line).stroke(Color.trackLiftCore, style: core).mapOverlayLevel(level: .aboveLabels)
             } else {
                 MapPolyline(coordinates: u.line).stroke(Color.trackCasing, style: edge).mapOverlayLevel(level: .aboveLabels)
                 ForEach(u.bands) { b in
@@ -457,9 +479,9 @@ struct SpeedLegend: View {
 extension Color {
     /// Your own track's accent (run numbers): the vermilion of the speed scale, not a piste colour.
     static let track = Color(argb: 0xFFF2541B)
-    /// Lift rides on your track: light dashes on a dark cable.
+    /// Lift rides on your track: a light line along a dark cable.
     static let trackLiftCasing = Color(red: 0.17, green: 0.18, blue: 0.21)
-    static let trackLiftDash = Color(red: 0.90, green: 0.91, blue: 0.92)
+    static let trackLiftCore = Color(red: 0.90, green: 0.91, blue: 0.92)
 }
 
 /// Run numbers, lift names, station blocks, area names, huts and WCs, already decluttered for the zoom.
@@ -663,7 +685,7 @@ struct LegIcon: View {
     }
 }
 
-/// The route on the map: lifts as a dark cable with white dashes, slopes in their colours, walks dotted,
+/// The route on the map: lifts as a dark cable with a white line along it, slopes in their colours, walks thin grey,
 /// all on a teal band so the way stands out from the piste map. A focused leg stays bright, the rest dims.
 struct RouteOverlay: MapContent {
     let route: Route
@@ -695,12 +717,12 @@ struct RouteSegmentLine: MapContent {
         switch seg.kind {
         case .ride:
             MapPolyline(coordinates: line).stroke(Color(argb: PisteMapStyle.shared.LIFT).opacity(o), lineWidth: 5)
-            MapPolyline(coordinates: line).stroke(.white.opacity(o), style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
+            MapPolyline(coordinates: line).stroke(.white.opacity(o), style: round(1.5))
         case .ski:
             MapPolyline(coordinates: line).stroke(.white.opacity(o), style: round(10))
             MapPolyline(coordinates: line).stroke(Color(argb: PisteMapStyle.shared.pisteColor(d: seg.difficulty)).opacity(o), style: round(6))
         default:
-            MapPolyline(coordinates: line).stroke(Color.gray.opacity(o), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 7]))
+            MapPolyline(coordinates: line).stroke(Color.gray.opacity(o), style: round(3))
         }
     }
 }

@@ -4,7 +4,7 @@ import app.pistio.core.Coordinate
 import app.pistio.core.Geo
 import app.pistio.core.TrackPoint
 
-/** One stretch of today's track to draw: a lift ride (thin, dashed) or anything else (the bold track line). */
+/** One stretch of today's track to draw: a lift ride (a thin cable) or anything else (the bold track line). */
 data class LivePiece(val lift: Boolean, val coordinates: List<Coordinate>)
 
 /**
@@ -15,7 +15,7 @@ data class LivePiece(val lift: Boolean, val coordinates: List<Coordinate>)
  * and points may run past the last segment: there, a sustained climb is drawn as a lift too.
  * The live state ([LiveActivityDetector]) decides the newest stretch: while it says the skier is on a lift, the
  * fixes since they boarded (the lowest point since the last lift, or the end of that lift when it's the same ride)
- * are a lift too, joined to the dashed line, even before the climb is long enough to stand on its own; they
+ * are a lift too, joined to the lift's line, even before the climb is long enough to stand on its own; they
  * only become a run once the state says skiing.
  * Everything that isn't a lift ride is the track line, stops included ([still] marks the inside of a stop, which
  * is drawn straight across), so the track is one connected line: neighbouring pieces share their end point.
@@ -154,7 +154,7 @@ object LiveTrack {
             k = e + 1
         }
         // A gap in the recording that ends well above where it started (the app was killed on a lift): a lift too,
-        // so the straight line across it is drawn dashed, not as a descent.
+        // so the straight line across it is drawn as the lift, not as a descent.
         val segmenter = ActivitySegmenter()
         for (i in a + 1..b) {
             if (p[i].time - p[i - 1].time > segmenter.config.minStopDuration && segmenter.climbedAcross(p, i) &&
