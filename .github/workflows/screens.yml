@@ -1,7 +1,13 @@
 name: screens
-# The screen tour (docs/design-system.md): pictures of every tab, sheet, dialog and empty state. Look at them before a
-# build is uploaded. Runs on a pull request that changes what people see, or by hand. Made-up people and places only.
+# The screen tour (docs/design-system.md): pictures of every tab, sheet, dialog and empty state. Made-up people and places only.
+#   The build that ships: every screen on all four phones, by itself when main gets a new version number (project.yml).
+#   A pull request: Android, and the tightest iPhone (smallest phone, longest texts). GitHub gives this repository about
+#   five Macs at a time; with four iPhone tours per push, compile checks and the build itself waited for hours.
+#   By hand, any branch: choose the phones, and which stops (numbers of the tour's tests, e.g. "03 05").
 on:
+  push:
+    branches: [main]
+    paths: ['project.yml']
   pull_request:
     paths:
       - 'Pistio/Views/**'
@@ -12,9 +18,23 @@ on:
       - 'tools/screens/**'
       - '.github/workflows/screens.yml'
   workflow_dispatch:
+    inputs:
+      phones:
+        description: Which phones
+        type: choice
+        options: [all, iphone, iphone-se, iphone-17, android]
+        default: all
+      lang:
+        description: Which language
+        type: choice
+        options: [both, en, ro]
+        default: both
+      only:
+        description: 'Only these stops, by number (empty: the whole tour)'
+        default: ''
 
 concurrency:
-  group: screens-${{ github.ref }}
+  group: screens-${{ github.ref }}-${{ inputs.phones }}-${{ inputs.lang }}-${{ inputs.only }}
   cancel-in-progress: true
 
 permissions:
@@ -22,6 +42,7 @@ permissions:
 
 jobs:
   iphone:
+    if: inputs.phones != 'android'
     runs-on: xcode-27
     timeout-minutes: 60
     strategy:
@@ -29,8 +50,8 @@ jobs:
       # iPhone machines are few, and the compile checks wait for the same ones. A pull request gets the tightest pair
       # (smallest phone, longest texts); all four are for the build that goes out ("Run workflow").
       matrix:
-        phone: ${{ fromJSON(github.event_name == 'pull_request' && '["iPhone SE (3rd generation)"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
-        lang: ${{ fromJSON(github.event_name == 'pull_request' && '["ro"]' || '["en", "ro"]') }}
+        phone: ${{ fromJSON((github.event_name == 'pull_request' || inputs.phones == 'iphone-se') && '["iPhone SE (3rd generation)"]' || inputs.phones == 'iphone-17' && '["iPhone 17"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
+        lang: ${{ fromJSON((github.event_name == 'pull_request' || inputs.lang == 'ro') && '["ro"]' || inputs.lang == 'en' && '["en"]' || '["en", "ro"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -48,7 +69,11 @@ jobs:
       - name: Phones on this machine
         run: xcrun simctl list devicetypes | grep iPhone; xcrun simctl list runtimes
       - name: Tour
-        run: OUT="$PWD/build/screens/ios" PHONES="${{ matrix.phone }}" LANGS=${{ matrix.lang }} tools/screens/ios.sh
+        env:
+          PHONES: ${{ matrix.phone }}
+          LANGS: ${{ matrix.lang }}
+          ONLY: ${{ inputs.only }}
+        run: OUT="$PWD/build/screens/ios" tools/screens/ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -61,16 +86,17 @@ jobs:
           retention-days: 14
 
   android:
+    if: ${{ !startsWith(inputs.phones, 'iphone') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         phone: [small, regular]
-        lang: [en, ro]
+        lang: ${{ fromJSON(inputs.lang == 'en' && '["en"]' || inputs.lang == 'ro' && '["ro"]' || '["en", "ro"]') }}
     env:
       IMAGE: system-images;android-35;google_apis;x86_64
-      # In regular ro the emulator vanished without a word at every recording day (no crash line, memory free): there it draws another way.
+      # In regular ro the emulator vanishes without a word at a recording day (no crash line, memory free): there it draws another way.
       GPU: ${{ matrix.phone == 'regular' && matrix.lang == 'ro' && 'swangle_indirect' || 'swiftshader_indirect' }}
       ANDROID_AVD_HOME: /home/runner/.android/avd # avdmanager and the emulator look in different places by themselves
     steps:
@@ -96,10 +122,15 @@ jobs:
       - name: Build
         run: ./gradlew :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest
       - name: Tour
+        env:
+          PHONES: ${{ matrix.phone }}
+          LANGS: ${{ matrix.lang }}
+          ONLY: ${{ inputs.only }}
         # The build's helpers go first: with them and the phone the machine is short of memory.
         run: |
+          ./gradlew --stop
           pkill -f KotlinCompileDaemon || true
-          OUT="$PWD/build/screens/android" PHONES=${{ matrix.phone }} LANGS=${{ matrix.lang }} tools/screens/android.sh
+          OUT="$PWD/build/screens/android" tools/screens/android.sh
       - name: Why the phone went away
         if: failure()
         run: free -m; pgrep -a qemu || echo "the emulator is gone"; sudo dmesg -T | tail -40; tail -20 emulator.log

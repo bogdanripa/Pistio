@@ -105,6 +105,10 @@ test('an answer cached before peaks were asked for is served at once', async () 
   const r = await post(box);
   assert.equal(r.headers.get('x-pistio-cache'), 'stale');
   assert.equal((await r.json()).elements.length, 8);
+  // The new one is fetched in the background: wait for it, or it lands in the next test's empty cache.
+  const fresh = async () => (await pool.query('SELECT 1 FROM overpass_cache WHERE key = $1', [queryKey(mapQuery(box))])).rowCount;
+  for (let i = 0; i < 100 && !(await fresh()); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(await fresh(), 1);
 });
 
 test('with the bucket down nothing is noted as published and nothing leaves the database', async () => {

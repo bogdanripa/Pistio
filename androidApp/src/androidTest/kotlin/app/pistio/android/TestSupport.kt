@@ -20,6 +20,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import app.pistio.android.data.SkiAreas
+import app.pistio.android.data.TilePrefetch
 import app.pistio.core.Coordinate
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.tasks.Tasks
@@ -76,10 +78,21 @@ object T {
         ctx.getSharedPreferences("presence", Context.MODE_PRIVATE).edit().putBoolean("disclosureAsked", true).commit()
     }
 
+    /**
+     * The relief maps count as saved. On a phone whose network says "unmetered" (some emulators do, some don't) the app
+     * would fetch a resort's 1,200 tiles in every test that opens it, and the test waits for all of them: 4 minutes a time.
+     */
+    fun mapsSaved() {
+        val e = ctx.getSharedPreferences("tiles", Context.MODE_PRIVATE).edit()
+        SkiAreas.catalog(ctx).areas.forEach { e.putInt(it.id, TilePrefetch.VERSION) }
+        e.commit()
+    }
+
     /** A fresh signed-in app with location allowed: the usual starting point. */
     fun ready(name: String = "Tester", at: Coordinate = AWAY) {
         grantLocation()
         disclosureAnswered()
+        mapsSaved()
         signedIn(name)
         startAt(at)
     }

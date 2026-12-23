@@ -4,7 +4,7 @@
 #   tools/screens/ios.sh                          # everything, into build/screens/ios-<time>
 #   PHONES="iPhone SE (3rd generation)" LANGS=ro tools/screens/ios.sh
 #   AT_ONCE=1 tools/screens/ios.sh                # all phones together: half the time, on a Mac with memory to spare
-#   ONLY=test05_friends tools/screens/ios.sh      # one stop
+#   ONLY="05 09b" tools/screens/ios.sh            # some stops, by number
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
@@ -14,23 +14,34 @@ LANGS=${LANGS:-en ro}
 IFS=',' read -ra PHONE_LIST <<< "${PHONES:-iPhone SE (3rd generation),iPhone 17}"
 mkdir -p "$OUT"
 [ -z "$(ls -A "$OUT")" ] || { echo "$OUT isn't empty"; exit 2; }
+TESTS=()
+for o in ${ONLY:-}; do
+  o=${o#test}
+  names=$(grep -oE "func test$o[A-Za-z0-9_]*" PistioUITests/ScreenTourUITests.swift | sed 's/func //')
+  [ -n "$names" ] || { echo "No stop $o in the tour"; exit 2; }
+  for n in $names; do TESTS+=("-only-testing:PistioUITests/ScreenTourUITests/$n"); done
+done
+[ ${#TESTS[@]} -gt 0 ] || TESTS=("-only-testing:PistioUITests/ScreenTourUITests")
 if [ -z "${SKIP_BUILD:-}" ]; then
   xcodebuild build-for-testing -project Pistio.xcodeproj -scheme Pistio -configuration Debug -derivedDataPath "$DERIVED" \
     -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
     COMPILER_INDEX_STORE_ENABLE=NO > "$OUT/build.log" 2>&1 || { grep -E "error:|e: " "$OUT/build.log" | sort -u | head -40; exit 2; }
 fi
 RUN=$(find "$DERIVED/Build/Products" -name "*.xctestrun" | head -1)
+echo "$(date +%T) built"
 one() { # phone, language
   local slug id rc
   slug=$(echo "$1" | sed 's/ (.*//; s/ /-/g')-$2
   id=$(xcrun simctl create "tour-$slug" "$1") || return 2
-  xcrun simctl boot "$id"
+  xcrun simctl boot "$id" # not while the app builds: on GitHub's Macs that made the build three times as long
   xcrun simctl bootstatus "$id" > /dev/null
+  echo "$(date +%T) $slug is on"
   # The regular iPhone in Romanian is in dark mode: both looks are in every tour, at no extra time.
   if [ "$1 $2" = "${DARK:-iPhone 17 ro}" ]; then xcrun simctl ui "$id" appearance dark; fi
   TEST_RUNNER_TOUR_LANG=$2 TEST_RUNNER_TOUR_SHOTS="$OUT/$slug" xcodebuild test-without-building -xctestrun "$RUN" \
-    -destination "id=$id" -only-testing:"PistioUITests/ScreenTourUITests${ONLY:+/$ONLY}" -resultBundlePath "$OUT/$slug.xcresult" > "$OUT/$slug.log" 2>&1
+    -destination "id=$id" "${TESTS[@]}" -collect-test-diagnostics never -resultBundlePath "$OUT/$slug.xcresult" > "$OUT/$slug.log" 2>&1
   rc=$?
+  echo "$(date +%T) $slug toured"
   xcrun simctl delete "$id"
   python3 tools/screens/sheet.py "$OUT/$slug" "$OUT/$slug.jpg"
   grep -E "error: -\[|Test Case .* (passed|failed) \(|Executed [0-9]+ tests" "$OUT/$slug.log" | sed 's/.*error: -/- /' | sort -u > "$OUT/$slug.txt"
