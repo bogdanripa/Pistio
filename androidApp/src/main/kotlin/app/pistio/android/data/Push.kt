@@ -141,8 +141,12 @@ class PushRegistrar(
         val channel = if (urgent) HELP_CHANNEL else MESSAGE_CHANNEL
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
+            // High: a banner over whatever is on screen, like on iPhone (setSilent below keeps it down mid-run). The old
+            // channel had none, and Android never raises a channel: what someone turned down or off there carries over.
+            val old = if (urgent) null else nm.getNotificationChannel(OLD_MESSAGE_CHANNEL)?.importance
             nm.createNotificationChannel(NotificationChannel(channel, app.pistio.core.social.QuickMessages.channelName(sp, urgent),
-                if (urgent) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT))
+                old?.takeIf { it < NotificationManager.IMPORTANCE_DEFAULT } ?: NotificationManager.IMPORTANCE_HIGH))
+            if (old != null) nm.deleteNotificationChannel(OLD_MESSAGE_CHANNEL)
         }
         val open = PendingIntent.getActivity(context, chat.hashCode(),
             Intent(context, MainActivity::class.java).putExtra(if (m.groupId != null) EXTRA_GROUP_ID else EXTRA_FRIEND_ID, m.groupId ?: m.fromId).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -157,7 +161,7 @@ class PushRegistrar(
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(open).setAutoCancel(true)
                 .setCategory(if (urgent) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_MESSAGE)
-                .setPriority(if (urgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+                .setPriority(if (urgent) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
                 .setSilent(!urgent && (recording() || data["quiet"] == "1"))
                 .build())
     }
@@ -310,7 +314,9 @@ class PushRegistrar(
         const val BRIEFING_CHANNEL = "briefing"
         const val EXTRA_BRIEFING = "app.pistio.BRIEFING"
         const val EXTRA_FRIENDS = "app.pistio.FRIENDS"
-        const val MESSAGE_CHANNEL = "friend-messages"
+        const val MESSAGE_CHANNEL = "chat-messages"
+        /** Until build 44: sound, but no banner. */
+        const val OLD_MESSAGE_CHANNEL = "friend-messages"
         const val HELP_CHANNEL = "friend-help"
         /** Opens this friend's sheet (a tapped message). */
         const val EXTRA_FRIEND_ID = "app.pistio.FRIEND_ID"

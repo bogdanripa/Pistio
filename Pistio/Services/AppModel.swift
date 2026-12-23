@@ -327,6 +327,7 @@ final class AppModel {
         messages.friendIds = { [weak self] in self?.social.linkedIds ?? [] }
         messages.groupIds = { [weak self] in Set(self?.social.activeGroups.map(\.id) ?? []) }
         messages.onRead = { [weak self] in self?.chatsRead(stillUnread: $0) }
+        messages.onSend = { [weak self] in self?.askForNotificationsIfNeeded() }
         // Friends mode or group mode: what the map shows of who the server sent.
         friends.shows = { [weak self] f in
             SkiMode.shared.shows(id: f.id, isFriend: f.isFriend, group: self?.social.skiGroup)
@@ -606,7 +607,7 @@ final class AppModel {
         }
     }
 
-    /// Asks once for notification permission, at a moment it makes sense (Friends tab, sending a request).
+    /// Asks once for notification permission, at a moment it makes sense (Friends tab with someone on it, sending a request or a message).
     func askForNotificationsIfNeeded() {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "fakeFriendRequests") { return }  // screenshots: no system prompt on top
