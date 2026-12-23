@@ -167,7 +167,7 @@ final class AppModel {
         notificationSettings = NotificationSettings(server: server)
         friends = ServerFriendsService(server: server)
         uploads = UploadStore(server: server)
-        messages = QuickMessageStore(uploads: uploads)
+        messages = QuickMessageStore(uploads: uploads, server: server)
         social = SocialStore(server: server)
         account.server = server
         let account = self.account
@@ -618,6 +618,14 @@ final class AppModel {
             }
             if !read.isEmpty { center.removeDeliveredNotifications(withIdentifiers: read.map(\.request.identifier)) }
         }
+    }
+
+    /// A message's push ran the app: into the thread, and the server hears that this phone has it. False when signed out.
+    func messageArrived(_ userInfo: [AnyHashable: Any]) async -> Bool {
+        // Signed out without signal: the server may not have heard yet.
+        guard account.account != nil, messages.received(userInfo) != nil else { return false }
+        await messages.settle()
+        return true
     }
 
     /// A tapped friend-request notification: straight to Friends (the prompt shows there).

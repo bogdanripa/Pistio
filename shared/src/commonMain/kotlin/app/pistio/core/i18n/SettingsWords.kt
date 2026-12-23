@@ -72,7 +72,8 @@ object SettingsWords {
     /** Counts friends who came through my invite and have skied a day, not invites sent. */
     fun badgeFriends(sp: Speech) = sp.texts.invitedFriendsWhoSkiedA
     fun badgeRule(sp: Speech) = sp.texts.aDayCountsWhenIts
-    fun badgePlaces(n: Int, sp: Speech) = sp.texts.placesLeftFreeForLife(n)
+    /** What the badge brings, or that they're all taken. Never how many are left. */
+    fun badgeOffer(open: Boolean, sp: Speech) = if (open) sp.texts.freeForLife else sp.texts.allFoundingPlacesTaken
     fun shareBadge(sp: Speech) = sp.texts.shareMyBadge
     fun inviteFriends(sp: Speech) = sp.texts.inviteFriends
 }

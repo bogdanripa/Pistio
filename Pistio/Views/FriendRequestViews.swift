@@ -271,81 +271,34 @@ struct FindFriendSheet: View {
     }
 }
 
-/// Settings → Friends → Manage friends: the only place to remove a friend (with a confirm), and to take back requests I sent.
-struct ManageFriendsView: View {
+/// Friends tab, at the end: people I blocked, to unblock them. Not there when I blocked nobody.
+struct BlockedSection: View {
     @Environment(AppModel.self) private var model
-    @State private var removing: Shared.Friend?
-    @State private var unblockFailed = false
+    @State private var failed = false
 
-    var body: some View { trackedBody.tracked("ManageFriendsView") }
-
-    @ViewBuilder private var trackedBody: some View {
+    var body: some View {
         let sp = model.speech
-        let lang = sp.lang
-        let friends = model.social.graph.friends.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        let outgoing = model.social.requests.outgoing
-        List {
-            if !outgoing.isEmpty {
-                Section(FriendRequestPrompt.shared.sectionTitle(lang: lang)) {
-                    ForEach(outgoing, id: \.id) { r in
-                        let name = r.to?.name ?? ""
-                        HStack(spacing: 12) {
-                            Avatar(name: name, picture: r.to?.picture, size: 34, ring: .gray, ringWidth: 2)
-                            VStack(alignment: .leading) {
-                                Text(name)
-                                Text(FriendRequestPrompt.shared.waiting(name: name, lang: lang)).font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button(FriendRequestPrompt.shared.cancel(lang: lang)) { model.social.cancel(r) }.buttonStyle(.borderless)
-                        }
-                    }
-                }
-            }
+        let blocked = model.social.blocked
+        if !blocked.isEmpty {
             Section {
-                if friends.isEmpty {
-                    Text(sp.texts.noFriendsYet).foregroundStyle(.secondary)
-                }
-                ForEach(friends, id: \.id) { f in
+                ForEach(blocked, id: \.id) { p in
                     HStack(spacing: 12) {
-                        Avatar(name: f.name, picture: f.picture, size: 34)
-                        Text(f.name)
-                        Spacer()
-                        Button(sp.texts.remove, role: .destructive) { removing = f }.buttonStyle(.borderless)
-                    }
-                }
-            } header: {
-                Text(sp.texts.friends + " · \(friends.count)")
-            } footer: {
-                Text(sp.texts.removingSomeoneStopsYouSeeing)
-            }
-            let blocked = model.social.blocked
-            if !blocked.isEmpty {
-                Section {
-                    ForEach(blocked, id: \.id) { p in
-                        HStack(spacing: 12) {
-                            Avatar(name: p.name, picture: p.picture, size: 34, ring: .gray, ringWidth: 2)
-                            Text(p.name)
-                            Spacer()
-                            Button(FriendCard.shared.unblock(sp: sp)) { Task { unblockFailed = !(await model.social.unblock(p)) } }.buttonStyle(.borderless)
+                        Avatar(name: p.name, picture: p.picture, size: 38, ring: .gray, ringWidth: 2)
+                        Text(p.name).font(.body(16, .bold)).foregroundStyle(CardColor.ink).fitLines(2)
+                        Spacer(minLength: 8)
+                        Button { Task { failed = !(await model.social.unblock(p)) } } label: {
+                            Text(FriendCard.shared.unblock(sp: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
+                                .frame(minHeight: 48).contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
-                } header: {
-                    Text(FriendCard.shared.blockedTitle(sp: sp) + " · \(blocked.count)")
-                } footer: {
-                    Text(unblockFailed ? FriendCard.shared.offline(sp: sp) : FriendCard.shared.unblockNote(sp: sp))
                 }
+                .listRowBackground(CardColor.tile)
+            } header: {
+                FriendCardHeading(text: FriendCard.shared.blockedTitle(sp: sp)).textCase(nil)
+            } footer: {
+                Text(failed ? FriendCard.shared.offline(sp: sp) : FriendCard.shared.unblockNote(sp: sp))
             }
-        }
-        .navigationTitle(sp.texts.manageFriends)
-        .confirmationDialog(sp.texts.removeQuestion(name: removing?.name ?? ""),
-                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible) {
-            Button(sp.texts.remove, role: .destructive) {
-                if let f = removing { model.social.removeFriend(f.id) }
-                removing = nil
-            }
-        } message: {
-            Text(sp.texts.youllStopSeeingEachOther)
         }
     }
 }

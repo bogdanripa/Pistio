@@ -6,6 +6,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
     @State private var confirmSignOut = false
+    /// The invitation (or badge) being shared.
+    @State private var invitation: String?
 
     var body: some View { trackedBody.tracked("SettingsView") }
 
@@ -71,9 +73,6 @@ struct SettingsView: View {
                     Text(SettingsWords.shared.areaHelp(sp: sp))
                 }
                 Section {
-                    NavigationLink { ManageFriendsView() } label: {
-                        LabeledContent(model.speech.texts.manageFriends, value: "\(model.social.graph.friends.count)")
-                    }
                     Toggle(FriendDayStart.shared.settingTitle(lang: model.speech.lang), isOn: $settings.notifyFriendDays)
                         .onChange(of: settings.notifyFriendDays) { _, _ in Task { await model.syncFriendDaysSetting() } }
                 } header: {
@@ -100,8 +99,8 @@ struct SettingsView: View {
                     Text(SettingsWords.shared.voiceHelp(sp: sp))
                 }
                 if let a = model.account.account {
-                    if !model.isGuest && !a.id.hasPrefix("review:") {
-                        FounderCard().id(a.id)
+                    if PistioServer.demoBadge || (!model.isGuest && !a.id.hasPrefix("review:")) {
+                        FounderCard { invitation = $0 }.id(a.id)
                     }
                     Section {
                         LabeledContent(SettingsWords.shared.signedInAs(sp: sp), value: a.email ?? a.name ?? SettingsWords.shared.you(sp: sp))
@@ -161,6 +160,11 @@ struct SettingsView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            // On the form, not on the badge's section: a section hands its modifiers to every row, and each row then
+            // opened a share sheet of its own and closed the one before.
+            .sheet(isPresented: Binding(get: { invitation != nil }, set: { if !$0 { invitation = nil } })) {
+                if let invitation { ShareSheet(items: [invitation]).presentationDetents([.medium, .large]) }
+            }
             .alert(SettingsWords.shared.deleteTitle(sp: sp), isPresented: $confirmDelete) {
                 Button(SettingsWords.shared.delete(sp: sp), role: .destructive) {
                     Task { await model.deleteAccount() }
@@ -219,11 +223,12 @@ private struct FounderCard: View {
     @State private var failed = false
     @State private var sharing = false
     @State private var shareError = false
-    @State private var message: String?
+    /// The message to send, for the share sheet of the screen this card is on.
+    let onShare: (String) -> Void
 
     var body: some View {
         let sp = model.speech
-        Section(SettingsWords.shared.badges(sp: sp)) {
+        Section {
             if let b = item {
                 let title = b.title + (b.badge.map { " #\($0)" } ?? "")
                 Label(title, systemImage: "figure.skiing.downhill").font(.headline).foregroundStyle(Color.brandTeal)
@@ -233,7 +238,7 @@ private struct FounderCard: View {
                     LabeledContent(SettingsWords.shared.badgeDays(sp: sp), value: "\(b.days) / \(b.requiredDays)")
                     LabeledContent(SettingsWords.shared.badgeFriends(sp: sp), value: "\(b.activated) / \(b.requiredFriends)")
                     Text(SettingsWords.shared.badgeRule(sp: sp)).font(.footnote)
-                    Text(SettingsWords.shared.badgePlaces(n: Int32(b.remaining), sp: sp))
+                    Text(SettingsWords.shared.badgeOffer(open: b.remaining > 0, sp: sp))
                 }
                 // Showing the badge off and inviting someone are two things: a button each.
                 if b.badge != nil {
@@ -246,18 +251,19 @@ private struct FounderCard: View {
             } else if failed {
                 Button(texts.retryLoadingBadges) { attempt += 1 }
             } else { ProgressView() }
+        } header: {
+            // On the title, the one view that is always there: on the section it ran once for every row.
+            Text(SettingsWords.shared.badges(sp: sp)).task(id: attempt) { await load() }
         }
-        .task(id: attempt) {
-            let start = Date()
-            failed = false
-            do { item = try await model.server.founderBadge() }
-            catch { if Task.isCancelled { return }; failed = true }
-            Diag.log("badges", "loaded", ["ok": !failed, "attempt": attempt, "earned": item?.badge != nil,
-                                          "ms": Int(Date().timeIntervalSince(start) * 1000)])
-        }
-        .sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            if let message { ShareSheet(items: [message]).presentationDetents([.medium, .large]) }
-        }
+    }
+
+    private func load() async {
+        let start = Date()
+        failed = false
+        do { item = try await model.server.founderBadge() }
+        catch { if Task.isCancelled { return }; failed = true }
+        Diag.log("badges", "loaded", ["ok": !failed, "attempt": attempt, "earned": item?.badge != nil,
+                                      "ms": Int(Date().timeIntervalSince(start) * 1000)])
     }
 
     private func share(_ b: PistioServer.Badge, badge: String?) async {
@@ -267,7 +273,7 @@ private struct FounderCard: View {
         do {
             try await model.server.prepareBadgeShare(r.invite)
             let prefix = badge.map { "Pistio · \($0)" + (b.earnedOn.map { " · \($0)" } ?? "") + "\n" } ?? ""
-            message = prefix + texts.skiWithMeOnPistioOpen + "\n" + r.link
+            onShare(prefix + texts.skiWithMeOnPistioOpen + "\n" + r.link)
         } catch { shareError = true }
         Diag.log("badges", "share_sheet", ["ok": !shareError, "earned": b.badge != nil, "badge": badge != nil])
     }
