@@ -276,6 +276,16 @@ final class AppModel {
             if let r = ProblemReport.companion.correction(c: c, client: ProblemReport.client) { self?.problems.submit(r) }
         }
         problems.post = { [weak self] path, body in await self?.server.post(path: path, body: body) ?? 0 }
+        // The name on this phone is the account's: someone else signing in starts with theirs (and confirms it).
+        if let id = account.account?.id { settings.nameOwner = id }
+        account.onSigningIn = { [weak self] a in
+            guard let self else { return }
+            if !SignOut.shared.keepsName(owner: self.settings.nameOwner, id: a.id) {
+                self.settings.displayName = "Me"
+                self.settings.nameConfirmed = false
+            }
+            self.settings.nameOwner = a.id
+        }
         account.onSignedOut = { [weak self] in
             self?.forgetPeople()
             // Friends' names and messages in Notification Center.
@@ -1058,6 +1068,11 @@ final class AppSettings {
     /// Agreed to the rules for typed messages (asked once, before the first one).
     var messageRulesAgreed: Bool {
         didSet { UserDefaults.standard.set(messageRulesAgreed, forKey: "messageRulesAgreed") }
+    }
+    /// The account `displayName` belongs to; kept after signing out, so the same person gets it back.
+    var nameOwner: String? {
+        get { UserDefaults.standard.string(forKey: "nameOwner") }
+        set { UserDefaults.standard.set(newValue, forKey: "nameOwner") }
     }
     var displayName: String {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }

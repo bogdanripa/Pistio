@@ -477,8 +477,9 @@ class AppContainer(app: Application) {
             // Friends' names and messages in the notification shade; a running recording's own notification stays.
             runCatching { context.getSystemService(android.app.NotificationManager::class.java).cancelAll() }
         }
+        account.onSigningIn = { settings.nameFor(it.id) }
         // Signed out with a version that left them here.
-        if (account.account.value == null) forgetPeople()
+        account.account.value?.let { settings.nameIsOf(it.id) } ?: forgetPeople()
         friends.checkFriends = { connectServer(null) }
         friends.afterPoll = { rideShares.poll() }
         friends.everyRound = {
