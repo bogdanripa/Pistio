@@ -270,6 +270,7 @@ fun SkiScreen(vm: AppViewModel) {
     // Where the top's cards end and the bottom panel starts: the map's credits and the mic show only with room between.
     var topEnds by remember { mutableFloatStateOf(0f) }
     var panelStarts by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    val shortPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
     val roomForCredits = panelStarts - topEnds > with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     val drawerFull = rec.isRecording && drawer == 2
     val selectedPoiState by vm.selectedPoi.collectAsStateWithLifecycle()
@@ -475,7 +476,8 @@ fun SkiScreen(vm: AppViewModel) {
             val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
             if (map != null && !drawerFull) openInfo?.let { info -> ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true } }
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
-            if (map != null) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            // On a short phone the route's card with Go reaches up over them: they wait until the route starts or closes.
+            if (map != null && !(shortPhone && route?.awaitingStart == true)) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SkiModeChip(vm)
                 // Things to do here: only when I'm here (not exploring another area, not away).
@@ -587,7 +589,7 @@ fun SkiScreen(vm: AppViewModel) {
     if (showRoute) route?.let { r ->
         ModalBottomSheet(onDismissRequest = { showRoute = false }) {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp).navigationBarsPadding()) {
-                Text(r.title, style = MaterialTheme.typography.titleLarge)
+                Text(r.title.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
                 // The itinerary at a glance: how long, how far, and what it respects.
                 // ETA before Go: "≈ 18 min · arrive 14:32", then "3.2 km · 2 lifts".
                 val tick by produceState(Time.now()) { while (true) { kotlinx.coroutines.delay(30_000); value = Time.now() } }

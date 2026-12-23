@@ -357,7 +357,8 @@ struct SkiView: View {
             if model.map != nil, !model.autoResort.away || model.autoResort.browsing, let info = model.resorts.currentInfo {
                 ConditionsLine(info: info) { showConditions = true }
             }
-            if model.map != nil {
+            // On a short phone the route's card with Go reaches up over them: they wait until the route starts or closes.
+            if model.map != nil, !(compactHeight && model.navigator.route != nil && model.navigator.awaitingStart) {
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     SkiModeChip()
@@ -592,7 +593,7 @@ struct SkiView: View {
                         // The itinerary at a glance: how long, how far, and what it respects.
                         VStack(alignment: .leading, spacing: 2) {
                             // Where to, whole: as the bar's title a long slope name was cut off.
-                            Text(model.navigator.title ?? model.speech.texts.route).font(.body(20, .bold)).foregroundStyle(Color.brandInk)
+                            Text(sentence(model.navigator.title ?? model.speech.texts.route)).font(.body(20, .bold)).foregroundStyle(Color.brandInk)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text(model.navigator.arrivalLine).font(.display(28)).foregroundStyle(Color.brandInk)
                             Text(RouteAdvice.shared.detailLine(route: route, sp: model.speech)).font(.body(15, .bold)).foregroundStyle(.secondary)

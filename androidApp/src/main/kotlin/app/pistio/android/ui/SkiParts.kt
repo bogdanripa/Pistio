@@ -113,6 +113,8 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
         while (true) { kotlinx.coroutines.delay(30_000); value = app.pistio.core.Time.now() }
     }
     val sp = vm.container.speech()
+    // Shown on its own, "the top of Red 66" starts with a capital; route.title stays as it's said inside a sentence.
+    val heading = route.title.replaceFirstChar { it.uppercase() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -122,7 +124,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                 val next = route.next
                 when {
                     route.awaitingStart -> {
-                        Text(route.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(heading, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         androidx.compose.runtime.key(tick) {
                             Text(vm.navigator.arrivalLine(route.route.duration), style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold, color = Brand.Blue)
@@ -130,7 +132,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                         Text(app.pistio.core.routing.RouteAdvice.detailLine(route.route, sp), style = MaterialTheme.typography.bodySmall)
                     }
                     route.previewArea != null -> {
-                        Text(route.title, style = MaterialTheme.typography.titleMedium)
+                        Text(heading, style = MaterialTheme.typography.titleMedium)
                         Text(sp.texts.directionsStartOnceYoureAt(route.previewArea), style = MaterialTheme.typography.bodyMedium)
                     }
                     route.state == RouteProgress.State.ARRIVED -> Text(sp.texts.arrived + ": ${route.title}", style = MaterialTheme.typography.titleMedium)
@@ -141,7 +143,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                         Text(next.short.substringBefore(" · "), style = MaterialTheme.typography.titleMedium)
                         Text(next.short.substringAfter(" · ", ""), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    else -> Text(route.title, style = MaterialTheme.typography.titleMedium)
+                    else -> Text(heading, style = MaterialTheme.typography.titleMedium)
                 }
                 if (route.awaitingStart) {
                     androidx.compose.material3.Button(onClick = { vm.startRoute() }, Modifier.padding(top = 6.dp),
@@ -149,7 +151,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                         Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.texts.go)
                     }
                 } else androidx.compose.runtime.key(tick) {
-                    Text("${route.title} · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
+                    Text("$heading · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
                         style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
