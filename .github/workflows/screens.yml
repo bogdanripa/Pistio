@@ -51,7 +51,8 @@ jobs:
       # (smallest phone, longest texts); all four are for the build that goes out ("Run workflow").
       matrix:
         phone: ${{ fromJSON((github.event_name == 'pull_request' || inputs.phones == 'iphone-se') && '["iPhone SE (3rd generation)"]' || inputs.phones == 'iphone-17' && '["iPhone 17"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
-        lang: ${{ fromJSON((github.event_name == 'pull_request' || inputs.lang == 'ro') && '["ro"]' || inputs.lang == 'en' && '["en"]' || '["en", "ro"]') }}
+        # One machine takes both: every screen is photographed in both languages on the same walk.
+        lang: ${{ fromJSON(inputs.lang == 'en' && '["en"]' || inputs.lang == 'ro' && '["ro"]' || '["en ro"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

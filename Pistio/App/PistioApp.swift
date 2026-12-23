@@ -9,6 +9,9 @@ final class PushDelegate: NSObject, UIApplicationDelegate {
         PresenceMonitor.registerRefresh()
         DayBackupStore.registerTask()
         CrashReports.shared.start()
+        #if DEBUG
+        TourSwitches.listen()
+        #endif
         return true
     }
 

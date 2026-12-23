@@ -8,11 +8,24 @@ import CoreLocation
 /// It also fails on what a machine can see: a text cut off (the truncation probe, see LongNamesUITests), a button wider
 /// than the screen, and two buttons side by side with different heights (one of them wrapped).
 ///
-/// `TEST_RUNNER_TOUR_LANG=ro` picks the language, `TEST_RUNNER_TOUR_SHOTS=<folder>` also writes the pictures there.
+/// One walk, like a person's: stops that need the same made-up people and days share one start of the app, and every
+/// screen is photographed in both languages while it is open (TourSwitches changes the running app). A stop that fails
+/// is reported and the next one goes on, from a new start if the app is stuck somewhere.
+///
+/// `TEST_RUNNER_TOUR_LANG=en,ro` picks the languages (the first is the one the walk taps in), `TEST_RUNNER_TOUR_DARK=ro`
+/// photographs that one in dark mode, `TEST_RUNNER_TOUR_SHOTS=<folder>` also writes the pictures to `<folder>-<language>`.
 final class ScreenTourUITests: XCTestCase {
     private static let bucharest = CLLocation(latitude: 44.4268, longitude: 26.1025)
     private static let env = ProcessInfo.processInfo.environment
-    private static let lang = env["TOUR_LANG"] ?? "en"
+    private static let langs = (env["TOUR_LANG"] ?? "en").components(separatedBy: ",")
+    private static let lang = langs[0]
+    /// Made-up people, days and events that don't get in each other's way: the stops with these share one start.
+    private static let everyday = ["-demoGroup", "YES", "-demoFriendsSkiing", "YES", "-demoDay", "YES", "-demoKeep", "YES",
+                                   "-demoPace", "YES", "-demoBadge", "YES", "-demoEvents", "list"]
+    private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+    private static let everydayLargest = everyday + ["-demoMine", "YES"] + largest
+    /// What the app that's running now was started with.
+    private static var running: [String]?
     /// The app's own texts, read from the repository: the tour taps buttons by what they say.
     private static let texts: [String: Any] = {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -25,6 +38,18 @@ final class ScreenTourUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true // one run shows every problem, not just the first
+    }
+
+    /// The stops that share a start come one after the other.
+    override class var defaultTestSuite: XCTestSuite {
+        let suite = XCTestSuite(name: String(describing: self))
+        func group(_ t: XCTest) -> Int {
+            func among(_ stops: [String]) -> Bool { stops.contains { t.name.contains(" \($0)") } }
+            return among(["test03_", "test04_", "test05_", "test09", "test14_events"]) ? 0 : among(["test11_", "test13_"]) ? 1 : 2
+        }
+        let tests = super.defaultTestSuite.tests
+        for n in 0...2 { tests.filter { group($0) == n }.forEach(suite.addTest) }
+        return suite
     }
 
     // MARK: the tour
@@ -53,7 +78,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test03_ski_screen_and_slope() {
-        launch(["-demoFriendsSkiing", "YES"])
+        launch(Self.everyday)
         guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
         sleep(4)
         shot("ski-start")
@@ -105,7 +130,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test04_recording_day() {
-        launch(["-demoDay", "YES", "-demoKeep", "YES"])
+        launch(Self.everyday)
         guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
         sleep(3)
         el("startButton").tap()
@@ -155,7 +180,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test04c_day_started_by_itself_largest_text() {
-        startedByItself(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        startedByItself(Self.largest)
         shot("started-by-itself-largest-text")
         guard tap(id: "undoAutoStart") else { return }
         shot("undo-question-largest-text")
@@ -175,7 +200,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test05_friends() {
-        launch(["-demoGroup", "YES"])
+        launch(Self.everyday)
         tab(1)
         sleep(3)
         shot("friends")
@@ -193,9 +218,11 @@ final class ScreenTourUITests: XCTestCase {
                 close()
             }
         }
+        Self.turn("moving")
         if tap("addAFriend"), tap("noSendALink") {
             shareSheetStays("share-friend-link", over: "addAFriend")
         }
+        Self.turn("still")
         if tap(id: "meetUp") {
             shot("meet-up")
             app.swipeUp()
@@ -260,7 +287,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test09_more_and_settings() {
-        launch(["-demoPace", "YES"])
+        launch(Self.everyday)
         tab(4)
         sleep(1)
         shot("more")
@@ -298,8 +325,11 @@ final class ScreenTourUITests: XCTestCase {
 
     /// Both share buttons of the Founding Skier card, with an earned badge.
     func test09b_founding_skier_share() {
-        launch(["-demoBadge", "YES"])
-        tab(3)
+        launch(Self.everyday)
+        // Moving like on a skier's phone: the sheet that closed by itself did so while it slid in.
+        Self.turn("moving")
+        defer { Self.turn("still") }
+        tab(4)
         sleep(1)
         guard tap("settings"), tap("inviteFriends") else { return }
         shareSheetStays("share-invite", over: "inviteFriends")
@@ -341,7 +371,7 @@ final class ScreenTourUITests: XCTestCase {
 
     /// Opening hours, where they show: a lift's card and a resort's page, at the normal and the largest text.
     func test12_opening_hours() {
-        for (size, name) in [([], ""), (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], "-largest-text")] {
+        for (size, name) in [([], ""), (Self.largest, "-largest-text")] {
             launch(size)
             _ = el("startButton").waitForExistence(timeout: 90)
             if tap(id: "topSearch") {
@@ -375,7 +405,7 @@ final class ScreenTourUITests: XCTestCase {
 
     /// The tabs at the largest text.
     func test11_largest_text() {
-        launch(["-demoGroup", "YES", "-demoPace", "YES", "-demoEvents", "list", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        launch(Self.everydayLargest)
         for (i, name) in ["ski", "friends", "logbook", "events", "more"].enumerated() {
             tab(i)
             sleep(2)
@@ -414,7 +444,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test14_events() {
-        launch(["-demoEvents", "list", "-demoGroup", "YES"])
+        launch(Self.everyday)
         tab(3)
         sleep(2)
         shot("events")
@@ -461,8 +491,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     func test13_my_messages_largest_text() {
-        myMessages(["-demoGroup", "YES", "-demoMine", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
-                   "-largest-text")
+        myMessages(Self.everydayLargest, "-largest-text")
     }
 
     /// The checkmarks: a friend's chat and a group's, both ending with messages of mine (sent, delivered, read, waiting).
@@ -500,13 +529,40 @@ final class ScreenTourUITests: XCTestCase {
     // MARK: getting around
 
     private func launch(_ extra: [String] = [], at place: CLLocation = LongNamesUITests.mayrhofen, signedIn: Bool = true, name: String = "Tester") {
-        XCUIDevice.shared.location = XCUILocation(location: place)
         app = XCUIApplication()
+        let shared = extra == Self.everyday || extra == Self.everydayLargest
+        if shared, Self.running == extra, app.state == .runningForeground, home() { return }
+        Self.running = shared ? extra : nil
+        XCUIDevice.shared.location = XCUILocation(location: place)
         let me = signedIn ? ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", name] : ["-AppleLanguages", "(\(Self.lang))"]
         app.launchArguments = me + ["-splashSeconds", "0.1", "-discardDay", "YES", "-messageRulesAgreed", "YES",
-                                    "-truncationProbe", "YES", "-language", Self.lang] + extra
+                                    "-truncationProbe", "YES", "-tourLang", Self.lang] + extra
         app.launch()
+        if shared { tab(0) } // the made-up group opens on Friends
         if signedIn { LocationForTests.allow(app) }
+    }
+
+    /// Back to the Ski tab from wherever the stop before ended; false when it can't be done, or a day is still running.
+    private func home() -> Bool {
+        let ski = app.tabBars.buttons.element(boundBy: 0)
+        for _ in 0..<4 where !(ski.exists && ski.isHittable) {
+            back()
+            if !(ski.exists && ski.isHittable) { close() }
+        }
+        guard ski.exists, ski.isHittable else { return false }
+        // Pages opened inside a tab would still be there: tapping the tab that's open goes back to its first page.
+        for i in [1, 3, 4, 0] {
+            let t = app.tabBars.buttons.element(boundBy: i)
+            t.tap()
+            t.tap()
+        }
+        return el("startButton").waitForExistence(timeout: 5)
+    }
+
+    /// Changes the running app (TourSwitches).
+    private static func turn(_ which: String) {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                             CFNotificationName("app.pistio.tour.\(which)" as CFString), nil, nil, true)
     }
 
     private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
@@ -564,7 +620,7 @@ final class ScreenTourUITests: XCTestCase {
     /// The share sheet opens and is still there a few seconds later (it once closed by itself), then goes away.
     private func shareSheetStays(_ screen: String, over key: String) {
         sleep(4)
-        shot(screen)
+        shot(screen, bothLanguages: false) // the phone's own sheet, in the phone's language
         let says = Self.texts[key] as? String ?? ""
         let under = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
         XCTAssertFalse(under.exists && under.isHittable, "\(screen): the share sheet closed by itself")
@@ -620,21 +676,35 @@ final class ScreenTourUITests: XCTestCase {
 
     private var count = 0
 
-    private func shot(_ screen: String, checked: Bool = true) {
-        sleep(1) // layout settles (sheets animate in)
+    private func shot(_ screen: String, checked: Bool = true, bothLanguages: Bool = true) {
+        usleep(700_000) // layout settles
+        picture(screen, Self.lang, checked: checked)
+        for other in Self.langs.dropFirst() where bothLanguages {
+            let dark = other == Self.env["TOUR_DARK"]
+            Self.turn(other)
+            if dark { Self.turn("dark") }
+            usleep(700_000)
+            picture(screen, other, checked: checked)
+            Self.turn(Self.lang)
+            if dark { Self.turn("light") }
+            usleep(300_000)
+        }
+        count += 1
+    }
+
+    private func picture(_ screen: String, _ lang: String, checked: Bool) {
         let picture = app.screenshot()
         let kept = XCTAttachment(screenshot: picture)
-        kept.name = "\(screen)-\(Self.lang)"
+        kept.name = "\(screen)-\(lang)"
         kept.lifetime = .keepAlways
         add(kept)
-        if let folder = Self.env["TOUR_SHOTS"] {
+        if let folder = Self.env["TOUR_SHOTS"].map({ "\($0)-\(lang)" }) {
             let test = name.components(separatedBy: " test").last?.prefix(2) ?? "00"
             let file = "\(test)-\(String(format: "%02d", count))-\(screen).png"
             try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
             try? picture.pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent(file))
         }
-        count += 1
-        if checked { check(screen) }
+        if checked { check("\(screen) (\(lang))") }
     }
 
     private func check(_ screen: String) {
