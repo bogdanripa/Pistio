@@ -28,7 +28,7 @@ object WebcamAds {
     '.da-horizontal', '.da-sticky-bottom', '.da-sidebar'
   ].join(',');
   var PLAYER = 'video,canvas,object,embed,iframe';
-  var CAMERA = /player|cam|live|video|stream/i;
+  var CAMERA = /player|webcam|livecam|camera|video|stream|(^|[-_ ])cams?([-_ ]|$)/i; // not "live": ad boxes say "is-live"
   var LABEL = /^(advertisements?|advertising|ads?|sponsored|werbung|anzeige|pubblicit\u00e0|publicit\u00e9|publicitate|reclam\u0103)?$/i;
 
   var style = document.createElement('style');
