@@ -497,7 +497,8 @@ struct ResortPageView: View {
                         Button { Analytics.tap("open_slope_map", ["area": info.id]); model.visit(info) } label: {
                             Label(sp.texts.openSlopeMap, systemImage: "map")
                                 .font(.body(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10)
-                                .background(Color.brandTeal, in: Capsule()).foregroundStyle(Color.brandNavy)
+                                // A pill on one line; on several (large text) a round end would run into the icon.
+                                .background(Color.brandTeal, in: RoundedRectangle(cornerRadius: 20)).foregroundStyle(Color.brandNavy)
                         }
                         .padding(.top, 12)
                         .accessibilityIdentifier("openSlopeMap")
