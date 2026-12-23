@@ -57,6 +57,7 @@ final class ScreenTourUITests: XCTestCase {
         guard el("startButton").waitForExistence(timeout: 90) else { return XCTFail("START isn't there") }
         sleep(4)
         shot("ski-start")
+        XCTAssertTrue(el("voiceButton").waitForExistence(timeout: 5), "the microphone isn't on the map")
         if tap(id: "conditionsLine") {
             shot("conditions")
             app.swipeUp()
@@ -99,6 +100,7 @@ final class ScreenTourUITests: XCTestCase {
         if keep.waitForExistence(timeout: 5) { keep.tap() }
         sleep(3)
         shot("recording")
+        XCTAssertTrue(el("voiceButton").waitForExistence(timeout: 5), "the microphone isn't on the map")
         if tap("report", required: false) {
             shot("live-report")
             app.swipeUp()

@@ -224,6 +224,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
                     else -> permission.launch(Manifest.permission.RECORD_AUDIO)
                 }
             },
+            modifier = Modifier.testTag("voice_button"),
             containerColor = if (listening) Brand.Teal else Brand.Blue,
             contentColor = Color.White,
         ) { Icon(Icons.Filled.Mic, if (listening) texts.stopListening else texts.voiceCommand) }
