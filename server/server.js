@@ -24,6 +24,7 @@ import { createApkResolver } from './apk.js';
 import { serve, exitOnSignals } from './lifecycle.js';
 import { TESTFLIGHT_SCHEMA, createBudget, createNotifier, createRateLimiter, validEmail } from './testflight.js';
 import { createPlaces } from './places.js';
+import { areaCache } from './areacache.js';
 import { SESSIONS_SCHEMA, createSessions } from './sessions.js';
 import { reviewConfig, reviewCredentialsMatch, seedReviewFriends, REVIEW_USER } from './review.js';
 import { testConfig, testKeyMatches, testUser, isSandbox } from './testaccounts.js';
@@ -367,6 +368,15 @@ export function createApp({
     const me = await q(`SELECT ${PIC('users')} AS picture FROM users WHERE id = $1`, [who.id]);
     return { token, user: { id: who.id, name, picture: me.rows[0]?.picture || undefined } };
   }
+
+  // GET /api/queues: live waits, usual ones and today's forecast at a ski area.
+  const queues = areaCache(async (area) => {
+    const t = now();
+    const r = await q('SELECT lift_id, wait_s, measured_at, ride_s, slot, day_type FROM queue_samples WHERE area = $1 AND measured_at > $2',
+      [area, t - HISTORY_DAYS * 86400]);
+    return { area, now: t, lifts: liveWaits(r.rows, t), rides: liftRides(r.rows, t), typical: typicalWaits(r.rows, t),
+      today: todayForecast(r.rows, t) };
+  });
 
   const dayStarts = dayStartRoutes({ q, readJson, now, push, ...dayStartTiming });
   // Moderation (webcams, reported messages): an email to Bogdan (SMTP_URL; ADMIN_NOTIFY_TO, else TESTFLIGHT_NOTIFY_TO), and WhatsApp
@@ -810,7 +820,7 @@ export function createApp({
       const hist = await q('SELECT lift_id, ride_s, measured_at FROM queue_samples WHERE area = $1 AND lift_id = ANY($2) AND ride_s IS NOT NULL AND measured_at > $3',
         [area, [...new Set(samples.map((x) => x.liftId))], t - HISTORY_DAYS * 86400]);
       const typical = liftRides(hist.rows, t, TYPICAL_RIDE_SAMPLES);
-      let stored = 0;
+      let stored = 0, longer = 0;
       for (const x of samples) {
         const ride = plausibleRide(x.ride, x.liftLength, typical[x.liftId]);
         // Each measurement once: older apps send it again on every launch. The first copy stays; a re-send only
@@ -820,25 +830,24 @@ export function createApp({
           [area, x.liftId, x.wait, x.measuredAt, me, ride, x.slot, x.dayType]);
         if (r.rowCount) stored++;
         else if (ride != null) {
-          await q('UPDATE queue_samples SET ride_s = $4 WHERE user_id = $1 AND lift_id = $2 AND measured_at = $3 AND (ride_s IS NULL OR ride_s < $4)',
+          const u = await q('UPDATE queue_samples SET ride_s = $4 WHERE user_id = $1 AND lift_id = $2 AND measured_at = $3 AND (ride_s IS NULL OR ride_s < $4)',
             [me, x.liftId, x.measuredAt, ride]);
+          longer += u.rowCount;
         }
       }
+      if (stored || longer) queues.forget(area);
       return { ok: true, stored };
     },
 
     /**
      * At a ski area: live waits (last half hour), usual waits by time of day, median ride times per lift, and
      * today: how busy today is against usual (factor, per lift too) and the usual waits × that for the rest of today.
+     * The same for everyone there, so it's worked out once a minute per area, and again when a new wait comes in.
      */
     'GET /api/queues': async (req) => {
       const area = str(new URL(req.url, 'http://x').searchParams.get('area'), 80);
       if (!area) throw new HttpError(400, 'no_area');
-      const t = now();
-      const r = await q('SELECT lift_id, wait_s, measured_at, ride_s, slot, day_type FROM queue_samples WHERE area = $1 AND measured_at > $2',
-        [area, t - HISTORY_DAYS * 86400]);
-      return { area, now: t, lifts: liveWaits(r.rows, t), rides: liftRides(r.rows, t), typical: typicalWaits(r.rows, t),
-        today: todayForecast(r.rows, t) };
+      return queues.get(area);
     },
 
     /**
