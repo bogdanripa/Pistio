@@ -24,6 +24,12 @@ struct FriendsView: View {
         return Crew.shared.suggestion(graph: model.social.graph, mode: model.social.mode, hereIds: here, resortName: map.name, now: Date().epoch, speech: sp)
     }
 
+    /// Someone can write to me or ask to be friends (the demo friends in screenshots can't).
+    private var reachable: Bool {
+        !model.social.requests.isEmpty || model.social.graph.friends.contains { !$0.id.hasPrefix("demo-") }
+            || model.social.activeGroups.contains { !$0.id.hasPrefix("demo-") }
+    }
+
     var body: some View { trackedBody.tracked("FriendsView") }
 
     @ViewBuilder private var trackedBody: some View {
@@ -138,7 +144,9 @@ struct FriendsView: View {
             }
             .scrollContentBackground(.hidden).background(CardColor.page)
             .refreshable { await model.refreshFriends() }
-            .onAppear { if !model.social.requests.isEmpty { model.askForNotificationsIfNeeded() } }
+            // Messages and requests arrive as notifications: asked for once there's someone they can come from.
+            .onAppear { if reachable { model.askForNotificationsIfNeeded() } }
+            .onChange(of: reachable) { _, now in if now, model.selectedTab == .friends { model.askForNotificationsIfNeeded() } }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
             .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id) }

@@ -16,6 +16,7 @@ import { isSkiing, REQUEST_TTL_S } from './friendrequests.js';
 import { ACTIVE, LINKED } from './groups.js';
 import { NOT_BLOCKED, refused } from './moderation.js';
 import { allows } from './notifyprefs.js';
+import { logPushes } from './push.js';
 import { CODES, ID_RE, MAX_QUEUED_S, MESSAGE_RETENTION_S, MESSAGE_SYNC_S, TEXT, URGENT, clean, cleanText, groupText, messageJson } from './messages.js';
 
 export const GROUP_CHAT_SCHEMA = `
@@ -102,6 +103,7 @@ export function groupChatRoutes(ctx) {
       const data = Object.fromEntries(Object.entries({ kind: 'group_message', name: fromName, groupName, ...groupMessageJson(row), urgent: urgent ? '1' : undefined })
         .filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, String(v)]));
       let gone = [];
+      const outs = [];
       // One person's phones at a time (the number on the icon is theirs), a few people at once.
       const people = [...new Set(to.map((x) => x.user_id))];
       const one = async (id) => {
@@ -113,9 +115,11 @@ export function groupChatRoutes(ctx) {
           const out = await push.send([p], { title: groupName, body: `${fromName}: ${groupText(row, lang)}`, quiet: !urgent && isSkiing(p, t),
             data: p.chat ? data : { kind: 'group', groupId: row.group_id }, badge });
           gone = gone.concat(out.gone || []);
+          outs.push(out);
         }
       };
       for (let i = 0; i < people.length; i += 8) await Promise.all(people.slice(i, i + 8).map(one));
+      logPushes(log, 'group message', to.length, outs);
       if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
     } catch (e) {
       log.error('group message push:', e.message);

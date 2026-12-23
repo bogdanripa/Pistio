@@ -69,7 +69,7 @@ function apnsHttp2(host, path, headers, body) {
 
 /**
  * send(tokens, { title, body, data, quiet?, silent?, ttlS?, badge? }) where tokens are rows { token, platform, env }. Resolves
- * { sent, gone: [token…], skipped } and never throws. [apnsRequest] and [fetchImpl] are for tests.
+ * { sent, gone: [token…], skipped, failed } and never throws. [apnsRequest] and [fetchImpl] are for tests.
  */
 export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest = apnsHttp2, log = console } = {}) {
   const cfg = pushConfig(env);
@@ -158,7 +158,7 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
   }
 
   async function send(tokens, msg) {
-    const out = { sent: 0, gone: [], skipped: 0 };
+    const out = { sent: 0, gone: [], skipped: 0, failed: 0 };
     for (const t of tokens || []) {
       const apple = t.platform === 'ios';
       if (apple && !cfg.apns) { out.skipped++; warnOnce('apns', 'push: APNs not configured (APNS_KEY_ID / APNS_PRIVATE_KEY or APNS_KEY_P8_B64); skipping'); continue; }
@@ -167,7 +167,9 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
         const r = apple ? await toApple(t, msg) : await toAndroid(t, msg);
         if (r === 'sent') out.sent++;
         else if (r === 'gone') out.gone.push(t.token);
+        else out.failed++;
       } catch (e) {
+        out.failed++;
         log.log('push: failed', apple ? 'apns' : 'fcm', e.message);
       }
     }
@@ -175,4 +177,13 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
   }
 
   return { send, enabled: { apns: !!cfg.apns, fcm: !!cfg.fcm } };
+}
+
+/**
+ * One log line for a message's pushes: how many phones it was for, and how many Apple and Google took ("sent" is what
+ * they accepted, not what a phone showed). No people, no words. 0 phones: nobody to reach, or they turned messages off.
+ */
+export function logPushes(log, what, phones, outs, quiet) {
+  const sum = (f) => outs.reduce((n, o) => n + (f(o) || 0), 0);
+  log.log(`push: ${what}`, JSON.stringify({ phones, sent: sum((o) => o.sent), gone: sum((o) => o.gone?.length), failed: sum((o) => o.failed), skipped: sum((o) => o.skipped), quiet }));
 }
