@@ -3,6 +3,7 @@ package app.pistio.core.map
 import app.pistio.core.BoundingBox
 import app.pistio.core.Coordinate
 import app.pistio.core.Geo
+import app.pistio.core.conditions.LiftEnds
 import kotlinx.serialization.Serializable
 
 /** Piste difficulty following OSM `piste:difficulty`; [colorName] gives the European convention. */
@@ -220,7 +221,31 @@ data class ResortMap(
     /** Every node's height, estimated from the map alone (tagged heights, lifts going up, slopes going down). */
     val elevation: Elevation by lazy { Elevation.of(this) }
 
-    val boundingBox: BoundingBox? get() = BoundingBox.enclosing(nodes)
+    /** Worked out once: screens and navigation ask for it on every update, and a big area has tens of thousands of nodes. */
+    val boundingBox: BoundingBox? by lazy { BoundingBox.enclosing(nodes) }
+
+    /**
+     * Every lift's two stations with their heights, for the conditions' reference points (`ConditionsAsk`). Heights
+     * are left out when they can't be worked out.
+     */
+    internal val liftEnds: List<LiftEnds> by lazy {
+        val heights = runCatching { elevation }.getOrNull()
+        val liftIds = ways.values.filter { it.type == WayType.LIFT }.map { it.id }.toSet()
+        edges.filter { it.wayId in liftIds }.groupBy { it.wayId }.map { (_, es) ->
+            val first = es.first().from
+            val last = es.last().to
+            val a = heights?.height(first)
+            val b = heights?.height(last)
+            if (a != null && b != null && a > b) LiftEnds(nodes[last], b, nodes[first], a)
+            else LiftEnds(nodes[first], a, nodes[last], b)
+        }
+    }
+
+    /**
+     * Works out now what screens will ask this map for as soon as it opens. Call it off the main thread, where the
+     * map is read: heights take up to a second on a big area, and asked for by a screen they would freeze it.
+     */
+    fun prepared(): ResortMap = apply { liftEnds; boundingBox }
 
     /**
      * This map with every piste's [MapWay.slopeDifficulty] set: ways with the same number and name are one slope,

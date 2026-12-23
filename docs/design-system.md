@@ -158,7 +158,7 @@ Every build, whatever changed in it, gets the screen tour: pictures of every tab
 
 - On GitHub: the `screens` workflow, by itself on a pull request that changes what people see, or by hand on any branch. The pages are its artifacts.
 - On the Mac: `tools/screens/ios.sh` and, with an emulator running, `tools/screens/android.sh`.
-- The tour fails by itself on cut-off text, on buttons side by side with different heights, and on a screen it can't reach. The rest takes eyes: uneven lines and edges, wrapped labels with room to spare, things on top of each other, the wrong language, empty areas.
+- The tour fails by itself on cut-off text, on buttons side by side with different heights, and on a screen it can't reach. The rest takes eyes: uneven lines and edges, wrapped labels with room to spare, things on top of each other, the wrong language, empty areas, and what is missing: compare each page with the same page on the other platform and in the build before.
 - A new screen, sheet or empty state joins the tour in the pull request that adds it (`ScreenTourUITests.swift`, `ScreenTourTest.kt`).
 
 - [ ] The screen tour passes and someone has looked at every page.

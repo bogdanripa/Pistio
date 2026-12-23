@@ -165,6 +165,8 @@ class HttpError extends Error {
 }
 
 const now = () => Date.now() / 1000;
+/** The name of an account that never gave one. */
+const NO_NAME = 'Skier';
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const str = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -224,7 +226,7 @@ export async function verifyGoogle(idToken) {
       id: `google:${payload.sub}`,
       emailVerified: payload.email_verified === true,
       audience: payload.aud,
-      name: str(payload.given_name, 80) || str(payload.name, 80) || 'Skier',
+      name: str(payload.given_name, 80) || str(payload.name, 80) || NO_NAME,
       picture: str(payload.picture, 500),
       // Only to find people by exact email (hashed before it's stored); never kept as text.
       email: payload.email_verified === false ? null : str(payload.email, 254),
@@ -245,7 +247,7 @@ export async function verifyApple(idToken) {
     const { payload } = await jwtVerify(idToken, appleKeys, { issuer: 'https://appleid.apple.com', audience: APPLE_AUDIENCES });
     if (!payload.sub) throw new Error('no sub');
     // Apple's email may be a private relay address; it's only hashed, for finding friends by exact email.
-    return { id: `apple:${payload.sub}`, name: 'Skier', picture: null, email: str(payload.email, 254) };
+    return { id: `apple:${payload.sub}`, name: NO_NAME, picture: null, email: str(payload.email, 254) };
   } catch {
     throw new HttpError(401, 'bad_id_token');
   }
@@ -355,18 +357,25 @@ export function createApp({
     };
   }
 
-  /** Creates or updates the user and opens a session. The name sent by the app wins over the token's. */
+  /**
+   * Creates or updates the user and opens a session. A new account takes the name the app sent, else the token's.
+   * An account that exists keeps the name friends know: only PUT /api/me changes it. `known` tells the app so, and
+   * it doesn't ask for the name again.
+   */
   async function startSession(who, sentName) {
     const name = sentName || who.name;
-    await q(
+    const saved = await q(
       `INSERT INTO users (id, name, picture, email_hash) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, picture = COALESCE(EXCLUDED.picture, users.picture),
-                                      email_hash = COALESCE(EXCLUDED.email_hash, users.email_hash), updated_at = now()`,
+       ON CONFLICT (id) DO UPDATE SET name = CASE WHEN users.name = '${NO_NAME}' THEN EXCLUDED.name ELSE users.name END,
+                                      picture = COALESCE(EXCLUDED.picture, users.picture),
+                                      email_hash = COALESCE(EXCLUDED.email_hash, users.email_hash), updated_at = now()
+       RETURNING name, xmax <> 0 AS existed`,
       [who.id, name, who.picture, emailHash(who.email, env.EMAIL_HASH_SALT || '')]);
     const token = crypto.randomBytes(32).toString('base64url');
     await q('INSERT INTO sessions (token_hash, user_id) VALUES ($1, $2)', [sha256(token), who.id]);
     const me = await q(`SELECT ${PIC('users')} AS picture FROM users WHERE id = $1`, [who.id]);
-    return { token, user: { id: who.id, name, picture: me.rows[0]?.picture || undefined } };
+    const u = saved.rows[0];
+    return { token, user: { id: who.id, name: u.name, known: (u.existed && u.name !== NO_NAME) || undefined, picture: me.rows[0]?.picture || undefined } };
   }
 
   // GET /api/queues: live waits, usual ones and today's forecast at a ski area.
@@ -520,10 +529,8 @@ export function createApp({
       const idToken = str(body.identityToken, 4096);
       if (!idToken) throw new HttpError(400, 'no_id_token');
       const who = await verify(idToken, 'apple');
-      const existing = await q('SELECT name FROM users WHERE id = $1', [who.id]);
       const fullName = str(body.fullName, 80);
-      const name = fullName ? fullName.split(/\s+/)[0] : existing.rows[0]?.name;
-      const session = await startSession(who, name);
+      const session = await startSession(who, fullName ? fullName.split(/\s+/)[0] : null);
       const code = str(body.authorizationCode, 2048);
       if (code) {
         const refresh = await apple.refreshToken(code);

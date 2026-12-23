@@ -125,6 +125,22 @@ test('Sign in with Apple uses the name the app sends', async () => {
   assert.equal(r.body.user.name, 'Ioana');
 });
 
+test('signing in again keeps the name friends know; only PUT /api/me changes it', async () => {
+  const first = await call('POST', '/api/session', null, { idToken: 'nm|Bogdan' });
+  assert.deepEqual([first.body.user.name, first.body.user.known], ['Bogdan', undefined]);
+  await call('PUT', '/api/me', first.body.token, { name: 'Skier One' });
+  const again = await call('POST', '/api/session', null, { idToken: 'nm|Bogdan', name: 'Bogdan' });
+  assert.deepEqual([again.body.user.name, again.body.user.known], ['Skier One', true]);
+  assert.equal((await call('GET', '/api/me', again.body.token)).body.name, 'Skier One');
+  // Signed up without a name: the first one that comes is taken, and the app still asks.
+  const none = await call('POST', '/api/auth/apple', null, { identityToken: 'nm2|Skier' });
+  assert.equal(none.body.user.known, undefined);
+  const named = await call('POST', '/api/auth/apple', null, { identityToken: 'nm2|Skier' });
+  assert.equal(named.body.user.known, undefined);
+  const later = await call('POST', '/api/auth/apple', null, { identityToken: 'nm2|Skier', fullName: 'Ana Pop' });
+  assert.equal(later.body.user.name, 'Ana');
+});
+
 test('/api/auth/apple: name from the first sign-in, kept later; deletion revokes Apple access', async () => {
   const first = await call('POST', '/api/auth/apple', null, { identityToken: 'a2|x', authorizationCode: 'c1', fullName: 'Mihai Pop' });
   assert.equal(first.status, 200);

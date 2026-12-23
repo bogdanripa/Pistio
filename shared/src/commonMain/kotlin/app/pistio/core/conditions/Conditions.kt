@@ -283,16 +283,7 @@ data class ConditionsAsk(val area: AreaCircle, val top: RefPoint?, val base: Ref
         /** With the map: the highest lift top and the lowest lift bottom, with their heights. */
         fun of(info: ResortInfo, map: ResortMap?): ConditionsAsk {
             if (map == null) return of(info)
-            val elevation = runCatching { map.elevation }.getOrNull()
-            val liftIds = map.ways.values.filter { it.type == WayType.LIFT }.map { it.id }.toSet()
-            val lifts = map.edges.filter { it.wayId in liftIds }.groupBy { it.wayId }.mapNotNull { (_, es) ->
-                val first = es.first().from
-                val last = es.last().to
-                val a = elevation?.height(first)
-                val b = elevation?.height(last)
-                if (a != null && b != null && a > b) LiftEnds(map.nodes[last], b, map.nodes[first], a)
-                else LiftEnds(map.nodes[first], a, map.nodes[last], b)
-            }
+            val lifts = map.liftEnds
             val top = ReferencePoints.top(lifts)
             val base = ReferencePoints.base(lifts)?.takeIf { b -> top != null && top.alt - b.alt >= 150 }
             return ConditionsAsk(AreaCircle.of(map.boundingBox ?: info.box), top, base, info.id)

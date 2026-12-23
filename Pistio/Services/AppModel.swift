@@ -285,6 +285,14 @@ final class AppModel {
                 self.settings.nameConfirmed = false
             }
             self.settings.nameOwner = a.id
+            self.serverName = nil
+            if !self.settings.nameConfirmed, !a.id.hasPrefix("dev-") {
+                self.checkingName = true
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(5))
+                    self?.checkingName = false
+                }
+            }
         }
         account.onSignedOut = { [weak self] in
             self?.forgetPeople()
@@ -390,6 +398,14 @@ final class AppModel {
             // The open area's conditions were asked for before there was a session: ask now.
             if let info = resorts.currentInfo { Task { await weather.load(conditionsQuery(info)) } }
         }
+        // An account that has a name already keeps it, and isn't asked for it again.
+        if let known = server.takeKnownName(), !settings.nameConfirmed, DisplayName.shared.problem(raw: known) == nil {
+            settings.displayName = known
+            settings.nameConfirmed = true
+            serverName = known
+            Diag.log("onboarding", "name_from_server")
+        }
+        checkingName = false
         await server.sendSignOuts()
         problems.flush()
         await social.sync(meName: settings.displayName == "Me" ? nil : settings.displayName)
@@ -477,6 +493,11 @@ final class AppModel {
         if info.box.contains(c: me) { return 0 }
         return Int((me.distanceTo(other: info.box.center) / 1000).rounded())
     }
+
+    /// Just signed in, and the server hasn't said yet whether the account has a name: the name step waits (5 s at most).
+    private(set) var checkingName = false
+    /// The name the account already had, once the server said so after signing in.
+    private(set) var serverName: String?
 
     /// The name step's suggestion: "Bogdan R." from the sign-in name (nothing for an email or a handle).
     var suggestedName: String { DisplayName.shared.suggest(signInName: account.account?.name) }
