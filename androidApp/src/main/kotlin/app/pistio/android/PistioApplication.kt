@@ -61,6 +61,7 @@ import app.pistio.core.Time
 import app.pistio.core.social.SocialPoll
 import app.pistio.core.community.applying
 import app.pistio.core.map.ResortMap
+import app.pistio.core.routing.LiftHours
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.activity.SkiDay
@@ -216,12 +217,19 @@ class AppContainer(app: Application) {
             }
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
+    private suspend fun syncReports() {
+        resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
+    }
+
+    /** What I just said about a slope or lift, without waiting for the next round. */
+    fun sendReports() { scope.launch { syncReports() } }
+
     /** Google account id once signed in (the only sign-in method). */
     val userId: String get() = account.account.value?.userId ?: "device:${settings.deviceId}"
 
     /** Routing conditions with fresh community reports for the current resort. */
     fun conditions(): RoutingConditions =
-        RoutingConditions(Time.now(), liftsCloseAt = settings.current.liftsCloseToday())
+        RoutingConditions(Time.now(), liftHours = mapState.value?.first?.let { LiftHours.today(it, Time.now()) })
             .applying(contributions.forResort(mapState.value?.first?.id))
             .let { c -> liveWaits.value?.takeIf { it.first == mapState.value?.first?.id && Time.now() - it.third < 6 * 3600 }?.let { c.withServerQueues(it.second, Time.now()) } ?: c }
 
@@ -521,9 +529,7 @@ class AppContainer(app: Application) {
         account.account.value?.let { settings.nameIsOf(it.id) } ?: forgetPeople()
         friends.checkFriends = { connectServer(null) }
         friends.afterPoll = { rideShares.poll() }
-        friends.everyRound = {
-            resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
-        }
+        friends.everyRound = { syncReports() }
         // Friends mode or group mode: what the map shows of who the server sent.
         friends.shows = { f -> SkiMode.shows(f.id, f.isFriend, social.skiGroup()) }
         scope.launch { combine(social.mode, social.graph) { m, g -> m to g }.collect { friends.refilter() } }
@@ -653,8 +659,11 @@ class AppContainer(app: Application) {
         // Ski area loaded (or changed).
         scope.launch {
             mapState.map { it?.first }.distinctUntilChanged { a, b -> a?.id == b?.id }.collect { m ->
-                if (m != null) Diag.log("area", "loaded", mapOf("id" to m.id, "name" to m.name, "ways" to m.ways.size,
-                    "nodes" to m.nodes.size, "pois" to m.pointsOfInterest.size))
+                if (m != null) {
+                    val hours = LiftHours.today(m, Time.now())
+                    Diag.log("area", "loaded", mapOf("id" to m.id, "name" to m.name, "ways" to m.ways.size,
+                        "nodes" to m.nodes.size, "pois" to m.pointsOfInterest.size, "hours" to hours.resort.source.key, "liftsWithHours" to hours.ownCount))
+                }
             }
         }
         // Your pace from days recorded before this version: learned once per day, in the background.

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -306,14 +307,14 @@ fun SkiModeChip(vm: AppViewModel, modifier: Modifier = Modifier) {
     val current = SkiMode.group(graph, mode, Time.now())
     var open by remember { mutableStateOf(false) }
     Column(modifier) {
-        androidx.compose.material3.FilledTonalButton(onClick = { open = true },
-            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                containerColor = if (current != null) Brand.Navy else MaterialTheme.colorScheme.surface,
-                contentColor = if (current != null) Color.White else MaterialTheme.colorScheme.onSurface)) {
-            Icon(if (current != null) Icons.Filled.Groups else Icons.Filled.People, null)
-            Text("  " + (current?.name ?: sp.texts.friendsNearbyFilter), fontWeight = if (current != null) FontWeight.Bold else FontWeight.Normal, maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        }
+        // Same shape and height as the other chips in its row (Report, Toilets, Food).
+        val ink = if (current != null) Color.White else MaterialTheme.colorScheme.onSurface
+        androidx.compose.material3.AssistChip(onClick = { open = true },
+            label = { Text(current?.name ?: sp.texts.friendsNearbyFilter, fontWeight = if (current != null) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false) },
+            leadingIcon = { Icon(if (current != null) Icons.Filled.Groups else Icons.Filled.People, null, Modifier.size(18.dp)) },
+            colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
+                containerColor = if (current != null) Brand.Navy else MaterialTheme.colorScheme.surface, labelColor = ink, leadingIconContentColor = ink),
+            elevation = androidx.compose.material3.AssistChipDefaults.assistChipElevation(elevation = 3.dp), border = null)
         DropdownMenu(open, { open = false }) {
             DropdownMenuItem(text = { Text(sp.texts.friendsNearbyFilter) },
                 leadingIcon = { if (current == null) Icon(Icons.Filled.Check, null) else Icon(Icons.Filled.People, null) },

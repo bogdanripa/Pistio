@@ -26,9 +26,11 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      # iPhone machines are few, and the compile checks wait for the same ones. A pull request gets the tightest pair
+      # (smallest phone, longest texts); all four are for the build that goes out ("Run workflow").
       matrix:
-        phone: ['iPhone SE (3rd generation)', 'iPhone 17']
-        lang: [en, ro]
+        phone: ${{ fromJSON(github.event_name == 'pull_request' && '["iPhone SE (3rd generation)"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
+        lang: ${{ fromJSON(github.event_name == 'pull_request' && '["ro"]' || '["en", "ro"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

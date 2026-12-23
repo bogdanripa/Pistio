@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.Dehaze
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Umbrella
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WbCloudy
@@ -554,6 +555,14 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                                 if (n.liftsOpen != null) sp.texts.liftsRunning else sp.texts.liftsLower, Modifier.weight(1f))
                         }
                         c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.texts.pistioSkiersToday, Modifier.weight(1f)) }
+                    }
+                    app.pistio.core.routing.LiftHours.today(info.id, mapState?.first?.takeIf { openInfo?.id == info.id }, Time.now()).resortLine(sp).let {
+                        Row(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(14.dp)).padding(12.dp).testTag("resort_hours"),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Schedule, null, tint = Ink, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
+                        }
                     }
                     if (c != null) {
                         c.compare?.takeIf { it.isCurrent(Time.now()) }?.let { DayCompareCard(it, sp) }
