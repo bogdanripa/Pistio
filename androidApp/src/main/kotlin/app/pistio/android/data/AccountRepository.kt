@@ -182,6 +182,8 @@ class AccountRepository(private val context: Context) {
     var forgetPush: () -> String? = { null }
     /** The account just left this phone, whichever way: what was only its (friends, chats) goes too. */
     var onSignedOut: () -> Unit = {}
+    /** Someone is signing in; called before the app shows them. */
+    var onSigningIn: (Account) -> Unit = {}
     /** Shown on the sign-in screen when something other than "Sign out" here led to it. */
     val signInNote = MutableStateFlow<String?>(null)
 
@@ -269,6 +271,7 @@ class AccountRepository(private val context: Context) {
 
     private fun save(account: Account) {
         signInNote.value = null
+        onSigningIn(account)
         prefs.edit().putString("account", PistioJson.encodeAccount(account)).apply()
         _account.value = account
     }

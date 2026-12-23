@@ -1,6 +1,7 @@
 package app.pistio.android.data
 
 import android.content.Context
+import app.pistio.core.account.SignOut
 import app.pistio.core.routing.RoutePreferences
 import app.pistio.core.routing.SkierProfile
 import app.pistio.core.routing.SlopeChoice
@@ -108,6 +109,15 @@ class Settings(context: Context) {
     )
     val state: StateFlow<SettingsState> = _state.asStateFlow()
     val current: SettingsState get() = _state.value
+
+    /** [accountId] is on this phone: someone else's name goes, and theirs is asked for (the name step). */
+    fun nameFor(accountId: String) {
+        if (!SignOut.keepsName(prefs.getString("nameOwner", null), accountId)) update { it.copy(displayName = "Me", nameConfirmed = false) }
+        nameIsOf(accountId)
+    }
+
+    /** The name set here is this account's. */
+    fun nameIsOf(accountId: String) = prefs.edit().putString("nameOwner", accountId).apply()
 
     fun update(change: (SettingsState) -> SettingsState) {
         val s = change(_state.value)
