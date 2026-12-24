@@ -25,16 +25,23 @@ class FriendCardTest {
 
     @Test
     fun headerWords() {
-        assertEquals("Live · 1 min ago", FriendCard.kicker(1000.0, 1080.0, false, en))
-        assertEquals("Live · just now", FriendCard.kicker(1000.0, 990.0, false, en))
-        assertEquals("Last seen 25 min ago", FriendCard.kicker(1000.0, 2500.0, true, en))
-        assertEquals("Ultima dată acum 25 min", FriendCard.kicker(1000.0, 2500.0, true, ro))
+        assertEquals("Live · 1 min ago", FriendCard.kicker(1000.0, null, 1080.0, false, en))
+        assertEquals("Live · just now", FriendCard.kicker(1000.0, null, 990.0, false, en))
+        assertEquals("Last seen 25 min ago", FriendCard.kicker(1000.0, null, 2500.0, true, en))
+        assertEquals("Ultima dată acum 25 min", FriendCard.kicker(1000.0, null, 2500.0, true, ro))
+        // On a break: the phone is in touch, its position is old. The old place never reads as now.
+        assertEquals("Last seen 1 min ago", FriendCard.kicker(1000.0, 4600.0, 4670.0, true, en))
+        assertEquals("Ultima dată acum 1 min", FriendCard.kicker(1000.0, 4600.0, 4670.0, true, ro))
+        assertEquals("1 h ago", FriendCard.placeLabel("Red 77", ActivityKind.STOPPED, 1000.0, 4600.0, 4670.0, true, en))
+        assertEquals("Last seen 1 h ago", FriendCard.kicker(1000.0, 4600.0, 8300.0, true, en), "then its signal went")
+        assertEquals("last seen", FriendCard.placeLabel("Red 77", ActivityKind.STOPPED, 1000.0, 1030.0, 2500.0, true, en), "in touch right after the fix")
+        assertEquals("Live · 1 min ago", FriendCard.kicker(1000.0, 1075.0, 1080.0, false, en))
         assertEquals("RED 77", FriendCard.place("Red 77", ActivityKind.SKIING, en))
-        assertEquals("skiing now", FriendCard.placeLabel("Red 77", ActivityKind.SKIING, false, en))
-        assertEquals("on the lift", FriendCard.placeLabel("Fortini", ActivityKind.LIFT, false, en))
-        assertEquals("last seen", FriendCard.placeLabel("Fortini", ActivityKind.LIFT, true, en))
+        assertEquals("skiing now", FriendCard.placeLabel("Red 77", ActivityKind.SKIING, 1000.0, null, 1010.0, false, en))
+        assertEquals("on the lift", FriendCard.placeLabel("Fortini", ActivityKind.LIFT, 1000.0, null, 1010.0, false, en))
+        assertEquals("last seen", FriendCard.placeLabel("Fortini", ActivityKind.LIFT, 1000.0, null, 2500.0, true, en))
         assertEquals("ON A LIFT", FriendCard.place(null, ActivityKind.LIFT, en))
-        assertEquals("right now", FriendCard.placeLabel(null, ActivityKind.LIFT, false, en))
+        assertEquals("right now", FriendCard.placeLabel(null, ActivityKind.LIFT, 1000.0, null, 1010.0, false, en))
         assertEquals("battery", FriendCard.batteryLabel(1000.0, 1060.0, en))
         assertEquals("25 min ago", FriendCard.batteryLabel(1000.0, 2500.0, en))
     }

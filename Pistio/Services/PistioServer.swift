@@ -325,8 +325,8 @@ final class PistioServer {
     // MARK: Live locations and shared rides
 
     /// Friends at the same ski area as me. [here]: where I am now and which ski area, for before my day starts.
-    func locations(here: (Coordinate, String?)? = nil) async throws -> [FriendSpot] {
-        try replies.locations(s: try await ask(api.locations(here: here?.0, area: here?.1)))
+    func locations(here: (Coordinate, String?)? = nil, live: Bool = false) async throws -> [FriendSpot] {
+        try replies.locations(s: try await ask(api.locations(here: here?.0, area: here?.1, live: live)))
     }
 
     func createShare(_ d: ShareDestination, area: String?) async throws -> RideShare {

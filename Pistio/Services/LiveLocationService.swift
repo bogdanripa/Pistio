@@ -13,6 +13,9 @@ struct Friend: Identifiable, Hashable {
     var activity: ActivityKind
     /// Slope or lift they're on, if matched.
     var currentWay: String?
+    /// When their phone was last in touch, if that's after `updatedAt`. Only for the words "last seen": the position is
+    /// as old as `updatedAt`.
+    var seenAt: Date? = nil
     /// Battery % at `updatedAt`, if they share it.
     var battery: Int? = nil
     /// Their phone was plugged in at `updatedAt`, when known.
@@ -268,7 +271,8 @@ final class ServerFriendsService: LiveLocationService {
         guard server.hasSession else { return false }
         live.polling(time: Date().epoch)
         let list: [FriendSpot]
-        do { list = try await server.locations(here: sharing() ? here() : nil) } catch {
+        let checksIn = live.checksIn(now: self.now)
+        do { list = try await server.locations(here: sharing() ? here() : nil, live: checksIn) } catch {
             let status = PistioServer.status(of: error)
             if live.pollFailed(status: Int32(status), time: Date().epoch) {
                 Diag.error("friends", "locations_failed", error,
@@ -277,13 +281,14 @@ final class ServerFriendsService: LiveLocationService {
             return false
         }
         if let l = live.polled() { log(l) }
+        if checksIn, let l = live.checkedIn(time: Date().epoch) { log(l) }
         // Signed out while it was on its way.
         guard server.hasSession else { return false }
         let now = Date().epoch
         serverFriends = list.map { l in
             Friend(id: l.id, name: l.name, ability: .intermediate,
                    position: l.position ?? Coordinate(latitude: 0, longitude: 0), updatedAt: Date(timeIntervalSince1970: l.updatedAt),
-                   activity: l.kind, currentWay: l.way, battery: l.battery?.intValue, charging: l.charging?.boolValue,
+                   activity: l.kind, currentWay: l.way, seenAt: l.seenAt.map { Date(timeIntervalSince1970: $0.doubleValue) }, battery: l.battery?.intValue, charging: l.charging?.boolValue,
                    sharingPaused: l.sharingPaused, skiing: l.skiing?.boolValue,
                    heading: l.headingAt(now: now),
                    stillSince: l.stillSince.map { Date(timeIntervalSince1970: $0.doubleValue) }, isFriend: l.isFriend)

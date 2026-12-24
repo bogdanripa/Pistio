@@ -157,11 +157,12 @@ object ServerApi {
 
     /**
      * Friends at the same ski area as me. [here]: where I am now and which ski area ([area]), for before my day starts
-     * (my last shared position is old then); used by the server for that check only, never stored.
+     * (my last shared position is old then); used by the server for that check only, never stored. [live]: my friends
+     * may read "last seen" from this call too (LiveFriends.checksIn).
      */
-    fun locations(here: Coordinate?, area: String?) = get("/api/locations" + (here?.let {
+    fun locations(here: Coordinate?, area: String?, live: Boolean = false) = get("/api/locations" + (here?.let {
         "?lat=${fixed5(it.latitude)}&lon=${fixed5(it.longitude)}" + (area?.let { a -> "&area=${enc(a)}" } ?: "")
-    } ?: ""))
+    } ?: if (live) "?live=1" else ""))
 
     /** I'm navigating to [d] and share it with friends live at this ski area (server/rideshare.js). */
     fun createShare(d: ShareDestination, area: String?) = post("/api/shares") {

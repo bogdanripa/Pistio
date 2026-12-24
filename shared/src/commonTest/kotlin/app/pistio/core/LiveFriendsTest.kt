@@ -177,4 +177,55 @@ class LiveFriendsTest {
         f.reported(200)
         assertTrue(saved.second)
     }
+
+    @Test
+    fun aPhoneOnAHutsTableChecksIn() {
+        val f = engine()
+        assertFalse(f.checksIn(now()), "no position yet")
+        f.at(0.0)
+        assertFalse(f.checksIn(now()), "not on the server yet")
+        f.send(0.0)
+        assertTrue(f.checksIn(now(10.0)))
+        assertFalse(f.checksIn(now(10.0, sharing = false)))
+        assertFalse(f.checksIn(now(10.0, audience = false)))
+        assertFalse(f.checksIn(now(10.0, dayStart = null)), "the day is over")
+        assertFalse(f.checksIn(now(10.0, signedIn = false)))
+        // An hour without a fix: the same polls as ever, and nothing about the position or its age changes.
+        var polls = 0
+        for (s in 60..3600 step 60) {
+            val n = now(s.toDouble())
+            if (!f.round(n).poll) continue
+            polls++
+            f.polling(n.time)
+            assertTrue(f.checksIn(n))
+            assertNull(f.checkedIn(n.time))
+        }
+        assertEquals(60, polls)
+        assertEquals(t0, f.lastPoint?.time)
+        // Skiing again: how it went is logged once.
+        f.at(3630.0)
+        val log = assertNotNull(f.checkedIn(t0 + 3660))
+        assertEquals("break_check_ins", log.event)
+        assertEquals(mapOf<String, Any>("minutes" to 60, "n" to 57, "longestGapS" to 240), log.data)
+        assertNull(f.checkedIn(t0 + 3700))
+    }
+
+    @Test
+    fun aPhoneThatSleptOrWentHomeSaysSo() {
+        val f = engine()
+        f.at(0.0); f.send(0.0)
+        f.checkedIn(t0 + 240)
+        // Asleep for 40 minutes, then skiing.
+        f.at(2640.0)
+        assertEquals(2400, f.checkedIn(t0 + 2650)?.data?.get("longestGapS"))
+        // Left the ski area: no more signs of life, also before the server has been told.
+        f.at(2700.0, inArea = false)
+        assertFalse(f.checksIn(now(2701.0)))
+        // A break the day ended in isn't logged the next day.
+        val g = engine()
+        g.at(0.0); g.send(0.0); g.checkedIn(t0 + 600)
+        g.round(now(700.0, dayStart = null))
+        g.at(80_000.0)
+        assertNull(g.checkedIn(t0 + 80_010))
+    }
 }

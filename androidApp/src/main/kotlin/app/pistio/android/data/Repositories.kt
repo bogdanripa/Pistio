@@ -769,6 +769,8 @@ data class Friend(
     val updatedAt: Double,
     val activity: ActivityKind,
     val currentWay: String?,
+    /** When their phone was last in touch, if that's after [updatedAt]. Only for the words "last seen": the position is as old as [updatedAt]. */
+    val seenAt: Double? = null,
     /** Battery % at [updatedAt], if they share it. */
     val battery: Int? = null,
     /** Their phone was plugged in at [updatedAt], when known. */

@@ -181,7 +181,8 @@ class ServerFriendsService(
     private suspend fun pollLocations(): Boolean {
         if (!server.hasSession) return false
         live.polling(Time.now())
-        val list = runCatching { server.locations(if (sharing()) here() else null) }.getOrElse { e ->
+        val checksIn = live.checksIn(now())
+        val list = runCatching { server.locations(if (sharing()) here() else null, checksIn) }.getOrElse { e ->
             val status = PistioServer.status(e)
             if (live.pollFailed(status, Time.now())) {
                 Diag.error("friends", "locations_failed", e,
@@ -190,6 +191,7 @@ class ServerFriendsService(
             return false
         }
         live.polled()?.let(::log)
+        if (checksIn) live.checkedIn(Time.now())?.let(::log)
         // Signed out while it was on its way.
         if (!server.hasSession) return false
         Diag.log("friends", "locations", mapOf("n" to list.size), "debug")
@@ -197,7 +199,7 @@ class ServerFriendsService(
         everyone = list.map { l ->
             Friend(
                 id = l.id, name = l.name, ability = Ability.INTERMEDIATE,
-                position = l.position ?: Coordinate(0.0, 0.0), updatedAt = l.updatedAt,
+                position = l.position ?: Coordinate(0.0, 0.0), updatedAt = l.updatedAt, seenAt = l.seenAt,
                 activity = l.kind, currentWay = l.way, battery = l.battery, charging = l.charging,
                 sharingPaused = l.sharingPaused, skiing = l.skiing,
                 heading = l.headingAt(now),
