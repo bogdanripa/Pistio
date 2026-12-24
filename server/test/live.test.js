@@ -9,7 +9,7 @@ import pg from 'pg';
 import { createApp, migrate } from '../server.js';
 import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
-import { checkAnswer, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
+import { checkAnswer, checkSpec, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
 import { alike, auditMatches, proposeMatches } from '../livematch.js';
 import { problems } from '../../live-status/check.mjs';
 
@@ -265,4 +265,20 @@ test('a match that can\'t be right stays off the map and calls a repair', async 
   const { items } = (await area()).snapshot;
   assert.deepEqual(items.map((i) => i.ways), [[], [], ['osm-way-8']]);
   assert.match((await job()).reason, /Lift A: not a lift on our map/);
+});
+
+test('a third party: named, with its age, and it never closes anything for routing', async () => {
+  const spec = { ...SPEC, thirdParty: 'Ski Portal' };
+  assert.throws(() => checkAnswer(board(), spec, t), /when it was updated/);
+  assert.throws(() => checkSpec({ ...SPEC, thirdParty: ' ' }, 'ska-x'), /thirdParty/);
+  // The resort's own board first, so there is a closure to forget.
+  await skiing(); connectors.set('ska-x', connector());
+  await app.live.tick(); assert.ok((await area()).closures.b);
+  connectors.set('ska-x', { ...connector('v2'), spec });
+  answer = { ...board(), updatedAt: new Date((rome(10, 35)) * 1000).toISOString() };
+  await at(10, 40);
+  const row = await area();
+  assert.deepEqual(row.closures, {});
+  assert.equal(row.snapshot.thirdParty, 'Ski Portal'); assert.equal(row.snapshot.updatedAt, rome(10, 35));
+  assert.equal(row.snapshot.items[1].status, 'closed');
 });

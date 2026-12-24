@@ -1,7 +1,7 @@
 # The live status routine
 
 You add or repair one resort's **connector**: the small piece of code our server uses to read which slopes and lifts the
-resort itself says are open. Skiers are at that resort right now. Read `SAFETY.md` first. It wins over everything here.
+resort itself, or if need be a third party, says are open. Skiers are at that resort right now. Read `SAFETY.md` first. It wins over everything here.
 
 This file is yours to improve (step 7). Keep it under 24 KB, general and in plain words.
 
@@ -31,7 +31,8 @@ Reports go to the same address, as `POST` with `{ "status", "note", "pr"? }`. No
 
 Read `resorts/<area id>/notes.md` if it's there. **Never repeat something that failed**, unless its "try again" date has
 passed or you have a new reason, and then write the reason down. If everything worth trying was tried, report it as it is:
-that's a good outcome, going round in circles isn't.
+that's a good outcome, going round in circles isn't. A "never" that was only there because a source wasn't official no longer
+holds: third parties count now (step 3).
 
 If a branch or open pull request for this resort is already there, continue from it instead of starting over.
 
@@ -47,6 +48,19 @@ says what's open *now*. In this order:
 3. The board's own HTML, when the statuses are in it.
 4. Another official source for the same lifts: the lift pass company, the valley or the town, the regional ski
    association, a national feed.
+5. Only when all of those are closed to us or don't exist: a third party, such as a ski portal or a regional or snow report
+   site. Search for the resort's name with "lifts open today" and the like, also in the country's language, and look at
+   several before you choose. It must:
+   - give a status for each slope or lift by name, not only totals;
+   - say when it was updated, with a date and time (`updatedAt` is required). The time of our own request isn't one;
+   - say where its data comes from, or plainly get it from the operator. Not from its visitors, and not from the season's dates;
+   - let programs read it: safety rule 4 holds there as much as at the resort, terms included;
+   - be right today: compare it with the operator's own page as a skier sees it, if one look at it is allowed. If it's
+     wrong or days old, it's out.
+
+   Set `thirdParty` in `connector.json` to its name as skiers know it. They see that name and the data's age, and it never
+   closes anything for routing. In the notes, say why no official source works and where the third party gets its data. When
+   an official source opens up, switch to it and take `thirdParty` out. The message to the resort is still worth drafting.
 
 A site that's hard to read is worth some imagination: a different official page, the mobile version, the page's own data
 request, the same board embedded elsewhere, a printable or text version. A site that says no is not (safety rule 4).
@@ -75,6 +89,7 @@ board can only be read with a full browser, look for its data; if there's none, 
 }
 ```
 
+- `thirdParty`: `"Its name"`, only when the source isn't official (step 3). Leave it out otherwise.
 - `closes`: when the main daytime session ends, only if the operator says so. Leave it out otherwise.
 - `expect`: how many of each the board lists. Fewer than half of them and the server throws the answer away.
 - `items`: which of theirs is which of ours. Start with `{}`; step 5 fills it.
@@ -147,7 +162,7 @@ Always update `notes.md`, also when nothing worked:
 
 **State:** working | blocked | unsupported | not yet, since <date>
 **Operator:** who runs the lifts, and how you know it's them
-**Source:** the address, how often it changes, what its words mean, what it doesn't cover
+**Source:** the address, official or whose, how often it changes, what its words mean, what it doesn't cover
 
 ## Tried
 | Date | What | Result | Try again |
@@ -170,13 +185,15 @@ Then one pull request to `main` from your `claude/` branch, not a draft, with on
 
 The `live status` workflow checks it and merges it by itself, usually within a few minutes. Wait for that: look every
 minute or so, for up to 10 minutes. If it fails, read its log, fix, push again. After three failed pushes, stop.
+When it doesn't start at all, look whether the pull request has a conflict with `main` (another resort's run may have changed
+this guide): merge `main` into your branch and push.
 
 Report last:
 
 - `done`, with `pr`: the connector is merged. The server then reads the board itself, and only that counts as proof.
 - `failed`: you couldn't finish this time. Say what's in the way and what to try next.
-- `blocked`: the only sources say no to robots, or want an agreement.
-- `unsupported`: nobody official publishes which lifts or slopes are open.
+- `blocked`: the sources that have it, third parties too, say no to robots, or want an agreement.
+- `unsupported`: nobody, official or not, publishes which lifts or slopes are open.
 
 For the last three the notes still go in, with a pull request of their own (send `pr` with the report).
 
