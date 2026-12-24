@@ -9,8 +9,11 @@ const minutes = { CLOSURE: 180, LONG_QUEUE: 45, CROWDING: 45, ICY: 240,
   // Not a live report: what someone who knows the place says, from anywhere. It stands for a year, and we check each one.
   CLOSED_FOR_GOOD: 365 * 1440 };
 const GOOD = 'CLOSED_FOR_GOOD';
-/** How many more must say it's closed for good than say it runs, before everyone's map and routes leave it out. An admin's word is enough. */
-const GOOD_REQUIRED = 3;
+/**
+ * Everything is open until skiers say otherwise. This many more must say it's closed (today, or for good) than say it runs, before
+ * everyone's map and routes leave it out. For good, an admin's word is enough. One ride opens a lift again ([openRidden]).
+ */
+const CLOSED_REQUIRED = 3;
 
 export const COMMUNITY_SCHEMA = `
 CREATE TABLE IF NOT EXISTS way_votes (
@@ -26,6 +29,23 @@ CREATE INDEX IF NOT EXISTS locations_area_activity ON locations (area, updated_a
 
 const positive = (v, fallback) => Number.isSafeInteger(+v) && +v > 0 ? +v : fallback;
 const validId = (v, max) => typeof v === 'string' && v.length <= max && v.trim() === v && !!v && !/[\x00-\x1f]/.test(v);
+
+/**
+ * [me] rode these lifts ({liftId, measuredAt, alone}): what others at [area] said before is out of date, so each lift is open again.
+ * Only for a lift the ride can't have been mistaken for (`alone`: no other lift runs along it). Returns the lifts it opened.
+ */
+export async function openRidden(q, area, me, rides) {
+  const last = new Map();
+  for (const r of rides) if (r.alone) last.set(r.liftId, Math.max(r.measuredAt, last.get(r.liftId) ?? 0));
+  if (!last.size) return [];
+  // Kept as taken back at the time of the ride, so an older report that waited offline can't bring it back.
+  const { rows } = await q(`UPDATE way_votes v SET vote = 'withdraw', observed = r.at
+    FROM unnest($2::text[], $3::double precision[]) AS r (id, at)
+    WHERE v.area = $1 AND v.way_id = r.id AND v.kind IN ('CLOSURE', '${GOOD}') AND v.vote = 'confirm' AND v.observed < r.at
+      AND ${worldSql('v.user_id')} = $4 RETURNING v.way_id AS id, v.kind`, [area, [...last.keys()], [...last.values()], worldOf(me)]);
+  if (rows.length) console.log(JSON.stringify({ category: 'community', event: 'ridden_open', votes: rows.length, kinds: [...new Set(rows.map((r) => r.kind))] }));
+  return [...new Set(rows.map((r) => r.id))];
+}
 
 export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin = async () => {}, admins = [], tellAfterMs = 60000 }) {
   const step = positive(env.COMMUNITY_SKIER_STEP, 50);
@@ -79,9 +99,10 @@ export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin 
       ORDER BY "observedAt" DESC, way_id, kind`, [area, t, world, me, admins]);
     return { area, asOf: t, required, reports: rows.map(({ trusted, ...r }) => {
       const good = r.kind === GOOD;
-      const needed = !good ? required : trusted ? 1 : GOOD_REQUIRED;
+      const closed = good || r.kind === 'CLOSURE';
+      const needed = !closed ? required : good && trusted ? 1 : CLOSED_REQUIRED;
       const confirmed = r.confirmations - r.disputes >= needed;
-      return { ...r, confirmed, avoid: confirmed && (good || r.kind === 'CLOSURE'), ...(good ? { required: needed } : {}) };
+      return { ...r, confirmed, avoid: confirmed && closed, ...(closed ? { required: needed } : {}) };
     }) };
   }
 

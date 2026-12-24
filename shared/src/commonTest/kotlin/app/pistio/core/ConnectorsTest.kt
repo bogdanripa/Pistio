@@ -56,6 +56,13 @@ class ConnectorsTest {
     """
     private val map = OsmImporter.build("t", "T", json)
 
+    @Test
+    fun aMappersClosedTagClosesASlopeButNeverALift() {
+        val tagged = OsmImporter.build("t", "T", json.replace("\"name\":\"Up\"", "\"name\":\"Up\",\"piste:status\":\"closed\"")
+            .replace("\"ref\":\"3\"", "\"ref\":\"3\",\"piste:status\":\"closed\""))
+        assertEquals(setOf("osm-way-103"), tagged.closedWays)
+    }
+
     private fun node(lat: Double, lon: Double) = map.nearestNode(Coordinate(lat, lon))!!
     private fun connectors(from: Int, to: Int): List<Pair<MapEdge, Boolean>> =
         map.edges.filter { it.from == from && it.to == to && map.ways.getValue(it.wayId).type == WayType.CONNECTOR }

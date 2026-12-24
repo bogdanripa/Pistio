@@ -168,7 +168,8 @@ object OsmImporter {
             if (coords.size != refs.size || coords.size < 2) continue
 
             val wayId = "osm-way-${w.id}"
-            val closed = tags["piste:status"] == "closed"
+            // A lift is open until skiers there say otherwise: this tag is as old as its last mapper.
+            val closed = draft.type != WayType.LIFT && tags["piste:status"] == "closed"
             val way = draft.copy(
                 id = wayId,
                 name = tags["piste:name"] ?: tags["name"],
