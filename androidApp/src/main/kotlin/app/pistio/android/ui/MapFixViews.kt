@@ -119,23 +119,24 @@ internal fun SpotRows(rows: List<SpotRow>, sp: Speech, badge: @Composable (MapWa
         if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).testTag("spot_rows")) {
             rows.forEachIndexed { i, r ->
                 if (i > 0) HorizontalDivider(Modifier.padding(start = 14.dp))
-                val said = r.said
-                val line: @Composable () -> Unit = {
-                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
-                        .then(if (r.ways.isNotEmpty()) Modifier.clickable { onPick(r.ways.first()) } else Modifier)
-                        .heightIn(min = 56.dp).padding(start = 14.dp, end = if (said == null) 14.dp else 4.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.alpha(if (said != null && r.missing == null) 0.45f else 1f)) { badge(r.ways.firstOrNull() ?: r.missing!!.way("")) }
-                        Column(Modifier.weight(1f)) {
-                            Text(r.title, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp,
-                                color = if (said != null && r.missing == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                            Text(r.detail, fontFamily = PistioType.Body, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (said != null && large) UndoLink(sp) { onUndo(said) }
+                // The whole row moves with what it stands for: a row made outside the key keeps the name of its old place.
+                androidx.compose.runtime.key(r.ways.firstOrNull()?.id ?: r.said?.id) {
+                    val said = r.said
+                    val line: @Composable () -> Unit = {
+                        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                            .then(if (r.ways.isNotEmpty()) Modifier.clickable { onPick(r.ways.first()) } else Modifier)
+                            .heightIn(min = 56.dp).padding(start = 14.dp, end = if (said == null) 14.dp else 4.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.alpha(if (said != null && r.missing == null) 0.45f else 1f)) { badge(r.ways.firstOrNull() ?: r.missing!!.way("")) }
+                            Column(Modifier.weight(1f)) {
+                                Text(r.title, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp,
+                                    color = if (said != null && r.missing == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                                Text(r.detail, fontFamily = PistioType.Body, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (said != null && large) UndoLink(sp) { onUndo(said) }
+                            }
+                            if (said != null && !large) UndoLink(sp) { onUndo(said) }
                         }
-                        if (said != null && !large) UndoLink(sp) { onUndo(said) }
                     }
-                }
-                androidx.compose.runtime.key(r.ways.firstOrNull()?.id ?: said?.id) {
                     if (said == null) SwipeAway(sp.texts.notHere, { onAway(r) }, Modifier.testTag("spot_row")) { line() } else line()
                 }
             }

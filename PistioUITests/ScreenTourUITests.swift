@@ -94,7 +94,10 @@ final class ScreenTourUITests: XCTestCase {
             app.swipeUp()
             shot("conditions-below")
             // The resort's page as a sheet: no white bar above its dark header.
-            for _ in 0..<4 where !tap("allConditionsForecastAndWebcams", required: false) { app.swipeUp() }
+            for _ in 0..<4 {
+                if tap("allConditionsForecastAndWebcams", required: false) { break } // a "where" would tap again on the page it opened
+                app.swipeUp()
+            }
             if here(el("resortClose"), 5) {
                 sleep(1)
                 shot("resort-page-sheet")
@@ -226,10 +229,13 @@ final class ScreenTourUITests: XCTestCase {
     func test04d_skied_off_the_map() {
         for size in [[], Self.largest] {
             launch(size)
-            question("skied-off-the-map" + (size.isEmpty ? "" : "-largest-text"), dismiss: { _ = self.tap("newSlopesDont") }) {
+            guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
+            func ask() -> Bool {
                 Self.turn("newslopes")
                 return app.alerts.firstMatch.waitForExistence(timeout: 20)
             }
+            guard ask() else { return XCTFail("the note isn't there") }
+            question("skied-off-the-map" + (size.isEmpty ? "" : "-largest-text"), dismiss: { _ = self.tap("newSlopesDont") }, ask: ask)
             _ = tap("newSlopesDont")
         }
     }
@@ -431,6 +437,8 @@ final class ScreenTourUITests: XCTestCase {
             if tap("notHere") {
                 sleep(3)
                 shot("ski-route-without-it")
+                for _ in 0..<5 where !(el("fixUndo").exists && el("fixUndo").isHittable) { pageDown() }
+                shot("ski-route-without-it-undo")
                 if el("fixUndo").exists { _ = tap(id: "fixUndo"); sleep(3) }
             }
         } else { XCTFail("no lift or slope in the steps") }
