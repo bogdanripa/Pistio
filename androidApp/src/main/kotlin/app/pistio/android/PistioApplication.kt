@@ -173,7 +173,7 @@ class AppContainer(app: Application) {
             }
         }
     }
-    val friends = ServerFriendsService(
+    val friends: ServerFriendsService = ServerFriendsService(
         server, scope, DemoFriendsService { account.isGuest }, isGuest = { account.isGuest },
         sharing = { settings.current.shareLiveLocation }, recording = { tracker.state.value.isRecording },
         currentWay = { navigator.currentWay()?.displayName },
@@ -442,7 +442,7 @@ class AppContainer(app: Application) {
         return ids.mapNotNull { s -> live.firstOrNull { it.id == s.id } }
     }
     private val voiceInput = VoiceInput(app)
-    val navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
+    val navigator: Navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
         .also { n ->
             n.recentDays = { logbook.days.value.sortedByDescending { it.start }.map { it.stats } }
             n.paceBook = { pace.value }
