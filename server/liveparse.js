@@ -1,7 +1,7 @@
 // Resorts' live status connectors: loading them, running them, and checking what they say before anyone sees it.
 //
 // A connector is a folder live-status/resorts/<area id>/ with
-// - connector.json: { area, name, source, hosts, timeZone, closes?, expect: { lifts, slopes }, items: { <operator's id>: [our way ids] } }
+// - connector.json: { area, name, source, thirdParty?, hosts, timeZone, closes?, expect: { lifts, slopes }, items: { <operator's id>: [our way ids] } }
 // - connector.js: two plain functions. requests(responses, ctx) says what to fetch next ([] when it has everything) and
 //   read(responses, ctx) turns the answers into { updatedAt?, items: [{ id, name, kind, status }] }.
 // Claude writes them after reading web pages, so they run in a locked process (livechild.js) and never fetch anything themselves.
@@ -34,6 +34,8 @@ export function checkSpec(spec, area) {
   if (!Array.isArray(spec.hosts) || !spec.hosts.length || spec.hosts.length > 5 || !spec.hosts.every((h) => typeof h === 'string' && HOST.test(h))) bad('hosts');
   let source; try { source = new URL(spec.source); } catch { bad('source'); }
   if (source.protocol !== 'https:') bad('source');
+  // Not the resort's own board: whose it is, in the words skiers will see.
+  if (spec.thirdParty !== undefined && (typeof spec.thirdParty !== 'string' || !spec.thirdParty.trim() || spec.thirdParty.length > 60)) bad('thirdParty');
   if (typeof spec.timeZone !== 'string' || !zone(spec.timeZone)) bad('timeZone');
   if (spec.closes !== undefined && !time(spec.closes)) bad('closes');
   if (!KINDS.every((k) => Number.isInteger(spec.expect?.[`${k}s`]) && spec.expect[`${k}s`] >= 0) || spec.expect.lifts + spec.expect.slopes < 1) bad('expect');
@@ -118,6 +120,8 @@ export function checkAnswer(answer, spec, t) {
     updatedAt = Date.parse(answer.updatedAt) / 1000;
     if (!Number.isFinite(updatedAt) || updatedAt > t + 6 * 3600 || !/(Z|[+-]\d\d:?\d\d)$/.test(answer.updatedAt)) no('updatedAt is not a past time with its zone');
   }
+  // Someone else's word for it counts only with its age.
+  if (spec.thirdParty && updatedAt === null) no('a third party has to say when it was updated');
   return { updatedAt, items };
 }
 

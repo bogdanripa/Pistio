@@ -6,6 +6,8 @@
 // - How to read a board is a connector (liveparse.js) in live-status/resorts/. When a resort with skiers has none, or it broke,
 //   a job is written down and the Claude routine is called (LIVE_ROUTINE_URL, LIVE_ROUTINE_TOKEN). The routine follows
 //   live-status/ROUTINE.md and sends a pull request; a workflow checks and merges it.
+// - When the resort's own board is closed to us, a third party's may be read (thirdParty: its name). Skiers see whose it is
+//   and how old, and it never closes anything for routing.
 // - Each call carries a secret made for that one job. It reads the job and reports on it, nothing else, and it's worthless
 //   once the job is over. We keep only its hash.
 // - No loops: after a failed run the resort waits 6 hours, then a day; after three in a row, two weeks. A resort that says no
@@ -227,8 +229,9 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       const wrong = new Set(errors.flatMap((x) => x.ways.map((w) => `${x.id} ${w}`)));
       const placed = new Map(items.map((i) => [i.id, (spec.items[i.id] || []).filter((w) => !wrong.has(`${i.id} ${w}`))]));
       const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => placed.get(i.id).length).length }; };
-      const snapshot = { source: spec.source, updatedAt, checkedAt: t, stale, lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
-      await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(closuresAfter(row.closures, items, t, stale)) });
+      const thirdParty = spec.thirdParty ?? null;
+      const snapshot = { source: spec.source, thirdParty, updatedAt, checkedAt: t, stale, lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
+      await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(thirdParty ? {} : closuresAfter(row.closures, items, t, stale)) });
       record('refreshed', { area, version, ms: Date.now() - started, stale, lifts: snapshot.lifts, slopes: snapshot.slopes, wrongMatches: errors.length, doubtfulMatches: doubts.length });
       if (errors.length) {
         const why = `Wrong matches: ${errors.map((x) => `${x.name}: ${x.why}`).join('; ')}`.slice(0, 500);
@@ -326,7 +329,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       record('job_report', { area: j.area, id: j.id, status: b.status, pr });
       return { ok: true };
     },
-    /** For the apps: what the resort last said. Reading it never starts a check. closedUntil: leave it out of routes until then. */
+    /** For the apps: what the resort last said, or a third party (thirdParty: its name, to show with updatedAt). Reading it never starts a check. closedUntil: leave it out of routes until then. */
     'GET /api/live': async (req) => {
       const area = new URL(req.url, 'http://x').searchParams.get('area');
       if (!boxes.has(area)) throw new HttpError(400, 'bad_area');

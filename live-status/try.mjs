@@ -32,7 +32,7 @@ try {
     const of = items.filter((i) => i.kind === kind);
     console.log(`${kind}s: ${of.filter((i) => i.status === 'open').length} of ${of.length} open, ${of.filter((i) => c.spec.items[i.id]?.length).length} matched to our map`);
   }
-  console.log(`updated by the resort: ${updatedAt ? new Date(updatedAt * 1000).toISOString() : 'not said'}`);
+  console.log(`updated by ${c.spec.thirdParty || 'the resort'}: ${updatedAt ? new Date(updatedAt * 1000).toISOString() : 'not said'}`);
   for (const r of responses) console.log(`fetched ${r.url} (${r.body.length} characters)`);
   if (flag === '--save') {
     writeFileSync(`${dir}/fixture.json`, `${JSON.stringify({ t, responses }, null, 1)}\n`);
