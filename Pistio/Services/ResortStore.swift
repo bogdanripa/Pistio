@@ -19,6 +19,9 @@ final class ResortStore {
     @ObservationIgnored var onChange: (() -> Void)?
     /// I'm at the open area or recording a day: its map isn't swapped under me.
     @ObservationIgnored var inUse: () -> Bool = { false }
+    /// A picked area's map is on screen now (also after a quiet retry), or it didn't open.
+    @ObservationIgnored var onOpened: ((ResortInfo) -> Void)?
+    @ObservationIgnored var onNotOpened: (() -> Void)?
     @ObservationIgnored private let maps: AreaMaps
     private let dir: URL
 
@@ -66,13 +69,28 @@ final class ResortStore {
 
     /// Opens [info]; [byItself]: the area I'm at, or a quiet retry, not my own pick.
     func select(_ info: ResortInfo, forceRefresh: Bool = false, byItself: Bool = false) async {
+        if let ticket = begin(info, forceRefresh: forceRefresh, byItself: byItself) { await finish(ticket, forceRefresh: forceRefresh) }
+    }
+
+    /// The same without waiting for it: it's loading, or open from memory, when this returns.
+    func open(_ info: ResortInfo, byItself: Bool) {
+        if let ticket = begin(info, forceRefresh: false, byItself: byItself) { Task { await finish(ticket, forceRefresh: false) } }
+    }
+
+    /// Nil: its map was in memory and is open now.
+    private func begin(_ info: ResortInfo, forceRefresh: Bool, byItself: Bool) -> AreaMaps.Ticket? {
         let ticket = maps.pick(info: info, now: Date().epoch, fresh: forceRefresh, byItself: byItself)
         sync()
-        guard let ticket else {
+        if ticket == nil {
             Diag.log("area", "load", ["id": info.id, "source": "memory", "ms": 0])
+            onOpened?(info)
             refreshIfOld(info)
-            return
         }
+        return ticket
+    }
+
+    private func finish(_ ticket: AreaMaps.Ticket, forceRefresh: Bool) async {
+        let info = ticket.info
         let t0 = Date()
         do {
             #if DEBUG
@@ -87,6 +105,7 @@ final class ResortStore {
             let shown = maps.arrived(t: ticket, map: got.map)
             sync()
             guard shown else { Diag.log("area", "load_superseded", ["id": info.id]); return }
+            onOpened?(info)
             refreshIfOld(info)
         } catch {
             let why = Self.problem(error)
@@ -97,6 +116,7 @@ final class ResortStore {
             guard let failure else { return }
             if failure.gaveUp { Diag.log("area", "busy_gave_up", ["id": info.id], level: "warn") }
             if failure.tryNumber > 0 { retryLater(ticket, Int(failure.tryNumber)) }
+            onNotOpened?()
         }
     }
 
