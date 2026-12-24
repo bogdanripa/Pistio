@@ -283,6 +283,7 @@ fun StatsGrid(stats: SkiDayStats, sp: app.pistio.core.i18n.Speech) {
  * The itinerary as people read it: ride, ski down, ride, ski down. Lifts, slopes and walks look different;
  * with [onFocus] a line can be tapped to show that part on the map, with [onAway] swiped left: that lift or slope isn't there.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int? = null,
                sp: app.pistio.core.i18n.Speech = app.pistio.core.i18n.Speech.EN,
