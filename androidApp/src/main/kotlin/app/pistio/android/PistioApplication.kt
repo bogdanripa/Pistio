@@ -2,6 +2,7 @@ package app.pistio.android
 
 import app.pistio.android.data.AppLanguage
 import app.pistio.core.conditions.ConditionsAsk
+import app.pistio.core.group.FriendFix
 import app.pistio.core.i18n.Lang
 import app.pistio.core.account.DisplayName
 import app.pistio.core.social.LiveSharing
@@ -92,6 +93,7 @@ import kotlinx.coroutines.Dispatchers
 import org.osmdroid.config.Configuration
 import app.pistio.android.data.Connectivity
 import app.pistio.android.data.TilePrefetch
+import app.pistio.android.data.NewSlopesStore
 import app.pistio.android.data.UploadStore
 import app.pistio.android.data.DayBackupStore
 import app.pistio.core.net.UploadQueue
@@ -172,7 +174,7 @@ class AppContainer(app: Application) {
             }
         }
     }
-    val friends = ServerFriendsService(
+    val friends: ServerFriendsService = ServerFriendsService(
         server, scope, DemoFriendsService { account.isGuest }, isGuest = { account.isGuest },
         sharing = { settings.current.shareLiveLocation }, recording = { tracker.state.value.isRecording },
         currentWay = { navigator.currentWay()?.displayName },
@@ -192,6 +194,7 @@ class AppContainer(app: Application) {
     )
     /** Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live. */
     val uploads = UploadStore(app, server, scope)
+    val newSlopes = NewSlopesStore(app, settings, uploads)
     /** Ski days backed up once a day, and brought back after sign-in. */
     val backup = DayBackupStore(app, server, logbook, scope,
         user = { account.account.value?.userId?.takeUnless { account.isGuest || account.isReview } },
@@ -445,10 +448,11 @@ class AppContainer(app: Application) {
         return ids.mapNotNull { s -> live.firstOrNull { it.id == s.id } }
     }
     private val voiceInput = VoiceInput(app)
-    val navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
+    val navigator: Navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
         .also { n ->
             n.recentDays = { logbook.days.value.sortedByDescending { it.start }.map { it.stats } }
             n.paceBook = { pace.value }
+            n.friendFixes = { friends.friends.value.map { FriendFix(it.id, it.name, it.position, it.ability.profile, it.updatedAt, it.battery, it.sharingPaused) } }
         }
     val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator, ::speech)
     /** Share a ride / follow a friend's: polled right after friends' locations. */
@@ -478,6 +482,7 @@ class AppContainer(app: Application) {
     private fun forgetPeople() {
         social.clear()
         messages.clear()
+        newSlopes.forget()
         friends.clear()
         rideShares.clear()
         nearby.clear()
@@ -637,6 +642,7 @@ class AppContainer(app: Application) {
                     "segments" to day.segments.groupingBy { it.kind.name }.eachCount().toString(), "queues" to full.liftQueues.size,
                     "skiing" to day.stats.skiingTime, "lift" to day.stats.liftTime, "top" to day.stats.topSpeed))
                 if (!tracker.state.value.demo) learnPace(full)
+                if (map != null && !tracker.state.value.demo) newSlopes.learn(full, map)
                 // Finished on the screen: the Logbook opens that day (and asks about friends once it's closed).
                 // A day continued after a restart is filed under the first part's id.
                 val saved = if (filed && byHand) logbook.days.value.firstOrNull { it.start <= full.start + 1 && it.end >= full.end - 1 } else null

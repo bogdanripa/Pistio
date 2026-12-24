@@ -100,8 +100,15 @@
   <h3>5. Lift waits</h3>
   <p>The switch <b>Share my lift waits</b> in More (called <b>Help improve the map with my tracks</b> in older versions) decides whether the lift waits your phone measures are sent to our servers (see section 8). It is on by default, and you can switch it off at any time. Pistio doesn't send copies of your tracks for this.</p>
 
+  <h3 id="new-slopes">5a. Slopes our map misses</h3>
+  <p>From build 50 of the app: when you finish a ski day, your phone checks by itself if you skied somewhere our map shows nothing. If you did, it sends us <b>only that stretch</b>: the line, how far it drops, the ski area and the date, never the time of day. It must start and end at a slope or lift on our map, so your way to a home, a hotel or a car isn't sent, and neither is the rest of your track. When at least three people ski the same line on different days, our team looks at the line and, if it's a slope, adds it for everyone.</p>
+  <ul>
+    <li>It is on by default. The app tells you before it sends the first stretch, and you can say no there, or at any time with <b>Find new slopes from my ski days</b> in Settings. If you had already switched off sending your tracks or lift waits, it stays off.</li>
+    <li>We store a stretch with your account ID, so each person counts once. Other skiers never see it, or that you skied there. We delete it once we've decided about that line, with your account, or after 12 months at most. A slope we add stays on the map, without any link to you.</li>
+  </ul>
+
   <h3>6. Voice</h3>
-  <p>If you allow the microphone, you can talk to Pistio ("take me to slope 32"). Speech is turned into text <b>on your device</b> where your phone supports it. Where it doesn't, your phone's speech service (Apple or Google) may process the audio under its own privacy terms. Pistio does not record or store your voice, and does not send it to us. Siri requests are handled by Apple.</p>
+  <p>If you allow the microphone, you can talk to Pistio ("take me to slope 32"). Speech is turned into text <b>on your device</b> where your phone supports it. Where it doesn't, your phone's speech service (Apple or Google) may process the audio under its own privacy terms. Pistio does not record or store your voice, and does not send it to us. The <b>words</b> it understood (for example "take me to slope 32"), and what it did with them, are part of the diagnostic logs (section 9): we use them to teach Pistio what skiers ask for, and delete them after 14 days. Siri requests are handled by Apple.</p>
 
   <h3>7. Map contributions and reports</h3>
   <p>You can improve the map: name a slope, report a closure, mark whether a hut's toilets are at slope level, add a landmark, or create nicknames for lifts and slopes. You can also report a problem with the map, with someone else's contribution, or with the app. If you add a slope or lift the map misses, the line you skied or rode on it is sent with your report, so we can draw it for everyone.</p>
@@ -119,7 +126,7 @@
   <p>Your phone also works out your typical speed on each slope colour and on the flat from your recorded days. Apart from the diagnostic logs (section 9), these numbers stay on your phone unless you turn on <b>Count my pace in the median</b> in Settings, which is off by default. With it on, and when you're signed in, your phone sends those few numbers, with how long you skied each colour, to our servers. We don't get where or when you skied with them. About once a week we work out the median over all skiers, and the app shows your pace against it. We only work out a median from at least five skiers, and other skiers never see your numbers or your name. We keep only your latest numbers, with your account ID, and delete them when you switch it off (the next time your phone reaches our servers), when you delete your account, or after a year without an update.</p>
 
   <h3>9. Diagnostic logs</h3>
-  <p>To fix bugs and make routes and arrival times more accurate, the apps send us usage and technical logs: what happened (for example "route calculated", "ski area loaded", "sign-in failed"), which screens and features you use, errors and crash reports, when, the app version and device type, a random ID for your installation, and your account ID when you're signed in. Logs about routes include the slopes and lifts involved, the estimated and actual times, and how fast you ski compared with your level. They <b>don't contain your GPS track</b>; where a position is needed it is rounded to about 100 metres. They never contain passwords, sign-in tokens or your email address. Logs are kept for <b>14 days</b> and then deleted, and are seen only by the Pistio team.</p>
+  <p>To fix bugs and make routes and arrival times more accurate, the apps send us usage and technical logs: what happened (for example "route calculated", "ski area loaded", "sign-in failed"), which screens and features you use, the words of what you ask Pistio by voice (never the sound), errors and crash reports, when, the app version and device type, a random ID for your installation, and your account ID when you're signed in. Logs about routes include the slopes and lifts involved, the estimated and actual times, and how fast you ski compared with your level. They <b>don't contain your GPS track</b>; where a position is needed it is rounded to about 100 metres. They never contain passwords, sign-in tokens or your email address. Logs are kept for <b>14 days</b> and then deleted, and are seen only by the Pistio team.</p>
 
   <h3>10. Notifications</h3>
   <p>If you allow notifications, Pistio uses them for start and finish reminders, welcomes, friend alerts and your live recording. Those are created by the app on your phone. The 7 AM weather notification and friend, message, group, snow, season and event notices come from our servers through Apple or Google.</p>
@@ -160,7 +167,7 @@
     <li><b>Contract</b>: to provide the features you use (your account, recording, the backup of your ski days, navigation, and sharing your location with your Pistio friends while you ski, which you can turn off).</li>
     <li><b>Consent</b>: background location, microphone and notifications, which your phone asks you to allow, and counting your pace in the median, which you turn on yourself. You can withdraw it at any time in the app or your phone's settings.</li>
     <li><b>Your request</b>: the beta sign-up, which we use only to invite you.</li>
-    <li><b>Legitimate interests</b>: live lift waits (you can switch this off), diagnostic logs, moderating contributions and reported messages, preventing abuse and fixing problems you report.</li>
+    <li><b>Legitimate interests</b>: live lift waits and finding slopes our map misses (you can switch both off), diagnostic logs, moderating contributions and reported messages, preventing abuse and fixing problems you report.</li>
   </ul>
 
   <h2>How long we keep it</h2>
@@ -172,6 +179,7 @@
     <li>Backup copies of your ski days stay until you delete the day or your account. If our storage can't be reached at that moment, we try again every day until they are gone.</li>
     <li>Your home country stays until you clear it or delete your account. The events you're going to, and partners' messages, are deleted 30 days after the event ends, and the note of which events you were shown after about 60 days. What a partner sends in is deleted after 180 days; an event we list stays as a public listing. The partner's email address, and a record of the changes and messages they made, stay with it, out of sight, until the partner asks us to remove them.</li>
     <li>Map contributions may stay on the map after you leave, because others rely on them, but they are no longer linked to you.</li>
+    <li>Stretches skied off our map are deleted once we've decided about them, and after 12 months at most.</li>
     <li>Live reports are deleted within about a day of expiring. What you said is closed for good is deleted after 12 months.</li>
     <li>Diagnostic logs are deleted after 14 days, and lift-wait measurements after 120 days.</li>
     <li>Your pace numbers are replaced each time your phone sends new ones, and deleted after a year without an update.</li>

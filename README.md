@@ -68,7 +68,17 @@ You can talk to Pistio from the mic button, a **headset button** while guiding, 
 **Siri** ("Hey Siri, navigate with Pistio" → "Where to?"). Speech recognition runs on the device where the
 language supports it. Guidance audio ducks music, and a speaker button mutes it.
 
+Besides places, food and toilets, it answers (English and Romanian):
+
+- "Which lift has the shortest queue?", "how long is the queue at Fortini?", "is the Fortini chair open?",
+  "when do the lifts close?" (what skiers measured or reported, and the lift hours; it says so when it doesn't know)
+- "Is there an easier way down?", "my knee hurts, take me down": the gentlest way to the valley, by lift where that's easier
+- "Where's Ana?": a friend's place, how old it is, and how far
+- "Avoid the Fortini chair", "stop avoiding it": for the rest of the day
+- "Somewhere for lunch, but no blacks": the colour is remembered, then the request is handled
+
 Voice is free to run today: recognition, understanding and speech all happen on the device, with no LLM.
+(No model on the phone either, decided 2026-12-24: see [docs/voice-costs.md](docs/voice-costs.md).)
 How a future LLM fallback would be paid for (Pistio covers it at launch, then a free allowance plus a paid
 tier; safety features are never paywalled) is in [docs/voice-costs.md](docs/voice-costs.md).
 
@@ -508,6 +518,8 @@ Reports sync right after the friends poll, so they add no timer or radio wake-up
 **Short slopes by voice.** A slope left again within 300 m is said with what follows: "Keep left onto blue 65 for 200 metres, then turn right onto red 66."
 
 Everything is open until skiers say otherwise. Three people saying "closed" (three more than say it's open) close a slope or lift for everyone, today or for good, however busy the resort is. **One ride opens a lift again**: when a phone sends the wait it measured (`POST /api/queues`), what was said about that lift before the skier boarded counts as taken back (`openRidden` in `server/community.js`). Only a ride that can't have been on another lift counts (`alone`: no other lift within 80 m along its line), and only from people who share their lift waits. Lifts on our own checked list aren't on the map, so a ride can't bring them back. A mapper's `piste:status=closed` on a lift is ignored (`OsmImporter`).
+
+**Slopes the map doesn't have** are learned from finished ski days (Bogdan: "even a slope you did not know about"). The phone (`NewSlopes` in shared) picks the stretches (at least 250 m long) skied away from every known slope that start and end at a known slope or lift, and sends only those (`POST /api/found-runs`: line, drop, date). The switch is "Find new slopes from my ski days", on by default; the first time, a note says so before anything goes. The server (`server/foundslopes.js`) puts together lines that run within 35 m of each other: three people on at least two days make a likely slope, which waits at `/admin/found/`. There one of us names it and puts it on the published map, or says it's off-piste; either way the stretches are deleted. A slope we added leaves the map again once OpenStreetMap has it.
 
 For the other reports, net confirmations must reach two plus one for every `COMMUNITY_SKIER_STEP` active skiers (default 50) within `COMMUNITY_ACTIVITY_SECONDS` (default 1800). Review accounts are separate. A confirmed closure affects route calculation only until the earliest supporting evidence needs refreshing. Each observation expires independently. Active guidance warns about closures, ice, accidents and hazards, and offers another way when a confirmed closure is still ahead, even if it takes longer (`RouteOffers`). A missing warning makes no statement about safety.
 

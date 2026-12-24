@@ -111,6 +111,10 @@ data class RoutingConditions(
     /** Ways to go round when another way will do, per way id: how many times longer they count ([Router.options]). */
     internal val wayWeights: Map<String, Double> = emptyMap(),
 ) {
+    /** The same with [ids] gone round wherever there's another way ("avoid the Fortini chair"). */
+    fun goingRound(ids: Set<String>): RoutingConditions =
+        if (ids.isEmpty()) this else copy(wayWeights = wayWeights + ids.associateWith { GO_ROUND })
+
     /** How much busier than usual [liftId] is today (its own factor, else the area's); null when nobody knows. */
     fun todayFactorFor(liftId: String): Double? = liftTodayFactors[liftId] ?: todayFactor
 
@@ -127,6 +131,11 @@ data class RoutingConditions(
     /** Looked up once: a route asks for it at every lift stretch, and each lookup reads the time zone's rules again. */
     val zone: kotlinx.datetime.TimeZone by lazy {
         timeZone?.let { runCatching { kotlinx.datetime.TimeZone.of(it) }.getOrNull() } ?: kotlinx.datetime.TimeZone.currentSystemDefault()
+    }
+
+    private companion object {
+        /** Not closed: when it's the only way up, it's still the way. */
+        const val GO_ROUND = 20.0
     }
 }
 
@@ -741,7 +750,7 @@ class Router(val map: ResortMap) {
         val found = mutableListOf(best)
         val low = if (riding == null) heightAt(from) else null
         val limit = maxOf(best.duration * OPTION_SLOWER, best.duration + OPTION_LATER)
-        val weights = HashMap<String, Double>()
+        val weights = HashMap(conditions.wayWeights)
         var last = best
         repeat(OPTION_SEARCHES) {
             if (found.size == MAX_OPTIONS) return@repeat

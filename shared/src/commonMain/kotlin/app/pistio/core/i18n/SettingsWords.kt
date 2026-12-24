@@ -44,6 +44,7 @@ object SettingsWords {
     fun privacy(sp: Speech) = sp.texts.privacy
     fun shareLocation(sp: Speech) = sp.texts.shareMyLiveLocationWith
     fun shareWaits(sp: Speech) = sp.texts.shareMyLiftWaits
+    fun newSlopes(sp: Speech) = sp.texts.newSlopesSwitch
     fun privacyHelp(sp: Speech) = sp.texts.whileYouSkiFriendsAt
 
     fun voice(sp: Speech) = sp.texts.voice

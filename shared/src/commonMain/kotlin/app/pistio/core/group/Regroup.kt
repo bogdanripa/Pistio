@@ -167,6 +167,19 @@ class Regroup(
             speak(members, allTogether, minimum, everyoneHere), news)
     }
 
+    /** "Where's Ana?": one friend, with how far they are from [meetingPoint] (where the skier asks from). */
+    fun about(f: FriendFix, now: Double, conditions: RoutingConditions): String {
+        val m = status(f, now, conditions)
+        return when (m.status) {
+            RegroupStatus.COMING, RegroupStatus.OFF_COURSE -> speech.texts.voiceFriendAway(name = m.name, on = on(m), m = min(m.eta))
+            RegroupStatus.HERE -> speech.texts.itIsHere(m.name)
+            RegroupStatus.STOPPED -> speech.texts.stoppedAgo(name = m.name, m = min(m.idleFor), on = on(m))
+            RegroupStatus.LAST_SEEN -> lastSeen(m)
+            RegroupStatus.PAUSED -> paused(m)
+            RegroupStatus.CANT_REACH -> speech.texts.cantGetHere(name = m.name, on = on(m))
+        }
+    }
+
     private fun status(f: FriendFix, now: Double, conditions: RoutingConditions): MemberStatus {
         val t = tracks.getOrPut(f.id) {
             Track(f.position, f.updatedAt, null)

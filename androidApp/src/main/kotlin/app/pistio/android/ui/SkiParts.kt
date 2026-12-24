@@ -372,6 +372,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
             vm.settings.update { it.copy(shareLiveLocation = v) }
         }
         ToggleRow(SettingsWords.shareWaits(sp), s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
+        ToggleRow(SettingsWords.newSlopes(sp), s.shareNewSlopes) { v -> vm.container.newSlopes.turn(v) }
         Text(SettingsWords.privacyHelp(sp), style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.account(sp))
         val account by vm.account.account.collectAsStateWithLifecycle()
