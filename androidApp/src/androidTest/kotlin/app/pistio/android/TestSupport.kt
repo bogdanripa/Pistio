@@ -167,14 +167,15 @@ object T {
 
     /** The osmdroid map's centre, from the view tree (for "the camera moved to me"). */
     /** Moves the map like a pan and a zoom out: centred on [c] at [zoom]. */
-    fun panMap(s: ActivityScenario<MainActivity>, c: Coordinate, zoom: Double) {
+    fun panMap(s: ActivityScenario<MainActivity>, c: Coordinate, zoom: Double, y: Float? = null) {
         s.onActivity { a ->
             fun find(v: View): org.osmdroid.views.MapView? = when (v) {
                 is org.osmdroid.views.MapView -> v
                 is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
                 else -> null
             }
-            find(a.window.decorView)?.let { m -> m.controller.setZoom(zoom); m.controller.setCenter(org.osmdroid.util.GeoPoint(c.latitude, c.longitude)) }
+            find(a.window.decorView)?.let { m -> m.controller.setZoom(zoom); m.controller.setCenter(org.osmdroid.util.GeoPoint(c.latitude, c.longitude))
+                if (y != null) m.scrollBy(0, (m.height / 2f - y).toInt()) }
         }
     }
 

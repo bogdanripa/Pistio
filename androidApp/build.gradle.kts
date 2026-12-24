@@ -67,8 +67,8 @@ android {
         applicationId = "app.pistio.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 50
-        versionName = "1.0.2"
+        versionCode = 51
+        versionName = "1.0.10"
         // Test hooks (developer sign-in with demo friends, tools/replay) in a release build, for verifying on replays of
         // real days: ./gradlew :androidApp:assembleRelease -Ppistio.replay=true. Never set for store builds.
         buildConfigField("boolean", "TEST_HOOKS", (project.findProperty("pistio.replay") == "true").toString())
@@ -104,9 +104,10 @@ android {
             matchingFallbacks += listOf("debug")
         }
         release {
-            // R8 (Play's DEX optimisation check, due Feb 2027): off until the `minified` UI suite is green.
-            // On the R8 build the area lookup fell through to Overpass where debug finds the resort locally.
-            isMinifyEnabled = false
+            // R8: Play's DEX optimisation check (due Feb 2027), and a much smaller app. The `minified` UI suite runs the same
+            // rules; build/outputs/mapping/release/mapping.txt turns crash stack traces back into names.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }

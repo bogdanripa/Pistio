@@ -96,6 +96,17 @@ object Geo {
         return path.last()
     }
 
+    /** The point of the stretch from [a] to [b] that is nearest to [p]. */
+    fun nearestOnSegment(p: Coordinate, a: Coordinate, b: Coordinate): Coordinate {
+        val k = cos(p.latitude * DEG) * 111_320.0
+        val dx = (b.longitude - a.longitude) * k
+        val dy = (b.latitude - a.latitude) * 110_540
+        val len2 = dx * dx + dy * dy
+        if (len2 <= 0) return a
+        val t = (((p.longitude - a.longitude) * k * dx + (p.latitude - a.latitude) * 110_540 * dy) / len2).coerceIn(0.0, 1.0)
+        return Coordinate(a.latitude + (b.latitude - a.latitude) * t, a.longitude + (b.longitude - a.longitude) * t)
+    }
+
     /** Approximate point-to-segment distance in metres (local equirectangular projection). */
     fun distanceToSegment(p: Coordinate, a: Coordinate, b: Coordinate): Double {
         val k = cos(p.latitude * DEG) * 111_320.0

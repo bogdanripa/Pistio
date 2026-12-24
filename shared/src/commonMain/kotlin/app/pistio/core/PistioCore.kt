@@ -18,7 +18,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import app.pistio.core.guidance.VoiceGuide
 import app.pistio.core.importing.TrackImporter
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PisteDifficulty
@@ -27,10 +26,7 @@ import app.pistio.core.map.WayType
 import app.pistio.core.routing.MeetUpPlan
 import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Participant
-import app.pistio.core.routing.Route
 import app.pistio.core.routing.RoutingConditions
-import app.pistio.core.voice.VoiceCommand
-import app.pistio.core.voice.VoiceCommands
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.Alias
@@ -159,7 +155,8 @@ object PistioCore {
             .groupBy { it.isLift to Speech.EN.shortName(it) }.values.sortedBy { it.first().id }
         val said = listOf("open", "open", "closed", "open", "hold", "scheduled", "open", "unknown")
         val items = named.mapIndexed { i, pieces ->
-            val s = said[i % said.size]
+            // By its name, so that a slope added to the map doesn't change what the others say in the pictures.
+            val s = said[Speech.EN.shortName(pieces.first()).sumOf { it.code } % said.size]
             buildJsonObject {
                 put("id", "demo-$i"); put("name", Speech.EN.shortName(pieces.first())); put("kind", if (pieces.first().isLift) "lift" else "slope"); put("status", s)
                 put("ways", JsonArray(pieces.map { JsonPrimitive(it.id) }))
@@ -190,19 +187,6 @@ object PistioCore {
      * with the enum's own `name` property in Objective-C, so Swift uses this instead.
      */
     fun contributionKind(name: String): ContributionKind = ContributionKind.valueOf(name)
-
-    fun voiceGuide(route: Route, map: ResortMap, destinationName: String): VoiceGuide =
-        VoiceGuide.create(route, map, destinationName)
-
-    fun voiceGuide(route: Route, map: ResortMap, destinationName: String, speech: Speech): VoiceGuide =
-        VoiceGuide.create(route, map, destinationName, speech)
-
-    fun parseVoice(text: String, map: ResortMap?): VoiceCommand = VoiceCommands.parse(text, map)
-
-    fun parseVoice(text: String, map: ResortMap?, speech: Speech): VoiceCommand = VoiceCommands.parse(text, map, speech)
-
-    /** [friends]: the names "where's Ana?" can be about. */
-    fun parseVoice(text: String, map: ResortMap?, speech: Speech, friends: List<String>): VoiceCommand = VoiceCommands.parse(text, map, speech, friends)
 
     /**
      * How to talk to this skier: [langTag] is a setting ("en", "ro") or the phone's language

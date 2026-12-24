@@ -69,12 +69,7 @@ class ScreenTourTest {
         step("away") { rule.waitFor(hasTestTag("away_card"), 30_000); shot("02-ski-away") }
         step("explore") {
             vm { it.showExplore.value = true }
-            rule.waitFor(hasTestTag("explore_search"))
-            // On the test phone the first list sometimes never settles (the real app shows it within 2 s): a search does.
-            if (runCatching { rule.waitFor(hasTestTag("explore_row"), 5_000) }.isFailure) {
-                rule.onNode(hasTestTag("explore_search")).performTextInput("Sinaia")
-                rule.waitFor(hasTestTag("explore_row"), 20_000)
-            }
+            exploreList()
             shot("02-explore-resorts")
         }
         step("resort page") {
@@ -473,7 +468,7 @@ class ScreenTourTest {
         }
         step("ski areas, largest text") {
             vm { it.showExplore.value = true }
-            rule.waitFor(hasTestTag("explore_row"), 20_000)
+            exploreList()
             shot("11-explore-resorts-largest-text")
             vm { it.showExplore.value = false }
         }
@@ -674,6 +669,84 @@ class ScreenTourTest {
         }
     }
 
+    /** A route previewed from home (issue 227): a closed lift's card, the question, the pin, too far, the route and its steps. */
+    @Test fun t19_routePreview() = routePreview("")
+    @Test fun t19b_routePreviewLargestText() { T.shell("settings put system font_scale 2.0"); routePreview("-largest-text") }
+
+    private fun routePreview(name: String) {
+        start(T.AWAY)
+        rule.waitFor(hasTestTag("away_card"), 30_000)
+        val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.name.contains("Mayrhofen", ignoreCase = true) }
+        vm { it.visit(area) }
+        rule.waitUntil(120_000) { T.c.mapState.value?.first?.id == area.id }
+        val map = T.c.mapState.value!!.first
+        val now = app.pistio.core.Time.now()
+        T.inst.runOnMainSync { T.c.boards.show(app.pistio.core.live.LiveBoardCache(map.id, app.pistio.core.PistioCore.demoBoard(map, now), now)) }
+        Thread.sleep(6_000)
+        val lifts = map.ways.values.filter { it.isLift && it.isNamed }
+        val closed = lifts.first { it.name.orEmpty().contains("Knorren") }
+        val near = lifts.first { it.name.orEmpty().contains("Horbergbahn") }.geometry.first()
+        val state = { T.c.previews.state.value }
+
+        step("preview question$name") {
+            vm { it.selectedWay.value = closed }
+            rule.waitFor(hasTestTag("take_me_top"), 15_000)
+            rule.onAllNodes(hasTestTag("take_me_top"), useUnmergedTree = true)[0].performScrollTo()
+            shot("19-card-from-afar$name")
+            tapTag("take_me_top")
+            rule.waitFor(hasTestTag("preview_ask"), 10_000)
+            check(state()!!.ignoreClosed) { "closures aren't ignored by default" }
+            shot("19-preview-question$name")
+            // Cancel: back to the card; asked again from there.
+            tapTag("preview_cancel")
+            rule.waitFor(hasTestTag("take_me_top"), 10_000)
+            check(state() == null) { "Cancel left the preview open" }
+            tapTag("take_me_top")
+        }
+        step("preview pick$name") {
+            tapTag("preview_choose")
+            rule.waitFor(hasTestTag("preview_pin"), 10_000)
+            Thread.sleep(2_000)
+            shot("19-preview-pick$name")
+            tapTag("preview_arrows")
+            underPin(Coordinate(near.latitude - 0.12, near.longitude - 0.12))
+            rule.waitUntil(15_000) { state()?.spot == app.pistio.core.routing.PreviewSpot.TOO_FAR }
+            shot("19-preview-too-far$name")
+            underPin(near)
+            rule.waitUntil(15_000) { state()?.spot == app.pistio.core.routing.PreviewSpot.READY }
+            check(state()!!.proposal!!.at.distanceTo(near) < 300) { "the start isn't where the pin is" }
+            shot("19-preview-start$name")
+        }
+        step("preview route$name") {
+            tapTag("preview_directions")
+            rule.waitFor(hasTestTag("preview_time"), 30_000)
+            val p = state()!!
+            check(p.usedClosed > 0 && T.c.navigator.active.value == null) { "a route over a closed lift, and nothing guiding: ${p.usedClosed}" }
+            Thread.sleep(2_000)
+            shot("19-preview-route$name")
+            tapTag("preview_show_steps")
+            shot("19-preview-steps$name")
+            T.device.pressBack()
+            rule.waitGone(hasTestTag("preview_steps"))
+            // Without the closed lift: the same two ends, and what to do about it.
+            tapTag("preview_ignore_closed")
+            rule.waitUntil(30_000) { state()?.let { !it.ignoreClosed && !it.working } == true }
+            check(state()!!.start == p.start && state()!!.destination == p.destination) { "an end changed" }
+            shot("19-preview-closures-count$name")
+            tapTag("preview_change")
+            rule.waitFor(hasTestTag("preview_pin"), 10_000)
+            tapTag("preview_back")
+            tapTag("preview_done")
+            rule.waitFor(hasTestTag("exploring_bar"), 10_000)
+        }
+    }
+
+    /** The map moved so that [c] is under the start pin. */
+    private fun underPin(c: Coordinate) {
+        val tip = rule.onNode(hasTestTag("preview_pin")).fetchSemanticsNode().boundsInRoot.bottom
+        T.panMap(scenario, c, 15.0, tip)
+    }
+
     /** Town names on the map of a big ski area: all of it on screen, closer, and one village (where they're gone). */
     @Test fun t16_townNamesOnTheMap() {
         start(T.AWAY)
@@ -717,6 +790,14 @@ class ScreenTourTest {
 
     /** Voice is on the map at a resort, before and during a day (build 43 nearly shipped without it). */
     private fun microphone() = rule.waitFor(hasTestTag("voice_button"), 5_000)
+
+    /** Explore's list. On the test phone the first one sometimes never settles (the real app shows it within 2 s): a search does. */
+    private fun exploreList() {
+        rule.waitFor(hasTestTag("explore_search"))
+        if (runCatching { rule.waitFor(hasTestTag("explore_row"), 5_000) }.isSuccess) return
+        rule.onNode(hasTestTag("explore_search")).performTextInput("Sinaia")
+        rule.waitFor(hasTestTag("explore_row"), 20_000)
+    }
 
     private fun vm(change: (AppViewModel) -> Unit) = scenario.onActivity { change(ViewModelProvider(it)[AppViewModel::class.java]) }
 

@@ -287,7 +287,9 @@ fun StatsGrid(stats: SkiDayStats, sp: app.pistio.core.i18n.Speech) {
 @Composable
 fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int? = null,
                sp: app.pistio.core.i18n.Speech = app.pistio.core.i18n.Speech.EN,
-               onAway: ((app.pistio.core.routing.ItineraryLeg) -> Unit)? = null, onFocus: ((Int?) -> Unit)? = null) {
+               onAway: ((app.pistio.core.routing.ItineraryLeg) -> Unit)? = null,
+               /** Closed for now, though the route goes that way (a preview that ignores closures). */
+               closedNow: ((app.pistio.core.routing.ItineraryLeg) -> Boolean)? = null, onFocus: ((Int?) -> Unit)? = null) {
     val legs = androidx.compose.runtime.remember(route, ways, sp.lang) { app.pistio.core.routing.Itinerary.legs(route, ways, sp) }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         legs.forEachIndexed { i, leg ->
@@ -312,6 +314,8 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
                         Text(leg.rideLine(sp) ?: if (leg.kind == app.pistio.core.routing.LegKind.RIDE) sp.texts.ride + " · ${Format.duration(leg.duration)}"
                              else "${Format.distance(leg.distance)} · ${Format.duration(leg.duration)}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (closedNow?.invoke(leg) == true) Text(sp.texts.previewClosedNowLabel, style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
                     }
                 }
                 if (selected) Icon(androidx.compose.material.icons.Icons.Filled.CenterFocusStrong, null, tint = Brand.Blue)
