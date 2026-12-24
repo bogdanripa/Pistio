@@ -116,9 +116,10 @@ class LiveBoard internal constructor(
             if (rode != null) sp.texts.boardRidden(LiveReportStyle.age(now - rode, sp)) else source(now, sp))
     }
 
-    /** Every lift, or every slope, on the resort's list, for the resort page. */
+    /** Every lift, or every slope, for the resort page: what isn't open comes first, each group in the resort's own order. */
     fun rows(lifts: Boolean, now: Double, sp: Speech): List<BoardRow> =
         items.filter { it.isLift == lifts }.map { BoardRow(it.id, it.name, status(it, now), words(it, now, sp) ?: sp.texts.boardNotKnown) }
+            .sortedBy { NOT_OPEN_FIRST.indexOf(it.status) }
 
     /** Whose word it is and how old, for the skier to judge. Always says when the age isn't known. */
     fun source(now: Double, sp: Speech): String {
@@ -138,6 +139,7 @@ class LiveBoard internal constructor(
     }
 
     companion object {
+        private val NOT_OPEN_FIRST = listOf(BoardStatus.CLOSED, BoardStatus.HOLD, BoardStatus.SCHEDULED, BoardStatus.OPEN, null)
         /** An answer older than this says nothing about now (s). */
         const val GOOD_FOR = 3 * 3600.0
 

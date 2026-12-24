@@ -42,6 +42,14 @@ class LiveBoardTest {
         assertNotNull(LiveBoard.parse(body(items.toList(), updated, hours = hours, more = more)))
 
     @Test
+    fun theListStartsWithWhatIsNotOpenInTheResortsOwnOrder() {
+        val b = board(item("1", "A", "lift", "open", emptyList()), item("2", "B", "lift", "unknown", emptyList()), item("3", "C", "lift", "scheduled", emptyList()),
+            item("4", "D", "lift", "hold", emptyList(), ""","closedUntil":${now + 3600}"""), item("5", "E", "lift", "closed", emptyList(), ""","closedUntil":${now + 3600}"""),
+            item("6", "F", "lift", "open", emptyList()), item("7", "G", "lift", "closed", emptyList(), ""","closedUntil":${now + 3600}"""))
+        assertEquals(listOf("E", "G", "D", "C", "A", "F", "B"), b.rows(lifts = true, now = now, sp = Speech.EN).map { it.name })
+    }
+
+    @Test
     fun routesGoRoundWhatTheResortClosedAndTheReasonStaysApart() {
         val b = board(closedRed(), item("f", "Fortini", "lift", "open", listOf(fortini.id)))
         val c = PistioCore.conditions(now, map, emptyList(), b)
