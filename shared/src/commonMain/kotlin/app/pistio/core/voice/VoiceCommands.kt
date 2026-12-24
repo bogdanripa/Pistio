@@ -34,6 +34,20 @@ enum class VoiceIntent {
     FIND_DRINK,
     /** "Avoid black slopes", "prefer red over black", "all slopes are fine". See [VoiceCommand.slopeChoices]. */
     SET_ROUTE_PREFS,
+    /** "Which lift has the shortest queue?", "unde e coada mai mică?". */
+    SHORTEST_QUEUE,
+    /** "How busy is the Fortini chair?". [VoiceCommand.way] null: the lift I'm at, else the shortest queue. */
+    LIFT_QUEUE,
+    /** "Is Fortini open?", "when does the last lift close?". [VoiceCommand.way] null: the lifts in general. */
+    IS_OPEN,
+    /** "The easiest way down", "vreau ceva ușor până jos". */
+    EASY_WAY_DOWN,
+    /** "Where's Ana?". See [VoiceCommand.person]. */
+    FIND_FRIEND,
+    /** "Avoid the Fortini chair". [VoiceCommand.way] null: this one, the lift or slope I'm on. */
+    AVOID_WAY,
+    /** "Stop avoiding the Fortini chair". */
+    USE_WAY,
     UNKNOWN,
 }
 
@@ -61,8 +75,10 @@ data class VoiceCommand(
     val place: Place? = null,
     /** NAVIGATE: a village was named; which of its parts to ski to depends on where the skier is ([app.pistio.core.routing.Router.nearestPart]). */
     val village: Village? = null,
-    /** SET_ROUTE_PREFS: "green" / "blue" / "red" / "black" → what the skier now wants for that colour. */
+    /** "green" / "blue" / "red" / "black" → what the skier now wants for that colour. With SET_ROUTE_PREFS, or along with another request ("lunch, but no blacks"): then say [VoiceCommands.coloursReply] first. */
     val slopeChoices: Map<String, app.pistio.core.routing.SlopeChoice> = emptyMap(),
+    /** FIND_FRIEND: the friend's name, or what was said when nobody here is called that. */
+    val person: String? = null,
 ) {
     /** The [Need] behind a FIND_* intent. */
     val need: Need? get() = when (intent) {
@@ -127,11 +143,18 @@ object VoiceCommands {
 
     fun parse(text: String, map: ResortMap?): VoiceCommand = parse(text, map, Speech.EN)
 
-    fun parse(text: String, map: ResortMap?, speech: Speech): VoiceCommand {
+    fun parse(text: String, map: ResortMap?, speech: Speech): VoiceCommand = parse(text, map, speech, emptyList())
+
+    /** [friends]: the names "where's Ana?" can be about. */
+    fun parse(text: String, map: ResortMap?, speech: Speech, friends: List<String>): VoiceCommand {
         val t = text.lowercase().trim().trimEnd('.', '!', '?').replace(Regex("\\s+"), " ")
         fun has(vararg phrases: String) = phrases.any { t.contains(it) }
         val s = speech
 
+        when {
+            // Questions about lifts come first: "how long is the queue" isn't about my route, nor "cât mai e deschis".
+            else -> LiftQuestions.parse(t, map, s)?.let { return it }
+        }
         when {
             has("start recording", "start tracking", "record my day", "pornește înregistrarea", "porneste inregistrarea", "începe înregistrarea") ->
                 return VoiceCommand(VoiceIntent.START_RECORDING, s.texts.recordingYourSkiDay)
@@ -159,8 +182,14 @@ object VoiceCommands {
             has("where am i") || t == "unde sunt" || t.startsWith("unde sunt eu") ->
                 return VoiceCommand(VoiceIntent.WHERE_AM_I, "")
         }
-        if (!namesAPlace(t, map)) facility(t)?.let { return it }
+        withoutColours(t, map, s, friends)?.let { return it }
+        whereIs(t, map, s, friends)?.let { return it }
+        // "I'm not hungry, take me to slope 12": a slope or lift named after "take me to" is what they want.
+        destination(t)?.takeIf { map != null && facility(it) == null }?.let { resolve(it, map!!, s) }
+            ?.takeIf { it.way != null }?.let { return it }
+        if (!namesAPlace(t, map) && !aboutSomeoneElse(t)) facility(t)?.let { return it }
         routePrefs(t, s)?.let { return it }
+        goRound(t, map, s)?.let { return it }
         teach(t, map, s)?.let { return it }
 
         // A nickname or local name on its own ("N1", "Spinale", "5 lague") is a destination too.
@@ -173,17 +202,81 @@ object VoiceCommands {
             if (place != null && (listOf(place.name) + place.spoken).any { Fuzzy.close(bare, Places.fold(it)) || Places.fold(it) == bare }) return resolve(t, map, s)
         }
 
-        val trigger = navigate.firstOrNull { t.startsWith(it) || t.contains(" $it ") }
-        val target = when {
-            trigger != null -> t.substringAfter(trigger).trim()
-            // "slope 32" / "Fortini chair" on its own is a destination too.
-            t.split(' ').any { it in pisteWords || it in liftWords } -> t
-            else -> null
-        } ?: return VoiceCommand(VoiceIntent.UNKNOWN,
-            s.texts.sorryIDidntCatchThat)
+        val asked = destination(t)
+        // "Slope 32" / "Fortini chair" on its own is a destination too.
+        val target = asked ?: t.takeIf { t.split(' ').any { it in pisteWords || it in liftWords } }
+            ?: return VoiceCommand(VoiceIntent.UNKNOWN, s.texts.sorryIDidntCatchThat)
 
         if (map == null) return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.chooseASkiAreaFirst, query = target)
-        return resolve(target, map, s)
+        val found = resolve(target, map, s)
+        // A whole sentence with "lift" or "slope" somewhere in it isn't the name of one: "I couldn't find slope i want long easy".
+        if (asked == null && found.way == null && found.destination == null && t.split(' ').size > MAX_NAME_WORDS)
+            return VoiceCommand(VoiceIntent.UNKNOWN, s.texts.sorryIDidntCatchThat)
+        return found
+    }
+    private const val MAX_NAME_WORDS = 4
+
+    /** What comes after "take me to", "du-mă la"…; null without one. */
+    private fun destination(t: String): String? =
+        navigate.firstOrNull { t.startsWith(it) || t.contains(" $it ") }?.let { t.substringAfter(it).trim() }
+
+    /** "This lift", "asta", "it": the one I'm on. */
+    internal fun isThis(said: String): Boolean = said.split(' ').all { it in thisWords }
+
+    /** The slope or lift [said] names, whichever end; null when none. */
+    internal fun wayNamed(said: String, map: ResortMap?, s: Speech): MapWay? = map?.let { resolve(said, it, Speech(s.lang, s.aliases)).way }
+
+    private val someoneElse = Regex("^can (?!we |i |you )")
+    /** "Can Ana get to the same hut as me?" isn't me looking for a hut, nor is "I'm not hungry". */
+    private fun aboutSomeoneElse(t: String): Boolean =
+        someoneElse.containsMatchIn(t) || t.contains("not hungry") || t.contains("nu mi-e foame") || t.contains("nu mi e foame")
+
+    private val noColours = Regex("[,;]?\\s*(?:\\b(?:and|but|și|si|dar)\\s+)?(?:\\b(?:avoid|avoiding|no|without|with no|skip|skipping)|(?<!\\p{L})(?:fără|fara|evită|evita|evitând|evitand))\\s+(?:any |the |all )?(?:(?:pârtii|partii|pârtiile|partiile)\\s+)?(\\p{L}+)(?:\\s+(?:slopes?|runs?|pistes?))?$")
+
+    /** "Lunch, but no blacks": the colours first, then the rest of the sentence. Null when it's only one of the two. */
+    private fun withoutColours(t: String, map: ResortMap?, s: Speech, friends: List<String>): VoiceCommand? {
+        val m = noColours.find(t) ?: return null
+        val rest = t.substring(0, m.range.first).trim()
+        val colour = colourWords.firstOrNull { (_, r) -> r.matches(m.groupValues[1]) }?.first ?: return null
+        if (rest.isEmpty()) return null
+        val c = parse(rest, map, s, friends)
+        if (c.need == null && (c.intent != VoiceIntent.NAVIGATE || (c.destination == null && !c.askEnd))) return null
+        return c.copy(slopeChoices = mapOf(colour to SlopeChoice.AVOID))
+    }
+
+    /** What to say about the colours that came along with another request; "" when none did. */
+    fun coloursReply(cmd: VoiceCommand, s: Speech): String = if (cmd.slopeChoices.isEmpty()) "" else prefsReply(cmd.slopeChoices, s) + " "
+
+    private val whereQuestion = Regex("^(?:where is|where's|wheres|where are|unde e|unde este|unde-i|unde îi|unde ii)\\s+(.+)$")
+    private val notAName = setOf("the", "a", "an", "my", "nearest", "closest", "cea", "cel", "cel mai", "o", "un")
+
+    /** "Where's Ana?" / "Where's the Fortini chair?". Toilets, food and drinks have their own answer. */
+    private fun whereIs(t: String, map: ResortMap?, s: Speech, friends: List<String>): VoiceCommand? {
+        val who = whereQuestion.find(t)?.groupValues?.get(1)?.removeSuffix(" now")?.removeSuffix(" acum")?.trim() ?: return null
+        val said = Places.fold(who)
+        val friend = friends.firstOrNull { Places.fold(it) == said } ?: friends.firstOrNull { Places.fold(it).substringBefore(' ') == said }
+        if (friend != null) return VoiceCommand(VoiceIntent.FIND_FRIEND, "", query = t, person = friend)
+        if (facility(who) != null) return null
+        if (map != null) resolve(who, map, s).takeIf { it.way != null || it.destination != null }?.let { return it }
+        val words = who.split(' ')
+        if (words.size > 2 || words[0] in notAName || words.any { w -> w in thisWords || w in pisteWords || w in liftWords || w.any(Char::isDigit) }) return null
+        return VoiceCommand(VoiceIntent.FIND_FRIEND, "", query = t, person = words.joinToString(" ") { it.replaceFirstChar(Char::uppercase) })
+    }
+
+    private val again = listOf(
+        Regex("^(?:stop avoiding|don't avoid|dont avoid|nu mai evita|nu mai ocoli|poți folosi|poti folosi)\\s+(.+)$"),
+        Regex("^(?:use|take)\\s+(.+)\\s+again$"),
+    )
+    private val round = Regex("^(?:please )?(?:avoid|skip|stay away from|keep away from|go round|go around|don't use|dont use|don't take me (?:to|on|up|down)|dont take me (?:to|on|up|down)|don't take|dont take|" +
+        "evită|evita|ocolește|ocoleste|sari peste|fără|fara|nu mă duce (?:pe|la|cu|în)|nu ma duce (?:pe|la|cu|in)|nu vreau (?:pe|la|cu|în|in))\\s+(.+?)(?: today| azi| astăzi| astazi)?$")
+
+    /** "Avoid the Fortini chair", "nu vreau pe pârtia 12", "avoid this lift"; and the way back. */
+    private fun goRound(t: String, map: ResortMap?, s: Speech): VoiceCommand? {
+        fun about(said: String, intent: VoiceIntent): VoiceCommand? =
+            if (isThis(said)) VoiceCommand(intent, "", query = t)
+            else wayNamed(said, map, s)?.let { VoiceCommand(intent, "", query = t, way = it) }
+        again.firstNotNullOfOrNull { it.find(t) }?.let { m -> about(m.groupValues[1], VoiceIntent.USE_WAY)?.let { return it } }
+        return round.find(t)?.let { about(it.groupValues[1], VoiceIntent.AVOID_WAY) }
     }
 
     fun resolve(target: String, map: ResortMap): VoiceCommand = resolve(target, map, Speech.EN)
@@ -350,7 +443,8 @@ object VoiceCommands {
      * Not "take me to red 53": a slope's name or number makes it a destination.
      */
     private fun routePrefs(t: String, s: Speech): VoiceCommand? {
-        if (Regex("\\d").containsMatchIn(t) || navigate.any { t.startsWith(it) || t.contains(" $it ") }) return null
+        val told = Regex("^(?:don't|dont|do not|never|nu)\\b").containsMatchIn(t)
+        if (Regex("\\d").containsMatchIn(t) || !told && navigate.any { t.startsWith(it) || t.contains(" $it ") }) return null
         val padded = " $t "
         fun any(vararg w: String) = w.any { padded.contains(it) }
         val all = any(" all slopes", " any slope", " every slope", " all colours", " all colors", " all the slopes",
@@ -361,7 +455,7 @@ object VoiceCommands {
         val prefer = any(" prefer ", " over ", " rather than ", " instead of ", " decât ", " decat ", " în loc de ", " in loc de ")
         val rather = any(" rather not ", " prefer not ", " if possible", " if i can", " mai bine nu", " mai bine fără", " mai bine fara",
             " pe cât posibil", " pe cat posibil", " less ")
-        val avoid = any(" avoid", " no ", " without ", " don't want", " dont want", " not ", " never ", " skip ", " evit", " fără ", " fara ",
+        val avoid = any(" avoid", " no ", " without ", " don't want", " dont want", " not ", " never ", " skip ", " don't take ", " dont take ", " nu mai vreau", " nu mă duce", " nu ma duce", " evit", " fără ", " fara ",
             " nu vreau", " deloc")
         val allow = any(" allow", " fine", " ok ", " okay", " happy with", " include", " accept", " can do", " permi", " e bine", " sunt bune",
             " merg pe ", " pot ")

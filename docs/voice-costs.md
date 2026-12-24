@@ -15,15 +15,19 @@ This also means voice works with no signal, which is normal on a mountain. Anyth
 safety (guidance, "where is everyone", wrong-turn and stopped-skier alerts) must **stay on the device and
 free**. It should never depend on a server or a paid plan.
 
+**No LLM on the phone** (decided 2026-12-24). The models built into phones only run on recent ones, and Apple's has no
+Romanian; shipping our own would add hundreds of megabytes to gigabytes. Instead, the rules learn more requests
+(`VoiceCommands`, `LiftQuestions`, `VoiceAnswers`).
+
 ## Where an LLM would come in
 
 As an **optional fallback** for what the rules don't understand:
 
-- "Is there an easier way down that avoids the moguls?"
+- "Is there an easier way down that avoids the moguls?" (without the moguls, the rules answer it)
 - "Where can we get lunch with a view that Ana can reach too?"
-- "Which lift has the shortest queue right now?"
+- "I want a long red run in the sun, then a coffee"
 
-Request by request, it would go like this (not built; nothing is sent anywhere today):
+Request by request, it would go like this (not built; no request goes to an LLM today):
 
 - Understood on the phone: free, always used first.
 - Not understood, the plan allows the cloud, and the phone is online: goes to the Pistio backend, which calls the LLM.

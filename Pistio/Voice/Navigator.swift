@@ -39,6 +39,13 @@ final class Navigator {
     @ObservationIgnored private var guide: VoiceGuide?
     @ObservationIgnored private unowned let model: AppModel
 
+    /// "Avoid the Fortini chair", "the easiest way down": what was asked by voice, on top of the settings.
+    @ObservationIgnored private let wishes = VoiceWishes(saved: UserDefaults.standard.string(forKey: "avoidedToday")) {
+        UserDefaults.standard.set($0, forKey: "avoidedToday")
+    }
+    private var profile: SkierProfile { wishes.profile(p: model.routingProfile) }
+    private var conditions: RoutingConditions { wishes.conditions(c: model.conditions) }
+
     init(model: AppModel) {
         self.model = model
         speaker.languageTag = { [unowned model] in model.settings.languageTag }
@@ -81,7 +88,7 @@ final class Navigator {
     /// "Samnaun" is any of its parts: the one that's the fastest to get to from here, with its name ("Samnaun Laret").
     private func nearestPart(of village: Village) -> (at: Coordinate, name: String)? {
         guard let router = model.router, let me = model.recorder.lastPoint?.coordinate, inArea(me) else { return nil }
-        let part = router.nearestPart(from: me, riding: ridingLift(at: me), village: village, profile: model.routingProfile, conditions: model.conditions)
+        let part = router.nearestPart(from: me, riding: ridingLift(at: me), village: village, profile: profile, conditions: conditions)
         return (part.at, village.nameOf(part: part))
     }
 
@@ -115,6 +122,7 @@ final class Navigator {
     @discardableResult
     func navigate(to destination: Coordinate, name: String, announce: Bool = true, overview: Bool = false, allowed: Bool = false, then: @escaping () -> Void = {}) -> Bool {
         anyway = nil
+        wishes.limit = nil
         let sp = model.speech
         func askFirst(_ r: Route) -> Bool {
             guard !allowed, let question = RouteAdvice.shared.askAnyway(route: r, sp: sp) else { return false }
@@ -130,7 +138,7 @@ final class Navigator {
         if inArea(here), let me = here {
             let t0 = Date()
             let riding = ridingLift(at: me)
-            guard let r = router.directions(from: me, riding: riding, toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions) else {
+            guard let r = router.directions(from: me, riding: riding, toNode: node.int32Value, profile: profile, conditions: conditions) else {
                 Diag.log("routing", "no_route", ["to": name, "toNode": node.intValue, "from": me, "profile": profileTag], level: "warn")
                 reply(sp.texts.iCantFindAWay(name: name)); return false
             }
@@ -150,7 +158,7 @@ final class Navigator {
             return true
         }
         let area = model.resorts.currentInfo?.name ?? map.name
-        guard let r = router.routeFromBase(toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions) else {
+        guard let r = router.routeFromBase(toNode: node.int32Value, profile: profile, conditions: conditions) else {
             reply(sp.texts.iCantFindAWayTo(name: name)); return false
         }
         if askFirst(r) { return false }
@@ -185,8 +193,8 @@ final class Navigator {
         guard let me = inside ? here : model.map?.boundingBox?.center else {
             return sp.texts.iDontKnowWhereYou
         }
-        let result = Nearby.shared.find(router: router, from: me, need: need, profile: model.routingProfile,
-                                        conditions: model.conditions, speech: sp, stepFreeOnly: stepFree, limit: list ? 5 : 3)
+        let result = Nearby.shared.find(router: router, from: me, need: need, profile: profile,
+                                        conditions: conditions, speech: sp, stepFreeOnly: stepFree, limit: list ? 5 : 3)
         let area = model.resorts.currentInfo?.name ?? model.map?.name ?? sp.texts.theSkiArea
         var spoken = result.spoken
         if !inside {
@@ -197,12 +205,13 @@ final class Navigator {
         if list {
             nearbyPanel = NearbyPanel(need: need, options: result.options, away: !inside, area: area, summary: spoken)
         } else if inside, let best = result.best,
-           let r = router.route(from: me, riding: ridingLift(at: me), toNode: best.poi.nodeId, profile: model.routingProfile, conditions: model.conditions) {
+           let r = router.route(from: me, riding: ridingLift(at: me), toNode: best.poi.nodeId, profile: profile, conditions: conditions) {
             let name = sp.poiName(poi: best.poi, map: model.map)
             if let question = RouteAdvice.shared.askAnyway(route: r, sp: sp) {
                 ask(question) { [weak self] aloud in _ = self?.navigate(to: best.poi.coordinate, name: name, announce: aloud, allowed: true) }
                 return question
             }
+            wishes.limit = nil
             follow(r, title: name, announce: false)
         }
         return spoken
@@ -216,7 +225,7 @@ final class Navigator {
 
     /// What the router assumed about this skier, for the logs.
     var profileTag: String {
-        let p = model.routingProfile
+        let p = profile
         return "\(model.settings.ability.rawValue.capitalized) cruise=\(String(format: "%.2f", p.cruisingSpeed)) pace=\(p.pace.map { "\($0.key):\(String(format: "%.2f", $0.value.doubleValue))" }.joined(separator: ",")) walk=\(String(format: "%.2f", p.walkPace)) lifts=\(p.liftDeadTime.map { "\($0.key):\(Int($0.value.doubleValue))" }.joined(separator: ","))"
     }
 
@@ -240,7 +249,7 @@ final class Navigator {
         guard let map = model.map else { return [] }
         let here = model.recorder.lastPoint?.coordinate
         let me = inArea(here) ? here : nil
-        let router = model.router, profile = model.routingProfile, conditions = model.conditions, sp = model.speech
+        let router = model.router, profile = self.profile, conditions = self.conditions, sp = model.speech
         return await Task.detached(priority: .userInitiated) {
             WayEnds.shared.options(way: way, map: map, router: router, from: me, profile: profile, conditions: conditions, sp: sp)
         }.value
@@ -299,6 +308,7 @@ final class Navigator {
             Diag.log("guidance", "stopped", ["to": title, "remaining": remainingSeconds, "elapsed": guidedSince.map { Date().timeIntervalSince($0.at) }])
         }
         guidedSince = nil
+        wishes.limit = nil
         rerouteGate.reset()
         route = nil; title = nil; progress = nil; guide = nil; focusedLeg = nil; remaining = nil; rerouting = false
         pending = nil; previewArea = nil; awaitingStart = false
@@ -362,7 +372,7 @@ final class Navigator {
         guard rerouteGate.mayRequest(now: now, at: point.coordinate, boarding: t.liftId != nil) else { return false }
         let boarding = t.liftId.flatMap { model.map?.ways[$0] }
         guard let r = router.route(from: point.coordinate, riding: boarding, toNode: current.destinationNode,
-                                   profile: model.routingProfile, conditions: model.conditions) else {
+                                   profile: profile, conditions: conditions) else {
             Diag.log("routing", "off_route", ["at": point.coordinate, "reason": t.reason, "off": t.offBy, "rerouted": false])
             state = .offRoute
             return true
@@ -397,11 +407,11 @@ final class Navigator {
     private func checkForFasterRoute(from here: Coordinate) {
         let now = Date().epoch
         guard let current = route, let router = model.router, offers.due(now: now) else { return }
-        let conditions = model.conditions
+        let conditions = self.conditions
         let closed = conditions.closedWays
         guard offers.wanted(now: now, current: current, remaining: remaining, offered: faster?.route, closed: closed) else { return }
         // Same profile and conditions, but on the current route the live queues count too.
-        guard let alt = router.route(from: here, riding: ridingLift(at: here), toNode: current.destinationNode, profile: model.routingProfile, conditions: conditions),
+        guard let alt = router.route(from: here, riding: ridingLift(at: here), toNode: current.destinationNode, profile: profile, conditions: conditions),
               let offer = offers.offer(now: now, remainingSeconds: remainingSeconds, current: current, remaining: remaining,
                                        alternative: alt, closed: closed, sp: model.speech) else { return }
         faster = (alt, offer.line)
@@ -489,10 +499,13 @@ final class Navigator {
         let asked = askedEnd
         askedEnd = nil
         let cmd = asked.flatMap { VoiceCommands.shared.answerEnd(text: text, way: $0, s: sp) }
-            ?? PistioCore.shared.parseVoice(text: text, map: model.map, speech: sp)
+            ?? PistioCore.shared.parseVoice(text: text, map: model.map, speech: sp, friends: friendFixes.map(\.name))
         Diag.log("voice", "command", ["text": text, "intent": cmd.intent.name, "way": cmd.way?.id, "askEnd": cmd.askEnd, "dest": cmd.destinationName])
         let notFollowing = sp.texts.youreNotFollowingARoute
-        let reply: String
+        // "Lunch, but no blacks": the colours count from this very route on.
+        let colours = cmd.intent.name == "SET_ROUTE_PREFS" ? "" : VoiceCommands.shared.coloursReply(cmd: cmd, s: sp)
+        if !colours.isEmpty { model.settings.routePrefs = model.settings.routePrefs.with(changes: cmd.slopeChoices) }
+        var reply: String
         // Kotlin enums arrive as classes; the entry name is the stable thing to switch on.
         switch cmd.intent.name {
         case "NAVIGATE":
@@ -550,9 +563,28 @@ final class Navigator {
         case "UNMUTE":
             model.settings.voiceGuidance = true
             reply = cmd.reply
+        case "SHORTEST_QUEUE":
+            reply = shortestQueue(sp)
+        case "LIFT_QUEUE":
+            if let lift = cmd.way ?? currentWay.flatMap({ $0.isLift ? $0 : nil }) {
+                reply = VoiceAnswers.shared.liftQueue(lift: lift, profile: profile, conditions: conditions, s: sp)
+            } else { reply = shortestQueue(sp) }
+        case "IS_OPEN":
+            if model.map == nil { reply = sp.texts.thatWorksOnceYoureAt }
+            else if let way = cmd.way { reply = VoiceAnswers.shared.isOpen(way: way, conditions: conditions, s: sp) }
+            else { reply = VoiceAnswers.shared.liftHours(conditions: conditions, s: sp) }
+        case "EASY_WAY_DOWN":
+            reply = atResort(sp) { easiestWayDown($0, from: $1, sp) }
+        case "FIND_FRIEND":
+            reply = atResort(sp) {
+                VoiceAnswers.shared.friend(name: cmd.person ?? "", friends: friendFixes, router: $0, me: $1, now: Date().epoch, conditions: conditions, s: sp)
+            }
+        case "AVOID_WAY", "USE_WAY":
+            reply = goRound(cmd, sp)
         default:
             reply = cmd.reply
         }
+        if anyway?.question != reply { reply = colours + reply }
         if speak {
             // "Top or bottom?" and "Go there anyway?" wait for the answer right away.
             if askedEnd != nil || anyway?.question == reply {
@@ -562,6 +594,57 @@ final class Navigator {
             } else { answer(reply) }
         } else { lastReply = reply }
         return reply
+    }
+
+    /// Answers that need to know where the skier is on this map.
+    private func atResort(_ sp: Speech, _ answer: (Router, Coordinate) -> String) -> String {
+        guard let router = model.router else { return sp.texts.thatWorksOnceYoureAt }
+        guard let me = model.recorder.lastPoint?.coordinate else { return sp.texts.iDontKnowWhereYou }
+        return inArea(me) ? answer(router, me) : sp.texts.thatWorksOnceYoureAt
+    }
+
+    private func shortestQueue(_ sp: Speech) -> String {
+        atResort(sp) { VoiceAnswers.shared.shortestQueue(router: $0, me: $1, profile: profile, conditions: conditions, s: sp) }
+    }
+
+    /// Friends whose position this phone has, for "where's Ana?".
+    private var friendFixes: [FriendFix] {
+        model.friends.friends.map {
+            FriendFix(id: $0.id, name: $0.name, position: $0.position, profile: $0.ability.profile, updatedAt: $0.updatedAt.epoch,
+                      battery: $0.battery.map { KotlinInt(value: Int32($0)) }, sharingPaused: $0.sharingPaused)
+        }
+    }
+
+    /// The lift or slope I'm on: what "this lift" means.
+    private var currentWay: MapWay? {
+        guard let map = model.map, let me = model.recorder.lastPoint?.coordinate else { return nil }
+        return map.nearestWay(to: me, maxDistance: 40)
+    }
+
+    /// "The easiest way down": followed at once, and new routes on the way there stay as easy.
+    private func easiestWayDown(_ router: Router, from me: Coordinate, _ sp: Speech) -> String {
+        let down = VoiceAnswers.shared.easiestWayDown(router: router, me: me, riding: ridingLift(at: me), profile: profile, conditions: conditions, s: sp)
+        guard let r = down.route else { return down.reply }
+        stop()
+        wishes.limit = down.limit
+        follow(r, title: down.name, announce: false)
+        return down.reply
+    }
+
+    /// "Avoid the Fortini chair" / "stop avoiding it", for today. On the way somewhere, the route is planned again.
+    private func goRound(_ cmd: VoiceCommand, _ sp: Speech) -> String {
+        guard let map = model.map, let way = cmd.way ?? currentWay else { return sp.texts.whichSlopeOrLift }
+        let now = Date().epoch
+        let avoid = cmd.intent.name == "AVOID_WAY"
+        if avoid { wishes.avoid(way: way, map: map, now: now) } else { wishes.use(way: way, map: map, now: now) }
+        let name = sp.name(way: way)
+        let said = avoid ? sp.texts.voiceAvoiding(name: name) : sp.texts.voiceNotAvoiding(name: name)
+        guard progress != nil, previewArea == nil, let current = route, let t = title, let router = model.router,
+              let me = model.recorder.lastPoint?.coordinate,
+              let r = router.route(from: me, riding: ridingLift(at: me), toNode: current.destinationNode, profile: profile, conditions: conditions)
+        else { return said }
+        follow(r, title: t, announce: false)
+        return said + " " + sp.texts.routeUpdated + VoiceAnswers.shared.stillUses(route: r, avoided: wishes.avoided(now: now), map: map, s: sp)
     }
 
     private func whereAmI(_ sp: Speech) -> String {

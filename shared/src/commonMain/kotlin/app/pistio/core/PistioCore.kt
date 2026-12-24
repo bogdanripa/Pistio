@@ -176,6 +176,9 @@ object PistioCore {
 
     fun parseVoice(text: String, map: ResortMap?, speech: Speech): VoiceCommand = VoiceCommands.parse(text, map, speech)
 
+    /** [friends]: the names "where's Ana?" can be about. */
+    fun parseVoice(text: String, map: ResortMap?, speech: Speech, friends: List<String>): VoiceCommand = VoiceCommands.parse(text, map, speech, friends)
+
     /**
      * How to talk to this skier: [langTag] is a setting ("en", "ro") or the phone's language
      * ("ro-RO"); nicknames are theirs plus those of the groups they're in.
