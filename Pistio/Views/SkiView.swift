@@ -2,6 +2,42 @@ import SwiftUI
 import MapKit
 import Shared
 
+/// What comes up when somewhere is picked on screen: the itinerary, or first "Go there anyway?".
+/// Its own modifier: SkiView's chain is as long as the compiler can take.
+private struct RoutePicked: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var showSearch: Bool
+    @Binding var showRoute: Bool
+    @State private var askAnyway = false
+    /// Kept while the alert fades, when the navigator has let go of it.
+    @State private var question = ""
+
+    func body(content: Content) -> some View {
+        content
+            // No way there without a colour I said no to: my call. After the sheet it was picked in has gone.
+            .onChange(of: model.navigator.anyway?.id) { _, asked in
+                guard asked != nil else { askAnyway = false; return }
+                question = model.navigator.anyway?.question ?? ""
+                showSearch = false
+                Task {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    model.selectedWay = nil // the search opens the slope's card behind the question
+                    try? await Task.sleep(for: .milliseconds(650))
+                    askAnyway = model.navigator.anyway != nil
+                }
+            }
+            .alert(question, isPresented: $askAnyway) {
+                Button(model.speech.texts.goThereAnyway) { model.navigator.answerAnyway(true) }
+                Button(model.speech.texts.dontGoThere, role: .cancel) { model.navigator.answerAnyway(false) }
+            }
+            // A route picked on screen opens as an itinerary first (steps, time, distance, Start).
+            .onChange(of: model.navigator.awaitingStart) { _, waiting in
+                // After the slope/place sheet has gone.
+                if waiting { Task { try? await Task.sleep(for: .milliseconds(650)); if model.navigator.awaitingStart { showRoute = true } } }
+            }
+    }
+}
+
 /// Home: the piste map edge to edge, a search bar on top and one big Start button at the bottom.
 /// While recording, the Start button becomes the day's live stats. Tap any slope, lift or hut for details.
 struct SkiView: View {
@@ -11,7 +47,6 @@ struct SkiView: View {
     @State private var centredOnMe = false
     @State private var showSearch = false
     @State private var showRoute = false
-    @State private var askAnyway = false
     @State private var zoom: Double = 14
     @State private var stretch = LineNet.stretch(zoom: 14)
     @State private var metresPerPoint: Double = 10
@@ -138,26 +173,7 @@ struct SkiView: View {
             }
         }
         .sheet(isPresented: $showRoute) { routeSheet }
-        // No way there without a colour I said no to: my call. After the sheet it was picked in has gone.
-        .onChange(of: model.navigator.anyway?.id) { _, asked in
-            guard asked != nil else { askAnyway = false; return }
-            showSearch = false
-            Task {
-                try? await Task.sleep(for: .milliseconds(100))
-                model.selectedWay = nil // the search opens the slope's card behind the question
-                try? await Task.sleep(for: .milliseconds(650))
-                askAnyway = model.navigator.anyway != nil
-            }
-        }
-        .alert(model.navigator.anyway?.question ?? "", isPresented: $askAnyway) {
-            Button(model.speech.texts.goThereAnyway) { model.navigator.answerAnyway(true) }
-            Button(model.speech.texts.dontGoThere, role: .cancel) { model.navigator.answerAnyway(false) }
-        }
-        // A route picked on screen opens as an itinerary first (steps, time, distance, Start).
-        .onChange(of: model.navigator.awaitingStart) { _, waiting in
-            // After the slope/place sheet has gone.
-            if waiting { Task { try? await Task.sleep(for: .milliseconds(650)); if model.navigator.awaitingStart { showRoute = true } } }
-        }
+        .modifier(RoutePicked(showSearch: $showSearch, showRoute: $showRoute))
         // A tapped itinerary line: show that part above the sheet; tapped again, the whole way.
         .onChange(of: model.navigator.focusedLeg) { _, leg in
             guard let route = model.navigator.shownRoute else { return }
