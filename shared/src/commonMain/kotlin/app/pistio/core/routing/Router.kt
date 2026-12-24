@@ -278,6 +278,11 @@ class Router(val map: ResortMap) {
         map.edges.forEachIndexed { i, e -> outgoing[e.from] += i }
     }
 
+    /** Where a way can start on foot: slopes, walks and lift stations, not a point of a cable up in the air. */
+    private val startable: List<Int> by lazy {
+        map.edges.filter { it.boardsLift || map.ways[it.wayId]?.isLift == false }.flatMap { if (it.boardsLift) listOf(it.from) else listOf(it.from, it.to) }.distinct()
+    }
+
     /** Where lifts are boarded (bottom stations). */
     private val liftBoardingNodes: List<Int> by lazy { map.edges.filter { it.boardsLift }.map { it.from }.distinct() }
 
@@ -416,7 +421,7 @@ class Router(val map: ResortMap) {
         }
         if (seeds.isEmpty()) {
             // In the village, off the slopes: walk to the nearest bits of the network (lift bases usually).
-            map.nodes.indices.asSequence()
+            startable.asSequence()
                 .map { it to map.nodes[it].distanceTo(from) }
                 .filter { it.second <= WALK_RADIUS }
                 .sortedBy { it.second }
