@@ -116,8 +116,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    // Pistio's own voice runs on 64-bit ARM phones only; other phones keep their own voice, and the APK stays small.
-    packaging { jniLibs { listOf("armeabi-v7a", "x86", "x86_64").forEach { excludes += "lib/$it/libonnxruntime*.so" } } }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -154,7 +152,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.play.services.location)
-    implementation(libs.onnxruntime)
+    // The small engine of Pistio's own voice (tools/voice-engine): 64-bit ARM only, other phones keep their own voice.
+    implementation(files("libs/onnxruntime.aar"))
     implementation(libs.androidx.work)
     implementation(libs.core.splashscreen)
     implementation(libs.osmdroid)

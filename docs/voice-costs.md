@@ -103,5 +103,6 @@ counts, not audio.
 - the whole file replaced by `{"off": true}`: nobody downloads it, and phones that have it delete it and go back
   to the phone's own voice.
 
-The voice files are assets of the GitHub release `voice-1`, checked against the checksums in the manifest. The
+The voice files are in the public Cloudflare bucket `pistio-maps`, under `voice/2/` (https://maps.pistioapp.com/voice/2/), checked against
+the checksums in the manifest. A copy is in the GitHub release `voice-2`. New files go in a new folder, never over old ones. The
 licence (Open RAIL-M) travels with them.

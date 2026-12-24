@@ -1,8 +1,6 @@
 # XcodeGen spec — run `xcodegen generate` to create Pistio.xcodeproj (see README).
 name: Pistio
 options:
-  # The voice's library is too big for git: downloaded once, from Microsoft.
-  preGenCommand: Packages/onnxruntime/fetch.sh
   bundleIdPrefix: app.pistio
   deploymentTarget:
     iOS: "17.0"
