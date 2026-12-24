@@ -1,0 +1,185 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "Laptici_1",
+   "name": "Lăptici 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Calugarul_3",
+   "name": "Călugărul 3",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Valea_Dorului_1",
+   "name": "Valea Dorului 1",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Valea_Dorului_2",
+   "name": "Valea Dorului 2",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Valea_Soarelui_2",
+   "name": "Valea Soarelui 2",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Calugarul_1",
+   "name": "Călugărul 1",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Calugarul_2",
+   "name": "Călugărul 2",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Cocora",
+   "name": "Cocora",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Drumul_de_vara",
+   "name": "Drumul de Vara",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Floare_de_Colt",
+   "name": "Floare de colț",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Furnica",
+   "name": "Furnica",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Genune",
+   "name": "Genune",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Lacului",
+   "name": "Lacului",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Laptici_2",
+   "name": "Lăptici 2",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Panoramic",
+   "name": "Panoramic",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Partia_Noua",
+   "name": "Pârtia Nouă",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Valea_Soarelui_1",
+   "name": "Valea Soarelui 1",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Varianta",
+   "name": "Varianta",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Valcel",
+   "name": "Vâlcel",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Carp",
+   "name": "Carp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Papagal",
+   "name": "Papagal",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Tarle",
+   "name": "Târle",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "lift-1",
+   "name": "Telecabina Cota 1400 - Cota 2000",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-4",
+   "name": "Telecabina Sinaia - Cota 1400",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-12",
+   "name": "Telegondola Carp",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-3",
+   "name": "Telegondola Sinaia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-2",
+   "name": "Telescaun 1400 - 2000",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-6",
+   "name": "Telescaun Valea Dorului",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-7",
+   "name": "Telescaun Valea Soarelui",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-5",
+   "name": "Teleschi Partia Noua",
+   "kind": "lift",
+   "status": "closed"
+  }
+ ]
+}

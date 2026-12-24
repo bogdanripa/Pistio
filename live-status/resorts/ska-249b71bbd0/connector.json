@@ -1,0 +1,42 @@
+{
+  "area": "ska-249b71bbd0",
+  "name": "Sinaia",
+  "source": "https://www.infoalpin.ro/starea-partiilor/sinaia/",
+  "thirdParty": "InfoAlpin",
+  "hosts": ["www.infoalpin.ro"],
+  "timeZone": "Europe/Bucharest",
+  "expect": {
+    "lifts": 8,
+    "slopes": 22
+  },
+  "items": {
+    "Laptici_1": ["osm-way-741738625"],
+    "Laptici_2": ["osm-way-741738626"],
+    "Calugarul_1": ["osm-way-1151935544"],
+    "Calugarul_2": ["osm-way-1151935543"],
+    "Calugarul_3": ["osm-way-1151935541"],
+    "Valea_Dorului_1": ["osm-way-741738634"],
+    "Valea_Dorului_2": ["osm-way-1468906880"],
+    "Valea_Soarelui_1": ["osm-way-1468906887"],
+    "Valea_Soarelui_2": ["osm-way-741738627"],
+    "Cocora": ["osm-way-1153183356"],
+    "Drumul_de_vara": ["osm-way-741738631", "osm-way-690702589"],
+    "Floare_de_Colt": ["osm-way-741738629"],
+    "Furnica": ["osm-way-1325590436"],
+    "Genune": ["osm-way-1153182371"],
+    "Lacului": ["osm-way-1151935546"],
+    "Panoramic": ["osm-way-1363144922", "osm-way-1468906891"],
+    "Varianta": ["osm-way-912248675"],
+    "Valcel": ["osm-way-741738630"],
+    "Carp": ["osm-way-33414040"],
+    "Papagal": ["osm-way-741738633"],
+    "Tarle": ["osm-way-741738749"],
+    "lift-1": ["osm-way-29092491"],
+    "lift-2": ["osm-way-242343794"],
+    "lift-3": ["osm-way-233728068"],
+    "lift-4": ["osm-way-29092479"],
+    "lift-6": ["osm-way-1157966855"],
+    "lift-7": ["osm-way-390912030"],
+    "lift-12": ["osm-way-600678845"]
+  }
+}
