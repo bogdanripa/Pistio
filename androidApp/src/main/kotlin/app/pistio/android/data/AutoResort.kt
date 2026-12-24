@@ -52,7 +52,7 @@ class AutoResort(
         override val now get() = Time.now()
         override val openArea get() = resorts.info.value
         override val isLoading get() = resorts.isLoading
-        override val isRecording get() = recording()
+        override val recordingDay get() = recording()
         override val downloaded get() = resorts.downloaded.value
         override val catalog get() = this@AutoResort.catalog()
         override fun justFailed(info: ResortInfo) = resorts.justFailed(info)

@@ -89,7 +89,7 @@ private final class FinderPhone: NSObject, AreaFinderPhone {
     var now: Double { Date().epoch }
     var openArea: ResortInfo? { main { $0?.resorts.currentInfo } }
     var isLoading: Bool { main { $0?.resorts.isLoading ?? false } }
-    var isRecording: Bool { main { $0?.recording() ?? false } }
+    var recordingDay: Bool { main { $0?.recording() ?? false } }
     var downloaded: [ResortInfo] { main { $0?.resorts.downloaded ?? [] } }
     var catalog: SkiAreaCatalog { SkiAreas.catalog }
 

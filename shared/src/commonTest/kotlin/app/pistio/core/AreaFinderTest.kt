@@ -24,7 +24,7 @@ class AreaFinderTest {
     private inner class Phone : AreaFinderPhone {
         override var now = 1_800_000_000.0
         override var openArea: ResortInfo? = null
-        override var isRecording = false
+        override var recordingDay = false
         override var downloaded = listOf(home, next, far)
         override val catalog = SkiAreaCatalog.EMPTY
         var loading: ResortInfo? = null
@@ -80,7 +80,7 @@ class AreaFinderTest {
 
     @Test fun aRecordingDayKeepsItsMap() {
         atHome()
-        phone.isRecording = true
+        phone.recordingDay = true
         finder.onLocation(town)
         assertEquals(home, phone.openArea)
     }

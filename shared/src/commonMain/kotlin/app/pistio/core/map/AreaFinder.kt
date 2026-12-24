@@ -28,7 +28,7 @@ interface AreaFinderPhone {
     /** An area's map is being opened. */
     val isLoading: Boolean
     /** A day is recording: its area never closes under it. */
-    val isRecording: Boolean
+    val recordingDay: Boolean
     /** Areas saved on this phone. */
     val downloaded: List<ResortInfo>
     /** The bundled list of ski areas (Explore's). */
@@ -215,7 +215,7 @@ class AreaFinder(private val phone: AreaFinderPhone) {
      */
     private fun leave(reason: String) {
         show(state.copy(away = true, welcome = null))
-        if (state.browsing || phone.isRecording) return
+        if (state.browsing || phone.recordingDay) return
         val open = phone.openArea
         val wasLoading = phone.isLoading
         if (open != null) closed = open
@@ -246,7 +246,7 @@ class AreaFinder(private val phone: AreaFinderPhone) {
 
     private fun goHome() {
         // The explored area still loading, or waiting for a retry: it isn't shown when it arrives.
-        if (exploring != null && !phone.isRecording) {
+        if (exploring != null && !phone.recordingDay) {
             if (phone.isLoading) closed = exploring
             phone.cancelLoading()
         }
