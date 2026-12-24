@@ -283,7 +283,8 @@ private struct PreviewScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Words {
                 end(sp.texts.previewStart, p.startLine(sp: sp), .brandTeal, "previewStart")
-                end(sp.texts.previewDestination, sentence(p.destinationName(sp: sp)), .white, "previewDestination")
+                // With the arrows open on a short phone there's only room for the start; the flag is on the map.
+                if !(arrows && whole.height < 640 && typeSize >= .xxLarge) { end(sp.texts.previewDestination, sentence(p.destinationName(sp: sp)), .white, "previewDestination") }
             }
             primary(sp.texts.previewGetDirections, "previewDirections", enabled: p.spot == .ready) { confirmed += 1; preview.confirm() }
             quiet(sp.texts.back, "previewBack") { preview.back() }
@@ -345,7 +346,10 @@ private struct PreviewScreen: View {
         }
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) { otherButtons(change: !another, wide: false) }
-            VStack(spacing: 8) { otherButtons(change: !another, wide: true) }
+            VStack(spacing: 8) {
+                if !another { second(sp.texts.previewChangeStart, "previewChange", wide: true) { preview.changeStart() } }
+                HStack(spacing: 8) { otherButtons(change: false, wide: true) }
+            }
         }
     }
 

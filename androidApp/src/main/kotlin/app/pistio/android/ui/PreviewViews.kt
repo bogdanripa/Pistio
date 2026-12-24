@@ -153,6 +153,7 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
         val height = constraints.maxHeight.toFloat()
         // The panel's words scroll before it covers the hint, the map's buttons or the last strip of map.
         val mapRoom = if (p.step == PreviewStep.PICK) with(density) { hintEnds.toDp() } + (if (arrows) 172.dp else 132.dp) else 72.dp
+        val short = maxHeight < 640.dp
         val panelRoom = (maxHeight - mapRoom).coerceAtLeast(220.dp)
 
         // The camera, once the panel of this step has its place.
@@ -202,7 +203,7 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
                 NightPanel {
                     when (p.step) {
                         PreviewStep.ASK -> Ask(sp, p, onIgnore = preview::ignoreClosed, onChoose = preview::choose, onCancel = ::cancel)
-                        PreviewStep.PICK -> Pick(sp, p, onBack = preview::back) {
+                        PreviewStep.PICK -> Pick(sp, p, startOnly = arrows && short && density.fontScale >= 1.15f, onBack = preview::back) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             preview.confirm()
                         }
@@ -219,10 +220,13 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
             CompositionLocalProvider(LocalDensity provides sheets) { ModalBottomSheet(onDismissRequest = { steps = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = sheets.fontScale > 1.3f)) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding().testTag("preview_steps")) {
+                    // They've just read this: the room is for the steps, which follow every size.
+                    CompositionLocalProvider(LocalDensity provides Density(sheets.density, sheets.fontScale.coerceAtMost(1.3f))) { Column {
                     Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Blue, letterSpacing = 1.5.sp)
                     Text(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
                     Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     p.closedWarning(sp)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309), modifier = Modifier.padding(top = 6.dp)) }
+                    } }
                     Spacer(Modifier.padding(6.dp))
                     RouteSteps(route, map?.ways.orEmpty(), focused, sp, closedNow = p::isClosed) { leg ->
                         focused = leg
@@ -304,10 +308,11 @@ private fun ColumnScope.Ask(sp: Speech, p: PreviewState, onIgnore: (Boolean) -> 
 }
 
 @Composable
-private fun ColumnScope.Pick(sp: Speech, p: PreviewState, onBack: () -> Unit, onConfirm: () -> Unit) {
+private fun ColumnScope.Pick(sp: Speech, p: PreviewState, startOnly: Boolean, onBack: () -> Unit, onConfirm: () -> Unit) {
     Words {
         End(sp.texts.previewStart, p.startLine(sp), Brand.Teal, "preview_start")
-        End(sp.texts.previewDestination, p.destinationName(sp).replaceFirstChar { it.uppercase() }, Color.White, "preview_destination")
+        // With the arrows open on a short phone there's only room for the start; the flag is on the map.
+        if (!startOnly) End(sp.texts.previewDestination, p.destinationName(sp).replaceFirstChar { it.uppercase() }, Color.White, "preview_destination")
     }
     Spacer(Modifier.size(12.dp))
     Primary(sp.texts.previewGetDirections, "preview_directions", enabled = p.spot == PreviewSpot.READY, onClick = onConfirm)
@@ -362,10 +367,16 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
             p.arrived -> Second(sp.texts.previewShowSteps, "preview_show_steps", Modifier.fillMaxWidth(), route != null, onSteps)
             else -> Primary(sp.texts.previewShowSteps, "preview_show_steps", enabled = route != null, onClick = onSteps)
         }
-        EvenButtons(Modifier.fillMaxWidth()) {
-            if (!fixesItself) Second(sp.texts.previewChangeStart, "preview_change", onClick = preview::changeStart)
+        val rest: @Composable () -> Unit = {
             if (p.routes.size > 1) Quiet(sp.texts.previewOtherWay, "preview_other_way") { preview.choose((p.chosen + 1) % p.routes.size) }
             Quiet(sp.texts.done, "preview_done", onClick = preview::done)
+        }
+        // Big text: two rows, not three.
+        val big = LocalDensity.current.fontScale >= 1.15f
+        if (big && !fixesItself) Second(sp.texts.previewChangeStart, "preview_change", Modifier.fillMaxWidth(), onClick = preview::changeStart)
+        EvenButtons(Modifier.fillMaxWidth()) {
+            if (!big && !fixesItself) Second(sp.texts.previewChangeStart, "preview_change", onClick = preview::changeStart)
+            rest()
         }
     }
 }

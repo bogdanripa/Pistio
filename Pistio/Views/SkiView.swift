@@ -546,11 +546,14 @@ struct SkiView: View {
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
             // The map runs under the status bar and the search bar; keep its controls (and its
             // centre) below them instead of under the clock.
-            .safeAreaPadding(.top, 170)
+            // A finger in that strip doesn't move the map: a preview has no search bar there, and wants all of it.
+            .safeAreaPadding(.top, model.previews.active ? 0 : 170)
             .mapControls {
-                MapCompass()
-                MapPitchToggle()
-                MapScaleView()
+                if !model.previews.active {
+                    MapCompass()
+                    MapPitchToggle()
+                    MapScaleView()
+                }
             }
             .perfScript(camera: $camera)
             .onAppear { Perf.startFrameWatch() }

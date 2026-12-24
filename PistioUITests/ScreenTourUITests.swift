@@ -673,6 +673,8 @@ final class ScreenTourUITests: XCTestCase {
 
     /// A route previewed from home (issue 227): a closed lift's card, the question, the pin, too far, the route and its steps.
     func test19_route_preview() {
+        // The first start of all answers the location question, on a card that goes away as soon as a resort opens.
+        if !LocationForTests.done { launch(at: Self.bucharest) }
         for (size, name) in [([], ""), (Self.largest, "-largest-text")] {
             launch(size + ["-demoBoard", "YES", "-exploreArea", "Mayrhofen Hippach"], at: Self.bucharest)
             guard here(el("exploringBar"), 120) || here(el("exploreCard"), 5) else { return XCTFail("Mayrhofen didn't open") }
