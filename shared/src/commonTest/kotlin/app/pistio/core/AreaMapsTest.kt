@@ -194,6 +194,7 @@ class AreaMapsTest {
         assertFalse(call.auth)
         assertTrue(call.body!!.startsWith("""{"id":"a","name":"A","bbox":[${a.box.minLatitude},"""))
         assertEquals("data=a%26b%3D%22c%22%3B", AreaRequests.publicBody("a&b=\"c\";"))
+        assertEquals(listOf("overpass-api.de", "overpass.private.coffee"), AreaRequests.publicServers.map { it.split('/')[2] })
         assertTrue(AreaRequests.isMap("\n{\"elements\":[]}"))
         assertFalse(AreaRequests.isMap("<html>busy</html>"))
     }
