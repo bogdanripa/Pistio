@@ -215,3 +215,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - When the board has the slope or lift number in its own column, put it before the name in `read()`: `match.mjs` then finds most by itself.
 - Read the remarks next to a status too: "closed, wind" is `hold`, and "open, only the last part" is `unknown`.
 - To see where our ways are, `api.openstreetmap.org/api/0.6/ways.json?ways=…` and then `nodes.json?nodes=…` give many in two requests.
+- Read a third party's terms before working on its board: "personal use only" or "written agreement needed" closes it to us. If its
+  footer credits another site for the statuses, look at that one too.
