@@ -13,6 +13,16 @@ if [ ! -d "$WORK/src" ]; then
   git clone -q --depth 1 -b "v$VERSION" https://github.com/microsoft/onnxruntime "$WORK/src"
 fi
 [ "$(git -C "$WORK/src" rev-parse HEAD)" = "$COMMIT" ] || { echo "ONNX Runtime $VERSION isn't the commit we know" >&2; exit 1; }
+# Microsoft's minimal build uses these three but leaves them out, and the iPhone app then doesn't link.
+INTEROP=$WORK/src/onnxruntime/core/session/interop_api.cc
+grep -q "Left out of the minimal build" "$INTEROP" || cat >> "$INTEROP" <<'END'
+
+#if defined(ORT_MINIMAL_BUILD)  // Left out of the minimal build
+ORT_API(void, OrtInteropAPI::ReleaseExternalResourceImporter, _Frees_ptr_opt_ OrtExternalResourceImporter*) {}
+ORT_API(void, OrtInteropAPI::ReleaseExternalMemoryHandle, _Frees_ptr_opt_ OrtExternalMemoryHandle*) {}
+ORT_API(void, OrtInteropAPI::ReleaseExternalSemaphoreHandle, _Frees_ptr_opt_ OrtExternalSemaphoreHandle*) {}
+#endif
+END
 [ -d "$WORK/venv" ] || python3 -m venv "$WORK/venv"
 "$WORK/venv/bin/pip" -q install "cmake>=3.28,<4" ninja numpy flatbuffers packaging
 export PATH="$WORK/venv/bin:$PATH"
