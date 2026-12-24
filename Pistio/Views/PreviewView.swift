@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What a preview draws on the map: where it goes, where it would start, the way between them.
 struct PreviewOverlay: MapContent {
-    let p: PreviewState
+    let p: PreviewDrawing
     let ways: [String: MapWay]
     let focus: Int?
 
@@ -14,17 +14,17 @@ struct PreviewOverlay: MapContent {
             MapPolyline(coordinates: way.geometry.map(\.cl))
                 .stroke(Color.brandTeal.opacity(0.6), style: StrokeStyle(lineWidth: 14, lineCap: .round, lineJoin: .round))
         }
-        if p.step == .show, let route = p.route { RouteOverlay(route: route, ways: ways, focus: focus) }
+        if let route = p.route { RouteOverlay(route: route, ways: ways, focus: focus) }
         Annotation("", coordinate: p.destination.cl, anchor: .bottom) { RoutePin(start: false).accessibilityHidden(true) }
         // Where it would really start, when the spot under the pin isn't on a slope.
-        if p.step == .pick, p.spot == .ready, let s = p.proposal {
-            Annotation("", coordinate: s.at.cl, anchor: .center) {
+        if let snap = p.snap {
+            Annotation("", coordinate: snap.cl, anchor: .center) {
                 Circle().fill(Color.brandTeal).frame(width: 12, height: 12).padding(3)
                     .background(Circle().fill(.white)).padding(2).background(Circle().fill(Color.brandNavy)).accessibilityHidden(true)
             }
         }
-        if p.step == .show, let s = p.start {
-            Annotation("", coordinate: s.at.cl, anchor: .bottom) { RoutePin(start: true).accessibilityHidden(true) }
+        if let start = p.start {
+            Annotation("", coordinate: start.cl, anchor: .bottom) { RoutePin(start: true).accessibilityHidden(true) }
         }
     }
 }

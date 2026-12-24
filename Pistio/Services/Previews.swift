@@ -9,6 +9,9 @@ import SwiftUI
 @Observable
 final class Previews {
     private(set) var state: PreviewState?
+    /// For the Ski screen and its map, which take long to draw again: these change only when they look different.
+    private(set) var active = false
+    private(set) var drawn: PreviewDrawing?
     /// Cancel goes back to the card of a slope or lift: the map stays as it was then. Read once.
     @ObservationIgnored var holdCamera = false
     @ObservationIgnored let camera = PreviewCamera()
@@ -21,7 +24,12 @@ final class Previews {
         phone.previews = self
     }
 
-    fileprivate func publish() { state = preview.state }
+    fileprivate func publish() {
+        state = preview.state
+        if active != (state != nil) { active = state != nil }
+        let now = state.map { PreviewDrawing($0, after: drawn) }
+        if now != drawn { drawn = now }
+    }
 
     /// The start is being chosen: the map moves under a pin that stays still.
     var picking: Bool { preview.state?.step == .pick }
@@ -43,6 +51,30 @@ final class Previews {
         if let at = camera.landed ?? camera.at(pin) { preview.settled(at: at) }
         camera.landed = nil
         return nil
+    }
+}
+
+/// What a preview draws on the map.
+struct PreviewDrawing: Equatable {
+    let step: PreviewStep
+    let wayId: String?
+    let destination: Coordinate
+    let route: Route?
+    let start: Coordinate?
+    /// Where it would really start, when the spot under the pin isn't on a slope. It stays while the map moves.
+    let snap: Coordinate?
+
+    init(_ p: PreviewState, after was: PreviewDrawing?) {
+        step = p.step
+        wayId = p.wayId
+        destination = p.destination
+        route = p.step == .show ? p.route : nil
+        start = p.step == .show ? p.start?.at : nil
+        snap = p.step != .pick ? nil : p.spot == .moving ? was?.snap : p.spot == .ready ? p.proposal?.at : nil
+    }
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.step == b.step && a.wayId == b.wayId && a.destination == b.destination && a.route === b.route && a.start == b.start && a.snap == b.snap
     }
 }
 

@@ -97,7 +97,7 @@ struct SkiView: View {
         let _ = Perf.count("skiView.body")
         let drawerFull = model.recorder.isRecording && drawer == .full
         // Previewing a route has the map to itself.
-        let previewing = model.previews.state != nil
+        let previewing = model.previews.active
         let skiing = model.friendsSkiing
         // START only when I'm really in the open area (a fresh fix inside it), however it was opened.
         let here = model.atShownArea
@@ -496,7 +496,7 @@ struct SkiView: View {
                 if tracking {
                     TrackOverlay(lines: track.lines)
                 }
-                if let p = model.previews.state { PreviewOverlay(p: p, ways: model.map?.ways ?? [:], focus: previewStep) } else { mapExtras }
+                if let p = model.previews.drawn { PreviewOverlay(p: p, ways: model.map?.ways ?? [:], focus: previewStep) } else { mapExtras }
             }
             .onMapCameraChange(frequency: .continuous) { ctx in
                 MapMotion.shared.moved()
