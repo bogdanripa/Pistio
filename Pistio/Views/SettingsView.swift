@@ -284,21 +284,26 @@ private struct FounderCard: View {
     }
 }
 
-/// Closed until asked for: iOS lets no app open its voices or download one, so this says where they are.
+/// Closed until asked for. Pistio's own voice once it's here; before that, where iOS keeps its better voices (no app may
+/// open that page or download one).
 private struct BetterVoiceRow: View {
     @Environment(AppModel.self) private var model
     @State private var open = false
 
     var body: some View {
         let sp = model.speech
+        let own = OwnVoice.shared.ready
         DisclosureGroup(isExpanded: $open) {
-            Text(SettingsWords.shared.betterVoiceIphone(sp: sp)).font(.subheadline).foregroundStyle(.secondary)
+            Text(own ? SettingsWords.shared.ownVoiceAbout(sp: sp) : SettingsWords.shared.betterVoiceIphone(sp: sp)).font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button { model.navigator.playVoiceSample() } label: {
                 Label(SettingsWords.shared.hearVoice(sp: sp), systemImage: "speaker.wave.2.fill").frame(minHeight: 44)
             }
+            if own {
+                Link(SettingsWords.shared.ownVoiceTerms(sp: sp), destination: URL(string: SettingsWords.shared.VOICE_TERMS)!)
+            }
         } label: {
-            Text(SettingsWords.shared.betterVoice(sp: sp))
+            Text(own ? SettingsWords.shared.ownVoice(sp: sp) : SettingsWords.shared.betterVoice(sp: sp))
         }
     }
 }

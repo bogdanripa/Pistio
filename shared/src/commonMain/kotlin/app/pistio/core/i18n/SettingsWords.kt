@@ -57,6 +57,11 @@ object SettingsWords {
     fun betterVoiceAndroid(sp: Speech) = sp.texts.betterVoiceAndroid
     fun voiceSettings(sp: Speech) = sp.texts.openVoiceSettings
     fun hearVoice(sp: Speech) = sp.texts.hearTheVoice
+    fun ownVoice(sp: Speech) = sp.texts.ownVoice
+    /** Its licence asks us to say that a computer makes it. */
+    fun ownVoiceAbout(sp: Speech) = sp.texts.ownVoiceAbout
+    fun ownVoiceTerms(sp: Speech) = sp.texts.ownVoiceTerms
+    const val VOICE_TERMS = "https://pistioapp.com/terms.html#voice"
     /** Real guidance, so it shows how names sound too. */
     fun voiceSample(sp: Speech) = sp.texts.voiceSample
 

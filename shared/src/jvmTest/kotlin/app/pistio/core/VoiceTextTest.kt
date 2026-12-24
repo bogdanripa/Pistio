@@ -2,6 +2,7 @@ package app.pistio.core
 
 import app.pistio.core.i18n.Lang
 import app.pistio.core.voice.VoiceDownload
+import app.pistio.core.voice.VoiceShape
 import app.pistio.core.voice.VoiceText
 import java.text.Normalizer
 import kotlin.test.Test
@@ -35,10 +36,32 @@ class VoiceTextTest {
 
     @Test
     fun downloadsOnlyAfterSpeakingOnWifiWithBattery() {
-        assertEquals(VoiceDownload.Wait.HEAR_PISTIO_FIRST, VoiceDownload.waitsFor(false, wifi = true, battery = 100))
-        assertEquals(VoiceDownload.Wait.WIFI, VoiceDownload.waitsFor(true, wifi = false, battery = 100))
-        assertEquals(VoiceDownload.Wait.BATTERY, VoiceDownload.waitsFor(true, wifi = true, battery = 70))
-        assertEquals(VoiceDownload.Wait.BATTERY, VoiceDownload.waitsFor(true, wifi = true, battery = null))
-        assertNull(VoiceDownload.waitsFor(true, wifi = true, battery = 71))
+        assertEquals(VoiceDownload.Wait.HEAR_PISTIO_FIRST, VoiceDownload.waitsFor(4_000_000_000, false, wifi = true, battery = 100))
+        assertEquals(VoiceDownload.Wait.WIFI, VoiceDownload.waitsFor(4_000_000_000, true, wifi = false, battery = 100))
+        assertEquals(VoiceDownload.Wait.BATTERY, VoiceDownload.waitsFor(4_000_000_000, true, wifi = true, battery = 70))
+        assertEquals(VoiceDownload.Wait.BATTERY, VoiceDownload.waitsFor(4_000_000_000, true, wifi = true, battery = null))
+        assertEquals(VoiceDownload.Wait.PHONE_TOO_SMALL, VoiceDownload.waitsFor(3_000_000_000, true, wifi = true, battery = 100))
+        assertNull(VoiceDownload.waitsFor(4_000_000_000, true, wifi = true, battery = 71))
+    }
+
+    private fun manifest(everyone: Boolean, names: List<String>, scheme: String = "https") = names.joinToString(",",
+        """{"version":1,"everyone":$everyone,"files":[""", "]}") { """{"name":"$it","url":"$scheme://x/$it","bytes":5,"sha256":"${"a".repeat(64)}"}""" }
+    private val names = listOf("duration.onnx", "text.onnx", "vector.onnx", "vocoder.onnx", "voice.bin", "letters.bin", "LICENSE.txt")
+
+    @Test
+    fun onlyAWholePackForThisBuild() {
+        assertEquals(35, VoiceDownload.pack(manifest(true, names), testBuild = false)?.bytes)
+        assertNull(VoiceDownload.pack(manifest(false, names), testBuild = false))
+        assertEquals(1, VoiceDownload.pack(manifest(false, names), testBuild = true)?.version)
+        assertNull(VoiceDownload.pack(manifest(true, names.drop(1)), testBuild = true))
+        assertNull(VoiceDownload.pack(manifest(true, names.drop(1) + "../x"), testBuild = true))
+        assertNull(VoiceDownload.pack(manifest(true, names, "http"), testBuild = true))
+        assertNull(VoiceDownload.pack("<html>", testBuild = true))
+    }
+
+    @Test
+    fun blocksCoverTheWholeSentence() {
+        assertEquals(1, VoiceShape.blocks(0f))
+        assertEquals(15, VoiceShape.blocks(1f)) // 44,100 / 3,072 = 14.4
     }
 }

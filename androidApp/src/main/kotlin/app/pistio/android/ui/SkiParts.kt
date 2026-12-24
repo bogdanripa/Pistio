@@ -351,22 +351,26 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
     }
 }
 
-/** Closed until asked for: the voices are the phone's, so this opens its settings. */
+/** Closed until asked for. Pistio's own voice once it's here; before that, the phone's voices, in its settings. */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun BetterVoiceRow(vm: AppViewModel) {
     val sp = vm.container.speech()
     val context = androidx.compose.ui.platform.LocalContext.current
     var open by remember { mutableStateOf(false) }
+    val own by vm.container.voiceOutput.own.ready.collectAsStateWithLifecycle()
     TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) {
-        Text(SettingsWords.betterVoice(sp))
+        Text(if (own) SettingsWords.ownVoice(sp) else SettingsWords.betterVoice(sp))
         Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
     }
     if (!open) return
-    Text(SettingsWords.betterVoiceAndroid(sp), style = MaterialTheme.typography.bodySmall)
+    Text(if (own) SettingsWords.ownVoiceAbout(sp) else SettingsWords.betterVoiceAndroid(sp), style = MaterialTheme.typography.bodySmall)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(onClick = { vm.container.voiceOutput.openPhoneVoices(context) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.voiceSettings(sp)) }
+        if (!own) TextButton(onClick = { vm.container.voiceOutput.openPhoneVoices(context) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.voiceSettings(sp)) }
         TextButton(onClick = { vm.container.voiceOutput.speak(SettingsWords.voiceSample(sp)) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.hearVoice(sp)) }
+        if (own) TextButton(onClick = {
+            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SettingsWords.VOICE_TERMS))) }
+        }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.ownVoiceTerms(sp)) }
     }
 }
 

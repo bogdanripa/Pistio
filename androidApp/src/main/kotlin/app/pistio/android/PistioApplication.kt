@@ -125,7 +125,7 @@ class PistioApplication : Application() {
             override fun onActivityStarted(a: android.app.Activity) { visibleActivities++ }
             override fun onActivityStopped(a: android.app.Activity) { visibleActivities = (visibleActivities - 1).coerceAtLeast(0) }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
-            override fun onActivityResumed(a: android.app.Activity) { container.presence.logAccess() }
+            override fun onActivityResumed(a: android.app.Activity) { container.presence.logAccess(); container.voiceOutput.own.check() }
             override fun onActivityPaused(a: android.app.Activity) {}
             override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
             override fun onActivityDestroyed(a: android.app.Activity) {}
@@ -410,7 +410,7 @@ class AppContainer(app: Application) {
     /** How Pistio talks to this skier: their language and their (and their groups') nicknames. */
     fun speech(): Speech = PistioCore.speech(settings.current.languageTag(), social.aliases.value, userId, social.activeGroupIds())
 
-    val voiceOutput = VoiceOutput(app)
+    val voiceOutput = VoiceOutput(app, scope)
     val nearby = NearbyAnnouncer(app) { voiceOutput.speak(it) }
 
     /** The group I'm skiing with (group mode); empty in friends mode (then every friend counts). */

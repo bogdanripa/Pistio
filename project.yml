@@ -13,6 +13,10 @@ packages:
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
     from: 8.0.0
+  # Runs Pistio's own voice on the phone (OwnVoice.swift).
+  onnxruntime:
+    url: https://github.com/microsoft/onnxruntime-swift-package-manager
+    from: 1.20.0
 
 settings:
   base:
@@ -42,6 +46,7 @@ targets:
       Release: Config/Pistio.xcconfig
     dependencies:
       - package: GoogleSignIn
+      - package: onnxruntime
       # Lock Screen / Dynamic Island while recording.
       - target: PistioWidgets
         embed: true

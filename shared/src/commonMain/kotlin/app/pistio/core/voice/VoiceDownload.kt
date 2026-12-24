@@ -1,19 +1,83 @@
 package app.pistio.core.voice
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** One file of Pistio's own voice. [sha256] in lower-case hex: a file that differs is never used. */
+@Serializable
+data class VoiceFile(val name: String, val url: String, val bytes: Long, val sha256: String)
+
+/**
+ * What there is to download: https://pistioapp.com/voice/1.json. Taking the file off the site stops new downloads.
+ * [everyone] false: only test builds (TestFlight, developer builds) take it.
+ */
+@Serializable
+data class VoicePack(val version: Int, val everyone: Boolean = false, val files: List<VoiceFile>) {
+    val bytes: Long get() = files.sumOf { it.bytes }
+}
+
 /**
  * When Pistio's own voice may be downloaded (Bogdan, 24 Dec 2026): once the skier has heard Pistio speak, on Wi-Fi,
  * with more than 70% of battery. Until it's there the phone's own voice speaks.
  */
 object VoiceDownload {
+    /** The number is the format the apps read; the voice's own version is inside. */
+    const val URL = "https://pistioapp.com/voice/1.json"
     const val BATTERY_ABOVE = 70
+    /** The voice takes some 370 MB of memory while it speaks. Phones sold as 4 GB report a little less. */
+    const val MIN_MEMORY = 3_500_000_000L
+    /** A sentence not ready after this long (s) is said by the phone's own voice. */
+    const val PATIENCE = 3.0
+    /** The voice leaves the memory after this long (s) without a word. */
+    const val KEEP_LOADED = 120.0
+    /** No manifest, or a failed download: not again before this long (s). */
+    const val RETRY_AFTER = 6 * 3_600.0
 
-    enum class Wait { HEAR_PISTIO_FIRST, WIFI, BATTERY }
+    // The files of a pack.
+    const val DURATION = "duration.onnx"
+    const val TEXT = "text.onnx"
+    const val VECTOR = "vector.onnx"
+    const val VOCODER = "vocoder.onnx"
+    const val VOICE = "voice.bin"
+    const val LETTERS = "letters.bin"
+    /** Whoever gets the voice gets its licence (Open RAIL-M). */
+    const val LICENSE = "LICENSE.txt"
+    private val needed = setOf(DURATION, TEXT, VECTOR, VOCODER, VOICE, LETTERS, LICENSE)
+
+    enum class Wait { PHONE_TOO_SMALL, HEAR_PISTIO_FIRST, WIFI, BATTERY }
 
     /** What the download still waits for; null: go. [battery] in percent, null when the phone doesn't say. */
-    fun waitsFor(heardPistio: Boolean, wifi: Boolean, battery: Int?): Wait? = when {
+    fun waitsFor(memory: Long, heardPistio: Boolean, wifi: Boolean, battery: Int?): Wait? = when {
+        memory < MIN_MEMORY -> Wait.PHONE_TOO_SMALL
         !heardPistio -> Wait.HEAR_PISTIO_FIRST
         !wifi -> Wait.WIFI
         battery == null || battery <= BATTERY_ABOVE -> Wait.BATTERY
         else -> null
     }
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Null when it's no voice for this phone: unreadable, incomplete, not over https, or not for this build yet. */
+    fun pack(text: String, testBuild: Boolean): VoicePack? =
+        runCatching { json.decodeFromString(VoicePack.serializer(), text) }.getOrNull()?.takeIf { p ->
+            (p.everyone || testBuild) && p.files.map { it.name }.toSet() == needed && p.files.size == needed.size &&
+                p.files.all { it.url.startsWith("https://") && it.bytes > 0 && it.sha256.length == 64 }
+        }
+}
+
+/** The numbers of the voice (its tts.json): how its blocks of sound add up. */
+object VoiceShape {
+    const val SAMPLE_RATE = 44_100
+    /** Samples in one block of the drawing: 512 x 6. */
+    const val BLOCK = 3_072
+    /** Numbers per block: 24 x 6. */
+    const val CHANNELS = 144
+    /** Rounds of drawing a sentence; more is slower and hardly better. */
+    const val STEPS = 5
+    const val SPEED = 1.05f
+    /** voice.bin: this many floats for the sound, then [RHYTHM] for the rhythm, little-endian. */
+    const val STYLE = 50 * 256
+    const val RHYTHM = 8 * 16
+
+    fun blocks(seconds: Float): Int = ((seconds * SAMPLE_RATE).toInt() + BLOCK - 1).coerceAtLeast(BLOCK) / BLOCK
 }

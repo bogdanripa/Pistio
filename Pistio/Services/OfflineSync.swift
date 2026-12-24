@@ -17,6 +17,7 @@ final class Connectivity {
     private(set) var pathOnline = true
     /// Cellular or a personal hotspot: big downloads wait for Wi-Fi.
     private(set) var expensive = false
+    private(set) var wifi = false
     var online: Bool { pathOnline && !Self.forcedOffline }
 
     /// Called on the main actor when the connection comes back.
@@ -27,11 +28,13 @@ final class Connectivity {
         monitor.pathUpdateHandler = { [weak self] path in
             let up = path.status == .satisfied
             let costly = path.isExpensive || path.isConstrained
+            let wifi = path.usesInterfaceType(.wifi) && !costly
             Task { @MainActor in
                 guard let self else { return }
                 let was = self.online
                 self.pathOnline = up
                 self.expensive = costly
+                self.wifi = wifi
                 if self.online != was {
                     Diag.log("net", self.online ? "online" : "offline", ["expensive": costly])
                     if self.online { self.onBackOnline.forEach { $0() } }
