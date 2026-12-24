@@ -61,6 +61,12 @@ export function alike(a, b) {
   return few.every((w) => many.some((m) => near(w, m))) ? 'close' : null;
 }
 
+/** Our names start with the number on the map ("18 Lăptici 1"), and many boards leave theirs out: then the rest has to say the same. */
+export function likeOurs(name, our) {
+  const how = alike(name, our), bare = our.replace(/^\d+[a-z]?\s+(?=\S)/i, '');
+  return how !== 'same' && bare !== our && alike(name, bare) === 'same' ? 'same' : how;
+}
+
 /** Whether [item] of a board is one of [closed], the slopes and lifts we know are closed for good (closedways.js closedIn). */
 export const knownClosed = (item, closed) => closed.some((c) => {
   if (c.kind && c.kind !== item.kind) return false;
@@ -75,7 +81,7 @@ const typeFits = (name, our) => { const t = nameParts(name).types; return !t || 
  * [sure] is the one of ours it certainly is, or null; [candidates] are the ones worth looking at.
  */
 export function proposeMatches(items, ours) {
-  const found = items.map((item) => ({ item, candidates: ours.filter((o) => o.name && o.kind === item.kind).map((o) => ({ ...o, how: alike(item.name, o.name), fits: item.kind !== 'lift' || typeFits(item.name, o) }))
+  const found = items.map((item) => ({ item, candidates: ours.filter((o) => o.name && o.kind === item.kind).map((o) => ({ ...o, how: likeOurs(item.name, o.name), fits: item.kind !== 'lift' || typeFits(item.name, o) }))
     .filter((o) => o.how).sort((a, b) => (b.how === 'same') - (a.how === 'same') || b.fits - a.fits) }));
   const exact = (f) => f.candidates.filter((c) => c.how === 'same' && c.fits);
   return found.map((f) => {
@@ -105,7 +111,7 @@ export function auditMatches(items, matches, ours) {
     const named = right.filter((w) => of.get(w).name);
     for (const name of new Set(named.map((w) => of.get(w).name))) {
       const some = named.filter((w) => of.get(w).name === name);
-      if (alike(i.name, name) !== 'same') add(doubts, `we call it "${name}"`, some);
+      if (likeOurs(i.name, name) !== 'same') add(doubts, `we call it "${name}"`, some);
       else if (i.kind === 'lift' && !typeFits(i.name, of.get(some[0]))) add(doubts, `ours is a ${of.get(some[0]).type}`, some);
     }
   }

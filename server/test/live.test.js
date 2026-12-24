@@ -10,7 +10,7 @@ import { createApp, migrate } from '../server.js';
 import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow, shownNow } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
 import { checkAnswer, checkSpec, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
-import { alike, auditMatches, knownClosed, proposeMatches } from '../livematch.js';
+import { alike, auditMatches, knownClosed, likeOurs, proposeMatches } from '../livematch.js';
 import { problems } from '../../live-status/check.mjs';
 
 const SPEC = { area: 'ska-x', name: 'X', source: 'https://x.example/live', hosts: ['x.example'], timeZone: 'Europe/Rome', closes: '16:30', expect: { lifts: 2, slopes: 1 }, items: { a: ['osm-way-1'], s: ['osm-way-7', 'osm-way-8'] } };
@@ -324,4 +324,12 @@ test('a real ride opens a lift the board has closed, until the board says otherw
   await ride(true); t += 700;
   assert.equal((await lift()).status, 'open'); assert.equal((await lift()).closedUntil, undefined);
   await at(12, 0); assert.equal((await lift()).status, 'closed');
+});
+
+test('a board without numbers: the same name is the same, and two of ours by that name are never sure', () => {
+  for (const [a, b] of [['Lăptici 1', '18 Lăptici 1'], ['Carp', '6 Carp'], ['6 Carp', '6 Carp'], ['Telegondola Carp', '4 Telegondola Carp']]) assert.equal(likeOurs(a, b), 'same', a);
+  for (const [a, b] of [['5 Carp', '6 Carp'], ['Lăptici 2', '18 Lăptici 1'], ['18', '18 Lăptici 1'], ['Telescaun Valea Dorului', '12 Telescaun Dorului']]) assert.notEqual(likeOurs(a, b), 'same', a);
+  const ours = [{ kind: 'slope', name: '6 Carp', ways: ['osm-way-1'] }, { kind: 'slope', name: 'Carp', ways: ['osm-way-2'] }], items = [{ id: 'c', name: 'Carp', kind: 'slope' }];
+  assert.equal(proposeMatches(items, ours)[0].sure, null);
+  assert.deepEqual(auditMatches(items, { c: ['osm-way-1'] }, ours).doubts, []);
 });
