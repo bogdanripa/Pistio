@@ -16,6 +16,7 @@ import { isSandbox } from './testaccounts.js';
 import { quietHours } from './versions.js';
 import { NOTIFY_TYPES, allows } from './notifyprefs.js';
 import { texts } from './texts.js';
+import { sendEach } from './push.js';
 
 export { NOTIFY_TYPES, allows };
 
@@ -110,14 +111,7 @@ export function reengageRoutes({ q, HttpError, readJson, str, now, push, snowAt 
     if (!claimed.rowCount) return 0;
     const tokens = (await q(`SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1 AND COALESCE(app_build, 0) >= $2`,
       [userId, minBuild])).rows;
-    let sent = 0; let gone = [];
-    for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
-      const msg = text(lang);
-      const out = await push.send(tokens.filter((x) => (x.lang || 'en') === lang), { ...msg, data: { kind, area, ...data }, quiet: true, silent });
-      sent += out.sent; gone = gone.concat(out.gone);
-    }
-    if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
-    return sent;
+    return (await sendEach(q, push, tokens, (lang) => ({ ...text(lang), data: { kind, area, ...data }, quiet: true, silent }))).sent;
   }
 
   /** Season openings: announced dates a few days ahead, or the first recorded day of the season. */

@@ -36,6 +36,7 @@ import { FRIEND_REQUEST_SCHEMA, friendRequestRoutes, emailHash } from './friendr
 import { DAY_START_SCHEMA, dayStartRoutes } from './daystart.js';
 import { GROUP_SCHEMA, ACTIVE, MAX_MEMBERS, groupRoutes } from './groups.js';
 import { PUSH_SCHEMA, createPush } from './push.js';
+import { daily, every, untilTomorrow } from './jobs.js';
 import { VERSION_SCHEMA, versionRoutes } from './versions.js';
 import { REENGAGE_SCHEMA, reengageRoutes } from './reengage.js';
 import { CONDITIONS_SCHEMA, conditionsRoutes } from './conditions.js';
@@ -1270,41 +1271,30 @@ export function createApp({
       'GET /api/message-reports/:id', 'PUT /api/message-reports/:id', 'GET /api/closed-ways', 'PUT /api/closed-ways/:id'].includes(key) || events.open.has(key) || live.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) };
   });
 
-  // Starts waiting for their batch go out once due: a cheap server-side sweep (phones don't poll).
-  if (dayStartTiming.sweepMs !== 0) {
-    setInterval(() => dayStarts.flush().catch((e) => console.error('day start sweep:', e.message)), dayStartTiming.sweepMs || 60000).unref();
-  }
-  // Group notices: batched, held while on a run; same cadence as day starts.
-  if (dayStartTiming.sweepMs !== 0) {
-    setInterval(() => groups.flush().catch((e) => console.error('group sweep:', e.message)), dayStartTiming.sweepMs || 60000).unref();
-  }
+  // Sweeps (phones don't poll). [sweepMs] 0 in the tests: none.
+  const sweep = (timing, ms, name, job) => { if (timing.sweepMs !== 0) every(timing.sweepMs || ms, name, job); };
+  const MINUTE = 60_000;
+  // Starts and group notices waiting for their batch go out once due, held while on a run.
+  sweep(dayStartTiming, MINUTE, 'day start sweep', () => dayStarts.flush());
+  sweep(dayStartTiming, MINUTE, 'group sweep', () => groups.flush());
   // Season openings every 30 minutes, fresh snow once each morning (Open-Meteo: one call per recently skied area).
-  if (reengageTiming.sweepMs !== 0) {
-    setInterval(() => reengage.seasons().catch((e) => console.error('season sweep:', e.message)), reengageTiming.sweepMs || 30 * 60000).unref();
-    let snowDay = '';
-    setInterval(() => {
-      const d = new Date(now() * 1000);
-      if (d.getUTCHours() < 7 || d.toISOString().slice(0, 10) === snowDay) return;
-      snowDay = d.toISOString().slice(0, 10);
-      reengage.snow().catch((e) => console.error('snow sweep:', e.message));
-    }, reengageTiming.sweepMs || 30 * 60000).unref();
-  }
-  // The 7 AM weather briefing: a look every minute at who is staying at a ski area where it's 7:00 (phones don't poll).
-  if (briefingTiming.sweepMs !== 0) {
-    setInterval(() => briefing.flush().catch((e) => console.error('briefing sweep:', e.message)), briefingTiming.sweepMs || 60000).unref();
-  }
+  sweep(reengageTiming, 30 * MINUTE, 'season sweep', () => reengage.seasons());
+  let snowDay = '';
+  sweep(reengageTiming, 30 * MINUTE, 'snow sweep', () => {
+    const d = new Date(now() * 1000);
+    const day = d.toISOString().slice(0, 10);
+    if (d.getUTCHours() < 7 || day === snowDay) return undefined;
+    snowDay = day;
+    return reengage.snow();
+  });
+  // The 7 AM weather briefing: who is staying at a ski area where it's 7:00.
+  sweep(briefingTiming, MINUTE, 'briefing sweep', () => briefing.flush());
   // Resorts' live boards, while skiers are there.
-  if (liveOptions.sweepMs !== 0) {
-    setInterval(() => live.tick().catch((e) => console.error('live sweep:', e.message)), liveOptions.sweepMs || 60000).unref();
-  }
+  sweep(liveOptions, MINUTE, 'live sweep', () => live.tick());
   // Events: what's new, changed or about to start.
-  if (eventOptions.sweepMs !== 0) {
-    setInterval(() => events.flush().catch((e) => console.error('event sweep:', e.message)), eventOptions.sweepMs || 5 * 60000).unref();
-  }
-  // Update pushes: a sweep every 10 minutes (phones never poll; they ask once when opened).
-  if (versionTiming.sweepMs !== 0) {
-    setInterval(() => versions.flush().catch((e) => console.error('update sweep:', e.message)), versionTiming.sweepMs || 600000).unref();
-  }
+  sweep(eventOptions, 5 * MINUTE, 'event sweep', () => events.flush());
+  // Update pushes (phones ask once when opened).
+  sweep(versionTiming, 10 * MINUTE, 'update sweep', () => versions.flush());
   const handle = async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
     const path = url.pathname;
@@ -1389,71 +1379,46 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     // In the image next to this file, in the repo next to server/.
     const connectors = loadConnectors([new URL('./live-status/resorts', import.meta.url), new URL('../live-status/resorts', import.meta.url)].map((u) => fileURLToPath(u)).find((d) => existsSync(d)));
     handle = createApp({ pool, overpass, maps, resortBoxes, liveOptions: { connectors } });
-    // Keep the areas outside the catalog that people open warm (and the presets, without the bucket): now and daily.
-    const warm = () => overpass.warm({ presets: !maps }).then(() => overpass.prune()).catch(() => {});
-    warm(); setInterval(warm, 24 * 3600 * 1000).unref();
+    const query = (text, params) => pool.query(text, params);
+    // Keep the areas outside the catalog that people open warm (and the presets, without the bucket).
+    daily('overpass', () => overpass.warm({ presets: !maps }).then(() => overpass.prune()));
     if (maps) {
-      const publish = () => maps.run().catch((e) => console.error('maps:', e.message));
-      setTimeout(publish, 60_000).unref();
       const closed = maps.dropClosed().catch((e) => console.error('maps: closed ways', e.message));
-      const points = () => maps.fillPoints().catch((e) => console.error('maps: points', e.message))
-        .then(() => maps.fillHeights()).catch((e) => console.error('maps: heights', e.message));
-      // One after the other: both rewrite the published files.
-      setTimeout(() => closed.then(points), 5_000).unref();
-      setInterval(points, 24 * 3600 * 1000).unref();
-      setInterval(publish, 24 * 3600 * 1000).unref();
+      // One after the other: they all rewrite the published files.
+      daily('maps: points', async () => {
+        await closed;
+        await maps.fillPoints().catch((e) => console.error('maps: points', e.message));
+        await maps.fillHeights().catch((e) => console.error('maps: heights', e.message));
+      }, { first: 5_000 });
+      daily('maps', () => maps.run(), { first: 60_000 });
     }
+    // Completed UTC days are counted at startup and shortly after each UTC midnight.
+    every(untilTomorrow, 'overview', async () => {
+      await rollup(pool).catch((e) => console.error('reactivation:', e.message));
+      await forgetVisitors(query);
+      await overviewRollup(pool);
+    }, { first: 0 });
     // Beta sign-ups are kept at most 12 months (privacy policy, section 12).
-    const purge = () => pool.query(`DELETE FROM testflight_requests WHERE created_at < now() - interval '12 months'`).catch(() => {});
-    purge(); setInterval(purge, 24 * 3600 * 1000).unref();
-    // Refresh completed UTC days at startup and shortly after each UTC midnight.
-    const refreshMetrics = async () => {
-      try { await rollup(pool); }
-      catch (e) { console.error('reactivation:', e.message); }
-      try { await forgetVisitors((text, params) => pool.query(text, params)); await overviewRollup(pool); }
-      catch (e) { console.error('overview:', e.message); }
-      const next = new Date();
-      next.setUTCHours(24, 5, 0, 0);
-      setTimeout(refreshMetrics, next.getTime() - Date.now()).unref();
-    };
-    void refreshMetrics();
+    daily('testflight cleanup', () => query(`DELETE FROM testflight_requests WHERE created_at < now() - interval '12 months'`));
     // Diagnostic logs 14 days, raw lift-queue samples 120 days, a last shared position 2 days.
-    const cleanup = () => purgeTelemetry((text, params) => pool.query(text, params))
-      .then(() => pool.query(`UPDATE locations SET lat = 0, lon = 0, alt = NULL, way = NULL, heading = NULL, still_since = NULL, seen_at = NULL
-        WHERE updated_at < $1 AND NOT (lat = 0 AND lon = 0)`, [Date.now() / 1000 - 2 * 86400]))
-      .catch((e) => console.error('telemetry cleanup:', e.message));
-    cleanup(); setInterval(cleanup, 24 * 3600 * 1000).unref();
+    daily('telemetry cleanup', async () => {
+      await purgeTelemetry(query);
+      await query(`UPDATE locations SET lat = 0, lon = 0, alt = NULL, way = NULL, heading = NULL, still_since = NULL, seen_at = NULL
+        WHERE updated_at < $1 AND NOT (lat = 0 AND lon = 0)`, [now() - 2 * 86400]);
+    });
     // Shared rides (and who followed them) are kept two days after they end.
-    const purgeShares = () => pool.query('DELETE FROM ride_shares WHERE COALESCE(ended_at, ends_at) < $1',
-      [Date.now() / 1000 - SHARE_RETENTION_S]).catch(() => {});
-    purgeShares(); setInterval(purgeShares, 6 * 3600 * 1000).unref();
+    every(6 * 3600 * 1000, 'ride share cleanup',
+      () => query('DELETE FROM ride_shares WHERE COALESCE(ended_at, ends_at) < $1', [now() - SHARE_RETENTION_S]), { first: 0 });
     // Messages, one-to-one and in groups, are kept 14 days.
-    const purgeMessages = () => Promise.all([
-      pool.query('DELETE FROM quick_messages WHERE created_at < $1', [Date.now() / 1000 - MESSAGE_RETENTION_S]), handle.groupChat.purge(), handle.receipts.purge(),
-    ]).catch((e) => console.error('message cleanup:', e.message));
-    purgeMessages(); setInterval(purgeMessages, 24 * 3600 * 1000).unref();
-    // Sign-ins nobody used for over a year.
-    const purgeSessions = () => handle.sessions.purge().catch((e) => console.error('session cleanup:', e.message));
-    purgeSessions(); setInterval(purgeSessions, 24 * 3600 * 1000).unref();
-    // Pieces of tracks skied off the map, and places nobody decided about, a year.
-    const purgeFound = () => Promise.all([handle.foundSlopes.purge(), handle.foundPlaces.purge()]).catch((e) => console.error('found on the mountain cleanup:', e.message));
-    purgeFound(); setInterval(purgeFound, 24 * 3600 * 1000).unref();
-    // Backed-up days of deleted accounts that R2 didn't delete at the time.
-    const purgeBackups = () => handle.backup.purge().catch((e) => console.error('backup purge', e.message));
-    purgeBackups(); setInterval(purgeBackups, 24 * 3600 * 1000).unref();
-    // Skier weather reports 7 days; the seeded webcams once (never over a moderator's choice).
+    daily('message cleanup', () => query('DELETE FROM quick_messages WHERE created_at < $1', [now() - MESSAGE_RETENTION_S]));
+    daily('votes cleanup', () => query('DELETE FROM way_votes WHERE expires <= $1', [now()]));
+    // Sign-ins nobody used for over a year; pieces of tracks skied off the map and places nobody decided about, a year;
+    // backed-up days of deleted accounts that R2 didn't delete at the time; skier weather reports, 7 days.
+    for (const what of ['groupChat', 'receipts', 'sessions', 'foundSlopes', 'foundPlaces', 'backup', 'conditions', 'briefing',
+      'moderation', 'problems', 'events', 'eventForm', 'pace']) daily(`${what} cleanup`, () => handle[what].purge());
+    // The seeded webcams, once (never over a moderator's choice).
     handle.conditions.seed(WEBCAM_SEEDS).then(() => handle.conditions.retire(WEBCAM_RETIRED))
       .catch((e) => console.error('webcam seed:', e.message));
-    const purgeReports = () => Promise.all([
-      handle.conditions.purge(),
-      handle.briefing.purge(),
-      handle.moderation.purge(),
-      handle.problems.purge(),
-      handle.events.purge(), handle.eventForm.purge(),
-      handle.pace.purge(),
-      pool.query('DELETE FROM way_votes WHERE expires <= $1', [now()]),
-    ]).catch(e => console.error('report cleanup:', e.message));
-    purgeReports(); setInterval(purgeReports, 24 * 3600 * 1000).unref();
   } else {
     // No database attached yet (the platform attaches it after the first deploy): stay up and say so.
     console.error('DATABASE_URL is not set: answering 503 until a database is attached');

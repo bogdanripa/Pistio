@@ -16,6 +16,7 @@ import { isSkiing } from './friendrequests.js';
 import { allows } from './notifyprefs.js';
 import { NOT_BLOCKED } from './moderation.js';
 import { texts } from './texts.js';
+import { sendEach } from './push.js';
 
 export const GROUP_SCHEMA = `
 ALTER TABLE ski_groups ADD COLUMN IF NOT EXISTS link_id text;
@@ -159,16 +160,11 @@ export function groupRoutes(ctx) {
       await q('UPDATE group_notices SET sent_at = $2 WHERE id = ANY($1)', [pending.map((p) => p.id), t]);
       try {
         const tokens = (await q(`SELECT token, platform, env, lang FROM push_tokens WHERE user_id = $1 AND ${allows('groups')}`, [to])).rows;
-        let gone = [];
-        for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
-          const out = await push.send(tokens.filter((x) => (x.lang || 'en') === lang), {
-            ...noticePush(pending, lang), quiet: onRun,
-            data: { kind: 'group', groupId: pending[pending.length - 1].group_id || '' },
-          });
-          sent += out.sent ? 1 : 0;
-          gone = gone.concat(out.gone || []);
-        }
-        if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
+        const out = await sendEach(q, push, tokens, (lang) => ({
+          ...noticePush(pending, lang), quiet: onRun,
+          data: { kind: 'group', groupId: pending[pending.length - 1].group_id || '' },
+        }));
+        sent += out.sent ? 1 : 0;
       } catch (e) {
         log.error('group push:', e.message);
       }

@@ -13,6 +13,7 @@
 
 import { allows } from './notifyprefs.js';
 import { texts } from './texts.js';
+import { sendEach } from './push.js';
 
 export const BRIEFING_SCHEMA = `
 CREATE TABLE IF NOT EXISTS resort_stays (
@@ -228,12 +229,11 @@ export function briefingRoutes({ q, HttpError, readJson, str, now, push, weather
         if (!c || c.day !== localTime(t, c.tz || s.tz).day) continue;
         const claimed = await q('INSERT INTO briefings_sent (user_id, day, sent_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING day', [s.user_id, c.day, t]);
         if (!claimed.rowCount) continue;
-        const out = await push.send([{ token: s.token, platform: s.platform, env: s.env, lang: s.lang }], {
-          ...briefingText(c, s.area_name, s.lang || 'en', s.fahrenheit), ttlS: EXPIRES_S,
+        const out = await sendEach(q, push, [{ token: s.token, platform: s.platform, env: s.env, lang: s.lang }], (lang) => ({
+          ...briefingText(c, s.area_name, lang, s.fahrenheit), ttlS: EXPIRES_S,
           data: { kind: 'briefing', area: s.area, areaName: s.area_name, lat: String(s.lat), lon: String(s.lon), day: c.day },
-        });
+        }));
         sent += out.sent;
-        if (out.gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [out.gone]);
         log.log(`briefing: ${s.area} ${c.day} sent=${out.sent} compared=${!!c.yesterday}`);
       } catch (e) { log.error('briefing', s.area, e.message); }
     }
