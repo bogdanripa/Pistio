@@ -185,7 +185,12 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
         }
 
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-            if (way.isLift) LiftWaits(vm, map, way, sp, all, now)
+            val boards by vm.container.boards.byArea.collectAsStateWithLifecycle()
+            val board = boards[map.id]?.board
+            if (way.isLift) LiftWaits(vm, map, way, board, sp, all, now)
+            else board?.card(way, now, sp)?.let {
+                BoardLine(it, Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp))
+            }
 
             // Top or bottom? Each with how long it takes from here. Only when I'm here (exploring from afar, there's no "from here").
             if (here) Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("take_me_to")) {
@@ -331,15 +336,16 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
 
 /** A lift's opening hours, its queue now (skiers' waits in the last half hour), the waits the router counts on, and "busier than usual". */
 @Composable
-private fun LiftWaits(vm: AppViewModel, map: app.pistio.core.map.ResortMap, way: MapWay, sp: Speech, all: List<app.pistio.core.community.Contribution>, now: Double) {
+private fun LiftWaits(vm: AppViewModel, map: app.pistio.core.map.ResortMap, way: MapWay, board: app.pistio.core.live.LiveBoard?, sp: Speech, all: List<app.pistio.core.community.Contribution>, now: Double) {
     val estimate = QueueTimes.estimate(all, way.id, now)
     val busy = vm.conditions().busyLine(way.id, sp)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        board?.card(way, now, sp)?.let { BoardLine(it) }
         Row(Modifier.testTag("lift_hours"), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Schedule, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(app.pistio.core.routing.LiftHours.today(map, now).liftLine(way, sp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(app.pistio.core.routing.LiftHours.today(map, now, board).liftLine(way, sp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         estimate?.let { e ->
             val level = app.pistio.core.activity.QueueLevel.of(e.seconds)

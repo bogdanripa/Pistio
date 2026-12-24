@@ -206,7 +206,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                     current.routes.map { (id, r) -> MapItem.Line(r.geometry, colorOf(id)) } + MapItem.Pin(dest, current.meetingName),
                     BoundingBox.enclosing(current.routes.values.flatMap { it.geometry } + dest),
                     Modifier.fillMaxWidth().height(260.dp).padding(vertical = 8.dp),
-                    closed = remember(map) { map.closedToday(vm.contributions.forResort(map.id), Time.now()) })
+                    closed = remember(map) { map.closedToday(vm.contributions.forResort(map.id), Time.now(), vm.container.boards.of(map.id)) })
                 alerts.forEach { a ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.NotificationsActive, null, tint = Color(0xFFEF6C00))

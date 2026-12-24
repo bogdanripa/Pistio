@@ -52,8 +52,7 @@ class MainActivity : ComponentActivity() {
         }
         // Opened again (not a rotation) while exploring another area: home, or my own resort if I'm at one.
         if (savedInstanceState == null) vm.container.autoResort.takeIf { it.browsing.value }?.let { auto ->
-            Diag.log("explore", "exit", mapOf("reason" to "relaunch", "area" to vm.resorts.info.value?.id))
-            auto.endExplore(logged = true)
+            auto.endExplore("relaunch")
         }
         // Pistio is a light app, also when the phone is in dark mode: dark status and nav bar icons.
         enableEdgeToEdge(

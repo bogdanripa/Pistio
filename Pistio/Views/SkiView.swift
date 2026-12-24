@@ -332,8 +332,9 @@ struct SkiView: View {
         // A new day opens the drawer where it starts again.
         .onChange(of: model.recorder.isRecording) { _, _ in drawer = firstStop }
         .onChange(of: model.map?.id) { _, _ in
-            // An area you zoomed into: the camera stays where you put it.
-            if model.autoResort.browsing { return }
+            // An area you zoomed into, or your own again after moving the map away: the camera stays where you put it.
+            guard model.map != nil else { return }
+            if model.autoResort.takeHoldCamera() || model.autoResort.browsing { return }
             #if DEBUG
             if let pin = Self.pinnedCamera { camera = .region(pin); return }
             #endif
@@ -366,7 +367,7 @@ struct SkiView: View {
                     if let m = model.map {
                         // Counts and the offline badge on one line when they fit: a taller search bar pushed itself
                         // under the status bar on the iPhone SE (build 41).
-                        let counts = Text(AreaCounts.companion.of(map: m).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
+                        let counts = Text(AreaCounts.companion.of(map: m, board: model.boards.of(m.id), now: Date().epoch).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) { counts.lineLimit(1).fixedSize(); OfflineBadge().lineLimit(1).fixedSize() }
                             VStack(alignment: .leading, spacing: 0) { counts; OfflineBadge() }
@@ -746,7 +747,7 @@ struct StartPanel: View {
             if !stacked { Spacer(minLength: 0) }
             // A glowing ring around a gradient disc: the one thing to press.
             Button {
-                model.autoResort.welcome = nil
+                model.autoResort.dismissWelcome()
                 model.recorder.startRecording()
                 // Developer demo (launch with -demoDay YES): a made-up morning on the open map; adding
                 // -demoMidLift YES stops it 45 s into a lift ride (the live track on a lift), -demoKeep YES makes

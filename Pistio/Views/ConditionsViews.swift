@@ -619,6 +619,7 @@ struct ResortPageView: View {
         .background(Color(uiColor: .systemBackground))
         .refreshable { await model.weather.load(q, force: true) }
         .task(id: q.key) { await model.weather.load(q) }
+        .task(id: info.id) { await model.boards.refresh(info.id, here: false, looking: true, keep: model.map?.id == info.id) }
         .sheet(isPresented: $suggesting) { SuggestWebcamSheet(info: info) }
         // No navigation bar: it was a white strip above the dark header. The button stays while the page scrolls.
         .overlay(alignment: close == nil ? .topLeading : .topTrailing) {
@@ -638,7 +639,9 @@ struct ResortPageView: View {
 
     @ViewBuilder private func stats(_ c: ResortConditions?) -> some View {
         let sp = model.speech
-        let counts = model.resorts.loadedMap(info.id).map { AreaCounts.companion.of(map: $0) }
+        let now = Date().epoch
+        let board = model.boards.of(info.id)
+        let counts = AreaCounts.companion.known(map: model.resorts.loadedMap(info.id), board: board, now: now)
         HStack(spacing: 10) {
             if let counts {
                 stat(counts.slopesOpen.map { "\($0)/\(counts.slopes)" } ?? "\(counts.slopes)", counts.slopesOpen != nil ? sp.texts.slopesOpen : sp.texts.slopes)
@@ -647,11 +650,12 @@ struct ResortPageView: View {
             // A count only, and only when someone is there ("0 skiers" helps nobody).
             if let c, c.skiersToday > 0 { stat("\(c.skiersToday)", c.skiersToday == 1 ? sp.texts.pistioSkierToday : sp.texts.pistioSkiersToday) }
         }
-        Label(LiftHours.companion.today(areaId: info.id, map: model.resorts.loadedMap(info.id), now: Date().epoch).resortLine(sp: sp), systemImage: "clock.fill")
+        Label(LiftHours.companion.today(areaId: info.id, map: model.resorts.loadedMap(info.id), now: now, board: board).resortLine(sp: sp), systemImage: "clock.fill")
             .font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)
             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
             .accessibilityIdentifier("resortHours")
+        if let board, board.saysSomething(now: now) { BoardList(board: board, now: now, sp: sp) }
     }
 
     private func stat(_ value: String, _ label: String) -> some View {

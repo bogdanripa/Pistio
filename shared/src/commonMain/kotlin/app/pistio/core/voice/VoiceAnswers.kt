@@ -4,6 +4,8 @@ import app.pistio.core.Coordinate
 import app.pistio.core.activity.QueueLevel
 import app.pistio.core.group.FriendFix
 import app.pistio.core.group.Regroup
+import app.pistio.core.community.LiveReportStyle
+import app.pistio.core.live.BoardStatus
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.DayHours
 import app.pistio.core.map.MapWay
@@ -100,7 +102,7 @@ object VoiceAnswers {
         else if (none) s.texts.voiceQueueUsualNone else s.texts.voiceQueueUsual(s.minutes(q))
     }
 
-    private fun isClosed(way: MapWay, conditions: RoutingConditions) = way.status == OperatingStatus.CLOSED || way.closedForGood || way.id in conditions.closedWays
+    private fun isClosed(way: MapWay, conditions: RoutingConditions) = way.status == OperatingStatus.CLOSED || way.closedForGood || conditions.isClosedForNow(way.id)
 
     /** "Is Fortini open?" */
     fun isOpen(way: MapWay, conditions: RoutingConditions, s: Speech): String {
@@ -108,8 +110,15 @@ object VoiceAnswers {
         val first = name.capitalizeFirst()
         if (way.status == OperatingStatus.CLOSED || way.closedForGood) return s.texts.voiceClosed(name).capitalizeFirst()
         if (way.id in conditions.closedWays) return s.texts.voiceClosedReported(name)
+        val board = conditions.board
+        if (way.id in conditions.closedByResort) return s.texts.voiceBoardClosed(who = board?.thirdParty ?: s.texts.boardTheResort, name = name)
+        val saidOpen = board?.takeIf { it.card(way, conditions.now, s)?.status == BoardStatus.OPEN }?.let {
+            val who = it.thirdParty ?: s.texts.boardTheResort
+            if (it.updatedAt == null) s.texts.voiceBoardOpenAgeless(who = who, name = name)
+            else s.texts.voiceBoardOpen(who = who, name = name, age = LiveReportStyle.age(conditions.now - it.updatedAt, s))
+        }
         val hours = conditions.liftHours
-        if (!way.isLift || hours == null) return s.texts.voiceNotHeardClosed(name)
+        if (!way.isLift || hours == null) return saidOpen ?: s.texts.voiceNotHeardClosed(name)
         val today = hours.of(way)
         return when (val b = hours.boarding(way, conditions.now)) {
             is LiftHours.Boarding.Closed -> when {
@@ -120,7 +129,8 @@ object VoiceAnswers {
             is LiftHours.Boarding.NotYet -> s.texts.voiceLiftOpensAt(name = first, time = DayHours.clock(b.opens.opens))
             is LiftHours.Boarding.Yes -> {
                 val h = today.hours
-                if (h == null || today.source == HoursSource.UNKNOWN) s.texts.voiceNotHeardClosed(name)
+                if (b.wait <= 0 && saidOpen != null) saidOpen
+                else if (h == null || today.source == HoursSource.UNKNOWN) s.texts.voiceNotHeardClosed(name)
                 else if (b.wait > 0) s.texts.voiceLiftOpensAt(name = first, time = DayHours.clock(h.opens))
                 else s.texts.voiceLiftOpenUntil(name = first, time = DayHours.clock(h.closes))
             }

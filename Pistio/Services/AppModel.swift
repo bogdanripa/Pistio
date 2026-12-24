@@ -106,6 +106,8 @@ final class AppModel {
     let server = PistioServer()
     /// Weather, reports and webcams per ski area (asked when a panel or page opens, never polled).
     let weather: ConditionsStore
+    /// What the resorts say is open.
+    let boards: LiveBoardStore
     /// The Events tab: what's on, what I saved, and the country I live in.
     let events: EventsStore
     /// More > Notifications.
@@ -188,6 +190,7 @@ final class AppModel {
         logbook.load()
         backup = DayBackupStore(server: server, logbook: logbook)
         weather = ConditionsStore(server: server)
+        boards = LiveBoardStore(server: server)
         notificationSettings = NotificationSettings(server: server)
         let resorts = self.resorts
         events = EventsStore(server: server) { await resorts.keep($0) }
@@ -1027,7 +1030,8 @@ final class AppModel {
     var conditions: RoutingConditions {
         let c = PistioCore.shared.conditions(now: Date().epoch,
                                      map: map,
-                                     contributions: contributions.items(for: resorts.current?.id))
+                                     contributions: contributions.items(for: resorts.current?.id),
+                                     board: boards.of(resorts.current?.id))
         // Live waits fade by themselves; usual waits, today's factor and ride times stay good for hours.
         guard let live = liveWaits, live.area == resorts.current?.id, Date().timeIntervalSince(live.at) < 6 * 3600 else { return c }
         return c.withServerQueues(body: live.body, now: Date().epoch)
@@ -1044,7 +1048,7 @@ final class AppModel {
         let m = Perf.time("area.applyCorrections") { PistioCore.shared.applyCorrections(map: base, contributions: contributions.items(for: base.id),
                                                    now: Date().epoch) }
         if map?.id != m.id {
-            let hours = LiftHours.companion.today(map: m, now: Date().epoch)
+            let hours = LiftHours.companion.today(map: m, now: Date().epoch, board: boards.of(m.id))
             Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count,
                                         "hours": hours.resort.source.key, "liftsWithHours": Int(hours.ownCount)])
             backfillPace(areaId: m.id)
@@ -1054,9 +1058,27 @@ final class AppModel {
         router?.speech = speech
         mapLabels = Perf.time("area.labels") { PisteMapStyle.shared.labels(map: m) }
         // Slopes, lifts and labels pre-built for the map, off the main thread.
-        MapLayerCache.shared.prepare(m, labels: mapLabels, closed: closedToday(on: m))
+        #if DEBUG
+        // Screenshots: launch with -demoBoard YES for a resort that says what's open.
+        if UserDefaults.standard.bool(forKey: "demoBoard") {
+            boards.show(LiveBoardCache(area: m.id, body: PistioCore.shared.demoBoard(map: m, now: Date().epoch), at: Date().epoch))
+        }
+        #endif
+        drawnClosed = closedToday(on: m)
+        MapLayerCache.shared.prepare(m, labels: mapLabels, closed: drawnClosed)
         friends.refresh(around: m)
         _navigator?.mapChanged()
+    }
+
+    @ObservationIgnored private var drawnClosed: Set<String> = []
+
+    /// What the resort says is open, asked with the live waits. That I'm there goes only with sharing on: the area's name,
+    /// never where in it. When a closure came, ended or ran out, the map is drawn again.
+    private func refreshBoard(looking: Bool) async {
+        guard let id = map?.id else { return }
+        let here = settings.shareLiveLocation && !recorder.isDemo && autoResort.hereInArea(other: presence.lastFix)?.1 == id
+        await boards.refresh(id, here: here, looking: looking, keep: true)
+        if let m = map, closedToday(on: m) != drawnClosed { refreshMap() }
     }
 
     /// The slopes and lifts drawn dotted. A report that changes or runs out makes a new map ([refreshMap]), so this is up to date.
@@ -1065,7 +1087,7 @@ final class AppModel {
         // Screenshots: launch with -demoClosed YES for some closed slopes and lifts.
         if UserDefaults.standard.bool(forKey: "demoClosed") { return PistioCore.shared.demoClosed(map: map) }
         #endif
-        return PistioCore.shared.closedToday(map: map, contributions: contributions.items(for: map.id), now: Date().epoch)
+        return PistioCore.shared.closedToday(map: map, contributions: contributions.items(for: map.id), now: Date().epoch, board: boards.of(map.id))
     }
 
     /// Your pace from days recorded before this version: learned once per day.
@@ -1085,6 +1107,7 @@ final class AppModel {
             while true {
                 // Battery: every 2 min while looking or navigating, every 10 min in the pocket, never offline.
                 let busy = friends.foreground || navigator.isNavigating
+                await refreshBoard(looking: busy)
                 if !busy, let last = liveWaits?.at, Date().timeIntervalSince(last) < 600 {
                     try? await Task.sleep(nanoseconds: 120_000_000_000); continue
                 }

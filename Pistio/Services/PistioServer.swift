@@ -445,6 +445,14 @@ final class PistioServer {
         return (status, reply)
     }
 
+    /// What the resort says is open at [area] (`ServerApi.liveBoard`). Statuses as in `liveQueues`.
+    func liveBoard(area: String, here: Bool) async -> (status: Int, body: String)? {
+        guard let token else { return nil }
+        guard let (status, reply) = await send(api.liveBoard(area: area, here: here), bearer: token) else { return (0, "") }
+        if status == 401 { sessionLost(token, reply) }
+        return (status, reply)
+    }
+
     /// The answer when the server took it (2xx).
     private func stored(_ path: String, _ body: String, bearer: String?) async -> String? {
         let call = ServerCall(method: "POST", path: path, body: body, auth: true, timeoutS: 15)

@@ -517,6 +517,38 @@ final class ScreenTourUITests: XCTestCase {
         }
     }
 
+    /// What the resort says is open: a lift's and a slope's card, and the resort's page with its list, also at the largest text.
+    func test18_live_status() {
+        for (size, name) in [([], ""), (Self.largest, "-largest-text")] {
+            launch(size + ["-demoBoard", "YES"])
+            _ = here(el("startButton"), 90)
+            if name.isEmpty { sleep(5); shot("ski-live-status") }
+            for (word, slug) in [("Ahornbahn", "lift"), ("Rastkogel", "slope")] {
+                guard tap(id: "topSearch") else { continue }
+                let field = app.searchFields.firstMatch
+                _ = here(field, 5)
+                typeText(in: field, word)
+                let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", word)).firstMatch
+                if here(row, 10) { row.tap() } else { XCTFail("\(word) isn't found") }
+                sleep(1)
+                guard tap("showOnMap") else { continue }
+                XCTAssertTrue(here(el("boardLine"), 15), "nothing about \(word) being open")
+                shot("\(slug)-card-live-status\(name)")
+                _ = tap(id: "wayClose")
+            }
+            guard tap(id: "conditionsLine") else { continue }
+            for _ in 0..<8 {
+                if tap("allConditionsForecastAndWebcams", required: false) { break }
+                pageDown(x: 0.06)
+            }
+            guard here(el("resortClose"), 5) else { XCTFail("the resort's page didn't open"); continue }
+            for _ in 0..<4 where !el("boardList").isHittable { pageDown(x: 0.06) }
+            guard tap(id: "boardList") else { continue }
+            shot("resort-page-live-status\(name)")
+            pageDown(); shot("resort-page-live-status-below\(name)")
+        }
+    }
+
     /// The tabs at the largest text.
     func test11_largest_text() {
         launch(Self.everydayLargest)

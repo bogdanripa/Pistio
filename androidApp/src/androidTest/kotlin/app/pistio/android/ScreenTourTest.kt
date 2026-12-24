@@ -645,6 +645,34 @@ class ScreenTourTest {
         step("webcam offline") { rule.tapText(cams[1].name); rule.waitText(texts.checkYourInternetAndTry); shot("14-webcam-offline"); T.device.pressBack() }
     }
 
+    /** What the resort says is open: the map, a lift's and a slope's card, and the resort's page with its list. */
+    @Test fun t18_liveStatus() = liveStatus("")
+    @Test fun t18b_liveStatusLargestText() { T.shell("settings put system font_scale 2.0"); liveStatus("-largest-text") }
+
+    private fun liveStatus(name: String) {
+        start(mayrhofen)
+        step("live status$name") {
+            rule.waitFor(hasTestTag("start_panel"), 120_000)
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            val now = app.pistio.core.Time.now()
+            T.inst.runOnMainSync { T.c.boards.show(app.pistio.core.live.LiveBoardCache(map.id, app.pistio.core.PistioCore.demoBoard(map, now), now)) }
+            Thread.sleep(3_000)
+            shot("18-ski-live-status$name")
+            val board = T.c.boards.of(map.id) ?: error("no status")
+            for ((slug, lift) in listOf("lift" to true, "slope" to false)) {
+                val way = map.catalog.first { it.isLift == lift && board.card(it, now, T.c.speech()) != null }
+                vm { it.selectedWay.value = way }
+                rule.waitFor(hasTestTag("board_line"), 15_000)
+                shot("18-$slug-card-live-status$name")
+            }
+            vm { it.selectedWay.value = null; it.resortPage.value = T.c.resorts.info.value }
+            rule.waitFor(hasTestTag("board_list"), 15_000)
+            shot("18-resort-page-live-status$name")
+            rule.onNode(hasTestTag("board_list")).performScrollTo()
+            tapTag("board_list"); shot("18-resort-page-live-status-list$name"); down(); shot("18-resort-page-live-status-below$name")
+        }
+    }
+
     /** Town names on the map of a big ski area: all of it on screen, closer, and one village (where they're gone). */
     @Test fun t16_townNamesOnTheMap() {
         start(T.AWAY)
