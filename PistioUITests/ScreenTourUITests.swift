@@ -198,7 +198,8 @@ final class ScreenTourUITests: XCTestCase {
             shot("live-report")
             app.swipeUp()
             shot("live-report-below")
-            close()
+            addAPlace()
+            if el("somethingMissing").exists { close() } // it stopped half way
         }
         // On a short phone the drawer starts as a peek: half way up has the rest of the numbers and Finish.
         if !el("finishSkiDay").exists {
@@ -440,7 +441,8 @@ final class ScreenTourUITests: XCTestCase {
         shot("ski-route")
         // A step that isn't there: the way is planned again without it, with Undo under the steps.
         let step = app.buttons.matching(identifier: "step").firstMatch
-        for _ in 0..<5 where !(step.exists && step.isHittable) { pageDown() } // the steps start below a small phone's fold
+        // The steps start below the fold, under Go: a swipe there would press Go.
+        for _ in 0..<5 where !(step.exists && step.isHittable && step.frame.maxY < el("routeGo").frame.minY) { pageDown() }
         if step.exists {
             step.swipeLeft(velocity: .slow)
             shot("ski-route-step-swiped", bothLanguages: false)
@@ -455,6 +457,10 @@ final class ScreenTourUITests: XCTestCase {
         close() // the steps' sheet, off the route
         sleep(3)
         shot("ski-route-map")
+        // On the way: the next instruction, which must be whole on the smallest phone.
+        guard tap("go") else { return }
+        sleep(4)
+        shot("ski-guiding")
     }
 
     /// Every colour ruled out, so no way there complies: the question, and the steps after a yes.
@@ -532,7 +538,9 @@ final class ScreenTourUITests: XCTestCase {
                 sleep(1)
                 guard tap("showOnMap") else { continue }
                 XCTAssertTrue(here(el("boardLine"), 15), "nothing about \(word) being open")
+                if !name.isEmpty { for _ in 0..<3 where !el("boardLine").isHittable { pageDown(x: 0.06) } } // below the first part of the card there
                 shot("\(slug)-card-live-status\(name)")
+                for _ in 0..<4 where !el("wayClose").isHittable { pageUp(x: 0.06) } // the X goes up with the card
                 _ = tap(id: "wayClose")
             }
             guard tap(id: "conditionsLine") else { continue }
@@ -631,10 +639,26 @@ final class ScreenTourUITests: XCTestCase {
     func test11c_nearby_and_resort_largest_text() {
         launch(Self.largest)
         tab(0)
+        // Big text can push Toilets off the right edge of the sliding row of chips.
+        let says = Self.texts["toilets"] as? String ?? ""
+        let chip = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
+        if here(chip, 5), !chip.isHittable {
+            let row = chip.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).screenPoint.y / app.frame.height
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: row))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: row)))
+            sleep(1)
+        }
         if tap("toilets") {
             sleep(1)
             shot("toilets-nearby-largest-text")
             for i in 1...2 { pageDown(x: 0.08); shot("toilets-nearby-largest-text-\(i)") }
+            for _ in 0..<4 where !(el("somethingMissing").exists && el("somethingMissing").isHittable) { pageDown(x: 0.08) }
+            if tap(id: "somethingMissing") {
+                sleep(2)
+                shot("add-a-place-largest-text")
+                for i in 1...3 { pageDown(x: 0.04); shot("add-a-place-largest-text-\(i)") }
+                close()
+            }
         }
         launch(Self.largest, at: Self.bucharest)
         guard tap(id: "exploreResorts") else { return }
@@ -824,6 +848,42 @@ final class ScreenTourUITests: XCTestCase {
         if here(t, 30) { t.tap() } else { XCTFail("no tab bar") }
     }
 
+    /// From the report sheet: a restaurant the map doesn't have, where they stand; then taken back.
+    private func addAPlace() {
+        guard tap(id: "somethingMissing") else { return }
+        guard here(el("place.RESTAURANT"), 10) else { return XCTFail("the form didn't open") }
+        sleep(2) // where they stand
+        shot("add-a-place")
+        guard tap(id: "place.TOILETS") else { return }
+        shot("add-a-place-toilets")
+        guard tap(id: "place.RESTAURANT"), tap(id: "placeToilets.SLOPE_LEVEL") else { return }
+        typeText(in: el("placeName"), "Rifugio Panoramico al Sole")
+        shot("add-a-place-filled-in")
+        app.typeText("\n") // Done
+        sleep(1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Done leaves the keyboard over the button")
+        guard tap(id: "placeSend") else { return }
+        guard here(el("placeAdded"), 10) else { return XCTFail("nothing says it was added") }
+        sleep(1)
+        shot("add-a-place-added")
+        // Right there again: the map has it now.
+        guard tap(id: "somethingMissing"), tap(id: "place.BAR") else { return }
+        XCTAssertTrue(here(el("placeKnown"), 5), "it can be added twice")
+        shot("add-a-place-already-there")
+        close()
+        close() // the report sheet
+        sleep(1)
+        // Its own card: Undo is there too.
+        Self.turn("ownplace")
+        guard here(el("fixUndo"), 10) else { return XCTFail("its card didn't open") }
+        sleep(1)
+        shot("a-place-of-mine")
+        _ = tap(id: "fixUndo")
+        sleep(1)
+        Self.turn("ownplace")
+        XCTAssertFalse(here(el("fixUndo"), 3), "Undo didn't take it back")
+    }
+
     /// Types once the keyboard is up. On a slow machine the first tap can land before the page is ready for it.
     private func typeText(in field: XCUIElement, _ text: String) {
         for _ in 0..<3 {
@@ -890,6 +950,12 @@ final class ScreenTourUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.25)),
                    withVelocity: .default, thenHoldForDuration: 0.5) // held at the end: half a screen, no fling (on a slow machine 0.2 s threw Settings to its end)
+    }
+
+    private func pageUp(x: CGFloat = 0.5) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.4))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.8)),
+                   withVelocity: .default, thenHoldForDuration: 0.5)
     }
 
     private func back() {

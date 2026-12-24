@@ -7,7 +7,9 @@ import Shared
 /// Debug builds started with `-tourLang en` only.
 @MainActor
 enum TourSwitches {
-    static let names = ["en", "ro", "still", "moving", "newslopes"]
+    static let names = ["en", "ro", "still", "moving", "newslopes", "ownplace"]
+
+    static let ownPlace = Notification.Name("app.pistio.tour.ownplace")
 
     static func listen() {
         guard let lang = UserDefaults.standard.string(forKey: "tourLang") else { return }
@@ -29,6 +31,8 @@ enum TourSwitches {
         case "moving": UIView.setAnimationsEnabled(true)
         // The note about slopes skied off the map: it comes once, after a real day.
         case "newslopes": AppModel.shared.newSlopes.waiting = ""
+        // The card of a place they added: a tap on its pin, under their own dot.
+        case "ownplace": NotificationCenter.default.post(name: ownPlace, object: nil)
         default: break
         }
     }

@@ -253,7 +253,7 @@ struct MissingSheet: View {
                             }
                         }
                     }
-                    field(sp.texts.missingName, $label, limit: 60, lines: 1...3).accessibilityIdentifier("missingLabel")
+                    field(sp.texts.missingName, $label, limit: 60, lines: 1...3, name: true).accessibilityIdentifier("missingLabel")
                     if place == nil { field(sp.texts.missingWhere, $note, limit: 300, lines: 2...5).accessibilityIdentifier("missingNote") }
                     FixHint(text: place == nil ? sp.texts.missingFar : lift ? sp.texts.missingDrawsLift : sp.texts.missingDraws)
                     Button {
@@ -278,38 +278,70 @@ struct MissingSheet: View {
 
     private func first(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
-    private func field(_ prompt: String, _ text: Binding<String>, limit: Int, lines: ClosedRange<Int>) -> some View {
+    private func field(_ prompt: String, _ text: Binding<String>, limit: Int, lines: ClosedRange<Int>, name: Bool = false) -> some View {
+        FixField(prompt: prompt, text: text, limit: limit, lines: lines, name: name)
+    }
+
+    private func pick(_ text: String, on: Bool, _ color: Color, dot: Bool = false, id: String, action: @escaping () -> Void) -> some View {
+        FixPick(text: text, on: on, color: color, dot: dot, action: action).accessibilityIdentifier(id)
+    }
+}
+
+/// A text box whose long hint wraps.
+struct FixField: View {
+    let prompt: String
+    @Binding var text: String
+    let limit: Int
+    let lines: ClosedRange<Int>
+    /// A name: Return puts the keyboard away, which covers the button on a small phone.
+    var name = false
+    @FocusState private var typing: Bool
+
+    var body: some View {
         ZStack(alignment: .topLeading) {
             // The field's own placeholder is cut to one line: this one wraps, and the box grows with it.
-            if text.wrappedValue.isEmpty {
+            if text.isEmpty {
                 Text(prompt).font(.body(16)).foregroundStyle(Color(uiColor: .placeholderText)).fitLines(nil)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
-            TextField("", text: Binding(get: { text.wrappedValue }, set: { text.wrappedValue = String($0.prefix(limit)) }), axis: .vertical)
+            TextField("", text: Binding(get: { text }, set: {
+                if name, $0.contains(where: \.isNewline) { typing = false }
+                text = String((name ? $0.filter { !$0.isNewline } : $0).prefix(limit))
+            }), axis: .vertical)
                 .lineLimit(lines).font(.body(16)).accessibilityLabel(prompt)
+                .focused($typing).submitLabel(name ? .done : .return)
         }
             .padding(14).frame(minHeight: 52)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
+}
 
-    /// One choice as a chunky pill: its colour fills it once picked.
-    private func pick(_ text: String, on: Bool, _ color: Color, dot: Bool = false, id: String, action: @escaping () -> Void) -> some View {
+/// One choice as a chunky pill: its colour fills it once picked.
+struct FixPick: View {
+    let text: String
+    let on: Bool
+    let color: Color
+    var dot = false
+    var symbol: String?
+    var height: CGFloat = 52
+    let action: () -> Void
+
+    var body: some View {
         Button { withAnimation(.snappy) { action() } } label: {
             HStack(spacing: 8) {
-                if on { Image(systemName: "checkmark.circle.fill") } else if dot {
+                if on { Image(systemName: "checkmark.circle.fill") } else if let symbol { Image(systemName: symbol).foregroundStyle(Color.brandLink) } else if dot {
                     Circle().fill(color).overlay(Circle().stroke(Color.brandInk.opacity(0.3), lineWidth: 1)).frame(width: 18, height: 18)
                 }
                 Text(text).fitLines(nil)
             }
             .font(.body(15, .bold)).foregroundStyle(on ? Color.white : Color.brandInk)
-            .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 52)
+            .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: height)
             .background(RoundedRectangle(cornerRadius: 16).fill(on ? color : Color(uiColor: .secondarySystemGroupedBackground)))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.brandInk.opacity(on ? 0.35 : 0.18), lineWidth: 1.5))
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(TilePress())
         .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier(id)
     }
 }
 

@@ -43,10 +43,10 @@ object VoiceDownload {
     const val RETRY_AFTER = 6 * 3_600.0
 
     // The files of a pack.
-    const val DURATION = "duration.onnx"
-    const val TEXT = "text.onnx"
-    const val VECTOR = "vector.onnx"
-    const val VOCODER = "vocoder.onnx"
+    const val DURATION = "duration.ort"
+    const val TEXT = "text.ort"
+    const val VECTOR = "vector.ort"
+    const val VOCODER = "vocoder.ort"
     const val VOICE = "voice.bin"
     const val LETTERS = "letters.bin"
     /** Whoever gets the voice gets its licence (Open RAIL-M). */

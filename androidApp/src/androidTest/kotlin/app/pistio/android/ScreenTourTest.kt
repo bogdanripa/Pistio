@@ -220,7 +220,39 @@ class ScreenTourTest {
             rule.tapText(texts.report)
             rule.waitFor(hasTestTag("report_destination"))
             shot("04-live-report"); down(); shot("04-live-report-below")
+            T.keepMocking(mayrhofen, 120)
+            rule.onNode(hasTestTag("something_missing")).performScrollTo()
+            tapTag("something_missing")
+            rule.waitFor(hasTestTag("place_RESTAURANT"))
+            Thread.sleep(3_000) // where they stand
+            shot("04-add-a-place")
+            tapTag("place_TOILETS"); shot("04-add-a-place-toilets")
+            tapTag("place_RESTAURANT"); tapTag("place_wc_SLOPE_LEVEL")
+            rule.onNode(hasTestTag("place_name")).performTextInput("Rifugio Panoramico al Sole")
+            T.device.pressBack() // the keyboard
+            shot("04-add-a-place-filled-in")
+            rule.onNode(hasTestTag("place_send")).performScrollTo()
+            tapTag("place_send")
+            rule.waitFor(hasTestTag("place_added"))
+            rule.onNode(hasTestTag("something_missing")).performScrollTo()
+            shot("04-add-a-place-added")
+            // Right there again: the map has it now.
+            tapTag("something_missing"); tapTag("place_BAR")
+            rule.waitFor(hasTestTag("place_known"))
+            shot("04-add-a-place-already-there")
             T.device.pressBack()
+            Thread.sleep(1_000)
+            T.device.pressBack()
+            Thread.sleep(1_000)
+            // Its own card: Undo is there too.
+            val mine = T.c.contributions.all.value.firstNotNullOfOrNull { c -> T.c.mapState.value?.first?.pointsOfInterest?.firstOrNull { it.id.endsWith(c.id) } } ?: error("it isn't on the map")
+            vm { it.selectedPoi.value = mine }
+            rule.waitFor(hasTestTag("fix_undo"))
+            shot("04-a-place-of-mine")
+            tapTag("fix_undo")
+            Thread.sleep(1_000)
+            check(T.c.mapState.value?.first?.pointsOfInterest?.none { it.id == mine.id } == true) { "Undo didn't take it back" }
+            vm { it.selectedPoi.value = null }
         }
         step("finish") {
             // On a short phone the drawer opens at a peek, without Finish.
@@ -421,6 +453,15 @@ class ScreenTourTest {
             vm { it.selectedWay.value = null; it.tab.value = Tab.SKI; it.findNearby(app.pistio.core.routing.Need.TOILETS) }
             Thread.sleep(1_500)
             shot("11-toilets-nearby-largest-text"); down(); shot("11-toilets-nearby-largest-text-below")
+            T.keepMocking(mayrhofen, 60)
+            rule.onNode(hasTestTag("something_missing")).performScrollTo()
+            shot("11-toilets-nearby-largest-text-end")
+            tapTag("something_missing")
+            rule.waitFor(hasTestTag("place_spot"))
+            Thread.sleep(3_000)
+            shot("11-add-a-place-largest-text")
+            repeat(3) { down(); shot("11-add-a-place-largest-text-${it + 1}") }
+            T.device.pressBack()
             vm { it.navigator.closeNearby() }
         }
         step("resort page at the largest text") {
@@ -622,6 +663,7 @@ class ScreenTourTest {
                 val way = map.catalog.first { it.isLift == lift && board.card(it, now, T.c.speech()) != null }
                 vm { it.selectedWay.value = way }
                 rule.waitFor(hasTestTag("board_line"), 15_000)
+                if (name.isNotEmpty()) rule.onNode(hasTestTag("board_line")).performScrollTo()
                 shot("18-$slug-card-live-status$name")
             }
             vm { it.selectedWay.value = null; it.resortPage.value = T.c.resorts.info.value }

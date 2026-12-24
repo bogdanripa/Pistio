@@ -549,6 +549,11 @@ struct SkiView: View {
                     .presentationDetents([.medium])
                     .presentationBackground(Color(uiColor: .systemBackground))
             }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: TourSwitches.ownPlace)) { _ in
+                selectedPoi = model.map?.pointsOfInterest.first { MapPlaces.shared.added(poi: $0, all: model.contributions.all) != nil }
+            }
+            #endif
           }
         }
     }
