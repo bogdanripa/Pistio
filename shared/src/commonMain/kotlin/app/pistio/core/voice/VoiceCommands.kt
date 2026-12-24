@@ -10,6 +10,8 @@ import app.pistio.core.map.Places
 import app.pistio.core.map.Fuzzy
 import app.pistio.core.routing.Need
 import app.pistio.core.map.ResortMap
+import app.pistio.core.map.Village
+import app.pistio.core.map.Villages
 import app.pistio.core.map.WayType
 import app.pistio.core.map.LiftType
 import app.pistio.core.i18n.Speech
@@ -57,6 +59,8 @@ data class VoiceCommand(
     val stepFree: Boolean = false,
     /** NAVIGATE: the seeded local name that was understood ("Spinale", "5 Laghi"). */
     val place: Place? = null,
+    /** NAVIGATE: a village was named; which of its parts to ski to depends on where the skier is ([app.pistio.core.routing.Router.nearestPart]). */
+    val village: Village? = null,
     /** SET_ROUTE_PREFS: "blue" / "red" / "black" → what the skier now wants for that colour. */
     val slopeChoices: Map<String, app.pistio.core.routing.SlopeChoice> = emptyMap(),
 ) {
@@ -165,6 +169,7 @@ object VoiceCommands {
             if (alias != null && AliasBook.normalise(normaliseNumbers(t)) == AliasBook.normalise(alias.phrase)) return resolve(t, map, s)
             val bare = Places.fold(normaliseNumbers(t))
             val place = Places.match(normaliseNumbers(t), map.places)
+            if (villageNamed(t, map) != null) return resolve(t, map, s)
             if (place != null && (listOf(place.name) + place.spoken).any { Fuzzy.close(bare, Places.fold(it)) || Places.fold(it) == bare }) return resolve(t, map, s)
         }
 
@@ -203,6 +208,14 @@ object VoiceCommands {
         val end = WayEnds.parse(text) ?: return null
         return endOf(way, end, text, s, s.nickname(way) ?: s.shortName(way))
     }
+
+    /** "Samnaun", "the village of Samnaun": a village, unless a slope or lift has exactly that name. */
+    private fun villageNamed(said: String, map: ResortMap): Village? {
+        val name = Places.fold(said).split(' ').filter { it !in filler && it !in villageWords }.joinToString(" ")
+        if (map.catalog.any { w -> w.name?.let { Places.fold(it) == name } == true }) return null
+        return Villages.find(name, map)
+    }
+    private val villageWords = setOf("village", "town", "resort", "satul", "sat", "orasul", "oras", "statiunea", "statiune", "centru", "centrul")
 
     /** Finds the slope, lift or meeting point the skier means, nicknames first. */
     fun resolve(target: String, map: ResortMap, speech: Speech): VoiceCommand {
@@ -247,6 +260,10 @@ object VoiceCommands {
         }
         val terms = words.filter { it !in pisteWords && it !in liftWords && it !in filler && it != "car" }
         if (terms.isEmpty()) return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.whichSlopeOrLift, query = target)
+
+        villageNamed(target, map)?.let { v ->
+            return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.navigatingTo(v.name), target, null, v.parts.first().at, v.name, village = v)
+        }
 
         val candidates = map.catalog.filter {
             when {

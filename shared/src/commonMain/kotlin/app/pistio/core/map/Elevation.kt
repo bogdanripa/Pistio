@@ -14,8 +14,9 @@ import kotlin.math.sqrt
 data class HeightMark(val node: Int, val metres: Double, val offset: Double = 0.0)
 
 /**
- * How high every node of a map is, estimated offline from the map alone. No elevation service is asked: that would
- * send where skiers are to a third party, and the map already says a lot.
+ * How high every node of a map is. Our server's map files say so for every point ([ResortMap.terrain]): then that's it,
+ * and a climb is a climb. Maps from anywhere else don't, and there it's estimated offline from the map alone. No
+ * elevation service is asked: that would send where skiers are to a third party, and the map already says a lot.
  *
  * - Heights OSM tags ([ResortMap.heightMarks]: stations, huts, peaks) pin the nodes they're on or next to.
  * - Lifts go up: a lift's top is higher than its bottom, by about [LIFT_GRADIENT] × its length (the lifts at
@@ -39,6 +40,8 @@ class Elevation private constructor(
     private val absoluteSigma: DoubleArray,
     private val climbs: Map<Long, Double>,
     private val nodeCount: Int,
+    /** Whether the heights are the terrain's own ([ResortMap.terrain]) rather than worked out from the map. */
+    val measured: Boolean = false,
 ) {
     /** Estimated height (m above sea) of [node], or null when no tagged height is near enough to say. */
     fun height(node: Int): Double? = height.getOrNull(node)?.takeIf { absoluteSigma[node] <= MAX_ABSOLUTE_SIGMA }
@@ -98,8 +101,22 @@ class Elevation private constructor(
             return estimate(map).also { memo = Memo(map.nodes, map.edges, map.heightMarks, it) }
         }
 
+        /** Rises smaller than this (m) between two points are the terrain data's own wobble. */
+        private const val WOBBLE = 3.0
+
+        private fun measured(map: ResortMap): Elevation {
+            val h = map.terrain.toDoubleArray()
+            val climbs = HashMap<Long, Double>()
+            for (e in map.edges) {
+                val rise = h[e.to] - h[e.from]
+                if (rise > WOBBLE && map.ways[e.wayId]?.type == WayType.CONNECTOR) climbs[e.from.toLong() * h.size + e.to] = rise
+            }
+            return Elevation(h, DoubleArray(h.size) { 10.0 }, climbs, h.size, measured = true)
+        }
+
         fun estimate(map: ResortMap): Elevation {
             val n = map.nodes.size
+            if (n > 0 && map.terrain.size == n) return measured(map)
             // One constraint per stretch of map (two-way ways have an edge each way; the drawn one comes first).
             val la = ArrayList<Int>()
             val lb = ArrayList<Int>()
@@ -309,15 +326,21 @@ class Elevation private constructor(
          * then more for every metre climbed, since a climb in ski boots, skis on the shoulder, is the leg nobody
          * wants when a lift goes there: 10 m up a 40 m walk ×6.4, 30 m up 230 m ×9.5, at most ×[MAX_UPHILL_WEIGHT].
          * The ETA uses the time factor alone.
+         *
+         * With the terrain's own heights ([known]) walking is for the flat: a real climb is only for where nothing else
+         * goes, up to ×[MAX_KNOWN_UPHILL_WEIGHT].
          */
-        fun uphillRouteWeight(climb: Double, length: Double): Double {
+        fun uphillRouteWeight(climb: Double, length: Double, known: Boolean = false): Double {
             if (climb <= 0 || length <= 0) return 1.0
-            return min(MAX_UPHILL_WEIGHT, uphillTimeFactor(climb, length) * (1 + climb / CLIMB_SCALE))
+            return if (known) min(MAX_KNOWN_UPHILL_WEIGHT, uphillTimeFactor(climb, length) * (1 + climb / KNOWN_CLIMB_SCALE))
+            else min(MAX_UPHILL_WEIGHT, uphillTimeFactor(climb, length) * (1 + climb / CLIMB_SCALE))
         }
 
         /** Every this many metres climbed on foot weighs as much again as the walk itself. */
         const val CLIMB_SCALE = 6.0
         const val MAX_UPHILL_WEIGHT = 20.0
+        const val KNOWN_CLIMB_SCALE = 3.0
+        const val MAX_KNOWN_UPHILL_WEIGHT = 80.0
 
         /** "2179", "2179 m", "2,179" (thousands), "1850.5"; null when unreadable or implausible. */
         fun parseEle(v: String?): Double? {

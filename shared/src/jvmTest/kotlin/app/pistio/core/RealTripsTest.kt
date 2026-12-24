@@ -2,6 +2,7 @@ package app.pistio.core
 
 import app.pistio.core.guidance.ManeuverBuilder
 import app.pistio.core.map.OsmImporter
+import app.pistio.core.map.Villages
 import app.pistio.core.map.WayType
 import app.pistio.core.routing.Itinerary
 import app.pistio.core.routing.LegKind
@@ -10,9 +11,11 @@ import app.pistio.core.routing.RoutePreferences
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
+import app.pistio.core.voice.VoiceCommands
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Trips in Ischgl/Samnaun as people who ski there do them, checked against the resort's own piste map (2026/27). */
@@ -29,6 +32,23 @@ class RealTripsTest {
 
     private fun lift(name: String) = map.ways.values.first { it.isLift && name in it.displayName }
     private fun bottom(name: String) = lift(name).geometry.first()
+
+    /**
+     * Sinaia, from the bottom of chair 12 to a bar 350 m away and 34 m up. Bogdan, 2026-12-24: "walking is fine ONLY if
+     * its flat". So it's up the chair and down 15 and 17, for beginners too.
+     */
+    @Test
+    fun nobodyIsSentUphillOnFoot() {
+        val sinaia = OsmImporter.build("sinaia", "Sinaia", RealTripsTest::class.java.getResource("/sinaia-osm.json")!!.readText())
+        assertTrue(sinaia.elevation.measured)
+        val from = sinaia.ways.values.first { it.isLift && "Dorului" in it.displayName }.geometry.first()
+        val bar = sinaia.nearestNode(Coordinate(45.3594573, 25.4822841))!!
+        for (p in listOf(RoutePreferences.BEGINNER.applyTo(SkierProfile.BEGINNER), skier, RoutePreferences.ADVANCED.applyTo(SkierProfile.ADVANCED))) {
+            val route = Router(sinaia).options(from, null, bar, p, open).first()
+            assertEquals(listOf("12", "15", "17"), route.steps.filter { it.type != WayType.CONNECTOR }.mapNotNull { sinaia.ways.getValue(it.wayId).ref }.distinct())
+            assertTrue(route.steps.filter { it.type == WayType.CONNECTOR }.sumOf { it.distance } < 60)
+        }
+    }
 
     private fun options(from: Coordinate, to: Coordinate) = router.options(from, null, map.nearestNode(to)!!, skier, open)
     private fun Route.titles() = Itinerary.legs(this, map.ways).map { it.title }
@@ -53,7 +73,7 @@ class RealTripsTest {
     fun schatziToTwinlinerSkisDownRatherThanRidingTheCableCarDown() {
         val all = options(schatzi, bottom("Twinliner"))
         all.first().inOrder("A2", "blue 6", "blue 8", "blue 2", "C2", "D2", "red 80c", "red 80", "80a")
-        all.first { r -> r.titles().any { it.endsWith(" down") } }.inOrder("A3", "B2", "62", "N6")
+        all.first { r -> r.titles().any { it.endsWith(" down") } }.inOrder("B2", "63", "down")
     }
 
     /** Down to Laret, the first village of Samnaun: up in one gondola, over the border, 62 and the blue 60. */
@@ -112,5 +132,31 @@ class RealTripsTest {
         }
         val route = options(bottom("Twinliner"), schatzi).first()
         assertTrue(route.titles().none { "N6" in it })
+    }
+
+    /** "When I said Samnaun I meant the Samnaun area": the part that's fastest from where you are, by its name. */
+    @Test
+    fun samnaunIsAnyOfItsParts() {
+        val samnaun = VoiceCommands.parse("Take me to Samnaun", map).village!!
+        assertEquals("Samnaun", samnaun.name)
+        fun arriving(from: Coordinate) = samnaun.nameOf(router.nearestPart(from, null, samnaun, skier, open))
+        assertEquals("Samnaun Laret", arriving(bottom("Silvrettabahn")))
+        assertEquals("Samnaun Ravaisch", arriving(bottom("Twinliner")))
+        assertTrue(samnaun.parts.none { it.name == "Alp Trida" }, "up on the slopes, not in the village")
+    }
+
+    /** 250 m through Ravaisch is a walk, not up the Twinliner and around the mountain for 85 minutes. */
+    @Test
+    fun theOtherEndOfTheVillageIsAWalk() {
+        val ravaisch = Villages.find("Ravaisch", map)!!.parts.single().at
+        val route = options(bottom("Twinliner"), ravaisch).single()
+        assertEquals(listOf(LegKind.WALK), Itinerary.legs(route, map.ways).map { it.kind })
+        assertTrue(route.duration in 120.0..600.0 && route.distance > 100, "${route.duration} s, ${route.distance} m")
+    }
+
+    @Test
+    fun aPartNamedAloneIsThatPart() {
+        assertEquals(listOf("Ravaisch"), VoiceCommands.parse("du-mă la Ravaisch", map).village!!.parts.map { it.name })
+        assertNull(VoiceCommands.parse("take me to slope 60", map).village)
     }
 }

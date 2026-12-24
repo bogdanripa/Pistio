@@ -6,7 +6,8 @@ import zlib from 'node:zlib';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
 import { createOverpass, mapQuery, queryKey } from '../overpass.js';
-import { createMaps, createMapStore, fileKey, mapAreas, tidy, wideEnough } from '../maps.js';
+import { withPlaces } from '../extraplaces.js';
+import { createMaps, createMapStore, fileKey, mapAreas, tidy, wideEnough, withHeights } from '../maps.js';
 
 let pool, server, base, maps, overpass;
 const objects = new Map(), headers = new Map(), asked = [];
@@ -211,4 +212,40 @@ test('an area nobody has fetched yet is published as soon as someone asks for it
   let p = null;
   for (let i = 0; i < 50 && !p; i++) { await new Promise((r) => setTimeout(r, 20)); p = (await pool.query("SELECT points FROM area_points WHERE id = 'ska-b'")).rows[0]; }
   assert.equal(p.points.top.alt, 1500); assert.equal(asked.length, 1);
+});
+
+test('every point of a slope or lift gets its height, also when the terrain could only be read later', async () => {
+  const heights = () => file('ska-a').elements.filter((e) => e.type === 'node').map((e) => e.h);
+  answer = hill; noTerrain = true;
+  await run();
+  assert.deepEqual(heights(), [undefined, undefined], 'the map goes out without');
+  noTerrain = false;
+  assert.equal(await maps.fillHeights({ sleep: async () => {} }), 2);
+  assert.deepEqual(heights(), [1500, 1300]);
+  assert.equal(await maps.fillHeights({ sleep: async () => {} }), 0, 'nothing left to do');
+  await pool.query('TRUNCATE map_files, overpass_cache'); objects.clear();
+  await run();
+  assert.deepEqual(heights(), [1500, 1300], 'a new map has them at once');
+});
+
+test('heights are only for what people ski, ride or walk on, slope outlines from relations too', async () => {
+  const text = JSON.stringify({ elements: [
+    { type: 'node', id: 1, lat: 45, lon: 25 }, { type: 'node', id: 2, lat: 45.01, lon: 25 }, { type: 'node', id: 3, lat: 45.02, lon: 25, tags: { amenity: 'bar' } },
+    { type: 'way', id: 4, nodes: [1], tags: { 'piste:type': 'downhill' } }, { type: 'way', id: 5, nodes: [2] },
+    { type: 'relation', id: 6, members: [{ type: 'way', ref: 5 }], tags: { 'piste:type': 'downhill' } }] });
+  let calls = 0;
+  const at = async (pts) => { calls++; return pts.map((p) => p.lat * 10.04); };
+  const out = await withHeights(text, at);
+  assert.deepEqual(JSON.parse(out).elements.slice(0, 3).map((e) => e.h), [452, 452, undefined]);
+  assert.equal(await withHeights(out, at), out); assert.equal(calls, 1);
+});
+
+test('our own places are added once, inside the box only, until the map has them itself or we take them off', () => {
+  const place = { lat: 45.05, lon: 25.05, tags: { amenity: 'bar', name: 'Our Bar' } }, box = [45, 25, 45.1, 25.1];
+  const names = (els) => els.map((e) => e.tags?.name).filter(Boolean);
+  const once = withPlaces([], box, [place]);
+  assert.deepEqual(names(once), ['Our Bar']); assert.deepEqual(withPlaces(once, box, [place]), once);
+  assert.deepEqual(withPlaces([], [46, 25, 46.1, 25.1], [place]), []);
+  assert.deepEqual(names(withPlaces([...once, { type: 'node', id: 7, tags: { name: 'our bar' } }], box, [place])), ['our bar']);
+  assert.deepEqual(withPlaces(once, box, []), []);
 });

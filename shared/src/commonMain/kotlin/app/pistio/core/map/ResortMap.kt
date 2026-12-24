@@ -238,6 +238,10 @@ data class ResortMap(
     val heightMarks: List<HeightMark> = emptyList(),
     /** The towns this area goes across, the best known first; empty when it has only one ([Towns.across]). */
     val towns: List<Town> = emptyList(),
+    /** The terrain's height (m) at each of [nodes], from our server's map files; empty when the file doesn't have them. */
+    val terrain: List<Double> = emptyList(),
+    /** Every town, village and hamlet on the map; [villages] has the ones you can get to. */
+    val settlements: List<Settlement> = emptyList(),
 ) {
     /** Every node's height, estimated from the map alone (tagged heights, lifts going up, slopes going down). */
     val elevation: Elevation by lazy { Elevation.of(this) }
@@ -300,6 +304,9 @@ data class ResortMap(
     val catalog: List<MapWay> by lazy {
         ways.values.filter { it.type != WayType.CONNECTOR && !it.closedForGood }.sortedWith(compareBy(NaturalOrder) { it.displayName })
     }
+
+    /** The villages the slopes and lifts reach, with their parts. */
+    val villages: List<Village> by lazy { Villages.of(this) }
 
     /** Search by name, number or colour ("53", "red", "Kanzel", "red 53"). */
     fun search(query: String): List<MapWay> {

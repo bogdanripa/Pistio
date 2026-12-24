@@ -87,6 +87,15 @@ class CampiglioUnnamedSlopeTest {
         assertEquals(seven.sumOf { it.duration }, legs.first().duration, 0.01)
     }
 
+    /** Spinale to the Ursus Snowpark at Grostè: both ways as Bogdan knows them. The park isn't on the map, so where it starts. */
+    @Test
+    fun spinaleToTheSnowpark() {
+        val ways = router.options(lift("37").geometry.first(), null, map.nearestNode(Coordinate(46.2150092, 10.89796))!!,
+            app.pistio.core.routing.RoutePreferences.INTERMEDIATE.applyTo(SkierProfile.INTERMEDIATE), cond)
+        fun lifts(r: app.pistio.core.routing.Route) = r.steps.filter { it.type == WayType.LIFT }.map { map.ways.getValue(it.wayId).ref }
+        assertEquals(listOf(listOf("37", "48", "47"), listOf("37", "45", "46")), ways.map(::lifts))
+    }
+
     @Test
     fun aLongUnnamedStretchSaysWhereItLeads() {
         // 439 m of unnamed blue off red 48 Fiocco di neve, towards red 52 Pradalago provetti.
