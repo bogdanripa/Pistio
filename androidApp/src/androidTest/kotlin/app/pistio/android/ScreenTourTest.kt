@@ -734,7 +734,6 @@ class ScreenTourTest {
             T.device.pressBack()
             rule.waitGone(hasTestTag("preview_steps"))
             // Without the closed lift: the same two ends, and what to do about it.
-            rule.onNode(hasTestTag("preview_ignore_closed")).performScrollTo()
             tapTag("preview_ignore_closed")
             rule.waitUntil(30_000) { state()?.let { !it.ignoreClosed && !it.working } == true }
             check(state()!!.start == p.start && state()!!.destination == p.destination) { "an end changed" }
