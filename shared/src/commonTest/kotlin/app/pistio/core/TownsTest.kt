@@ -16,8 +16,8 @@ class TownsTest {
 
     /** Where the villages of Les Trois Vallées are, each with [P.lifts] lifts starting in it. */
     private val valleys = listOf(
-        P("hamlet", "Val Thorens", 45.298, 6.580, 9),
-        P("hamlet", "Les Menuires", 45.324, 6.537, 7),
+        P("village", "Val Thorens", 45.298, 6.580, 9),
+        P("village", "Les Menuires", 45.324, 6.537, 7),
         P("village", "Saint-Martin-de-Belleville", 45.380, 6.505, 1),
         P("village", "Méribel", 45.397, 6.566, 5),
         P("village", "Courchevel", 45.415, 6.634, 6),
@@ -49,7 +49,7 @@ class TownsTest {
     @Test
     fun anAreaAcrossValleysNamesItsVillagesTheOnesWithMostLiftsFirst() {
         val towns = names(valleys)
-        assertEquals(listOf("Val Thorens", "Courchevel"), towns.take(2).sortedDescending())
+        assertEquals(listOf("Val Thorens", "Les Menuires"), towns.take(2))
         assertFalse("Moûtiers" in towns, "down in the valley, no lift near it")
         assertFalse("Praranger" in towns, "a hamlet with a single lift")
         assertEquals(6, towns.size)
@@ -132,6 +132,20 @@ class TownsTest {
         val towns = Towns.across(listOf(hamlet("La Nouvaz", 45.43538, 6.60015), hamlet("La Tania", 45.43217, 6.59640),
             mapOf("place" to "village", "name" to "Far") to Coordinate(45.3701, 6.5801)), lifts)
         assertEquals(setOf("La Tania", "Far"), towns.map { it.name }.toSet())
+    }
+
+    /** Real places (Ski Arlberg, Alta Badia): the hamlet above has more lifts, the village below is the one people know. */
+    @Test
+    fun aVillageBeatsAHamletWithMoreLifts() {
+        fun place(kind: String, name: String, lat: Double, lon: Double) = mapOf("place" to kind, "name" to name) to Coordinate(lat, lon)
+        fun lifts(n: Int, lat: Double, lon: Double) = List(n) { Coordinate(lat + it * 0.0001, lon) }
+        assertEquals(setOf("Lech", "Zürs"), Towns.across(
+            listOf(place("hamlet", "Oberlech", 47.21844, 10.13757), place("village", "Lech", 47.20912, 10.14013), place("village", "Zürs", 47.17122, 10.16317)),
+            lifts(10, 47.2184, 10.1375) + lifts(3, 47.2091, 10.1401) + lifts(5, 47.1712, 10.1631)).map { it.name }.toSet())
+        assertEquals(setOf("Corvara", "San Cassiano"), Towns.across(
+            listOf(place("hamlet", "Sciüz", 46.54525, 11.88367), place("village", "Corvara - Corvara in Badia", 46.54957, 11.87403),
+                mapOf("place" to "village", "name" to "San Ćiascian - St. Kassian - San Cassiano", "name:it" to "San Cassiano") to Coordinate(46.57114, 11.93209)),
+            lifts(10, 46.5452, 11.8836) + lifts(3, 46.5495, 11.8740) + lifts(3, 46.5711, 11.9320)).map { it.name }.toSet())
     }
 
     @Test

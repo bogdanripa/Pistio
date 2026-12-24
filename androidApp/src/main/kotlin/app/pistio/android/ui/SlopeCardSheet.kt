@@ -39,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -306,7 +307,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
         }
     }
     if (naming) NicknameDialog(vm, sp, way) { naming = false }
-    if (problem) ModalBottomSheet(onDismissRequest = { problem = false }) { ReportProblemSheet(vm, way = way) { problem = false } }
+    if (problem) ModalBottomSheet(onDismissRequest = { problem = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { ReportProblemSheet(vm, way = way) { problem = false } }
     if (correcting) AlertDialog(
         onDismissRequest = { correcting = false },
         title = { Text(sp.texts.correct(sp.shortName(way))) },

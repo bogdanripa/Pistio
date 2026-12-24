@@ -163,12 +163,11 @@ internal fun NearLine(hasFix: Boolean, way: MapWay?, sp: Speech) {
 /** A lift or slope as a small coloured pill: slope colour (or lift navy) with its short name. */
 @Composable
 internal fun WayBadge(way: MapWay, sp: Speech) {
-    Row(Modifier.background(way.color, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 3.dp),
+    Row(Modifier.background(way.color, RoundedCornerShape(14.dp)).padding(horizontal = 9.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(way.icon, null, Modifier.size(14.dp), tint = Color.White)
         Spacer(Modifier.width(4.dp))
-        Text(sp.shortName(way), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(sp.shortName(way), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White)
     }
 }
 
