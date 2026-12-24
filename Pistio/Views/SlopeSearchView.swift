@@ -147,11 +147,9 @@ struct SlopeDetailView: View {
             }
             Section {
                 Button(texts.showOnMap) { onShow(way) }
-                if model.onLocation {
-                    EndChoice(way: way) { end in
-                        model.navigator.navigate(to: way, end: end)
-                        onShow(way)
-                    }
+                EndChoice(way: way) { end in
+                    model.takeMe(to: way, end: end)
+                    onShow(way)
                 }
             } footer: {
                 Text(texts.routesRespectYourAbilityAnd(label: model.settings.ability.label))

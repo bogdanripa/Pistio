@@ -46,6 +46,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     ) { rec, map, away, browsing -> rec.isRecording || (map != null && !away && !browsing) }
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
 
+    /** Looking at a ski area I'm not at: "Take me there" previews a route from a start picked on the map. */
+    val fromAfar: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(onLocation, container.autoResort.browsing) { here, browsing -> browsing || !here }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, true)
+    val preview = container.previews.preview
+
     /**
      * My own GPS puts me at the open ski area: only then can I report there or vote on others' reports. Stricter than
      * [onLocation], which stays true while a day records and I browse another resort.
@@ -126,6 +131,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         tracker.resumeIfNeeded()
         // The ski area opens from where you are (AutoResort), never from last time.
         viewModelScope.launch { mapState.collect { friends.refresh(it?.first) } }
+        viewModelScope.launch { fromAfar.collect { preview.atResort(!it) } }
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(account.account, pendingInvite) { a, link -> a to link }.collect { (a, link) ->
                 if (a != null) container.connectServer(null)  // a sign-in that just happened carries an ID token
@@ -146,7 +152,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun conditions(): RoutingConditions = container.conditions()
 
-    fun navigateTo(way: MapWay, end: app.pistio.core.routing.WayEnd) = navigator.navigateTo(way, end)
+    fun navigateTo(way: MapWay, end: app.pistio.core.routing.WayEnd) {
+        if (!fromAfar.value) { navigator.navigateTo(way, end); return }
+        val ends = app.pistio.core.routing.WayEnds
+        preview.open(ends.coordinate(way, end), ends.name(way, end, container.speech()), way.id, null, placeKnown)
+    }
+
+    /** There's a fix, or a place we knew them at: then "you're not at this resort" is a fact. */
+    private val placeKnown get() = tracker.state.value.lastPoint != null || container.autoResort.lastHere() != null
+
+    /** They arrived while planning, and asked for the real way there: from where they are, by today's closures. */
+    fun navigateFromPreview() {
+        val p = preview.navigate() ?: return
+        navigator.navigateTo(p.destination, p.destinationName, overview = true)
+    }
 
     fun follow(route: Route?, title: String) = navigator.follow(route, title)
 
@@ -161,7 +180,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** "Nearest WC" / "Food" buttons: same as asking by voice. */
     fun findNearby(need: app.pistio.core.routing.Need) = navigator.reply(navigator.findNearby(need, list = true))
 
-    fun navigateTo(poi: app.pistio.core.map.PointOfInterest) = navigator.navigateTo(poi.coordinate, container.speech().poiName(poi, map), overview = true)
+    fun navigateTo(poi: app.pistio.core.map.PointOfInterest) {
+        val name = container.speech().poiName(poi, map)
+        if (fromAfar.value) preview.open(poi.coordinate, name, null, poi.id, placeKnown)
+        else navigator.navigateTo(poi.coordinate, name, overview = true)
+    }
     fun startRoute() = navigator.start()
 
     /** "The toilets here are at slope level / down the stairs / there are none" (null level: none). */

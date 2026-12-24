@@ -38,17 +38,15 @@ struct PoiSheet: View {
             Text(sentence(model.speech.poiName(poi: poi, map: model.map))).font(.title2.bold())
             Text(kind).foregroundStyle(.secondary)
             Text(toiletLine.0).font(.headline).foregroundStyle(toiletLine.1)
-            // Directions only when I'm there (not exploring from afar).
-            if model.onLocation {
-                Button {
-                    model.navigator.navigate(to: poi.coordinate, name: model.speech.poiName(poi: poi, map: model.map), overview: true)
-                    dismiss()
-                } label: {
-                    Text(texts.takeMeThere).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("takeMeThere")
+            // From afar this previews the way, from a start picked on the map.
+            Button {
+                model.takeMe(to: poi)
+                dismiss()
+            } label: {
+                Text(texts.takeMeThere).frame(maxWidth: .infinity)
             }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("takeMeThere")
             Text(texts.beenToTheToiletsHere).font(.subheadline.weight(.semibold))
             HStack {
                 Button(texts.slopeLevel) { model.reportToilets(at: poi, level: .slopeLevel) }

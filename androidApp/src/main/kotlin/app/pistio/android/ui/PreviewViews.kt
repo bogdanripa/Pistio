@@ -1,0 +1,372 @@
+package app.pistio.android.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.pistio.android.AppViewModel
+import app.pistio.core.i18n.Speech
+import app.pistio.core.map.ResortMap
+import app.pistio.core.routing.Itinerary
+import app.pistio.core.routing.PreviewProblem
+import app.pistio.core.routing.PreviewSpot
+import app.pistio.core.routing.PreviewState
+import app.pistio.core.routing.PreviewStep
+import app.pistio.core.routing.RouteAdvice
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.roundToInt
+
+/** Warnings on the night panel. */
+private val Amber = Color(0xFFFFC46B)
+
+/** What a preview draws on the map: where it goes, where it would start, the way between them. */
+internal fun previewItems(p: PreviewState, map: ResortMap?): List<MapItem> = buildList {
+    // The slope or lift the question is about.
+    if (p.step == PreviewStep.ASK) p.wayId?.let { map?.ways?.get(it) }?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
+    if (p.step == PreviewStep.SHOW) p.route?.let { addAll(routeItems(it, map?.ways.orEmpty(), null)) }
+    add(MapItem.End(p.destination, start = false, p.destinationName))
+    if (p.step == PreviewStep.PICK && p.spot == PreviewSpot.READY) p.proposal?.let { add(MapItem.Snap(it.at)) }
+    if (p.step == PreviewStep.SHOW) p.start?.let { add(MapItem.End(it.at, start = true, "")) }
+}
+
+/**
+ * Previewing a route from afar (issue 227), over the map: the question, the start under a pin that stays still while the
+ * map moves, the route. One panel at the bottom; nothing here starts guidance.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: ResortMap?, control: MapControl) {
+    TrackScreen("route_preview")
+    val preview = vm.preview
+    // The view the question was asked over: Cancel goes back to it.
+    val before = remember { if (p.step == PreviewStep.ASK) control.save() else null }
+    var hintEnds by remember { mutableFloatStateOf(0f) }
+    var panelStarts by remember { mutableFloatStateOf(0f) }
+    var pinY by remember { mutableStateOf<Float?>(null) }
+    var steps by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+
+    fun cancel() {
+        control.restore(before)
+        preview.cancel()
+        // Back to the card they came from.
+        p.wayId?.let { id -> vm.selectedWay.value = map?.ways?.get(id) }
+        p.poiId?.let { id -> vm.selectedPoi.value = map?.pointsOfInterest?.firstOrNull { it.id == id } }
+    }
+    BackHandler { if (p.step == PreviewStep.ASK) cancel() else preview.back() }
+
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("route_preview")) {
+        val density = LocalDensity.current
+        val width = constraints.maxWidth.toFloat()
+        val height = constraints.maxHeight.toFloat()
+        val textRoom = maxHeight * 0.42f
+
+        // The camera, once the panel of this step has its place.
+        LaunchedEffect(p.step, height) {
+            if (p.step != PreviewStep.PICK) pinY = null
+            if (p.step == PreviewStep.SHOW) return@LaunchedEffect
+            steps = false
+            delay(80)
+            if (p.step == PreviewStep.ASK) {
+                // The destination under the panel, or off the screen: into view.
+                val at = control.pixel(p.destination)
+                val edge = with(density) { 60.dp.toPx() }
+                if (at == null || at.x < 0 || at.x > width || at.y < edge || at.y > panelStarts) control.put(p.destination, panelStarts * 0.6f, 13.0)
+            } else {
+                val y = (hintEnds + panelStarts) / 2 + with(density) { PIN_HEIGHT.toPx() } / 2
+                pinY = y
+                control.put(p.pickAt, y, 14.5)
+            }
+        }
+        LaunchedEffect(p.step, pinY) {
+            val y = pinY
+            if (p.step != PreviewStep.PICK || y == null) return@LaunchedEffect
+            control.moves.collectLatest {
+                preview.moving()
+                delay(300)
+                control.at(width / 2, y)?.let(preview::settled)
+            }
+        }
+        LaunchedEffect(p.step, p.start, p.route?.geometry, height, steps) {
+            if (p.step != PreviewStep.SHOW || steps) return@LaunchedEffect
+            delay(120)
+            control.frame(p.frame, with(density) { 32.dp.toPx() }, panelStarts)
+        }
+
+        if (p.step == PreviewStep.PICK) {
+            Text(p.hint(sp), style = MaterialTheme.typography.titleSmall, color = Color.White, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { hintEnds = it.positionInRoot().y + it.size.height }
+                    .statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth()
+                    .background(Brand.Navy.copy(alpha = 0.94f), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 14.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }.testTag("preview_hint"))
+            pinY?.let { y -> StartPin(width, y, up = p.spot == PreviewSpot.MOVING) }
+        }
+
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            if (p.step == PreviewStep.PICK) MapButtons(sp, onZoom = { by -> pinY?.let { control.zoom(by, width / 2, it) } }, onPan = control::pan)
+            Box(Modifier.onGloballyPositioned { panelStarts = it.positionInRoot().y }) {
+                NightPanel {
+                    when (p.step) {
+                        PreviewStep.ASK -> Ask(sp, p, textRoom, onIgnore = preview::ignoreClosed, onChoose = preview::choose, onCancel = ::cancel)
+                        PreviewStep.PICK -> Pick(sp, p, textRoom, onBack = preview::back) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            preview.confirm()
+                        }
+                        PreviewStep.SHOW -> Show(vm, sp, p, textRoom) { steps = true }
+                    }
+                }
+            }
+        }
+
+        val route = p.route
+        if (steps && route != null) {
+            var focused by remember(route) { mutableStateOf<Int?>(null) }
+            ModalBottomSheet(onDismissRequest = { steps = false }) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding().testTag("preview_steps")) {
+                    Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Blue, letterSpacing = 1.5.sp)
+                    Text(p.destinationName.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
+                    Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    p.closedWarning(sp)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309), modifier = Modifier.padding(top = 6.dp)) }
+                    Spacer(Modifier.padding(6.dp))
+                    RouteSteps(route, map?.ways.orEmpty(), focused, sp, closedNow = p::isClosed) { leg ->
+                        focused = leg
+                        // That part of the way above the sheet; tapped again, the whole way.
+                        val part = leg?.let { Itinerary.legs(route, map?.ways.orEmpty(), sp).getOrNull(it) }
+                            ?.let { route.geometry.subList(it.startIndex, minOf(it.endIndex + 1, route.geometry.size)) }
+                        control.frame(part ?: p.frame, with(density) { 32.dp.toPx() }, height * 0.45f)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val PIN_HEIGHT = 54.dp
+
+/** The start pin: its tip stays on one point of the screen, and lifts off a little while the map moves under it. */
+@Composable
+private fun StartPin(width: Float, tip: Float, up: Boolean) {
+    val density = LocalDensity.current
+    val picture = remember(density.density) { routePin(density.density, start = true).asImageBitmap() }
+    val lift by androidx.compose.animation.core.animateFloatAsState(if (up) with(density) { 10.dp.toPx() } else 0f, label = "pin")
+    Box(Modifier.offset { IntOffset((width / 2).roundToInt() - 4.dp.roundToPx(), tip.roundToInt() - 4.dp.roundToPx()) }.size(8.dp)
+        .background(Brand.Navy.copy(alpha = 0.55f), CircleShape))
+    Image(picture, null, Modifier.offset { IntOffset(((width - picture.width) / 2).roundToInt(), (tip - picture.height - lift).roundToInt()) }.testTag("preview_pin"))
+}
+
+/** Zoom, and the map moved by buttons for those who can't drag it (the arrows open on a tap). */
+@Composable
+private fun MapButtons(sp: Speech, onZoom: (Double) -> Unit, onPan: (Float, Float) -> Unit) {
+    var arrows by rememberSaveable { mutableStateOf(false) }
+    val step = with(LocalDensity.current) { 48.dp.toPx() }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+        if (arrows) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            MapButton(Icons.Filled.KeyboardArrowUp, sp.texts.previewMoveUp, "preview_up") { onPan(0f, -step) }
+            Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+                MapButton(Icons.Filled.KeyboardArrowLeft, sp.texts.previewMoveLeft, "preview_left") { onPan(-step, 0f) }
+                MapButton(Icons.Filled.KeyboardArrowRight, sp.texts.previewMoveRight, "preview_right") { onPan(step, 0f) }
+            }
+            MapButton(Icons.Filled.KeyboardArrowDown, sp.texts.previewMoveDown, "preview_down") { onPan(0f, step) }
+        } else Spacer(Modifier.width(1.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MapButton(Icons.Filled.OpenWith, sp.texts.previewMoveArrows, "preview_arrows", on = arrows) { arrows = !arrows }
+            MapButton(Icons.Filled.Add, sp.texts.previewZoomIn, "preview_zoom_in") { onZoom(1.0) }
+            MapButton(Icons.Filled.Remove, sp.texts.previewZoomOut, "preview_zoom_out") { onZoom(-1.0) }
+        }
+    }
+}
+
+@Composable
+private fun MapButton(icon: ImageVector, says: String, tag: String, on: Boolean = false, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(if (on) Brand.Teal else Brand.Navy.copy(alpha = 0.88f)).clickable(onClick = onClick).testTag(tag)
+        .semantics { contentDescription = says; role = Role.Button }, contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = if (on) Brand.Navy else Color.White, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** The words of a step: they scroll when the text is big, and the buttons under them stay. */
+@Composable
+private fun Words(room: Dp, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().heightIn(max = room).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
+
+@Composable
+private fun Ask(sp: Speech, p: PreviewState, room: Dp, onIgnore: (Boolean) -> Unit, onChoose: () -> Unit, onCancel: () -> Unit) {
+    Words(room) {
+        FitText(p.title(sp), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 4, modifier = Modifier.semantics { heading() }.testTag("preview_ask"))
+        Text(p.intro(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+        IgnoreClosed(sp, p.ignoreClosed, onIgnore)
+    }
+    Spacer(Modifier.size(8.dp))
+    Primary(sp.texts.previewChooseStart, "preview_choose", onClick = onChoose)
+    Quiet(sp.texts.cancel, "preview_cancel", Modifier.fillMaxWidth(), onCancel)
+}
+
+@Composable
+private fun Pick(sp: Speech, p: PreviewState, room: Dp, onBack: () -> Unit, onConfirm: () -> Unit) {
+    Words(room) {
+        End(sp.texts.previewStart, p.startLine(sp), Brand.Teal, "preview_start")
+        End(sp.texts.previewDestination, p.destinationName.replaceFirstChar { it.uppercase() }, Color.White, "preview_destination")
+    }
+    Spacer(Modifier.size(12.dp))
+    Primary(sp.texts.previewGetDirections, "preview_directions", enabled = p.spot == PreviewSpot.READY, onClick = onConfirm)
+    Quiet(sp.texts.back, "preview_back", Modifier.fillMaxWidth(), onBack)
+}
+
+/** "START / Near Chalet Kaya". */
+@Composable
+private fun End(label: String, name: String, color: Color, tag: String) {
+    Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag(tag)) {
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.85f), letterSpacing = 1.2.sp)
+        FitText(name, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3)
+    }
+}
+
+@Composable
+private fun Show(vm: AppViewModel, sp: Speech, p: PreviewState, room: Dp, onSteps: () -> Unit) {
+    val preview = vm.preview
+    val route = p.route
+    Words(room) {
+        Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp, modifier = Modifier.testTag("preview_label"))
+        FitText(p.destinationName.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3)
+        Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+        if (route != null) {
+            Text(RouteAdvice.about(route.duration), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = Color.White, modifier = Modifier.testTag("preview_time"))
+            Text(RouteAdvice.detailLine(route, sp), style = MaterialTheme.typography.titleSmall, color = Color.White)
+            p.closedWarning(sp)?.let { Warning(it, "preview_closed_warning") }
+            RouteAdvice.avoidedLine(route, sp)?.let { Warning(it, "preview_avoided") }
+            RouteAdvice.closedLine(route, sp)?.let { Warning(it, "preview_hours") }
+        } else if (p.working) Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(18.dp), color = Brand.Teal, strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(sp.texts.previewWorking, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+        }
+        p.problemLine(sp)?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = Amber, modifier = Modifier.padding(vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("preview_problem")) }
+        p.liveNote(sp)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.testTag("preview_live_note")) }
+        IgnoreClosed(sp, p.ignoreClosed, preview::ignoreClosed)
+        if (p.arrived) Text(sp.texts.previewYoureHere, style = MaterialTheme.typography.titleSmall, color = Brand.Teal)
+    }
+    Spacer(Modifier.size(8.dp))
+    // The next thing they'd want: the real way, now that they're here; the way out of a problem; the steps.
+    val fixesItself = p.problem == PreviewProblem.SAME_PLACE || p.problem == PreviewProblem.NO_WAY
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (p.arrived) Primary(sp.texts.previewNavigateNow, "preview_navigate", onClick = vm::navigateFromPreview)
+        when {
+            p.problem == PreviewProblem.CLOSED_NOW -> Primary(sp.texts.previewUseClosed, "preview_use_closed", onClick = preview::useClosed)
+            fixesItself -> Primary(sp.texts.previewChangeStart, "preview_change", onClick = preview::changeStart)
+            p.problem != null -> Primary(sp.texts.tryAgain, "preview_retry", onClick = preview::retry)
+            p.arrived -> Second(sp.texts.previewShowSteps, "preview_show_steps", Modifier.fillMaxWidth(), route != null, onSteps)
+            else -> Primary(sp.texts.previewShowSteps, "preview_show_steps", enabled = route != null, onClick = onSteps)
+        }
+        EvenButtons(Modifier.fillMaxWidth()) {
+            if (!fixesItself) Second(sp.texts.previewChangeStart, "preview_change", onClick = preview::changeStart)
+            if (p.routes.size > 1) Quiet(sp.texts.previewOtherWay, "preview_other_way") { preview.choose((p.chosen + 1) % p.routes.size) }
+            Quiet(sp.texts.done, "preview_done", onClick = preview::done)
+        }
+    }
+}
+
+@Composable
+private fun Warning(text: String, tag: String) = Text("⚠ $text", style = MaterialTheme.typography.bodyMedium, color = Amber, modifier = Modifier.testTag(tag))
+
+/** The whole row is the switch. */
+@Composable
+private fun IgnoreClosed(sp: Speech, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange).testTag("preview_ignore_closed"),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(sp.texts.previewIgnoreClosed, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f).padding(end = 12.dp))
+        Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Teal, checkedThumbColor = Brand.Navy,
+            uncheckedTrackColor = Color.White.copy(alpha = 0.12f), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.White.copy(alpha = 0.6f)))
+    }
+}
+
+@Composable
+private fun Primary(label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag), enabled = enabled,
+        colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy,
+            disabledContainerColor = Color.White.copy(alpha = 0.16f), disabledContentColor = Color.White.copy(alpha = 0.6f))) {
+        Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+    }
+
+@Composable
+private fun Second(label: String, tag: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
+    OutlinedButton(onClick, modifier.heightIn(min = 48.dp).testTag(tag), enabled = enabled, border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text(label, fontWeight = FontWeight.Bold) }
+
+@Composable
+private fun Quiet(label: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    TextButton(onClick, modifier.heightIn(min = 48.dp).testTag(tag), colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(label, fontWeight = FontWeight.Bold) }

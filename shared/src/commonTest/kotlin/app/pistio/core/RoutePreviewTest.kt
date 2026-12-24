@@ -1,8 +1,6 @@
 package app.pistio.core
 
 import app.pistio.core.i18n.Speech
-import app.pistio.core.live.LiveBoard
-import app.pistio.core.map.MapWay
 import app.pistio.core.map.OperatingStatus
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PisteDifficulty
@@ -12,7 +10,6 @@ import app.pistio.core.telemetry.Telemetry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -177,14 +174,13 @@ class RoutePreviewTest {
 
     @Test fun theLiftsHoursCountInBothModes() {
         val hours = LiftHours.today(sample, phone.now, null)
-        // 3 in the morning there or not, the same for both: what matters is that the switch doesn't touch it.
         phone.conditions = RoutingConditions(phone.now, departAt = phone.now, liftHours = hours, closedWays = setOf(id("ursul")))
         val open = phone.conditions.ignoringClosedForNow()
         assertEquals(hours, open.liftHours)
         assertTrue(open.closedForNow.isEmpty())
-        val night = 1_700_010_000.0 + 12 * 3600 // well after closing in every zone of the sample? checked below
+        // Around the clock: there's always a way, and at night it says that the lifts are closed.
         val r = Router(sample).let { r -> (0..23).map { h -> r.directions(SampleResort.bottom, sample.nearestNode(cabana)!!, SkierProfile.ADVANCED,
-            phone.conditions.copy(departAt = night + h * 3600.0).ignoringClosedForNow()) } }
+            phone.conditions.copy(departAt = phone.now + h * 3600.0).ignoringClosedForNow()) } }
         assertTrue(r.any { it!!.liftsClosed } && r.all { it != null })
     }
 

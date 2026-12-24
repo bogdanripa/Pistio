@@ -36,7 +36,7 @@ Pistio pays attention so you don’t have to. It knows roughly where you are, sl
 - **Knows when you’re skiing.** Your day starts when you’re clearly on a lift or slope and ends when you clearly leave.
 - **Knows who’s near.** Friends arriving, a friend already skiing here, your crew splitting up: you hear about it at the right moment.
 - **Knows the mountain right now.** Live lift queues, real conditions at the top (not in town), and ETAs that use your own pace and today’s crowd.
-- **Aware of every resort, even from your sofa.** Explore any resort from home: slopes, lifts, weather, multi-day forecast, webcams, how many Pistio skiers are there today. Two states only, home or in a resort; Start appears only when you’re physically there.
+- **Aware of every resort, even from your sofa.** Explore any resort from home: slopes, lifts, weather, multi-day forecast, webcams, how many Pistio skiers are there today, and how you’d get from the hotel to that restaurant (a route preview from any start you pick). Two states only, home or in a resort; Start appears only when you’re physically there.
 
 ## Effortless
 

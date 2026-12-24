@@ -45,7 +45,7 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
             else -> texts.wcStairsOrNotNobody to Color(PisteMapStyle.WC.toInt())
         }
         Text(line, color = colour, style = MaterialTheme.typography.titleSmall)
-        // Null when I'm not here (exploring another area): nothing to take me there from.
+        // From afar this previews the way, from a start picked on the map.
         onGo?.let { go -> Button(onClick = go, modifier = Modifier.fillMaxWidth()) { Text(texts.takeMeThere) } }
         Text(texts.beenToTheToiletsHere, style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

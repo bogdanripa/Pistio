@@ -456,6 +456,8 @@ class AppContainer(app: Application) {
             n.paceBook = { pace.value }
             n.friendFixes = { friends.friends.value.map { FriendFix(it.id, it.name, it.position, it.ability.profile, it.updatedAt, it.battery, it.sharingPaused) } }
         }
+    /** A route between two places on the map, planned from afar (issue 227). */
+    val previews = Previews(scope, mapState, ::conditions, navigator::profile, ::speech)
     val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator, ::speech)
     /** Share a ride / follow a friend's: polled right after friends' locations. */
     val rideShares = RideShareController(app, server, scope, navigator, mapState, ::speech,
@@ -528,6 +530,11 @@ class AppContainer(app: Application) {
             ProblemReport.correction(c, client, mapState.value?.first?.takeIf { it.id == c.resortId })?.let(problems::submit)
         }
         scope.launch { mapState.collect { navigator.mapChanged() } }
+        // A route being previewed follows the map, what's closed, the connection and the skier's settings.
+        scope.launch(Dispatchers.Main) {
+            combine(mapState, contributions.all, boards.byArea, settings.state.map { it.routePrefs }.distinctUntilChanged(), Connectivity.online) { _, _, _, _, _ -> }
+                .collect { previews.preview.refresh() }
+        }
         social.onNewFriends = ::announceNewFriends
         scope.launch { tracker.state.map { it.lastPoint?.time }.distinctUntilChanged().collect { events.moved() } }
         friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }

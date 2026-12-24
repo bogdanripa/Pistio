@@ -1,0 +1,444 @@
+import MapKit
+import Shared
+import SwiftUI
+
+/// What a preview draws on the map: where it goes, where it would start, the way between them.
+struct PreviewOverlay: MapContent {
+    let p: PreviewState
+    let ways: [String: MapWay]
+    let focus: Int?
+
+    var body: some MapContent {
+        // The slope or lift the question is about.
+        if p.step == .ask, let id = p.wayId, let way = ways[id] {
+            MapPolyline(coordinates: way.geometry.map(\.cl))
+                .stroke(Color.brandTeal.opacity(0.6), style: StrokeStyle(lineWidth: 14, lineCap: .round, lineJoin: .round))
+        }
+        if p.step == .show, let route = p.route { RouteOverlay(route: route, ways: ways, focus: focus) }
+        Annotation("", coordinate: p.destination.cl, anchor: .bottom) { RoutePin(start: false).accessibilityHidden(true) }
+        // Where it would really start, when the spot under the pin isn't on a slope.
+        if p.step == .pick, p.spot == .ready, let s = p.proposal {
+            Annotation("", coordinate: s.at.cl, anchor: .center) {
+                Circle().fill(Color.brandTeal).frame(width: 12, height: 12).padding(3)
+                    .background(Circle().fill(.white)).padding(2).background(Circle().fill(Color.brandNavy)).accessibilityHidden(true)
+            }
+        }
+        if p.step == .show, let s = p.start {
+            Annotation("", coordinate: s.at.cl, anchor: .bottom) { RoutePin(start: true).accessibilityHidden(true) }
+        }
+    }
+}
+
+/// The ends of a previewed route: teal with a dot where it starts, navy with a flag where it goes. The tail's tip is the spot.
+struct RoutePin: View {
+    let start: Bool
+    static let size = CGSize(width: 40, height: 52)
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Triangle().fill(.white).frame(width: 18, height: 18).frame(maxHeight: .infinity, alignment: .bottom)
+            Circle().fill(start ? Color.brandTeal : Color.brandNavy).padding(3).background(Circle().fill(.white)).frame(width: 40, height: 40)
+                .overlay {
+                    if start { Circle().fill(Color.brandNavy).frame(width: 12, height: 12) }
+                    else { Image(systemName: "flag.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(.white) }
+                }
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.35), radius: 3, y: 1.5)
+    }
+
+    private struct Triangle: Shape {
+        func path(in r: CGRect) -> Path {
+            Path { p in
+                p.move(to: CGPoint(x: r.minX, y: r.minY))
+                p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+                p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+                p.closeSubpath()
+            }
+        }
+    }
+}
+
+/// The preview over the Ski map, and what makes it start again or end. Its own modifier: SkiView's chain is as long as
+/// the compiler can take.
+struct PreviewLayer: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var camera: MapCameraPosition
+    @Binding var poi: PointOfInterest?
+    @Binding var focus: Int?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if let p = model.previews.state {
+                    PreviewScreen(p: p, camera: $camera, poi: $poi, focus: $focus).transition(.opacity)
+                }
+            }
+            .onChange(of: model.fromAfar, initial: true) { _, afar in model.previews.preview.atResort(here: !afar) }
+            .onChange(of: model.settings.routePrefs) { _, _ in model.previews.preview.refresh() }
+            .onChange(of: Connectivity.shared.online) { _, _ in model.previews.preview.refresh() }
+    }
+}
+
+/// Previewing a route from afar (issue 227): the question, the start under a pin that stays still while the map moves,
+/// the route. One panel at the bottom; nothing here starts guidance.
+private struct PreviewScreen: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var still
+    let p: PreviewState
+    @Binding var camera: MapCameraPosition
+    @Binding var poi: PointOfInterest?
+    @Binding var focus: Int?
+    /// Frames on the screen (`.global`).
+    @State private var whole = CGRect.zero
+    @State private var panel = CGRect.zero
+    @State private var hint = CGRect.zero
+    @State private var pin: CGPoint?
+    @State private var steps = false
+    @State private var arrows = false
+    @State private var confirmed = 0
+    /// The view the question was asked over: Cancel goes back to it.
+    @State private var before: MapCamera?
+
+    private var preview: RoutePreview { model.previews.preview }
+    private var sp: Speech { model.speech }
+
+    var body: some View { trackedBody.tracked("PreviewScreen") }
+
+    private var trackedBody: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear.allowsHitTesting(false).onFrame { whole = $0 }
+            if let pin, p.step == .pick { startPin(pin).allowsHitTesting(false) }
+            VStack(spacing: 0) {
+                if p.step == .pick { hintBubble }
+                Spacer(minLength: 0)
+                if p.step == .pick { mapButtons }
+                Group {
+                    switch p.step {
+                    case .ask: ask
+                    case .pick: pick
+                    default: show
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .nightPanel()
+                .onFrame { panel = $0 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("previewPanel")
+            }
+            // As the map's other cards: bigger than this they would cover the whole map. The steps follow every size.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        }
+        .sensoryFeedback(.success, trigger: confirmed)
+        .onAppear { if p.step == .ask { before = model.previews.camera.seen } }
+        .onDisappear { model.previews.camera.pin = nil; focus = nil }
+        .task(id: p.step) { await place() }
+        .task(id: framed) { await frameRoute() }
+        .onChange(of: focus) { _, leg in look(at: leg) }
+        .sheet(isPresented: $steps, onDismiss: { focus = nil }) { stepsSheet }
+    }
+
+    // MARK: the camera
+
+    private func go(_ to: MapCameraPosition?) {
+        guard let to else { return }
+        withAnimation(still ? nil : .easeInOut(duration: 0.5)) { camera = to }
+    }
+
+    /// Once the panel of this step has its place, and the card it was asked from has gone.
+    private func place() async {
+        if p.step != .pick { pin = nil; model.previews.camera.pin = nil }
+        if p.step == .show { return }
+        steps = false
+        try? await Task.sleep(for: .milliseconds(p.step == .ask ? 600 : 250))
+        guard !Task.isCancelled else { return }
+        let map = model.previews.camera
+        if p.step == .ask {
+            // The destination under the panel, or off the screen: into view.
+            let clear = CGRect(x: whole.minX, y: whole.minY + 56, width: whole.width, height: max(panel.minY - whole.minY - 56, 1))
+            if let at = map.point(p.destination), clear.contains(at) { return }
+            go(map.put(p.destination, at: CGPoint(x: clear.midX, y: clear.minY + clear.height * 0.6), widest: 12))
+        } else {
+            let at = CGPoint(x: whole.midX, y: (hint.maxY + panel.minY) / 2 + RoutePin.size.height / 2)
+            pin = at
+            go(map.aim(p.pickAt, at: at))
+        }
+    }
+
+    /// Changes when there's something else to show whole.
+    private var framed: String {
+        guard p.step == .show else { return "" }
+        let r = p.route
+        return "\(p.start?.at.latitude ?? 0) \(p.start?.at.longitude ?? 0) \(r?.geometry.count ?? 0) \(r?.distance ?? 0) \(steps) \(Int(panel.minY / 40))"
+    }
+
+    private func frameRoute() async {
+        guard p.step == .show, !steps else { return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        go(model.previews.camera.frame(p.frame, in: CGRect(x: whole.minX, y: whole.minY, width: whole.width, height: max(panel.minY - whole.minY, 80))))
+    }
+
+    /// A tapped step above the sheet; tapped again, the whole way.
+    private func look(at leg: Int?) {
+        guard steps, let route = p.route else { return }
+        var points = p.frame
+        if let leg {
+            let legs = Itinerary.shared.legs(route: route, ways: model.map?.ways ?? [:], sp: sp)
+            if leg < legs.count { points = Array(route.geometry[Int(legs[leg].startIndex)...min(Int(legs[leg].endIndex), route.geometry.count - 1)]) }
+        }
+        go(model.previews.camera.frame(points, in: CGRect(x: whole.minX, y: whole.minY, width: whole.width, height: whole.height * 0.5)))
+    }
+
+    private func cancel() {
+        if let before { go(.camera(before)) }
+        let (way, place) = (p.wayId, p.poiId)
+        preview.cancel()
+        // Back to the card they came from, over the same map.
+        if let way, let w = model.map?.ways[way] {
+            model.previews.holdCamera = true
+            model.selectedWay = w
+        } else if let place { poi = model.map?.pointsOfInterest.first { $0.id == place } }
+    }
+
+    // MARK: over the map
+
+    private var hintBubble: some View {
+        Text(p.hint(sp: sp)).font(.body(16, .semibold)).foregroundStyle(.white).fitLines(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18).padding(.vertical, 14)
+            .background(Color.brandNavy.opacity(0.94), in: RoundedRectangle(cornerRadius: 20))
+            .padding(.horizontal, 12).padding(.top, 8)
+            .onFrame { hint = $0 }
+            .accessibilityIdentifier("previewHint")
+            .onChange(of: p.spot) { _, spot in if spot == .tooFar { AccessibilityNotification.Announcement(p.hint(sp: sp)).post() } }
+    }
+
+    /// Its tip stays on one point of the screen, and lifts off a little while the map moves under it.
+    private func startPin(_ at: CGPoint) -> some View {
+        GeometryReader { g in
+            let o = g.frame(in: .global).origin
+            Circle().fill(Color.brandNavy.opacity(0.55)).frame(width: 8, height: 8).position(x: at.x - o.x, y: at.y - o.y)
+            RoutePin(start: true)
+                .position(x: at.x - o.x, y: at.y - o.y - RoutePin.size.height / 2)
+                .offset(y: p.spot == .moving && !still ? -10 : 0)
+                .animation(.spring(response: 0.25, dampingFraction: 0.6), value: p.spot == .moving)
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Zoom, and the map moved by buttons for those who can't drag it (the arrows open on a tap).
+    private var mapButtons: some View {
+        HStack(alignment: .bottom) {
+            if arrows {
+                VStack(spacing: 0) {
+                    mapButton("chevron.up", sp.texts.previewMoveUp, "previewUp") { go(model.previews.camera.pan(0, -48)) }
+                    HStack(spacing: 48) {
+                        mapButton("chevron.left", sp.texts.previewMoveLeft, "previewLeft") { go(model.previews.camera.pan(-48, 0)) }
+                        mapButton("chevron.right", sp.texts.previewMoveRight, "previewRight") { go(model.previews.camera.pan(48, 0)) }
+                    }
+                    mapButton("chevron.down", sp.texts.previewMoveDown, "previewDown") { go(model.previews.camera.pan(0, 48)) }
+                }
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: 8) {
+                mapButton("arrow.up.and.down.and.arrow.left.and.right", sp.texts.previewMoveArrows, "previewArrows", on: arrows) { withAnimation(.snappy) { arrows.toggle() } }
+                mapButton("plus", sp.texts.previewZoomIn, "previewZoomIn") { go(model.previews.camera.zoom(2)) }
+                mapButton("minus", sp.texts.previewZoomOut, "previewZoomOut") { go(model.previews.camera.zoom(0.5)) }
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+    }
+
+    private func mapButton(_ icon: String, _ says: String, _ id: String, on: Bool = false, tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            Image(systemName: icon).font(.system(size: 18, weight: .bold)).foregroundStyle(on ? Color.brandNavy : .white)
+                .frame(width: 48, height: 48).background(on ? Color.brandTeal : Color.brandNavy.opacity(0.88), in: Circle())
+        }
+        .buttonStyle(TilePress())
+        .accessibilityLabel(says).accessibilityIdentifier(id)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    // MARK: the panel
+
+    private var ask: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Words(most: whole.height * 0.42) {
+                Text(p.title(sp: sp)).font(.body(21, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("previewAsk")
+                Text(p.intro(sp: sp)).font(.body(15)).foregroundStyle(.white.opacity(0.8)).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                ignoreClosed
+            }
+            primary(sp.texts.previewChooseStart, "previewChoose") { preview.choose() }
+            quiet(sp.texts.cancel, "previewCancel") { cancel() }
+        }
+    }
+
+    private var pick: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Words(most: whole.height * 0.36) {
+                end(sp.texts.previewStart, p.startLine(sp: sp), .brandTeal, "previewStart")
+                end(sp.texts.previewDestination, sentence(p.destinationName), .white, "previewDestination")
+            }
+            primary(sp.texts.previewGetDirections, "previewDirections", enabled: p.spot == .ready) { confirmed += 1; preview.confirm() }
+            quiet(sp.texts.back, "previewBack") { preview.back() }
+        }
+    }
+
+    /// "START / Near Chalet Kaya".
+    private func end(_ label: String, _ name: String, _ color: Color, _ id: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label.uppercased()).font(.body(11, .bold)).tracking(1.2).foregroundStyle(color.opacity(0.85))
+            Text(name).font(.body(17, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine).accessibilityIdentifier(id)
+    }
+
+    private var show: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Words(most: whole.height * 0.42) { routeWords }
+            routeButtons
+        }
+    }
+
+    @ViewBuilder private var routeWords: some View {
+        Text(sp.texts.previewLabel.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal).accessibilityIdentifier("previewLabel")
+        Text(sentence(p.destinationName)).font(.body(17, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+        line(p.fromLine(sp: sp), .white.opacity(0.8))
+        if let route = p.route {
+            Text(RouteAdvice.shared.about(seconds: route.duration)).font(.display(30)).foregroundStyle(.white).accessibilityIdentifier("previewTime")
+            line(RouteAdvice.shared.detailLine(route: route, sp: sp), .white, .bold)
+            if let t = p.closedWarning(sp: sp) { line("⚠ " + t, Self.amber).accessibilityIdentifier("previewClosedWarning") }
+            if let t = RouteAdvice.shared.avoidedLine(route: route, sp: sp) { line("⚠ " + t, Self.amber) }
+            if let t = RouteAdvice.shared.closedLine(route: route, sp: sp) { line("⚠ " + t, Self.amber) }
+        } else if p.working {
+            HStack(spacing: 10) { ProgressView().tint(Color.brandTeal); line(sp.texts.previewWorking, .white) }.padding(.vertical, 6)
+        }
+        if let t = p.problemLine(sp: sp) { line(t, Self.amber, .bold).padding(.vertical, 4).accessibilityIdentifier("previewProblem") }
+        if let t = p.liveNote(sp: sp) { line(t, .white.opacity(0.7)).accessibilityIdentifier("previewLiveNote") }
+        ignoreClosed
+        if p.arrived { line(sp.texts.previewYoureHere, .brandTeal, .bold) }
+    }
+
+    /// The next thing they'd want: the real way, now that they're here; the way out of a problem; the steps.
+    @ViewBuilder private var routeButtons: some View {
+        let another = p.problem == .samePlace || p.problem == .noWay
+        if p.arrived { primary(sp.texts.previewNavigateNow, "previewNavigate") { model.navigateFromPreview() } }
+        if p.problem == .closedNow {
+            primary(sp.texts.previewUseClosed, "previewUseClosed") { preview.useClosed() }
+        } else if another {
+            primary(sp.texts.previewChangeStart, "previewChange") { preview.changeStart() }
+        } else if p.problem != nil {
+            primary(sp.texts.tryAgain, "previewRetry") { preview.retry() }
+        } else if p.arrived {
+            second(sp.texts.previewShowSteps, "previewShowSteps", wide: true) { steps = true }.disabled(p.route == nil)
+        } else {
+            primary(sp.texts.previewShowSteps, "previewShowSteps", enabled: p.route != nil) { steps = true }
+        }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { otherButtons(change: !another, wide: false) }
+            VStack(spacing: 8) { otherButtons(change: !another, wide: true) }
+        }
+    }
+
+    @ViewBuilder private func otherButtons(change: Bool, wide: Bool) -> some View {
+        if change { second(sp.texts.previewChangeStart, "previewChange", wide: wide) { preview.changeStart() } }
+        if !wide { Spacer(minLength: 0) }
+        if p.routes.count > 1 {
+            quiet(sp.texts.previewOtherWay, "previewOtherWay", wide: wide) { preview.choose(way: (p.chosen + 1) % Int32(p.routes.count)) }
+        }
+        quiet(sp.texts.done, "previewDone", wide: wide) { preview.done() }
+    }
+
+    private static let amber = Color(red: 1, green: 196 / 255, blue: 107 / 255)
+
+    private func line(_ text: String, _ color: Color, _ weight: Font.Weight = .medium) -> some View {
+        Text(text).font(.body(15, weight)).foregroundStyle(color).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var ignoreClosed: some View {
+        Toggle(isOn: Binding(get: { p.ignoreClosed }, set: { preview.ignoreClosed(on: $0) })) {
+            Text(sp.texts.previewIgnoreClosed).font(.body(15, .semibold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+        }
+        .tint(Color.brandTeal).frame(minHeight: 52).padding(.trailing, 2)
+        .accessibilityIdentifier("previewIgnoreClosed")
+    }
+
+    private func primary(_ label: String, _ id: String, enabled: Bool = true, tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            Text(label).font(.body(18, .bold)).foregroundStyle(enabled ? Color.brandNavy : .white.opacity(0.6)).multilineTextAlignment(.center)
+                .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 56)
+                .background(enabled ? Color.brandTeal : .white.opacity(0.16), in: Capsule())
+        }
+        .buttonStyle(TilePress()).disabled(!enabled).accessibilityIdentifier(id)
+    }
+
+    private func second(_ label: String, _ id: String, wide: Bool = false, tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 18).frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
+                .overlay(Capsule().stroke(.white.opacity(0.6), lineWidth: 1.5)).contentShape(Capsule())
+        }
+        .buttonStyle(TilePress()).accessibilityIdentifier(id)
+    }
+
+    private func quiet(_ label: String, _ id: String, wide: Bool = true, tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 8).frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(TilePress()).accessibilityIdentifier(id)
+    }
+
+    // MARK: the steps
+
+    private var stepsSheet: some View {
+        NavigationStack {
+            List {
+                if let route = p.route {
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(sp.texts.previewLabel.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandLink)
+                            Text(sentence(p.destinationName)).font(.body(20, .bold)).foregroundStyle(Color.brandInk).fixedSize(horizontal: false, vertical: true)
+                            Text(p.fromLine(sp: sp)).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let t = p.closedWarning(sp: sp) {
+                            Label(t, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(.orange)
+                        }
+                    }
+                    Section { RouteStepsView(route: route, focus: $focus, closedNow: { p.isClosed(leg: $0) }) }
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(sp.texts.done) { steps = false } } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        .accessibilityIdentifier("previewSteps")
+    }
+}
+
+/// The words of a step: they scroll when the text is big, and the buttons under them stay.
+private struct Words<Content: View>: View {
+    let most: CGFloat
+    @ViewBuilder let content: Content
+    @State private var needs: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) { content }.frame(maxWidth: .infinity, alignment: .leading)
+                .background(GeometryReader { g in Color.clear.onChange(of: g.size.height, initial: true) { _, h in needs = h } })
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(max(needs, 1), max(most, 120)))
+    }
+}
+
+private extension View {
+    /// Tells where this is on the screen, now and whenever that changes.
+    func onFrame(_ tell: @escaping (CGRect) -> Void) -> some View {
+        background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .global), initial: true) { _, f in tell(f) } })
+    }
+}

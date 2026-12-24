@@ -161,6 +161,9 @@ final class AppModel {
     /// Voice guidance and voice requests; set up in init (needs `self`).
     @ObservationIgnored private var _navigator: Navigator?
     var navigator: Navigator { _navigator! }
+    /// A route between two places on the map, planned from afar.
+    @ObservationIgnored private var _previews: Previews?
+    var previews: Previews { _previews! }
     @ObservationIgnored private var _watch: WatchBridge?
     var watch: WatchBridge { _watch! }
     /// nil while AppModel is still being set up.
@@ -230,6 +233,7 @@ final class AppModel {
             return self.resorts.currentInfo != nil && !self.autoResort.away && !self.autoResort.browsing
         }
         _navigator = Navigator(model: self)
+        _previews = Previews(model: self)
         _regroup = RegroupController(model: self)
         _rideShares = RideShareStore(model: self)
         _watch = WatchBridge(model: self)
@@ -1037,7 +1041,7 @@ final class AppModel {
     private(set) var mapLabels: [MapLabel] = []
 
     private func refreshMap() {
-        guard let base = resorts.current else { map = nil; router = nil; mapLabels = []; return }
+        guard let base = resorts.current else { map = nil; router = nil; mapLabels = []; _previews?.preview.refresh(); return }
         let m = Perf.time("area.applyCorrections") { PistioCore.shared.applyCorrections(map: base, contributions: contributions.items(for: base.id),
                                                    now: Date().epoch) }
         if map?.id != m.id {
@@ -1061,6 +1065,7 @@ final class AppModel {
         MapLayerCache.shared.prepare(m, labels: mapLabels, closed: drawnClosed)
         friends.refresh(around: m)
         _navigator?.mapChanged()
+        _previews?.preview.refresh()
     }
 
     @ObservationIgnored private var drawnClosed: Set<String> = []

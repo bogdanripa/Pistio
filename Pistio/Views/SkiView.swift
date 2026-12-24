@@ -74,6 +74,8 @@ struct SkiView: View {
     @State private var shownFriend: String?
     @State private var spotlight: String?
     @State private var showConditions = false
+    /// The step of a previewed route that's shown on its own.
+    @State private var previewStep: Int?
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var largeText: Bool { typeSize.isAccessibilitySize }
@@ -94,13 +96,15 @@ struct SkiView: View {
         @Bindable var model = model
         let _ = Perf.count("skiView.body")
         let drawerFull = model.recorder.isRecording && drawer == .full
+        // Previewing a route has the map to itself.
+        let previewing = model.previews.state != nil
         let skiing = model.friendsSkiing
         // START only when I'm really in the open area (a fresh fix inside it), however it was opened.
         let here = model.atShownArea
         let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed && !model.autoResort.browsing && !here
         ZStack(alignment: .bottom) {
             map.ignoresSafeArea(edges: .top)
-            VStack(spacing: 8) {
+            if !previewing { VStack(spacing: 8) {
                 // At the largest text sizes the search bar and the cards leave no room for two buttons one above the
                 // other: "my location" sits beside the microphone instead of under it.
                 // On a short phone too; with the drawer half way up there it has no room for either: they wait for the peek.
@@ -142,13 +146,13 @@ struct SkiView: View {
             }
             // The cards on the map stop growing at Accessibility Medium: bigger, they would cover the whole map and
             // still cut names. Sheets, lists and settings follow every size.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1) }
         }
         // Pinned to the bottom: cards that are too tall for a small screen grow under the search bar, never push it
         // (and the whole screen) up under the status bar. minHeight 0 makes the frame take the space it's offered
         // even when the cards want more (without it, a flexible frame grows to its content).
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
-        .overlay(alignment: .topTrailing) { if !drawerFull, !besideMic { locationButton } }
+        .overlay(alignment: .topTrailing) { if !drawerFull, !besideMic, !previewing { locationButton } }
         #if DEBUG
         .overlay(alignment: .bottomLeading) {
             Text("\(spanKm)").font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
@@ -165,16 +169,17 @@ struct SkiView: View {
         }
         #endif
         .safeAreaInset(edge: .top) {
-            if !drawerFull { topBar.dynamicTypeSize(...(compactHeight ? DynamicTypeSize.xLarge : .accessibility1)).transition(.move(edge: .top).combined(with: .opacity)) }
+            if !drawerFull, !previewing { topBar.dynamicTypeSize(...(compactHeight ? DynamicTypeSize.xLarge : .accessibility1)).transition(.move(edge: .top).combined(with: .opacity)) }
         }
         .sheet(isPresented: $showSearch) {
             SlopeSearchView { way in
                 showSearch = false
-                model.selectedWay = way
+                if model.previews.state == nil { model.selectedWay = way }
             }
         }
         .sheet(isPresented: $showRoute) { routeSheet }
         .modifier(RoutePicked(showSearch: $showSearch, showRoute: $showRoute))
+        .modifier(PreviewLayer(camera: $camera, poi: $selectedPoi, focus: $previewStep))
         // A tapped itinerary line: show that part above the sheet; tapped again, the whole way.
         .onChange(of: model.navigator.focusedLeg) { _, leg in
             guard let route = model.navigator.shownRoute else { return }
@@ -286,6 +291,7 @@ struct SkiView: View {
             }
         }
         .onChange(of: model.selectedWay?.id) { _, _ in
+            if model.previews.holdCamera { model.previews.holdCamera = false; return }
             if let way = model.selectedWay, let box = BoundingBox.companion.enclosing(coords: way.geometry) {
                 withAnimation { camera = .region(box.region) }
             }
@@ -333,7 +339,7 @@ struct SkiView: View {
         .onChange(of: model.recorder.isRecording) { _, _ in drawer = firstStop }
         .onChange(of: model.map?.id) { _, _ in
             // An area you zoomed into, or your own again after moving the map away: the camera stays where you put it.
-            guard model.map != nil else { return }
+            guard model.map != nil, model.previews.state == nil else { return }
             if model.autoResort.takeHoldCamera() || model.autoResort.browsing { return }
             #if DEBUG
             if let pin = Self.pinnedCamera { camera = .region(pin); return }
@@ -482,19 +488,23 @@ struct SkiView: View {
                 if let resort = model.map, let layers = MapLayerCache.shared.layers(for: resort) {
                     ResortOverlay(layers: layers, zoom: zoom, faded: tracking, stretch: stretch, view: viewBox)
                     PisteLabels(labels: layers.labels(zoom: zoom, view: viewBox, areas: otherAreas)) { id in
-                        selectedPoi = resort.pointsOfInterest.first { $0.id == id }
+                        if model.previews.state == nil { selectedPoi = resort.pointsOfInterest.first { $0.id == id } }
                     } onWay: { id in
-                        model.selectedWay = resort.ways[id]
+                        if model.previews.state == nil { model.selectedWay = resort.ways[id] }
                     }
                 }
                 if tracking {
                     TrackOverlay(lines: track.lines)
                 }
-                mapExtras
+                if let p = model.previews.state { PreviewOverlay(p: p, ways: model.map?.ways ?? [:], focus: previewStep) } else { mapExtras }
             }
-            .onMapCameraChange(frequency: .continuous) { _ in MapMotion.shared.moved() }
+            .onMapCameraChange(frequency: .continuous) { ctx in
+                MapMotion.shared.moved()
+                model.previews.mapMoves(proxy, ctx.camera)
+            }
             .onMapCameraChange(frequency: .onEnd) { ctx in
                 Perf.count("camera.end")
+                if let more = model.previews.mapRests(proxy, ctx.camera, byUser: camera.positionedByUser) { camera = more }
                 MapMotion.shared.zoom = MapZoom.of(ctx.region, width: geo.size.width)
                 MapMotion.shared.lines = model.map.flatMap { MapLayerCache.shared.layers(for: $0)?.lineCount } ?? 0
                 // In quarter steps: a pan (same zoom, give or take rounding) then changes nothing on the map.
@@ -519,12 +529,12 @@ struct SkiView: View {
                 settle?.cancel()
                 settle = Task {
                     try? await Task.sleep(for: .seconds(1))
-                    if !Task.isCancelled { model.autoResort.cameraSettled(view) }
+                    if !Task.isCancelled, model.previews.state == nil { model.autoResort.cameraSettled(view) }
                 }
             }
             // Tap a slope or lift (within ~22 points of the line) for its details.
             .onTapGesture { point in
-                guard let map = model.map, let c = proxy.convert(point, from: .local) else { return }
+                guard model.previews.state == nil, let map = model.map, let c = proxy.convert(point, from: .local) else { return }
                 // A finger is ~22 points wide: measure that on the map as it is now (the stored scale can lag).
                 let here = Coordinate(latitude: c.latitude, longitude: c.longitude)
                 let reach = proxy.convert(CGPoint(x: point.x + 22, y: point.y), from: .local)
@@ -1323,7 +1333,8 @@ private struct ExploreHooks: ViewModifier {
     }
 
     private func fit() {
-        guard let me = model.recorder.lastPoint?.coordinate else { return }
+        // A fix still on its way mustn't pull the map from under a preview's pin.
+        guard model.previews.state == nil, let me = model.recorder.lastPoint?.coordinate else { return }
         // Exploring an area near me (≤ 25 km): both in view. Farther (Madonna from Bucharest): just me, at a local
         // zoom; the whole way there would be a map of Europe. Explore stays open either way.
         if model.autoResort.browsing, let box = model.resorts.currentInfo?.box, box.expanded(metres: 25_000).contains(c: me) {
