@@ -20,6 +20,8 @@ second row (`tr-note`) with the same number. The slope or lift number is in a co
 
 `closes` is 16:30, the end of the hours the board gives for most lifts (they go from 15:45 to 16:50).
 
+`hours` are each lift's from the same board, read on 2026-12-24.
+
 Left out by the connector, as they're neither slopes nor lifts: Forest Zip Line Pra' Rodont, Pista Slittino Fevri (a sledge track),
 Dolomitica Star and DoloMitica Tour (tours made of several slopes).
 

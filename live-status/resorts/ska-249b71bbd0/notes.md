@@ -20,6 +20,8 @@ site links to it for the ski area.
   said "În funcțiune" at 17:52, after the chairlift's closing time (16:00).
 - If it often fails as "outdated", the site isn't built often enough: that's not a fault in the connector. Don't loosen the
   check; take the connector out and go back to blocked.
+- Hours: InfoAlpin still says lifts run at night, so the server closes them by `hours`. They're from the operator's notice of 2026-12-22:
+  the two lifts from town 8:00 to 17:00, the upper ones until 16:30.
 - Terms (https://www.infoalpin.ro/termeni-si-conditii/): "nu descărca automat paginile într-un volum care încarcă serverele"
   (no automatic downloading in a volume that loads the servers; three small pages per check don't), and "pentru orice altă
   folosire ai nevoie de acordul nostru scris" (other than personal use needs written agreement; we have none).
