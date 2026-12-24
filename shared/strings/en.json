@@ -1615,5 +1615,22 @@
   "newSlopesSwitch": "Find new slopes from my ski days",
   "newSlopesTitle": "You skied off our map",
   "newSlopesText": "When you ski between our slopes where the map shows nothing, Pistio sends that piece of your track. If several people ski the same way, it may be a slope we're missing. Other skiers never see whose track it was. You can turn this off in Settings.",
-  "newSlopesDont": "Don't send"
+  "newSlopesDont": "Don't send",
+  "addPlaceHere": "Add a restaurant or toilets here",
+  "addRestaurantHere": "At a place that's not here? Add it",
+  "addToiletsHere": "At toilets that aren't here? Add them",
+  "whatsHere": "What's here?",
+  "placeHere": "It goes on the map right where you're standing.",
+  "placeLooking": "Finding your exact spot…",
+  "placeUnsure": "GPS isn't sure where you are. Step into the open and try again.",
+  "placeMoving": "Stop right next to it, then add it.",
+  "placeKnown": "Already on the map here: {name}",
+  "placeRestaurant": "Restaurant",
+  "placeName": "Name on the sign (optional)",
+  "placeToilets": "Toilets inside?",
+  "placeStairs": "Any stairs?",
+  "placeNoStairs": "No stairs",
+  "placeShared": "On your map right away. Everyone gets it once another skier adds it too, or we've checked it.",
+  "placeAdded": "On your map: {name}",
+  "placeByYou": "Added by you. Everyone gets it once another skier adds it too, or we've checked it."
 }

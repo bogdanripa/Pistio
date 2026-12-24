@@ -284,6 +284,7 @@ struct LiveReportSheet: View {
                 }
                 ReportTiles(way: way)
                 NearbyReports()
+                AddPlaceRow(text: sp.texts.addPlaceHere)
                 Text(sp.texts.sharedWithSkiersAtThis)
                     .font(.caption).foregroundStyle(.secondary)
             }

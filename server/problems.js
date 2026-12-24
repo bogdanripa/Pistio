@@ -35,7 +35,7 @@ export function drawnLine(v) {
   return ok ? v.map((p) => p.map((n) => Math.round(n * 1e6) / 1e6)) : null;
 }
 
-export function problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, limit, resorts = { name: (id) => id }, log = console }) {
+export function problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, limit, resorts = { name: (id) => id }, places = null, log = console }) {
   const num = (v, max) => (typeof v === 'number' && Math.abs(v) <= max ? v : null);
   const REAL = `${worldSql('user_id')} = 'real'`;
   return {
@@ -63,10 +63,15 @@ export function problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, l
         const lat = num(b.lat, 90), lon = num(b.lon, 180);
         const area = str(b.area, 80), way = str(b.wayId, 160), poi = str(b.poiId, 160), client = str(b.client, 40);
         const line = drawnLine(b.line);
+        // A restaurant, bar or toilets the map misses goes to its own list (foundplaces.js); taken back, it leaves it.
+        const said = str(b.contributionId, 80);
+        const own = (event) => { log.log(JSON.stringify({ category: 'problems', event, client, waitedS: Math.round(t - at) })); return { ok: true }; };
+        if (places && b.place) { await places.add(me, { contribution: said, area, lat, lon, at }, b.place); return own('place'); }
+        if (places && b.takenBack === true && said && await places.takeBack(me, said)) return own('place_taken_back');
         const made = await q(
           `INSERT INTO problem_reports (id, user_id, kind, text, area, way_id, poi_id, contribution_id, lat, lon, client, at, created_at, line)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT (id) DO NOTHING`,
-          [id, me, b.kind, text, area, way, poi, str(b.contributionId, 80), lat, lon, client, at, t, line && JSON.stringify(line)]);
+          [id, me, b.kind, text, area, way, poi, said, lat, lon, client, at, t, line && JSON.stringify(line)]);
         log.log(JSON.stringify({ category: 'problems', event: made.rowCount ? 'stored' : 'repeat', kind: b.kind, client, waitedS: Math.round(t - at) }));
         // Where it was stays on the server: the email has the words and what they're about.
         if (made.rowCount && !isSandbox(me)) {

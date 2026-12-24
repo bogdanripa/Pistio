@@ -133,6 +133,7 @@ fun LiveReportSheet(vm: AppViewModel, sp: Speech) {
         }
         ReportTiles(vm, way, sp)
         NearbyReports(vm, sp, sp.texts.reportedNearYou)
+        AddPlaceRow(vm, sp, sp.texts.addPlaceHere)
         Text(sp.texts.sharedWithSkiersAtThis,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))

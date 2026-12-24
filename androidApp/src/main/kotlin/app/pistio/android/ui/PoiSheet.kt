@@ -22,9 +22,9 @@ import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.ToiletLevel
 
-/** A hut, bar or WC: what it is, whether the toilets need stairs, and a one-tap report to fix that. */
+/** A hut, bar or WC: what it is, whether the toilets need stairs, and a one-tap report to fix that. [onUndo]: I added it myself. */
 @Composable
-fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onReport: (ToiletLevel?) -> Unit, onProblem: () -> Unit = {}) {
+fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onReport: (ToiletLevel?) -> Unit, onProblem: () -> Unit = {}, onUndo: (() -> Unit)? = null) {
     TrackScreen("poi_sheet")
     val name = AppLanguage.speech.poiName(poi, map)
     Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -47,6 +47,11 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
         Text(line, color = colour, style = MaterialTheme.typography.titleSmall)
         // From afar this previews the way, from a start picked on the map.
         onGo?.let { go -> Button(onClick = go, modifier = Modifier.fillMaxWidth()) { Text(texts.takeMeThere) } }
+        // Only on my map so far: there's nobody to correct, but I can take it back.
+        if (onUndo != null) {
+            WithUndo(AppLanguage.speech, onUndo) { FixHint(texts.placeByYou, it) }
+            return@Column
+        }
         Text(texts.beenToTheToiletsHere, style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { onReport(ToiletLevel.SLOPE_LEVEL) }) { Text(texts.slopeLevel) }

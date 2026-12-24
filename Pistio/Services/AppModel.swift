@@ -938,7 +938,14 @@ final class AppModel {
         Diag.log("map_fix", "missing", ["lift": m.lift, "placed": m.placed, "named": !m.label.isEmpty])
     }
 
-    /// Undo of [notHere] or [addMissing]. `replan`: said next to a route, which may go that way again.
+    /// A restaurant, bar or toilets the map doesn't have, right where I'm standing.
+    func addPlace(_ m: MissingPlace, at spot: Coordinate) {
+        guard let map else { return }
+        contributions.submit(MapPlaces.shared.missing(m: m, at: spot, resortId: map.id, user: userId, now: Date().epoch))
+        Diag.log("map_fix", "place", ["kind": m.kind.name, "named": !m.name.isEmpty, "toilets": m.toilets?.name])
+    }
+
+    /// Undo of [notHere], [addMissing] or [addPlace]. `replan`: said next to a route, which may go that way again.
     func undoFix(_ c: Contribution, replan: Bool = false) {
         if replan { navigator.replanOnNextMap() }
         contributions.remove(c)
