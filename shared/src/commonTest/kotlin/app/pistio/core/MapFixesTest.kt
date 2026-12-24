@@ -1,0 +1,126 @@
+package app.pistio.core
+
+import app.pistio.core.community.*
+import app.pistio.core.i18n.Speech
+import app.pistio.core.map.PisteDifficulty
+import app.pistio.core.map.PisteLayers
+import app.pistio.core.map.ResortMap
+import app.pistio.core.map.WayDetails
+import app.pistio.core.routing.Router
+import app.pistio.core.routing.RoutingConditions
+import app.pistio.core.routing.SkierProfile
+import kotlin.test.*
+
+class MapFixesTest {
+    private val base = SampleResort.map()
+    private val lift = base.search("fortini").first()
+    private val red = base.search("53").first()
+    private val now = 10_000.0
+    private val sp = Speech.EN
+    private val book = ContributionBook()
+
+    private fun map() = base.applying(book.forResort(base.id), now)
+    private fun rows() = map().let { MapFixes.rows(WayDetails.of(lift, it, sp), it, book.all, sp) }
+    private fun route(m: ResortMap = map(), profile: SkierProfile = SkierProfile.INTERMEDIATE) =
+        Router(m).route(SampleResort.top, m.nearestNode(SampleResort.bottom)!!, profile, RoutingConditions(now))
+    private fun swipe(at: Coordinate = SampleResort.top) = MapFixes.notHere(red, at, lift, base.id, "me", now).also { book.submit(it, now) }
+
+    /** A fix every 10 m along [line], 5 m/s, dropping (or climbing) [drop] m in all. */
+    private fun track(vararg line: Coordinate, drop: Double = 300.0): List<TrackPoint> {
+        val points = line.toList().zipWithNext().flatMap { (a, b) ->
+            val n = (a.distanceTo(b) / 10).toInt()
+            (0 until n).map { Coordinate(a.latitude + (b.latitude - a.latitude) * it / n, a.longitude + (b.longitude - a.longitude) * it / n) }
+        } + line.last()
+        return points.mapIndexed { i, c -> TrackPoint(now + i * 2.0, c, 2000 - drop * i / points.size) }
+    }
+    /** West of everything the map has, from the top of the chair to its bottom. */
+    private val west = arrayOf(SampleResort.top, Coordinate(45.008, 24.995), Coordinate(45.003, 24.994), Coordinate(45.0, 25.0), Coordinate(45.0, 25.0003))
+    private fun add(m: MissingWay = MissingWay(difficulty = PisteDifficulty.INTERMEDIATE, label = "77 Vest")) =
+        MapFixes.missing(m, SampleResort.top, base.id, "me", now).also { book.submit(it, now) }
+    private fun ski(t: List<TrackPoint>) = MapFixes.drawn(book.all, t, map()).onEach { book.replace(it, now) }
+
+    @Test fun notHereLeavesTheCardAndTheRoutesButNotTheMap() {
+        assertTrue(rows().any { it.title == "Red 53 Lupului" && it.said == null })
+        val before = route()!!
+        assertTrue(before.steps.any { it.wayId == red.id })
+        assertFalse(MapFixes.breaks(before, map()))
+        val c = swipe()
+        assertTrue(MapFixes.breaks(before, map()))
+        assertFalse(route()!!.steps.any { it.wayId == red.id })
+        assertFalse(MapFixes.breaks(route()!!, map()))
+        assertEquals(listOf(c), rows().filter { it.title == "Red 53 Lupului" }.map { it.said }, "one grey row, to take back")
+        assertTrue(red.id in PisteLayers.build(map()).pistes.flatMap { it.wayIds }, "it may start somewhere else")
+        assertEquals(listOf(c), MapFixes.justSaid(book.all, base.id, now + 60))
+        book.remove(c.id)
+        assertTrue(route()!!.steps.any { it.wayId == red.id })
+        assertNull(rows().single { it.title == "Red 53 Lupului" }.said)
+    }
+
+    @Test fun notHereCountsOnlyAtThatSpot() {
+        swipe(at = SampleResort.bottom)
+        assertTrue(route()!!.steps.any { it.wayId == red.id })
+        assertNull(rows().single { it.title == "Red 53 Lupului" }.said)
+    }
+
+    @Test fun nobodyIsAskedToConfirmMyOwnFixes() {
+        swipe(); add()
+        assertTrue(book.pending(base.id).isEmpty())
+        assertTrue(book.votes(base.id, "me", now).isEmpty())
+        val sent = ProblemReport.correction(book.all[0], "test", base)!!
+        assertEquals("Not here, at the end of Chairlift Fortini: Red 53 Lupului", sent.text)
+        assertEquals("Missing on the map: Red 77 Vest", ProblemReport.correction(book.all[1], "test")!!.text)
+    }
+
+    @Test fun aMissingSlopeDrawsItselfOnceSkied() {
+        val c = add()
+        assertEquals("Red 77 Vest" to "Added by you. Ski it and it's on your map.", rows().last().let { it.title to it.detail })
+        assertTrue(ski(track(SampleResort.top, Coordinate(45.005, 25.002), SampleResort.bottom)).isEmpty(), "that was red 53")
+        assertTrue(ski(track(*west).take(60)).isEmpty(), "still on it")
+        assertTrue(ski(track(*west, drop = -300.0)).isEmpty(), "uphill")
+        val done = ski(track(*west)).single()
+        assertTrue(MapFixes.waiting(book.all, base.id).isEmpty())
+        val way = map().ways[MapFixes.wayId(c)]!!
+        assertEquals("77" to "Vest", way.ref to way.name)
+        assertTrue(way.length in 1450.0..1600.0, "${way.length}")
+        assertTrue(way.geometry.size < 12, "${way.geometry.size}")
+        assertTrue(rows().any { it.title == "Red 77 Vest" && it.said == null && it.ways == listOf(way) })
+        assertEquals(c.id, MapFixes.added(way, book.all)?.id)
+        assertContains(map().search("77"), way)
+        assertEquals(way.geometry, ProblemReport.correction(done, "test")!!.line)
+        // With everything else gone from the top, it's the way down; its ends are joined to the lift.
+        for (w in WayDetails.of(lift, base, sp).leadsTo) book.submit(MapFixes.notHere(w, SampleResort.top, lift, base.id, "me", now), now)
+        assertTrue(route()!!.steps.any { it.wayId == way.id })
+        book.remove(c.id)
+        assertFalse(way.id in map().ways)
+    }
+
+    @Test fun crossingAKnownSlopeDoesntEndIt() {
+        add()
+        // Across red 53 and blue 12 to the east, back at the bottom of Ursul.
+        val line = ski(track(SampleResort.top, Coordinate(45.0085, 24.996), Coordinate(45.0065, 25.012), Coordinate(45.0, 25.0103), SampleResort.ursulBottom)).single()
+        val m = MapFixes.missing(line)!!
+        assertTrue(Geo.pathLength(m.line) > 1500)
+    }
+
+    @Test fun oneSaidFromHomeWaitsForUs() {
+        add(MissingWay(lift = true, label = "Nou", note = "next to Fortini", placed = false))
+        assertTrue(ski(track(*west, drop = -300.0)).isEmpty())
+        assertEquals("Missing on the map: Chairlift Nou. next to Fortini", MapFixes.teamText(book.all.single()))
+    }
+
+    @Test fun theBookKeepsThemAcrossRestarts() {
+        swipe(); add(); ski(track(*west))
+        val again = ContributionBook(PistioJson.decodeContributions(PistioJson.encodeContributions(book.all)))
+        again.refresh(now + 1e7)
+        assertEquals(map().drawnKey, base.applying(again.all, now + 1e7).drawnKey)
+        assertEquals(1, base.applying(again.all, now + 1e7).notHere.size)
+    }
+
+    @Test fun takenBackBeforeItLeft() {
+        val c = swipe()
+        val box = ProblemOutbox(null)
+        box.add(ProblemReport.correction(c, "test")!!)
+        assertTrue(box.takeBack(c.id)); assertEquals(0, box.size)
+        assertFalse(box.takeBack(c.id))
+    }
+}

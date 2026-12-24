@@ -29,6 +29,10 @@ enum class ContributionKind(val isTemporary: Boolean, /** Seconds without re-con
     TOILETS(false, Double.POSITIVE_INFINITY),
     /** Doesn't run any more, ever. Anyone who knows the place can say so, from anywhere (see [ClosedForGood]). */
     CLOSED_FOR_GOOD(false, Double.POSITIVE_INFINITY),
+    /** A slope or lift the map puts at this spot and I don't see there; [Contribution.value]: the lift or slope I came from (see [MapFixes]). */
+    NOT_HERE(false, Double.POSITIVE_INFINITY),
+    /** One I see that the map doesn't have: a [MissingWay]. */
+    MISSING_WAY(false, Double.POSITIVE_INFINITY),
     // Temporary conditions
     CLOSURE(true, 3 * 3600.0),
     LONG_QUEUE(true, 45 * 60.0),
@@ -52,6 +56,8 @@ enum class ContributionKind(val isTemporary: Boolean, /** Seconds without re-con
         LANDMARK -> sp.texts.howToRecogniseIt
         TOILETS -> sp.texts.toilets
         CLOSED_FOR_GOOD -> sp.texts.closedForGood
+        NOT_HERE -> sp.texts.notHere
+        MISSING_WAY -> sp.texts.somethingMissing
         CLOSURE -> sp.texts.closed
         LONG_QUEUE -> sp.texts.longQueue
         CROWDING -> sp.texts.crowded
@@ -71,6 +77,9 @@ enum class ContributionKind(val isTemporary: Boolean, /** Seconds without re-con
 
     /** Goes to the server as this person's vote, and comes back as what everyone there says ([WayVote]). */
     val isShared: Boolean get() = isLiveReport || this == CLOSED_FOR_GOOD
+
+    /** Changes my own map at once and nobody else's: nothing for others to confirm ([MapFixes]). */
+    val isMine: Boolean get() = this == NOT_HERE || this == MISSING_WAY
 
     companion object {
         /** One-tap live reports, most common first (the order of the report grid). */
@@ -184,9 +193,15 @@ data class ModerationPolicy(
 
 /**
  * Applies verified permanent facts to the catalog. Unverified edits never touch the map, and
- * contributions never add routable geometry here — new connectors need moderator review.
+ * only what I added to my own map myself ([MapFixes]) adds routable geometry.
  */
 fun ResortMap.applying(contributions: List<Contribution>, now: Double, policy: ModerationPolicy = ModerationPolicy()): ResortMap {
+    // My own fixes: what I added first, so that "not here" can be said about it too.
+    val mine = contributions.filter { it.resortId == id && it.kind.isMine }
+    return MapFixes.cut(MapFixes.add(this, mine).corrected(contributions, now, policy), MapFixes.marks(mine))
+}
+
+private fun ResortMap.corrected(contributions: List<Contribution>, now: Double, policy: ModerationPolicy): ResortMap {
     val updated = ways.toMutableMap()
     val toiletReports = mutableListOf<Contribution>()
     for (c in contributions) {
@@ -357,7 +372,7 @@ class ContributionBook(initial: List<Contribution> = emptyList(), val policy: Mo
     fun forResort(resortId: String?): List<Contribution> = items.filter { it.resortId == resortId }
 
     fun pending(resortId: String?): List<Contribution> =
-        forResort(resortId).filter { it.status == ContributionStatus.PENDING && !it.kind.isShared }.sortedByDescending { it.createdAt }
+        forResort(resortId).filter { it.status == ContributionStatus.PENDING && !it.kind.isShared && !it.kind.isMine }.sortedByDescending { it.createdAt }
 
     fun activeReports(resortId: String?): List<Contribution> =
         forResort(resortId).filter { it.visibleReport(app.pistio.core.Time.now()) || (it.kind == ContributionKind.QUEUE_TIME && it.status == ContributionStatus.VERIFIED) }
@@ -420,6 +435,12 @@ class ContributionBook(initial: List<Contribution> = emptyList(), val policy: Mo
         diagnostics.merged(sent, snapshot, before != items, elapsedMs)
         return before != items
     }
+
+    /** Takes back a [ContributionKind.isMine] one: as if it was never said. */
+    fun remove(id: String) { items.removeAll { it.id == id && it.kind.isMine } }
+
+    /** The same one, with more known about it. */
+    fun replace(c: Contribution, now: Double) = mutate(c.id, now) { c }
 
     fun confirm(id: String, user: String, now: Double) =
         mutate(id, now) {

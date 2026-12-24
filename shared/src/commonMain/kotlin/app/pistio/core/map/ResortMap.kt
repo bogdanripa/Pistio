@@ -206,6 +206,10 @@ data class MapEdge(
     val boardsLift: Boolean,
 )
 
+/** The slope or lift [wayId] isn't at [at], says the skier whose map this is. */
+@Serializable
+data class NotHereMark(val wayId: String, val at: Coordinate)
+
 /** How far apart (m) two pieces of one slope can be drawn, as where a lift line or a road cuts it. */
 private const val SLOPE_PIECE_GAP = 60.0
 
@@ -226,6 +230,8 @@ data class ResortMap(
     val heightMarks: List<HeightMark> = emptyList(),
     /** The towns this area goes across, the best known first; empty when it has only one ([Towns.across]). */
     val towns: List<Town> = emptyList(),
+    /** What the skier said isn't where the map has it; the way onto it there is already gone from [edges]. */
+    val notHere: List<NotHereMark> = emptyList(),
 ) {
     /** Every node's height, estimated from the map alone (tagged heights, lifts going up, slopes going down). */
     val elevation: Elevation by lazy { Elevation.of(this) }

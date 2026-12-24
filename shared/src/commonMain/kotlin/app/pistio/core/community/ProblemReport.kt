@@ -52,6 +52,8 @@ data class ProblemReport(
     val coordinate: Coordinate? = null,
     /** "android 0.1.0", "ios 0.1.0": helps with app bugs. */
     val client: String? = null,
+    /** A missing slope or lift as the skier's track drew it. */
+    val line: List<Coordinate>? = null,
 ) {
     companion object {
         @OptIn(ExperimentalUuidApi::class)
@@ -63,10 +65,16 @@ data class ProblemReport(
          * A map correction (name, number, colour, landmark, toilets) for the team to read, or null for a live report,
          * or "closed for good", which reach everyone by themselves (see WayReports).
          */
-        fun correction(c: Contribution, client: String): ProblemReport? =
+        fun correction(c: Contribution, client: String, map: app.pistio.core.map.ResortMap? = null): ProblemReport? =
             if (c.kind.isTemporary || c.kind.isShared) null
+            else if (c.kind.isMine) create(ProblemKind.MAP_WRONG, MapFixes.teamText(c, map), c.authorId, c.createdAt, c.resortId, c.wayId, null,
+                c.id, c.coordinate, client).copy(line = MapFixes.missing(c)?.line?.ifEmpty { null })
             else create(ProblemKind.MAP_WRONG, "${c.kind.label(app.pistio.core.i18n.Speech.EN)}: ${c.value}", c.authorId, c.createdAt, c.resortId, c.wayId, c.poiId,
                 c.id, c.coordinate, client)
+
+        /** The team already has [c], and I took it back. */
+        fun takenBack(c: Contribution, client: String, now: Double): ProblemReport =
+            create(ProblemKind.MAP_WRONG, "Taken back: " + MapFixes.teamText(c), c.authorId, now, c.resortId, c.wayId, null, c.id, null, client)
 
         /** Kinds that make sense for a slope or lift, a hut, or the app in general. */
         val forWay = listOf(ProblemKind.MAP_WRONG, ProblemKind.DANGER, ProblemKind.BAD_REPORT, ProblemKind.OFFENSIVE, ProblemKind.OTHER)

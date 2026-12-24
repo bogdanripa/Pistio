@@ -23,6 +23,9 @@ class ProblemOutbox(saved: String?) {
 
     fun add(r: ProblemReport) { items += r }
 
+    /** What was said in [contributionId] no longer stands. False when the server may have it already. */
+    fun takeBack(contributionId: String): Boolean = items.removeAll { it.contributionId == contributionId }
+
     /** The oldest one waiting. */
     fun next(): ProblemReport? = items.firstOrNull()
 
@@ -51,6 +54,7 @@ class ProblemOutbox(saved: String?) {
             r.contributionId?.let { put("contributionId", it) }
             r.coordinate?.let { put("lat", JsonPrimitive(it.latitude)); put("lon", JsonPrimitive(it.longitude)) }
             r.client?.let { put("client", it) }
+            r.line?.let { l -> put("line", kotlinx.serialization.json.JsonArray(l.map { kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(it.latitude), JsonPrimitive(it.longitude))) })) }
         })
     }
 }
