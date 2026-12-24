@@ -2,8 +2,8 @@
 
 Metadata files: `fastlane/metadata/android/en-US` (Google Play, `fastlane supply` layout) and
 `fastlane/metadata/ios/en-US` (App Store, `fastlane deliver` layout). Live URLs:
-- Romanian: App Store text in `fastlane/metadata/ios/ro`, linking to the English pages (the site is English only). Google Play has
-  none yet: any listing change restarts Google's first review, so it waits until that is approved.
+- Romanian: App Store text in `fastlane/metadata/ios/ro`, linking to the English pages (the site is English only). Google Play:
+  `fastlane/metadata/android/ro` (draft, written 2026-12-24 after Play's first approval; goes in with the combined release).
 - Marketing: https://pistioapp.com/
 - Privacy policy: https://pistioapp.com/privacy.html (Play: App content > Privacy policy)
 - Support: https://pistioapp.com/support.html, email support@pistioapp.com (both stores)
@@ -45,6 +45,26 @@ No tracking, no ads, no third-party analytics, no data sold. Data is encrypted i
 | Audio (voice commands) | – | – | Processed on device, not collected |
 
 Account deletion: More > Delete account (in-app) and the privacy page (web).
+
+## Play Data safety for the combined release (draft, 2026-12-24; nothing submitted)
+Play went live 2026-12-24 with build 36, so the form still describes build 36. To recheck before the next Play upload:
+- **Precise location**: already "collected, linked, App functionality". The release adds two uses that need no new row:
+  stretches skied off the map (new slopes, on by default, can be switched off) and the place of a missing slope, lift,
+  restaurant, bar or toilets the user adds (PR 225). Update the description only.
+- **Other user content**: already covers problem reports; add "not here" swipes, missing slopes/lifts/places.
+- **Live status ping (PR 239)**: `GET /api/live?area=…&here=1` sends no position, only with sharing on, and the server
+  keeps when it last heard from someone at that area, not who. Not collected under Play's definition (not stored with
+  the user, ephemeral): no new row, but say it on the privacy page (PR 239 does).
+- **Voice download**: a file fetched from pistioapp.com; nothing about the user is sent. ONNX Runtime stays at 1.28, which
+  doesn't report to Microsoft. No row.
+- **Spoken requests**: understood on the phone, not sent anywhere. Audio stays "not collected".
+- **Content rating**: answers unchanged (users interact, shares location; no purchases, no violence).
+- If the form lists "shared with third parties": still none.
+
+## Play warning: DEX code optimization (fix by Feb 2027)
+Release builds have R8 off (androidApp/build.gradle.kts): on the R8 build the area lookup fell through to Overpass where
+debug finds the resort locally. Not a small fix: find the missing keep rule with the `minified` UI suite
+(`-PtestBuildType=minified`), then turn `isMinifyEnabled` on for release and upload the mapping file with each Play build.
 
 ## Typed messages (user-generated content), from the build with the new friend card
 - App Store 1.2 and Play's UGC policy: rules agreed before the first typed message ("Keep it friendly"), a word filter on
