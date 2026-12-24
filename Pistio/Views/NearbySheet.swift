@@ -62,17 +62,27 @@ struct NearbySheet: View {
             }
             if panel.options.isEmpty {
                 Text(panel.summary).font(.body).foregroundStyle(Color.brandInk)
+                add
                 Spacer(minLength: 0)
             } else {
                 ScrollView {
                     VStack(spacing: 10) {
                         ForEach(Array(panel.options.enumerated()), id: \.offset) { i, o in row(i + 1, o) }
+                        add
                     }
                 }
             }
         }
         .padding(20)
         .background(Color(uiColor: .systemBackground))
+    }
+
+    /// Standing at one that isn't in the list.
+    @ViewBuilder private var add: some View {
+        if !panel.away {
+            AddPlaceRow(text: panel.need == .toilets ? model.speech.texts.addToiletsHere : model.speech.texts.addRestaurantHere,
+                        kind: panel.need == .toilets ? .toilets : .restaurant)
+        }
     }
 
     private var title: String {

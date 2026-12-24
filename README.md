@@ -153,7 +153,8 @@ red 32 Mastellissima. Matching tolerates accents and small mistakes ("groste", "
 
 The importer keeps restaurants, mountain huts, bars, cafés and toilets that are within 120 m of a slope or lift,
 and drops those down in the village. Campiglio gets about 55 places to eat or drink. Toilets within 60 m of a hut
-belong to the hut. A hut mapped twice in OSM appears once.
+belong to the hut. A hut mapped twice in OSM appears once. One that isn't there can be added by a skier standing at it:
+see "What's on the mountain isn't what's on the map".
 
 **Toilets at slope level.** Hut toilets are often down a flight of stairs, which is hard in ski boots.
 OSM almost never says so. Pistio uses three levels:
@@ -404,6 +405,11 @@ map; the team gets a problem report and changes everyone's.
   of, or your position). The next time you ski it while recording, the stretch of your track that is off everything the
   map knows becomes its line, joined to what's at its two ends, and routes use it. The line then goes to the team with
   the report; "Copy the line" on `/admin/problems` gives it as GeoJSON for OpenStreetMap.
+- **A restaurant, bar or toilets** (`MapPlaces`, `POINT_OF_INTEREST`): "Add a restaurant or toilets here" in the Report
+  sheet and at the end of the nearest food and toilets. It goes where they stand, so only while standing still at the ski
+  area with a sharp fix (35 m), and not if the map has it there already. It is on their own map at once. Everyone gets it
+  when a second skier adds the same one (within 40 m, same name or both without), or when one of us says yes on
+  `/admin/found/`; who added it is forgotten then (`server/foundplaces.js`, put into the resort's map by `maps.js`).
 - Undo takes it back, and the team hears so if the report had already left.
 
 ## Brand

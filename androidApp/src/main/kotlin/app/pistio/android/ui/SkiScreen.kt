@@ -273,7 +273,7 @@ fun SkiScreen(vm: AppViewModel) {
     // On a short phone or with big text it opens at a peek: half way it would cover the map, Report and the search bar.
     val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 700 && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f
     var drawer by remember(rec.startedAt) { mutableIntStateOf(if (roomy) 1 else 0) }
-    // Where the top's cards end and the bottom panel starts: the map's credits and the mic show only with room between.
+    // Where the top's cards end and the bottom panel starts: the map's credits show only with room between (the mic always shows).
     var topEnds by remember { mutableFloatStateOf(0f) }
     var panelStarts by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     val shortPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
@@ -390,11 +390,13 @@ fun SkiScreen(vm: AppViewModel) {
         list.singleOrNull()?.takeIf { f -> friends.any { it.id == f.id } }?.let { friendSheet = it.id }
     }
     // Closed today: dotted on the map. A report runs out by itself, hence the minute.
-    val closed = remember(map, contributions, minute) {
+    val boards by vm.container.boards.byArea.collectAsStateWithLifecycle()
+    val board = boards[map?.id]?.board
+    val closed = remember(map, contributions, minute, board) {
         when {
             map == null -> emptySet()
             app.pistio.android.data.DemoSwitch.closedWays -> app.pistio.core.PistioCore.demoClosed(map)
-            else -> app.pistio.core.PistioCore.closedToday(map, contributions, Time.now())
+            else -> app.pistio.core.PistioCore.closedToday(map, contributions, Time.now(), board)
         }
     }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -464,7 +466,7 @@ fun SkiScreen(vm: AppViewModel) {
                 title = map?.name ?: sp.texts.searchSkiAreas,
                 placeholder = map == null,
                 status = { SearchStatus(vm, sp) },
-                hint = if (map != null) remember(map.id) { app.pistio.core.conditions.AreaCounts.of(map) }.label(sp) else null,
+                hint = if (map != null) remember(map.id, board, minute) { app.pistio.core.conditions.AreaCounts.of(map, board, Time.now()) }.label(sp) else null,
                 onClick = {
                     if (map != null) showSearch = true
                     else {
@@ -502,8 +504,9 @@ fun SkiScreen(vm: AppViewModel) {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (drawerFull) Modifier.fillMaxHeight().statusBarsPadding() else Modifier),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Not side by side in a row: what the microphone answers is as wide as the screen and left the credits no room.
-            if (!drawerFull && roomForCredits) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                if (map != null) {
+            // The mic is always there (PR 145): on a short phone with a tall status bar only the credits give way.
+            if (!drawerFull) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                if (map != null && roomForCredits) {
                     FitText(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
                         // Small print: it grows a little with the text size, not twice, or it covers the map.
                         fontSize = (9 * minOf(1f, 1.3f / androidx.compose.ui.platform.LocalDensity.current.fontScale)).sp, color = Color(0xFF444444), maxLines = 3, minScale = 0.6f,
@@ -583,7 +586,8 @@ fun SkiScreen(vm: AppViewModel) {
             PoiSheet(current, map,
                 onGo = if (onLocation) ({ vm.navigateTo(current); vm.selectedPoi.value = null }) else null,
                 onReport = { level -> vm.reportToilets(current, level) },
-                onProblem = { problemPoi = current; vm.selectedPoi.value = null })
+                onProblem = { problemPoi = current; vm.selectedPoi.value = null },
+                onUndo = app.pistio.core.community.MapPlaces.added(current, vm.contributions.all.value)?.let { c -> { vm.selectedPoi.value = null; vm.undoFix(c) } })
         }
     }
     if (reporting) ModalBottomSheet(onDismissRequest = { reporting = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

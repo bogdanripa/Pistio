@@ -238,7 +238,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Diag.log("map_fix", "missing", mapOf("lift" to m.lift, "placed" to (start != null), "named" to m.label.isNotEmpty()))
     }
 
-    /** Undo of [notHere] or [addMissing]. [replan]: said next to a route, which may go that way again. */
+    /** A restaurant, bar or toilets the map doesn't have, right where I'm standing. */
+    fun addPlace(m: app.pistio.core.community.MissingPlace, at: Coordinate) {
+        val map = map ?: return
+        contributions.submit(app.pistio.core.community.MapPlaces.missing(m, at, map.id, userId, Time.now()))
+        Diag.log("map_fix", "place", mapOf("kind" to m.kind.name, "named" to m.name.isNotBlank(), "toilets" to m.toilets?.name))
+    }
+
+    /** Undo of [notHere], [addMissing] or [addPlace]. [replan]: said next to a route, which may go that way again. */
     fun undoFix(c: Contribution, replan: Boolean = false) {
         if (replan) navigator.replanOnNextMap()
         contributions.remove(c)

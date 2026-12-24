@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS live_areas (
   wait_until double precision
 );
 ALTER TABLE live_areas ADD COLUMN IF NOT EXISTS ridden jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE live_areas ADD COLUMN IF NOT EXISTS here_at double precision;
 CREATE TABLE IF NOT EXISTS live_jobs (
   id bigserial PRIMARY KEY,
   area text NOT NULL,
@@ -120,15 +121,19 @@ const RIDE_S = 3600;
  * - Outside its [hours] a lift is closed, unless the resort itself said open after closing time. A slope has no hours of its own:
  *   its "open" from the day just isn't known any more.
  * - An open from before today's opening isn't today's.
+ * - A board read outside opening hours with not one lift (or slope) open says it's night, not that anything is closed today.
  */
 export function shownNow({ snapshot, closures, ridden = {}, hours = null, tz, t }) {
   const now = contextAt(t, tz), checked = contextAt(snapshot.checkedAt, tz), said = snapshot.updatedAt && !snapshot.thirdParty ? contextAt(snapshot.updatedAt, tz) : null;
   const known = hours && now.localDate <= hours.until ? hours : null;
+  const day = known && span(known.area), atNight = day && (checked.localTime < day.opens || checked.localTime >= day.closes);
+  const night = (kind) => atNight && !snapshot.items.some((i) => i.kind === kind && i.status === 'open'), asleep = { lift: night('lift'), slope: night('slope') };
   return snapshot.items.map((i) => {
     const rode = i.kind === 'lift' && ridden[i.id] > (snapshot.updatedAt ?? snapshot.checkedAt - RIDE_S) && t - ridden[i.id] < CLOSURE_S ? ridden[i.id] : null;
     const h = known && span((i.kind === 'lift' && known.lifts?.[i.id]) || known.area);
     const out = { ...i };
     if (rode && i.status !== 'open') Object.assign(out, { status: 'open', riddenAt: rode });
+    else if (asleep[i.kind]) { if (i.status !== 'unknown') out.status = 'unknown'; }
     else if (closures[i.id] > t) out.closedUntil = closures[i.id];
     const extended = h && said && said.localDate === now.localDate && said.localTime >= h.closes;
     if (h && (now.localTime < h.opens || now.localTime >= h.closes) && !extended && !(rode && contextAt(rode, tz).localTime >= h.closes)) {
@@ -167,6 +172,8 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     const here = await q(`SELECT area, count(*)::int AS n FROM locations WHERE area IS NOT NULL AND NOT paused AND day_start IS NOT NULL
       AND greatest(updated_at, coalesce(seen_at, 0)) > $1 AND NOT (lat = 0 AND lon = 0) AND ${SKIER} GROUP BY area`, [t - HERE_S]);
     for (const r of here.rows) if (boxes.has(r.area)) at(r.area).mountain = r.n;
+    // Skiers nobody can see live send no position, only that someone is at this ski area (GET /api/live with here=1).
+    for (const r of (await q('SELECT area FROM live_areas WHERE here_at > $1', [t - HERE_S])).rows) if (boxes.has(r.area)) at(r.area).mountain ||= 1;
     for (const s of (await q(`SELECT area, tz, monitored, seen_at FROM resort_stays WHERE seen_at > $1 AND ${SKIER}`, [t - 36 * 3600])).rows) {
       if (boxes.has(s.area) && reliable(s, t)) { at(s.area).town++; at(s.area).tz = s.tz; }
     }
@@ -373,16 +380,22 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       record('job_report', { area: j.area, id: j.id, status: b.status, pr });
       return { ok: true };
     },
-    /** For the apps: what the resort last said, or a third party (thirdParty: its name, to show with updatedAt; without one its age isn't known). Reading it never starts a check. closedUntil: leave it out of routes until then.
-     *  opens: closed by its hours, until then. riddenAt: open because someone just rode it. */
-    'GET /api/live': async (req) => {
-      const area = new URL(req.url, 'http://x').searchParams.get('area');
+    /** For the apps: what the resort last said, or a third party (thirdParty: its name, to show with updatedAt; without one its age isn't known). closedUntil: leave it out of routes until then.
+     *  opens: closed by its hours, until then. riddenAt: open because someone just rode it. hours: the resort's, per item id, until a date.
+     *  here=1: I'm at this ski area now. That alone lets a check start. We write down when someone last said so, never who. */
+    'GET /api/live': async (req, me) => {
+      const asked = new URL(req.url, 'http://x').searchParams, area = asked.get('area');
       if (!boxes.has(area)) throw new HttpError(400, 'bad_area');
-      const t = now(), row = (await q('SELECT tz, snapshot, closures, ridden, last_error FROM live_areas WHERE area = $1', [area])).rows[0];
-      if (!row?.snapshot) return { area, now: t, status: null };
-      const spec = connectors.get(area)?.spec, items = shownNow({ ...row, hours: spec?.hours, tz: spec?.timeZone || row.tz || 'UTC', t });
+      const t = now();
+      if (asked.get('here') === '1') await q(`INSERT INTO live_areas (area, here_at) SELECT $1, $3 FROM (SELECT $2::text AS user_id) me WHERE ${SKIER}
+        ON CONFLICT (area) DO UPDATE SET here_at = EXCLUDED.here_at`, [area, me, t]);
+      const row = (await q('SELECT tz, snapshot, closures, ridden, last_error FROM live_areas WHERE area = $1', [area])).rows[0];
+      const spec = connectors.get(area)?.spec;
+      // read: we know how to read its board, so an answer without a fresh status is worth asking for again soon.
+      if (!row?.snapshot) return { area, now: t, read: !!spec, status: null };
+      const tz = spec?.timeZone || row.tz || 'UTC', items = shownNow({ ...row, hours: spec?.hours, tz, t });
       const count = (kind, was) => ({ ...was, open: items.filter((i) => i.kind === kind && i.status === 'open').length });
-      return { area, now: t, status: { ...row.snapshot, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items } };
+      return { area, now: t, read: !!spec, status: { ...row.snapshot, tz, hours: spec?.hours ?? null, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items } };
     },
   };
 

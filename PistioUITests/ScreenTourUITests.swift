@@ -198,7 +198,8 @@ final class ScreenTourUITests: XCTestCase {
             shot("live-report")
             app.swipeUp()
             shot("live-report-below")
-            close()
+            addAPlace()
+            if el("somethingMissing").exists { close() } // it stopped half way
         }
         // On a short phone the drawer starts as a peek: half way up has the rest of the numbers and Finish.
         if !el("finishSkiDay").exists {
@@ -516,6 +517,40 @@ final class ScreenTourUITests: XCTestCase {
         }
     }
 
+    /// What the resort says is open: a lift's and a slope's card, and the resort's page with its list, also at the largest text.
+    func test18_live_status() {
+        for (size, name) in [([], ""), (Self.largest, "-largest-text")] {
+            launch(size + ["-demoBoard", "YES"])
+            _ = here(el("startButton"), 90)
+            if name.isEmpty { sleep(5); shot("ski-live-status") }
+            for (word, slug) in [("Ahornbahn", "lift"), ("Rastkogel", "slope")] {
+                guard tap(id: "topSearch") else { continue }
+                let field = app.searchFields.firstMatch
+                _ = here(field, 5)
+                typeText(in: field, word)
+                let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", word)).firstMatch
+                if here(row, 10) { row.tap() } else { XCTFail("\(word) isn't found") }
+                sleep(1)
+                guard tap("showOnMap") else { continue }
+                XCTAssertTrue(here(el("boardLine"), 15), "nothing about \(word) being open")
+                if !name.isEmpty { for _ in 0..<3 where !el("boardLine").isHittable { pageDown(x: 0.06) } } // below the first part of the card there
+                shot("\(slug)-card-live-status\(name)")
+                for _ in 0..<4 where !el("wayClose").isHittable { pageUp(x: 0.06) } // the X goes up with the card
+                _ = tap(id: "wayClose")
+            }
+            guard tap(id: "conditionsLine") else { continue }
+            for _ in 0..<8 {
+                if tap("allConditionsForecastAndWebcams", required: false) { break }
+                pageDown(x: 0.06)
+            }
+            guard here(el("resortClose"), 5) else { XCTFail("the resort's page didn't open"); continue }
+            for _ in 0..<4 where !el("boardList").isHittable { pageDown(x: 0.06) }
+            guard tap(id: "boardList") else { continue }
+            shot("resort-page-live-status\(name)")
+            pageDown(); shot("resort-page-live-status-below\(name)")
+        }
+    }
+
     /// The tabs at the largest text.
     func test11_largest_text() {
         launch(Self.everydayLargest)
@@ -603,6 +638,13 @@ final class ScreenTourUITests: XCTestCase {
             sleep(1)
             shot("toilets-nearby-largest-text")
             for i in 1...2 { pageDown(x: 0.08); shot("toilets-nearby-largest-text-\(i)") }
+            for _ in 0..<4 where !(el("somethingMissing").exists && el("somethingMissing").isHittable) { pageDown(x: 0.08) }
+            if tap(id: "somethingMissing") {
+                sleep(2)
+                shot("add-a-place-largest-text")
+                for i in 1...3 { pageDown(x: 0.04); shot("add-a-place-largest-text-\(i)") }
+                close()
+            }
         }
         launch(Self.largest, at: Self.bucharest)
         guard tap(id: "exploreResorts") else { return }
@@ -792,6 +834,42 @@ final class ScreenTourUITests: XCTestCase {
         if here(t, 30) { t.tap() } else { XCTFail("no tab bar") }
     }
 
+    /// From the report sheet: a restaurant the map doesn't have, where they stand; then taken back.
+    private func addAPlace() {
+        guard tap(id: "somethingMissing") else { return }
+        guard here(el("place.RESTAURANT"), 10) else { return XCTFail("the form didn't open") }
+        sleep(2) // where they stand
+        shot("add-a-place")
+        guard tap(id: "place.TOILETS") else { return }
+        shot("add-a-place-toilets")
+        guard tap(id: "place.RESTAURANT"), tap(id: "placeToilets.SLOPE_LEVEL") else { return }
+        typeText(in: el("placeName"), "Rifugio Panoramico al Sole")
+        shot("add-a-place-filled-in")
+        app.typeText("\n") // Done
+        sleep(1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Done leaves the keyboard over the button")
+        guard tap(id: "placeSend") else { return }
+        guard here(el("placeAdded"), 10) else { return XCTFail("nothing says it was added") }
+        sleep(1)
+        shot("add-a-place-added")
+        // Right there again: the map has it now.
+        guard tap(id: "somethingMissing"), tap(id: "place.BAR") else { return }
+        XCTAssertTrue(here(el("placeKnown"), 5), "it can be added twice")
+        shot("add-a-place-already-there")
+        close()
+        close() // the report sheet
+        sleep(1)
+        // Its own card: Undo is there too.
+        Self.turn("ownplace")
+        guard here(el("fixUndo"), 10) else { return XCTFail("its card didn't open") }
+        sleep(1)
+        shot("a-place-of-mine")
+        _ = tap(id: "fixUndo")
+        sleep(1)
+        Self.turn("ownplace")
+        XCTAssertFalse(here(el("fixUndo"), 3), "Undo didn't take it back")
+    }
+
     /// Types once the keyboard is up. On a slow machine the first tap can land before the page is ready for it.
     private func typeText(in field: XCUIElement, _ text: String) {
         for _ in 0..<3 {
@@ -858,6 +936,12 @@ final class ScreenTourUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.25)),
                    withVelocity: .default, thenHoldForDuration: 0.5) // held at the end: half a screen, no fling (on a slow machine 0.2 s threw Settings to its end)
+    }
+
+    private func pageUp(x: CGFloat = 0.5) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.4))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.8)),
+                   withVelocity: .default, thenHoldForDuration: 0.5)
     }
 
     private func back() {

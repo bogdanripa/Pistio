@@ -13,6 +13,7 @@ import { areaPoints, createTerrain, findArea } from './areapoints.js';
 import { createStore } from './backup.js';
 import { closedForGood, CLOSED_RULES, CLOSED_SCHEMA } from './closedways.js';
 import { FOUND_SCHEMA, foundOn, withFound } from './foundslopes.js';
+import { PLACE_SCHEMA, placesOn, withFoundPlaces } from './foundplaces.js';
 import { PLACES_RULES, withPlaces } from './extraplaces.js';
 import { mapQuery, olderQueries, parseCatalog, PRESETS, queryKey, roundBox } from './overpass.js';
 
@@ -32,7 +33,7 @@ const POINTS_PAUSE_MS = 500;
 /** What a published file has been gone through for: closed ways and our own places, each raised by one when it changes. */
 const RULES = CLOSED_RULES + PLACES_RULES;
 
-export const MAPS_SCHEMA = CLOSED_SCHEMA + FOUND_SCHEMA + `
+export const MAPS_SCHEMA = CLOSED_SCHEMA + FOUND_SCHEMA + PLACE_SCHEMA + `
 CREATE TABLE IF NOT EXISTS map_files (
   id text PRIMARY KEY,
   fetched_at double precision NOT NULL,
@@ -73,12 +74,12 @@ export const mapAreas = (tsv) => [...Object.entries(PRESETS).map(([id, box]) => 
 
 /**
  * An Overpass answer as it's published: compact, without the timestamps and without the slopes and lifts that are
- * closed for good (also those in [checked], see closedways.js), with the slopes skiers [found], our own places in [box] and the licence. Throws if it isn't one.
+ * closed for good (also those in [checked], see closedways.js), with the slopes and [places] skiers [found], our own places in [box] and the licence. Throws if it isn't one.
  */
-export function tidy(body, checked, box = null, found = []) {
+export function tidy(body, checked, box = null, found = [], places = []) {
   const { elements: all } = JSON.parse(body);
   if (!Array.isArray(all)) throw new Error('no elements');
-  const open = withFound(all, found).filter((e) => !closedForGood(e, checked)).map(slimTown);
+  const open = withFoundPlaces(withFound(all, found), places).filter((e) => !closedForGood(e, checked)).map(slimTown);
   const elements = box ? withPlaces(open, box) : open;
   const ways = elements.filter((e) => e.type === 'way' && (e.tags?.['piste:type'] || e.tags?.aerialway)).length;
   const text = JSON.stringify({ copyright: 'Map data © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright', elements });
@@ -114,7 +115,7 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
    * until the next fetch says the same. Returns whether it was stored.
    */
   async function publish(a, body, { fetchedAt = now(), complete = true, towns = complete } = {}) {
-    const { text: plain, ways } = tidy(body, await checked(), a.box, await foundOn(q, a.id));
+    const { text: plain, ways } = tidy(body, await checked(), a.box, await foundOn(q, a.id), await placesOn(q, a.id));
     if (!ways) throw new Error('no slopes or lifts');
     const old = (await q('SELECT ways, doubt FROM map_files WHERE id = $1', [a.id])).rows[0];
     if (old && ways < old.ways / 2 && old.doubt !== ways) {
@@ -238,7 +239,7 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     const a = areas.find((x) => x.id === id);
     const body = a && await read(a);
     if (!body) return false;
-    const { text: plain, ways } = tidy(body, await checked(), a.box, await foundOn(q, a.id));
+    const { text: plain, ways } = tidy(body, await checked(), a.box, await foundOn(q, a.id), await placesOn(q, a.id));
     const high = await measured(id, plain), text = high ?? plain; // a slope skiers found comes without heights
     const changed = ways > 0 && text !== body;
     if (changed) {

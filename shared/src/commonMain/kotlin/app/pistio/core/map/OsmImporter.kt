@@ -50,6 +50,8 @@ object OsmImporter {
         val twoWayLifts: Set<Long> = emptySet(),
         /** Huts and toilets further than this from any slope or lift are in the village: left out. */
         val poiSlopeRadius: Double = 120.0,
+        /** The same for one that skiers added themselves. */
+        val skiersPoiRadius: Double = 400.0,
         /** Toilets this close to a hut are that hut's toilets. */
         val toiletsBelongToHut: Double = 60.0,
         /** Local names for areas, lifts and slopes; see [ResortInfo.names]. */
@@ -329,11 +331,14 @@ object OsmImporter {
             r.osmNode?.let { g.index[it] }?.takeIf { it !in liftInterior }
                 ?: grid.neighbours(r.at, radius).filter { it !in liftInterior }.minByOrNull { g.coords[it].distanceTo(r.at) }
 
+        // One a skier stood at and added (server/foundplaces.js) is on the mountain, also a little off the slope.
+        fun reach(r: Raw) = if ("pistio" in r.tags) options.skiersPoiRadius else options.poiSlopeRadius
+
         val huts = raw.filter { foodOrDrink(it.tags) != null }
         val toiletsRaw = raw.filter { it.tags["amenity"] == "toilets" }
         val claimedToilets = mutableSetOf<String>()
         for (r in huts) {
-            val node = attach(r, options.poiSlopeRadius) ?: continue // in the village
+            val node = attach(r, reach(r)) ?: continue // in the village
             var toilets: Boolean? = when (r.tags["toilets"]) { "yes" -> true; "no" -> false; else -> null }
             var level = levelFrom(r.tags, "toilets:")
             if (level != ToiletLevel.UNKNOWN && toilets == null) toilets = true
@@ -349,6 +354,7 @@ object OsmImporter {
             // Step-free (wheelchair) toilets are probably at slope level, but nobody has said so: INFERRED.
             val source = when {
                 toilets == null -> null
+                r.tags["pistio"] == "slope_level" || nearby.any { it.tags["pistio"] == "slope_level" } -> Provenance.COMMUNITY
                 level == ToiletLevel.SLOPE_LEVEL -> Provenance.INFERRED
                 else -> Provenance.OPEN_STREET_MAP
             }
@@ -363,10 +369,10 @@ object OsmImporter {
                 toilets = toilets, toiletLevel = level, toiletSource = source)
         }
         for (r in toiletsRaw) if (r.id !in claimedToilets) {
-            val node = attach(r, options.poiSlopeRadius) ?: continue
+            val node = attach(r, reach(r)) ?: continue
             val level = levelFrom(r.tags, "")
             pois += PointOfInterest(r.id, PointOfInterest.Kind.TOILETS, r.tags["name"], r.at, node, toilets = true,
-                toiletLevel = level, toiletSource = if (level == ToiletLevel.SLOPE_LEVEL) Provenance.INFERRED else Provenance.OPEN_STREET_MAP)
+                toiletLevel = level, toiletSource = if ("pistio" in r.tags) Provenance.COMMUNITY else if (level == ToiletLevel.SLOPE_LEVEL) Provenance.INFERRED else Provenance.OPEN_STREET_MAP)
         }
         for (r in raw) if (r.tags["aerialway"] == "station") {
             val node = attach(r, 150.0) ?: continue
@@ -567,6 +573,7 @@ object OsmImporter {
      * floor than the entrance does. Usually unknown: the community fills it in.
      */
     private fun levelFrom(tags: Map<String, String>, prefix: String): ToiletLevel {
+        if (tags["pistio"] == "slope_level") return ToiletLevel.SLOPE_LEVEL // said by skiers
         if (tags["${prefix}wheelchair"] == "yes" || (prefix.isEmpty() && tags["wheelchair"] == "yes")) return ToiletLevel.SLOPE_LEVEL
         val lvl = tags["${prefix}level"] ?: if (prefix.isEmpty()) tags["level"] else null
         return when {

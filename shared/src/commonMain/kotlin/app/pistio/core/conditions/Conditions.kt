@@ -4,6 +4,7 @@ import app.pistio.core.BoundingBox
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
+import app.pistio.core.live.LiveBoard
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.OperatingStatus
 import app.pistio.core.map.ResortInfo
@@ -304,7 +305,26 @@ data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val
 
     companion object {
         /** Slopes counted by name (a named slope drawn in several pieces is one), lifts one by one. */
-        fun of(map: ResortMap): AreaCounts {
+        fun of(map: ResortMap): AreaCounts = of(map, null, 0.0)
+
+        /** With what the resort says is open at [now], when it says so: its own counts, of its own list. */
+        fun of(map: ResortMap, board: LiveBoard?, now: Double): AreaCounts {
+            val mine = board?.takeIf { it.area == map.id }
+            val slopes = mine?.count(lifts = false, now = now)
+            val lifts = mine?.count(lifts = true, now = now)
+            val c = drawn(map)
+            return AreaCounts(slopes?.second ?: c.slopes, slopes?.first ?: c.slopesOpen, lifts?.second ?: c.lifts, lifts?.first ?: c.liftsOpen)
+        }
+
+        /** The same for a ski area whose map isn't on the phone: only what the resort says. Null when neither is there. */
+        fun known(map: ResortMap?, board: LiveBoard?, now: Double): AreaCounts? {
+            if (map != null) return of(map, board, now)
+            val slopes = board?.count(lifts = false, now = now) ?: return null
+            val lifts = board.count(lifts = true, now = now) ?: return null
+            return AreaCounts(slopes.second, slopes.first, lifts.second, lifts.first)
+        }
+
+        private fun drawn(map: ResortMap): AreaCounts {
             val pistes = map.ways.values.filter { it.type == WayType.PISTE && !it.closedForGood }
             val groups = pistes.groupBy { w -> if (w.isNamed) "n:${w.ref.orEmpty()}|${w.name.orEmpty()}" else "w:${w.id}" }
                 .filter { (k, ws) -> k.startsWith("n:") || ws.sumOf { it.length } >= 300 }

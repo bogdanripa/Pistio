@@ -36,3 +36,6 @@
 # Crash reports read stack traces: keep line numbers (the mapping file is uploaded with each Play build).
 -keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# The voice's engine: its C++ side finds these classes by name.
+-keep class ai.onnxruntime.** { *; }

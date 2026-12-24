@@ -1,4 +1,4 @@
-// /admin/found/: ways skied where the map has nothing. Data and rules: server/foundslopes.js.
+// /admin/found/: places skiers added and ways skied where the map has nothing. Data and rules: server/foundplaces.js, server/foundslopes.js.
 'use strict';
 (() => {
   const { el, ask, day } = window.Staff, { button, link, text, section, card, open } = window.Desk;
@@ -39,6 +39,32 @@
       })));
     return at;
   }
-  const decide = open('found', (l) => [section('Waiting for you', l.found.map(found), 'Nothing to decide.'), section('On the map', l.decided.filter((r) => r.added).map(decided), 'None yet.'),
+
+  const KINDS = [['RESTAURANT', 'Restaurant'], ['BAR', 'Bar or café'], ['TOILETS', 'Toilets']];
+  const TOILETS = [['', 'Not said'], ['SLOPE_LEVEL', 'No stairs'], ['STAIRS', 'Up or down stairs'], ['NO_TOILETS', 'No toilets']];
+  const word = (list, v) => list.find(([k]) => k === v)?.[1];
+  const placeTitle = (p) => p.name || word(KINDS, p.kind);
+  const placeMaps = (p) => el('div', { className: 'links' }, link('Satellite picture', `https://www.google.com/maps/place/${p.lat},${p.lon}/@${p.lat},${p.lon},250m/data=!3m1!1e3`),
+    link('OpenStreetMap', `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}`));
+  const choice = (list, v) => { const s = el('select', {}, ...list.map(([value, textContent]) => el('option', { value, textContent }))); s.value = v || ''; return s; };
+  const field = (label, control) => el('label', { className: 'field' }, text('span', label, 'name'), control);
+
+  function place(p) {
+    const name = el('input', { maxLength: 60, value: p.name || '' }), kind = choice(KINDS, p.kind), toilets = choice(TOILETS, p.toilets);
+    const at = card(text('h3', placeTitle(p)), text('p', `${p.resort} · ${day(p.at)}`, 'meta'), placeMaps(p),
+      field('Name on the sign', name), field('What it is', kind), field(p.kind === 'TOILETS' ? 'Stairs' : 'Its toilets', toilets),
+      el('div', { className: 'bar' },
+        button('Put it on the map', () => decide(at, { place: p.id, add: true, kind: kind.value, name: name.value.trim(), toilets: toilets.value }, ({ published }) => (published ? 'It’s on everyone’s map.' : 'Saved. It goes on when the resort’s map is next refreshed.')), 'go'),
+        button('Leave it out', async () => { if (await ask(`Leave ${p.name || 'this place'} off everyone’s map? It stays on the map of whoever added it.`, 'Leave it out')) decide(at, { place: p.id, add: false }, 'It stays off the map.'); })));
+    return at;
+  }
+  function placeOn(p) {
+    const at = card(text('h3', placeTitle(p)), text('p', [p.resort, word(KINDS, p.kind), p.toilets && word(TOILETS, p.toilets), day(p.at)].filter(Boolean).join(' · '), 'meta'), placeMaps(p),
+      el('div', { className: 'bar' }, button('Take it off the map', async () => { if (await ask(`Take ${p.name || 'this place'} off everyone’s map?`, 'Take it off')) decide(at, { place: p.id, add: false }, 'It’s off the map.'); })));
+    return at;
+  }
+
+  const decide = open('found', (l) => [section('Places waiting for you', l.places.map(place), 'Nothing to decide.'), section('Slopes waiting for you', l.found.map(found), 'Nothing to decide.'),
+    section('Places on the map', l.placesOn.map(placeOn), 'None yet.'), section('Slopes on the map', l.decided.filter((r) => r.added).map(decided), 'None yet.'),
     ...(l.decided.some((r) => !r.added) ? [section('Not slopes', l.decided.filter((r) => !r.added).map(decided), '')] : [])]);
 })();

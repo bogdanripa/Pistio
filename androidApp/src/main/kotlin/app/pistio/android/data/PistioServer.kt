@@ -345,6 +345,13 @@ class PistioServer(context: Context) {
         r
     }
 
+    /** What the resort says is open at [area] ([ServerApi.liveBoard]). Statuses as in [liveQueues]. */
+    suspend fun liveBoard(area: String, here: Boolean): Pair<Int, String>? = token?.let { t ->
+        val r = send(ServerApi.liveBoard(area, here), t) ?: return@let 0 to ""
+        if (r.first == 401) sessionLost(t, r.second)
+        r
+    }
+
     // Backup of ski days (server/backup.js). Statuses: the server's, 0 when there was no answer, 401 without a session.
 
     suspend fun backupListing(): Pair<Int, String?> = bytes("GET", "/api/backup").let { (s, b) -> s to b?.decodeToString() }
