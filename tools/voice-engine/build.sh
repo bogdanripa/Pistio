@@ -52,7 +52,9 @@ case ${1:-} in
       made="$WORK/$sdk/MinSizeRel/MinSizeRel-$sdk/static_framework/onnxruntime.framework"
       # A plain library, not a framework: Xcode copies frameworks into the app, and Apple refused Microsoft's for its iOS version.
       mkdir -p "$WORK/xc/$sdk/include/onnxruntime"
-      cp "$made/onnxruntime" "$WORK/xc/$sdk/libonnxruntime.a"
+      # Its parts, not the one block Microsoft makes of them: from a block the app can't leave out what it doesn't use.
+      find "$WORK/$sdk/MinSizeRel" -name '*.a' -path "*/MinSizeRel-$sdk/*" -print0 |
+        xargs -0 libtool -static -no_warning_for_no_symbols -o "$WORK/xc/$sdk/libonnxruntime.a"
       strip -S "$WORK/xc/$sdk/libonnxruntime.a"
       cp "$made/Headers/"*.h "$WORK/xc/$sdk/include/onnxruntime/"
       libraries+=(-library "$WORK/xc/$sdk/libonnxruntime.a" -headers "$WORK/xc/$sdk/include")
