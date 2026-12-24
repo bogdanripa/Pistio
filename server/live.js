@@ -7,7 +7,8 @@
 //   a job is written down and the Claude routine is called (LIVE_ROUTINE_URL, LIVE_ROUTINE_TOKEN). The routine follows
 //   live-status/ROUTINE.md and sends a pull request; a workflow checks and merges it.
 // - When the resort's own board is closed to us, a third party's may be read (thirdParty: its name). Skiers see whose it is
-//   and how old (or that its age isn't known), and it never closes anything for routing.
+//   and how old (or that its age isn't known). It counts for routing like the resort's own (Bogdan, 2026-12-24: we rely on what we have).
+// - What a board says goes together with the hours and with rides when an app asks (shownNow): boards often still say "open" at night.
 // - Each call carries a secret made for that one job. It reads the job and reports on it, nothing else, and it's worthless
 //   once the job is over. We keep only its hash.
 // - No loops: after a failed run the resort waits 6 hours, then a day; after three in a row, two weeks. A resort that says no
@@ -19,7 +20,7 @@ import { reliable } from './briefing.js';
 import { closedIn, wayName } from './closedways.js';
 import { TEST_PREFIX, worldSql } from './testaccounts.js';
 import { createRateLimiter } from './testflight.js';
-import { ConnectorError, contextAt, readBoard } from './liveparse.js';
+import { ConnectorError, contextAt, readBoard, span } from './liveparse.js';
 import { createLiveFetch } from './livefetch.js';
 import { auditMatches, knownClosed } from './livematch.js';
 
@@ -40,6 +41,7 @@ CREATE TABLE IF NOT EXISTS live_areas (
   failed_runs integer NOT NULL DEFAULT 0,
   wait_until double precision
 );
+ALTER TABLE live_areas ADD COLUMN IF NOT EXISTS ridden jsonb NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS live_jobs (
   id bigserial PRIMARY KEY,
   area text NOT NULL,
@@ -107,6 +109,34 @@ export function closuresAfter(before, items, t, stale = false) {
     else if (i.status === 'closed' || i.status === 'hold') now[i.id] = t + CLOSURE_S;
   }
   return now;
+}
+
+/** A ride counts against a board that gives no time and was read up to this much later: such boards lag. */
+const RIDE_S = 3600;
+
+/**
+ * What to show and leave out of routes at [t]: the [snapshot]'s items with { closedUntil?, opens?, riddenAt? }.
+ * - A real ride ([ridden]: item id -> when) opens a lift again, until a newer word from the board.
+ * - Outside its [hours] a lift is closed, unless the resort itself said open after closing time. A slope has no hours of its own:
+ *   its "open" from the day just isn't known any more.
+ * - An open from before today's opening isn't today's.
+ */
+export function shownNow({ snapshot, closures, ridden = {}, hours = null, tz, t }) {
+  const now = contextAt(t, tz), checked = contextAt(snapshot.checkedAt, tz), said = snapshot.updatedAt && !snapshot.thirdParty ? contextAt(snapshot.updatedAt, tz) : null;
+  const known = hours && now.localDate <= hours.until ? hours : null;
+  return snapshot.items.map((i) => {
+    const rode = i.kind === 'lift' && ridden[i.id] > (snapshot.updatedAt ?? snapshot.checkedAt - RIDE_S) && t - ridden[i.id] < CLOSURE_S ? ridden[i.id] : null;
+    const h = known && span((i.kind === 'lift' && known.lifts?.[i.id]) || known.area);
+    const out = { ...i };
+    if (rode && i.status !== 'open') Object.assign(out, { status: 'open', riddenAt: rode });
+    else if (closures[i.id] > t) out.closedUntil = closures[i.id];
+    const extended = h && said && said.localDate === now.localDate && said.localTime >= h.closes;
+    if (h && (now.localTime < h.opens || now.localTime >= h.closes) && !extended && !(rode && contextAt(rode, tz).localTime >= h.closes)) {
+      if (i.kind === 'lift') Object.assign(out, { status: 'closed', opens: h.opens });
+      else if (out.status === 'open') out.status = 'unknown';
+    } else if (out.status === 'open' && !rode && (checked.localDate !== now.localDate || (h && checked.localTime < h.opens))) out.status = 'unknown';
+    return out;
+  });
 }
 
 /** The call to the routine's own address. Answers its session's address; throws with .status when it said no. */
@@ -233,7 +263,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => placed.get(i.id).length).length }; };
       const thirdParty = spec.thirdParty ?? null;
       const snapshot = { source: spec.source, thirdParty, updatedAt, checkedAt: t, stale, lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
-      await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(thirdParty ? {} : closuresAfter(row.closures, items, t, stale)) });
+      await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(closuresAfter(row.closures, items, t, stale)) });
       record('refreshed', { area, version, ms: Date.now() - started, stale, lifts: snapshot.lifts, slopes: snapshot.slopes, wrongMatches: errors.length, doubtfulMatches: doubts.length });
       if (errors.length) {
         const why = `Wrong matches: ${errors.map((x) => `${x.name}: ${x.why}`).join('; ')}`.slice(0, 500);
@@ -304,6 +334,18 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     return [...all.values()];
   }
 
+  /** Someone rode these lifts ({ liftId, measuredAt, alone }): open again, as for skiers' own reports (community.js openRidden). */
+  async function ridden(area, rides) {
+    const sure = rides.filter((r) => r.alone);
+    if (!sure.length) return;
+    const row = (await q('SELECT snapshot FROM live_areas WHERE area = $1', [area])).rows[0], at = {};
+    for (const i of row?.snapshot?.items || []) {
+      const last = Math.max(0, ...sure.filter((r) => i.ways.includes(r.liftId)).map((r) => r.measuredAt));
+      if (i.kind === 'lift' && last) at[i.id] = last;
+    }
+    if (Object.keys(at).length) await q('UPDATE live_areas SET ridden = ridden || $2::jsonb WHERE area = $1', [area, JSON.stringify(at)]);
+  }
+
   const routes = {
     /** For the routine: its job. Bearer the job's secret. */
     'GET /api/live/job': async (req) => {
@@ -331,16 +373,18 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       record('job_report', { area: j.area, id: j.id, status: b.status, pr });
       return { ok: true };
     },
-    /** For the apps: what the resort last said, or a third party (thirdParty: its name, to show with updatedAt; without one its age isn't known). Reading it never starts a check. closedUntil: leave it out of routes until then. */
+    /** For the apps: what the resort last said, or a third party (thirdParty: its name, to show with updatedAt; without one its age isn't known). Reading it never starts a check. closedUntil: leave it out of routes until then.
+     *  opens: closed by its hours, until then. riddenAt: open because someone just rode it. */
     'GET /api/live': async (req) => {
       const area = new URL(req.url, 'http://x').searchParams.get('area');
       if (!boxes.has(area)) throw new HttpError(400, 'bad_area');
-      const t = now(), row = (await q('SELECT snapshot, closures, last_error FROM live_areas WHERE area = $1', [area])).rows[0];
+      const t = now(), row = (await q('SELECT tz, snapshot, closures, ridden, last_error FROM live_areas WHERE area = $1', [area])).rows[0];
       if (!row?.snapshot) return { area, now: t, status: null };
-      const until = (id) => (row.closures[id] > t ? row.closures[id] : undefined);
-      return { area, now: t, status: { ...row.snapshot, failing: row.last_error !== null, items: row.snapshot.items.map((i) => ({ ...i, closedUntil: until(i.id) })) } };
+      const spec = connectors.get(area)?.spec, items = shownNow({ ...row, hours: spec?.hours, tz: spec?.timeZone || row.tz || 'UTC', t });
+      const count = (kind, was) => ({ ...was, open: items.filter((i) => i.kind === kind && i.status === 'open').length });
+      return { area, now: t, status: { ...row.snapshot, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items } };
     },
   };
 
-  return { routes, tick, open: new Set(['GET /api/live/job', 'POST /api/live/job']) };
+  return { routes, tick, ridden, open: new Set(['GET /api/live/job', 'POST /api/live/job']) };
 }

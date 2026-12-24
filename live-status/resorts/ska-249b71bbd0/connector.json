@@ -5,6 +5,8 @@
   "thirdParty": "InfoAlpin",
   "hosts": ["www.infoalpin.ro"],
   "timeZone": "Europe/Bucharest",
+  "closes": "16:30",
+  "hours": {"area": "08:30-16:30", "lifts": {"lift-3": "08:00-17:00", "lift-4": "08:00-17:00"}, "until": "2027-04-30"},
   "expect": {
     "lifts": 8,
     "slopes": 22

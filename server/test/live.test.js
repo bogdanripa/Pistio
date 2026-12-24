@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
-import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow } from '../live.js';
+import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow, shownNow } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
 import { checkAnswer, checkSpec, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
 import { alike, auditMatches, knownClosed, proposeMatches } from '../livematch.js';
@@ -268,21 +268,19 @@ test('a match that can\'t be right stays off the map and calls a repair', async 
   assert.match((await job()).reason, /Lift A: not a lift on our map/);
 });
 
-test('a third party: named, with its age, and it never closes anything for routing', async () => {
+test('a third party: named, with its age, and it counts for routing like the resort', async () => {
   const spec = { ...SPEC, thirdParty: 'Ski Portal' };
   assert.throws(() => checkSpec({ ...SPEC, thirdParty: ' ' }, 'ska-x'), /thirdParty/);
-  // The resort's own board first, so there is a closure to forget.
-  await skiing(); connectors.set('ska-x', connector());
-  await app.live.tick(); assert.ok((await area()).closures.b);
+  await skiing();
   connectors.set('ska-x', { ...connector('v2'), spec });
   answer = { ...board(), updatedAt: new Date((rome(10, 35)) * 1000).toISOString() };
   await at(10, 40);
   const row = await area();
-  assert.deepEqual(row.closures, {});
+  assert.equal(row.closures.b, t + CLOSURE_S);
   assert.equal(row.snapshot.thirdParty, 'Ski Portal'); assert.equal(row.snapshot.updatedAt, rome(10, 35));
   assert.equal(row.snapshot.items[1].status, 'closed');
   answer = board(); await at(11, 15);
-  assert.equal((await area()).snapshot.updatedAt, null); assert.deepEqual((await area()).closures, {});
+  assert.equal((await area()).snapshot.updatedAt, null); assert.equal((await area()).closures.b, t + CLOSURE_S);
 });
 
 test('closed for good but still on the board: known, left out, and told to the routine', async () => {
@@ -296,4 +294,34 @@ test('closed for good but still on the board: known, left out, and told to the r
     const { snapshot, closures } = await area();
     assert.deepEqual(snapshot.items.map((i) => i.id), ['a', 's']); assert.equal(snapshot.lifts.total, 1); assert.deepEqual(closures, {});
   } finally { await pool.query('DELETE FROM closed_ways'); }
+});
+
+test('after closing time an old "open" is gone, and yesterday\'s is not today\'s', () => {
+  const hours = { area: '08:30-16:30', lifts: { a: '08:00-17:00' }, until: '2027-04-30' };
+  const snapshot = { updatedAt: null, checkedAt: rome(16), thirdParty: null, items: ['a', 'b'].map((id) => ({ id, kind: 'lift', status: 'open' })).concat({ id: 's', kind: 'slope', status: 'open' }) };
+  const at = (h, m, more = {}, snap = {}) => shownNow({ snapshot: { ...snapshot, ...snap }, closures: {}, hours, tz: 'Europe/Rome', t: rome(h, m), ...more });
+  const all = (...x) => at(...x).map((i) => i.status).join();
+  assert.equal(all(16, 29), 'open,open,open');
+  assert.equal(all(16, 30), 'open,closed,unknown'); assert.equal(at(16, 30)[1].opens, '08:30');
+  assert.equal(all(17, 0), 'closed,closed,unknown');
+  assert.equal(all(20, 0, {}, { checkedAt: rome(20) }), 'closed,closed,unknown');
+  // The resort itself said so after closing time: an evening session. A third party's word isn't enough for that.
+  assert.equal(all(20, 0, {}, { updatedAt: rome(19) }), 'open,open,open');
+  assert.equal(all(20, 0, {}, { updatedAt: rome(19), thirdParty: 'P' }), 'closed,closed,unknown');
+  assert.equal(all(33, 0), 'unknown,unknown,unknown'); assert.equal(all(33, 0, { hours: null }), 'unknown,unknown,unknown');
+  assert.equal(all(20, 0, { hours: null }), 'open,open,open');
+  assert.equal(all(20, 0, { hours: { ...hours, until: '2026-12-21' } }), 'open,open,open');
+  assert.throws(() => checkSpec({ ...SPEC, hours: { area: '16:30-08:30', until: '2027-04-30' } }, 'ska-x'), /hours/);
+});
+
+test('a real ride opens a lift the board has closed, until the board says otherwise later', async () => {
+  await skiing(); connectors.set('ska-x', connector()); answer = board('closed'); await app.live.tick();
+  const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+  const lift = async () => (await (await fetch(`${base}/api/live?area=ska-x`, { headers: { authorization: `Bearer ${token}` } })).json()).status.items[0];
+  assert.equal((await lift()).status, 'closed'); assert.ok((await lift()).closedUntil);
+  const ride = (alone) => app.live.ridden('ska-x', [{ liftId: 'osm-way-1', measuredAt: t + 600, alone }]);
+  await ride(false); assert.equal((await lift()).status, 'closed');
+  await ride(true); t += 700;
+  assert.equal((await lift()).status, 'open'); assert.equal((await lift()).closedUntil, undefined);
+  await at(12, 0); assert.equal((await lift()).status, 'closed');
 });

@@ -62,8 +62,8 @@ says what's open *now*. In this order:
    - be right today: compare it with the operator's own page as a skier sees it, if one look at it is allowed. If it's
      wrong or days old, it's out.
 
-   Set `thirdParty` in `connector.json` to its name as skiers know it. They see that name and the data's age, and it never
-   closes anything for routing. In the notes, say why no official source works and where the third party gets its data. When
+   Set `thirdParty` in `connector.json` to its name as skiers know it. They see that name and the data's age. What it
+   says is closed is left out of routes, as with the operator's own board. In the notes, say why no official source works and where the third party gets its data. When
    an official source opens up, switch to it and take `thirdParty` out. The message to the resort is still worth drafting.
 
 A site that's hard to read is worth some imagination: a different official page, the mobile version, the page's own data
@@ -88,6 +88,7 @@ board can only be read with a full browser, look for its data; if there's none, 
   "hosts": ["the.only.hosts", "it.may.ask"],
   "timeZone": "Europe/Rome",
   "closes": "16:30",
+  "hours": { "area": "08:30-16:30", "lifts": { "<the operator's id>": "08:00-17:00" }, "until": "2027-04-30" },
   "expect": { "lifts": 12, "slopes": 20 },
   "items": { "<the operator's id>": ["osm-way-123", "osm-way-124"] }
 }
@@ -95,6 +96,9 @@ board can only be read with a full browser, look for its data; if there's none, 
 
 - `thirdParty`: `"Its name"`, only when the source isn't official (step 3). Leave it out otherwise.
 - `closes`: when the main daytime session ends, only if the operator says so. Leave it out otherwise.
+- `hours`: this season's hours, from the operator: the area's usual ones, and each lift that differs. `until`: the season's last
+  day. The server shows a lift as closed outside them, whatever an old "open" says, so leave the whole thing out if you aren't
+  sure, and say in the notes where they come from. A lift that also runs in the evening gets its last closing time.
 - `expect`: how many of each the board lists. Fewer than half of them and the server throws the answer away.
 - `items`: which of theirs is which of ours. Start with `{}`; step 5 fills it.
 
