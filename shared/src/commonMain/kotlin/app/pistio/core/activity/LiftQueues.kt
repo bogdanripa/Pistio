@@ -1,6 +1,7 @@
 package app.pistio.core.activity
 
 import app.pistio.core.Coordinate
+import app.pistio.core.Geo
 import app.pistio.core.TrackPoint
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.ResortMap
@@ -29,6 +30,8 @@ data class LiftQueue(
     val bottom: Coordinate,
     /** The lift's length (m), so the server can tell a whole ride from a cut-off one. Null in days saved before. */
     val liftLength: Double? = null,
+    /** No other lift runs close enough to be the one ridden: only such a ride opens a lift skiers said is closed. */
+    val alone: Boolean? = null,
 ) {
     val wait: Double get() = max(0.0, boardedAt - joinedAt)
     val level: QueueLevel get() = QueueLevel.of(wait)
@@ -112,10 +115,13 @@ class LiftQueueDetector(private val map: ResortMap, private val config: Config =
         val minRideShare: Double = 0.4,
         /** The segmenter may mark a ride as starting a little late; look this far back for the loading area. */
         val boardingSlack: Double = 60.0,
+        /** Lifts running along each other this close (m) can be taken for one another. */
+        val mixUp: Double = 80.0,
     )
 
     private val onMap = DayOnMap(map)
     val mapId: String get() = map.id
+    private val aloneById = mutableMapOf<String, Boolean>()
     private val huts = map.pointsOfInterest.filter { it.servesDrinks }.map { it.coordinate }
 
     fun detect(points: List<TrackPoint>, segments: List<ActivitySegment> = ActivitySegmenter().segment(points)): List<LiftQueue> =
@@ -139,7 +145,7 @@ class LiftQueueDetector(private val map: ResortMap, private val config: Config =
             val joined = backOfLine(points, board, bottom, afterRide)
             val wait = leg.start - points[joined].time
             if (wait > config.maxQueue) continue
-            out += LiftQueue(lift.id, lift.displayName, minOf(points[joined].time, leg.start), leg.start, leg.end, bottom, lift.length)
+            out += LiftQueue(lift.id, lift.displayName, minOf(points[joined].time, leg.start), leg.start, leg.end, bottom, lift.length, alone(lift))
         }
         return out
     }
@@ -174,8 +180,17 @@ class LiftQueueDetector(private val map: ResortMap, private val config: Config =
     private fun stillLimit(at: Coordinate): Double =
         if (huts.any { it.distanceTo(at) <= config.hutRadius }) config.maxStillAtHut else config.maxStill
 
+    /** No other lift goes along [lift] within [Config.mixUp]: lines that only cross it, or meet it at a station, are fine. */
+    private fun alone(lift: MapWay): Boolean = aloneById.getOrPut(lift.id) {
+        val along = (1..9).map { Geo.along(lift.geometry, lift.length * it / 10) }
+        map.ways.values.none { other ->
+            other.isLift && other.id != lift.id && other.geometry.size >= 2 &&
+                along.count { Geo.distanceToPath(it, other.geometry) <= config.mixUp } >= 2
+        }
+    }
+
     /** The ride really went up [lift]: long enough, and from near its bottom station well up its line, towards the top. */
-    private fun rodeUp(leg: DayLeg, lift: app.pistio.core.map.MapWay): Boolean {
+    private fun rodeUp(leg: DayLeg, lift: MapWay): Boolean {
         if (leg.duration < config.minRideTime) return false
         val bottom = lift.geometry.first()
         val top = lift.geometry.last()

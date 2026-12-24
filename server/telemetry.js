@@ -147,7 +147,7 @@ export function cleanSamples(body, now) {
     let liftLength = n(x?.liftLength);
     if (liftLength !== null && (liftLength < 10 || liftLength > 20000)) liftLength = null;
     return [{ liftId, wait: Math.round(wait), measuredAt: at, ride: Math.round(ride),
-      slot: slot === null ? null : Math.floor(slot), dayType, liftLength }];
+      slot: slot === null ? null : Math.floor(slot), dayType, liftLength, alone: x?.alone === true }];
   });
   // The same measurement twice in one post counts once.
   const seen = new Set();

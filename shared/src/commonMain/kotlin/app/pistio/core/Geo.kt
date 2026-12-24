@@ -83,6 +83,19 @@ object Geo {
         return total
     }
 
+    /** The point [distance] metres along [path], its end when it's shorter. */
+    fun along(path: List<Coordinate>, distance: Double): Coordinate {
+        var rest = distance
+        for (i in 1 until path.size) {
+            val (a, b) = path[i - 1] to path[i]
+            val d = a.distanceTo(b)
+            if (d > 0 && rest <= d) return Coordinate(a.latitude + (b.latitude - a.latitude) * rest / d,
+                a.longitude + (b.longitude - a.longitude) * rest / d)
+            rest -= d
+        }
+        return path.last()
+    }
+
     /** Approximate point-to-segment distance in metres (local equirectangular projection). */
     fun distanceToSegment(p: Coordinate, a: Coordinate, b: Coordinate): Double {
         val k = cos(p.latitude * DEG) * 111_320.0
