@@ -195,3 +195,6 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A "checking your browser" page can come with status 200, and only on some requests. Look inside the first answers, above all
   one much smaller than the others, before writing a connector. Seen once, stop asking that site: don't retry until it lets you in.
 - A total drawn by a script can say 0 in the HTML, with the real number in a `data-` attribute next to it.
+- When the board has the slope or lift number in its own column, put it before the name in `read()`: `match.mjs` then finds most by itself.
+- Read the remarks next to a status too: "closed, wind" is `hold`, and "open, only the last part" is `unknown`.
+- To see where our ways are, `api.openstreetmap.org/api/0.6/ways.json?ways=…` and then `nodes.json?nodes=…` give many in two requests.
