@@ -3,9 +3,6 @@ name: voice engine
 # commits it to the branch it runs on.
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths: ['tools/voice-engine/build.sh', 'tools/voice-engine/ops.config']
 
 permissions:
   contents: write
