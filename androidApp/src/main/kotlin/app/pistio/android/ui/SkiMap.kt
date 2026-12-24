@@ -27,6 +27,7 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Overlay
+import kotlin.math.roundToInt
 
 /** Your own track's accent (run numbers): the vermilion of the speed scale, not a piste colour; same as the iPhone. */
 val TrackColor = Color(0xFFF2541B)
@@ -94,6 +95,10 @@ sealed interface MapItem {
     data class Area(val at: Coordinate, val name: String, val id: String) : MapItem
     /** A numbered Toilets / Food result, matching its row in the list. */
     data class Numbered(val at: Coordinate, val number: Int, val title: String) : MapItem
+    /** One end of a previewed route ([routePin]). */
+    data class End(val at: Coordinate, val start: Boolean, val title: String) : MapItem
+    /** Where the route would really start, when the spot under the pin isn't on a slope. */
+    data class Snap(val at: Coordinate) : MapItem
     /** A friend: round avatar with initials, white ring, tail and a name pill (faded when stale). */
     data class Friend(val at: Coordinate, val name: String, val status: Color?, val stale: Boolean,
                       val minutesAgo: Int = 0, val concern: Boolean = false, val id: String = "",
@@ -106,6 +111,64 @@ sealed interface MapItem {
 
 /** Counters for the "PistioPerf" log (adb logcat -s PistioPerf). */
 object PerfLog { var rebuilds = 0; var pisteOverlays = 0; var pathBuilds = 0; var layers = 0; var draws = 0; var drawNs = 0L }
+
+/**
+ * A hand on the map's camera, for a screen that covers part of it (the route preview): what's under a point of the screen,
+ * and views that keep clear of the panel. Heights and points are in the map's own pixels.
+ */
+class MapControl {
+    internal var view: MapView? = null
+    /** Every scroll and zoom, by a finger or not. */
+    val moves = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+
+    class Camera internal constructor(internal val center: GeoPoint, internal val zoom: Double)
+
+    fun save(): Camera? = view?.let { Camera(GeoPoint(it.mapCenter.latitude, it.mapCenter.longitude), it.zoomLevelDouble) }
+    fun restore(c: Camera?) { if (c != null) view?.controller?.animateTo(c.center, c.zoom, 400L) }
+
+    fun at(x: Float, y: Float): Coordinate? =
+        view?.projection?.fromPixels(x.roundToInt(), y.roundToInt())?.let { Coordinate(it.latitude, it.longitude) }
+
+    /** Where [c] is drawn now. */
+    fun pixel(c: Coordinate): android.graphics.Point? = view?.projection?.toPixels(c.geo(), null)
+
+    /** Closer or further, with what's under ([x], [y]) staying there. */
+    fun zoom(by: Double, x: Float, y: Float) {
+        val v = view ?: return
+        v.controller.zoomToFixing((v.zoomLevelDouble + by).coerceIn(v.minZoomLevel, v.maxZoomLevel), x.roundToInt(), y.roundToInt())
+    }
+
+    fun pan(dx: Float, dy: Float) {
+        val v = view ?: return
+        at(v.width / 2f + dx, v.height / 2f + dy)?.let { v.controller.animateTo(it.geo()) }
+    }
+
+    /** [c] in the middle, [y] from the top, and no further out than [closest]. */
+    fun put(c: Coordinate, y: Float, closest: Double) {
+        val v = view ?: return
+        val zoom = maxOf(v.zoomLevelDouble, closest).coerceAtMost(v.maxZoomLevel)
+        v.controller.animateTo(below(c, v.height / 2f - y, zoom), zoom, 500L)
+    }
+
+    /** All of [points] between [top] and [bottom], with some room around them. */
+    fun frame(points: List<Coordinate>, top: Float, bottom: Float) {
+        val v = view ?: return
+        val b = BoundingBox.enclosing(points) ?: return
+        val edge = 44 * v.resources.displayMetrics.density
+        val width = (v.width - 2 * edge).coerceAtLeast(1f); val height = (bottom - top - 2 * edge).coerceAtLeast(edge)
+        val lat = b.center.latitude
+        val metres = maxOf((b.maxLongitude - b.minLongitude) * DEGREE * kotlin.math.cos(Math.toRadians(lat)) / width, (b.maxLatitude - b.minLatitude) * DEGREE / height)
+        val whole = org.osmdroid.util.TileSystem.GroundResolution(lat, 0.0)
+        val zoom = (if (metres > 0) kotlin.math.log2(whole / metres) else 16.0).coerceIn(v.minZoomLevel, 16.0)
+        v.controller.animateTo(below(b.center, v.height / 2f - (top + bottom) / 2, zoom), zoom, 600L)
+    }
+
+    /** The point [pixels] under [c] at [zoom]. */
+    private fun below(c: Coordinate, pixels: Float, zoom: Double) =
+        GeoPoint(c.latitude - pixels * org.osmdroid.util.TileSystem.GroundResolution(c.latitude, zoom) / DEGREE, c.longitude)
+
+    private companion object { const val DEGREE = 111_319.5 }
+}
 
 private fun Coordinate.geo() = GeoPoint(latitude, longitude)
 
@@ -132,6 +195,8 @@ fun SkiMap(
     dayWays: List<app.pistio.core.map.MapWay>? = null,
     /** Slopes and lifts closed today, drawn dotted. */
     closed: Set<String> = resort?.closedWays.orEmpty(),
+    /** For moving the camera from outside. */
+    control: MapControl? = null,
 ) {
     val context = LocalContext.current
     val tap = rememberUpdatedState(onPoiTap)
@@ -156,14 +221,16 @@ fun SkiMap(
                 if (b.latNorth > b.latSouth) settled.value(BoundingBox(b.latSouth, b.lonWest, b.latNorth, b.lonEast))
             }
             addMapListener(object : org.osmdroid.events.MapListener {
-                override fun onScroll(event: org.osmdroid.events.ScrollEvent?): Boolean { removeCallbacks(report); postDelayed(report, 1000); return false }
-                override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean { removeCallbacks(report); postDelayed(report, 1000); return false }
+                override fun onScroll(event: org.osmdroid.events.ScrollEvent?): Boolean { moved(); return false }
+                override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean { moved(); return false }
+                private fun moved() { control?.moves?.tryEmit(Unit); removeCallbacks(report); postDelayed(report, 1000) }
             })
         }
     }
     DisposableEffect(Unit) {
         mapView.onResume()
-        onDispose { mapView.onPause(); mapView.onDetach() }
+        control?.view = mapView
+        onDispose { control?.view = null; mapView.onPause(); mapView.onDetach() }
     }
     // The piste network: one overlay per ski area, its lines built once off the main thread.
     val pisteKey = resort?.drawnKey
@@ -264,6 +331,19 @@ private fun makeItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
             setOnMarkerClickListener { _, _ -> onAreaTap(item.id); true }
         }
+        is MapItem.End -> Marker(view).apply {
+            position = item.at.geo()
+            title = item.title
+            icon = android.graphics.drawable.BitmapDrawable(view.resources, routePin(view.resources.displayMetrics.density, item.start))
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            setOnMarkerClickListener { _, _ -> true } // its name is on the panel, and the map mustn't move
+        }
+        is MapItem.Snap -> Marker(view).apply {
+            position = item.at.geo()
+            icon = android.graphics.drawable.BitmapDrawable(view.resources, snapDot(view.resources.displayMetrics.density))
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            setOnMarkerClickListener { _, _ -> true }
+        }
         is MapItem.Friend -> Marker(view).apply {
             position = item.at.geo()
             title = item.name
@@ -294,6 +374,41 @@ private fun numberPin(d: Float, n: Int): android.graphics.Bitmap {
     p.color = android.graphics.Color.WHITE
     p.textSize = 16 * d; p.isFakeBoldText = true; p.textAlign = Paint.Align.CENTER
     c.drawText(n.toString(), cx, cy - (p.descent() + p.ascent()) / 2, p)
+    return bmp
+}
+
+/** The ends of a previewed route: teal with a dot where it starts, navy with a flag where it goes. The tail's tip is the spot. */
+internal fun routePin(d: Float, start: Boolean): android.graphics.Bitmap {
+    val w = (44 * d).toInt(); val h = (54 * d).toInt()
+    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val r = 19 * d; val cx = w / 2f; val cy = r + 2 * d
+    p.color = android.graphics.Color.WHITE
+    val tail = android.graphics.Path().apply { moveTo(cx - 8 * d, cy + r - 4 * d); lineTo(cx + 8 * d, cy + r - 4 * d); lineTo(cx, h.toFloat()); close() }
+    p.setShadowLayer(3 * d, 0f, 1.5f * d, 0x55000000)
+    c.drawPath(tail, p)
+    c.drawCircle(cx, cy, r, p)
+    p.clearShadowLayer()
+    p.color = (if (start) Brand.Teal else Brand.Navy).toArgb()
+    c.drawCircle(cx, cy, r - 3 * d, p)
+    p.color = (if (start) Brand.Navy else Color.White).toArgb()
+    if (start) c.drawCircle(cx, cy, 6 * d, p)
+    else {
+        c.drawRect(cx - 5 * d, cy - 9 * d, cx - 3 * d, cy + 9 * d, p)
+        c.drawPath(android.graphics.Path().apply { moveTo(cx - 3 * d, cy - 9 * d); lineTo(cx + 8 * d, cy - 4 * d); lineTo(cx - 3 * d, cy + d); close() }, p)
+    }
+    return bmp
+}
+
+private fun snapDot(d: Float): android.graphics.Bitmap {
+    val s = (22 * d).toInt()
+    val bmp = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    p.color = Brand.Navy.toArgb(); c.drawCircle(s / 2f, s / 2f, 10 * d, p)
+    p.color = android.graphics.Color.WHITE; c.drawCircle(s / 2f, s / 2f, 8 * d, p)
+    p.color = Brand.Teal.toArgb(); c.drawCircle(s / 2f, s / 2f, 5.5f * d, p)
     return bmp
 }
 

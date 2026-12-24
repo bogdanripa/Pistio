@@ -159,7 +159,8 @@ object PistioCore {
             .groupBy { it.isLift to Speech.EN.shortName(it) }.values.sortedBy { it.first().id }
         val said = listOf("open", "open", "closed", "open", "hold", "scheduled", "open", "unknown")
         val items = named.mapIndexed { i, pieces ->
-            val s = said[i % said.size]
+            // By its name, so that a slope added to the map doesn't change what the others say in the pictures.
+            val s = said[Speech.EN.shortName(pieces.first()).sumOf { it.code } % said.size]
             buildJsonObject {
                 put("id", "demo-$i"); put("name", Speech.EN.shortName(pieces.first())); put("kind", if (pieces.first().isLift) "lift" else "slope"); put("status", s)
                 put("ways", JsonArray(pieces.map { JsonPrimitive(it.id) }))

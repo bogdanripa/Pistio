@@ -2,7 +2,7 @@ import SwiftUI
 import Shared
 
 /// A tapped slope or lift: the slope card (approved mockup, Dec 22). A dark header in the slope's colour with its
-/// name and a live line, TAKE ME TO (only on location), "How is it right now?" one-tap tiles (only on location),
+/// name and a live line, TAKE ME TO (from afar it previews the way), "How is it right now?" one-tap tiles (only on location),
 /// what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
 struct WaySheet: View {
     @Environment(AppModel.self) private var model
@@ -38,18 +38,16 @@ struct WaySheet: View {
                         BoardLine(card: card).padding(14)
                             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
                     }
-                    // Top or bottom? Each with how long it takes from here. Only when I'm there (not exploring).
-                    if model.onLocation {
-                        VStack(alignment: .leading, spacing: 10) {
-                            CardHeading(text: SlopeCard.shared.takeMeTo(sp: sp))
-                            EndChoice(way: way) { end in
-                                model.navigator.navigate(to: way, end: end)
-                                model.selectedWay = nil
-                            }
+                    // Top or bottom? Each with how long it takes from here; from afar it previews the way.
+                    VStack(alignment: .leading, spacing: 10) {
+                        CardHeading(text: SlopeCard.shared.takeMeTo(sp: sp))
+                        EndChoice(way: way) { end in
+                            model.takeMe(to: way, end: end)
+                            model.selectedWay = nil
                         }
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("takeMeTo")
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("takeMeTo")
                     if model.canReport { reportGrid(sp) }
                     NearbyReports(wayID: way.id, limit: 8, title: sp.texts.skierReports)
                     // Said under "Report a problem"; here only once someone has, so that others can agree and I can undo.
@@ -546,12 +544,15 @@ struct EndChoice: View {
                             .font(.system(size: 22, weight: .bold))
                         Text((o?.label ?? WayEnds.shared.label(way: way, end: end, sp: sp)).uppercased()).font(.display(28))
                             .fitLines(2, scale: 0.6).multilineTextAlignment(.leading)
-                        Text(o?.route.map { RouteAdvice.shared.about(seconds: $0.duration) }
-                             ?? (options.isEmpty ? "…" : SlopeCard.shared.fromTheLifts(sp: sp)))
-                            .font(.body(13, .semibold)).opacity(0.85).fitLines(2, scale: 0.8)
+                        // From afar there's no "from here".
+                        if !model.fromAfar {
+                            Text(o?.route.map { RouteAdvice.shared.about(seconds: $0.duration) }
+                                 ?? (options.isEmpty ? "…" : SlopeCard.shared.fromTheLifts(sp: sp)))
+                                .font(.body(13, .semibold)).opacity(0.85).fitLines(2, scale: 0.8)
+                        }
                     }
                     .padding(16)
-                    .frame(maxWidth: .infinity, minHeight: 104, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, minHeight: model.fromAfar ? 80 : 104, maxHeight: .infinity, alignment: .topLeading)
                     .foregroundStyle(primary ? Color.white : Color.brandBlue)
                     .background(RoundedRectangle(cornerRadius: 20).fill(primary ? Color.brandBlue : Color(uiColor: .secondarySystemGroupedBackground)))
                     .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.brandBlue, lineWidth: primary ? 0 : 2))
@@ -562,6 +563,7 @@ struct EndChoice: View {
         }
         .fixedSize(horizontal: false, vertical: true) // both as tall as the taller one
         .task(id: way.id) {
+            guard !model.fromAfar else { return }
             let found = await model.navigator.endOptions(way)
             if !Task.isCancelled { options = found }
         }

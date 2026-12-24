@@ -89,7 +89,7 @@ private val LiveGlass = Color(0xD11A2338)
 
 /**
  * A tapped slope or lift: the slope card (approved mockup, Dec 22). Dark header in the slope's colour with its
- * name and a live line, TAKE ME TO (only on location), "How is it right now?" one-tap tiles (only on location),
+ * name and a live line, TAKE ME TO (from afar it previews the way), "How is it right now?" one-tap tiles (only on location),
  * "Closed for good?" (from anywhere), what's at the bottom, huts, and a quiet footer (nickname, fix the map, report a problem, source).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -101,7 +101,6 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val aliases by vm.social.aliases.collectAsStateWithLifecycle()
     val all by vm.contributions.all.collectAsStateWithLifecycle()
-    val here by vm.onLocation.collectAsStateWithLifecycle()
     var naming by remember { mutableStateOf(false) }
     var correcting by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf(false) }
@@ -192,21 +191,22 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                 BoardLine(it, Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp))
             }
 
-            // Top or bottom? Each with how long it takes from here. Only when I'm here (exploring from afar, there's no "from here").
-            if (here) Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("take_me_to")) {
+            // Top or bottom? Each with how long it takes from here; from afar there's no "from here", and it previews the way.
+            val afar by vm.fromAfar.collectAsStateWithLifecycle()
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("take_me_to")) {
                 CardHeading(SlopeCard.takeMeTo(sp))
-                val ends by produceState(emptyList<app.pistio.core.routing.EndOption>(), way.id) {
-                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.navigator.endOptions(way) }
+                val ends by produceState(emptyList<app.pistio.core.routing.EndOption>(), way.id, afar) {
+                    value = if (afar) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.navigator.endOptions(way) }
                 }
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (end in listOf(WayEnd.TOP, WayEnd.BOTTOM)) {
                         val o = ends.firstOrNull { it.end == end }
                         val primary = if (way.isLift) end == WayEnd.BOTTOM else end == WayEnd.TOP
                         val label = o?.label ?: app.pistio.core.routing.WayEnds.label(way, end, sp)
-                        val time = o?.route?.let { app.pistio.core.routing.RouteAdvice.about(it.duration) }
+                        val time = if (afar) null else o?.route?.let { app.pistio.core.routing.RouteAdvice.about(it.duration) }
                             ?: if (ends.isEmpty()) "…" else SlopeCard.fromTheLifts(sp)
                         val fg = if (primary) Color.White else Brand.Blue
-                        Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 104.dp).clip(RoundedCornerShape(20.dp))
+                        Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = if (afar) 80.dp else 104.dp).clip(RoundedCornerShape(20.dp))
                             .background(if (primary) Brand.Blue else MaterialTheme.colorScheme.surface)
                             .border(2.dp, if (primary) Color.Transparent else Brand.Blue, RoundedCornerShape(20.dp))
                             .clickable { vm.navigateTo(way, end); onDone() }
@@ -214,7 +214,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(if (end == WayEnd.TOP) Icons.Filled.Landscape else Icons.Filled.SouthEast, null, tint = fg, modifier = Modifier.size(26.dp))
                             Text(label.uppercase(), color = fg, fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 36.sp)
-                            Text(time, color = fg.copy(alpha = 0.85f), fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            if (time != null) Text(time, color = fg.copy(alpha = 0.85f), fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
                 }
