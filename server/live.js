@@ -7,7 +7,7 @@
 //   a job is written down and the Claude routine is called (LIVE_ROUTINE_URL, LIVE_ROUTINE_TOKEN). The routine follows
 //   live-status/ROUTINE.md and sends a pull request; a workflow checks and merges it.
 // - When the resort's own board is closed to us, a third party's may be read (thirdParty: its name). Skiers see whose it is
-//   and how old, and it never closes anything for routing.
+//   and how old (or that its age isn't known), and it never closes anything for routing.
 // - Each call carries a secret made for that one job. It reads the job and reports on it, nothing else, and it's worthless
 //   once the job is over. We keep only its hash.
 // - No loops: after a failed run the resort waits 6 hours, then a day; after three in a row, two weeks. A resort that says no
@@ -329,7 +329,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       record('job_report', { area: j.area, id: j.id, status: b.status, pr });
       return { ok: true };
     },
-    /** For the apps: what the resort last said, or a third party (thirdParty: its name, to show with updatedAt). Reading it never starts a check. closedUntil: leave it out of routes until then. */
+    /** For the apps: what the resort last said, or a third party (thirdParty: its name, to show with updatedAt; without one its age isn't known). Reading it never starts a check. closedUntil: leave it out of routes until then. */
     'GET /api/live': async (req) => {
       const area = new URL(req.url, 'http://x').searchParams.get('area');
       if (!boxes.has(area)) throw new HttpError(400, 'bad_area');

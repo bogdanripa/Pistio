@@ -62,7 +62,7 @@ function direct(u, { method, headers, body }) {
   });
 }
 
-/** fetch({ url, method?, headers?, body? }, hosts) -> { url, status, type, body }. Throws a FetchError unless the answer is a 2xx. */
+/** fetch({ url, method?, headers?, body? }, hosts) -> { url, status, type, modified, body }, modified: Last-Modified as ISO time or null. Throws a FetchError unless the answer is a 2xx. */
 export function createLiveFetch({ request = direct } = {}) {
   return async function get(ask, hosts) {
     let u = allowedUrl(ask?.url, hosts);
@@ -92,7 +92,8 @@ export function createLiveFetch({ request = direct } = {}) {
       const type = String(r.headers['content-type'] || '');
       let text;
       try { text = new TextDecoder(/charset="?([\w-]+)/i.exec(type)?.[1] || 'utf-8').decode(r.body); } catch { text = r.body.toString('utf8'); }
-      return { url: u.href, status: r.status, type, body: text };
+      const modified = Date.parse(r.headers['last-modified'] || '');
+      return { url: u.href, status: r.status, type, modified: Number.isNaN(modified) ? null : new Date(modified).toISOString(), body: text };
     }
   };
 }

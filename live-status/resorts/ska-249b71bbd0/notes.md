@@ -7,8 +7,8 @@ site links to it for the ski area.
 **Source:** none we may use. The operator's site has what we need, but it answers some plain requests with a "One moment,
 please... Please wait while your request is being verified" page, which only a browser gets past. We don't get around those.
 Its robots.txt closes nothing we'd read. Third parties were looked at too, on 2026-12-24. The only ones found with a status for
-each slope and lift are Unde Schiem and InfoAlpin, which shows Unde Schiem's data. The first has the same browser check, the
-second allows only personal use without its written agreement. An agreement with either is the other way to unblock this.
+each slope and lift are Unde Schiem and InfoAlpin, which shows Unde Schiem's data. The first has the same browser check. The
+second asks for a written agreement, which no longer rules it out (see its line below).
 
 ## Tried
 | Date | What | Result | Try again |
@@ -20,7 +20,7 @@ second allows only personal use without its written agreement. An agreement with
 | 2026-12-24 | teleferic.ro (Genetrix SA) | Another company: its pages are about Predeal | never |
 | 2026-12-24 | The town hall's site | Links to sinaiago.ro | never |
 | 2026-12-24 | undeschiem.ro (Unde Schiem) | Its robots.txt request got the "One moment, please" check. Nothing else was asked. Where it gets its data wasn't seen | When they give us access |
-| 2026-12-24 | https://www.infoalpin.ro/starea-partiilor/sinaia/ | Open or closed for 22 slopes and 8 lifts by name, in the plain HTML. But its terms allow only personal use without written agreement, and the page has no update time. It credits Unde Schiem for the data; live changes come from a database service | When they or Unde Schiem agree, and give an update time |
+| 2026-12-24 | https://www.infoalpin.ro/starea-partiilor/sinaia/ | Open or closed for 22 slopes and 8 lifts by name, in the plain HTML. But its terms allow only personal use without written agreement, and the page has no update time. It credits Unde Schiem for the data; live changes come from a database service | Now: the rules changed on 2026-12-24, and terms that ask for permission no longer rule a source out. Its terms (https://www.infoalpin.ro/termeni-si-conditii/) don't mention automated reading, and its robots.txt doesn't close the page. Still to settle: whether the plain HTML is today's |
 | 2026-12-24 | webcamromania.ro, /partii/ and the Sinaia pages | Retells the operator's notice in free text, with a day but no time, and has no status per slope or lift. The notice on its webcam page was four days old. Its terms don't allow copying its texts | never, unless it gets a status per slope |
 | 2026-12-24 | mountlift.com | Its newest Sinaia post is from March 2024 | never |
 | 2026-12-24 | snow-online.com | Lists slopes by name, but no status was in the page's text; totals N/A | never |

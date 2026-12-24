@@ -199,8 +199,9 @@ test('only the hosts it names, on the public internet, saying who we are', async
   for (const ip of ['127.0.0.1', '10.1.2.3', '172.18.0.2', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '2002:a00:1::', '64:ff9b::a00:1']) assert.equal(isPublic(ip), false, ip);
   for (const ip of ['93.184.216.34', '2606:2800:220:1::1', '2001:4860:4860::8888']) assert.equal(isPublic(ip), true, ip);
   const seen = [];
-  const get = createLiveFetch({ request: async (u, o) => { seen.push([u.href, o]); return u.pathname === '/go' ? { status: 302, headers: { location: 'https://evil.example/' }, body: Buffer.alloc(0) } : u.pathname === '/busy' ? { status: 429, headers: { 'retry-after': '90' }, body: Buffer.alloc(0) } : { status: 200, headers: { 'content-type': 'text/html; charset=iso-8859-2' }, body: Buffer.from([0xfe]) }; } });
+  const get = createLiveFetch({ request: async (u, o) => { seen.push([u.href, o]); return u.pathname === '/go' ? { status: 302, headers: { location: 'https://evil.example/' }, body: Buffer.alloc(0) } : u.pathname === '/busy' ? { status: 429, headers: { 'retry-after': '90' }, body: Buffer.alloc(0) } : { status: 200, headers: { 'content-type': 'text/html; charset=iso-8859-2', 'last-modified': 'Tue, 22 Dec 2026 08:00:00 GMT' }, body: Buffer.from([0xfe]) }; } });
   assert.equal((await get({ url: 'https://x.example/a' }, ['x.example'])).body, 'ţ');
+  assert.equal((await get({ url: 'https://x.example/a' }, ['x.example'])).modified, '2026-12-22T08:00:00.000Z');
   assert.match(seen[0][1].headers['user-agent'], /^Pistio-Server/);
   await assert.rejects(get({ url: 'https://x.example/go' }, ['x.example']), /evil.example/);
   await assert.rejects(get({ url: 'https://x.example/busy' }, ['x.example']), (e) => e.code === 'http_429' && e.retryAfter === 90);
@@ -269,7 +270,6 @@ test('a match that can\'t be right stays off the map and calls a repair', async 
 
 test('a third party: named, with its age, and it never closes anything for routing', async () => {
   const spec = { ...SPEC, thirdParty: 'Ski Portal' };
-  assert.throws(() => checkAnswer(board(), spec, t), /when it was updated/);
   assert.throws(() => checkSpec({ ...SPEC, thirdParty: ' ' }, 'ska-x'), /thirdParty/);
   // The resort's own board first, so there is a closure to forget.
   await skiing(); connectors.set('ska-x', connector());
@@ -281,4 +281,6 @@ test('a third party: named, with its age, and it never closes anything for routi
   assert.deepEqual(row.closures, {});
   assert.equal(row.snapshot.thirdParty, 'Ski Portal'); assert.equal(row.snapshot.updatedAt, rome(10, 35));
   assert.equal(row.snapshot.items[1].status, 'closed');
+  answer = board(); await at(11, 15);
+  assert.equal((await area()).snapshot.updatedAt, null); assert.deepEqual((await area()).closures, {});
 });
