@@ -108,6 +108,14 @@ final class VoiceOutput: NSObject {
         synthesizer.speak(u)
     }
 
+    /// iOS misses a stop that comes between handing it a sentence and its first sound, and says the sentence anyway.
+    fileprivate func started(utterance u: AVSpeechUtterance) {
+        guard u !== utterance else { return }
+        synthesizer.stopSpeaking(at: .immediate)
+        // That also drops the sentence asked for since, which was waiting behind it.
+        if let s = now, let dropped = utterance { sayWithPhone(s, dropped.voice) }
+    }
+
     private func finished() {
         guard let s = now else { return }
         now = nil
@@ -124,6 +132,10 @@ final class VoiceOutput: NSObject {
 }
 
 extension VoiceOutput: AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) {
+        Task { @MainActor in self.started(utterance: u) }
+    }
+
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
         Task { @MainActor in self.finished(utterance: u) }
     }
