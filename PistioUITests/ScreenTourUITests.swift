@@ -389,7 +389,7 @@ final class ScreenTourUITests: XCTestCase {
         launch(["-prefGreen", "AVOID", "-prefBlue", "AVOID", "-prefRed", "AVOID", "-prefBlack", "AVOID"])
         guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
         sleep(4)
-        question("go-there-anyway", dismiss: { _ = self.tap("dontGoThere") }) {
+        func ask() -> Bool {
             guard tap(id: "topSearch") else { return false }
             let field = app.searchFields.firstMatch
             guard here(field, 5) else { XCTFail("nothing to type in"); return false }
@@ -402,6 +402,8 @@ final class ScreenTourUITests: XCTestCase {
             sleep(2)
             return here(app.alerts.firstMatch, 10)
         }
+        guard ask() else { return XCTFail("nobody asked") }
+        question("go-there-anyway", dismiss: { _ = self.tap("dontGoThere"); sleep(1) }, ask: ask)
         guard tap("goThereAnyway") else { return }
         sleep(3)
         shot("go-there-anyway-route")
@@ -715,7 +717,8 @@ final class ScreenTourUITests: XCTestCase {
     private func typeText(in field: XCUIElement, _ text: String) {
         for _ in 0..<3 {
             field.tap()
-            if app.keyboards.firstMatch.waitForExistence(timeout: 5) { break }
+            // The keyboard can be up while the field isn't the one it types in.
+            if app.keyboards.firstMatch.waitForExistence(timeout: 5), field.value(forKey: "hasKeyboardFocus") as? Bool == true { break }
         }
         field.typeText(text)
     }
