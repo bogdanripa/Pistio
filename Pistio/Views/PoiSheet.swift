@@ -49,14 +49,21 @@ struct PoiSheet: View {
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("takeMeThere")
             }
-            Text(texts.beenToTheToiletsHere).font(.subheadline.weight(.semibold))
-            HStack {
-                Button(texts.slopeLevel) { model.reportToilets(at: poi, level: .slopeLevel) }
-                Button(texts.toiletStairs) { model.reportToilets(at: poi, level: .stairs) }
-                Button(texts.toiletNone) { model.reportToilets(at: poi, level: nil) }
+            if let mine = MapPlaces.shared.added(poi: poi, all: model.contributions.all) {
+                // Only on my map so far: there's nobody to correct, but I can take it back.
+                UndoRow(sp: model.speech, undo: { dismiss(); model.undoFix(mine) }) {
+                    FixHint(text: texts.placeByYou).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                Text(texts.beenToTheToiletsHere).font(.subheadline.weight(.semibold))
+                HStack {
+                    Button(texts.slopeLevel) { model.reportToilets(at: poi, level: .slopeLevel) }
+                    Button(texts.toiletStairs) { model.reportToilets(at: poi, level: .stairs) }
+                    Button(texts.toiletNone) { model.reportToilets(at: poi, level: nil) }
+                }
+                .buttonStyle(.bordered)
+                Button { problem = true } label: { Label(texts.reportAProblem, systemImage: "flag") }
             }
-            .buttonStyle(.bordered)
-            Button { problem = true } label: { Label(texts.reportAProblem, systemImage: "flag") }
             Spacer()
         }
         .padding()

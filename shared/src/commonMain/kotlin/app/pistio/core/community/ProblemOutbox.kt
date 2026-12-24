@@ -54,6 +54,12 @@ class ProblemOutbox(saved: String?) {
             r.contributionId?.let { put("contributionId", it) }
             r.coordinate?.let { put("lat", JsonPrimitive(it.latitude)); put("lon", JsonPrimitive(it.longitude)) }
             r.client?.let { put("client", it) }
+            r.place?.let { p -> put("place", buildJsonObject {
+                put("kind", p.kind.name)
+                if (p.name.isNotEmpty()) put("name", p.name)
+                p.toilets?.let { put("toilets", it.name) }
+            }) }
+            if (r.takenBack) put("takenBack", true)
             r.line?.let { l -> put("line", kotlinx.serialization.json.JsonArray(l.map { kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(it.latitude), JsonPrimitive(it.longitude))) })) }
         })
     }

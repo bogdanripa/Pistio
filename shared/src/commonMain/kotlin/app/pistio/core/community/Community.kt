@@ -23,6 +23,7 @@ enum class ContributionKind(val isTemporary: Boolean, /** Seconds without re-con
     DIFFICULTY(false, Double.POSITIVE_INFINITY),
     LIFT_TYPE(false, Double.POSITIVE_INFINITY),
     MISSING_CONNECTOR(false, Double.POSITIVE_INFINITY),
+    /** A restaurant, bar or toilets the map doesn't have: a [MissingPlace]. */
     POINT_OF_INTEREST(false, Double.POSITIVE_INFINITY),
     /** How to recognise a lift or slope ("blue bubble"), spoken by voice guidance. */
     LANDMARK(false, Double.POSITIVE_INFINITY),
@@ -79,8 +80,8 @@ enum class ContributionKind(val isTemporary: Boolean, /** Seconds without re-con
     /** Goes to the server as this person's vote, and comes back as what everyone there says ([WayVote]). */
     val isShared: Boolean get() = isLiveReport || this == CLOSED_FOR_GOOD
 
-    /** Changes my own map at once and nobody else's: nothing for others to confirm ([MapFixes]). */
-    val isMine: Boolean get() = this == NOT_HERE || this == MISSING_WAY
+    /** Changes my own map at once and nobody else's: nothing for others to confirm ([MapFixes], [MapPlaces]). */
+    val isMine: Boolean get() = this == NOT_HERE || this == MISSING_WAY || this == POINT_OF_INTEREST
 
     companion object {
         /** One-tap live reports, most common first (the order of the report grid). */
@@ -199,7 +200,7 @@ data class ModerationPolicy(
 fun ResortMap.applying(contributions: List<Contribution>, now: Double, policy: ModerationPolicy = ModerationPolicy()): ResortMap {
     // My own fixes: what I added first, so that "not here" can be said about it too.
     val mine = contributions.filter { it.resortId == id && it.kind.isMine }
-    return MapFixes.cut(MapFixes.add(this, mine).corrected(contributions, now, policy), MapFixes.marks(mine))
+    return MapFixes.cut(MapPlaces.add(MapFixes.add(this, mine), mine).corrected(contributions, now, policy), MapFixes.marks(mine))
 }
 
 private fun ResortMap.corrected(contributions: List<Contribution>, now: Double, policy: ModerationPolicy): ResortMap {

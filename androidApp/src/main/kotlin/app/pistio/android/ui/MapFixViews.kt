@@ -234,12 +234,13 @@ internal fun MissingForm(sp: Speech, where: String?, onSend: (MissingWay) -> Uni
 
 /** One choice as a chunky pill: its colour fills it once picked. */
 @Composable
-private fun Pick(text: String, on: Boolean, color: Color, modifier: Modifier, dot: Boolean = false, onClick: () -> Unit) {
+internal fun Pick(text: String, on: Boolean, color: Color, modifier: Modifier, dot: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(modifier.heightIn(min = 52.dp).clip(shape).background(if (on) color else MaterialTheme.colorScheme.surface)
         .border(2.dp, if (on) color else MaterialTheme.colorScheme.outlineVariant, shape).selectable(on, role = Role.RadioButton, onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (on) Icon(Icons.Filled.CheckCircle, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        else if (icon != null) Icon(icon, null, tint = Brand.Blue, modifier = Modifier.size(18.dp))
         else if (dot) Box(Modifier.size(18.dp).background(color, RoundedCornerShape(9.dp)))
         Text(text, color = if (on) Color.White else MaterialTheme.colorScheme.onSurface, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }

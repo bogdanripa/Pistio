@@ -140,6 +140,7 @@ object MapFixes {
 
     /** What the team reads. */
     fun teamText(c: Contribution, map: ResortMap? = null): String {
+        if (c.kind == ContributionKind.POINT_OF_INTEREST) return MapPlaces.teamText(c)
         if (c.kind == ContributionKind.NOT_HERE) return "Not here${if (c.value.isEmpty()) "" else ", at the end of ${c.value}"}: ${c.wayId?.let { map?.ways?.get(it)?.displayName } ?: "see the map"}"
         val m = missing(c) ?: return "Missing"
         val what = m.way("").displayName
