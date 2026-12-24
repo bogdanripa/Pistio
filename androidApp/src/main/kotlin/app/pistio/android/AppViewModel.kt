@@ -8,6 +8,7 @@ import app.pistio.core.Time
 import app.pistio.core.community.ClosedAnswer
 import app.pistio.core.community.Contribution
 import app.pistio.core.community.ContributionKind
+import app.pistio.core.guidance.ActiveRoute
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.Route
@@ -178,7 +179,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** "Nearest WC" / "Food" buttons: same as asking by voice. */
-    fun findNearby(need: app.pistio.core.routing.Need) = navigator.reply(navigator.findNearby(need, list = true))
+    fun findNearby(need: app.pistio.core.routing.Need) = navigator.reply(navigator.findNearby(need))
 
     fun navigateTo(poi: app.pistio.core.map.PointOfInterest) {
         val name = container.speech().poiName(poi, map)

@@ -95,7 +95,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.runtime.rememberCoroutineScope
 import app.pistio.core.guidance.Turn
 import kotlinx.coroutines.launch
-import app.pistio.android.ActiveRoute
+import app.pistio.core.guidance.ActiveRoute
 import app.pistio.android.AppViewModel
 import app.pistio.android.Tab
 import app.pistio.android.data.Ability
@@ -137,7 +137,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                     route.previewArea != null -> {
                         Text(heading, style = MaterialTheme.typography.titleMedium)
-                        Text(sp.texts.directionsStartOnceYoureAt(route.previewArea), style = MaterialTheme.typography.bodyMedium)
+                        Text(sp.texts.directionsStartOnceYoureAt(route.previewArea.orEmpty()), style = MaterialTheme.typography.bodyMedium)
                     }
                     route.state == RouteProgress.State.ARRIVED -> Text(sp.texts.arrived + ": ${route.title}", style = MaterialTheme.typography.titleMedium)
                     route.state == RouteProgress.State.OFF_ROUTE -> Text(sp.texts.offRouteNoWayBack, style = MaterialTheme.typography.titleMedium)
@@ -235,7 +235,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
             contentColor = Color.White,
         ) { Icon(Icons.Filled.Mic, if (listening) texts.stopListening else texts.voiceCommand) }
     }
-    LaunchedEffect(spoken?.id) {
+    LaunchedEffect(spoken?.spokenNumber) {
         if (asked && !listening) { kotlinx.coroutines.delay(6000); asked = false }
     }
 }

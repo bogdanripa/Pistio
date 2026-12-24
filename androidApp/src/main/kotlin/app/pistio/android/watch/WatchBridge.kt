@@ -2,10 +2,10 @@ package app.pistio.android.watch
 
 import android.content.Context
 import android.os.SystemClock
-import app.pistio.android.ActiveRoute
+import app.pistio.core.guidance.ActiveRoute
 import app.pistio.android.Navigator
 import app.pistio.android.PistioApplication
-import app.pistio.android.Spoken
+import app.pistio.core.guidance.Spoken
 import app.pistio.android.data.RecordingState
 import app.pistio.core.PistioJson
 import app.pistio.core.account.Account
@@ -69,7 +69,7 @@ class WatchBridge(
         remainingSeconds = route?.remainingSeconds?.let { (it / 30).roundToInt() * 30.0 },
         offRoute = route?.state == RouteProgress.State.OFF_ROUTE,
         rerouting = route?.rerouting == true,
-        upcoming = navigator.upcoming(route),
+        upcoming = navigator.upcoming(),
         recording = rec.isRecording,
         paused = rec.isPaused,
         activity = rec.mode.activity.name,
@@ -81,7 +81,7 @@ class WatchBridge(
         topSpeed = rec.liveStats.topSpeed,
         lastAnnouncement = spoken?.announcement?.text,
         arrived = spoken?.announcement?.kind == app.pistio.core.guidance.Announcement.Kind.ARRIVE,
-        announcementId = spoken?.id ?: 0,
+        announcementId = spoken?.spokenNumber ?: 0,
         lang = speech().lang.tag,
     )
 

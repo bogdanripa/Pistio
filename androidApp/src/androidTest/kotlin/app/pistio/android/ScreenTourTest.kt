@@ -69,12 +69,7 @@ class ScreenTourTest {
         step("away") { rule.waitFor(hasTestTag("away_card"), 30_000); shot("02-ski-away") }
         step("explore") {
             vm { it.showExplore.value = true }
-            rule.waitFor(hasTestTag("explore_search"))
-            // On the test phone the first list sometimes never settles (the real app shows it within 2 s): a search does.
-            if (runCatching { rule.waitFor(hasTestTag("explore_row"), 5_000) }.isFailure) {
-                rule.onNode(hasTestTag("explore_search")).performTextInput("Sinaia")
-                rule.waitFor(hasTestTag("explore_row"), 20_000)
-            }
+            exploreList()
             shot("02-explore-resorts")
         }
         step("resort page") {
@@ -473,7 +468,7 @@ class ScreenTourTest {
         }
         step("ski areas, largest text") {
             vm { it.showExplore.value = true }
-            rule.waitFor(hasTestTag("explore_row"), 20_000)
+            exploreList()
             shot("11-explore-resorts-largest-text")
             vm { it.showExplore.value = false }
         }
@@ -795,6 +790,14 @@ class ScreenTourTest {
 
     /** Voice is on the map at a resort, before and during a day (build 43 nearly shipped without it). */
     private fun microphone() = rule.waitFor(hasTestTag("voice_button"), 5_000)
+
+    /** Explore's list. On the test phone the first one sometimes never settles (the real app shows it within 2 s): a search does. */
+    private fun exploreList() {
+        rule.waitFor(hasTestTag("explore_search"))
+        if (runCatching { rule.waitFor(hasTestTag("explore_row"), 5_000) }.isSuccess) return
+        rule.onNode(hasTestTag("explore_search")).performTextInput("Sinaia")
+        rule.waitFor(hasTestTag("explore_row"), 20_000)
+    }
 
     private fun vm(change: (AppViewModel) -> Unit) = scenario.onActivity { change(ViewModelProvider(it)[AppViewModel::class.java]) }
 

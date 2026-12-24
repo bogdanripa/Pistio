@@ -33,7 +33,7 @@ fi
 if [ -z "${SKIP_BUILD:-}" ]; then
   xcodebuild build-for-testing -project Pistio.xcodeproj -scheme Pistio -configuration Debug -derivedDataPath "$DERIVED" \
     -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
-    COMPILER_INDEX_STORE_ENABLE=NO > "$OUT/build.log" 2>&1 || { grep -E "error:|e: " "$OUT/build.log" | sort -u | head -40; exit 2; }
+    COMPILER_INDEX_STORE_ENABLE=NO > "$OUT/build.log" 2>&1 || { grep -E "error:|e: |Undefined symbol|referenced from|duplicate symbol" "$OUT/build.log" | sort -u | head -40; exit 2; }
 fi
 RUN=$(find "$DERIVED/Build/Products" -name "*.xctestrun" | head -1)
 echo "$(date +%T) built"

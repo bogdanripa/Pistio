@@ -34,7 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.pistio.android.ActiveRoute
+import app.pistio.core.guidance.ActiveRoute
 import app.pistio.android.AppViewModel
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.social.RideShare

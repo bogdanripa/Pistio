@@ -410,10 +410,10 @@ struct SkiView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Color(argb: LiveReportStyle.shared.color(kind: .crowding)))
-                    Button { model.navigator.reply(model.navigator.findNearby(.toilets, list: true)) } label: {
+                    Button { model.navigator.reply(model.navigator.findNearby(.toilets)) } label: {
                         Label(model.speech.texts.toilets, systemImage: "toilet")
                     }
-                    Button { model.navigator.reply(model.navigator.findNearby(.food, list: true)) } label: {
+                    Button { model.navigator.reply(model.navigator.findNearby(.food)) } label: {
                         Label(model.speech.texts.food, systemImage: "fork.knife")
                     }
                     if model.regroup.summary == nil, model.navigator.route == nil, !model.friends.friends.isEmpty, model.recorder.lastPoint != nil {
