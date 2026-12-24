@@ -94,11 +94,12 @@ struct ShakeView: View {
                         .foregroundStyle(.white)
                     }
                 }
-                .padding(24).padding(.top, 32)
+                .padding(.horizontal, 24).padding(.bottom, 24)
                 .frame(maxWidth: .infinity, minHeight: screen.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .padding(.top, 58) // the close button's strip: nothing scrolls under it
         // The way out, in every state: a full-screen cover can't be swiped away.
         .overlay(alignment: .topTrailing) {
             Button { dismiss() } label: {

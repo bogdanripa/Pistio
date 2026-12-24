@@ -154,7 +154,9 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
         BoxWithConstraints(Modifier.fillMaxSize().background(Brand.hero).systemBarsPadding().padding(bottom = DialogFoot)) {
             Column(
                 // Scrolls only when it has to: a small phone with the largest text.
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp).padding(top = 32.dp),
+                // The top strip is the close button's: nothing scrolls under it.
+                Modifier.fillMaxWidth().padding(top = 60.dp).verticalScroll(rememberScrollState()).heightIn(min = maxHeight - 60.dp)
+                    .padding(horizontal = 24.dp).padding(bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Spacer(Modifier.weight(0.6f))
