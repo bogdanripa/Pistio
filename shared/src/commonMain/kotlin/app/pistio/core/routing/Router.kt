@@ -3,6 +3,11 @@ package app.pistio.core.routing
 import app.pistio.core.Coordinate
 import app.pistio.core.Geo
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.STREET_DETOUR
+import app.pistio.core.map.VILLAGE_LINK
+import app.pistio.core.map.VILLAGE_WALK
+import app.pistio.core.map.Village
+import app.pistio.core.map.VillagePart
 import app.pistio.core.map.Elevation
 import app.pistio.core.map.MapEdge
 import app.pistio.core.map.OperatingStatus
@@ -10,6 +15,7 @@ import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 
 /** How a skier moves: which slopes they accept and how fast they ski them. */
 @Serializable
@@ -102,6 +108,8 @@ data class RoutingConditions(
     val liftTodayFactors: Map<String, Double> = emptyMap(),
     /** Today's remaining half hours: the usual wait × today's factor, per lift id per slot key; beats [typicalWaits]. */
     val forecastWaits: Map<String, Map<String, Double>> = emptyMap(),
+    /** Ways to go round when another way will do, per way id: how many times longer they count ([Router.options]). */
+    internal val wayWeights: Map<String, Double> = emptyMap(),
 ) {
     /** How much busier than usual [liftId] is today (its own factor, else the area's); null when nobody knows. */
     fun todayFactorFor(liftId: String): Double? = liftTodayFactors[liftId] ?: todayFactor
@@ -147,6 +155,10 @@ data class RouteStep(
     val waitAt: Double = 0.0,
     /** Lifts: the skier is already riding it (the route was asked for on the chair); just ride on to the top. */
     val riding: Boolean = false,
+    /** Lifts: the next section of the lift before, without getting off at the middle station. */
+    val stayOn: Boolean = false,
+    /** Lifts: ridden from the top down. */
+    val down: Boolean = false,
 ) {
     companion object {
         /** [wayId] of the walk from where the skier is to where the network starts (not a way on the map). */
@@ -169,8 +181,10 @@ data class Route(
     val distance: Double,
     val geometry: List<Coordinate>,
     val destinationNode: Int,
-    /** Slopes on this route the skier asked to avoid: there was no other way ("Only way down includes black 12"). */
+    /** Slopes on this route the skier asked to avoid, the hardest first: there was no other way ("Only way down includes black 12"). */
     val avoidedSlopes: List<String> = emptyList(),
+    /** The colours of [avoidedSlopes]: the app asks before it sends anyone there ([RouteAdvice.askAnyway]). */
+    val avoidedColours: List<PisteDifficulty> = emptyList(),
     /** Its lifts aren't running at this time: this is the way for when they open ([RouteAdvice.closedLine] says why). */
     val liftsClosed: Boolean = false,
     /** With [liftsClosed]: they open later today, at this time ("08:30"). */
@@ -185,12 +199,14 @@ data class Route(
 
 /** Shortest-time tree from one start; reuse it to route to many destinations. */
 class ShortestPathTree internal constructor(
-    internal val cost: DoubleArray,
+    /** Seconds to each node along the way picked. */
+    internal val time: DoubleArray,
     internal val viaEdge: IntArray,
     internal val startEdge: Map<Int, Int>,
 ) {
-    fun isReachable(node: Int): Boolean = cost[node].isFinite()
-    fun costTo(node: Int): Double = cost[node]
+    fun isReachable(node: Int): Boolean = time[node].isFinite()
+    /** Seconds from the start to [node]. */
+    fun costTo(node: Int): Double = time[node]
 }
 
 /** Dijkstra over the directed piste/lift graph; edge costs are travel times in seconds. */
@@ -200,16 +216,55 @@ class Router(val map: ResortMap) {
         const val WALK_RADIUS = 2_500.0
         /** A lift bottom this close (m) means you're at a base area... */
         const val STATION_RADIUS = 200.0
-        /** ...where Pistio will send you on foot to another lift up to this far (m), */
-        const val VILLAGE_WALK = 900.0
-        /** in ski boots (m/s), */
+        /** This close (m) to something on the map, the skier is at its height. */
+        private const val NEARBY = 100.0
+        /** ...where Pistio will send you on foot to another lift ([VILLAGE_WALK]), in ski boots (m/s). */
         const val VILLAGE_WALK_SPEED = 1.1
-        /** through streets rather than in a straight line. */
-        const val STREET_DETOUR = 1.3
+        /** Lifts of one village are about level: this much (m) up between them, or this share of the way. */
+        private const val STATION_CLIMB = 60.0
+        /** Flat enough to walk in ski boots: up or down no more than this (m), or this share of the way. */
+        private const val FLAT = 12.0
+        private const val FLAT_GRADE = 0.04
+        /** A walk or skate this long (m) whose heights aren't known counts this many times longer: it may well be a climb. */
+        private const val UNKNOWN_WALK = 150.0
+        private const val UNKNOWN_WALK_FACTOR = 2.5
+        private const val STATION_GRADE = 0.12
+        /** [options]: how many ways to offer at most, */
+        const val MAX_OPTIONS = 3
+        private const val OPTION_SEARCHES = 9
+        /** how much slower than the best one (times, or seconds on a short way), */
+        private const val OPTION_SLOWER = 1.35
+        private const val OPTION_LATER = 480.0
+        /** how much more walking (m), */
+        private const val OPTION_WALK = 300.0
+        /** and what makes one another way: this far (m) from the others for at least this share of its length. */
+        private const val OTHER_WAY = 250.0
+        private const val OTHER_SHARE = 0.25
+        /** Leaving a slope to come back to it saves less than this (s)? Then the way stays on the slope. */
+        const val STAY_ON_SLOPE = 60.0
         /** A route whose first point is further than this (m) from the skier gets a walk to it in front. */
         const val START_SNAP = 10.0
         /** Walking in ski boots (m/s): footpaths, stairs, back across a station area ([SkierProfile.skateSpeed] skis the rest). */
         const val CONNECTOR_SPEED = 1.7
+        /** Riding a lift down counts this many times longer when picking the way: people come to ski, and take it when the slope isn't for them. */
+        const val RIDE_DOWN_FACTOR = 2.5
+        /** Up to a station this close (m) is getting on a lift, not a walk up ([options]). */
+        private const val SHORT_CLIMB = 100.0
+        /** This much slope (m) between two walks and they're two walks. */
+        private const val REAL_RUN = 100.0
+        /** The ropes and carpets of the learners' area aren't how people get about: they count this many times longer. */
+        private val LEARNERS = setOf(app.pistio.core.map.LiftType.ROPE_TOW, app.pistio.core.map.LiftType.MAGIC_CARPET)
+        const val LEARNERS_FACTOR = 4.0
+        /** Walking with the skis on the shoulder to another lift of the village, the same way: not to save two minutes. */
+        const val CARRY_FACTOR = 2.0
+        /** A walk that probably goes up, steeper than this (rise over length), counts this many times longer: a lift is there for that. */
+        const val LIKELY_CLIMB = 0.08
+        const val LIKELY_CLIMB_FACTOR = 2.5
+        /** A straight line the map doesn't know as a way, steeper than this down (drop over length) and longer than [OFF_PISTE_DROP] m of drop, ... */
+        const val OFF_PISTE_GRADE = 0.15
+        const val OFF_PISTE_DROP = 15.0
+        /** ... is off the slopes, not a skate: it counts this many times longer when picking the way. */
+        const val OFF_PISTE_FACTOR = 5.0
     }
 
     /** The skier's language for step titles ("Red 53 Lupului" / "Roșie 53 Lupului"); the apps set it when it changes. */
@@ -223,8 +278,47 @@ class Router(val map: ResortMap) {
         map.edges.forEachIndexed { i, e -> outgoing[e.from] += i }
     }
 
+    /** Where a way can start on foot: slopes, walks and lift stations, not a point of a cable up in the air. */
+    private val startable: List<Int> by lazy {
+        map.edges.filter { it.boardsLift || map.ways[it.wayId]?.isLift == false }.flatMap { if (it.boardsLift) listOf(it.from) else listOf(it.from, it.to) }.distinct()
+    }
+
     /** Where lifts are boarded (bottom stations). */
     private val liftBoardingNodes: List<Int> by lazy { map.edges.filter { it.boardsLift }.map { it.from }.distinct() }
+
+    /** Lifts that run both ways on the level (village links): neither way is "down". */
+    private val levelLifts: Set<String> = app.pistio.core.map.ResortInfo.preset(map.id)?.twoWayLifts.orEmpty().map { "osm-way-$it" }.toSet()
+
+    /** Edges of lifts ridden from the top down. */
+    private val ridesDown: BooleanArray by lazy {
+        BooleanArray(map.edges.size) { i ->
+            val e = map.edges[i]
+            val way = map.ways[e.wayId]
+            way != null && way.isLift && way.bidirectional && way.id !in levelLifts && way.geometry.size >= 2 &&
+                map.nodes[e.to].distanceTo(way.geometry.last()) > map.nodes[e.from].distanceTo(way.geometry.last())
+        }
+    }
+
+    /** How much more than its minutes an edge weighs when picking the way ([edgeCost] with weighted = true has the rest). */
+    private fun reluctance(i: Int): Double {
+        val e = map.edges[i]
+        val way = map.ways[e.wayId] ?: return 1.0
+        return when {
+            way.isLift -> if (ridesDown[i]) RIDE_DOWN_FACTOR else if (way.liftType in LEARNERS) LEARNERS_FACTOR else 1.0
+            way.id.startsWith(VILLAGE_LINK) -> CARRY_FACTOR
+            way.type == WayType.CONNECTOR && e.length > 0 -> {
+                val drop = elevation.relativeHeight(e.from) - elevation.relativeHeight(e.to)
+                when {
+                    // edgeCost has the climbs that are beyond doubt; these are only likely, so they don't change the minutes.
+                    !elevation.measured && e.length > UNKNOWN_WALK && way.provenance == app.pistio.core.map.Provenance.INFERRED -> UNKNOWN_WALK_FACTOR
+                    -drop / e.length > LIKELY_CLIMB && elevation.climb(e.from, e.to) <= 0 -> LIKELY_CLIMB_FACTOR
+                    way.provenance == app.pistio.core.map.Provenance.INFERRED && drop > OFF_PISTE_DROP && drop / e.length > OFF_PISTE_GRADE -> OFF_PISTE_FACTOR
+                    else -> 1.0
+                }
+            }
+            else -> 1.0
+        }
+    }
 
     /** Travel time for this skier, or null when the edge may not be used. */
     fun edgeCost(e: MapEdge, profile: SkierProfile, conditions: RoutingConditions, elapsed: Double, weighted: Boolean = true): Double? {
@@ -241,12 +335,13 @@ class Router(val map: ResortMap) {
                 }
                 cost
             }
-            WayType.CONNECTOR -> {
+            WayType.CONNECTOR -> if (way.id.startsWith(VILLAGE_LINK)) e.length / VILLAGE_WALK_SPEED *
+                Elevation.uphillTimeFactor(if (elevation.measured) maxOf(0.0, elevation.relativeHeight(e.to) - elevation.relativeHeight(e.from)) else 0.0, e.length) else {
                 // Uphill is walked, skis or not: nobody skates up a climb. Tobler's pace for the minutes; for picking
                 // the way, a climb in ski boots weighs more still, so a lift ending next door wins over a slog up.
                 val climb = elevation.climb(e.from, e.to)
                 if (climb > 0) {
-                    val factor = if (weighted) Elevation.uphillRouteWeight(climb, e.length) else Elevation.uphillTimeFactor(climb, e.length)
+                    val factor = if (weighted && !elevation.measured) Elevation.uphillRouteWeight(climb, e.length) else Elevation.uphillTimeFactor(climb, e.length)
                     e.length / (connectorSpeed * profile.walkPace) * factor
                 } else e.length / ((if (way.walkOnly) connectorSpeed else maxOf(connectorSpeed, profile.skateSpeed)) * profile.walkPace)
             }
@@ -284,19 +379,25 @@ class Router(val map: ResortMap) {
 
     /** Tree from a GPS position; the skier is snapped onto the nearby network. */
     fun tree(from: Coordinate, profile: SkierProfile, conditions: RoutingConditions, snapRadius: Double = 150.0): ShortestPathTree {
-        data class Seed(val node: Int, val cost: Double, val edge: Int?)
         val seeds = mutableListOf<Seed>()
+        val low = heightAt(from)
+        fun walked(node: Int, time: Double, factor: Double = 1.0) = Seed(node, time,
+            time * factor + if (low != null) Elevation.climbOnFoot(elevation.relativeHeight(node) - low) else 0.0, low = low)
         map.nearestNode(from)?.let { n ->
             val d = map.nodes[n].distanceTo(from)
-            if (d <= snapRadius) seeds += Seed(n, d / connectorSpeed, null)
+            if (d <= snapRadius) seeds += walked(n, d / connectorSpeed)
         }
-        // Partway along the nearest edge: finish that edge first.
+        // Partway along the nearest edge: finish that edge first. A lift overhead isn't one while a slope is in reach:
+        // at a restaurant under a gondola's cable you're next to the slope, not in the gondola ([routeFromLift] is for riders).
         var best: Triple<Int, Double, Double>? = null
+        var bestIsLift = false
         map.edges.forEachIndexed { i, e ->
             val a = map.nodes[e.from]
             val b = map.nodes[e.to]
             val d = Geo.distanceToSegment(from, a, b)
-            if (d <= 40 && (best == null || d < best!!.second)) {
+            val lift = map.ways[e.wayId]?.isLift == true
+            if (d <= 40 && (best == null || (bestIsLift && !lift) || (bestIsLift == lift && d < best!!.second))) {
+                bestIsLift = lift
                 val total = a.distanceTo(b)
                 best = Triple(i, d, if (total > 0) minOf(1.0, from.distanceTo(b) / total) else 0.0)
             }
@@ -306,62 +407,120 @@ class Router(val map: ResortMap) {
             // Standing at a lift's bottom station is not riding it: board normally.
             val atBottom = e.boardsLift && map.nodes[e.from].distanceTo(from) < 50
             if (!atBottom) {
-                edgeCost(e.copy(boardsLift = false), profile, conditions, 0.0)?.let { seeds += Seed(e.to, it * frac, i) }
+                val rest = e.copy(boardsLift = false)
+                edgeCost(rest, profile, conditions, 0.0, weighted = false)?.let { t ->
+                    seeds += Seed(e.to, t * frac, edgeCost(rest, profile, conditions, 0.0)!! * frac, i, low.takeIf { map.ways[e.wayId]?.type == WayType.CONNECTOR })
+                }
             }
         }
         // At a base area (a lift station close by): the other lifts in the village are a walk away, not a ski tour.
         // Without this, standing at one gondola sends you up it and around the mountain to reach the next one.
-        val boardings = liftBoardingNodes
-        val nearStation = boardings.any { map.nodes[it].distanceTo(from) <= STATION_RADIUS }
-        if (nearStation) {
-            for (n in boardings) {
-                val d = map.nodes[n].distanceTo(from)
-                if (d <= VILLAGE_WALK) seeds += Seed(n, d * STREET_DETOUR / VILLAGE_WALK_SPEED, null)
-            }
+        if (atBase(from)) {
+            val here = map.nearestNode(from)
+            for (n in liftBoardingNodes) villageWalk(from, here, n)?.let { t -> seeds += walked(n, t, CARRY_FACTOR) }
         }
         if (seeds.isEmpty()) {
             // In the village, off the slopes: walk to the nearest bits of the network (lift bases usually).
-            map.nodes.indices.asSequence()
+            startable.asSequence()
                 .map { it to map.nodes[it].distanceTo(from) }
                 .filter { it.second <= WALK_RADIUS }
                 .sortedBy { it.second }
                 .take(12)
-                .forEach { (n, d) -> seeds += Seed(n, d / connectorSpeed, null) }
+                .forEach { (n, d) -> seeds += walked(n, d / connectorSpeed) }
         }
-        return dijkstra(seeds.map { Triple(it.node, it.cost, it.edge) }, profile, conditions)
+        return dijkstra(seeds, profile, conditions)
     }
 
-    fun tree(fromNode: Int, profile: SkierProfile, conditions: RoutingConditions): ShortestPathTree =
-        dijkstra(listOf(Triple(fromNode, 0.0, null)), profile, conditions)
+    private fun atBase(at: Coordinate): Boolean = liftBoardingNodes.any { map.nodes[it].distanceTo(at) <= STATION_RADIUS }
 
-    private fun dijkstra(seeds: List<Triple<Int, Double, Int?>>, profile: SkierProfile, conditions: RoutingConditions): ShortestPathTree {
-        val cost = DoubleArray(map.nodes.size) { Double.POSITIVE_INFINITY }
+    /**
+     * Seconds to walk through the village from [from] (nearest node [here]) to node [to]; null when that's too far, up
+     * the mountain: a lift's other end is boarded there too, to ride down.
+     */
+    private fun villageWalk(from: Coordinate, here: Int?, to: Int): Double? {
+        val d = map.nodes[to].distanceTo(from)
+        if (d > VILLAGE_WALK) return null
+        val rise = if (here != null) elevation.relativeHeight(to) - elevation.relativeHeight(here) else 0.0
+        if (rise > maxOf(STATION_CLIMB, d * STATION_GRADE)) return null
+        val climb = if (elevation.measured) maxOf(0.0, rise) else 0.0
+        return d * STREET_DETOUR / VILLAGE_WALK_SPEED * Elevation.uphillTimeFactor(climb, d)
+    }
+
+    /** The terrain's height (m) at [at], next to a slope or walk of the map; null off the map, or when heights are only estimated. */
+    private fun heightAt(at: Coordinate): Double? {
+        if (!elevation.measured) return null
+        val e = map.edges.asSequence().filter { map.ways[it.wayId]?.isLift == false }.minByOrNull { Geo.distanceToSegment(at, map.nodes[it.from], map.nodes[it.to]) } ?: return null
+        val a = map.nodes[e.from]
+        val b = map.nodes[e.to]
+        if (Geo.distanceToSegment(at, a, b) > NEARBY) return null
+        val t = at.distanceTo(a).let { d -> if (d > 0) d / (d + at.distanceTo(b)) else 0.0 }
+        return elevation.relativeHeight(e.from) * (1 - t) + elevation.relativeHeight(e.to) * t
+    }
+
+    /** What the way up on foot from [from] to node [to] weighs (s). */
+    private fun climbing(from: Coordinate, to: Int): Double = heightAt(from)?.let { Elevation.climbOnFoot(elevation.relativeHeight(to) - it) } ?: 0.0
+
+    /** Whether it's flat from [here] to [to], or up a little ([climbing] weighs that): known to be, not just not known otherwise. */
+    private fun isFlat(here: Int?, to: Int, metres: Double): Boolean = here != null && elevation.measured &&
+        abs(elevation.relativeHeight(to) - elevation.relativeHeight(here)) <= maxOf(FLAT, metres * FLAT_GRADE)
+
+    /** Where a search starts: [time] seconds to get to [node], and what they [weigh]; partway along [edge] when set. [low]: the height the walk there began at. */
+    private class Seed(val node: Int, val time: Double, val weight: Double = time, val edge: Int? = null, val low: Double? = null)
+
+    fun tree(fromNode: Int, profile: SkierProfile, conditions: RoutingConditions): ShortestPathTree =
+        dijkstra(listOf(Seed(fromNode, 0.0)), profile, conditions)
+
+    /**
+     * Picks the way by weight (minutes, made longer by what this skier would rather not do), and keeps the real time
+     * next to it: a lift's queue and closing time are for when the skier really gets there.
+     */
+    private fun dijkstra(seeds: List<Seed>, profile: SkierProfile, conditions: RoutingConditions): ShortestPathTree {
+        val weight = DoubleArray(map.nodes.size) { Double.POSITIVE_INFINITY }
+        val time = DoubleArray(map.nodes.size) { Double.POSITIVE_INFINITY }
         val via = IntArray(map.nodes.size) { -1 }
         val startEdge = HashMap<Int, Int>()
+        // The lowest point of the walk a node was reached by: a climb is a climb, also in ten pieces of two metres.
+        val low = DoubleArray(if (elevation.measured) map.nodes.size else 0)
+        // Metres of slope since then: a few of them between two walks are still the same way up.
+        val skied = DoubleArray(low.size)
         val heap = MinHeap()
-        for ((node, c, edge) in seeds) {
-            if (c < cost[node]) {
-                cost[node] = c
-                if (edge != null) startEdge[node] = edge else startEdge.remove(node)
-                heap.push(c, node)
+        for (s in seeds) {
+            if (s.weight < weight[s.node]) {
+                weight[s.node] = s.weight
+                time[s.node] = s.time
+                if (elevation.measured) low[s.node] = elevation.relativeHeight(s.node).let { minOf(it, s.low ?: it) }
+                if (elevation.measured) skied[s.node] = 0.0
+                if (s.edge != null) startEdge[s.node] = s.edge else startEdge.remove(s.node)
+                heap.push(s.weight, s.node)
             }
         }
         while (true) {
             val (c, n) = heap.pop() ?: break
-            if (c > cost[n]) continue
+            if (c > weight[n]) continue
             for (ei in outgoing[n]) {
                 val e = map.edges[ei]
-                val w = edgeCost(e, profile, conditions, c) ?: continue
-                val nc = c + w
-                if (nc < cost[e.to]) {
-                    cost[e.to] = nc
+                val t = edgeCost(e, profile, conditions, time[n], weighted = false) ?: continue
+                // Only slopes and climbs weigh differently in edgeCost: a lift's wait needn't be worked out twice.
+                val lift = map.ways[e.wayId]?.isLift == true
+                val w = (if (lift) t else edgeCost(e, profile, conditions, time[n]) ?: continue) * reluctance(ei) *
+                    (conditions.wayWeights[e.wayId] ?: 1.0)
+                val onFoot = elevation.measured && map.ways[e.wayId]?.type == WayType.CONNECTOR
+                val climb = if (onFoot) Elevation.climbOnFoot(elevation.relativeHeight(e.to) - low[n]) - Elevation.climbOnFoot(elevation.relativeHeight(n) - low[n]) else 0.0
+                val nc = c + w + maxOf(0.0, climb)
+                if (nc < weight[e.to]) {
+                    if (elevation.measured) {
+                        skied[e.to] = if (onFoot) 0.0 else skied[n] + e.length
+                        low[e.to] = elevation.relativeHeight(e.to).let { if (lift || skied[e.to] >= REAL_RUN) it else minOf(it, low[n]) }
+                    }
+                    weight[e.to] = nc
+                    time[e.to] = time[n] + t
                     via[e.to] = ei
                     startEdge.remove(e.to)
                     heap.push(nc, e.to)
                 }
             }
         }
-        return ShortestPathTree(cost, via, startEdge)
+        return ShortestPathTree(time, via, startEdge)
     }
 
     /** Route to [node], merging consecutive edges of the same slope/lift into one step. */
@@ -383,8 +542,9 @@ class Router(val map: ResortMap) {
         val partial = tree.startEdge[n]
         if (partial != null) edgeIds += partial
         edgeIds.reverse()
+        stayOnSlopes(edgeIds, profile, conditions)
         // The walk to where the network starts, as the search counted it: it comes before the first queue.
-        val walk = if (from != null && partial == null) tree.cost[n] else 0.0
+        val walk = if (from != null && partial == null) tree.time[n] else 0.0
 
         val steps = mutableListOf<RouteStep>()
         val geometry = mutableListOf<Coordinate>()
@@ -394,7 +554,7 @@ class Router(val map: ResortMap) {
             val e = map.edges[ei]
             val way = map.ways.getValue(e.wayId)
             // Real minutes here: preferences only steer the search, they don't make the ETA longer.
-            val dt = if (k == 0 && partial != null) tree.cost[e.to] else edgeCost(e, profile, conditions, elapsed, weighted = false) ?: 0.0
+            val dt = if (k == 0 && partial != null) tree.time[e.to] else edgeCost(e, profile, conditions, elapsed, weighted = false) ?: 0.0
             elapsed += dt
             distance += e.length
             if (geometry.isEmpty()) geometry += map.nodes[e.from]
@@ -405,16 +565,70 @@ class Router(val map: ResortMap) {
                     endCoordinate = map.nodes[e.to], endIndex = geometry.size - 1, endNode = e.to)
             } else {
                 val board = e.boardsLift && way.liftType != null
+                val lift = way.isLift
                 val w = if (board) LiftWaits.estimate(way, way.liftType!!, profile, conditions, elapsed - dt) else null
                 steps += RouteStep(e.wayId, speech.shortName(way), way.type, e.length, dt, map.nodes[e.to],
                     startIndex = geometry.size - 2, endIndex = geometry.size - 1, startNode = e.from, endNode = e.to,
                     wait = (w?.seconds ?: 0.0) + if (board) openingWait(way, conditions, elapsed - dt) ?: 0.0 else 0.0,
                     liveWait = w?.source == WaitSource.LIVE,
-                    waitSource = w?.source?.key ?: "", waitAt = w?.at ?: 0.0)
+                    waitSource = w?.source?.key ?: "", waitAt = w?.at ?: 0.0,
+                    stayOn = lift && !board && last?.type == WayType.LIFT, down = lift && ridesDown[ei])
             }
         }
         val r = Route(steps, elapsed - startAt - walk, distance, geometry, to)
         return if (from == null) r else startingAt(r, from, partial != null, walk)
+    }
+
+    /** The slope an edge is on: its number, else its name; null off the named slopes. */
+    private fun slopeOf(edge: Int): String? =
+        map.ways[map.edges[edge].wayId]?.takeIf { it.type == WayType.PISTE }?.let { it.ref ?: it.name }
+
+    /**
+     * Blue 62, red 62a, blue 62 again, to win ten seconds, is a turn to miss and nothing gained: a way that leaves a
+     * slope and comes back to it stays on it when that costs less than [STAY_ON_SLOPE].
+     */
+    private fun stayOnSlopes(edges: MutableList<Int>, profile: SkierProfile, conditions: RoutingConditions) {
+        fun time(ids: List<Int>): Double? = ids.fold(0.0 as Double?) { sum, i ->
+            edgeCost(map.edges[i], profile, conditions, 0.0, weighted = false)?.let { sum?.plus(it) }
+        }
+        var i = 0
+        while (i < edges.size) {
+            val slope = slopeOf(edges[i])
+            if (slope == null || i + 1 >= edges.size || slopeOf(edges[i + 1]) == slope) { i++; continue }
+            val untilLift = (i + 1 until edges.size).firstOrNull { map.ways[map.edges[edges[it]].wayId]?.isLift == true } ?: edges.size
+            val back = (i + 2 until untilLift).firstOrNull { slopeOf(edges[it]) == slope }
+            val along = back?.let { alongSlope(slope, map.edges[edges[i]].to, map.edges[edges[it]].from) }
+            if (back != null && along != null) {
+                val left = edges.subList(i + 1, back)
+                val now = time(left)
+                val then = time(along)
+                if (now != null && then != null && then - now < STAY_ON_SLOPE) { left.clear(); edges.addAll(i + 1, along) }
+            }
+            i++
+        }
+    }
+
+    /** The shortest way from one node to another on [slope] alone; null when it doesn't lead there. */
+    private fun alongSlope(slope: String, from: Int, to: Int): List<Int>? {
+        val far = hashMapOf(from to 0.0)
+        val via = HashMap<Int, Int>()
+        val heap = MinHeap()
+        heap.push(0.0, from)
+        while (true) {
+            val (d, n) = heap.pop() ?: return null
+            if (n == to) break
+            if (d > far.getValue(n)) continue
+            for (ei in outgoing[n]) {
+                if (slopeOf(ei) != slope) continue
+                val e = map.edges[ei]
+                val nd = d + e.length
+                if (nd < (far[e.to] ?: Double.POSITIVE_INFINITY)) { far[e.to] = nd; via[e.to] = ei; heap.push(nd, e.to) }
+            }
+        }
+        val path = mutableListOf<Int>()
+        var n = to
+        while (n != from) { val ei = via.getValue(n); path += ei; n = map.edges[ei].from }
+        return path.asReversed()
     }
 
     /**
@@ -423,7 +637,14 @@ class Router(val map: ResortMap) {
      * the start" ([RouteStep.TO_START], [walkS] seconds) is put in front. A route that starts 100 m away looks "off route" at once.
      */
     private fun startingAt(r: Route, from: Coordinate, partial: Boolean, walkS: Double): Route {
-        if (r.geometry.isEmpty() || r.steps.isEmpty()) return r
+        if (r.geometry.isEmpty() || r.steps.isEmpty()) {
+            // Nothing to ride or ski: it's a walk away (or right here).
+            val there = map.nodes.getOrNull(r.destinationNode) ?: return r
+            val metres = there.distanceTo(from)
+            if (metres <= START_SNAP) return r
+            val only = RouteStep(RouteStep.TO_START, "Walk / skate", WayType.CONNECTOR, metres, walkS, there, startIndex = 0, endIndex = 1, startNode = -1, endNode = r.destinationNode)
+            return r.copy(steps = listOf(only), duration = walkS, distance = metres, geometry = listOf(from, there))
+        }
         val first = r.geometry.first()
         val d = first.distanceTo(from)
         if (d <= START_SNAP) return r
@@ -473,9 +694,14 @@ class Router(val map: ResortMap) {
         route(from, toNode, profile, conditions)
             ?: conditions.liftHours?.let { h -> route(from, toNode, profile, conditions.copy(liftHours = null))?.let { shut(it, h, conditions) } }
 
-    fun route(from: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? =
-        route(toNode, tree(from, profile, conditions), profile, conditions, 0.0, from)
-            ?: relaxedRoute(profile) { p -> route(toNode, tree(from, p, conditions), p, conditions, 0.0, from) }
+    fun route(from: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? {
+        val best = route(toNode, tree(from, profile, conditions), profile, conditions, 0.0, from)
+        // The other end of the village is a walk, not up one lift and around the mountain.
+        val here = map.nearestNode(from)
+        val walk = if (atBase(from)) villageWalk(from, here, toNode) else null
+        if (walk != null && (best == null || isFlat(here, toNode, map.nodes[toNode].distanceTo(from))) && (best == null || walk * CARRY_FACTOR + climbing(from, toNode) < best.duration)) return startingAt(Route(emptyList(), 0.0, 0.0, emptyList(), toNode), from, false, walk)
+        return best ?: relaxedRoute(profile) { p -> route(toNode, tree(from, p, conditions), p, conditions, 0.0, from) }
+    }
 
     /** Within this (m) of a lift's line while the live state says LIFT: riding that lift. */
     val RIDING_LINE = 30.0
@@ -504,13 +730,78 @@ class Router(val map: ResortMap) {
             ?: conditions.liftHours?.let { h -> routeFromLift(riding, from, toNode, profile, conditions.copy(liftHours = null))?.let { shut(it, h, conditions) } }
 
     /**
+     * The ways to [toNode] worth choosing from, the one Pistio picks ([directions]) first: at most [MAX_OPTIONS], each
+     * taking the skier somewhere else for a good part of it (not the lift next door), none much slower
+     * ([OPTION_SLOWER], [OPTION_LATER]). Empty when there is no way.
+     *
+     * The slopes and lifts of the ways found count longer and longer in the next search, which so finds a way round them.
+     */
+    fun options(from: Coordinate, riding: app.pistio.core.map.MapWay?, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): List<Route> {
+        val best = directions(from, riding, toNode, profile, conditions) ?: return emptyList()
+        val found = mutableListOf(best)
+        val low = if (riding == null) heightAt(from) else null
+        val limit = maxOf(best.duration * OPTION_SLOWER, best.duration + OPTION_LATER)
+        val weights = HashMap<String, Double>()
+        var last = best
+        repeat(OPTION_SEARCHES) {
+            if (found.size == MAX_OPTIONS) return@repeat
+            last.steps.filter { it.type != WayType.CONNECTOR && !it.riding }.map { it.wayId }.distinct()
+                .forEach { weights[it] = (weights[it] ?: 1.0) * 1.4 }
+            last = directions(from, riding, toNode, profile, conditions.copy(wayWeights = weights)) ?: return@repeat
+            if (last.duration <= limit && last.liftsClosed == best.liftsClosed && last.avoidedSlopes.all { it in best.avoidedSlopes } &&
+                onFoot(last) <= onFoot(best) + OPTION_WALK && climbs(last, low) <= climbs(best, low) &&
+                found.all { elsewhere(last, it) }) found += last
+        }
+        return listOf(best) + found.drop(1).sortedBy { it.duration }.take(MAX_OPTIONS - 1)
+    }
+
+    /** The part of [village] that takes the least time to get to: from [from], or from the top of the lift being ridden. */
+    fun nearestPart(from: Coordinate, riding: app.pistio.core.map.MapWay?, village: Village, profile: SkierProfile, conditions: RoutingConditions): VillagePart {
+        if (village.parts.size == 1) return village.parts.single()
+        val tree = riding?.geometry?.lastOrNull()?.let { map.nearestNode(it) }?.let { tree(it, profile, conditions) } ?: tree(from, profile, conditions)
+        val here = map.nearestNode(from).takeIf { riding == null && atBase(from) }
+        return village.parts.minBy { p ->
+            val node = map.nearestNode(p.at) ?: return@minBy Double.POSITIVE_INFINITY
+            minOf(tree.costTo(node), here?.takeIf { isFlat(it, node, p.at.distanceTo(from)) }?.let { villageWalk(from, it, node) } ?: Double.POSITIVE_INFINITY)
+        }
+    }
+
+    /** The walks up of [r] worth the name (s, as they weigh): a way that has more of them than the best one isn't worth offering. */
+    private fun climbs(r: Route, start: Double?): Double {
+        if (!elevation.measured) return 0.0
+        var sum = 0.0
+        var i = 0
+        while (i < r.steps.size) {
+            val walk = r.steps.drop(i).takeWhile { it.type == WayType.CONNECTOR }
+            i += walk.size + 1
+            val end = walk.lastOrNull()?.endNode?.takeIf { it >= 0 } ?: continue
+            val begin = walk.first().startNode.let { if (it >= 0) elevation.relativeHeight(it) else start } ?: continue
+            if (walk.sumOf { it.distance } > SHORT_CLIMB) sum += Elevation.climbOnFoot(elevation.relativeHeight(end) - begin)
+        }
+        return sum
+    }
+
+    private fun onFoot(r: Route): Double = r.steps.filter { it.type == WayType.CONNECTOR }.sumOf { it.distance }
+
+    /** Whether [a] goes far enough from [b]'s line, for long enough, to be another way there. */
+    private fun elsewhere(a: Route, b: Route): Boolean {
+        var away = 0.0
+        for (i in 1 until a.geometry.size) {
+            val p = a.geometry[i].let { Coordinate((a.geometry[i - 1].latitude + it.latitude) / 2, (a.geometry[i - 1].longitude + it.longitude) / 2) }
+            if (Geo.distanceToPath(p, b.geometry) > OTHER_WAY) away += a.geometry[i - 1].distanceTo(a.geometry[i])
+        }
+        return away >= a.distance * OTHER_SHARE
+    }
+
+    /**
      * On [lift] at [at]: the rest of the ride to its top (time from where you are along the line and the lift's ride
      * time), then the way from the top station. Never from a piste or node under the line.
      */
     fun routeFromLift(lift: app.pistio.core.map.MapWay, at: Coordinate, toNode: Int, profile: SkierProfile, conditions: RoutingConditions): Route? {
         val line = lift.geometry
         val type = lift.liftType ?: return route(at, toNode, profile, conditions)
-        val top = map.nearestNode(line.last()) ?: return null
+        // Going up, as far as anyone knows. The lift's own last node: at a middle station the cabin rides on.
+        val top = map.edges.firstOrNull { it.wayId == lift.id && map.nodes[it.to] == line.last() }?.to ?: map.nearestNode(line.last()) ?: return null
         // Where along the line the skier is.
         var seg = 1
         var best = Double.POSITIVE_INFINITY
@@ -526,8 +817,8 @@ class Router(val map: ResortMap) {
         val rideGeometry = listOf(at) + line.subList(seg, line.size).dropLast(1) + map.nodes[top]
         val rideStep = RouteStep(lift.id, speech.shortName(lift), WayType.LIFT, toTop, ride, map.nodes[top],
             startIndex = 0, endIndex = rideGeometry.lastIndex, startNode = -1, endNode = top, riding = true)
-        fun plan(p: SkierProfile) = if (top == toNode) Route(emptyList(), 0.0, 0.0, emptyList(), toNode)
-            else route(toNode, dijkstra(listOf(Triple(top, ride, null)), p, conditions), p, conditions, ride)
+        fun plan(p: SkierProfile) = if (top == toNode || map.nodes[top] == map.nodes[toNode]) Route(emptyList(), 0.0, 0.0, emptyList(), toNode)
+            else route(toNode, dijkstra(listOf(Seed(top, ride)), p, conditions), p, conditions, ride)
         val rest = plan(profile)
             ?: relaxedRoute(profile) { p -> plan(p) }
             ?: return null
@@ -544,11 +835,12 @@ class Router(val map: ResortMap) {
     private fun relaxedRoute(profile: SkierProfile, plan: (SkierProfile) -> Route?): Route? {
         if (profile.avoid.isEmpty() && profile.maxDifficulty == PisteDifficulty.EXPERT) return null
         val r = plan(profile.relaxed()) ?: return null
-        val avoided = r.steps.mapNotNull { st ->
-            val d = map.ways[st.wayId]?.difficulty
-            st.title.takeIf { st.type == WayType.PISTE && d != null && !profile.accepts(d) }
-        }.distinct()
-        return r.copy(avoidedSlopes = avoided)
+        // By the colour of the piece itself: a black stretch of a slope that's signed red is what a "no" to blacks is about.
+        val avoided = r.steps.filter { it.type == WayType.PISTE }.mapNotNull { map.ways[it.wayId] }
+            .filter { it.difficulty != null && !profile.accepts(it.difficulty) }
+        val names = avoided.sortedByDescending { it.difficulty }.map { speech.shortName(it.copy(slopeDifficulty = null)) }.distinct()
+        val colours = avoided.mapNotNull { it.difficulty }
+        return r.copy(avoidedSlopes = names, avoidedColours = colours.distinct().sorted())
     }
 }
 
@@ -607,6 +899,8 @@ enum class SlopeChoice {
 
 /** Route preferences per colour, set at onboarding from the skier's level and editable in Settings. */
 data class RoutePreferences(
+    /** Flat and slow, the worst on a snowboard: rather not until they say otherwise, except for beginners. */
+    val green: SlopeChoice = SlopeChoice.PREFER_AVOID,
     val blue: SlopeChoice = SlopeChoice.ALLOW,
     val red: SlopeChoice = SlopeChoice.ALLOW,
     val black: SlopeChoice = SlopeChoice.ALLOW,
@@ -614,20 +908,21 @@ data class RoutePreferences(
     /** [base] gives the speed; colours decide the rest (the skier's own choice beats the level's limit). */
     fun applyTo(base: SkierProfile): SkierProfile {
         fun colours(c: SlopeChoice) = buildSet {
-            if (blue == c) { add(PisteDifficulty.NOVICE); add(PisteDifficulty.EASY) }
+            if (green == c) add(PisteDifficulty.NOVICE)
+            if (blue == c) add(PisteDifficulty.EASY)
             if (red == c) add(PisteDifficulty.INTERMEDIATE)
             if (black == c) { add(PisteDifficulty.ADVANCED); add(PisteDifficulty.EXPERT) }
         }
         return base.copy(maxDifficulty = PisteDifficulty.EXPERT, avoid = colours(SlopeChoice.AVOID), preferAvoid = colours(SlopeChoice.PREFER_AVOID))
     }
 
-    /** These preferences with a spoken change applied ("avoid black slopes"): keys "blue", "red", "black". */
+    /** These preferences with a spoken change applied ("avoid black slopes"): keys "green", "blue", "red", "black". */
     fun with(changes: Map<String, SlopeChoice>) = RoutePreferences(
-        blue = changes["blue"] ?: blue, red = changes["red"] ?: red, black = changes["black"] ?: black)
+        green = changes["green"] ?: green, blue = changes["blue"] ?: blue, red = changes["red"] ?: red, black = changes["black"] ?: black)
 
     /** "Avoid black slopes · Rather not red". Empty when everything is fine. */
     fun summary(s: app.pistio.core.i18n.Speech): String = listOfNotNull(
-        line(blue, s.texts.blue, s), line(red, s.texts.red, s), line(black, s.texts.black, s),
+        line(green, s.texts.green, s), line(blue, s.texts.blue, s), line(red, s.texts.red, s), line(black, s.texts.black, s),
     ).joinToString(" · ")
 
     private fun line(c: SlopeChoice, colour: String, s: app.pistio.core.i18n.Speech) = when (c) {
@@ -638,7 +933,7 @@ data class RoutePreferences(
 
     companion object {
         /** A beginner shouldn't be sent down a black when a blue exists. */
-        val BEGINNER = RoutePreferences(red = SlopeChoice.PREFER_AVOID, black = SlopeChoice.AVOID)
+        val BEGINNER = RoutePreferences(green = SlopeChoice.ALLOW, red = SlopeChoice.PREFER_AVOID, black = SlopeChoice.AVOID)
         val INTERMEDIATE = RoutePreferences(black = SlopeChoice.PREFER_AVOID)
         val ADVANCED = RoutePreferences()
     }

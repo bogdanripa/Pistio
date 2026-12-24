@@ -104,11 +104,11 @@ test('on the map it is joined to what is at its ends, can be closed for good, an
   assert.deepEqual(added.tags, { 'piste:type': 'downhill', 'piste:difficulty': 'intermediate', 'piste:name': '77 Fortini' });
   assert.deepEqual([added.nodes[0], added.nodes.at(-1), added.nodes.length], [2, 1, 5]);
   assert.match(`osm-way-${added.id}`, /^osm-way-\d{15}$/);
-  const body = JSON.stringify({ elements: osm }), once = tidy(body, new Set(), [slope]);
+  const body = JSON.stringify({ elements: osm }), once = tidy(body, new Set(), null, [slope]);
   assert.equal(once.ways, 3);
-  assert.equal(tidy(once.text, new Set(), [slope]).text, once.text, 'the same file again');
-  assert.equal(tidy(once.text, new Set([added.id]), [slope]).ways, 2);
-  assert.deepEqual(JSON.parse(tidy(once.text, new Set(), []).text).elements, osm, 'taken back');
+  assert.equal(tidy(once.text, new Set(), null, [slope]).text, once.text, 'the same file again');
+  assert.equal(tidy(once.text, new Set([added.id]), null, [slope]).ways, 2);
+  assert.deepEqual(JSON.parse(tidy(once.text, new Set(), null, []).text).elements, osm, 'taken back');
   const mapped = [...osm, ...way(5).map((p, i) => n(20 + i, p)), { type: 'way', id: 12, nodes: [20, 21, 22], tags: { 'piste:type': 'downhill' } }];
   assert.equal(withFound(mapped, [slope]).length, mapped.length);
 });

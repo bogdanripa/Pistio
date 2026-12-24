@@ -79,7 +79,7 @@ object Towns {
      * The name as written there. Where that's several languages in one ("Urtijëi - Ortisei - St. Ulrich") or a script
      * the skier may not read, the international one; in the Dolomites, else the Italian one (Ortisei).
      */
-    private fun nameOf(tags: Map<String, String>): String? {
+    internal fun nameOf(tags: Map<String, String>): String? {
         val name = tags["name"]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val several = name.split(" - ", " / ", " – ")
         val foreign = name.any { it.isLetter() && it.code >= 0x370 && it.code !in 0x1E00..0x1EFF }

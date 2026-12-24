@@ -101,13 +101,19 @@ class ItineraryTest {
     }
 
     @Test
-    fun walksNeverGetALine() {
+    fun onlyALongWalkGetsALine() {
         add("b1", WayType.PISTE, "Blue 1", 500.0, 60.0, PisteDifficulty.EASY, ref = "1", name = null)
-        add("w", WayType.CONNECTOR, "Walk", 300.0, 240.0)
+        add("w", WayType.CONNECTOR, "Walk", 200.0, 160.0)
         add("b2", WayType.PISTE, "Blue 2", 500.0, 60.0, PisteDifficulty.EASY, ref = "2", name = null)
         val legs = Itinerary.legs(route(), ways)
         assertEquals(listOf("Ski blue 1", "Ski blue 2"), legs.map { it.title })
-        assertEquals(800.0, legs[0].distance, 0.001)
+        assertEquals(700.0, legs[0].distance, 0.001)
+
+        steps.clear()
+        add("b1", WayType.PISTE, "Blue 1", 500.0, 60.0, PisteDifficulty.EASY, ref = "1", name = null)
+        add("w", WayType.CONNECTOR, "Walk", 600.0, 480.0)
+        add("b2", WayType.PISTE, "Blue 2", 500.0, 60.0, PisteDifficulty.EASY, ref = "2", name = null)
+        assertEquals(listOf("Ski blue 1", "Walk", "Ski blue 2"), Itinerary.legs(route(), ways).map { it.title })
     }
 
     @Test

@@ -75,6 +75,7 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
             }
         }
     }
+    row(app.pistio.core.i18n.SettingsWords.green(sp), Color(0xFF2E7D32), p.green) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(green = c)) } }
     row(app.pistio.core.i18n.SettingsWords.blue(sp), Color(0xFF1565C0), p.blue) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(blue = c)) } }
     row(app.pistio.core.i18n.SettingsWords.red(sp), Color(0xFFD32F2F), p.red) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(red = c)) } }
     row(app.pistio.core.i18n.SettingsWords.black(sp), Color.Black, p.black) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(black = c)) } }

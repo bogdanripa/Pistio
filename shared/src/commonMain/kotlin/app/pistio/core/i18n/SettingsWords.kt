@@ -21,6 +21,7 @@ object SettingsWords {
     fun photoFailed(sp: Speech) = sp.texts.couldntUploadCheckYourConnection
 
     fun slopes(sp: Speech) = sp.texts.slopesOnMyRoutes
+    fun green(sp: Speech) = sp.texts.greenSlopes
     fun blue(sp: Speech) = sp.texts.blueSlopes
     fun red(sp: Speech) = sp.texts.redSlopes
     fun black(sp: Speech) = sp.texts.blackSlopes
