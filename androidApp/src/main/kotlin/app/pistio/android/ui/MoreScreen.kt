@@ -2,6 +2,8 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.material3.ExperimentalMaterial3Api
 import app.pistio.android.data.texts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column

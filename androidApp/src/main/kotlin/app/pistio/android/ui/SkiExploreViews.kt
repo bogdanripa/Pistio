@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.material3.ExperimentalMaterial3Api
 import app.pistio.android.data.texts
 import kotlinx.coroutines.tasks.await
 import androidx.compose.material.icons.filled.Close
