@@ -54,9 +54,6 @@ wear-compose-material = { module = "androidx.wear.compose:compose-material", ver
 wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
 androidx-work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
-# Runs Pistio's own voice on the phone.
-# Not above 1.28: later versions report to Microsoft (Packages/onnxruntime/fetch.sh).
-onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime-android", version = "1.28.0" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 
 # Screenshot tests (Robolectric renders the real app on the JVM; no emulator needed)

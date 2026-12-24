@@ -441,7 +441,8 @@ final class ScreenTourUITests: XCTestCase {
         shot("ski-route")
         // A step that isn't there: the way is planned again without it, with Undo under the steps.
         let step = app.buttons.matching(identifier: "step").firstMatch
-        for _ in 0..<5 where !(step.exists && step.isHittable) { pageDown() } // the steps start below a small phone's fold
+        // The steps start below the fold, under Go: a swipe there would press Go.
+        for _ in 0..<5 where !(step.exists && step.isHittable && step.frame.maxY < el("routeGo").frame.minY) { pageDown() }
         if step.exists {
             step.swipeLeft(velocity: .slow)
             shot("ski-route-step-swiped", bothLanguages: false)
@@ -456,6 +457,10 @@ final class ScreenTourUITests: XCTestCase {
         close() // the steps' sheet, off the route
         sleep(3)
         shot("ski-route-map")
+        // On the way: the next instruction, which must be whole on the smallest phone.
+        guard tap("go") else { return }
+        sleep(4)
+        shot("ski-guiding")
     }
 
     /// Every colour ruled out, so no way there complies: the question, and the steps after a yes.
@@ -533,7 +538,9 @@ final class ScreenTourUITests: XCTestCase {
                 sleep(1)
                 guard tap("showOnMap") else { continue }
                 XCTAssertTrue(here(el("boardLine"), 15), "nothing about \(word) being open")
+                if !name.isEmpty { for _ in 0..<3 where !el("boardLine").isHittable { pageDown(x: 0.06) } } // below the first part of the card there
                 shot("\(slug)-card-live-status\(name)")
+                for _ in 0..<4 where !el("wayClose").isHittable { pageUp(x: 0.06) } // the X goes up with the card
                 _ = tap(id: "wayClose")
             }
             guard tap(id: "conditionsLine") else { continue }
@@ -632,6 +639,15 @@ final class ScreenTourUITests: XCTestCase {
     func test11c_nearby_and_resort_largest_text() {
         launch(Self.largest)
         tab(0)
+        // Big text can push Toilets off the right edge of the sliding row of chips.
+        let says = Self.texts["toilets"] as? String ?? ""
+        let chip = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
+        if here(chip, 5), !chip.isHittable {
+            let row = chip.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).screenPoint.y / app.frame.height
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: row))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: row)))
+            sleep(1)
+        }
         if tap("toilets") {
             sleep(1)
             shot("toilets-nearby-largest-text")
@@ -1000,6 +1016,12 @@ final class ScreenTourUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.25)),
                    withVelocity: .default, thenHoldForDuration: 0.5) // held at the end: half a screen, no fling (on a slow machine 0.2 s threw Settings to its end)
+    }
+
+    private func pageUp(x: CGFloat = 0.5) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.4))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.8)),
+                   withVelocity: .default, thenHoldForDuration: 0.5)
     }
 
     private func back() {
