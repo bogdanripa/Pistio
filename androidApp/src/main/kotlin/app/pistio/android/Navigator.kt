@@ -105,6 +105,14 @@ class Navigator(
     /** Away from the ski area: where to start guiding once the skier gets there. */
     private var pending: Pair<Coordinate, String>? = null
 
+    /** "Samnaun" is any of its parts: the one that's the fastest to get to from here, with its name ("Samnaun Laret"). */
+    private fun nearestPart(village: app.pistio.core.map.Village): Pair<Coordinate, String>? {
+        val router = mapState.value?.second ?: return null
+        val me = tracker.state.value.lastPoint?.coordinate?.takeIf { inArea(it) } ?: return null
+        val part = router.nearestPart(me, ridingLift(me), village, profile(), conditions())
+        return part.at to village.nameOf(part)
+    }
+
     private fun inArea(c: Coordinate?): Boolean = c != null && mapState.value?.first?.boundingBox?.contains(c) == true
 
     /**
@@ -389,14 +397,14 @@ class Navigator(
         val notFollowing = s.texts.youreNotFollowingARoute
         val reply: String = when (cmd.intent) {
             VoiceIntent.NAVIGATE -> {
-                val dest = cmd.destination
+                val (dest, destName) = cmd.village?.let { nearestPart(it) } ?: (cmd.destination to cmd.destinationName)
                 when {
                     cmd.askEnd && cmd.way != null -> { askedEnd = cmd.way; cmd.reply }
                     dest == null -> cmd.reply
                     tracker.state.value.lastPoint == null -> s.texts.iDontKnowWhereYou
-                    navigateTo(dest, cmd.destinationName ?: s.texts.yourDestination, announce = false) ->
+                    navigateTo(dest, destName ?: s.texts.yourDestination, announce = false) ->
                         guide?.start()?.text ?: cmd.reply
-                    else -> s.texts.theresNoOpenWayTo(cmd.destinationName ?: s.texts.yourDestination)
+                    else -> s.texts.theresNoOpenWayTo(destName ?: s.texts.yourDestination)
                 }
             }
             VoiceIntent.STOP_NAVIGATION -> { if (_active.value != null) stop(); cmd.reply }
