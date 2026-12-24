@@ -48,6 +48,14 @@ test('a report is stored once, however often the phone sends it', async () => {
   assert.equal(rows[0].lat, 46.2);
 });
 
+test('a missing slope comes with the line its skier drew, and a broken line is left out', async () => {
+  const t = await signIn('eva');
+  await call('POST', '/api/problems', t, report('report-line1', { kind: 'MAP_WRONG', line: [[46.2, 10.8], [46.1999999, 10.81]] }));
+  await call('POST', '/api/problems', t, report('report-line2', { kind: 'MAP_WRONG', line: [[46.2, 10.8], ['x', 200]] }));
+  const { rows } = await pool.query(`SELECT line FROM problem_reports WHERE id LIKE 'report-line%' ORDER BY id`);
+  assert.deepEqual(rows.map((r) => r.line), [[[46.2, 10.8], [46.2, 10.81]], null]);
+});
+
 test('nonsense is refused, too many wait, and odd extras are left out', async () => {
   const t = await signIn('dan');
   assert.equal((await call('POST', '/api/problems', t, report('x'))).status, 400);

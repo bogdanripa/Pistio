@@ -6,6 +6,8 @@ struct SlopeSearchView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var filter: Filter = .all
+    @State private var found: [MapWay] = []
+    @State private var adding = false
     var onShow: (MapWay) -> Void
 
     enum Filter: String, CaseIterable, Identifiable {
@@ -26,15 +28,36 @@ struct SlopeSearchView: View {
         NavigationStack {
             List {
                 if let map = model.map {
+                    let sp = model.speech
+                    let said = model.contributions.items(for: map.id)
+                    // As they were when the list opened: one swiped away stays where it was, grey, with Undo.
+                    let rows = MapFixes.shared.list(found: found, map: map, all: said, user: model.userId, sp: sp,
+                                                    before: query.trimmingCharacters(in: .whitespaces).isEmpty,
+                                                    slopes: filter != .lifts, lifts: filter != .slopes)
                     Section {
-                        ForEach(results(map)) { way in
-                            NavigationLink { SlopeDetailView(way: way, onShow: onShow) } label: { SlopeRow(way: way) }
+                        ForEach(rows, id: \.way.id) { r in row(r, sp: sp) }
+                        ForEach(MapFixes.shared.waiting(all: said, resortId: map.id)) { c in
+                            if let m = MapFixes.shared.missing(c: c) {
+                                UndoRow(sp: sp, undo: { model.undoFix(c) }) {
+                                    SlopeRow(way: m.way(id: c.id), detail: MapFixes.shared.waitingText(m: m, sp: sp))
+                                }
+                            }
                         }
+                    }
+                    Section {
+                        MissingLink(text: sp.texts.addMissing) { adding = true }
+                    } header: {
+                        if rows.contains(where: { !$0.gone && $0.added == nil }) { FixHint(text: sp.texts.notHereListHint).textCase(nil) }
                     } footer: {
                         Text(texts.ofSlopesAndLiftsHaveA(map: Int(map.namedCoverage * 100))
                              + "\n\(map.attribution)")
                     }
                 }
+            }
+            .onChange(of: "\(filter.rawValue)|\(model.map?.id ?? "")|\(query)", initial: true) { found = model.map.map(results) ?? [] }
+            .sheet(isPresented: $adding) {
+                let start = model.canReport ? model.recorder.lastPoint?.coordinate : nil
+                MissingSheet(sp: model.speech, place: start == nil ? nil : model.speech.texts.missingStartsHere) { model.addMissing($0, start: start) }
             }
             .searchable(text: $query, prompt: texts.nameNumberOrColour)
             .safeAreaInset(edge: .top) {
@@ -46,6 +69,20 @@ struct SlopeSearchView: View {
             }
             .navigationTitle(texts.slopesLiftsTitle)
             .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    @ViewBuilder private func row(_ r: ListRow, sp: Speech) -> some View {
+        let way = r.way
+        if r.gone {
+            UndoRow(sp: sp, undo: { model.closedForGood(way, .undo) }) { SlopeRow(way: way, detail: sp.texts.offYourMapShort).opacity(0.7) }
+        } else if let mine = r.added {
+            UndoRow(sp: sp, undo: { model.undoFix(mine) }) { SlopeRow(way: way) }
+        } else {
+            NavigationLink { SlopeDetailView(way: way, onShow: onShow) } label: { SlopeRow(way: way) }
+                .swipeActions(edge: .trailing) {
+                    Button(sp.texts.notHere) { model.closedForGood(way, .closed) }.tint(.red)
+                }
         }
     }
 
@@ -62,6 +99,7 @@ struct SlopeSearchView: View {
 
 struct SlopeRow: View {
     let way: MapWay
+    var detail: String? = nil
     var body: some View {
         HStack(spacing: 12) {
             if way.isLift {
@@ -74,7 +112,7 @@ struct SlopeRow: View {
             }
             VStack(alignment: .leading) {
                 Text(AppModel.shared.speech.shortName(way: way))
-                Text("\(AppModel.shared.speech.kindLabel(way: way)) · \(Format.distance(way.length))")
+                Text(detail ?? "\(AppModel.shared.speech.kindLabel(way: way)) · \(Format.distance(way.length))")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
