@@ -19,6 +19,7 @@ import { TEST_PREFIX, worldSql } from './testaccounts.js';
 import { createRateLimiter } from './testflight.js';
 import { ConnectorError, contextAt, readBoard } from './liveparse.js';
 import { createLiveFetch } from './livefetch.js';
+import { auditMatches } from './livematch.js';
 
 export const LIVE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS live_areas (
@@ -221,11 +222,18 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     try {
       const { updatedAt, items } = await readBoard(connector, { get, t });
       const stale = updatedAt !== null && t - updatedAt > STALE_S;
-      const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => spec.items[i.id]?.length).length }; };
-      const snapshot = { source: spec.source, updatedAt, checkedAt: t, stale, lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: spec.items[i.id] || [] })) };
+      // A match that can't be right never reaches the map: the slope or lift stays on the list, without a place.
+      const ours = await waysOf(area), { errors, doubts } = ours ? auditMatches(items, spec.items, ours) : { errors: [], doubts: [] };
+      const wrong = new Set(errors.flatMap((x) => x.ways.map((w) => `${x.id} ${w}`)));
+      const placed = new Map(items.map((i) => [i.id, (spec.items[i.id] || []).filter((w) => !wrong.has(`${i.id} ${w}`))]));
+      const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => placed.get(i.id).length).length }; };
+      const snapshot = { source: spec.source, updatedAt, checkedAt: t, stale, lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
       await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(closuresAfter(row.closures, items, t, stale)) });
-      record('refreshed', { area, version, ms: Date.now() - started, stale, lifts: snapshot.lifts, slopes: snapshot.slopes });
-      if (fresh) await finish(open, 'done', t);
+      record('refreshed', { area, version, ms: Date.now() - started, stale, lifts: snapshot.lifts, slopes: snapshot.slopes, wrongMatches: errors.length, doubtfulMatches: doubts.length });
+      if (errors.length) {
+        const why = `Wrong matches: ${errors.map((x) => `${x.name}: ${x.why}`).join('; ')}`.slice(0, 500);
+        if (fresh) await finish(open, 'failed', t, { note: why }); else await want(area, 'area_not_working', why, row, there.mountain + there.town, t);
+      } else if (fresh) await finish(open, 'done', t);
       else if (open?.status === 'queued') await finish(open, 'cancelled', t);
     } catch (e) {
       const code = e.code || 'server_error', broken = e instanceof ConnectorError || code === 'not_allowed';

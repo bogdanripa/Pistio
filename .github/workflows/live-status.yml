@@ -2,10 +2,12 @@ name: live status
 # The live status routine's pull requests (live-status/ROUTINE.md): checked, then merged and deployed without a person, and only
 # when they touch nothing but resorts' folders and the routine's own guide. Anything else waits for a review.
 #
-# pull_request_target runs main's copy of this file. The pull request's files are only data here: main's check.mjs reads
-# them, and its connectors run in the same locked process as on the server, in a job that can't write anything.
+# Not pull_request_target: GitHub blocks it in public repositories since 2 December 2026. With pull_request, a branch of
+# this repository runs its own copy of this file, which is no new power: whoever can push a branch here can add a workflow.
+# Forks get no write access, and are skipped below. main's check.mjs reads the pull request's files, and its connectors
+# run in the same locked process as on the server, in a job that can't write anything.
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
     paths: ['live-status/**']
