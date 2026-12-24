@@ -671,6 +671,77 @@ final class ScreenTourUITests: XCTestCase {
         XCTAssertTrue(here(row, 5), "back to the list")
     }
 
+    /// A route previewed from home (issue 227): a closed lift's card, the question, the pin, too far, the route and its steps.
+    func test19_route_preview() {
+        // The first start of all answers the location question, on a card that goes away as soon as a resort opens.
+        if !LocationForTests.done { launch(at: Self.bucharest) }
+        for (size, name) in [([], ""), (Self.largest, "-largest-text")] {
+            launch(size + ["-demoBoard", "YES", "-exploreArea", "Mayrhofen Hippach"], at: Self.bucharest)
+            guard here(el("exploringBar"), 120) || here(el("exploreCard"), 5) else { return XCTFail("Mayrhofen didn't open") }
+            sleep(6)
+            guard tap(id: "topSearch") else { return }
+            let field = app.searchFields.firstMatch
+            guard here(field, 5) else { return XCTFail("nothing to type in") }
+            typeText(in: field, "Knorren")
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Knorren'")).firstMatch
+            guard here(row, 10) else { return XCTFail("the lift isn't found") }
+            row.tap()
+            sleep(1)
+            guard tap("showOnMap") else { return }
+            sleep(2)
+            shot("card-from-afar\(name)")
+            guard tap(id: "takeMeTop"), here(el("previewChoose"), 10) else { return XCTFail("no question") }
+            sleep(2)
+            XCTAssertEqual(el("previewIgnoreClosed").value as? String, "1", "closures are ignored by default")
+            shot("preview-question\(name)")
+            // Cancel: back to the card; asked again from there.
+            guard tap(id: "previewCancel"), here(el("takeMeTop"), 10) else { return XCTFail("Cancel didn't go back to the card") }
+            guard tap(id: "takeMeTop"), tap(id: "previewChoose"), here(el("previewDirections"), 10) else { return XCTFail("no picker") }
+            sleep(3)
+            XCTAssertFalse(el("previewDirections").isEnabled, "nothing is chosen yet")
+            shot("preview-pick\(name)")
+            _ = tap(id: "previewArrows")
+            // The map under the pin, by hand; then by the buttons if that spot is no good.
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.42))
+            from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(3)
+            for way in ["previewDown", "previewRight", "previewDown", "previewLeft", "previewLeft", "previewUp"] where !el("previewDirections").isEnabled {
+                for _ in 0..<2 { _ = tap(id: way); sleep(2) }
+            }
+            XCTAssertTrue(el("previewDirections").isEnabled, "no start near the slopes")
+            shot("preview-start\(name)")
+            guard tap(id: "previewDirections"), here(el("previewTime"), 40) else { return XCTFail("no route") }
+            sleep(3)
+            shot("preview-route\(name)")
+            XCTAssertFalse(el("guidanceBanner").exists, "nothing guides them")
+            if tap(id: "previewShowSteps") {
+                sleep(1)
+                shot("preview-steps\(name)")
+                _ = tap("done")
+                sleep(1)
+            }
+            // Without the closed lift.
+            el("previewIgnoreClosed").switches.firstMatch.exists ? el("previewIgnoreClosed").switches.firstMatch.tap() : el("previewIgnoreClosed").tap()
+            sleep(4)
+            shot("preview-closures-count\(name)")
+            guard tap(id: "previewChange"), here(el("previewDirections"), 10) else { return XCTFail("no picker for another start") }
+            sleep(3)
+            XCTAssertTrue(el("previewDirections").isEnabled, "the last start is still there")
+            // Far out in the valley.
+            for _ in 0..<4 { _ = tap(id: "previewZoomOut"); sleep(1) }
+            for _ in 0..<6 where el("previewDirections").isEnabled {
+                // Between the arrows and the zoom buttons, under the hint.
+                let y = (el("previewHint").frame.maxY + 30) / app.frame.height
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: y)))
+                sleep(2)
+            }
+            XCTAssertFalse(el("previewDirections").isEnabled, "still a start, far from the slopes")
+            shot("preview-too-far\(name)")
+            guard tap(id: "previewBack"), tap(id: "previewDone") else { return }
+            XCTAssertTrue(here(el("exploreCard"), 10), "Done didn't go back to the resort")
+        }
+    }
+
     /// Town names on the map of a big ski area: all of it on screen, closer, and one village (where they're gone).
     func test16_town_names_on_the_map() {
         for (id, slug, search) in [("ska-68b126bc31", "les-3-vallees", "Trois"), ("ska-b66cd0bd82", "val-thorens", "Val Thorens")] {

@@ -38,17 +38,15 @@ struct PoiSheet: View {
             Text(sentence(model.speech.poiName(poi: poi, map: model.map))).font(.title2.bold())
             Text(kind).foregroundStyle(.secondary)
             Text(toiletLine.0).font(.headline).foregroundStyle(toiletLine.1)
-            // Directions only when I'm there (not exploring from afar).
-            if model.onLocation {
-                Button {
-                    model.navigator.navigate(to: poi.coordinate, name: model.speech.poiName(poi: poi, map: model.map), overview: true)
-                    dismiss()
-                } label: {
-                    Text(texts.takeMeThere).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("takeMeThere")
+            // From afar this previews the way, from a start picked on the map.
+            Button {
+                model.takeMe(to: poi)
+                dismiss()
+            } label: {
+                Text(texts.takeMeThere).font(.headline).frame(maxWidth: .infinity, minHeight: 38) // 52 with the button's own edges: gloves
             }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("takeMeThere")
             if let mine = MapPlaces.shared.added(poi: poi, all: model.contributions.all) {
                 // Only on my map so far: there's nobody to correct, but I can take it back.
                 UndoRow(sp: model.speech, undo: { dismiss(); model.undoFix(mine) }) {

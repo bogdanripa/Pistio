@@ -114,15 +114,18 @@ class SkiExploreTest {
         rule.waitText("Nickname it", 10_000)
     }
 
-    /** Build 35: exploring from afar, no "do something here" actions: no Take me to, no Report / Toilets chips. */
-    @Test fun exploring_noTakeMeToNoReport_atResort_both() {
+    /** Exploring from afar: no Report / Toilets chips, and Take me to previews a route instead of guiding (issue 227). */
+    @Test fun exploring_noReport_takeMeToPreviews() {
         val s = away()
         exploreSinaia()
         assertFalse("no Report chip while exploring", rule.exists(hasText("Report", substring = false)))
         assertFalse("no Toilets chip while exploring", rule.has("Toilets"))
         openFirstSlope(s)
-        assertFalse("no Take me to while exploring", rule.exists(hasTestTag("take_me_to")))
         T.shot("exploring-slope-sheet")
+        rule.waitFor(hasTestTag("take_me_top"), 10_000)
+        rule.onAllNodes(hasTestTag("take_me_top"), useUnmergedTree = true)[0].performClickSafe()
+        rule.waitFor(hasTestTag("preview_ask"), 10_000)
+        assertTrue("nothing guides them", T.c.navigator.active.value == null)
         s.close()
     }
 

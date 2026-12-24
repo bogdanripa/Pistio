@@ -273,17 +273,23 @@ fun SkiScreen(vm: AppViewModel) {
     // On a short phone or with big text it opens at a peek: half way it would cover the map, Report and the search bar.
     val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 700 && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f
     var drawer by remember(rec.startedAt) { mutableIntStateOf(if (roomy) 1 else 0) }
-    // Where the top's cards end and the bottom panel starts: the map's credits show only with room between (the mic always shows).
+    // Where the top's cards end and the bottom panel starts: the map's credits and the mic show only with room between (the mic needs less).
     var topEnds by remember { mutableFloatStateOf(0f) }
     var panelStarts by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     val shortPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
     val roomForCredits = panelStarts - topEnds > with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     val drawerFull = rec.isRecording && drawer == 2
+    // The mic (56 dp + 8 gap) shows whenever it fits under the top, and always with the drawer at a peek or no day running.
+    // On a short phone it gives way only while the drawer is half open, where it would cover the location button.
+    val roomForMic = !rec.isRecording || drawer == 0 ||
+        panelStarts - topEnds > with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
     val selectedPoiState by vm.selectedPoi.collectAsStateWithLifecycle()
     val selectedWayState by vm.selectedWay.collectAsStateWithLifecycle()
     val selectedPoi = selectedPoiState
     val selectedWay = selectedWayState
     val map = mapState?.first
+    val plan by vm.container.previews.state.collectAsStateWithLifecycle()
+    val control = remember { MapControl() }
     val auto = vm.container.autoResort
     val browsing by auto.browsing.collectAsStateWithLifecycle()
     val onLocation by vm.onLocation.collectAsStateWithLifecycle()
@@ -322,6 +328,8 @@ fun SkiScreen(vm: AppViewModel) {
         // The area closed (left it, or back home from Explore): the camera stays put or goes where "where I am" sends
         // it. Setting null here in the same frame as that would swallow the move.
         if (map == null) return@LaunchedEffect
+        // Back on this tab in the middle of a preview: that moves the camera itself.
+        if (plan != null) return@LaunchedEffect
         // Home after panning away from an explored area: my resort opens under the camera, which stays put.
         if (auto.takeHoldCamera()) return@LaunchedEffect
         if (browsing && !auto.exploringOnPurpose(map?.id)) return@LaunchedEffect
@@ -407,7 +415,8 @@ fun SkiScreen(vm: AppViewModel) {
     val trackLayer = remember(speedTrack, rec.track, rec.segments, rec.state, tracking) {
         if (tracking) trackItems(speedTrack, rec.track, rec.segments, rec.state, density) else emptyList()
     }
-    val items = buildList {
+    // Previewing a route: only its own marks, so nothing else takes a tap or hides them.
+    val items = plan?.let { previewItems(it, map, sp) } ?: buildList<MapItem> {
         // Where you skied today: on top of the slopes, under friends and pins.
         addAll(trackLayer)
         // The tapped slope or lift glows so it's obvious which one the sheet is about.
@@ -451,14 +460,18 @@ fun SkiScreen(vm: AppViewModel) {
         locateJob = uiScope.launch { focus = locateWhileExploring(vm, context, null) ?: focus }
     }
 
+    // A fix still on its way mustn't pull the camera from under the pin.
+    LaunchedEffect(plan == null) { if (plan != null) locateJob?.cancel() }
     Box(Modifier.fillMaxSize()) {
-        SkiMap(map, items, focus, Modifier.fillMaxSize(), onPoiTap = { vm.selectedPoi.value = it; vm.selectedWay.value = null },
-            onWayTap = { vm.selectedWay.value = it; vm.selectedPoi.value = null },
+        SkiMap(map, items, focus, Modifier.fillMaxSize(), onPoiTap = { if (plan == null) { vm.selectedPoi.value = it; vm.selectedWay.value = null } },
+            onWayTap = { if (plan == null) { vm.selectedWay.value = it; vm.selectedPoi.value = null } },
             onFriendTap = { friendSheet = it },
             onAreaTap = { id -> areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
-            onCameraSettled = { cameraView = it; auto.cameraSettled(it) }, fadedPistes = tracking, closed = closed)
+            onCameraSettled = { cameraView = it; if (plan == null) auto.cameraSettled(it) }, fadedPistes = tracking && plan == null, closed = closed, control = control)
 
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().onGloballyPositioned { topEnds = it.boundsInRoot().bottom }
+        val previewing = plan
+        if (previewing != null) PreviewLayer(vm, sp, previewing, map, control)
+        else Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().onGloballyPositioned { topEnds = it.boundsInRoot().bottom }
             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchPill(
@@ -501,11 +514,11 @@ fun SkiScreen(vm: AppViewModel) {
             NearbyBanner(vm)
         }
 
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (drawerFull) Modifier.fillMaxHeight().statusBarsPadding() else Modifier),
+        if (previewing == null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (drawerFull) Modifier.fillMaxHeight().statusBarsPadding() else Modifier),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Not side by side in a row: what the microphone answers is as wide as the screen and left the credits no room.
-            // The mic is always there (PR 145): on a short phone with a tall status bar only the credits give way.
-            if (!drawerFull) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            // The mic stays whenever it fits (PR 145, PR 243); the credits need a little more room.
+            if (!drawerFull && roomForMic) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 if (map != null && roomForCredits) {
                     FitText(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
                         // Small print: it grows a little with the text size, not twice, or it covers the map.
@@ -584,7 +597,7 @@ fun SkiScreen(vm: AppViewModel) {
         val current = map?.pointsOfInterest?.firstOrNull { it.id == poi.id } ?: poi
         ModalBottomSheet(onDismissRequest = { vm.selectedPoi.value = null }) {
             PoiSheet(current, map,
-                onGo = if (onLocation) ({ vm.navigateTo(current); vm.selectedPoi.value = null }) else null,
+                onGo = { vm.navigateTo(current); vm.selectedPoi.value = null },
                 onReport = { level -> vm.reportToilets(current, level) },
                 onProblem = { problemPoi = current; vm.selectedPoi.value = null },
                 onUndo = app.pistio.core.community.MapPlaces.added(current, vm.contributions.all.value)?.let { c -> { vm.selectedPoi.value = null; vm.undoFix(c) } })
@@ -695,7 +708,7 @@ private fun MapChip(label: String, icon: androidx.compose.ui.graphics.vector.Ima
 
 /** Night-sky bottom panel shared by Start and the live day. */
 @Composable
-private fun NightPanel(fill: Boolean = false, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun NightPanel(fill: Boolean = false, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val tall = if (fill) Modifier.fillMaxHeight() else Modifier
     Surface(Modifier.fillMaxWidth().then(tall), shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), shadowElevation = 16.dp, color = Color.Transparent) {
         Column(tall.background(Brand.hero).padding(horizontal = 22.dp, vertical = 18.dp), content = content)
@@ -1199,7 +1212,7 @@ fun MoreScreen(vm: AppViewModel) {
  * The route on the map: lifts as a dark cable with a white line along it and station dots, slopes in their colours with
  * a white edge, walks thin grey, all on a teal band so the way stands out. A focused leg stays bright.
  */
-private fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, app.pistio.core.map.MapWay>, focus: Int?): List<MapItem> {
+internal fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, app.pistio.core.map.MapWay>, focus: Int?): List<MapItem> {
     val style = app.pistio.core.map.PisteMapStyle
     val out = mutableListOf<MapItem>()
     val segs = app.pistio.core.routing.Itinerary.segments(route, ways)

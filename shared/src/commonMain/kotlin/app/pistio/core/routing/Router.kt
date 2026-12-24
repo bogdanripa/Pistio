@@ -113,6 +113,8 @@ data class RoutingConditions(
     val forecastWaits: Map<String, Map<String, Double>> = emptyMap(),
     /** Ways to go round when another way will do, per way id: how many times longer they count ([Router.options]). */
     internal val wayWeights: Map<String, Double> = emptyMap(),
+    /** The start is a spot picked on the map, on foot: under a cable isn't on the lift ([Router.pickedStart]). */
+    internal val onFoot: Boolean = false,
 ) {
     /** Closed for now because the resort says so. Apart from [closedWays], so each closure keeps its reason. */
     val closedByResort: Set<String> by lazy { board?.closedWays(now).orEmpty() }
@@ -120,6 +122,9 @@ data class RoutingConditions(
     /** Closed for now, whoever says so. Not the lifts outside their hours ([liftHours]), nor what's closed for good. */
     val closedForNow: Set<String> get() = closedWays + closedByResort
     fun isClosedForNow(wayId: String): Boolean = wayId in closedWays || wayId in closedByResort
+
+    /** As if nothing were closed just for now. The lifts' hours and what's closed for good still count. */
+    fun ignoringClosedForNow(): RoutingConditions = copy(closedWays = emptySet(), board = null)
 
     /** The same with [ids] gone round wherever there's another way ("avoid the Fortini chair"). */
     fun goingRound(ids: Set<String>): RoutingConditions =
@@ -228,6 +233,9 @@ class ShortestPathTree internal constructor(
     fun costTo(node: Int): Double = time[node]
 }
 
+/** [Router.pickedStart]: [at], [walk] metres from the slopes (0: on them), [moved] metres from the spot that was picked. */
+data class PickedStart(val at: Coordinate, val walk: Double, val moved: Double)
+
 /** Dijkstra over the directed piste/lift graph; edge costs are travel times in seconds. */
 class Router(val map: ResortMap) {
     companion object {
@@ -261,6 +269,8 @@ class Router(val map: ResortMap) {
         private const val OTHER_SHARE = 0.25
         /** Leaving a slope to come back to it saves less than this (s)? Then the way stays on the slope. */
         const val STAY_ON_SLOPE = 60.0
+        /** A start picked on the map this close (m) to a slope, path or lift station is moved onto it. */
+        const val PICK_SNAP = 150.0
         /** A route whose first point is further than this (m) from the skier gets a walk to it in front. */
         const val START_SNAP = 10.0
         /** Walking in ski boots (m/s): footpaths, stairs, back across a station area ([SkierProfile.skateSpeed] skis the rest). */
@@ -402,7 +412,7 @@ class Router(val map: ResortMap) {
         val low = heightAt(from)
         fun walked(node: Int, time: Double, factor: Double = 1.0) = Seed(node, time,
             time * factor + if (low != null) Elevation.climbOnFoot(elevation.relativeHeight(node) - low) else 0.0, low = low)
-        map.nearestNode(from)?.let { n ->
+        (if (conditions.onFoot) startable.minByOrNull { map.nodes[it].distanceTo(from) } else map.nearestNode(from))?.let { n ->
             val d = map.nodes[n].distanceTo(from)
             if (d <= snapRadius) seeds += walked(n, d / connectorSpeed)
         }
@@ -415,7 +425,7 @@ class Router(val map: ResortMap) {
             val b = map.nodes[e.to]
             val d = Geo.distanceToSegment(from, a, b)
             val lift = map.ways[e.wayId]?.isLift == true
-            if (d <= 40 && (best == null || (bestIsLift && !lift) || (bestIsLift == lift && d < best!!.second))) {
+            if (d <= 40 && !(lift && conditions.onFoot) && (best == null || (bestIsLift && !lift) || (bestIsLift == lift && d < best!!.second))) {
                 bestIsLift = lift
                 val total = a.distanceTo(b)
                 best = Triple(i, d, if (total > 0) minOf(1.0, from.distanceTo(b) / total) else 0.0)
@@ -448,6 +458,25 @@ class Router(val map: ResortMap) {
                 .forEach { (n, d) -> seeds += walked(n, d / connectorSpeed) }
         }
         return dijkstra(seeds, profile, conditions)
+    }
+
+    /**
+     * Where a way from [at], a spot picked on the map, would start: on the slope, path or lift station within
+     * [PICK_SNAP], else at [at] itself with a walk to the slopes. Null further than [WALK_RADIUS] from them.
+     */
+    fun pickedStart(at: Coordinate): PickedStart? {
+        var best: Coordinate? = null
+        var far = PICK_SNAP
+        fun look(c: Coordinate) { val d = c.distanceTo(at); if (d <= far) { far = d; best = c } }
+        for (e in map.edges) {
+            val way = map.ways[e.wayId] ?: continue
+            if (way.isLift) { if (e.boardsLift) look(map.nodes[e.from]) }
+            else if (way.type == WayType.PISTE || way.provenance != app.pistio.core.map.Provenance.INFERRED)
+                look(Geo.nearestOnSegment(at, map.nodes[e.from], map.nodes[e.to]))
+        }
+        best?.let { return PickedStart(it, 0.0, far) }
+        val walk = startable.minOfOrNull { map.nodes[it].distanceTo(at) } ?: return null
+        return if (walk <= WALK_RADIUS) PickedStart(at, walk, 0.0) else null
     }
 
     private fun atBase(at: Coordinate): Boolean = liftBoardingNodes.any { map.nodes[it].distanceTo(at) <= STATION_RADIUS }

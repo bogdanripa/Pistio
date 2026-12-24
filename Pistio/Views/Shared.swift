@@ -630,6 +630,8 @@ struct RouteStepsView: View {
     let route: Route
     var focus: Binding<Int?>? = nil
     var away: ((ItineraryLeg) -> Void)? = nil
+    /// Closed for now, though the route goes that way (a preview that ignores closures).
+    var closedNow: ((ItineraryLeg) -> Bool)? = nil
 
     var body: some View { trackedBody.tracked("RouteStepsView") }
 
@@ -638,7 +640,7 @@ struct RouteStepsView: View {
         ForEach(Array(legs.enumerated()), id: \.offset) { i, leg in
             let selected = focus?.wrappedValue == i
             if let focus {
-                Button { withAnimation { focus.wrappedValue = selected ? nil : i } } label: { LegRow(leg: leg, selected: selected) }
+                Button { withAnimation { focus.wrappedValue = selected ? nil : i } } label: { LegRow(leg: leg, selected: selected, closedNow: closedNow?(leg) ?? false) }
                     .buttonStyle(.plain)
                     .listRowBackground(selected ? Color.brandBlue.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground))
                     .accessibilityHint(selected ? texts.showsTheWholeRoute : texts.showsThisPartOnThe)
@@ -656,6 +658,7 @@ struct RouteStepsView: View {
 struct LegRow: View {
     let leg: ItineraryLeg
     let selected: Bool
+    var closedNow = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -668,6 +671,7 @@ struct LegRow: View {
                     Text(leg.rideLine(sp: AppModel.shared.speech) ?? (leg.kind == .ride ? texts.ride + " · \(Format.duration(leg.duration))"
                          : "\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))"))
                         .font(.caption).foregroundStyle(.secondary)
+                    if closedNow { Text(texts.previewClosedNowLabel).font(.caption.weight(.bold)).foregroundStyle(.orange) }
                 }
             }
             Spacer(minLength: 0)

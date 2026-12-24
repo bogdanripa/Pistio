@@ -116,7 +116,8 @@ object Telemetry {
 
     /** An event with [data] made safe: values become JSON, strings scrubbed. A crash keeps its whole `trace` or `stack`. */
     fun event(ts: Double, level: String, category: String, event: String, area: String?, data: Map<String, Any?>): LogEvent =
-        LogEvent(ts, level, category, event, area, data.mapValues { (k, v) ->
+        // Where somebody dreams of skiing is theirs: a route preview says what happened, not at which resort.
+        LogEvent(ts, level, category, event, area.takeIf { category != app.pistio.core.routing.RoutePreview.LOG }, data.mapValues { (k, v) ->
             if (category == "crash" && v is String && (k == "trace" || k == "stack")) JsonPrimitive(CrashTrace.clean(v)) else element(v)
         }, LogBuffer.newId())
 
