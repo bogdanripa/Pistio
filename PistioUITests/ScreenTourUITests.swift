@@ -111,6 +111,14 @@ final class ScreenTourUITests: XCTestCase {
         shot("search-typed")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
         guard here(row, 10) else { return XCTFail("the slope isn't found") }
+        row.swipeLeft(velocity: .slow)
+        shot("search-swiped", bothLanguages: false)
+        if tap("notHere") {
+            _ = here(el("fixUndo"), 5)
+            shot("search-not-here")
+            _ = tap(id: "fixUndo")
+            sleep(1)
+        }
         row.tap()
         shot("slope-page")
         app.swipeUp()
@@ -119,6 +127,27 @@ final class ScreenTourUITests: XCTestCase {
         shot("slope-card")
         app.scrollViews.firstMatch.swipeUp()
         shot("slope-card-below")
+        // One that isn't there and one that's missing, both only on this phone.
+        for _ in 0..<5 where !el("somethingMissing").isHittable { pageDown(x: 0.06) }
+        let spot = el("spotRow")
+        if spot.exists {
+            spot.swipeLeft(velocity: .slow)
+            shot("not-here-swiped", bothLanguages: false)
+            if tap(id: "notHere", required: false) || here(el("fixUndo"), 2) {
+                sleep(1)
+                shot("not-here-said")
+            }
+        } else { XCTFail("nothing at the bottom of the slope") }
+        if tap(id: "somethingMissing") {
+            _ = here(el("missingSend"), 5)
+            shot("missing")
+            if tap(id: "missingLift") { shot("missing-lift") }
+            if tap(id: "missingSlope"), tap(id: "missingColour.INTERMEDIATE") { shot("missing-filled-in") }
+            for _ in 0..<3 where !el("missingSend").isHittable { pageDown(x: 0.02) }
+            _ = tap(id: "missingSend")
+            sleep(1)
+            shot("missing-added")
+        }
         app.scrollViews.firstMatch.swipeUp()
         shot("slope-card-end")
         for (key, name) in [("nicknameIt", "nickname"), ("fixTheMap", "fix-the-map")] where tap(key, required: false) {
@@ -379,6 +408,17 @@ final class ScreenTourUITests: XCTestCase {
         guard tap("showOnMap"), tap(id: "takeMeTop") else { return }
         sleep(5)
         shot("ski-route")
+        // A step that isn't there: the way is planned again without it, with Undo under the steps.
+        let step = app.cells.containing(NSPredicate(format: "label CONTAINS[c] 'Rastkogel' OR label CONTAINS[c] 'bahn'")).firstMatch
+        if step.exists {
+            step.swipeLeft(velocity: .slow)
+            shot("ski-route-step-swiped", bothLanguages: false)
+            if tap("notHere") {
+                sleep(3)
+                shot("ski-route-without-it")
+                if el("fixUndo").exists { _ = tap(id: "fixUndo"); sleep(3) }
+            }
+        } else { XCTFail("no lift or slope in the steps") }
         close() // the steps' sheet, off the route
         sleep(3)
         shot("ski-route-map")

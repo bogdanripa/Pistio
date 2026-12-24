@@ -104,8 +104,8 @@ object MapFixes {
     /** Whether [route] (what's left of it) goes over something [map] no longer has: it needs a new way. */
     fun breaks(route: Route, map: ResortMap): Boolean = route.steps.any { s ->
         val way = map.ways[s.wayId]
-        // One I added and took back is no longer on this map (every way is missing from another resort's).
-        if (way == null) s.wayId.startsWith(MINE) && route.steps.any { it.wayId in map.ways }
+        // One I added and took back is no longer on this map (nor on another resort's, but that one is elsewhere).
+        if (way == null) s.wayId.startsWith(MINE) && map.boundingBox?.contains(s.endCoordinate) == true
         else (way.closedForGood || !s.riding && map.notHere.any { m ->
             val start = route.geometry.getOrNull(s.startIndex)
             start != null && start.distanceTo(m.at) <= SPOT && map.ways[m.wayId]?.let { w -> map.slopePieces(w).any { it.id == way.id } } == true
@@ -164,16 +164,26 @@ object MapFixes {
     fun waitingText(m: MissingWay, sp: Speech): String =
         if (!m.placed) sp.texts.missingSent else if (m.lift) sp.texts.missingWaitingLift else sp.texts.missingWaiting
 
+    private fun goneByMe(map: ResortMap, all: List<Contribution>, user: String): List<MapWay> =
+        map.ways.values.filter { w -> w.closedForGood && ClosedForGood.about(w, all)?.let { user in it.confirmations } == true }
+
     /** Off my map by my own word, for the end of the list of slopes and lifts: one per slope. */
     fun removed(map: ResortMap, all: List<Contribution>, user: String, sp: Speech): List<MapWay> =
-        map.ways.values.filter { w -> w.closedForGood && ClosedForGood.about(w, all)?.let { user in it.confirmations } == true }
-            .sortedBy { it.displayName }.distinctBy { if (it.isNamed) sp.shortName(it) else it.id }
+        goneByMe(map, all, user).sortedBy { it.displayName }.distinctBy { if (it.isNamed) sp.shortName(it) else it.id }
 
-    /** [way] in the list of slopes and lifts, as it is now: null when it's gone and not by my word. */
-    fun listRow(way: MapWay, map: ResortMap, all: List<Contribution>, user: String): ListRow? {
-        val now = map.ways[way.id] ?: return null
-        if (!now.closedForGood) return ListRow(now, false, added(now, all))
-        return if (ClosedForGood.about(now, all)?.let { user in it.confirmations } == true) ListRow(now, true, null) else null
+    /**
+     * The searchable list: [found] when it was opened, as each is now, so that one swiped away stays where it was. One gone
+     * by someone else's word is left out. [before]: also the slopes and/or lifts I took off my map earlier, at the end.
+     */
+    fun list(found: List<MapWay>, map: ResortMap, all: List<Contribution>, user: String, sp: Speech, before: Boolean, slopes: Boolean, lifts: Boolean): List<ListRow> {
+        val added = all.filter { it.kind == ContributionKind.MISSING_WAY }.associateBy { wayId(it) }
+        val mine = goneByMe(map, all, user).mapTo(HashSet()) { it.id }
+        val rows = found.mapNotNull { map.ways[it.id] }.filter { !it.closedForGood || it.id in mine }
+            .map { ListRow(it, it.closedForGood, added[it.id]) }
+        if (!before) return rows
+        val ids = rows.mapTo(HashSet()) { it.way.id }
+        // A slope swiped just now is there already, by any of its pieces.
+        return rows + removed(map, all, user, sp).filter { w -> (if (w.isLift) lifts else slopes) && map.slopePieces(w).none { it.id in ids } && w.id !in ids }.map { ListRow(it, true, null) }
     }
 
     private fun length(m: Double): String = if (m >= 1000) "${kotlin.math.round(m / 100) / 10} km" else "${kotlin.math.round(m / 10).toInt() * 10} m"

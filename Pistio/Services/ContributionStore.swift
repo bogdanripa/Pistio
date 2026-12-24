@@ -40,6 +40,23 @@ final class ContributionStore {
     func confirm(_ id: String, by user: String) { book.confirm(id: id, user: user, now: Date().epoch); changed() }
     func dispute(_ id: String, by user: String) { book.dispute(id: id, user: user, now: Date().epoch); changed() }
 
+    /// Takes back a "not here" or a slope I added: as if it was never said.
+    func remove(_ c: Contribution) { book.remove(id: c.id); changed() }
+
+    /// The slopes and lifts I added that `track` has now been down or up: on my map from here on.
+    func drawAdded(_ track: [TrackPoint], on map: ResortMap) async {
+        let mine = items(for: map.id)
+        guard !MapFixes.shared.waiting(all: mine, resortId: map.id).isEmpty else { return }
+        let drawn = await Task.detached(priority: .utility) { MapFixes.shared.drawn(all: mine, track: track, map: map) }.value
+        for c in drawn where all.contains(where: { $0.id == c.id }) { // not taken back meanwhile
+            book.replace(c: c, now: Date().epoch)
+            changed()
+            let m = MapFixes.shared.missing(c: c)
+            Diag.log("map_fix", "drawn", ["lift": m?.lift, "points": m?.line.count, "length": m.map { Int(Geo.shared.pathLength(coords: $0.line)) }])
+            onSubmit?(c)
+        }
+    }
+
     /// What `user` says about a slope or lift that may be closed for good.
     func closedForGood(_ way: MapWay, _ answer: ClosedAnswer, on map: ResortMap, by user: String) {
         ClosedForGood.shared.say(answer: answer, way: way, map: map, book: book, user: user, now: Date().epoch)

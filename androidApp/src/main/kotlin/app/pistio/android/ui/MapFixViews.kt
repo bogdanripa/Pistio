@@ -131,7 +131,7 @@ internal fun SpotRows(rows: List<SpotRow>, sp: Speech, badge: @Composable (MapWa
                     }
                 }
                 androidx.compose.runtime.key(r.ways.firstOrNull()?.id ?: said?.id) {
-                    if (said == null) SwipeAway(sp.texts.notHere, { onAway(r) }) { line() } else line()
+                    if (said == null) SwipeAway(sp.texts.notHere, { onAway(r) }, Modifier.testTag("spot_row")) { line() } else line()
                 }
             }
         }

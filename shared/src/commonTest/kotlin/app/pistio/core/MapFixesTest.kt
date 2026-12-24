@@ -6,6 +6,7 @@ import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.PisteLayers
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayDetails
+import app.pistio.core.routing.Itinerary
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
@@ -60,6 +61,45 @@ class MapFixesTest {
         swipe(at = SampleResort.bottom)
         assertTrue(route()!!.steps.any { it.wayId == red.id })
         assertNull(rows().single { it.title == "Red 53 Lupului" }.said)
+    }
+
+    @Test fun aLineOfTheRouteIsSwipedAway() {
+        val before = route()!!
+        val leg = Itinerary.legs(before, map().ways, sp).first { l -> l.steps.any { it.wayId == red.id } }
+        val c = MapFixes.notHere(leg, before, map(), "me", now)!!
+        assertEquals(red.id, c.wayId)
+        book.submit(c, now)
+        assertTrue(MapFixes.breaks(before, map()))
+        assertFalse(route()!!.steps.any { it.wayId == red.id })
+    }
+
+    @Test fun aRouteOverWhatITookBackIsPlannedAgain() {
+        val c = add(); ski(track(*west))
+        for (w in WayDetails.of(lift, base, sp).leadsTo) book.submit(MapFixes.notHere(w, SampleResort.top, lift, base.id, "me", now), now)
+        val over = route()!!
+        assertFalse(MapFixes.breaks(over, map()))
+        book.remove(c.id)
+        assertTrue(MapFixes.breaks(over, map()))
+        assertFalse(MapFixes.breaks(over, base.copy(ways = emptyMap(), edges = emptyList(), boundingBox = BoundingBox(46.0, 11.0, 46.1, 11.1))), "another resort's map")
+    }
+
+    @Test fun theListKeepsWhatISwipedAway() {
+        val found = base.search("")
+        fun list(before: Boolean = true, slopes: Boolean = true, f: List<app.pistio.core.map.MapWay> = found) =
+            MapFixes.list(f, map(), book.all, "me", sp, before, slopes, lifts = true)
+        assertTrue(list().none { it.gone || it.added != null })
+        ClosedForGood.say(ClosedAnswer.CLOSED, red, map(), book, "me", now)
+        assertEquals(found.map { it.id }, list().map { it.way.id }, "grey where it was, once")
+        assertEquals(listOf(red.id), list().filter { it.gone }.map { it.way.id })
+        // Opened again: the search doesn't have it any more, so it's at the end.
+        val later = map().search("")
+        assertEquals(red.id, list(f = later).last().way.id)
+        assertTrue(list(before = false, f = later).none { it.gone })
+        assertTrue(list(slopes = false, f = later).none { it.gone })
+        ClosedForGood.say(ClosedAnswer.UNDO, red, map(), book, "me", now)
+        assertTrue(list().none { it.gone })
+        val c = add(); ski(track(*west))
+        assertEquals(c.id, list(f = map().search("")).single { it.added != null }.added?.id)
     }
 
     @Test fun nobodyIsAskedToConfirmMyOwnFixes() {

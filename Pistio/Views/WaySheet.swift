@@ -13,6 +13,7 @@ struct WaySheet: View {
     @State private var naming = false
     @State private var correcting = false
     @State private var problem = false
+    @State private var adding = false
     @State private var thanks: String?
     /// Reports sent from this card, for the haptic.
     @State private var taps = 0
@@ -53,7 +54,15 @@ struct WaySheet: View {
                             taps += 1
                         }
                     }
-                    links(d.leadsToLabel, d.leadsTo)
+                    // What the map has at the end of it. Another one there, or one too many: said here.
+                    VStack(alignment: .leading, spacing: 10) {
+                        CardHeading(text: d.leadsToLabel.uppercased())
+                        if let end = way.geometry.last {
+                            SpotRows(rows: MapFixes.shared.rows(d: d, map: map, all: said, sp: sp), sp: sp,
+                                     pick: { model.selectedWay = $0 }, away: { model.notHere($0, at: end, from: way) },
+                                     undo: { model.undoFix($0) }, missing: { adding = true })
+                        }
+                    }
                     links(d.reachedFromLabel, d.reachedFrom)
                     huts(d, sp: sp)
                     footer(sp)
@@ -65,6 +74,12 @@ struct WaySheet: View {
         .sensoryFeedback(.success, trigger: taps)
         .sheet(isPresented: $naming) { NicknameSheet(way: way) }
         .sheet(isPresented: $problem) { ReportProblemSheet(way: way) }
+        .sheet(isPresented: $adding) {
+            let name = sp.shortName(way: way)
+            MissingSheet(sp: sp, place: way.isLift ? sp.texts.missingStartsAt(name: name) : sp.texts.missingStartsBelow(name: name)) {
+                model.addMissing($0, start: way.geometry.last)
+            }
+        }
         .sheet(isPresented: $correcting) {
             CorrectionForm(way: way) { kind, value in
                 model.submit(kind, way: way, value: value)

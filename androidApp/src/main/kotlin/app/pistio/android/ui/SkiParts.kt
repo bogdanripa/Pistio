@@ -267,12 +267,8 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
         val sp = vm.container.speech()
         val all by vm.contributions.all.collectAsStateWithLifecycle()
         val rows = remember(results, map, all) {
-            val mine = all.filter { it.resortId == map.id }
-            val listed = results.mapNotNull { MapFixes.listRow(it, map, mine, vm.userId) }
-            // Taken off my map before: at the end, to be found and put back.
-            val ids = listed.mapTo(HashSet()) { it.way.id }
-            listed + if (query.isBlank()) MapFixes.removed(map, mine, vm.userId, sp).filter { fits(it) && it.id !in ids }
-                .mapNotNull { MapFixes.listRow(it, map, mine, vm.userId) } else emptyList()
+            MapFixes.list(results, map, all.filter { it.resortId == map.id }, vm.userId, sp, before = query.isBlank(),
+                slopes = filter != SearchFilter.LIFTS, lifts = filter != SearchFilter.SLOPES)
         }
         val waiting = remember(all, map.id) { MapFixes.waiting(all, map.id) }
         var adding by remember { mutableStateOf(false) }
@@ -289,7 +285,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
                         else WithUndo(sp, undo) { WayRow(r.way, it, if (r.gone) sp.texts.offYourMapShort else null) }
                     }
                 }
-                if (undo == null) SwipeAway(sp.texts.notHere, { vm.closedForGood(r.way, ClosedAnswer.CLOSED) }) { line() } else line()
+                if (undo == null) SwipeAway(sp.texts.notHere, { vm.closedForGood(r.way, ClosedAnswer.CLOSED) }, Modifier.testTag("way_row")) { line() } else line()
                 HorizontalDivider()
             }
             items(waiting, key = { it.id }) { c ->

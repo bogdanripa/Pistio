@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -316,7 +317,7 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
             } }
             // By what it is, not by its place in the list: the list gets shorter while skiing.
             androidx.compose.runtime.key(leg.steps.firstOrNull()?.wayId, i) {
-                if (walk || onAway == null) line() else SwipeAway(sp.texts.notHere, { onAway(leg) }) { line() }
+                if (walk || onAway == null) line() else SwipeAway(sp.texts.notHere, { onAway(leg) }, Modifier.testTag("route_step")) { line() }
             }
         }
     }
