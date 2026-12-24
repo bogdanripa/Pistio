@@ -448,7 +448,7 @@ class SkiExploreTest {
             .putExtra(app.pistio.android.data.FreshSnow.EXTRA_AREA, "Poiana Brașov"))
         rule.tapText("Open slope map")
         rule.waitFor(exploringBar, 120_000)
-        val wasLoading = T.c.resorts.loading.value
+        val wasLoading = T.c.resorts.isLoading
         T.keepMocking(atSinaia, 60)
         rule.onNode(hasContentDescription("Show where I am")).performClick() // at once, Poiana possibly still loading
         rule.waitFor(startPanel, 90_000)

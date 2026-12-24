@@ -289,7 +289,6 @@ fun SkiScreen(vm: AppViewModel) {
     val anyway by vm.navigator.anyway.collectAsStateWithLifecycle()
     val away by auto.away.collectAsStateWithLifecycle()
     val areaNames by auto.names.collectAsStateWithLifecycle()
-    val loadingName by vm.resorts.loadingName.collectAsStateWithLifecycle()
     var awayDismissed by remember { mutableStateOf(false) }
     LaunchedEffect(away) { if (away) awayDismissed = false }
     // Home from exploring: the away card may show again (it was dismissed to go exploring).
@@ -1115,7 +1114,6 @@ private fun NearbyBanner(vm: AppViewModel) {
 @Composable
 private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = null) {
     val loading by vm.resorts.loading.collectAsStateWithLifecycle()
-    val error by vm.resorts.error.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     Card(Modifier.fillMaxWidth().testTag("away_card")) { Box {
         onClose?.let { close ->
@@ -1124,8 +1122,7 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
             }
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val failedArea by vm.resorts.failed.collectAsStateWithLifecycle()
-            if (loading || failedArea != null) {
+            if (loading.isLoading || loading.failed != null) {
                 AreaLoadingChip(vm, sp)
                 return@Column
             }
@@ -1155,7 +1152,6 @@ private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = n
             val context = androidx.compose.ui.platform.LocalContext.current
             remember { app.pistio.android.data.FreshSnow.latest(context) }?.let { FreshSnowRow(vm, it, sp) }
             ExploreButton(vm, sp)
-            error?.let { Text(it, color = Brand.Signal, style = MaterialTheme.typography.bodySmall) }
         }
     } }
 }
@@ -1229,13 +1225,12 @@ private fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, a
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
-    val name by vm.resorts.loadingName.collectAsStateWithLifecycle()
-    val since by vm.resorts.loadingSince.collectAsStateWithLifecycle()
-    val failed by vm.resorts.failed.collectAsStateWithLifecycle()
-    val busy by vm.resorts.busy.collectAsStateWithLifecycle()
+    val state by vm.resorts.loading.collectAsStateWithLifecycle()
+    val name = state.loading?.name
+    val failed = state.failed
     if (name == null && failed == null) return
     // The map servers are busy: calm, no button, it retries by itself.
-    busy?.takeIf { name == null }?.let { b ->
+    failed?.takeIf { state.keepsTrying }?.let { b ->
         Row(Modifier.testTag("area_busy").background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(50))
             .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(sp.texts.mapServersAreBusyWell(b.name),
@@ -1243,19 +1238,18 @@ internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
         }
         return
     }
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(since) { while (since != null) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
-    val slow = since?.let { now - it > 20_000 } ?: false
+    var now by remember { mutableStateOf(app.pistio.core.Time.now()) }
+    LaunchedEffect(state.since) { while (state.since != null) { now = app.pistio.core.Time.now(); kotlinx.coroutines.delay(1_000) } }
+    val slow = state.isSlow(now)
     // The button goes under the words when both don't fit on one line: beside it they were cut ("Mayrhofen Hippach nu s-a").
     FlowRow(Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(20.dp))
         .padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
         val words = MaterialTheme.typography.labelLarge
-        val n = name
         Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-            if (n != null) {
+            if (name != null) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
-                Text(if (slow) sp.texts.stillLoadingFirstTimeCan(n) else sp.texts.loadingWithN(n), style = words, color = MaterialTheme.colorScheme.onSurface)
+                Text(if (slow) sp.texts.stillLoadingFirstTimeCan(name) else sp.texts.loadingWithN(name), style = words, color = MaterialTheme.colorScheme.onSurface)
             } else failed?.let { Text(sp.texts.couldntLoadWithName(it.name), style = words, color = MaterialTheme.colorScheme.onSurface) }
         }
         if (slow || failed != null) Button(onClick = { vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
