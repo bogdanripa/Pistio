@@ -2,7 +2,7 @@
 // ONNX Runtime, which runs Pistio's own voice (Pistio/Voice/OwnVoice.swift).
 //
 // Microsoft took its Swift package offline in November 2026, so its Objective-C wrapper lives
-// here: `objectivec/` of microsoft/onnxruntime at v1.32.0, unchanged, without the training files.
+// here: `objectivec/` of microsoft/onnxruntime at v1.28.0, unchanged, without the training files.
 // The library itself is too big for git: fetch.sh gets it from Microsoft's NuGet package, and
 // XcodeGen runs that each time it makes the project (preGenCommand in project.yml).
 import PackageDescription
