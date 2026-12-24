@@ -72,6 +72,8 @@ const LOOKING_MAX_AGE_S = 3 * 3600;
  * phones send one every 10 s while moving and every minute while paused; this leaves room for a lift with no signal.
  */
 const SKIING_WINDOW_S = 30 * 60;
+/** A phone that checks in is noted at most this often (it asks every 15 s on screen, every minute in the pocket). */
+const CHECK_IN_EVERY_S = 45;
 /** Friends see each other only at the same ski area: same area id when both apps send one, else this close. */
 const SAME_AREA_M = 25000;
 const MAX_BODY = 64 * 1024;
@@ -164,6 +166,7 @@ CREATE TABLE IF NOT EXISTS locations (
 ALTER TABLE locations ADD COLUMN IF NOT EXISTS area text;
 ALTER TABLE locations ADD COLUMN IF NOT EXISTS heading jsonb;
 ALTER TABLE locations ADD COLUMN IF NOT EXISTS charging boolean;
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS seen_at double precision;
 `;
 
 // --- Helpers --------------------------------------------------------------------------------------
@@ -994,7 +997,7 @@ export function createApp({
     'PUT /api/location': async (req, me) => {
       const b = await readJson(req);
       if (b.away === true) {
-        await q(`UPDATE locations SET lat = 0, lon = 0, alt = NULL, area = NULL, way = NULL, heading = NULL, still_since = NULL
+        await q(`UPDATE locations SET lat = 0, lon = 0, alt = NULL, area = NULL, way = NULL, heading = NULL, still_since = NULL, seen_at = NULL
                   WHERE user_id = $1`, [me]);
         return { ok: true };
       }
@@ -1004,7 +1007,7 @@ export function createApp({
       if (paused) {
         await q(
           `INSERT INTO locations (user_id, lat, lon, paused, updated_at) VALUES ($1, 0, 0, true, $2)
-           ON CONFLICT (user_id) DO UPDATE SET paused = true, heading = NULL, updated_at = EXCLUDED.updated_at`, [me, t]);
+           ON CONFLICT (user_id) DO UPDATE SET paused = true, heading = NULL, seen_at = NULL, updated_at = EXCLUDED.updated_at`, [me, t]);
         return { ok: true };
       }
       if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new HttpError(400, 'bad_location');
@@ -1067,17 +1070,27 @@ export function createApp({
      *
      * The phone's word is all there is for where it is, so it gets a few places a day (places.js), and until I
      * share a position at the ski area myself I see friends' last hours there, not their whole day.
+     *
+     * ?live=1: a day is being recorded and shared live, and this call is also a sign of life. A phone on a hut's table
+     * has no new fix for an hour, so its position (`updatedAt`) is old, but friends read "last seen 1 min ago"
+     * (`seenAt`, only when newer). It never makes a position newer: who sees whom, `skiing` and everything else
+     * goes by the fix. Nothing is noted without a position friends can see now (paused, left the area).
      */
     'GET /api/locations': async (req, me) => {
       const t = now();
       const stored = (await q('SELECT lat, lon, area, paused, updated_at FROM locations WHERE user_id = $1', [me])).rows[0];
-      const here = placeFrom(new URL(req.url, 'http://x').searchParams);
+      const params = new URL(req.url, 'http://x').searchParams;
+      if (params.get('live') === '1') {
+        await q(`UPDATE locations SET seen_at = $2 WHERE user_id = $1 AND NOT paused AND NOT (lat = 0 AND lon = 0)
+                    AND updated_at >= $3 AND (seen_at IS NULL OR seen_at < $4)`, [me, t, t - LOCATION_MAX_AGE_S, t - CHECK_IN_EVERY_S]);
+      }
+      const here = placeFrom(params);
       const mine = stored?.paused ? null
         : here ?? (stored && stored.updated_at >= t - LOCATION_MAX_AGE_S ? stored : null);
       if (!mine || (mine.lat === 0 && mine.lon === 0) || !places(me, mine)) return { friends: [] };
       const sharing = stored && stored.updated_at >= t - LOCATION_MAX_AGE_S && sameArea(mine, stored, SAME_AREA_M);
       const r = await q(
-        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading, l.charging, l.still_since,
+        `SELECT u.id, u.name, l.lat, l.lon, l.alt, l.activity, l.way, l.battery, l.paused, l.updated_at, l.area, l.heading, l.charging, l.still_since, l.seen_at,
                 EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = $1 AND f.friend_id = p.id) AS friend
            FROM (SELECT friend_id AS id FROM friendships WHERE user_id = $1
                  UNION
@@ -1093,6 +1106,7 @@ export function createApp({
             id: l.id, name: l.name, friend: l.friend, lat: l.lat, lon: l.lon, alt: l.alt ?? undefined, activity: l.activity || undefined,
             way: l.way || undefined, battery: l.battery ?? undefined, paused: false,
             skiing: l.updated_at >= t - SKIING_WINDOW_S, updatedAt: l.updated_at,
+            seenAt: l.seen_at > l.updated_at ? l.seen_at : undefined,
             heading: l.heading || undefined, charging: l.charging ?? undefined, stillSince: l.still_since ?? undefined,
           })),
       };
@@ -1363,7 +1377,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     void refreshMetrics();
     // Diagnostic logs 14 days, raw lift-queue samples 120 days, a last shared position 2 days.
     const cleanup = () => purgeTelemetry((text, params) => pool.query(text, params))
-      .then(() => pool.query(`UPDATE locations SET lat = 0, lon = 0, alt = NULL, way = NULL, heading = NULL, still_since = NULL
+      .then(() => pool.query(`UPDATE locations SET lat = 0, lon = 0, alt = NULL, way = NULL, heading = NULL, still_since = NULL, seen_at = NULL
         WHERE updated_at < $1 AND NOT (lat = 0 AND lon = 0)`, [Date.now() / 1000 - 2 * 86400]))
       .catch((e) => console.error('telemetry cleanup:', e.message));
     cleanup(); setInterval(cleanup, 24 * 3600 * 1000).unref();

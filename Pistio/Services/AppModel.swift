@@ -819,7 +819,6 @@ final class AppModel {
                 }
             }
         }
-        await resorts.loadLastResort()
     }
 
     /// Days that were finished but never reached the Logbook (the app was ended, or the disk was full): filed now.

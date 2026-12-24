@@ -278,9 +278,12 @@ class PistioServer(context: Context) {
 
     // Live locations and shared rides (never called with a local, debug share)
 
-    /** Friends at the same ski area as me. [here]: where I am now and which ski area, for before my day starts. */
-    suspend fun locations(here: Pair<Coordinate, String?>? = null): List<FriendSpot> =
-        ServerReply.locations(ask(ServerApi.locations(here?.first, here?.second)))
+    /**
+     * Friends at the same ski area as me. [here]: where I am now and which ski area, for before my day starts.
+     * [live]: also my sign of life for them (LiveFriends.checksIn).
+     */
+    suspend fun locations(here: Pair<Coordinate, String?>? = null, live: Boolean = false): List<FriendSpot> =
+        ServerReply.locations(ask(ServerApi.locations(here?.first, here?.second, live)))
 
     suspend fun createShare(d: app.pistio.core.social.ShareDestination, area: String?): app.pistio.core.social.RideShare =
         PistioJson.decodeRideShare(ask(ServerApi.createShare(d, area)))

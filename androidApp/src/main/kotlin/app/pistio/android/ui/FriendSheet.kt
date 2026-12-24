@@ -137,11 +137,11 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         kicker = when {
             live == null -> FriendCard.nothingLive(friendId, graph, now, sp)
             live.sharingPaused -> FriendCard.paused(sp)
-            else -> FriendCard.kicker(live.updatedAt, now, live.isStale(now), sp)
+            else -> FriendCard.kicker(live.updatedAt, live.seenAt, now, live.isStale(now), sp)
         },
         distance = seen?.let { f -> rec.lastPoint?.coordinate?.let { FriendCard.distance(it.distanceTo(f.position), sp) } },
         place = seen?.let { FriendCard.place(it.currentWay, it.activity, sp) },
-        placeLabel = seen?.let { FriendCard.placeLabel(it.currentWay, it.activity, it.isStale(now), sp) }.orEmpty(),
+        placeLabel = seen?.let { FriendCard.placeLabel(it.currentWay, it.activity, it.updatedAt, it.seenAt, now, it.isStale(now), sp) }.orEmpty(),
         battery = seen?.battery, charging = seen?.charging == true,
         batteryTone = BatteryGauge.tone(seen?.battery ?: 0, seen?.updatedAt ?: now, now),
         batteryLabel = seen?.let { FriendCard.batteryLabel(it.updatedAt, now, sp) }.orEmpty(),

@@ -67,6 +67,8 @@ data class FriendSpot(
     val skiing: Boolean? = null,
     /** When the fix was taken (epoch s). */
     val updatedAt: Double,
+    /** When their phone was last in touch (epoch s), if that's after the fix: a phone on a hut's table. */
+    val seenAt: Double? = null,
     /** Where they're navigating to, with their ETA. */
     private val heading: JsonObject? = null,
     /** Standing on the same spot since (epoch s), null while moving. */

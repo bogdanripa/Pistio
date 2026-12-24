@@ -157,11 +157,12 @@ object ServerApi {
 
     /**
      * Friends at the same ski area as me. [here]: where I am now and which ski area ([area]), for before my day starts
-     * (my last shared position is old then); used by the server for that check only, never stored.
+     * (my last shared position is old then); used by the server for that check only, never stored. [live]: my friends
+     * may read "last seen" from this call too (LiveFriends.checksIn).
      */
-    fun locations(here: Coordinate?, area: String?) = get("/api/locations" + (here?.let {
+    fun locations(here: Coordinate?, area: String?, live: Boolean = false) = get("/api/locations" + (here?.let {
         "?lat=${fixed5(it.latitude)}&lon=${fixed5(it.longitude)}" + (area?.let { a -> "&area=${enc(a)}" } ?: "")
-    } ?: ""))
+    } ?: if (live) "?live=1" else ""))
 
     /** I'm navigating to [d] and share it with friends live at this ski area (server/rideshare.js). */
     fun createShare(d: ShareDestination, area: String?) = post("/api/shares") {
@@ -272,6 +273,16 @@ object ServerApi {
 
     /** A ski day in the backup (server/backup.js), for GET, PUT and DELETE. */
     fun backupPath(id: String, rev: String): String = "/api/backup/days/${enc(id)}/${enc(rev)}"
+
+    // ---------------------------------------------------------------- ski-area maps (server/maps.js)
+
+    /** The slopes and lifts of [info]: [query] is what the public OpenStreetMap servers would be asked. */
+    fun area(info: ResortInfo, query: String) = post("/api/area", auth = false, timeoutS = 60) {
+        put("id", info.id)
+        put("name", info.name)
+        put("bbox", JsonArray(info.box.run { listOf(minLatitude, minLongitude, maxLatitude, maxLongitude) }.map(::JsonPrimitive)))
+        put("query", query)
+    }
 
     // ----------------------------------------------------------------
 

@@ -54,6 +54,7 @@ class ServerApiTest {
         assertEquals("/api/locations", ServerApi.locations(null, "x").path)
         assertEquals("/api/locations?lat=46.12346&lon=-0.00001", ServerApi.locations(Coordinate(46.123456, -0.00001), null).path)
         assertEquals("/api/locations?lat=45.00000&lon=0.00000&area=osm%3A1%262", ServerApi.locations(Coordinate(45.0, -0.000001), "osm:1&2").path)
+        assertEquals("/api/locations?live=1", ServerApi.locations(null, null, live = true).path)
     }
 
     @Test fun signedIn() {
@@ -81,7 +82,7 @@ class ServerApiTest {
     @Test fun whereFriendsAre() {
         val list = ServerReply.locations("""{"friends":[
             {"id":"a","name":"Ana","friend":true,"lat":46.2,"lon":10.8,"activity":"LIFT","way":"Grostè","battery":80,"paused":false,
-             "skiing":true,"updatedAt":1000,"heading":{"name":"Graffer","lat":46.2,"lon":10.8,"etaAt":1400},"charging":false,"stillSince":900.5},
+             "skiing":true,"updatedAt":1000,"heading":{"name":"Graffer","lat":46.2,"lon":10.8,"etaAt":1400},"charging":false,"stillSince":900.5,"seenAt":1300.5},
             {"id":"b","name":"Bogdan","paused":true,"skiing":false,"updatedAt":1000,"friend":false},
             {"id":"c"},
             {"id":"d","name":"Dan","lat":46.2,"lon":10.8,"activity":"FLYING","updatedAt":1000,"heading":{"name":"?"}}]}""")
@@ -92,6 +93,8 @@ class ServerApiTest {
         assertEquals(80, a.battery)
         assertEquals("Graffer", a.headingAt(1010.0)?.name)
         assertFalse(a.sharingPaused)
+        assertEquals(1300.5, a.seenAt)
+        assertNull(d.seenAt)
         assertTrue(b.sharingPaused)
         assertFalse(b.isFriend)
         assertTrue(d.isFriend)

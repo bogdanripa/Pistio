@@ -268,7 +268,8 @@ Inviting works like Life360's circles, with less friction ([docs/life360-notes.m
    before signing in is kept until sign-in.
 3. **Trip groups** can be "just for today" and end at midnight. Links expire after 7 days, or with the group.
 
-The Friends list shows each person's place, "updated 2 min ago", battery, "last seen", or "location paused".
+The Friends list shows each person's place, "updated 2 min ago", battery, "last seen", or "location paused". On a break
+indoors the phone has no new fix but still checks in with its usual poll: "Last seen 1 min ago", with "1 h ago" under the slope.
 
 ## Your names for lifts and slopes
 

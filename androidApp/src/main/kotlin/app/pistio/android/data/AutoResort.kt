@@ -91,7 +91,7 @@ class AutoResort(
         here = c
         hereAt = now
         // An area is opening: this fix is looked at once it's open (else the area opened says I'm there when I've left).
-        if (busy || resorts.loading.value) { dropped = c; return }
+        if (busy || resorts.isLoading) { dropped = c; return }
         dropped = null
         val open = resorts.info.value
         if (open != null && open.box.expanded(ResortFinder.MARGIN).contains(c)) {
@@ -149,9 +149,10 @@ class AutoResort(
     fun open(info: ResortInfo) {
         if (closed?.id == info.id) closed = null
         if (resorts.info.value?.id == info.id) { _away.value = false; return }
+        if (resorts.justFailed(info)) return
         busy = true
         _browsing.value = false
-        resorts.select(info) {
+        resorts.select(info, byItself = true) {
             _welcome.value = it.name; _nearest.value = null; _away.value = false
             // A fix that came while it loaded: I may not be here any more.
             scope.launch { kotlinx.coroutines.delay(1100); dropped?.let { d -> dropped = null; onLocation(d) } }
@@ -175,7 +176,7 @@ class AutoResort(
             // The camera is already elsewhere: zooming back in over that area opens it again.
             closed = null
             // My own area opening again (I'm at a resort): the camera stays where the pan left it.
-            holdCamera = busy || resorts.loading.value
+            holdCamera = busy || resorts.isLoading
         }
         if (!AreaBrowser.showsNames(view)) { _names.value = emptyList(); return }
         refresh(view)
@@ -196,7 +197,7 @@ class AutoResort(
     fun takeHoldCamera(): Boolean = holdCamera.also { holdCamera = false }
 
     private fun pannedAway(view: app.pistio.core.BoundingBox): Boolean {
-        if (!_browsing.value || busy || resorts.loading.value) return false
+        if (!_browsing.value || busy || resorts.isLoading) return false
         val info = resorts.info.value ?: return false
         if (exploringId != null && info.id != exploringId) return false
         if (deliberate && !reached) return false // still flying there
@@ -235,10 +236,10 @@ class AutoResort(
     fun endExplore(logged: Boolean = false) {
         if (!logged) app.pistio.android.Diag.log("explore", "exit", mapOf("reason" to "back", "area" to resorts.info.value?.id))
         browseUntil = 0.0
-        // The explored area still loading: it won't be shown when it arrives (a late load would reopen it).
-        if (exploringId != null && resorts.loading.value && !recording()) {
+        // The explored area still loading, or waiting for a retry: it won't be shown when it arrives.
+        if (exploringId != null && !recording()) {
+            if (resorts.isLoading) exploringInfo?.takeIf { it.id == exploringId }?.let { closed = it }
             resorts.cancelLoading()
-            exploringInfo?.takeIf { it.id == exploringId }?.let { closed = it }
         }
         exploringId = null
         deliberate = false
@@ -247,14 +248,14 @@ class AutoResort(
         _browsing.value = false
         val c = here ?: run { leaveArea("explore_back"); return }
         lastLookup = null
-        val wasBusy = busy || resorts.loading.value
+        val wasBusy = busy || resorts.isLoading
         onLocation(c)
         // The explored area was still loading: onLocation only noted the fix (nothing replays it unless that load
         // came from open()). Once it's done (30 s at most), look again: else the explored map stays and the card
         // says I'm not at a ski area while I'm at my own.
         if (wasBusy) scope.launch {
             kotlinx.coroutines.withTimeoutOrNull(30_000) {
-                while (busy || resorts.loading.value) kotlinx.coroutines.delay(250)
+                while (busy || resorts.isLoading) kotlinx.coroutines.delay(250)
             }
             if (_browsing.value) return@launch
             val now = here ?: return@launch
@@ -278,7 +279,7 @@ class AutoResort(
         if (_browsing.value || recording()) return
         val info = resorts.info.value
         val open = info?.id
-        val wasLoading = resorts.loading.value
+        val wasLoading = resorts.isLoading
         resorts.cancelLoading()
         if (info != null) { closed = info; resorts.close() }
         if (open != null || wasLoading) app.pistio.android.Diag.log("area", "left", mapOf("reason" to reason, "area" to open, "cancelled" to wasLoading))
@@ -312,7 +313,7 @@ class AutoResort(
         browseUntil = Time.now() + 15 * 60
         // Back over the area you're in: that's not exploring.
         val mine = here?.let { info.box.expanded(ResortFinder.MARGIN).contains(it) } ?: false
-        if (resorts.info.value?.id == info.id || resorts.loading.value) { if (mine) _browsing.value = false; return }
+        if (resorts.info.value?.id == info.id || resorts.isLoading) { if (mine) _browsing.value = false; return }
         if (!mine && !_browsing.value) app.pistio.android.Diag.log("explore", "enter", mapOf("area" to info.id, "from" to "map_pan"))
         _browsing.value = !mine
         exploringId = if (mine) null else info.id
