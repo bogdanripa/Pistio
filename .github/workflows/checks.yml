@@ -4,8 +4,10 @@ name: checks
 on:
   push:
     branches: [main]
-    paths-ignore: ['docs/**', 'site/**', 'server/**', '**.md']
+    paths-ignore: ['docs/**', 'site/**', 'server/**', 'live-status/**', '**.md']
   pull_request:
+    # The routine's own changes have their own checks (live-status.yml).
+    paths-ignore: ['live-status/resorts/**', 'live-status/ROUTINE.md']
   workflow_dispatch:
 
 concurrency:

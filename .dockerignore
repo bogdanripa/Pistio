@@ -5,3 +5,4 @@
 !server/reports/*.sql
 !server/strings/*.json
 !shared/catalog/skiareas.tsv
+!live-status/resorts

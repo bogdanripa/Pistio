@@ -1,0 +1,95 @@
+name: live status
+# The live status routine's pull requests (live-status/ROUTINE.md): checked, then merged and deployed without a person, and only
+# when they touch nothing but resorts' folders and the routine's own guide. Anything else waits for a review.
+#
+# pull_request_target runs main's copy of this file. The pull request's files are only data here: main's check.mjs reads
+# them, and its connectors run in the same locked process as on the server, in a job that can't write anything.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ['live-status/**']
+
+concurrency:
+  group: live-status-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  scope:
+    # Only from this repository (never a fork) and only its owner's.
+    if: >-
+      !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      allowed: ${{ steps.files.outputs.allowed }}
+      deploy: ${{ steps.files.outputs.deploy }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          gh api "$URL/files?per_page=100" > files.json
+          count=$(gh api "$URL" --jq .changed_files)
+          # One resort at a time, files added or changed only.
+          jq -e --argjson count "$count" '
+            length == $count
+            and all(.[]; (.status == "added" or .status == "modified")
+              and (.filename | test("^live-status/(ROUTINE\\.md|resorts/[a-z0-9][a-z0-9-]{1,79}/(notes\\.md|connector\\.json|connector\\.js|fixture\\.json|expected\\.json))$")))
+            and ([.[].filename | select(startswith("live-status/resorts/")) | split("/")[2]] | unique | length <= 1)
+          ' files.json > /dev/null && echo "allowed=true" >> "$GITHUB_OUTPUT" \
+            || echo "::notice::Changes more than one resort and the guide: a person merges this one."
+          jq -e 'any(.[]; .filename | test("/connector\\.js(on)?$"))' files.json > /dev/null && echo "deploy=true" >> "$GITHUB_OUTPUT" || true
+
+  check:
+    needs: scope
+    if: needs.scope.outputs.allowed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The pull request's files over main's
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --depth 1 origin "$SHA"
+          git checkout "$SHA" -- live-status/ROUTINE.md live-status/resorts
+          # Nothing but the two places above may differ from main.
+          test -z "$(git status --porcelain -- . ':!live-status/ROUTINE.md' ':!live-status/resorts')"
+      - run: node live-status/check.mjs
+
+  merge:
+    needs: [scope, check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # The very commit that was checked: a later push makes this fail and starts a new run.
+      - name: Merge
+        run: |
+          gh api -X PUT "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/merge" \
+            -f merge_method=squash -f sha="${{ github.event.pull_request.head.sha }}"
+      # A merge made with this token doesn't start other workflows by itself.
+      - name: Deploy
+        if: needs.scope.outputs.deploy == 'true'
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/deploy.yml/dispatches" -f ref=main
