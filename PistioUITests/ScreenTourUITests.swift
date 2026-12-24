@@ -407,6 +407,7 @@ final class ScreenTourUITests: XCTestCase {
         guard tap("goThereAnyway") else { return }
         sleep(3)
         shot("go-there-anyway-route")
+        XCTAssertTrue(el("routeGo").isHittable, "Go isn't on the screen")
     }
 
     /// Opening hours, where they show: a lift's card and a resort's page, at the normal and the largest text.

@@ -28,6 +28,7 @@ private struct RoutePicked: ViewModifier {
             }
             .alert(question, isPresented: $askAnyway) {
                 Button(model.speech.texts.goThereAnyway) { model.navigator.answerAnyway(true) }
+                    .keyboardShortcut(.defaultAction) // the filled one
                 Button(model.speech.texts.dontGoThere, role: .cancel) { model.navigator.answerAnyway(false) }
             }
             // A route picked on screen opens as an itinerary first (steps, time, distance, Start).
@@ -650,18 +651,23 @@ struct SkiView: View {
                         if let area = model.navigator.previewArea {
                             Label(model.speech.texts.directionsStartOnceYoureAt(previewArea: area), systemImage: "location").font(.subheadline)
                         }
-                        if model.navigator.awaitingStart {
-                            Button { model.navigator.start(); showRoute = false } label: {
-                                Label(model.speech.texts.go, systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-                        }
                     }
                     Section(model.speech.texts.steps) {
                         @Bindable var nav = model.navigator
                         RouteStepsView(route: model.navigator.shownRoute ?? route, focus: $nav.focusedLeg)
                     }
+                }
+            }
+            // Always in reach: in the list, a warning and a long name pushed it off a small phone's half sheet.
+            .safeAreaInset(edge: .bottom) {
+                if model.navigator.route != nil, model.navigator.awaitingStart {
+                    Button { model.navigator.start(); showRoute = false } label: {
+                        Label(model.speech.texts.go, systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("routeGo")
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Color(uiColor: .systemBackground))
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
