@@ -315,7 +315,8 @@ class ScreenTourTest {
             friends()
             rule.tapText(texts.addAFriend, substring = true)
             rule.tapText(texts.yesShakePhones)
-            shot("05-shake-largest-text"); down(); shot("05-shake-largest-text-below")
+            // The friends list behind it may cut a message's preview; the shake screen itself scrolls.
+            shot("05-shake-largest-text", rowsMayCut = true); down(); shot("05-shake-largest-text-below", rowsMayCut = true)
             tapTag("shake_close")
             rule.waitGone(hasTestTag("shake_close"))
         }
