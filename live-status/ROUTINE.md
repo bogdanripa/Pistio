@@ -31,8 +31,8 @@ Reports go to the same address, as `POST` with `{ "status", "note", "pr"? }`. No
 
 Read `resorts/<area id>/notes.md` if it's there. **Never repeat something that failed**, unless its "try again" date has
 passed or you have a new reason, and then write the reason down. If everything worth trying was tried, report it as it is:
-that's a good outcome, going round in circles isn't. A "never" that was only there because a source wasn't official no longer
-holds: third parties count now (step 3).
+that's a good outcome, going round in circles isn't. A "no" that was only there because a source wasn't official, or
+because its terms ask for permission first, no longer holds (step 3, safety rule 4).
 
 If a branch or open pull request for this resort is already there, continue from it instead of starting over.
 
@@ -52,9 +52,12 @@ says what's open *now*. In this order:
    site. Search for the resort's name with "lifts open today" and the like, also in the country's language, and look at
    several before you choose. It must:
    - give a status for each slope or lift by name, not only totals;
-   - say when it was updated, with a date and time (`updatedAt` is required). The time of our own request isn't one;
+   - be from today. Best is a date and time on the page or in its data (`updatedAt`); else a response's `modified`, if you see that
+     it changes with the data and not with every request. The time of our own request isn't one. If it gives no time at all, use it only when
+     something else shows its statuses are today's, say what in the notes, and leave `updatedAt` out: skiers then see that its age isn't known;
    - say where its data comes from, or plainly get it from the operator. Not from its visitors, and not from the season's dates;
-   - let programs read it: safety rule 4 holds there as much as at the resort, terms included;
+   - let us read it: safety rule 4 holds there as much as at the resort. Terms that ask for permission don't rule it out, terms
+     that expressly forbid automated reading do. Quote the sentence that matters in the notes, with its link;
    - be right today: compare it with the operator's own page as a skier sees it, if one look at it is allowed. If it's
      wrong or days old, it's out.
 
@@ -101,7 +104,7 @@ board can only be read with a full browser, look for its data; if there's none, 
 function requests(responses, ctx) {
   return responses.length ? [] : [{ url: 'https://…' }]; // also: method 'POST', headers, body
 }
-/** The board. responses: [{ url, status, type, body }]. ctx: { now, localDate, localTime }. */
+/** The board. responses: [{ url, status, type, modified, body }]; modified: its Last-Modified as ISO time, or null. ctx: { now, localDate, localTime }. */
 function read(responses, ctx) {
   const board = JSON.parse(responses[0].body);
   return {
@@ -146,7 +149,8 @@ node live-status/match.mjs <area id> /tmp/job.json --write   # adds the sure one
 2. Work through every **LOOK** and **NOTHING**. Use what tells them apart: number, difficulty, type of lift, length, which
    lift it starts from, its neighbours. The operator's piste map is the best judge, `center` and the way's place on
    openstreetmap.org (`osm-way-123` is `/way/123`) come next. A renamed slope needs a source that gives both names.
-3. Two independent signs, or it isn't a match. The same number alone isn't one, nor "it's the only one left".
+3. Same number, same type and the same heights (bottom and top, within some 20 m): the same one, whatever the names say.
+   Otherwise: two independent signs, or it isn't a match. The same number alone isn't one, nor "it's the only one left".
 4. One slope of theirs can be several `ways` of ours. The other way round never: each of ours goes to one of theirs. A
    gondola and a chairlift with the same name are two lifts.
 5. Then read **Ours, matched to nothing**: a big slope or lift there usually means a name you missed.
@@ -192,7 +196,7 @@ Report last:
 
 - `done`, with `pr`: the connector is merged. The server then reads the board itself, and only that counts as proof.
 - `failed`: you couldn't finish this time. Say what's in the way and what to try next.
-- `blocked`: the sources that have it, third parties too, say no to robots, or want an agreement.
+- `blocked`: the sources that have it, third parties too, say no to robots (safety rule 4).
 - `unsupported`: nobody, official or not, publishes which lifts or slopes are open.
 
 For the last three the notes still go in, with a pull request of their own (send `pr` with the report).
@@ -215,5 +219,4 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - When the board has the slope or lift number in its own column, put it before the name in `read()`: `match.mjs` then finds most by itself.
 - Read the remarks next to a status too: "closed, wind" is `hold`, and "open, only the last part" is `unknown`.
 - To see where our ways are, `api.openstreetmap.org/api/0.6/ways.json?ways=…` and then `nodes.json?nodes=…` give many in two requests.
-- Read a third party's terms before working on its board: "personal use only" or "written agreement needed" closes it to us. If its
-  footer credits another site for the statuses, look at that one too.
+- If a third party's footer credits another site for the statuses, look at that one too.

@@ -120,8 +120,6 @@ export function checkAnswer(answer, spec, t) {
     updatedAt = Date.parse(answer.updatedAt) / 1000;
     if (!Number.isFinite(updatedAt) || updatedAt > t + 6 * 3600 || !/(Z|[+-]\d\d:?\d\d)$/.test(answer.updatedAt)) no('updatedAt is not a past time with its zone');
   }
-  // Someone else's word for it counts only with its age.
-  if (spec.thirdParty && updatedAt === null) no('a third party has to say when it was updated');
   return { updatedAt, items };
 }
 
