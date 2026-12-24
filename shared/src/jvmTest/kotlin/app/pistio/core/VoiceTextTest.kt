@@ -46,7 +46,7 @@ class VoiceTextTest {
 
     private fun manifest(everyone: Boolean, names: List<String>, scheme: String = "https") = names.joinToString(",",
         """{"version":1,"everyone":$everyone,"files":[""", "]}") { """{"name":"$it","url":"$scheme://x/$it","bytes":5,"sha256":"${"a".repeat(64)}"}""" }
-    private val names = listOf("duration.onnx", "text.onnx", "vector.onnx", "vocoder.onnx", "voice.bin", "letters.bin", "LICENSE.txt")
+    private val names = listOf("duration.ort", "text.ort", "vector.ort", "vocoder.ort", "voice.bin", "letters.bin", "LICENSE.txt")
 
     @Test
     fun onlyAWholePackForThisBuild() {

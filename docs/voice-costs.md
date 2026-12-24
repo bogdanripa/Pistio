@@ -103,5 +103,5 @@ counts, not audio.
 - the whole file replaced by `{"off": true}`: nobody downloads it, and phones that have it delete it and go back
   to the phone's own voice.
 
-The voice files are assets of the GitHub release `voice-1`, checked against the checksums in the manifest. The
+The voice files are assets of the GitHub release `voice-2`, checked against the checksums in the manifest. The
 licence (Open RAIL-M) travels with them.
