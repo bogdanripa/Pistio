@@ -273,6 +273,16 @@ object ServerApi {
     /** A ski day in the backup (server/backup.js), for GET, PUT and DELETE. */
     fun backupPath(id: String, rev: String): String = "/api/backup/days/${enc(id)}/${enc(rev)}"
 
+    // ---------------------------------------------------------------- ski-area maps (server/maps.js)
+
+    /** The slopes and lifts of [info]: [query] is what the public OpenStreetMap servers would be asked. */
+    fun area(info: ResortInfo, query: String) = post("/api/area", auth = false, timeoutS = 60) {
+        put("id", info.id)
+        put("name", info.name)
+        put("bbox", JsonArray(info.box.run { listOf(minLatitude, minLongitude, maxLatitude, maxLongitude) }.map(::JsonPrimitive)))
+        put("query", query)
+    }
+
     // ----------------------------------------------------------------
 
     private fun get(path: String) = ServerCall("GET", path)
