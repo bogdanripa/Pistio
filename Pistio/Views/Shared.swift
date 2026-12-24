@@ -642,6 +642,7 @@ struct RouteStepsView: View {
                     .buttonStyle(.plain)
                     .listRowBackground(selected ? Color.brandBlue.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground))
                     .accessibilityHint(selected ? texts.showsTheWholeRoute : texts.showsThisPartOnThe)
+                    .accessibilityIdentifier(leg.kind == .walk ? "stepWalk" : "step")
                     .swipeActions(edge: .trailing) {
                         if let away, leg.kind != .walk { Button(model.speech.texts.notHere) { away(leg) }.tint(.red) }
                     }

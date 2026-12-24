@@ -409,7 +409,8 @@ final class ScreenTourUITests: XCTestCase {
         sleep(5)
         shot("ski-route")
         // A step that isn't there: the way is planned again without it, with Undo under the steps.
-        let step = app.cells.containing(NSPredicate(format: "label CONTAINS[c] 'Rastkogel' OR label CONTAINS[c] 'bahn'")).firstMatch
+        let step = app.buttons.matching(identifier: "step").firstMatch
+        for _ in 0..<5 where !(step.exists && step.isHittable) { pageDown() } // the steps start below a small phone's fold
         if step.exists {
             step.swipeLeft(velocity: .slow)
             shot("ski-route-step-swiped", bothLanguages: false)
@@ -523,7 +524,7 @@ final class ScreenTourUITests: XCTestCase {
         close()
         // A report just sent: the thanks with Undo, and my report's card with Remove.
         let snow = el("slopeReport.GREAT_SNOW")
-        for _ in 0..<8 where !snow.isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
+        for _ in 0..<20 where !snow.isHittable { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
         if tap(id: "slopeReport.GREAT_SNOW") {
             sleep(1)
             for i in 1...4 { pageDown(x: 0.06); shot("slope-card-reported-largest-text-\(i)") }
