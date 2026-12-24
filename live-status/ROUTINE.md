@@ -225,3 +225,6 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - Read the remarks next to a status too: "closed, wind" is `hold`, and "open, only the last part" is `unknown`.
 - To see where our ways are, `api.openstreetmap.org/api/0.6/ways.json?ways=…` and then `nodes.json?nodes=…` give many in two requests.
 - If a third party's footer credits another site for the statuses, look at that one too.
+- A page can hold statuses from when the site was last built, which only the browser refreshes. If the site also has an open, timed feed
+  of totals, let `read()` compare the page's totals with it every time and throw when they differ.
+- `match.mjs` can be SURE of a short leftover piece when the board has no numbers: compare lengths when two of ours share a name.
