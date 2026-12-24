@@ -192,6 +192,7 @@ class AppContainer(app: Application) {
     )
     /** Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live. */
     val uploads = UploadStore(app, server, scope)
+    val newSlopes = NewSlopesStore(app, settings, uploads)
     /** Ski days backed up once a day, and brought back after sign-in. */
     val backup = DayBackupStore(app, server, logbook, scope,
         user = { account.account.value?.userId?.takeUnless { account.isGuest || account.isReview } },
@@ -478,6 +479,7 @@ class AppContainer(app: Application) {
     private fun forgetPeople() {
         social.clear()
         messages.clear()
+        newSlopes.forget()
         friends.clear()
         rideShares.clear()
         nearby.clear()
@@ -637,6 +639,7 @@ class AppContainer(app: Application) {
                     "segments" to day.segments.groupingBy { it.kind.name }.eachCount().toString(), "queues" to full.liftQueues.size,
                     "skiing" to day.stats.skiingTime, "lift" to day.stats.liftTime, "top" to day.stats.topSpeed))
                 if (!tracker.state.value.demo) learnPace(full)
+                if (map != null && !tracker.state.value.demo) newSlopes.learn(full, map)
                 // Finished on the screen: the Logbook opens that day (and asks about friends once it's closed).
                 // A day continued after a restart is filed under the first part's id.
                 val saved = if (filed && byHand) logbook.days.value.firstOrNull { it.start <= full.start + 1 && it.end >= full.end - 1 } else null

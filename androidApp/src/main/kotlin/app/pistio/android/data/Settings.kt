@@ -34,8 +34,12 @@ data class SettingsState(
     val shareLiveLocation: Boolean = true,
     /** "Count my pace in the median": off until the skier turns it on. */
     val sharePace: Boolean = false,
-    /** Separate opt-in for de-identified traces used in map discovery. */
+    /** "Share my lift waits". */
     val contributeTraces: Boolean = true,
+    /** "Find new slopes from my ski days": stretches skied off the map are sent (NewSlopes). */
+    val shareNewSlopes: Boolean = true,
+    /** They know that these are sent: said once, before the first one goes. */
+    val newSlopesTold: Boolean = false,
     val lastResortId: String? = null,
     /** Spoken turn-by-turn guidance while following a route. */
     val voiceGuidance: Boolean = true,
@@ -82,6 +86,9 @@ class Settings(context: Context) {
             shareLiveLocation = prefs.getBoolean("shareLiveLocation", true),
             sharePace = prefs.getBoolean("sharePace", false),
             contributeTraces = prefs.getBoolean("contributeTraces", true),
+            // Whoever turned off "Help improve the map with my tracks" said no to this too.
+            shareNewSlopes = prefs.getBoolean("shareNewSlopes", prefs.getBoolean("contributeTraces", true)),
+            newSlopesTold = prefs.getBoolean("newSlopesTold", false),
             lastResortId = prefs.getString("lastResort", null),
             voiceGuidance = prefs.getBoolean("voiceGuidance", true),
             language = prefs.getString("language", "system") ?: "system",
@@ -120,6 +127,8 @@ class Settings(context: Context) {
             .putBoolean("shareLiveLocation", s.shareLiveLocation)
             .putBoolean("sharePace", s.sharePace)
             .putBoolean("contributeTraces", s.contributeTraces)
+            .putBoolean("shareNewSlopes", s.shareNewSlopes)
+            .putBoolean("newSlopesTold", s.newSlopesTold)
             .putString("lastResort", s.lastResortId)
             .putBoolean("voiceGuidance", s.voiceGuidance)
             .putString("language", s.language)

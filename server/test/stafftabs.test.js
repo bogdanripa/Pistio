@@ -35,7 +35,7 @@ async function api(path, body, who = 'owner', origin = 'https://pistioapp.com') 
 const vote = (way, user, v = 'confirm') => pool.query(`INSERT INTO way_votes (area, way_id, kind, user_id, vote, observed, expires) VALUES ('poiana-brasov', $1, 'CLOSED_FOR_GOOD', $2, $3, $4, $5)`, [`osm-way-${way}`, user, v, T - way, T + 9999]);
 
 test('only the owner opens them; events staff see and count only events', async () => {
-  for (const name of ['closed', 'webcams', 'messages', 'problems']) {
+  for (const name of ['closed', 'found', 'webcams', 'messages', 'problems']) {
     assert.equal((await api(name)).status, 200, name);
     assert.equal((await api(name, undefined, 'helper')).status, 403, name);
     assert.equal((await api(name, {}, 'helper')).status, 403, name);
@@ -50,7 +50,7 @@ test('only the owner opens them; events staff see and count only events', async 
 test('every tab has its page, and a shared bar that names it', () => {
   const file = (p) => new URL(`../../site/admin/${p}`, import.meta.url);
   const paths = [...readFileSync(file('staff.js'), 'utf8').matchAll(/\['\/admin\/([a-z]*\/?)'/g)].map((m) => m[1]);
-  assert.deepEqual(paths, ['', 'events/', 'closed/', 'webcams/', 'messages/', 'problems/', 'analytics/']);
+  assert.deepEqual(paths, ['', 'events/', 'closed/', 'found/', 'webcams/', 'messages/', 'problems/', 'analytics/']);
   for (const p of paths) {
     assert.ok(existsSync(file(`${p}index.html`)), p);
     const page = readFileSync(file(`${p}index.html`), 'utf8');

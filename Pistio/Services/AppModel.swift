@@ -132,6 +132,7 @@ final class AppModel {
     let friends: ServerFriendsService
     /// Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live.
     let uploads: UploadStore
+    let newSlopes: NewSlopesStore
     /// One-tap messages with friends ("You OK?", "Wait for me"): sent through `uploads`, received by push.
     let messages: QuickMessageStore
     /// Guests (no Google account) get demo friends to try regrouping; signed-in users never do.
@@ -192,6 +193,7 @@ final class AppModel {
         events = EventsStore(server: server) { await resorts.keep($0) }
         friends = ServerFriendsService(server: server)
         uploads = UploadStore(server: server)
+        newSlopes = NewSlopesStore(settings: settings, uploads: uploads)
         messages = QuickMessageStore(uploads: uploads, server: server)
         social = SocialStore(server: server)
         account.server = server
@@ -251,6 +253,7 @@ final class AppModel {
             self?.uploads.finishDay()
             Task { await Diag.flush() }
             let map = self?.map
+            if let map, self?.recorder.isDemo == false { self?.newSlopes.learn(day, on: map) }
             if let map, self?.recorder.isDemo == false { Task { await self?.contributions.drawAdded(day.points, on: map) } }
             // Measure the day's lift queues on the resort map off the main thread, then file it.
             Task.detached(priority: .utility) {
@@ -710,6 +713,7 @@ final class AppModel {
     private func forgetPeople() {
         social.clear()
         messages.clear()
+        newSlopes.forget()
         friends.clear()
         rideShares.clear()
         nearby.clear()
@@ -1248,6 +1252,14 @@ final class AppSettings {
     var contributeTraces: Bool {
         didSet { UserDefaults.standard.set(contributeTraces, forKey: "contributeTraces") }
     }
+    /// "Find new slopes from my ski days": stretches skied off the map are sent (NewSlopes).
+    var shareNewSlopes: Bool {
+        didSet { UserDefaults.standard.set(shareNewSlopes, forKey: "shareNewSlopes") }
+    }
+    /// They know that these are sent: said once, before the first one goes.
+    var newSlopesTold: Bool {
+        didSet { UserDefaults.standard.set(newSlopesTold, forKey: "newSlopesTold") }
+    }
     /// Pilot moderators can verify/reject community edits directly.
     var moderatorMode: Bool {
         didSet { UserDefaults.standard.set(moderatorMode, forKey: "moderatorMode") }
@@ -1285,6 +1297,9 @@ final class AppSettings {
         notifyFriendDays = d.object(forKey: "notifyFriendDays") as? Bool ?? true
         sharePace = d.bool(forKey: "sharePace")
         contributeTraces = d.object(forKey: "contributeTraces") as? Bool ?? true
+        // Whoever turned off "Help improve the map with my tracks" said no to this too.
+        shareNewSlopes = d.object(forKey: "shareNewSlopes") as? Bool ?? d.object(forKey: "contributeTraces") as? Bool ?? true
+        newSlopesTold = d.bool(forKey: "newSlopesTold")
         moderatorMode = d.bool(forKey: "moderatorMode")
         voiceGuidance = d.object(forKey: "voiceGuidance") as? Bool ?? true
         skiDayReminders = d.object(forKey: "skiDayReminders") as? Bool ?? true

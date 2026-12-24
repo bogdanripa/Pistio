@@ -358,6 +358,10 @@ class ScreenTourTest {
         step("improve the map") { reopenMore(); rule.tapText(texts.improveTheMap); shot("09-improve-the-map"); down(); shot("09-improve-the-map-below") }
         step("report a problem") { reopenMore(); rule.tapText(texts.reportAProblem); shot("09-report-a-problem"); T.device.pressBack() }
         step("delete account") { reopenMore(); rule.tapText(texts.deleteAccount); shot("09-delete-question"); rule.tapText(texts.cancel) }
+        step("skied off the map") {
+            T.inst.runOnMainSync { T.c.newSlopes.demo() }
+            rule.waitFor(hasTestTag("new_slopes_ok")); shot("09-skied-off-the-map"); rule.tapText(texts.newSlopesDont)
+        }
     }
 
     /** Both share buttons of the Founding Skier card, with an earned badge. */

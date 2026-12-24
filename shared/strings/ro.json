@@ -1419,7 +1419,7 @@
   "whichLiftQuestion": "Pe ce scaun sunteți?",
   "whichSlopeIsThis": "Ce pârtie e asta?",
   "whichSlopeOrLift": "Ce pârtie sau instalație?",
-  "whileYouSkiFriendsAt": "Cât schiezi, te văd prietenii din aceeași zonă. Cât stai la coadă îi ajută pe toți s-o ocolească, iar numele tău nu apare nicăieri.",
+  "whileYouSkiFriendsAt": "Cât schiezi, te văd prietenii din aceeași zonă. Cât stai la coadă îi ajută pe toți s-o ocolească, iar pârtiile care lipsesc ajung pe hartă. Numele tău nu apare nicăieri.",
   "whileYouSkiFriendsAtThe": "Cât schiezi, te văd prietenii din aceeași zonă. Oprești oricând: ei văd „locație pe pauză”.",
   "whileYouSkiFriendsAtTheSame": "Cât schiezi, te văd prietenii din aceeași zonă. Oprești oricând din Setări.",
   "whileYouSkiFriendsAtTheSameSki": "Cât schiezi, te văd prietenii din aceeași zonă. Oprești oricând: ei văd „locație pe pauză”.",
@@ -1536,5 +1536,9 @@
   "missingWaiting": "Adăugată de tine. Dă-te pe ea și apare pe hartă.",
   "missingWaitingLift": "Adăugată de tine. Urcă în ea și apare pe hartă.",
   "missingSent": "Adăugată de tine. O verificăm.",
+  "newSlopesSwitch": "Găsește pârtii noi din zilele mele de schi",
+  "newSlopesTitle": "Ai schiat în afara hărții",
+  "newSlopesText": "Când schiezi între pârtiile noastre pe unde harta nu arată nimic, Pistio trimite bucata aia de traseu. Dacă trec mai mulți pe acolo, poate e o pârtie care ne lipsește. Ceilalți schiori nu văd niciodată al cui e traseul. Poți opri asta din Setări.",
+  "newSlopesDont": "Nu trimite",
   "addToMap": "Adaugă"
 }

@@ -222,6 +222,18 @@ final class ScreenTourUITests: XCTestCase {
         shot("logbook")
     }
 
+    /// The first time they skied where the map has nothing: said once, before it's sent.
+    func test04d_skied_off_the_map() {
+        for size in [[], Self.largest] {
+            launch(size)
+            question("skied-off-the-map" + (size.isEmpty ? "" : "-largest-text"), dismiss: { _ = self.tap("newSlopesDont") }) {
+                Self.turn("newslopes")
+                return app.alerts.firstMatch.waitForExistence(timeout: 20)
+            }
+            _ = tap("newSlopesDont")
+        }
+    }
+
     /// A day that started by itself: Undo in the drawer, closed and half way up, and its question.
     func test04b_day_started_by_itself() {
         startedByItself()

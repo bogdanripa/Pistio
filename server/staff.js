@@ -12,7 +12,7 @@ const COOKIE = '__Secure-pistioStaff';
 const ORIGIN = 'https://pistioapp.com';
 /** Pages by the address people type or bookmarked: without the slash. */
 const PAGES = { '/admin': '/admin/', '/admin/events': '/admin/events/', '/admin/analytics': '/admin/analytics/',
-  '/admin/closed': '/admin/closed/', '/admin/webcams': '/admin/webcams/', '/admin/messages': '/admin/messages/', '/admin/problems': '/admin/problems/' };
+  '/admin/closed': '/admin/closed/', '/admin/found': '/admin/found/', '/admin/webcams': '/admin/webcams/', '/admin/messages': '/admin/messages/', '/admin/problems': '/admin/problems/' };
 
 const list = (s) => String(s || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 

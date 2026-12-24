@@ -85,6 +85,7 @@ struct SettingsView: View {
                 Section {
                     Toggle(SettingsWords.shared.shareLocation(sp: sp), isOn: $settings.shareLiveLocation)
                     Toggle(SettingsWords.shared.shareWaits(sp: sp), isOn: $settings.contributeTraces)
+                    Toggle(SettingsWords.shared.doNewSlopes(sp: sp), isOn: Binding(get: { settings.shareNewSlopes }, set: { model.newSlopes.turn($0) }))
                 } header: {
                     Text(SettingsWords.shared.privacy(sp: sp))
                 } footer: {

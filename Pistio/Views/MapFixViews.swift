@@ -312,3 +312,19 @@ struct MissingSheet: View {
         .accessibilityIdentifier(id)
     }
 }
+
+/// "You skied off our map": said once, before the first such stretch is sent. Never on a ski day.
+struct NewSlopesNote: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let sp = model.speech
+        Color.clear
+            .alert(NewSlopes.shared.title(sp: sp), isPresented: Binding(get: { model.newSlopes.waiting != nil && !model.recorder.isRecording }, set: { _ in })) {
+                Button("OK") { model.newSlopes.answer(send: true) }.keyboardShortcut(.defaultAction)
+                Button(NewSlopes.shared.dontSend(sp: sp), role: .cancel) { model.newSlopes.answer(send: false) }
+            } message: {
+                Text(NewSlopes.shared.text(sp: sp))
+            }
+    }
+}

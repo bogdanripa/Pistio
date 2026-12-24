@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -36,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -63,8 +65,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pistio.android.AppViewModel
 import app.pistio.core.community.Contribution
 import app.pistio.core.community.MissingWay
+import app.pistio.core.community.NewSlopes
 import app.pistio.core.community.SpotRow
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.LiftType
@@ -237,4 +242,21 @@ private fun Pick(text: String, on: Boolean, color: Color, modifier: Modifier, do
         else if (dot) Box(Modifier.size(18.dp).background(color, RoundedCornerShape(9.dp)))
         Text(text, color = if (on) Color.White else MaterialTheme.colorScheme.onSurface, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
+}
+
+/** "You skied off our map": said once, before the first such stretch is sent. Never on a ski day. */
+@Composable
+fun NewSlopesNote(vm: AppViewModel) {
+    val waiting by vm.container.newSlopes.waiting.collectAsStateWithLifecycle()
+    val rec by vm.tracker.state.collectAsStateWithLifecycle()
+    if (waiting == null || rec.isRecording) return
+    val sp = vm.container.speech()
+    AlertDialog(
+        // It has to be answered: closing it by accident would be a yes nobody gave.
+        onDismissRequest = {},
+        title = { Text(NewSlopes.title(sp)) },
+        text = { Text(NewSlopes.text(sp), Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = { vm.container.newSlopes.answer(send = true) }, modifier = Modifier.testTag("new_slopes_ok")) { Text("OK") } },
+        dismissButton = { TextButton(onClick = { vm.container.newSlopes.answer(send = false) }) { Text(NewSlopes.dontSend(sp)) } },
+    )
 }
