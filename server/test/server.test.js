@@ -201,6 +201,13 @@ test('shake: both see each other, friends only once both confirm (Apple and Goog
   ]);
   assert.deepEqual(c.body.people, []);
   assert.deepEqual(d.body.people, []);
+
+  // How each shake went is in the logs, without where it was.
+  const logged = async () => (await pool.query("SELECT event, data FROM logs WHERE user_id = 'google:shake-android' ORDER BY id")).rows;
+  while ((await logged()).length < 3) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual((await logged()).map((l) => [l.event, l.data.found ?? l.data.matched, l.data.position]),
+    [['shake', 1, true], ['shake_pick', true, undefined], ['shake', 0, true]]);
+  assert.ok(!JSON.stringify(await logged()).includes('46.2'));
 });
 
 test('photos: Google picture by default, my upload wins, friends see it, delete goes back', async () => {
