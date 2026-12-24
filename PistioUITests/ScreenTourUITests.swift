@@ -441,7 +441,8 @@ final class ScreenTourUITests: XCTestCase {
         shot("ski-route")
         // A step that isn't there: the way is planned again without it, with Undo under the steps.
         let step = app.buttons.matching(identifier: "step").firstMatch
-        for _ in 0..<5 where !(step.exists && step.isHittable) { pageDown() } // the steps start below a small phone's fold
+        // The steps start below the fold, under Go: a swipe there would press Go.
+        for _ in 0..<5 where !(step.exists && step.isHittable && step.frame.maxY < el("routeGo").frame.minY) { pageDown() }
         if step.exists {
             step.swipeLeft(velocity: .slow)
             shot("ski-route-step-swiped", bothLanguages: false)
@@ -456,6 +457,10 @@ final class ScreenTourUITests: XCTestCase {
         close() // the steps' sheet, off the route
         sleep(3)
         shot("ski-route-map")
+        // On the way: the next instruction, which must be whole on the smallest phone.
+        guard tap("go") else { return }
+        sleep(4)
+        shot("ski-guiding")
     }
 
     /// Every colour ruled out, so no way there complies: the question, and the steps after a yes.
@@ -634,6 +639,15 @@ final class ScreenTourUITests: XCTestCase {
     func test11c_nearby_and_resort_largest_text() {
         launch(Self.largest)
         tab(0)
+        // Big text can push Toilets off the right edge of the sliding row of chips.
+        let says = Self.texts["toilets"] as? String ?? ""
+        let chip = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
+        if here(chip, 5), !chip.isHittable {
+            let row = chip.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).screenPoint.y / app.frame.height
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: row))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: row)))
+            sleep(1)
+        }
         if tap("toilets") {
             sleep(1)
             shot("toilets-nearby-largest-text")
