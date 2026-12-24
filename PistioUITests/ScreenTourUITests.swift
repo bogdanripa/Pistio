@@ -600,6 +600,15 @@ final class ScreenTourUITests: XCTestCase {
     func test11c_nearby_and_resort_largest_text() {
         launch(Self.largest)
         tab(0)
+        // Big text can push Toilets off the right edge of the sliding row of chips.
+        let says = Self.texts["toilets"] as? String ?? ""
+        let chip = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
+        if here(chip, 5), !chip.isHittable {
+            let row = chip.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).screenPoint.y / app.frame.height
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: row))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: row)))
+            sleep(1)
+        }
         if tap("toilets") {
             sleep(1)
             shot("toilets-nearby-largest-text")
