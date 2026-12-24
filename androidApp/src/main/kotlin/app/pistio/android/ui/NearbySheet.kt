@@ -27,14 +27,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pistio.android.AppViewModel
-import app.pistio.android.Navigator
+import app.pistio.core.guidance.NearbyList
 import app.pistio.core.routing.Nearby
 import app.pistio.core.routing.NearbyOption
 import app.pistio.core.routing.Need
 
 /** Nearest toilets / food: numbered like the pins on the map, each with "Take me there". */
 @Composable
-internal fun NearbySheet(vm: AppViewModel, panel: Navigator.NearbyPanel) {
+internal fun NearbySheet(vm: AppViewModel, panel: NearbyList) {
     TrackScreen("nearby_" + panel.need.name.lowercase())
     val s = vm.container.speech()
     // Large text: the button goes under the words, which then have the row's width.
@@ -68,7 +68,7 @@ internal fun NearbySheet(vm: AppViewModel, panel: Navigator.NearbyPanel) {
 
 /** Away it shows the way from the middle of the area; guidance starts on arrival. */
 @Composable
-private fun GoButton(vm: AppViewModel, panel: Navigator.NearbyPanel, o: NearbyOption, modifier: Modifier = Modifier) {
+private fun GoButton(vm: AppViewModel, panel: NearbyList, o: NearbyOption, modifier: Modifier = Modifier) {
     val s = vm.container.speech()
     Button(onClick = { vm.navigator.go(o) }, modifier, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
         Text(if (panel.away) s.texts.showTheWay else s.texts.takeMeThere)

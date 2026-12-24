@@ -1,7 +1,7 @@
 package app.pistio.android.data
 
 import android.content.Context
-import app.pistio.android.ActiveRoute
+import app.pistio.core.guidance.ActiveRoute
 import app.pistio.android.Diag
 import app.pistio.android.MainActivity
 import app.pistio.android.Navigator

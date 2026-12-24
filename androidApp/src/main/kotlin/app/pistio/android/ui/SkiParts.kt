@@ -95,7 +95,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.runtime.rememberCoroutineScope
 import app.pistio.core.guidance.Turn
 import kotlinx.coroutines.launch
-import app.pistio.android.ActiveRoute
+import app.pistio.core.guidance.ActiveRoute
 import app.pistio.android.AppViewModel
 import app.pistio.android.Tab
 import app.pistio.android.data.Ability
@@ -235,7 +235,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
             contentColor = Color.White,
         ) { Icon(Icons.Filled.Mic, if (listening) texts.stopListening else texts.voiceCommand) }
     }
-    LaunchedEffect(spoken?.id) {
+    LaunchedEffect(spoken?.spokenNumber) {
         if (asked && !listening) { kotlinx.coroutines.delay(6000); asked = false }
     }
 }

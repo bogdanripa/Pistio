@@ -13,7 +13,6 @@ import app.pistio.core.community.ContributionBook
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.community.applying
 import app.pistio.core.community.closedToday
-import app.pistio.core.guidance.VoiceGuide
 import app.pistio.core.importing.TrackImporter
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PisteDifficulty
@@ -22,10 +21,7 @@ import app.pistio.core.map.WayType
 import app.pistio.core.routing.MeetUpPlan
 import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Participant
-import app.pistio.core.routing.Route
 import app.pistio.core.routing.RoutingConditions
-import app.pistio.core.voice.VoiceCommand
-import app.pistio.core.voice.VoiceCommands
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.Alias
@@ -165,19 +161,6 @@ object PistioCore {
      * with the enum's own `name` property in Objective-C, so Swift uses this instead.
      */
     fun contributionKind(name: String): ContributionKind = ContributionKind.valueOf(name)
-
-    fun voiceGuide(route: Route, map: ResortMap, destinationName: String): VoiceGuide =
-        VoiceGuide.create(route, map, destinationName)
-
-    fun voiceGuide(route: Route, map: ResortMap, destinationName: String, speech: Speech): VoiceGuide =
-        VoiceGuide.create(route, map, destinationName, speech)
-
-    fun parseVoice(text: String, map: ResortMap?): VoiceCommand = VoiceCommands.parse(text, map)
-
-    fun parseVoice(text: String, map: ResortMap?, speech: Speech): VoiceCommand = VoiceCommands.parse(text, map, speech)
-
-    /** [friends]: the names "where's Ana?" can be about. */
-    fun parseVoice(text: String, map: ResortMap?, speech: Speech, friends: List<String>): VoiceCommand = VoiceCommands.parse(text, map, speech, friends)
 
     /**
      * How to talk to this skier: [langTag] is a setting ("en", "ro") or the phone's language

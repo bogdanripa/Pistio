@@ -76,6 +76,7 @@ enum Diag {
         let clean = data.mapValues { v -> Any in
             switch v {
             case nil: return "null"
+            case let k as KotlinNumber: return k // from the shared code: a yes stays a yes, not 1.0
             case let d as Double: return KotlinDouble(value: d.isFinite ? d : 0)
             case let i as Int: return KotlinInt(value: Int32(clamping: i))
             case let b as Bool: return KotlinBoolean(value: b)
