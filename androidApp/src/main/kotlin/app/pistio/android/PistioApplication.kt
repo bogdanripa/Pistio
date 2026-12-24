@@ -92,6 +92,7 @@ import kotlinx.coroutines.Dispatchers
 import org.osmdroid.config.Configuration
 import app.pistio.android.data.Connectivity
 import app.pistio.android.data.TilePrefetch
+import app.pistio.android.data.NewSlopesStore
 import app.pistio.android.data.UploadStore
 import app.pistio.android.data.DayBackupStore
 import app.pistio.core.net.UploadQueue
