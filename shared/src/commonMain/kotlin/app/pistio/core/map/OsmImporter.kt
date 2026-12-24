@@ -74,6 +74,8 @@ object OsmImporter {
         val id: Long,
         val lat: Double? = null,
         val lon: Double? = null,
+        /** The terrain's height here (m), which our server adds (server/maps.js); OpenStreetMap's own is the `ele` tag. */
+        val h: Double? = null,
         val nodes: List<Long>? = null,
         val members: List<Member>? = null,
         val tags: Map<String, String>? = null,
@@ -92,13 +94,17 @@ object OsmImporter {
               skiAreas: SkiAreaCatalog = SkiAreaCatalog.EMPTY): ResortMap {
         val response = json.decodeFromString(Response.serializer(), overpassJson)
         val osmNodes = HashMap<Long, Coordinate>()
+        val terrain = HashMap<Long, Double>()
         val nodeTags = HashMap<Long, Map<String, String>>()
         val rawWays = mutableListOf<Element>()
         val relations = mutableListOf<Element>()
         for (e in response.elements) {
             when (e.type) {
                 "node" -> {
-                    if (e.lat != null && e.lon != null) osmNodes[e.id] = Coordinate(e.lat, e.lon)
+                    if (e.lat != null && e.lon != null) {
+                        osmNodes[e.id] = Coordinate(e.lat, e.lon)
+                        e.h?.let { terrain[e.id] = it }
+                    }
                     if (!e.tags.isNullOrEmpty()) nodeTags[e.id] = e.tags
                 }
                 "way" -> if (!closedForGood(e.tags)) rawWays += e
@@ -150,6 +156,7 @@ object OsmImporter {
             }
         }
         fun servesSlope(id: Long): Boolean = id in keptLifts
+        val drawnDown = liftsDrawnDown(rawWays, osmNodes, nodeTags, terrain)
 
         for (w in rawWays) {
             val tags = (w.tags ?: emptyMap()).toMutableMap()
@@ -158,7 +165,7 @@ object OsmImporter {
                     if (tags[key] == null) parent[key]?.let { tags[key] = it }
                 }
             }
-            val refs = w.nodes ?: continue
+            val refs = w.nodes?.let { if (w.id in drawnDown) it.reversed() else it } ?: continue
             if (isPoi(tags)) { poiWays += w.id to tags; poiWayNodes[w.id] = refs }
             val draft = wayFromTags(tags) ?: continue
             // Closed piste areas describe surfaces, not routable lines.
@@ -172,13 +179,15 @@ object OsmImporter {
             val closed = draft.type != WayType.LIFT && tags["piste:status"] == "closed"
             val way = draft.copy(
                 id = wayId,
-                name = tags["piste:name"] ?: tags["name"],
-                ref = tags["piste:ref"] ?: tags["ref"],
+                name = nameWithoutRef(tags["piste:name"] ?: tags["name"], tags["piste:ref"] ?: tags["ref"]),
+                ref = (tags["piste:ref"] ?: tags["ref"])?.split(";")?.joinToString("/") { it.trim() }, // "67;66" is two numbers
                 status = if (closed) OperatingStatus.CLOSED else OperatingStatus.UNKNOWN,
                 geometry = coords,
                 bidirectional = (draft.type == WayType.CONNECTOR && tags["oneway"] != "yes" && tags["piste:oneway"] != "yes") ||
                     tags["piste:oneway"] == "no" ||
-                    (draft.type == WayType.LIFT && (w.id in options.twoWayLifts || tags["oneway"] == "no")),
+                    (draft.type == WayType.LIFT && (w.id in options.twoWayLifts || tags["oneway"] == "no" ||
+                        // Cabins take people down as well, unless the map says otherwise; chairs mostly don't.
+                        (tags["oneway"] != "yes" && draft.liftType in CABINS))),
                 bubble = tags["aerialway:bubble"]?.let { it == "yes" },
                 occupancy = tags["aerialway:occupancy"]?.toIntOrNull(),
                 rideTime = if (draft.type == WayType.LIFT) parseDuration(tags["aerialway:duration"])
@@ -187,13 +196,18 @@ object OsmImporter {
                 hours = if (draft.type == WayType.LIFT) tags["opening_hours:ascent"] ?: tags["opening_hours"] else null,
             )
             ways[wayId] = way
-            val ids = refs.map { g.node(it, osmNodes.getValue(it)) }
+            // A slope passing under a lift may share a point with its cable (69b under Ischgl's N6): nobody gets on or
+            // off there, so between its stations a lift has points of its own.
+            val ids = refs.mapIndexed { i, ref ->
+                if (way.isLift && i in 1 until refs.lastIndex) g.add(osmNodes.getValue(ref), terrain[ref]) else g.node(ref, osmNodes.getValue(ref), terrain[ref])
+            }
             for (i in 1 until ids.size) {
                 val len = coords[i - 1].distanceTo(coords[i])
                 g.edges += MapEdge(ids[i - 1], ids[i], wayId, len, boardsLift = way.isLift && i == 1)
                 // Riding a two-way lift backwards boards at its far end.
                 if (way.bidirectional) g.edges += MapEdge(ids[i], ids[i - 1], wayId, len, boardsLift = way.isLift && i == ids.size - 1)
             }
+            if (way.isLift) for (i in 1 until refs.lastIndex) if (nodeTags[refs[i]]?.get("aerialway") == "station") middleStation(g, ways, way, ids, i, refs[i])
             if (way.isLift) lifts += wayId to ids else pistes += wayId to ids
         }
 
@@ -202,8 +216,8 @@ object OsmImporter {
         var connectorCount = 0
         fun connect(a: Int, b: Int, walkOnly: Boolean = false) {
             if (a == b) return
-            val d = g.coords[a].distanceTo(g.coords[b])
-            if (d <= 0.5) return
+            // Two points drawn on one spot aren't joined on the map either: a step of a metre does it.
+            val d = maxOf(1.0, g.coords[a].distanceTo(g.coords[b]))
             val wid = "connector-${++connectorCount}"
             ways[wid] = MapWay(wid, WayType.CONNECTOR, provenance = Provenance.INFERRED,
                 geometry = listOf(g.coords[a], g.coords[b]), walkOnly = walkOnly)
@@ -294,6 +308,9 @@ object OsmImporter {
                 .forEach { connect(top, it) }
         }
 
+        joinLiftSections(g, ways, lifts, options.liftTransferRadius)
+        joinBases(g, ways, lifts.filter { ways.getValue(it.first).liftType != LiftType.MAGIC_CARPET }.map { it.second.first() }.distinct())
+
         // Points of interest: huts, bars and toilets on the mountain, lift stations, every lift bottom.
         val pois = mutableListOf<PointOfInterest>()
         data class Raw(val id: String, val tags: Map<String, String>, val at: Coordinate, val osmNode: Long?)
@@ -380,9 +397,162 @@ object OsmImporter {
             lifts.flatMap { (_, nodes) -> listOf(g.coords[nodes.first()], g.coords[nodes.last()]) },
             BoundingBox.enclosing(g.coords)?.let { box -> skiAreas.areas.filter { box.contains(it.box.center) } }.orEmpty())
 
+        val settlements = nodeTags.mapNotNull { (osmId, tags) ->
+            val place = tags["place"].takeIf { Towns.isTown(tags) } ?: return@mapNotNull null
+            Settlement(Towns.nameOf(tags) ?: return@mapNotNull null, osmNodes[osmId] ?: return@mapNotNull null,
+                main = place != "hamlet" && (tags["population"]?.filter { it.isDigit() }?.toIntOrNull() ?: 0) > 0)
+        }
+
         return ResortMap(id, name, g.coords.toList(), g.edges.toList(), ways, pois.sortedBy { it.id }, ATTRIBUTION,
-            places = Places.resolve(options.names, ways.values), heightMarks = marks, towns = towns).withSlopeColours()
+            places = Places.resolve(options.names, ways.values), heightMarks = marks, towns = towns, settlements = settlements,
+            terrain = g.heights.takeIf { hs -> hs.isNotEmpty() && hs.all { it != null } }?.filterNotNull().orEmpty()).withSlopeColours()
     }
+
+    /** "80" numbered 80 has no name; "1 Idalp – Mittelstation" numbered 1 is called "Idalp – Mittelstation" (not "Red 1 1 Idalp …"). */
+    private fun nameWithoutRef(name: String?, ref: String?): String? {
+        val r = ref?.trim().orEmpty()
+        val n = name?.trim().orEmpty()
+        return when {
+            r.isEmpty() -> name
+            n.equals(r, ignoreCase = true) -> null
+            n.startsWith("$r ", ignoreCase = true) -> n.substring(r.length + 1).trim().ifEmpty { null }
+            else -> name
+        }
+    }
+
+    /** A station halfway along a lift's line: people get off there, and get on (with the queue) to ride on. */
+    private fun middleStation(g: GraphBuilder, ways: MutableMap<String, MapWay>, lift: MapWay, line: List<Int>, i: Int, osmNode: Long) {
+        val at = g.coords[line[i]]
+        val station = g.node(osmNode, at, g.heights[line[i]])
+        val exit = "exit-${lift.id}-$station"
+        ways[exit] = MapWay(exit, WayType.CONNECTOR, provenance = Provenance.INFERRED, geometry = listOf(at, at))
+        g.edges += MapEdge(line[i], station, exit, 1.0, boardsLift = false)
+        for (to in listOfNotNull(line[i + 1], line[i - 1].takeIf { lift.bidirectional })) {
+            g.edges += MapEdge(station, to, lift.id, at.distanceTo(g.coords[to]), boardsLift = true)
+        }
+    }
+
+    /** This close (m) to a lift's end, a slope is at that station. */
+    private const val AT_STATION = 150.0
+    /** Between two stations, a height difference the terrain data can't have by mistake (m). */
+    private const val MORE_THAN_LEVEL = 15.0
+
+    /**
+     * Lifts mapped from the top station down (Azuga's gondola, Șuior's chair), against the custom: slopes lead from
+     * where the line starts to where it ends, and none the other way. Where one end is tagged as the way in, that's it.
+     * With the terrain's heights there's nothing to guess: it starts higher than it ends.
+     */
+    private fun liftsDrawnDown(raw: List<Element>, at: Map<Long, Coordinate>, tagsOf: Map<Long, Map<String, String>>, terrain: Map<Long, Double>): Set<Long> {
+        val next = HashMap<Long, MutableList<Long>>()
+        for (w in raw) if (w.tags?.get("piste:type") == "downhill" && w.tags["area"] != "yes") {
+            w.nodes.orEmpty().zipWithNext { a, b -> next.getOrPut(a) { mutableListOf() } += b }
+        }
+        val points = next.keys.toList() + next.values.flatten()
+        val spots = points.distinct().mapNotNull { n -> at[n]?.let { n to it } }
+        val grid = SpatialGrid(spots.map { it.second }, AT_STATION)
+        return raw.filter { w ->
+            val tags = w.tags.orEmpty()
+            val ends = w.nodes.orEmpty().let { if (it.size < 2) emptyList() else listOfNotNull(at[it.first()], at[it.last()]) }
+            if (LiftType.fromOsm(tags["aerialway"]) == null && tags["railway"] != "funicular" || tags["oneway"] == "yes" || ends.size < 2) return@filter false
+            if (tagsOf[w.nodes!!.first()]?.get("aerialway:access") == "entry") return@filter false
+            val from = terrain[w.nodes.first()]
+            val to = terrain[w.nodes.last()]
+            if (from != null && to != null) return@filter from - to > MORE_THAN_LEVEL
+            val reach = minOf(AT_STATION, ends[0].distanceTo(ends[1]) / 3)
+            fun around(c: Coordinate) = grid.neighbours(c, reach).map { spots[it].first }
+            fun leads(from: List<Long>, to: List<Long>): Boolean {
+                val goal = to.toSet()
+                val seen = from.toHashSet()
+                val queue = ArrayDeque(from)
+                while (queue.isNotEmpty()) for (n in next[queue.removeFirst()].orEmpty()) if (seen.add(n)) { if (n in goal) return true; queue += n }
+                return false
+            }
+            val first = around(ends[0])
+            val last = around(ends[1])
+            leads(first, last) && !leads(last, first)
+        }.map { it.id }.toSet()
+    }
+
+    /**
+     * Two sides of one town with no slope or lift between them (Livigno's Mottolino and Carosello, Vatra Dornei's
+     * chair and the lifts in the park): people walk across, skis on the shoulder, so there is a way from one lift's
+     * bottom to the other's ([bottoms]), up to [VILLAGE_WALK] m. Only where the slopes and lifts don't get you there.
+     */
+    private fun joinBases(g: GraphBuilder, ways: MutableMap<String, MapWay>, bottoms: List<Int>) {
+        val next = HashMap<Int, MutableList<Int>>()
+        for (e in g.edges) next.getOrPut(e.from) { mutableListOf() } += e.to
+        fun reached(from: Int): Set<Int> {
+            val seen = hashSetOf(from)
+            val queue = ArrayDeque(listOf(from))
+            while (queue.isNotEmpty()) for (n in next[queue.removeFirst()].orEmpty()) if (seen.add(n)) queue += n
+            return seen
+        }
+        val apart = bottoms.flatMap { a ->
+            val seen = reached(a)
+            bottoms.filter { it !in seen }.map { b -> Triple(a, b, g.coords[a].distanceTo(g.coords[b])) }
+        }.filter { it.third <= VILLAGE_WALK }.sortedBy { it.third }
+        for ((a, b, d) in apart) {
+            if (b in reached(a)) continue
+            val id = "$VILLAGE_LINK$a-$b"
+            ways[id] = MapWay(id, WayType.CONNECTOR, provenance = Provenance.INFERRED, geometry = listOf(g.coords[a], g.coords[b]), walkOnly = true)
+            g.edges += MapEdge(a, b, id, d * STREET_DETOUR, boardsLift = false)
+            next.getOrPut(a) { mutableListOf() } += b
+        }
+    }
+
+    /** Lifts people also ride down in. */
+    private val CABINS = setOf(LiftType.GONDOLA, LiftType.CABLE_CAR, LiftType.FUNICULAR)
+
+    /** Faster than this (m/s) over all its sections, a lift's `aerialway:duration` is per section after all. */
+    private const val FASTEST_LIFT = 7.5
+
+    /**
+     * One lift drawn as several ways, a section each (Silvrettabahn I and II, Pas du Lac 1 and 2): riders stay in
+     * their cabin at the middle station, so there is a way through it that doesn't board again. The two sections are
+     * often tagged with the same ride time, the whole lift's: it is shared out by length.
+     */
+    private fun joinLiftSections(g: GraphBuilder, ways: MutableMap<String, MapWay>, lifts: List<Pair<String, List<Int>>>, radius: Double) {
+        val pairs = lifts.flatMap { a -> lifts.filter { b -> a !== b && sameLift(ways.getValue(a.first), ways.getValue(b.first)) &&
+            g.coords[a.second.last()].distanceTo(g.coords[b.second.first()]) <= radius }.map { a to it } }
+
+        val chainOf = HashMap<String, MutableSet<String>>()
+        for ((a, b) in pairs) {
+            val chain = (chainOf[a.first] ?: mutableSetOf(a.first)).apply { addAll(chainOf[b.first] ?: setOf(b.first)) }
+            chain.forEach { chainOf[it] = chain }
+        }
+        for (chain in chainOf.values.distinctBy { it.sorted() }) {
+            val sections = chain.map { ways.getValue(it) }
+            val time = sections.mapNotNull { it.rideTime }.distinct().singleOrNull()?.takeIf { sections.all { s -> s.rideTime != null } } ?: continue
+            val length = sections.sumOf { it.length }
+            if (length / time <= FASTEST_LIFT) sections.forEach { ways[it.id] = it.copy(rideTime = time * it.length / length) }
+        }
+
+        // Where riders arriving on a section are while still in the cabin, if both sections share the station's node:
+        // others get on there too, and they do have to board.
+        val aboard = HashMap<Pair<String, Int>, Int>()
+        fun through(from: String, arriving: Int, to: String, leaving: Int) {
+            val first = g.edges.firstOrNull { it.wayId == to && it.from == leaving && it.boardsLift } ?: return
+            val at = if (arriving != leaving) arriving else aboard.getOrPut(from to arriving) {
+                val cabin = g.add(g.coords[arriving], g.heights[arriving])
+                for (i in g.edges.indices) if (g.edges[i].wayId == from && g.edges[i].to == arriving) g.edges[i] = g.edges[i].copy(to = cabin)
+                val exit = "exit-$from-$arriving"
+                ways[exit] = MapWay(exit, WayType.CONNECTOR, provenance = Provenance.INFERRED, geometry = listOf(g.coords[cabin], g.coords[arriving]))
+                g.edges += MapEdge(cabin, arriving, exit, 1.0, boardsLift = false)
+                cabin
+            }
+            g.edges += MapEdge(at, first.to, to, first.length + g.coords[arriving].distanceTo(g.coords[leaving]), boardsLift = false)
+        }
+        for ((a, b) in pairs) {
+            through(a.first, a.second.last(), b.first, b.second.first())
+            if (ways.getValue(a.first).bidirectional && ways.getValue(b.first).bidirectional) {
+                through(b.first, b.second.first(), a.first, a.second.last())
+            }
+        }
+    }
+
+    private fun sameLift(a: MapWay, b: MapWay): Boolean = a.liftType == b.liftType &&
+        (a.liftType in CABINS || a.liftType == LiftType.CHAIR_LIFT || a.liftType == LiftType.MIXED_LIFT) &&
+        a.liftName.isNotEmpty() && a.liftName.equals(b.liftName, ignoreCase = true)
 
     private fun isPoi(tags: Map<String, String>) = foodOrDrink(tags) != null || tags["amenity"] == "toilets"
 
@@ -457,9 +627,15 @@ object OsmImporter {
         val index = HashMap<Long, Int>()
         val edges = mutableListOf<MapEdge>()
 
-        fun node(osm: Long, at: Coordinate): Int = index.getOrPut(osm) {
+        /** The terrain's height at each node, where the map file says. */
+        val heights = mutableListOf<Double?>()
+
+        fun node(osm: Long, at: Coordinate, height: Double?): Int = index.getOrPut(osm) { add(at, height) }
+
+        fun add(at: Coordinate, height: Double?): Int {
             coords += at
-            coords.size - 1
+            heights += height
+            return coords.size - 1
         }
     }
 }

@@ -132,6 +132,52 @@ class GuidanceTest {
     }
 }
 
+/** Blue 65 for 220 m, then a fork: red 66 goes on to the right, blue 67 to the left. 65 itself starts at a fork off blue 64. */
+private const val SHORT_SLOPE = """
+{"elements":[
+  {"type":"node","id":1,"lat":45.0300,"lon":25.0000},
+  {"type":"node","id":2,"lat":45.0200,"lon":25.0000},
+  {"type":"node","id":3,"lat":45.0182,"lon":25.0010},
+  {"type":"node","id":4,"lat":45.0100,"lon":25.0000},
+  {"type":"node","id":5,"lat":45.0100,"lon":25.0100},
+  {"type":"node","id":6,"lat":45.0100,"lon":24.9900},
+  {"type":"way","id":64,"nodes":[1,2,6],"tags":{"piste:type":"downhill","piste:difficulty":"easy","ref":"64"}},
+  {"type":"way","id":65,"nodes":[2,3],"tags":{"piste:type":"downhill","piste:difficulty":"easy","ref":"65"}},
+  {"type":"way","id":66,"nodes":[3,4],"tags":{"piste:type":"downhill","piste:difficulty":"intermediate","ref":"66"}},
+  {"type":"way","id":67,"nodes":[3,5],"tags":{"piste:type":"downhill","piste:difficulty":"easy","ref":"67"}}
+]}
+"""
+
+/** Bogdan, 2026-12-24: "when you take a slope for just a few meters, we also mention the next one: take 65 blue for 200 meters then 66 red". */
+class ShortSlopeGuidanceTest {
+    private val map = OsmImporter.build("s", "S", SHORT_SLOPE)
+    private val route = Router(map).route(Coordinate(45.0300, 25.0), map.nearestNode(Coordinate(45.0100, 25.0))!!,
+        SkierProfile.INTERMEDIATE, RoutingConditions(1_700_000_000.0))!!
+
+    @Test
+    fun aShortSlopeIsSaidWithTheNextOne() {
+        assertEquals(listOf("Start down blue 64.", "Keep left onto blue 65 for 200 metres, then keep right onto red 66.", "Keep right onto red 66."),
+            ManeuverBuilder.build(route, map).map { it.text })
+        assertEquals("Ține stânga spre pârtia albastră 65, vreo 200 de metri, apoi ține dreapta spre pârtia roșie 66.",
+            ManeuverBuilder.build(route, map, app.pistio.core.i18n.Speech.RO)[1].text)
+    }
+
+    /** What was just said isn't said again as a heads-up, only at the turn itself. */
+    @Test
+    fun theNextOneIsOnlySaidAgainWhereItIs() {
+        val guide = VoiceGuide.create(route, map, "Bar")
+        guide.start()
+        val said = mutableListOf<Announcement>()
+        fun ski(a: Coordinate, b: Coordinate, n: Int) = (0..n).forEach { k ->
+            guide.update(Coordinate(a.latitude + (b.latitude - a.latitude) * k / n, a.longitude + (b.longitude - a.longitude) * k / n), 8.0)?.let { said += it }
+        }
+        ski(Coordinate(45.0300, 25.0), Coordinate(45.0200, 25.0), 80)
+        ski(Coordinate(45.0200, 25.0), Coordinate(45.0182, 25.0010), 20)
+        assertEquals(listOf(Announcement.Kind.PREPARE, Announcement.Kind.ACT, Announcement.Kind.ACT), said.map { it.kind }, said.toString())
+        assertEquals("Keep right onto red 66.", said.last().text)
+    }
+}
+
 /**
  * Three little areas, none with a name on its first piece of slope:
  * - a 330 m unnamed blue that runs into blue 7 "Panoramica";

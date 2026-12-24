@@ -262,6 +262,21 @@ object MapFixes {
     /** How far (m) the ends of a drawn one may be from the slopes and lifts they lead to. */
     private const val REACH = 60.0
 
+    /** How high the points of a drawn [line] are: the ground of the map at its two ends, evenly in between. Every node has a
+     * height or the map goes back to guessing them all ([ResortMap.terrain]). */
+    private fun heights(map: ResortMap, line: List<Coordinate>): List<Double> {
+        if (map.terrain.isEmpty() || map.terrain.size != map.nodes.size) return emptyList()
+        fun ground(p: Coordinate) = map.terrain[map.nodes.indices.minBy { map.nodes[it].distanceTo(p) }]
+        val from = ground(line.first())
+        val to = ground(line.last())
+        val length = Geo.pathLength(line).coerceAtLeast(1.0)
+        var gone = 0.0
+        return line.indices.map { i ->
+            if (i > 0) gone += line[i - 1].distanceTo(line[i])
+            from + (to - from) * gone / length
+        }
+    }
+
     /** [map] with what I added and my track drew, joined to what's at its two ends. */
     internal fun add(map: ResortMap, all: List<Contribution>): ResortMap {
         var out = map
@@ -286,7 +301,7 @@ object MapFixes {
                 }
             }
             join(first, into = true); join(nodes.lastIndex, into = false)
-            out = out.copy(nodes = nodes, edges = edges, ways = ways)
+            out = out.copy(nodes = nodes, edges = edges, ways = ways, terrain = out.terrain + heights(out, m.line))
         }
         return out
     }

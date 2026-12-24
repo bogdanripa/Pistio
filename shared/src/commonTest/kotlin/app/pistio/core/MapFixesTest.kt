@@ -144,6 +144,17 @@ class MapFixesTest {
         assertFalse(way.id in map().ways)
     }
 
+    @Test fun aDrawnSlopeKeepsTheRealHeights() {
+        add(); ski(track(*west))
+        val high = base.copy(terrain = base.nodes.map { 1000 + (it.latitude - 45.0) * 30_000 })
+        val m = high.applying(book.forResort(base.id), now)
+        assertTrue(m.nodes.size > base.nodes.size)
+        assertEquals(m.nodes.size, m.terrain.size)
+        val drawn = m.terrain.drop(base.nodes.size)
+        assertEquals(drawn.sortedDescending(), drawn, "down all the way")
+        assertEquals(1000 + (SampleResort.top.latitude - 45.0) * 30_000, drawn.first(), 1.0)
+    }
+
     @Test fun crossingAKnownSlopeDoesntEndIt() {
         add()
         // Across red 53 and blue 12 to the east, back at the bottom of Ursul.
