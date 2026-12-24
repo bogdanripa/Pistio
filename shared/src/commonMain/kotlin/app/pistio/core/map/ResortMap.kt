@@ -113,6 +113,8 @@ data class MapWay(
 
     val length: Double get() = Geo.pathLength(geometry)
     val isLift: Boolean get() = type == WayType.LIFT
+    /** A lift's number and name without the section it is: Silvrettabahn I and II are both "A1 Silvrettabahn". */
+    val liftName: String get() = listOfNotNull(ref, name).joinToString(" ").replace(LIFT_SECTION, "").trim()
     val isNamed: Boolean get() = name != null || ref != null
 
     /**
@@ -147,6 +149,16 @@ data class MapWay(
             WayType.CONNECTOR -> "connector"
         }
 }
+
+/** " I", " 2" at the end of a lift's name: which of its sections it is. */
+internal val LIFT_SECTION = Regex("""\s+(?:I{1,3}|IV|[1-4])$""")
+
+/** In a village, where Pistio will send people on foot from one lift to another: up to this far (m), */
+internal const val VILLAGE_WALK = 900.0
+/** through streets rather than in a straight line. */
+internal const val STREET_DETOUR = 1.3
+/** Ids of the walks between two sides of a town that no slope or lift joins ([OsmImporter]). */
+internal const val VILLAGE_LINK = "village-walk-"
 
 internal fun String.capitalizeFirst() = replaceFirstChar { it.uppercaseChar() }
 
@@ -245,9 +257,11 @@ data class ResortMap(
     internal val liftEnds: List<LiftEnds> by lazy {
         val heights = runCatching { elevation }.getOrNull()
         val liftIds = ways.values.filter { it.type == WayType.LIFT }.map { it.id }.toSet()
-        edges.filter { it.wayId in liftIds }.groupBy { it.wayId }.map { (_, es) ->
-            val first = es.first().from
-            val last = es.last().to
+        edges.filter { it.wayId in liftIds }.groupBy { it.wayId }.map { (id, es) ->
+            // By where the line ends, not by the first and last edge: two-way lifts and middle stations have more of them.
+            val line = ways.getValue(id).geometry
+            val first = es.firstOrNull { nodes[it.from] == line.firstOrNull() }?.from ?: es.first().from
+            val last = es.firstOrNull { nodes[it.to] == line.lastOrNull() }?.to ?: es.last().to
             val a = heights?.height(first)
             val b = heights?.height(last)
             if (a != null && b != null && a > b) LiftEnds(nodes[last], b, nodes[first], a)

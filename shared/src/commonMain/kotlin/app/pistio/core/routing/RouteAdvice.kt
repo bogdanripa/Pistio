@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 /** The numbers shown before "Go" and while guiding, and when a different way has become clearly faster. */
 object RouteAdvice {
     /** Lifts to ride on [route]. */
-    fun lifts(route: Route): Int = route.steps.count { it.type == WayType.LIFT }
+    fun lifts(route: Route): Int = route.steps.count { it.type == WayType.LIFT && !it.stayOn }
 
     /** "≈ 18 min" (rounded up to a minute). */
     fun about(seconds: Double): String {

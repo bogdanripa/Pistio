@@ -77,10 +77,12 @@ class CampiglioUnnamedSlopeTest {
         val ms = app.pistio.core.guidance.ManeuverBuilder.build(r, map)
         assertEquals("Start down blue 7, Panoramica.", ms.first().text)
         assertEquals("Straight on · Blue 7 Panoramica", ms.first().short)
-        // The itinerary line for blue 7 includes the 47 m and its time.
+        // The itinerary line for blue 7 includes the 47 m and its time, and the 113 m of red 12 after it.
         val legs = Itinerary.legs(r, map.ways)
         assertEquals("Ski blue 7 Panoramica", legs.first().title)
-        val seven = r.steps.takeWhile { map.ways[it.wayId]?.ref != "12" }
+        val seven = legs.first().steps
+        assertEquals(first, seven.first())
+        assertEquals(r.steps.takeWhile { it.type != WayType.LIFT }, seven)
         assertEquals(seven.sumOf { it.distance }, legs.first().distance, 0.01)
         assertEquals(seven.sumOf { it.duration }, legs.first().duration, 0.01)
     }

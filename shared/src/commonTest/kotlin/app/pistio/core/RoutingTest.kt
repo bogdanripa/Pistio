@@ -254,15 +254,16 @@ class LiftLinkTest {
     private val resort = Coordinate(46.030, 10.020)
     private val cond = RoutingConditions(1_700_000_000.0)
 
-    private fun route(options: OsmImporter.Options, from: Coordinate, to: Coordinate): String? {
-        val map = OsmImporter.build("link", "Link", json, options)
+    private fun route(options: OsmImporter.Options, from: Coordinate, to: Coordinate, osm: String = json): String? {
+        val map = OsmImporter.build("link", "Link", osm, options)
         return Router(map).route(from, map.nearestNode(to)!!, SkierProfile.INTERMEDIATE, cond)?.summary
     }
 
     @Test
     fun sectionsChainAtSharedStations() {
-        // Without knowing section I runs both ways, the village is stranded.
-        assertNull(route(OsmImporter.Options(), village, resort))
+        // Gondolas run both ways; chairs only where the map or the resort's preset says so, else the village is stranded.
+        assertNull(route(OsmImporter.Options(), village, resort, json.replace("gondola", "chair_lift")))
+        assertNotNull(route(OsmImporter.Options(), village, resort))
         val twoWay = OsmImporter.Options(twoWayLifts = setOf(101, 102, 103))
         assertEquals("Gondola Express I → Gondola Express II → Gondola Express III → Blue 1", route(twoWay, village, resort))
         // And home again at the end of the day.
