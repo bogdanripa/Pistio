@@ -6,12 +6,12 @@ import { worldSql } from './testaccounts.js';
 /** Raise it when the rules or the list below change: the files already published are then gone through again. */
 export const CLOSED_RULES = 1;
 
-/** Closed for good, but OpenStreetMap doesn't say so (yet). Way id -> what it is, and who says it's closed. */
+/** Closed for good, but OpenStreetMap doesn't say so (yet). Way id -> what it is (with its number, if it has one), and who says it's closed. */
 const CLOSED = new Map([
   // azugaski.ro (the operator, 2019: "not opened in recent years"); info-turism-azuga.ro, read 2026-12-23: "nu functioneaza".
-  [1469811660, 'Azuga, Teleschi Sorica Sud'],
+  [1469811660, { area: 'ska-752b2fef10', name: 'Teleschi Sorica Sud', kind: 'lift' }],
   // Bogdan, who skis there, 2026-12-23. The operator's list (sinaiago.ro) still has it.
-  [239038569, 'Sinaia, Pârtia Nouă'],
+  [239038569, { area: 'ska-249b71bbd0', name: '1 Pârtia Nouă', kind: 'slope' }],
 ]);
 
 /** Ways skiers reported in the app and we checked: they stay off the maps like the ones above, until taken back. */
@@ -32,6 +32,13 @@ export function closedForGood({ type, id, tags: t }, checked = new Set()) {
   if (![t.abandoned, t.disused, t.demolished, t.razed].includes('yes')) return false;
   // On a slope that's also a road or an old railway, the tag is about that.
   return !!t.aerialway || t.railway === 'funicular' || !(t.highway || t.railway);
+}
+
+/** What's on the lists above in one ski area, by name: [{ name, kind (or null), ways }]. A resort's own board may still have them. */
+export async function closedIn(q, area) {
+  const ours = [...CLOSED].filter(([, c]) => c.area === area).map(([id, c]) => ({ name: c.name, kind: c.kind, ways: [`osm-way-${id}`] }));
+  const checked = (await q('SELECT way_id::text AS id, name FROM closed_ways WHERE area = $1 AND name IS NOT NULL ORDER BY way_id', [area])).rows;
+  return [...ours, ...checked.map((r) => ({ name: r.name, kind: null, ways: [`osm-way-${r.id}`] }))];
 }
 
 /** The number in the apps' "osm-way-123", or null. */

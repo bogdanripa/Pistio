@@ -15,7 +15,8 @@ curl -sS -H "Authorization: Bearer $SECRET" "$API" > /tmp/job.json
 ```
 
 It answers with the resort's name, middle (`center`), box, time zone, why you were called, earlier runs, and `ourWays`: our
-own slopes and lifts there, each with its name, type, difficulty and `ways` (the ids to match to).
+own slopes and lifts there, each with its name, type, difficulty and `ways` (the ids to match to). `closedForGood` are the ones we
+know will never run again, though the resort's board may still list them. They're not on our map on purpose.
 
 - `area_requested`: there is no connector yet. Make one.
 - `area_not_working`: there is one and it broke (`lastError`). Repair it.
@@ -145,7 +146,8 @@ language).
 node live-status/match.mjs <area id> /tmp/job.json --write   # adds the sure ones, lists the rest
 ```
 
-1. **SURE** ones are filled in. Still glance over them.
+1. **SURE** ones are filled in. Still glance over them. **CLOSED** ones are closed for good: don't match them, and list them in the
+   notes as that, not as unmatched.
 2. Work through every **LOOK** and **NOTHING**. Use what tells them apart: number, difficulty, type of lift, length, which
    lift it starts from, its neighbours. The operator's piste map is the best judge, `center` and the way's place on
    openstreetmap.org (`osm-way-123` is `/way/123`) come next. A renamed slope needs a source that gives both names.
@@ -176,6 +178,9 @@ Always update `notes.md`, also when nothing worked:
 ## Matched by hand
 | Theirs | Ours | How we know |
 | --- | --- | --- |
+
+## Closed for good
+Theirs that are on our `closedForGood` list, so left out on purpose.
 
 ## Not matched
 Their slopes and lifts we couldn't match to ours, and why.
