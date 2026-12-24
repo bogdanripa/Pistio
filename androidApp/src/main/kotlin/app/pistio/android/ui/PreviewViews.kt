@@ -140,6 +140,7 @@ internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: Re
         val height = constraints.maxHeight.toFloat()
         // The panel's words scroll before it covers the hint, the map's buttons or the last strip of map.
         val mapRoom = if (p.step == PreviewStep.PICK) with(density) { hintEnds.toDp() } + 180.dp else 96.dp
+        val panelRoom = (maxHeight - mapRoom).coerceAtLeast(220.dp)
 
         // The camera, once the panel of this step has its place.
         LaunchedEffect(p.step, height) {
@@ -184,7 +185,7 @@ internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: Re
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             if (p.step == PreviewStep.PICK) MapButtons(sp, onZoom = { by -> pinY?.let { control.zoom(by, width / 2, it) } }, onPan = control::pan)
-            Box(Modifier.heightIn(max = (maxHeight - mapRoom).coerceAtLeast(220.dp)).onGloballyPositioned { panelStarts = it.positionInRoot().y }) {
+            Box(Modifier.heightIn(max = panelRoom).onGloballyPositioned { panelStarts = it.positionInRoot().y }) {
                 NightPanel {
                     when (p.step) {
                         PreviewStep.ASK -> Ask(sp, p, onIgnore = preview::ignoreClosed, onChoose = preview::choose, onCancel = ::cancel)
