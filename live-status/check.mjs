@@ -49,6 +49,11 @@ export async function problems(root, only = []) {
       if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error('the fixture doesn\'t give expected.json');
       const ids = new Set(got.items.map((i) => i.id)), stray = Object.keys(c.spec.items).filter((id) => !ids.has(id));
       if (stray.length) throw new Error(`matched but not on the board: ${stray.slice(0, 5).join(', ')}`);
+      const ways = Object.values(c.spec.items).flat(), twice = ways.filter((w, i) => ways.indexOf(w) !== i);
+      if (twice.length) throw new Error(`matched to more than one on the board: ${twice.slice(0, 5).join(', ')}`);
+      // Nothing is left out quietly.
+      const notes = readFileSync(`${dir}/notes.md`, 'utf8'), silent = got.items.filter((i) => !c.spec.items[i.id]?.length && !notes.includes(i.name));
+      if (silent.length) throw new Error(`not matched and not in the notes: ${silent.slice(0, 5).map((i) => i.name).join(', ')}`);
     } catch (e) { out.push(`${area}: ${e.message}`); }
   }
   return out;

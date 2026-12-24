@@ -10,6 +10,7 @@ import { createApp, migrate } from '../server.js';
 import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
 import { checkAnswer, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
+import { alike, auditMatches, proposeMatches } from '../livematch.js';
 import { problems } from '../../live-status/check.mjs';
 
 const SPEC = { area: 'ska-x', name: 'X', source: 'https://x.example/live', hosts: ['x.example'], timeZone: 'Europe/Rome', closes: '16:30', expect: { lifts: 2, slopes: 1 }, items: { a: ['osm-way-1'], s: ['osm-way-7', 'osm-way-8'] } };
@@ -229,7 +230,7 @@ test('the resorts we have pass their checks, and the checks catch what they shou
   const root = mkdtempSync(`${tmpdir()}/live-`), dir = `${root}/resorts/ska-x`;
   mkdirSync(dir, { recursive: true });
   const put = (name, text) => writeFileSync(`${dir}/${name}`, typeof text === 'string' ? text : JSON.stringify(text));
-  put('notes.md', '# X'); assert.deepEqual(await problems(root), []);
+  put('notes.md', '# X\nNot matched: Lift B'); assert.deepEqual(await problems(root), []);
   put('connector.json', SPEC); put('connector.js', CODE);
   put('fixture.json', { t, responses: [{ url: 'https://x.example/feed', status: 200, type: '', body: JSON.stringify(board()) }] });
   put('expected.json', { updatedAt: null, items: board().items }); assert.deepEqual(await problems(root), []);
@@ -240,4 +241,28 @@ test('the resorts we have pass their checks, and the checks catch what they shou
   mkdirSync(`${root}/resorts/ska-z`); symlinkSync('/etc/passwd', `${root}/resorts/ska-z/connector.js`); writeFileSync(`${root}/resorts/ska-z/connector.json`, '{}');
   assert.throws(() => loadConnector(`${root}/resorts/ska-z`, 'ska-z'), /plain/);
   assert.match((await problems(root, ['ska-z']))[0], /connector.js/);
+});
+
+test('names: written differently, the same one is found; what is not certain is never called sure', () => {
+  for (const [a, b] of [['Pârtia nr. 3 Vânturiș', 'Vanturis 3'], ['Sesselbahn Hochalm II', 'Hochalm 2'], ['Télésiège de l’Aigle', 'Aigle'], ['Weiß Hang', 'Weisshang'], ['Fis Black', 'FIS']]) assert.ok(alike(a, b), `${a} / ${b}`);
+  assert.equal(alike('Pârtia Vânturiș', 'Vanturis'), 'same'); assert.equal(alike('Hochalm II', 'Hochalm 2'), 'same');
+  assert.equal(alike('Hochalm 1', 'Hochalm 2'), 'close'); assert.equal(alike('Panorama', 'Panorana'), 'close'); assert.equal(alike('Pista 3', 'Slope 3'), 'close');
+  assert.equal(alike('Valea Dorului', 'Valea Soarelui'), null); assert.equal(alike('Sorica Nord', 'Sorica Sud'), null);
+  const ours = [{ kind: 'lift', name: 'Carpat', type: 'gondola', ways: ['osm-way-1'] }, { kind: 'lift', name: 'Carpat', type: 'chair_lift', ways: ['osm-way-2'] }, { kind: 'slope', name: 'Carpat', type: 'downhill', ways: ['osm-way-3', 'osm-way-4'] }];
+  const sure = (...items) => proposeMatches(items.map(([kind, name], i) => ({ id: String(i), kind, name })), ours).map((m) => m.sure?.ways[0] ?? null);
+  assert.deepEqual(sure(['lift', 'Telescaun Carpat'], ['lift', 'Telegondola Carpat'], ['slope', 'Pârtia Carpat']), ['osm-way-2', 'osm-way-1', 'osm-way-3']);
+  assert.deepEqual(sure(['lift', 'Carpat']), [null]);
+  assert.deepEqual(sure(['slope', 'Carpat'], ['slope', 'Pârtia Carpat']), [null, null]);
+  const items = [{ id: 'x', kind: 'lift', name: 'Carpat' }, { id: 'y', kind: 'slope', name: 'Dor' }];
+  const { errors, doubts } = auditMatches(items, { x: ['osm-way-3', 'osm-way-1'], y: ['osm-way-1', 'osm-way-4', 'osm-way-99'] }, ours);
+  assert.deepEqual(errors.map((e) => [e.id, e.ways[0]]), [['x', 'osm-way-3'], ['x', 'osm-way-1'], ['y', 'osm-way-1'], ['y', 'osm-way-1']]);
+  assert.deepEqual(doubts.map((d) => [d.id, d.ways[0]]), [['y', 'osm-way-99'], ['y', 'osm-way-4']]);
+});
+
+test('a match that can\'t be right stays off the map and calls a repair', async () => {
+  connectors.set('ska-x', { ...connector(), spec: { ...SPEC, items: { a: ['osm-way-7'], s: ['osm-way-8'] } } });
+  await skiing(); await app.live.tick();
+  const { items } = (await area()).snapshot;
+  assert.deepEqual(items.map((i) => i.ways), [[], [], ['osm-way-8']]);
+  assert.match((await job()).reason, /Lift A: not a lift on our map/);
 });
