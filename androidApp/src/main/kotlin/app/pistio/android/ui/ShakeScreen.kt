@@ -50,8 +50,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pistio.android.AppViewModel
+import app.pistio.android.Diag
+import app.pistio.android.data.PistioServer
 import app.pistio.core.i18n.Speech
 import app.pistio.core.net.ShakePerson
+import app.pistio.core.social.ShakeCounter
 import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 
@@ -78,19 +81,27 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
     var phase by remember { mutableStateOf<ShakePhase>(ShakePhase.Ready) }
     var qrLink by remember { mutableStateOf<String?>(null) }
 
-    fun shook() {
+    fun shook(how: String) {
         phase = ShakePhase.Searching
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         val loc = lastLocation(context)
+        val began = SystemClock.elapsedRealtime()
+        fun ms() = (SystemClock.elapsedRealtime() - began).toInt()
+        Diag.log("friends", "shake_sent", mapOf("how" to how, "position" to (loc != null), "session" to vm.container.server.hasSession))
         scope.launch {
-            runCatching { vm.container.connectServer(null) }
+            // Straight to the server: the friend is shaking right now, and a full sync first costs a second or more.
+            if (!vm.container.server.hasSession) runCatching { vm.container.connectServer(null) }
             phase = try {
                 // Already friends: leave them out silently (the server does too); one new person left goes straight to confirm.
                 val friendIds = vm.container.social.graph.value.friends.map { it.id }.toSet()
                 val people = vm.container.server.shake(loc?.latitude, loc?.longitude, loc?.accuracy?.toDouble())
                     .filter { it.id !in friendIds }
+                Diag.log("friends", "shake_answer", mapOf("found" to people.size, "ms" to ms()))
                 if (people.isEmpty()) ShakePhase.Nobody else ShakePhase.Found(people)
-            } catch (e: Exception) { ShakePhase.Failed }
+            } catch (e: Exception) {
+                Diag.log("friends", "shake_failed", mapOf("status" to PistioServer.status(e), "ms" to ms()), "warn")
+                ShakePhase.Failed
+            }
         }
     }
 
@@ -113,12 +124,21 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                 // was made: check the friends list before saying it failed.
                 if (alreadyFriends(p.id)) ShakePhase.Friends(p.name) else ShakePhase.Failed
             }
+            Diag.log("friends", "shake_confirmed", mapOf("result" to when (phase) {
+                is ShakePhase.Friends -> "friends"; is ShakePhase.Declined -> "not_confirmed"; else -> "failed"
+            }))
         }
     }
 
     val currentPhase by rememberUpdatedState(phase)
     DisposableEffect(Unit) {
-        val stop = listenForShakes(context) { if (currentPhase == ShakePhase.Ready) shook() }
+        val stop = listenForShakes(context) {
+            // Shaking again after "nobody found" just works: no button to tap first while the friend is already shaking.
+            when (currentPhase) {
+                ShakePhase.Ready, ShakePhase.Nobody, ShakePhase.Failed, is ShakePhase.Declined -> shook("shake")
+                else -> {}
+            }
+        }
         onDispose { stop() }
     }
 
@@ -154,7 +174,7 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                     colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                     Text(sp.texts.shakeAgain)
                 }
-                ShakePhase.Ready -> TextButton(onClick = { shook() }) {
+                ShakePhase.Ready -> TextButton(onClick = { shook("tap") }) {
                     Text(sp.texts.tapInsteadOfShaking, color = Color.White.copy(alpha = 0.85f))
                 }
                 else -> CircularProgressIndicator(color = Color.White)
@@ -237,20 +257,20 @@ private fun lastLocation(context: Context): Location? = try {
 private fun listenForShakes(context: Context, onShake: () -> Unit): () -> Unit {
     val sm = context.getSystemService(SensorManager::class.java) ?: return {}
     val sensor = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return {}
-    val peaks = ArrayDeque<Long>()
-    var above = false
-    var lastShake = 0L
+    val counter = ShakeCounter()
     val listener = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
             val (x, y, z) = Triple(e.values[0], e.values[1], e.values[2])
             val g = sqrt(x * x + y * y + z * z) / SensorManager.GRAVITY_EARTH
-            val now = SystemClock.elapsedRealtime()
-            if (g > 2.2f) { if (!above) { peaks.addLast(now); above = true } } else if (g < 1.5f) above = false
-            while (peaks.isNotEmpty() && now - peaks.first() > 1000) peaks.removeFirst()
-            if (peaks.size >= 3 && now - lastShake > 3000) { peaks.clear(); lastShake = now; onShake() }
+            if (counter.feed(g.toDouble(), SystemClock.elapsedRealtime() / 1000.0)) onShake()
         }
         override fun onAccuracyChanged(s: Sensor?, a: Int) {}
     }
     sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-    return { sm.unregisterListener(listener) }
+    return {
+        sm.unregisterListener(listener)
+        // A shake too gentle to count shows here and nowhere else.
+        Diag.log("friends", "shake_felt", mapOf("shakes" to counter.shakeCount, "jolts" to counter.joltCount,
+            "strongest_g" to Math.round(counter.strongest * 10) / 10.0))
+    }
 }
