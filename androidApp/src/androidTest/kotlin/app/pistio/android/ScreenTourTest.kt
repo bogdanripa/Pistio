@@ -180,7 +180,7 @@ class ScreenTourTest {
             tapTag("not_here")
             Thread.sleep(3_000)
             shot("03-route-without-it")
-            rule.onNode(hasTestTag("fix_undo")).performScrollTo()
+            rule.onAllNodes(hasTestTag("fix_undo"))[0].performScrollTo() // the lift card's "not here" is listed too
             down()
             shot("03-route-without-it-undo")
             vm { it.navigator.stop() }
