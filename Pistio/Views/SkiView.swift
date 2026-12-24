@@ -367,7 +367,7 @@ struct SkiView: View {
                     if let m = model.map {
                         // Counts and the offline badge on one line when they fit: a taller search bar pushed itself
                         // under the status bar on the iPhone SE (build 41).
-                        let counts = Text(AreaCounts.companion.of(map: m).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
+                        let counts = Text(AreaCounts.companion.of(map: m, board: model.boards.of(m.id), now: Date().epoch).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) { counts.lineLimit(1).fixedSize(); OfflineBadge().lineLimit(1).fixedSize() }
                             VStack(alignment: .leading, spacing: 0) { counts; OfflineBadge() }

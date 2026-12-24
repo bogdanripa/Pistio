@@ -314,6 +314,32 @@ test('after closing time an old "open" is gone, and yesterday\'s is not today\'s
   assert.throws(() => checkSpec({ ...SPEC, hours: { area: '16:30-08:30', until: '2027-04-30' } }, 'ska-x'), /hours/);
 });
 
+test('a board read before opening with nothing open says it is early, not that all is closed today', () => {
+  const hours = { area: '08:30-16:30', until: '2027-04-30' }, closures = { a: rome(10), s: rome(10), s2: rome(10) };
+  const items = [{ id: 'a', kind: 'lift', status: 'closed' }, { id: 's', kind: 'slope', status: 'closed' }, { id: 's2', kind: 'slope', status: 'closed' }];
+  const at = (h, m, its = items, checkedAt = rome(7, 30)) => shownNow({ snapshot: { updatedAt: null, checkedAt, items: its }, closures, hours, tz: 'Europe/Rome', t: rome(h, m) }).map((i) => [i.status, !!i.closedUntil, i.opens ?? null]);
+  assert.deepEqual(at(7, 40), [['closed', false, '08:30'], ['unknown', false, null], ['unknown', false, null]]);
+  assert.deepEqual(at(8, 35), [['unknown', false, null], ['unknown', false, null], ['unknown', false, null]]);
+  // Some slopes already open: the others are closed.
+  assert.deepEqual(at(7, 40, items.with(1, { ...items[1], status: 'open' })).at(-1), ['closed', true, null]);
+  assert.deepEqual(at(8, 50, items, rome(8, 45)), [['closed', true, null], ['closed', true, null], ['closed', true, null]]);
+});
+
+test('a skier nobody can see live starts the checks with the ski area alone, and is not written down', async () => {
+  connectors.set('ska-x', connector());
+  const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+  const ask = async (more) => (await fetch(`${base}/api/live?area=ska-x${more}`, { headers: { authorization: `Bearer ${token}` } })).json();
+  assert.deepEqual(await ask(''), { area: 'ska-x', now: t, read: true, status: null });
+  await app.live.tick(); assert.equal(await area(), undefined);
+  await ask('&here=1'); await app.live.tick();
+  const { status } = await ask('');
+  assert.equal(status.lifts.open, 1); assert.equal(status.tz, 'Europe/Rome');
+  assert.ok(!JSON.stringify((await pool.query('SELECT * FROM live_areas')).rows).includes('google'));
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM locations')).rows[0].n, 0);
+  // Half an hour without a word: nobody's there any more.
+  const last = (await area()).last_try; t += 1900; await app.live.tick(); assert.equal((await area()).last_try, last);
+});
+
 test('a real ride opens a lift the board has closed, until the board says otherwise later', async () => {
   await skiing(); connectors.set('ska-x', connector()); answer = board('closed'); await app.live.tick();
   const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;

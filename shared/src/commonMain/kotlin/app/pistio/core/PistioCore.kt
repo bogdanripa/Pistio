@@ -13,6 +13,11 @@ import app.pistio.core.community.ContributionBook
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.community.applying
 import app.pistio.core.community.closedToday
+import app.pistio.core.live.LiveBoard
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import app.pistio.core.guidance.VoiceGuide
 import app.pistio.core.importing.TrackImporter
 import app.pistio.core.map.OsmImporter
@@ -141,16 +146,36 @@ object PistioCore {
         map.applying(contributions, now)
 
     /** The slopes and lifts drawn as closed today ([app.pistio.core.community.closedToday]). */
-    fun closedToday(map: ResortMap, contributions: List<Contribution>, now: Double): Set<String> = map.closedToday(contributions, now)
+    fun closedToday(map: ResortMap, contributions: List<Contribution>, now: Double, board: LiveBoard?): Set<String> = map.closedToday(contributions, now, board)
 
     /** Screenshots only: some slopes and lifts to draw as closed today. */
     fun demoClosed(map: ResortMap): Set<String> =
         map.ways.values.filter { it.isNamed && it.type != WayType.CONNECTOR }.groupBy { it.isLift to it.name }.values
             .sortedBy { it.first().id }.filterIndexed { i, _ -> i % 4 == 0 }.flatten().mapTo(mutableSetOf()) { it.id }
 
-    /** Routing conditions for now on [map], with its lifts' hours and fresh community reports folded in. */
-    fun conditions(now: Double, map: ResortMap?, contributions: List<Contribution>): RoutingConditions =
-        RoutingConditions(now = now, liftHours = map?.let { app.pistio.core.routing.LiftHours.today(it, now) }).applying(contributions)
+    /** Screenshots only: a server answer in which the resort of [map] says what's open, with one of each status. */
+    fun demoBoard(map: ResortMap, now: Double): String {
+        val named = map.ways.values.filter { it.isNamed && it.type != WayType.CONNECTOR && !it.closedForGood }
+            .groupBy { it.isLift to Speech.EN.shortName(it) }.values.sortedBy { it.first().id }
+        val said = listOf("open", "open", "closed", "open", "hold", "scheduled", "open", "unknown")
+        val items = named.mapIndexed { i, pieces ->
+            val s = said[i % said.size]
+            buildJsonObject {
+                put("id", "demo-$i"); put("name", Speech.EN.shortName(pieces.first())); put("kind", if (pieces.first().isLift) "lift" else "slope"); put("status", s)
+                put("ways", JsonArray(pieces.map { JsonPrimitive(it.id) }))
+                if (s == "closed" || s == "hold") put("closedUntil", now + 3 * 3600)
+            }
+        }
+        return buildJsonObject {
+            put("area", map.id); put("now", now); put("read", true)
+            put("status", buildJsonObject { put("updatedAt", now - 12 * 60); put("checkedAt", now - 5 * 60); put("items", JsonArray(items)) })
+        }.toString()
+    }
+
+    /** Routing conditions for now on [map], with its lifts' hours, what the resort says ([board]) and fresh community reports folded in. */
+    fun conditions(now: Double, map: ResortMap?, contributions: List<Contribution>, board: LiveBoard?): RoutingConditions =
+        RoutingConditions(now = now, liftHours = map?.let { app.pistio.core.routing.LiftHours.today(it, now, board) },
+            board = board?.takeIf { it.area == map?.id }).applying(contributions)
 
     fun recommend(planner: MeetUpPlanner, group: List<Participant>): List<MeetUpPlan> = planner.recommend(group)
 

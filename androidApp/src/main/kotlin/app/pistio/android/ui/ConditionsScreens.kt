@@ -517,6 +517,9 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     var suggesting by remember { mutableStateOf(false) }
     LaunchedEffect(q.key) { vm.container.weather.load(q) }
+    LaunchedEffect(info.id) { vm.container.boards.refresh(info.id, here = false, looking = true, keep = openInfo?.id == info.id) }
+    val boards by vm.container.boards.byArea.collectAsStateWithLifecycle()
+    val board = boards[info.id]?.board
     val c = all[q.key]
     val context = androidx.compose.ui.platform.LocalContext.current
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
@@ -544,7 +547,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                     }
                 }
                 Column(Modifier.padding(16.dp).navigationBarsPadding().padding(bottom = DialogFoot), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    val counts = mapState?.first?.takeIf { openInfo?.id == info.id }?.let { AreaCounts.of(it) }
+                    val counts = AreaCounts.known(mapState?.first?.takeIf { openInfo?.id == info.id }, board, Time.now())
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         counts?.let { n ->
                             Stat(n.slopesOpen?.let { "$it/${n.slopes}" } ?: "${n.slopes}",
@@ -554,7 +557,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                         }
                         c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.texts.pistioSkiersToday, Modifier.weight(1f)) }
                     }
-                    app.pistio.core.routing.LiftHours.today(info.id, mapState?.first?.takeIf { openInfo?.id == info.id }, Time.now()).resortLine(sp).let {
+                    app.pistio.core.routing.LiftHours.today(info.id, mapState?.first?.takeIf { openInfo?.id == info.id }, Time.now(), board).resortLine(sp).let {
                         Row(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(14.dp)).padding(12.dp).testTag("resort_hours"),
                             verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Schedule, null, tint = Ink, modifier = Modifier.size(20.dp))
@@ -562,6 +565,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                             Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
                         }
                     }
+                    board?.takeIf { it.saysSomething(Time.now()) }?.let { BoardList(it, Time.now(), sp) }
                     if (c != null) {
                         c.compare?.takeIf { it.isCurrent(Time.now()) }?.let { DayCompareCard(it, sp) }
                         PageSection(sp.texts.weatherNow) { WeatherTiles(c, sp) }
