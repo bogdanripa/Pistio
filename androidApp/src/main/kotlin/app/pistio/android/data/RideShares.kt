@@ -134,7 +134,10 @@ class RideShareController(
 
     /** "Follow" on the card: my own route there, with my own preferences and ETA. */
     fun follow(s: RideShare) {
-        if (!navigator.navigateTo(s.destination.coordinate, s.destination.name, announce = false)) return
+        if (navigator.navigateTo(s.destination.coordinate, s.destination.name, announce = false, then = { followed(s) })) followed(s)
+    }
+
+    private fun followed(s: RideShare) {
         followingId = s.id
         followedAt = Time.now()
         Diag.log("share", "follow", mapOf("id" to s.id))

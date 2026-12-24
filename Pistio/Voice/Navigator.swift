@@ -85,11 +85,44 @@ final class Navigator {
         return (part.at, village.nameOf(part: part))
     }
 
+    /// "There's no route there that avoids green slopes. Go there anyway?", waiting for a yes or no on screen or by voice.
+    struct Anyway: Identifiable {
+        let id = UUID()
+        let question: String
+        fileprivate let go: (_ announce: Bool) -> Void
+    }
+    private(set) var anyway: Anyway?
+    /// The skier said yes to the colours on the way to `pending`: not asked again on arrival.
+    private var pendingAnyway = false
+
+    func answerAnyway(_ yes: Bool, announce: Bool = true) {
+        guard let asked = anyway else { return }
+        anyway = nil
+        Diag.log("routing", "anyway", ["yes": yes])
+        if yes { asked.go(announce) }
+        // Asked on arrival: the preview isn't going to start.
+        else if previewArea != nil { stop() }
+    }
+
+    private func ask(_ question: String, go: @escaping (Bool) -> Void) {
+        pending = nil
+        anyway = Anyway(question: question, go: go)
+    }
+
     /// Routes from the current position, or previews from the middle of the area when the skier isn't there yet.
-    /// Always answers on screen: a route, or why there isn't one.
+    /// Always answers on screen: a route, or why there isn't one. A way over colours the skier said no to is asked about
+    /// first (`allowed` then says yes, and `then` follows): false until then.
     @discardableResult
-    func navigate(to destination: Coordinate, name: String, announce: Bool = true, overview: Bool = false) -> Bool {
+    func navigate(to destination: Coordinate, name: String, announce: Bool = true, overview: Bool = false, allowed: Bool = false, then: @escaping () -> Void = {}) -> Bool {
+        anyway = nil
         let sp = model.speech
+        func askFirst(_ r: Route) -> Bool {
+            guard !allowed, let question = RouteAdvice.shared.askAnyway(route: r, sp: sp) else { return false }
+            ask(question) { [weak self] aloud in
+                if self?.navigate(to: destination, name: name, announce: aloud, overview: overview, allowed: true) == true { then() }
+            }
+            return true
+        }
         guard let map = model.map, let router = model.router, let node = map.nearestNode(to: destination) else {
             reply(sp.texts.thatWorksOnceYoureAt); return false
         }
@@ -106,6 +139,7 @@ final class Navigator {
                 "waits": r.steps.filter { $0.wait > 0 }.map { "\($0.wayId):\(Int($0.wait))\($0.liveWait ? "L" : "")" }.joined(separator: ","),
                 "liftsClosed": r.liftsClosed, "liftsOpenAt": r.liftsOpenAt, "liftsClosedAssumed": r.liftsClosedAssumed, "riding": riding?.id, "avoided": r.avoidedSlopes.joined(separator: ","), "profile": profileTag,
                 "ms": Int(Date().timeIntervalSince(t0) * 1000)])
+            if askFirst(r) { return false }
             pending = nil; previewArea = nil
             rerouteGate.reset()
             if overview { showOverview(r, title: name) } else { follow(r, title: name, announce: announce && !r.liftsClosed) }
@@ -119,9 +153,10 @@ final class Navigator {
         guard let r = router.routeFromBase(toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions) else {
             reply(sp.texts.iCantFindAWayTo(name: name)); return false
         }
+        if askFirst(r) { return false }
         stop()
         route = r; title = name; state = .onRoute
-        pending = (destination, name); previewArea = area
+        pending = (destination, name); previewArea = area; pendingAnyway = allowed
         model.watchIfReady?.push()
         reply(sp.texts.directionsToStartOnceYoure(name: name, name2: area))
         return true
@@ -163,7 +198,12 @@ final class Navigator {
             nearbyPanel = NearbyPanel(need: need, options: result.options, away: !inside, area: area, summary: spoken)
         } else if inside, let best = result.best,
            let r = router.route(from: me, riding: ridingLift(at: me), toNode: best.poi.nodeId, profile: model.routingProfile, conditions: model.conditions) {
-            follow(r, title: sp.poiName(poi: best.poi, map: model.map), announce: false)
+            let name = sp.poiName(poi: best.poi, map: model.map)
+            if let question = RouteAdvice.shared.askAnyway(route: r, sp: sp) {
+                ask(question) { [weak self] aloud in _ = self?.navigate(to: best.poi.coordinate, name: name, announce: aloud, allowed: true) }
+                return question
+            }
+            follow(r, title: name, announce: false)
         }
         return spoken
     }
@@ -272,7 +312,7 @@ final class Navigator {
     /// Called for every GPS fix.
     func update(_ point: TrackPoint) {
         if let p = pending, progress == nil, inArea(point.coordinate) {
-            navigate(to: p.destination, name: p.name)
+            navigate(to: p.destination, name: p.name, allowed: pendingAnyway)
             return
         }
         guard let p = progress, route != nil else { return }
@@ -438,6 +478,13 @@ final class Navigator {
     @discardableResult
     func handleVoice(_ text: String, speak: Bool = true) -> String {
         let sp = model.speech
+        // The answer to "Go there anyway?"
+        if anyway != nil, let yes = VoiceCommands.shared.answerYesNo(text: text)?.boolValue {
+            answerAnyway(yes, announce: false)
+            let said = yes ? guide?.start().text ?? lastReply ?? "OK." : "OK."
+            if speak { answer(said) } else { lastReply = said }
+            return said
+        }
         // The answer to "Top or bottom?"
         let asked = askedEnd
         askedEnd = nil
@@ -456,6 +503,8 @@ final class Navigator {
                     reply = sp.texts.iDontKnowWhereYou
                 } else if navigate(to: dest, name: destName ?? sp.texts.yourDestination, announce: false) {
                     reply = guide?.start().text ?? cmd.reply
+                } else if let anyway {
+                    reply = anyway.question
                 } else {
                     reply = sp.texts.theresNoOpenWayTo(destinationName: destName ?? sp.texts.there)
                 }
@@ -490,7 +539,7 @@ final class Navigator {
             model.settings.routePrefs = model.settings.routePrefs.with(changes: cmd.slopeChoices)
             // Already on the way somewhere: plan it again with the new colours.
             if progress != nil, let r = route, let name = title, let map = model.map, Int(r.destinationNode) < map.nodes.count {
-                navigate(to: map.nodes[Int(r.destinationNode)], name: name, announce: false)
+                navigate(to: map.nodes[Int(r.destinationNode)], name: name, announce: false, allowed: true)
                 reply = cmd.reply + " " + model.speech.texts.routeUpdated
             } else {
                 reply = cmd.reply
@@ -505,8 +554,8 @@ final class Navigator {
             reply = cmd.reply
         }
         if speak {
-            // "Top or bottom?" waits for the answer right away.
-            if askedEnd != nil {
+            // "Top or bottom?" and "Go there anyway?" wait for the answer right away.
+            if askedEnd != nil || anyway?.question == reply {
                 lastReply = reply
                 publish(Announcement(text: reply, kind: .info, turn: nil, short: nil))
                 speaker.speak(reply) { [weak self] in self?.listen() }

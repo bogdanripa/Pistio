@@ -13,10 +13,12 @@ import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.LiftHours
 import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Participant
+import app.pistio.core.routing.RouteAdvice
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
+import app.pistio.core.i18n.Speech
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -126,6 +128,11 @@ class RoutingTest {
         val p = SkierProfile.ADVANCED.copy(avoid = setOf(PisteDifficulty.INTERMEDIATE, PisteDifficulty.ADVANCED))
         val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), p, cond.copy(closedWays = closed)))
         assertEquals(listOf("Red 53 Lupului"), r.avoidedSlopes)
+        // Bogdan, 2026-12-24: warn, and let them go there nevertheless.
+        assertEquals("There's no route there that avoids red slopes. Go there anyway?", RouteAdvice.askAnyway(r, Speech.EN))
+        assertEquals("Nu ai cum s-ajungi acolo fără pârtii roșii. Mergi totuși?", RouteAdvice.askAnyway(r, Speech.RO))
+        val rather = p.copy(avoid = emptySet(), preferAvoid = p.avoid)
+        assertNull(RouteAdvice.askAnyway(router.route(SampleResort.top, node(SampleResort.bottom), rather, cond.copy(closedWays = closed))!!, Speech.EN), "rather not isn't no")
     }
 
     @Test

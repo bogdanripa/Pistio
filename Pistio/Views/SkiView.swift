@@ -11,6 +11,7 @@ struct SkiView: View {
     @State private var centredOnMe = false
     @State private var showSearch = false
     @State private var showRoute = false
+    @State private var askAnyway = false
     @State private var zoom: Double = 14
     @State private var stretch = LineNet.stretch(zoom: 14)
     @State private var metresPerPoint: Double = 10
@@ -137,6 +138,21 @@ struct SkiView: View {
             }
         }
         .sheet(isPresented: $showRoute) { routeSheet }
+        // No way there without a colour I said no to: my call. After the sheet it was picked in has gone.
+        .onChange(of: model.navigator.anyway?.id) { _, asked in
+            guard asked != nil else { askAnyway = false; return }
+            showSearch = false
+            Task {
+                try? await Task.sleep(for: .milliseconds(100))
+                model.selectedWay = nil // the search opens the slope's card behind the question
+                try? await Task.sleep(for: .milliseconds(650))
+                askAnyway = model.navigator.anyway != nil
+            }
+        }
+        .alert(model.navigator.anyway?.question ?? "", isPresented: $askAnyway) {
+            Button(model.speech.texts.goThereAnyway) { model.navigator.answerAnyway(true) }
+            Button(model.speech.texts.dontGoThere, role: .cancel) { model.navigator.answerAnyway(false) }
+        }
         // A route picked on screen opens as an itinerary first (steps, time, distance, Start).
         .onChange(of: model.navigator.awaitingStart) { _, waiting in
             // After the slope/place sheet has gone.

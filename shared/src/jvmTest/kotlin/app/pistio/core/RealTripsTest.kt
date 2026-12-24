@@ -25,6 +25,9 @@ class RealTripsTest {
         val router = Router(map)
         val skier = RoutePreferences.INTERMEDIATE.applyTo(SkierProfile.INTERMEDIATE)
         val open = RoutingConditions(1_800_000_000.0)
+        val valleys by lazy {
+            OsmImporter.build("3v", "Les 3 Vallées", java.util.zip.GZIPInputStream(RealTripsTest::class.java.getResourceAsStream("/3vallees-osm.json.gz")!!).bufferedReader().readText())
+        }
     }
 
     /** Schatzi, the bar at the bottom of the slope, where the Silvrettabahn starts. */
@@ -48,6 +51,30 @@ class RealTripsTest {
             assertEquals(listOf("12", "15", "17"), route.steps.filter { it.type != WayType.CONNECTOR }.mapNotNull { sinaia.ways.getValue(it.wayId).ref }.distinct())
             assertTrue(route.steps.filter { it.type == WayType.CONNECTOR }.sumOf { it.distance } < 60)
         }
+    }
+
+    /** Chalet Kaya in Les Menuires to Le Chalet de Pierres in Courchevel, greens on "rather not". Bogdan, 2026-12-24: "thats how i'd go". */
+    @Test
+    fun kayaToChaletDePierres() {
+        val to = valleys.nearestNode(Coordinate(45.4088637, 6.629398))!!
+        val route = Router(valleys).options(Coordinate(45.3142, 6.544), null, to, skier, open).first()
+        val titles = Itinerary.legs(route, valleys.ways).map { it.title }
+        assertEquals(listOf("Boyes", "Bruyères", "Venturon", "Bouvreuil", "Mures Rouges", "Ours", "Pas du Lac", "Combe de la Saulire", "Renards", "Petit Lac", "Biollay"),
+            listOf("Boyes", "Bruyères", "Venturon", "Bouvreuil", "Mures Rouges", "Ours", "Truite", "Pas du Lac", "Combe de la Saulire", "Renards", "Petit Lac", "Biollay")
+                .filter { n -> titles.any { n.lowercase() in it.lowercase() } }, titles.toString())
+        assertTrue(route.duration in 55 * 60.0..70 * 60.0, "${route.duration / 60} min")
+    }
+
+    /**
+     * And back. Not 270 m on foot, 6 m up, to chairlift Biollay: "I would never do this. 99% of the time skiers go down,
+     * not up. you go up only as a last resort" (Bogdan, 2026-12-24). Down the green to the gondola, though greens are "rather not".
+     */
+    @Test
+    fun chaletDePierresToKayaStartsDownhill() {
+        val all = Router(valleys).options(Coordinate(45.4088637, 6.629398), null, valleys.nearestNode(Coordinate(45.3142, 6.544))!!, skier, open)
+        val titles = Itinerary.legs(all.first(), valleys.ways).map { it.title }
+        assertTrue("green Verdons" in titles[0] && "Verdons" in titles[1] && "Vizelle" in titles[2], titles.toString())
+        for (r in all) assertTrue(Itinerary.legs(r, valleys.ways).none { "Biollay" in it.title || "rope tow" in it.title })
     }
 
     private fun options(from: Coordinate, to: Coordinate) = router.options(from, null, map.nearestNode(to)!!, skier, open)

@@ -92,7 +92,7 @@ class Settings(context: Context) {
             fun choice(k: String, d: SlopeChoice) = runCatching { SlopeChoice.valueOf(prefs.getString(k, "")!!) }.getOrDefault(d)
             val base = st.ability.prefs
             st.copy(
-                routePrefs = RoutePreferences(choice("prefBlue", base.blue), choice("prefRed", base.red), choice("prefBlack", base.black)),
+                routePrefs = RoutePreferences(choice("prefGreen", base.green), choice("prefBlue", base.blue), choice("prefRed", base.red), choice("prefBlack", base.black)),
                 askedLevel = prefs.getBoolean("askedLevel", prefs.contains("ability")),
                 nameConfirmed = prefs.getBoolean("nameConfirmed", false),
                 messageRulesAgreed = prefs.getBoolean("messageRulesAgreed", false),
@@ -126,6 +126,7 @@ class Settings(context: Context) {
             .putBoolean("skiDayReminders", s.skiDayReminders)
             .putBoolean("autoStartDay", s.autoStartDay)
             .putBoolean("notifyFriendDays", s.notifyFriendDays)
+            .putString("prefGreen", s.routePrefs.green.name)
             .putString("prefBlue", s.routePrefs.blue.name)
             .putString("prefRed", s.routePrefs.red.name)
             .putString("prefBlack", s.routePrefs.black.name)

@@ -1,16 +1,17 @@
 import SwiftUI
 import Shared
 
-/// Blue / red / black: Fine, Rather not, Avoid. Used in onboarding and Settings.
+/// Green / blue / red / black: Fine, Rather not, Avoid. Used in onboarding and Settings.
 struct RoutePrefsRows: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var settings = model.settings
         let p = settings.routePrefs
-        row(SettingsWords.shared.blue(sp: model.speech), .blue, p.blue) { settings.routePrefs = p.doCopy(blue: $0, red: p.red, black: p.black) }
-        row(SettingsWords.shared.red(sp: model.speech), .red, p.red) { settings.routePrefs = p.doCopy(blue: p.blue, red: $0, black: p.black) }
-        row(SettingsWords.shared.black(sp: model.speech), .black, p.black) { settings.routePrefs = p.doCopy(blue: p.blue, red: p.red, black: $0) }
+        row(SettingsWords.shared.green(sp: model.speech), Color(red: 0.18, green: 0.49, blue: 0.2), p.green) { settings.routePrefs = p.doCopy(green: $0, blue: p.blue, red: p.red, black: p.black) }
+        row(SettingsWords.shared.blue(sp: model.speech), .blue, p.blue) { settings.routePrefs = p.doCopy(green: p.green, blue: $0, red: p.red, black: p.black) }
+        row(SettingsWords.shared.red(sp: model.speech), .red, p.red) { settings.routePrefs = p.doCopy(green: p.green, blue: p.blue, red: $0, black: p.black) }
+        row(SettingsWords.shared.black(sp: model.speech), .black, p.black) { settings.routePrefs = p.doCopy(green: p.green, blue: p.blue, red: p.red, black: $0) }
     }
 
     private func row(_ title: String, _ colour: Color, _ value: SlopeChoice, _ set: @escaping (SlopeChoice) -> Void) -> some View {

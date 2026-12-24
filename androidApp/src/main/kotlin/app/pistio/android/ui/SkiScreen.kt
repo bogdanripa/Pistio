@@ -286,6 +286,7 @@ fun SkiScreen(vm: AppViewModel) {
     val auto = vm.container.autoResort
     val browsing by auto.browsing.collectAsStateWithLifecycle()
     val onLocation by vm.onLocation.collectAsStateWithLifecycle()
+    val anyway by vm.navigator.anyway.collectAsStateWithLifecycle()
     val away by auto.away.collectAsStateWithLifecycle()
     val areaNames by auto.names.collectAsStateWithLifecycle()
     val loadingName by vm.resorts.loadingName.collectAsStateWithLifecycle()
@@ -590,6 +591,15 @@ fun SkiScreen(vm: AppViewModel) {
     }
     problemPoi?.let { p ->
         ModalBottomSheet(onDismissRequest = { problemPoi = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { ReportProblemSheet(vm, poi = p) { problemPoi = null } }
+    }
+    // No way there without a colour I said no to: my call.
+    anyway?.let { a ->
+        AlertDialog(
+            onDismissRequest = { vm.navigator.answerAnyway(false) },
+            text = { Text(a.question, style = MaterialTheme.typography.titleMedium) },
+            confirmButton = { TextButton(onClick = { vm.navigator.answerAnyway(true) }, Modifier.testTag("go_anyway")) { Text(sp.texts.goThereAnyway) } },
+            dismissButton = { TextButton(onClick = { vm.navigator.answerAnyway(false) }) { Text(sp.texts.dontGoThere) } },
+        )
     }
     // A route picked on screen opens as an itinerary first (time, distance, steps, Go).
     LaunchedEffect(route?.awaitingStart) { if (route?.awaitingStart == true) showRoute = true }

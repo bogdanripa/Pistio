@@ -102,7 +102,7 @@ class Elevation private constructor(
         }
 
         /** Rises smaller than this (m) between two points are the terrain data's own wobble. */
-        private const val WOBBLE = 3.0
+        const val WOBBLE = 3.0
 
         private fun measured(map: ResortMap): Elevation {
             val h = map.terrain.toDoubleArray()
@@ -325,22 +325,24 @@ class Elevation private constructor(
          * What an uphill walk costs when choosing a route, as a multiple of the flat: the [uphillTimeFactor], and
          * then more for every metre climbed, since a climb in ski boots, skis on the shoulder, is the leg nobody
          * wants when a lift goes there: 10 m up a 40 m walk ×6.4, 30 m up 230 m ×9.5, at most ×[MAX_UPHILL_WEIGHT].
-         * The ETA uses the time factor alone.
-         *
-         * With the terrain's own heights ([known]) walking is for the flat: a real climb is only for where nothing else
-         * goes, up to ×[MAX_KNOWN_UPHILL_WEIGHT].
+         * The ETA uses the time factor alone. Where the terrain's own heights are known, [climbOnFoot] counts instead.
          */
-        fun uphillRouteWeight(climb: Double, length: Double, known: Boolean = false): Double {
+        fun uphillRouteWeight(climb: Double, length: Double): Double {
             if (climb <= 0 || length <= 0) return 1.0
-            return if (known) min(MAX_KNOWN_UPHILL_WEIGHT, uphillTimeFactor(climb, length) * (1 + climb / KNOWN_CLIMB_SCALE))
-            else min(MAX_UPHILL_WEIGHT, uphillTimeFactor(climb, length) * (1 + climb / CLIMB_SCALE))
+            return min(MAX_UPHILL_WEIGHT, uphillTimeFactor(climb, length) * (1 + climb / CLIMB_SCALE))
         }
 
         /** Every this many metres climbed on foot weighs as much again as the walk itself. */
         const val CLIMB_SCALE = 6.0
         const val MAX_UPHILL_WEIGHT = 20.0
-        const val KNOWN_CLIMB_SCALE = 3.0
-        const val MAX_KNOWN_UPHILL_WEIGHT = 80.0
+
+        /**
+         * What climbing [metres] in one walk weighs when choosing a route (s), on top of its minutes. Bogdan, 2026-12-24:
+         * "99% of the time skiers go down, not up. you go up only as a last resort". So every metre up weighs as much
+         * as [METRE_UP] of slopes and lifts, however gently it rises; the first [WOBBLE] may not even be there.
+         */
+        fun climbOnFoot(metres: Double): Double = maxOf(0.0, metres - WOBBLE) * METRE_UP
+        const val METRE_UP = 600.0
 
         /** "2179", "2179 m", "2,179" (thousands), "1850.5"; null when unreadable or implausible. */
         fun parseEle(v: String?): Double? {
