@@ -24,7 +24,7 @@ settings:
     DEVELOPMENT_TEAM: Y6SUP9Q5H2
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0.10"
-    CURRENT_PROJECT_VERSION: "51"
+    CURRENT_PROJECT_VERSION: "52"
 
 targets:
   Pistio:
@@ -57,6 +57,19 @@ targets:
           subpath: $(CONTENTS_FOLDER_PATH)/Watch
     # The shared Kotlin Multiplatform core (`shared/`) is compiled by Gradle into Shared.framework.
     preBuildScripts:
+      # A Release build without the Google sign-in ids would ship with "Google sign-in isn't configured"
+      # (builds 46-51 did, from checkouts without the gitignored Config/Secrets.xcconfig). Stop it here.
+      - name: Check Google sign-in config (Release)
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "$CONFIGURATION" = "Release" ]; then
+            case "$PISTIO_GOOGLE_IOS_CLIENT_ID" in *.apps.googleusercontent.com) ;; *)
+              echo "error: PISTIO_GOOGLE_IOS_CLIENT_ID is empty: copy Config/Secrets.xcconfig into this checkout (see docs/google-sign-in.md)"; exit 1;; esac
+            case "$PISTIO_GOOGLE_REVERSED_CLIENT_ID" in com.googleusercontent.apps.not-configured|"")
+              echo "error: PISTIO_GOOGLE_REVERSED_CLIENT_ID is not set: copy Config/Secrets.xcconfig into this checkout"; exit 1;; esac
+            case "$PISTIO_GOOGLE_WEB_CLIENT_ID" in *.apps.googleusercontent.com) ;; *)
+              echo "error: PISTIO_GOOGLE_WEB_CLIENT_ID is empty: copy Config/Secrets.xcconfig into this checkout"; exit 1;; esac
+          fi
       - name: Build Kotlin shared framework
         basedOnDependencyAnalysis: false
         script: |
