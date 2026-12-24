@@ -353,6 +353,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
 
 /** Closed until asked for: the voices are the phone's, so this opens its settings. */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun BetterVoiceRow(vm: AppViewModel) {
     val sp = vm.container.speech()
     val context = androidx.compose.ui.platform.LocalContext.current
