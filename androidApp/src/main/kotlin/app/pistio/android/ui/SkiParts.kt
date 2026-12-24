@@ -32,6 +32,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Map
@@ -358,6 +360,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         }
         ToggleRow(SettingsWords.guidance(sp), s.voiceGuidance) { v -> vm.settings.update { it.copy(voiceGuidance = v) } }
         Text(SettingsWords.voiceHelp(sp) + " " + sp.texts.withTheScreenOffA, style = MaterialTheme.typography.bodySmall)
+        BetterVoiceRow(vm)
         SectionTitle(sp.texts.friends)
         ToggleRow(app.pistio.core.social.FriendDayStart.settingTitle(sp.lang), s.notifyFriendDays) { v ->
             vm.settings.update { it.copy(notifyFriendDays = v) }
@@ -380,6 +383,31 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SignOutButton(vm, enabled = !deleting)
         DeleteAccountButton(vm)
         Spacer(Modifier.padding(12.dp))
+    }
+}
+
+/** Closed until asked for. Pistio's own voice once it's here; before that, the phone's voices, in its settings. */
+@Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+private fun BetterVoiceRow(vm: AppViewModel) {
+    val sp = vm.container.speech()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // A button's round corners cut the first letters of a text on two lines.
+    val square = androidx.compose.ui.graphics.RectangleShape
+    var open by remember { mutableStateOf(false) }
+    val own by vm.container.voiceOutput.own.ready.collectAsStateWithLifecycle()
+    TextButton(onClick = { open = !open }, shape = square, contentPadding = PaddingValues(0.dp)) {
+        Text(if (own) SettingsWords.ownVoice(sp) else SettingsWords.betterVoice(sp))
+        Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
+    }
+    if (!open) return
+    Text(if (own) SettingsWords.ownVoiceAbout(sp) else SettingsWords.betterVoiceAndroid(sp), style = MaterialTheme.typography.bodySmall)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (!own) TextButton(onClick = { vm.container.voiceOutput.openPhoneVoices(context) }, shape = square, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.voiceSettings(sp)) }
+        TextButton(onClick = { vm.container.voiceOutput.speak(SettingsWords.voiceSample(sp)) }, shape = square, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.hearVoice(sp)) }
+        if (own) TextButton(onClick = {
+            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SettingsWords.VOICE_TERMS))) }
+        }, shape = square, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.ownVoiceTerms(sp)) }
     }
 }
 

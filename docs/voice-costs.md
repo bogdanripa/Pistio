@@ -9,7 +9,7 @@ Every piece of voice runs on the phone or watch. Pistio pays nothing per request
 | Speech → text | iOS `SFSpeechRecognizer`, Android `SpeechRecognizer`, watch dictation. On-device when the language supports it | none |
 | Understanding ("take me to slope 32", "where is everyone") | `VoiceCommands` in the shared core: rules, no AI | none |
 | Answers, turn-by-turn guidance, regroup updates | shared core (routing, `VoiceGuide`, `Regroup`) | none |
-| Text → speech | iOS `AVSpeechSynthesizer`, Android `TextToSpeech` | none |
+| Text → speech | iOS `AVSpeechSynthesizer`, Android `TextToSpeech`, with the best voice installed on the phone (`PhoneVoices`). Settings → Voice says how to get a better one. Once downloaded (Shared `VoiceDownload`: after the first sentence, on Wi-Fi, battery above 70%), Pistio's own voice (Supertonic 3, 137 MB, on the phone) speaks instead | none |
 
 This also means voice works with no signal, which is normal on a mountain. Anything that matters for
 safety (guidance, "where is everyone", wrong-turn and stopped-skier alerts) must **stay on the device and
@@ -93,3 +93,15 @@ alerts. They're local and free to run anyway.
 Only requests the parser doesn't understand would ever leave the phone, and only under a cloud plan. Say
 so in the privacy policy, and ask before using any request to improve the parser or build evals. Store
 counts, not audio.
+
+## Pistio's own voice: on, tests only, off
+
+`site/voice/1.json` decides, without a new app build (merge a change to `main`; apps look every 6 hours at most):
+
+- `"everyone": false`: only TestFlight and developer builds download it.
+- `"everyone": true`: everybody, by the rules in Shared `VoiceDownload`.
+- the whole file replaced by `{"off": true}`: nobody downloads it, and phones that have it delete it and go back
+  to the phone's own voice.
+
+The voice files are assets of the GitHub release `voice-1`, checked against the checksums in the manifest. The
+licence (Open RAIL-M) travels with them.

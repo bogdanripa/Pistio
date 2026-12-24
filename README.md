@@ -295,7 +295,7 @@ Romanian talks like a friend: always "tu", short, and with the English words ski
 > "Sus, ține stânga spre pârtia roșie 53, Lupului."
 > "Ultima locație de la Dan: acum 11 minute, pe pârtia roșie 53, Lupului."
 
-Text-to-speech uses a Romanian voice (`ro-RO`), and recognition listens in the chosen language. Commands are
+Text-to-speech uses the best English or Romanian voice installed on the phone, and recognition listens in the chosen language. Commands are
 understood in both languages either way. Siri has no Romanian, so its phrases are English only.
 
 Every text lives in **`shared/strings/en.json`** and **`ro.json`**, used by both apps and the watches:

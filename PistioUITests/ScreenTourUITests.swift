@@ -356,10 +356,20 @@ final class ScreenTourUITests: XCTestCase {
         }
         guard tap("settings") else { return }
         shot("settings")
+        var betterVoice = false
         for i in 1...7 {
             pageDown()
             shot("settings-\(i)")
+            if !betterVoice, tap("getABetterVoice", required: false) {
+                betterVoice = true
+                // The opened text is below the row: a quarter of a screen down.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
+                           withVelocity: .default, thenHoldForDuration: 0.5)
+                shot("settings-better-voice")
+            }
         }
+        XCTAssertTrue(betterVoice, "Settings: \"Get a better voice\" never came on the screen")
         if tap("signOutTitle", required: false) {
             question("sign-out-question") { tap("signOutTitle") }
             dismissDialog()
@@ -505,9 +515,14 @@ final class ScreenTourUITests: XCTestCase {
         _ = tap(id: "back") // an event's page has no tab bar
         tab(4)
         guard tap("settings") else { return }
+        var betterVoice = false
         for i in 1...9 {
             pageDown()
             shot("settings-largest-text-\(i)")
+            if !betterVoice, tap("getABetterVoice", required: false) {
+                betterVoice = true
+                shot("settings-better-voice-largest-text")
+            }
         }
     }
 
