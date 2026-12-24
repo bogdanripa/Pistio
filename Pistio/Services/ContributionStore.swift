@@ -16,7 +16,8 @@ final class ContributionStore {
     private var url: URL { FileStore.directory("community").appendingPathComponent("contributions.json") }
 
     func load() {
-        let saved = FileStore.read(url) { try PistioJson.shared.decodeContributions(s: $0) } ?? []
+        // Screenshots: launch with -demoNothingSaid YES to start with nothing reported or corrected.
+        let saved = UserDefaults.standard.bool(forKey: "demoNothingSaid") ? [] : FileStore.read(url) { try PistioJson.shared.decodeContributions(s: $0) } ?? []
         book = PistioCore.shared.contributionBook(initial: saved)
         changed()
     }

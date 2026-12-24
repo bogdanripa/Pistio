@@ -1,53 +1,112 @@
 import SwiftUI
 import Shared
 
-/// A row that swipes left to a red "Not here". The swipe is a sideways scroll view of its own, so a finger that starts on
-/// the row still scrolls the page (a drag gesture here held the page still). VoiceOver offers it as an action.
-/// For rows in a scroll view; a `List` has its own swipe actions.
+/// A row that swipes left to a red "Not here": a short swipe shows the button, a long one does it. VoiceOver offers it
+/// as an action. For rows in a scroll view; a `List` has its own swipe actions.
 struct SwipeAway<Content: View>: View {
     let label: String
     let away: () -> Void
     let tap: () -> Void
     @ViewBuilder let content: () -> Content
-    @State private var at: Part? = .row
+    @State private var open = false
+    @State private var drag: CGFloat = 0
     @State private var done = 0
     @ScaledMetric(relativeTo: .body) private var button: CGFloat = 112
 
-    private enum Part { case row, button }
-
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 0) {
-                content()
-                    .contentShape(Rectangle())
-                    .onTapGesture { if at == .button { withAnimation(.snappy) { at = .row } } else { tap() } }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { tap() }
-                    .accessibilityAction(named: Text(label)) { go() }
-                    .accessibilityIdentifier("spotRow")
-                    .containerRelativeFrame(.horizontal)
-                    .id(Part.row)
-                Button(action: go) {
-                    Text(label).font(.body(15, .heavy)).foregroundStyle(Color.brandNight).multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.7).padding(.horizontal, 8)
-                        .frame(width: min(button, 180)).frame(maxHeight: .infinity).background(Color.brandSignal).contentShape(Rectangle())
+        let reach = min(button, 180)
+        let x = min(0, (open ? -reach : 0) + drag)
+        content()
+            .contentShape(Rectangle())
+            .onTapGesture { if open { withAnimation(.snappy) { open = false } } else { tap() } }
+            .offset(x: x)
+            .background(alignment: .trailing) {
+                if x < 0 {
+                    ZStack(alignment: .trailing) {
+                        Color.brandSignal
+                        Button(action: go) {
+                            Text(label).font(.body(15, .heavy)).foregroundStyle(Color.brandNight).multilineTextAlignment(.center)
+                                .minimumScaleFactor(0.7).padding(.horizontal, 8)
+                                .frame(width: reach).frame(maxHeight: .infinity).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("notHere")
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("notHere")
-                .id(Part.button)
             }
-            .scrollTargetLayout()
-        }
-        .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $at, anchor: .trailing) // the part whose end is at the row's end
-        .scrollIndicators(.hidden)
-        .sensoryFeedback(.success, trigger: done)
+            .clipped()
+            .background(SidewaysPan(moved: { drag = $0 }, ended: { moved, width in
+                let end = (open ? -reach : 0) + moved
+                if end < -width * 0.6 { go() } else { withAnimation(.snappy) { drag = 0; open = end < -reach / 2 } }
+            }))
+            .sensoryFeedback(.success, trigger: done)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { tap() }
+            .accessibilityAction(named: Text(label)) { away() }
     }
 
     private func go() {
         done += 1
-        withAnimation(.snappy) { at = .row; away() }
+        withAnimation(.snappy) { drag = 0; open = false; away() }
+    }
+}
+
+/// Sideways swipes that start on the view it's behind. It listens on the page's own scroll view and only begins when the
+/// finger goes clearly sideways: a SwiftUI drag gesture on the row kept the page from scrolling from there.
+private struct SidewaysPan: UIViewRepresentable {
+    /// How far the finger is from where it began.
+    let moved: (CGFloat) -> Void
+    /// That when it's lifted, and how wide the row is.
+    let ended: (CGFloat, CGFloat) -> Void
+
+    func makeUIView(context: Context) -> Anchor { Anchor() }
+
+    func updateUIView(_ view: Anchor, context: Context) {
+        view.moved = moved
+        view.ended = ended
+    }
+
+    final class Anchor: UIView, UIGestureRecognizerDelegate {
+        var moved: (CGFloat) -> Void = { _ in }
+        var ended: (CGFloat, CGFloat) -> Void = { _, _ in }
+        private lazy var pan: UIPanGestureRecognizer = {
+            let p = UIPanGestureRecognizer(target: self, action: #selector(panned))
+            p.maximumNumberOfTouches = 1
+            p.delegate = self
+            return p
+        }()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            pan.view?.removeGestureRecognizer(pan)
+            guard window != nil else { return }
+            var page = superview
+            while let p = page, !(p is UIScrollView) { page = p.superview }
+            page?.addGestureRecognizer(pan)
+        }
+
+        override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
+            let v = pan.velocity(in: self), t = pan.translation(in: self), at = pan.location(in: self)
+            return abs(v.x) > abs(v.y) * 1.5 && bounds.contains(CGPoint(x: at.x - t.x, y: at.y - t.y))
+        }
+
+        @objc private func panned() {
+            switch pan.state {
+            case .began, .changed: moved(pan.translation(in: self).x)
+            case .ended: ended(pan.translation(in: self).x, bounds.width)
+            case .cancelled, .failed: ended(0, bounds.width)
+            default: break
+            }
+        }
     }
 }
 
@@ -71,6 +130,7 @@ struct SpotRows: View {
                             line(r, undo: said)
                         } else if let w = r.ways.first {
                             SwipeAway(label: sp.texts.notHere, away: { away(w) }, tap: { pick(w) }) { line(r, undo: nil) }
+                                .accessibilityIdentifier("spotRow")
                         }
                     }
                 }

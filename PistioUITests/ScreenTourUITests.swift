@@ -395,14 +395,14 @@ final class ScreenTourUITests: XCTestCase {
 
     /// Dotted: the slopes and lifts that are closed today, and nothing else. A route's lifts and walks are whole lines.
     func test14_closed_today() {
-        launch(["-demoClosed", "YES", "-zoomTo", "47.165,11.805,4500", "-zoomAfter", "20"])
+        launch(["-demoClosed", "YES", "-demoNothingSaid", "YES", "-zoomTo", "47.165,11.805,4500", "-zoomAfter", "20"]) // what test03 took off the map would leave no way there
         guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
         sleep(25)
         shot("ski-closed-today")
         guard tap(id: "topSearch") else { return }
         let field = app.searchFields.firstMatch
         guard here(field, 5) else { return XCTFail("nothing to type in") }
-        typeText(in: field, "Rastkogel") // not the Panoramaabfahrt: test03 says that one is closed for good, and it leaves the search
+        typeText(in: field, "Rastkogel")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
         guard here(row, 10) else { return XCTFail("the slope isn't found") }
         row.tap()
