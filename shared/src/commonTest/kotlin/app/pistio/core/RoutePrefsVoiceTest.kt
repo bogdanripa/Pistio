@@ -1,7 +1,9 @@
 package app.pistio.core
 
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.routing.RoutePreferences
+import app.pistio.core.routing.SkierProfile
 import app.pistio.core.routing.SlopeChoice
 import app.pistio.core.voice.VoiceCommands
 import app.pistio.core.voice.VoiceIntent
@@ -38,8 +40,29 @@ class RoutePrefsVoiceTest {
 
     @Test
     fun allow() {
-        assertEquals(mapOf("blue" to SlopeChoice.ALLOW, "red" to SlopeChoice.ALLOW, "black" to SlopeChoice.ALLOW), choices("allow all slopes"))
+        assertEquals(mapOf("green" to SlopeChoice.ALLOW, "blue" to SlopeChoice.ALLOW, "red" to SlopeChoice.ALLOW, "black" to SlopeChoice.ALLOW), choices("allow all slopes"))
         assertEquals(mapOf("black" to SlopeChoice.ALLOW), choices("black slopes are fine"))
+    }
+
+    /** Green has its own choice (Bogdan, 2026-12-24: "especially for those with snowboards"), rather not by default, fine for beginners. */
+    @Test
+    fun greenSlopes() {
+        assertEquals(mapOf("green" to SlopeChoice.AVOID), choices("no green slopes"))
+        assertEquals(mapOf("green" to SlopeChoice.PREFER_AVOID), choices("prefer not green slopes"))
+        assertEquals(mapOf("green" to SlopeChoice.PREFER_AVOID), choices("mai bine fără pârtii verzi", Speech.RO))
+        assertEquals("OK, I'll keep you off green slopes.", VoiceCommands.parse("no green slopes", null).reply)
+        assertEquals(listOf(SlopeChoice.ALLOW, SlopeChoice.PREFER_AVOID, SlopeChoice.PREFER_AVOID),
+            listOf(RoutePreferences.BEGINNER, RoutePreferences.INTERMEDIATE, RoutePreferences.ADVANCED).map { it.green })
+        val p = RoutePreferences.INTERMEDIATE.with(choices("prefer not green slopes")).applyTo(SkierProfile.INTERMEDIATE)
+        assertEquals(setOf(PisteDifficulty.NOVICE, PisteDifficulty.ADVANCED, PisteDifficulty.EXPERT), p.preferAvoid)
+        assertEquals(setOf(PisteDifficulty.EASY), RoutePreferences(blue = SlopeChoice.AVOID).applyTo(SkierProfile.INTERMEDIATE).avoid)
+    }
+
+    @Test
+    fun yesOrNo() {
+        for (t in listOf("Yes", "yes please", "OK, go there anyway", "Da", "hai, mergem")) assertEquals(true, VoiceCommands.answerYesNo(t), t)
+        for (t in listOf("No", "no thanks", "Nu, mersi", "renunță")) assertEquals(false, VoiceCommands.answerYesNo(t), t)
+        for (t in listOf("", "no green slopes", "take me to red 53", "please")) assertEquals(null, VoiceCommands.answerYesNo(t), t)
     }
 
     @Test
@@ -51,7 +74,7 @@ class RoutePrefsVoiceTest {
     @Test
     fun appliedToPreferences() {
         val p = RoutePreferences.BEGINNER.with(choices("prefer red over black"))
-        assertEquals(RoutePreferences(red = SlopeChoice.ALLOW, black = SlopeChoice.PREFER_AVOID), p)
+        assertEquals(RoutePreferences(green = SlopeChoice.ALLOW, red = SlopeChoice.ALLOW, black = SlopeChoice.PREFER_AVOID), p)
         assertEquals("OK, I'll keep you off black slopes.", VoiceCommands.parse("avoid black slopes", null).reply)
     }
 }

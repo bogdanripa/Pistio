@@ -316,6 +316,12 @@ final class ProblemStore {
         flush()
     }
 
+    /// I took `c` back: what's still waiting about it isn't sent, and if it's gone already, the team hears so.
+    func takeBack(_ c: Contribution) {
+        if outbox.takeBack(contributionId: c.id) { FileStore.writeText(outbox.encode(), to: url) }
+        else { submit(ProblemReport.companion.takenBack(c: c, client: ProblemReport.client, now: Date().epoch)) }
+    }
+
     /// Sends what's waiting, oldest first. After a report, once signed in, and when the connection is back.
     func flush() {
         guard !sending, outbox.next() != nil, Connectivity.shared.online else { return }

@@ -113,6 +113,8 @@ data class MapWay(
 
     val length: Double get() = Geo.pathLength(geometry)
     val isLift: Boolean get() = type == WayType.LIFT
+    /** A lift's number and name without the section it is: Silvrettabahn I and II are both "A1 Silvrettabahn". */
+    val liftName: String get() = listOfNotNull(ref, name).joinToString(" ").replace(LIFT_SECTION, "").trim()
     val isNamed: Boolean get() = name != null || ref != null
 
     /**
@@ -147,6 +149,16 @@ data class MapWay(
             WayType.CONNECTOR -> "connector"
         }
 }
+
+/** " I", " 2" at the end of a lift's name: which of its sections it is. */
+internal val LIFT_SECTION = Regex("""\s+(?:I{1,3}|IV|[1-4])$""")
+
+/** In a village, where Pistio will send people on foot from one lift to another: up to this far (m), */
+internal const val VILLAGE_WALK = 900.0
+/** through streets rather than in a straight line. */
+internal const val STREET_DETOUR = 1.3
+/** Ids of the walks between two sides of a town that no slope or lift joins ([OsmImporter]). */
+internal const val VILLAGE_LINK = "village-walk-"
 
 internal fun String.capitalizeFirst() = replaceFirstChar { it.uppercaseChar() }
 
@@ -206,6 +218,10 @@ data class MapEdge(
     val boardsLift: Boolean,
 )
 
+/** The slope or lift [wayId] isn't at [at], says the skier whose map this is. */
+@Serializable
+data class NotHereMark(val wayId: String, val at: Coordinate)
+
 /** How far apart (m) two pieces of one slope can be drawn, as where a lift line or a road cuts it. */
 private const val SLOPE_PIECE_GAP = 60.0
 
@@ -226,6 +242,12 @@ data class ResortMap(
     val heightMarks: List<HeightMark> = emptyList(),
     /** The towns this area goes across, the best known first; empty when it has only one ([Towns.across]). */
     val towns: List<Town> = emptyList(),
+    /** The terrain's height (m) at each of [nodes], from our server's map files; empty when the file doesn't have them. */
+    val terrain: List<Double> = emptyList(),
+    /** Every town, village and hamlet on the map; [villages] has the ones you can get to. */
+    val settlements: List<Settlement> = emptyList(),
+    /** What the skier said isn't where the map has it; the way onto it there is already gone from [edges]. */
+    val notHere: List<NotHereMark> = emptyList(),
 ) {
     /** Every node's height, estimated from the map alone (tagged heights, lifts going up, slopes going down). */
     val elevation: Elevation by lazy { Elevation.of(this) }
@@ -245,9 +267,11 @@ data class ResortMap(
     internal val liftEnds: List<LiftEnds> by lazy {
         val heights = runCatching { elevation }.getOrNull()
         val liftIds = ways.values.filter { it.type == WayType.LIFT }.map { it.id }.toSet()
-        edges.filter { it.wayId in liftIds }.groupBy { it.wayId }.map { (_, es) ->
-            val first = es.first().from
-            val last = es.last().to
+        edges.filter { it.wayId in liftIds }.groupBy { it.wayId }.map { (id, es) ->
+            // By where the line ends, not by the first and last edge: two-way lifts and middle stations have more of them.
+            val line = ways.getValue(id).geometry
+            val first = es.firstOrNull { nodes[it.from] == line.firstOrNull() }?.from ?: es.first().from
+            val last = es.firstOrNull { nodes[it.to] == line.lastOrNull() }?.to ?: es.last().to
             val a = heights?.height(first)
             val b = heights?.height(last)
             if (a != null && b != null && a > b) LiftEnds(nodes[last], b, nodes[first], a)
@@ -286,6 +310,9 @@ data class ResortMap(
     val catalog: List<MapWay> by lazy {
         ways.values.filter { it.type != WayType.CONNECTOR && !it.closedForGood }.sortedWith(compareBy(NaturalOrder) { it.displayName })
     }
+
+    /** The villages the slopes and lifts reach, with their parts. */
+    val villages: List<Village> by lazy { Villages.of(this) }
 
     /** Search by name, number or colour ("53", "red", "Kanzel", "red 53"). */
     fun search(query: String): List<MapWay> {

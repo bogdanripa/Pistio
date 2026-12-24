@@ -95,6 +95,20 @@ class LiftQueueTest {
     }
 
     @Test
+    fun aRideOnlyProvesALiftRunsWhenNoOtherLiftGoesAlongIt() {
+        val first = ride(0.0)
+        val points = first + lap(first.last().time + 1, wait = 120)
+        fun on(map: app.pistio.core.map.ResortMap) = LiftQueueDetector(map).detect(points).last()
+        // The sample's other lifts only meet it or cross it.
+        val q = on(map)
+        assertEquals(fortini.id to true, q.liftId to q.alone)
+        assertTrue("\"alone\":true" in Telemetry.queuesBody("sample", listOf(q)))
+        // The old lift, still on the map 40 m beside the new one.
+        val old = fortini.copy(id = "old", geometry = fortini.geometry.map { it.copy(longitude = it.longitude + 0.0005) })
+        assertEquals(false, on(map.copy(ways = map.ways + (old.id to old))).alone)
+    }
+
+    @Test
     fun skiingStraightOntoTheLiftIsAWalkOn() {
         val first = ride(0.0)
         val d = day(first + lap(first.last().time + 1, wait = 15))

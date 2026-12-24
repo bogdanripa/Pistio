@@ -271,6 +271,22 @@ class ContributionRepository(filesDir: File, private val scope: CoroutineScope) 
         onSubmit(c)
     }
     fun confirm(id: String, user: String) = change { confirm(id, user, Time.now()) }
+    /** Takes back a "not here" or a slope I added: as if it was never said. */
+    fun remove(c: Contribution) = change { remove(c.id) }
+    /** The slopes and lifts I added that [track] has now been down or up: on my map from here on. */
+    suspend fun drawAdded(track: List<app.pistio.core.TrackPoint>, map: ResortMap) {
+        val mine = _all.value
+        if (app.pistio.core.community.MapFixes.waiting(mine, map.id).isEmpty()) return
+        val drawn = kotlinx.coroutines.withContext(Dispatchers.Default) { app.pistio.core.community.MapFixes.drawn(mine, track, map) }
+        for (c in drawn) {
+            if (_all.value.none { it.id == c.id }) continue // taken back meanwhile
+            change { replace(c, Time.now()) }
+            val m = app.pistio.core.community.MapFixes.missing(c)
+            app.pistio.android.Diag.log("map_fix", "drawn", mapOf("lift" to m?.lift, "points" to m?.line?.size,
+                "length" to m?.line?.let { app.pistio.core.Geo.pathLength(it).toInt() }))
+            onSubmit(c)
+        }
+    }
     fun dispute(id: String, user: String) = change { dispute(id, user, Time.now()) }
     /** What [user] says about a slope or lift that may be closed for good. */
     fun closedForGood(way: app.pistio.core.map.MapWay, answer: app.pistio.core.community.ClosedAnswer, map: ResortMap, user: String) =

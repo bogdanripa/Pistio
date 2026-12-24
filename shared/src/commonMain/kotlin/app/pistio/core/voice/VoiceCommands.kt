@@ -10,6 +10,8 @@ import app.pistio.core.map.Places
 import app.pistio.core.map.Fuzzy
 import app.pistio.core.routing.Need
 import app.pistio.core.map.ResortMap
+import app.pistio.core.map.Village
+import app.pistio.core.map.Villages
 import app.pistio.core.map.WayType
 import app.pistio.core.map.LiftType
 import app.pistio.core.i18n.Speech
@@ -57,7 +59,9 @@ data class VoiceCommand(
     val stepFree: Boolean = false,
     /** NAVIGATE: the seeded local name that was understood ("Spinale", "5 Laghi"). */
     val place: Place? = null,
-    /** SET_ROUTE_PREFS: "blue" / "red" / "black" → what the skier now wants for that colour. */
+    /** NAVIGATE: a village was named; which of its parts to ski to depends on where the skier is ([app.pistio.core.routing.Router.nearestPart]). */
+    val village: Village? = null,
+    /** SET_ROUTE_PREFS: "green" / "blue" / "red" / "black" → what the skier now wants for that colour. */
     val slopeChoices: Map<String, app.pistio.core.routing.SlopeChoice> = emptyMap(),
 ) {
     /** The [Need] behind a FIND_* intent. */
@@ -165,6 +169,7 @@ object VoiceCommands {
             if (alias != null && AliasBook.normalise(normaliseNumbers(t)) == AliasBook.normalise(alias.phrase)) return resolve(t, map, s)
             val bare = Places.fold(normaliseNumbers(t))
             val place = Places.match(normaliseNumbers(t), map.places)
+            if (villageNamed(t, map) != null) return resolve(t, map, s)
             if (place != null && (listOf(place.name) + place.spoken).any { Fuzzy.close(bare, Places.fold(it)) || Places.fold(it) == bare }) return resolve(t, map, s)
         }
 
@@ -203,6 +208,29 @@ object VoiceCommands {
         val end = WayEnds.parse(text) ?: return null
         return endOf(way, end, text, s, s.nickname(way) ?: s.shortName(way))
     }
+
+    /** The skier's answer to "Go there anyway?": true, false, or null when it isn't one (then it's a new command). */
+    fun answerYesNo(text: String): Boolean? {
+        val words = Places.fold(text).split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
+        val told = words.filter { it !in politeWords }
+        return when {
+            words.isEmpty() -> null
+            told.isNotEmpty() && told.all { it in yesWords } -> true
+            told.isNotEmpty() && told.all { it in noWords } -> false
+            else -> null
+        }
+    }
+    private val yesWords = setOf("yes", "yeah", "yep", "sure", "ok", "okay", "go", "da", "sigur", "hai", "mergem", "mergi", "bine")
+    private val noWords = setOf("no", "nope", "cancel", "don", "dont", "t", "nu", "renunta", "lasa")
+    private val politeWords = setOf("please", "thanks", "there", "anyway", "te", "rog", "acolo", "totusi", "mersi")
+
+    /** "Samnaun", "the village of Samnaun": a village, unless a slope or lift has exactly that name. */
+    private fun villageNamed(said: String, map: ResortMap): Village? {
+        val name = Places.fold(said).split(' ').filter { it !in filler && it !in villageWords }.joinToString(" ")
+        if (map.catalog.any { w -> w.name?.let { Places.fold(it) == name } == true }) return null
+        return Villages.find(name, map)
+    }
+    private val villageWords = setOf("village", "town", "resort", "satul", "sat", "orasul", "oras", "statiunea", "statiune", "centru", "centrul")
 
     /** Finds the slope, lift or meeting point the skier means, nicknames first. */
     fun resolve(target: String, map: ResortMap, speech: Speech): VoiceCommand {
@@ -247,6 +275,10 @@ object VoiceCommands {
         }
         val terms = words.filter { it !in pisteWords && it !in liftWords && it !in filler && it != "car" }
         if (terms.isEmpty()) return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.whichSlopeOrLift, query = target)
+
+        villageNamed(target, map)?.let { v ->
+            return VoiceCommand(VoiceIntent.NAVIGATE, s.texts.navigatingTo(v.name), target, null, v.parts.first().at, v.name, village = v)
+        }
 
         val candidates = map.catalog.filter {
             when {
@@ -306,6 +338,7 @@ object VoiceCommands {
     }
 
     private val colourWords = listOf(
+        "green" to Regex("\\b(green|greens|verde|verzi|verzile)\\b"),
         "blue" to Regex("\\b(blue|blues|albastr\\w*)\\b"),
         "red" to Regex("\\b(red|reds|ro[sș]ii|ro[sș]ie|ro[sș]iile)\\b"),
         "black" to Regex("\\b(black|blacks|negr\\w*|neagr\\w*)\\b"),
@@ -333,7 +366,7 @@ object VoiceCommands {
         val allow = any(" allow", " fine", " ok ", " okay", " happy with", " include", " accept", " can do", " permi", " e bine", " sunt bune",
             " merg pe ", " pot ")
         choices = when {
-            all && (allow || !avoid) -> mapOf("blue" to SlopeChoice.ALLOW, "red" to SlopeChoice.ALLOW, "black" to SlopeChoice.ALLOW)
+            all && (allow || !avoid) -> mapOf("green" to SlopeChoice.ALLOW, "blue" to SlopeChoice.ALLOW, "red" to SlopeChoice.ALLOW, "black" to SlopeChoice.ALLOW)
             prefer && !rather && found.size >= 2 -> mapOf(found[0] to SlopeChoice.ALLOW, found[1] to SlopeChoice.PREFER_AVOID)
             rather -> found.associateWith { SlopeChoice.PREFER_AVOID }
             avoid -> found.associateWith { SlopeChoice.AVOID }
@@ -344,9 +377,9 @@ object VoiceCommands {
     }
 
     private fun prefsReply(c: Map<String, SlopeChoice>, s: Speech): String {
-        fun name(k: String) = when (k) { "blue" -> s.texts.blue; "red" -> s.texts.red; else -> s.texts.black }
+        fun name(k: String) = when (k) { "green" -> s.texts.green; "blue" -> s.texts.blue; "red" -> s.texts.red; else -> s.texts.black }
         fun list(choice: SlopeChoice) = c.filterValues { it == choice }.keys.map(::name).let { s.names(it) }
-        if (c.size == 3 && c.values.all { it == SlopeChoice.ALLOW }) return s.texts.okEverySlopeColourIs
+        if (c.size == 4 && c.values.all { it == SlopeChoice.ALLOW }) return s.texts.okEverySlopeColourIs
         return listOfNotNull(
             c.values.any { it == SlopeChoice.AVOID }.takeIf { it }?.let { s.texts.okIllKeepYouOff(list(SlopeChoice.AVOID)) },
             c.values.any { it == SlopeChoice.PREFER_AVOID }.takeIf { it }?.let { s.texts.illUseSlopesOnlyWhen(list(SlopeChoice.PREFER_AVOID)) },

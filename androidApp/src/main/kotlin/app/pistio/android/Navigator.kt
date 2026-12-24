@@ -105,14 +105,50 @@ class Navigator(
     /** Away from the ski area: where to start guiding once the skier gets there. */
     private var pending: Pair<Coordinate, String>? = null
 
+    /** "Samnaun" is any of its parts: the one that's the fastest to get to from here, with its name ("Samnaun Laret"). */
+    private fun nearestPart(village: app.pistio.core.map.Village): Pair<Coordinate, String>? {
+        val router = mapState.value?.second ?: return null
+        val me = tracker.state.value.lastPoint?.coordinate?.takeIf { inArea(it) } ?: return null
+        val part = router.nearestPart(me, ridingLift(me), village, profile(), conditions())
+        return part.at to village.nameOf(part)
+    }
+
     private fun inArea(c: Coordinate?): Boolean = c != null && mapState.value?.first?.boundingBox?.contains(c) == true
+
+    /** "There's no route there that avoids green slopes. Go there anyway?", waiting for a yes or no on screen or by voice. */
+    class Anyway(val question: String, internal val go: (announce: Boolean) -> Unit)
+    private val _anyway = MutableStateFlow<Anyway?>(null)
+    val anyway: StateFlow<Anyway?> = _anyway.asStateFlow()
+    /** The skier said yes to [pending]'s colours: not asked again on arrival. */
+    private var pendingAnyway = false
+
+    fun answerAnyway(yes: Boolean, announce: Boolean = true) {
+        val asked = _anyway.value ?: return
+        _anyway.value = null
+        Diag.log("routing", "anyway", mapOf("yes" to yes))
+        if (yes) asked.go(announce)
+        // Asked on arrival: the preview isn't going to start.
+        else if (_active.value?.previewArea != null) stop()
+    }
+
+    private fun ask(question: String, go: (Boolean) -> Unit) {
+        pending = null
+        _anyway.value = Anyway(question, go)
+    }
 
     /**
      * Routes from the current position, or previews from the middle of the ski area when the skier isn't there
      * yet (guidance then starts on arrival). Always answers on screen: a route, or why there isn't one.
+     * A way over colours the skier said no to is asked about first ([anyway] then says yes, and [then] follows): false until then.
      */
-    fun navigateTo(destination: Coordinate, name: String, announce: Boolean = true, overview: Boolean = false): Boolean {
+    fun navigateTo(destination: Coordinate, name: String, announce: Boolean = true, overview: Boolean = false, anyway: Boolean = false, then: () -> Unit = {}): Boolean {
+        _anyway.value = null
         val s = speech()
+        fun askFirst(route: Route): Boolean {
+            val question = (if (anyway) null else app.pistio.core.routing.RouteAdvice.askAnyway(route, s)) ?: return false
+            ask(question) { aloud -> if (navigateTo(destination, name, aloud, overview, anyway = true)) then() }
+            return true
+        }
         val (map, router) = mapState.value ?: run { reply(s.texts.thatWorksOnceYoureAt); return false }
         val node = map.nearestNode(destination) ?: run { reply(s.texts.iCantFindOnThe(name)); return false }
         val me = tracker.state.value.lastPoint?.coordinate
@@ -127,6 +163,7 @@ class Navigator(
             Diag.log("routing", "route", mapOf("to" to name, "toNode" to node, "from" to me, "eta" to route.duration,
                 "distance" to route.distance, "steps" to route.steps.map { it.wayId }, "waits" to route.steps.filter { it.wait > 0 }.map { "${it.wayId}:${it.wait.toInt()}${if (it.liveWait) "L" else ""}" },
                 "liftsClosed" to route.liftsClosed, "liftsOpenAt" to route.liftsOpenAt, "liftsClosedAssumed" to route.liftsClosedAssumed, "riding" to riding?.id, "avoided" to route.avoidedSlopes, "profile" to profileTag(), "ms" to (System.nanoTime() - t0) / 1_000_000))
+            if (askFirst(route)) return false
             pending = null
             rerouteGate.reset()
             if (overview) {
@@ -134,13 +171,15 @@ class Navigator(
                 _active.value = ActiveRoute(route, name, remainingSeconds = route.duration, awaitingStart = true)
             } else follow(route, name, announce && !route.liftsClosed)
             if (route.liftsClosed) app.pistio.core.routing.RouteAdvice.closedReply(route, name, s)?.let { reply(it) }
-            else if (route.avoidedSlopes.isNotEmpty()) reply(s.texts.onlyWayThereIncludes(route.avoidedSlopes.joinToString()))
+            else app.pistio.core.routing.RouteAdvice.avoidedLine(route, s)?.let { reply(it) }
             return true
         }
         val route = router.routeFromBase(node, profile(), conditions())
             ?: run { reply(s.texts.iCantFindAWayTo(name)); return false }
+        if (askFirst(route)) return false
         stop()
         pending = destination to name
+        pendingAnyway = anyway
         _active.value = ActiveRoute(route, name, previewArea = map.name)
         reply(s.texts.directionsToStartOnceYoure(name = name, name2 = map.name))
         return true
@@ -174,6 +213,32 @@ class Navigator(
 
     private fun profileTag(): String = profile().let { p ->
         "${settings.current.ability.name.lowercase()} cruise=${"%.2f".format(p.cruisingSpeed)} pace=${p.pace.entries.joinToString { "${it.key}:${"%.2f".format(it.value)}" }} walk=${"%.2f".format(p.walkPace)} lifts=${p.liftDeadTime.entries.joinToString { "${it.key}:${it.value.toInt()}" }}"
+    }
+
+    private var replanNext = false
+
+    /** Something I took off the map is about to come back: the way there is planned again once it has. */
+    fun replanOnNextMap() { replanNext = _active.value != null }
+
+    /** The map changed under the route ("not here", off my map): if the way goes over what's gone, plan another. */
+    fun mapChanged() {
+        val a = _active.value ?: return
+        val (map, router) = mapState.value ?: return
+        val again = replanNext
+        replanNext = false
+        if (a.state == RouteProgress.State.ARRIVED) return
+        if (a.faster?.let { app.pistio.core.community.MapFixes.breaks(it, map) } == true) _active.value = a.copy(faster = null, fasterLine = null)
+        if (!again && !app.pistio.core.community.MapFixes.breaks(a.shown, map)) return
+        val node = a.route.geometry.lastOrNull()?.let { map.nearestNode(it) } ?: return
+        val me = tracker.state.value.lastPoint?.coordinate
+        val r = if (a.previewArea == null && me != null && inArea(me)) router.directions(me, ridingLift(me), node, profile(), conditions())
+            else router.routeFromBase(node, profile(), conditions())
+        Diag.log("routing", "map_changed", mapOf("rerouted" to (r != null), "undo" to again, "eta" to r?.duration))
+        when {
+            r == null -> { stop(); reply(speech().texts.iCantFindAWay(a.title)) }
+            a.awaitingStart || a.previewArea != null -> _active.value = a.copy(route = r, remainingSeconds = r.duration, faster = null, fasterLine = null)
+            else -> { rerouteGate.reset(); follow(r, a.title, announce = false) }
+        }
     }
 
     fun follow(route: Route?, title: String, announce: Boolean = true) {
@@ -273,7 +338,7 @@ class Navigator(
 
     private fun onFix(point: TrackPoint) {
         pending?.let { (d, n) ->
-            if (progress == null && inArea(point.coordinate)) { main.post { navigateTo(d, n) }; return }
+            if (progress == null && inArea(point.coordinate)) { main.post { navigateTo(d, n, anyway = pendingAnyway) }; return }
         }
         val current = _active.value ?: return
         val p = progress ?: return
@@ -381,6 +446,13 @@ class Navigator(
     fun handleVoice(text: String): String {
         val map = mapState.value?.first
         val s = speech()
+        // The answer to "Go there anyway?"
+        if (_anyway.value != null) VoiceCommands.answerYesNo(text)?.let { yes ->
+            answerAnyway(yes, announce = false)
+            val said = if (yes) guide?.start()?.text ?: _reply.value ?: "OK." else "OK."
+            answer(said)
+            return said
+        }
         // The answer to "Top or bottom?"
         val asked = askedEnd
         askedEnd = null
@@ -389,14 +461,15 @@ class Navigator(
         val notFollowing = s.texts.youreNotFollowingARoute
         val reply: String = when (cmd.intent) {
             VoiceIntent.NAVIGATE -> {
-                val dest = cmd.destination
+                val (dest, destName) = cmd.village?.let { nearestPart(it) } ?: (cmd.destination to cmd.destinationName)
                 when {
                     cmd.askEnd && cmd.way != null -> { askedEnd = cmd.way; cmd.reply }
                     dest == null -> cmd.reply
                     tracker.state.value.lastPoint == null -> s.texts.iDontKnowWhereYou
-                    navigateTo(dest, cmd.destinationName ?: s.texts.yourDestination, announce = false) ->
+                    navigateTo(dest, destName ?: s.texts.yourDestination, announce = false) ->
                         guide?.start()?.text ?: cmd.reply
-                    else -> s.texts.theresNoOpenWayTo(cmd.destinationName ?: s.texts.yourDestination)
+                    _anyway.value != null -> _anyway.value!!.question
+                    else -> s.texts.theresNoOpenWayTo(destName ?: s.texts.yourDestination)
                 }
             }
             VoiceIntent.STOP_NAVIGATION -> { if (_active.value != null) stop(); cmd.reply }
@@ -412,7 +485,7 @@ class Navigator(
                 // Already on the way somewhere: plan it again with the new colours.
                 val a = _active.value
                 if (a != null && map != null && a.previewArea == null && map.nodes.indices.contains(a.route.destinationNode)) {
-                    navigateTo(map.nodes[a.route.destinationNode], a.title, announce = false)
+                    navigateTo(map.nodes[a.route.destinationNode], a.title, announce = false, anyway = true)
                     cmd.reply + " " + s.texts.routeUpdated
                 } else cmd.reply
             }
@@ -421,8 +494,8 @@ class Navigator(
             VoiceIntent.FIND_TOILETS, VoiceIntent.FIND_FOOD, VoiceIntent.FIND_DRINK -> findNearby(cmd.need!!, cmd.stepFree)
             VoiceIntent.UNKNOWN -> cmd.reply
         }
-        // "Top or bottom?" waits for the answer right away.
-        if (askedEnd != null) answer(reply) { main.post { listen() } } else answer(reply)
+        // "Top or bottom?" and "Go there anyway?" wait for the answer right away.
+        if (askedEnd != null || _anyway.value?.question == reply) answer(reply) { main.post { listen() } } else answer(reply)
         return reply
     }
 
@@ -453,7 +526,14 @@ class Navigator(
         } else if (inside) {
             result.best?.let { best ->
                 router.route(me, ridingLift(me), best.poi.nodeId, profile(), conditions())
-                    ?.let { follow(it, s.poiName(best.poi, mapState.value?.first), announce = false) }
+                    ?.let { r ->
+                        val name = s.poiName(best.poi, mapState.value?.first)
+                        app.pistio.core.routing.RouteAdvice.askAnyway(r, s)?.let { q ->
+                            ask(q) { aloud -> navigateTo(best.poi.coordinate, name, aloud, anyway = true) }
+                            return q
+                        }
+                        follow(r, name, announce = false)
+                    }
             }
         }
         return spoken

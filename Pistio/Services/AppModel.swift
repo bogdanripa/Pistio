@@ -251,6 +251,7 @@ final class AppModel {
             self?.uploads.finishDay()
             Task { await Diag.flush() }
             let map = self?.map
+            if let map, self?.recorder.isDemo == false { Task { await self?.contributions.drawAdded(day.points, on: map) } }
             // Measure the day's lift queues on the resort map off the main thread, then file it.
             Task.detached(priority: .utility) {
                 let measured = PistioCore.shared.withLiftQueues(day: day, map: map)
@@ -299,7 +300,8 @@ final class AppModel {
         contributions.onChange = { [weak self] in self?.refreshMap() }
         // A map correction goes to the team, who check it before the map changes for everyone.
         contributions.onSubmit = { [weak self] c in
-            if let r = ProblemReport.companion.correction(c: c, client: ProblemReport.client) { self?.problems.submit(r) }
+            let map = self?.map.flatMap { $0.id == c.resortId ? $0 : nil }
+            if let r = ProblemReport.companion.correction(c: c, client: ProblemReport.client, map: map) { self?.problems.submit(r) }
         }
         problems.post = { [weak self] path, body in await self?.server.post(path: path, body: body) ?? 0 }
         // The name on this phone is the account's: someone else signing in starts with theirs (and confirms it).
@@ -699,6 +701,7 @@ final class AppModel {
     private static let queuesSentKey = "queues.sent"
     @ObservationIgnored private var queueCheck: Task<Void, Never>?
     @ObservationIgnored private var lastQueueCheck = Date.distantPast
+    @ObservationIgnored private var lastDrawCheck = Date.distantPast
 
     static let privacyURL = URL(string: "https://pistioapp.com/privacy.html")!
     static let termsURL = URL(string: "https://pistioapp.com/terms.html")!
@@ -893,9 +896,43 @@ final class AppModel {
     /// "Closed for good?" about `way`, from anywhere. It goes to the server at once if it can, else with the next round.
     func closedForGood(_ way: MapWay, _ answer: ClosedAnswer) {
         guard let map else { return }
+        // One I added myself is only on my map: it goes by taking it back, and nobody else has it to vote on.
+        if let mine = MapFixes.shared.added(way: way, all: contributions.items(for: map.id)) {
+            if answer == .closed { undoFix(mine) }
+            return
+        }
         contributions.closedForGood(way, answer, on: map, by: userId)
         Diag.log("report", "closed_for_good", ["answer": answer.name, "way": way.id])
         Task { await syncReports() }
+    }
+
+    /// `way` doesn't start at `spot` (the end of `from`): my routes don't send me onto it there, and the team hears.
+    func notHere(_ way: MapWay, at spot: Coordinate, from: MapWay) {
+        guard let map else { return }
+        contributions.submit(MapFixes.shared.notHere(way: way, spot: spot, from: from, resortId: map.id, user: userId, now: Date().epoch))
+        Diag.log("map_fix", "not_here", ["way": way.id, "from": from.id])
+    }
+
+    /// The same about a line of the route's steps: the way there is planned again without it.
+    func notHere(_ leg: ItineraryLeg, on route: Route) {
+        guard let map, let c = MapFixes.shared.notHere(leg: leg, route: route, map: map, user: userId, now: Date().epoch) else { return }
+        contributions.submit(c)
+        Diag.log("map_fix", "not_here", ["way": c.wayId, "from": "route"])
+    }
+
+    /// A slope or lift the map doesn't have. `start` nil: they aren't there and said where in words.
+    func addMissing(_ m: MissingWay, start: Coordinate?) {
+        guard let map, let at = start ?? map.boundingBox?.center else { return }
+        contributions.submit(MapFixes.shared.missing(m: m, start: at, resortId: map.id, user: userId, now: Date().epoch))
+        Diag.log("map_fix", "missing", ["lift": m.lift, "placed": m.placed, "named": !m.label.isEmpty])
+    }
+
+    /// Undo of [notHere] or [addMissing]. `replan`: said next to a route, which may go that way again.
+    func undoFix(_ c: Contribution, replan: Bool = false) {
+        if replan { navigator.replanOnNextMap() }
+        contributions.remove(c)
+        problems.takeBack(c)
+        Diag.log("map_fix", "undo", ["kind": c.kind.name, "way": c.wayId])
     }
 
     /// One-tap live report ("crowded", "accident", …) where I am, about `way` (the lift or slope I'm on, or the one
@@ -933,6 +970,11 @@ final class AppModel {
         guard recorder.isRecording, !recorder.isDemo, let map, queueCheck == nil, Date().timeIntervalSince(lastQueueCheck) > 10 else { return }
         lastQueueCheck = Date()
         let points = recorder.points
+        // A slope I said is missing, skied now: drawn once a minute at most.
+        if Date().timeIntervalSince(lastDrawCheck) >= 60 {
+            lastDrawCheck = Date()
+            Task { await contributions.drawAdded(points, on: map) }
+        }
         let watcher = queueWatcher
         let accuracy = recorder.lastPoint?.horizontalAccuracy
         queueCheck = Task.detached(priority: .utility) { [weak self] in
@@ -1003,6 +1045,7 @@ final class AppModel {
         // Slopes, lifts and labels pre-built for the map, off the main thread.
         MapLayerCache.shared.prepare(m, labels: mapLabels, closed: closedToday(on: m))
         friends.refresh(around: m)
+        _navigator?.mapChanged()
     }
 
     /// The slopes and lifts drawn dotted. A report that changes or runs out makes a new map ([refreshMap]), so this is up to date.
@@ -1152,6 +1195,7 @@ final class AppSettings {
     var routePrefs: RoutePreferences {
         didSet {
             let d = UserDefaults.standard
+            d.set(routePrefs.green.name, forKey: "prefGreen")
             d.set(routePrefs.blue.name, forKey: "prefBlue"); d.set(routePrefs.red.name, forKey: "prefRed")
             d.set(routePrefs.black.name, forKey: "prefBlack")
         }
@@ -1251,7 +1295,7 @@ final class AppSettings {
         }
         let lvl = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         let base: RoutePreferences = lvl == .beginner ? .companion.BEGINNER : lvl == .intermediate ? .companion.INTERMEDIATE : .companion.ADVANCED
-        routePrefs = RoutePreferences(blue: choice("prefBlue", base.blue), red: choice("prefRed", base.red), black: choice("prefBlack", base.black))
+        routePrefs = RoutePreferences(green: choice("prefGreen", base.green), blue: choice("prefBlue", base.blue), red: choice("prefRed", base.red), black: choice("prefBlack", base.black))
         askedLevel = d.bool(forKey: "askedLevel") || d.string(forKey: "ability") != nil
         if let id = d.string(forKey: "userID") { deviceID = id } else {
             deviceID = UUID().uuidString

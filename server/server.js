@@ -10,7 +10,7 @@
 import { createShakeMatcher } from './shake.js';
 import crypto from 'node:crypto';
 import { FOUNDER_SCHEMA, founderProgress, attributeSignup, syncBadgeDay, badgeStep, badges, badgeShare } from './founders.js';
-import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
+import { COMMUNITY_SCHEMA, communityRoutes, openRidden } from './community.js';
 import { reports, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
 import { VISITS_SCHEMA, countVisit, forgetVisitors } from './visits.js';
 import { OVERVIEW_SCHEMA, overviewReport, overviewRollup } from './overview.js';
@@ -941,6 +941,7 @@ export function createApp({
         }
       }
       if (stored || longer) queues.forget(area);
+      await openRidden(q, area, me, samples);
       return { ok: true, stored };
     },
 
@@ -1338,9 +1339,11 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     if (maps) {
       const publish = () => maps.run().catch((e) => console.error('maps:', e.message));
       setTimeout(publish, 60_000).unref();
-      maps.dropClosed().catch((e) => console.error('maps: closed ways', e.message));
-      const points = () => maps.fillPoints().catch((e) => console.error('maps: points', e.message));
-      setTimeout(points, 5_000).unref();
+      const closed = maps.dropClosed().catch((e) => console.error('maps: closed ways', e.message));
+      const points = () => maps.fillPoints().catch((e) => console.error('maps: points', e.message))
+        .then(() => maps.fillHeights()).catch((e) => console.error('maps: heights', e.message));
+      // One after the other: both rewrite the published files.
+      setTimeout(() => closed.then(points), 5_000).unref();
       setInterval(points, 24 * 3600 * 1000).unref();
       setInterval(publish, 24 * 3600 * 1000).unref();
     }

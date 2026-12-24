@@ -111,6 +111,7 @@ Pistio gets better every day on its own data.
 
 - Usage and errors are logged per user, and every evening the day’s real data is reviewed to find what broke or confused people.
 - Fixes and improvements ship as a new build the same day; a build is never held for one slow fix.
+- **The Waze for skiers.** Bogdan: “we always learn from our users. any data is amazing data”. For every feature, ask what skiing itself can teach us: a lift someone rides is open, the height at a lift’s top corrects the map, a slope many ski exists. Only what the map needs leaves the phone, never who was there.
 - Routing and ETAs keep learning: personal pace from history, real lift ride times, waits by time of day and weekday.
 
 ## Snappy

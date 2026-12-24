@@ -286,6 +286,7 @@ fun SkiScreen(vm: AppViewModel) {
     val auto = vm.container.autoResort
     val browsing by auto.browsing.collectAsStateWithLifecycle()
     val onLocation by vm.onLocation.collectAsStateWithLifecycle()
+    val anyway by vm.navigator.anyway.collectAsStateWithLifecycle()
     val away by auto.away.collectAsStateWithLifecycle()
     val areaNames by auto.names.collectAsStateWithLifecycle()
     var awayDismissed by remember { mutableStateOf(false) }
@@ -590,6 +591,16 @@ fun SkiScreen(vm: AppViewModel) {
     problemPoi?.let { p ->
         ModalBottomSheet(onDismissRequest = { problemPoi = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { ReportProblemSheet(vm, poi = p) { problemPoi = null } }
     }
+    // No way there without a colour I said no to: my call.
+    anyway?.let { a ->
+        AlertDialog(
+            onDismissRequest = { vm.navigator.answerAnyway(false) },
+            text = { Text(a.question, style = MaterialTheme.typography.titleMedium) },
+            confirmButton = { androidx.compose.material3.Button(onClick = { vm.navigator.answerAnyway(true) }, Modifier.testTag("go_anyway").heightIn(min = 48.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.goThereAnyway) } },
+            dismissButton = { TextButton(onClick = { vm.navigator.answerAnyway(false) }, Modifier.heightIn(min = 48.dp)) { Text(sp.texts.dontGoThere) } },
+        )
+    }
     // A route picked on screen opens as an itinerary first (time, distance, steps, Go).
     LaunchedEffect(route?.awaitingStart) { if (route?.awaitingStart == true) showRoute = true }
     LaunchedEffect(route?.route) { focusedLeg = null }
@@ -607,18 +618,21 @@ fun SkiScreen(vm: AppViewModel) {
                 Text(app.pistio.core.routing.RouteAdvice.detailLine(r.route, sp),
                     style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
                 val prefs = vm.settings.current.routePrefs.summary(sp)
-                if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
-                if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ " + sp.texts.onlyWayThereIncludes(r.route.avoidedSlopes.joinToString()),
-                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                // With a warning about them, the choices needn't be read out too.
+                if (prefs.isNotEmpty() && r.route.avoidedSlopes.isEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
+                app.pistio.core.routing.RouteAdvice.avoidedLine(r.route, sp)?.let {
+                    Text("⚠ $it", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                }
                 app.pistio.core.routing.RouteAdvice.closedLine(r.route, sp)?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
                 }
                 if (r.awaitingStart) androidx.compose.material3.Button(onClick = { vm.startRoute(); showRoute = false },
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 64.dp), // gloves
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                 r.previewArea?.let { Text(sp.texts.directionsStartOnceYoureAt(it), style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
-                RouteSteps(r.shown, map?.ways.orEmpty(), focusedLeg, sp) { leg ->
+                val fixes by vm.contributions.all.collectAsStateWithLifecycle()
+                RouteSteps(r.shown, map?.ways.orEmpty(), focusedLeg, sp, onAway = { vm.notHere(it, r.shown) }) { leg ->
                     focusedLeg = leg
                     // That part of the way above the sheet; tapped again, the whole way.
                     val pts = leg?.let { i -> app.pistio.core.routing.Itinerary.legs(r.shown, map?.ways.orEmpty(), sp).getOrNull(i) }
@@ -628,6 +642,11 @@ fun SkiScreen(vm: AppViewModel) {
                         focus = BoundingBox(b.minLatitude - dLat * 1.4, b.minLongitude - 0.001, b.maxLatitude + dLat * 0.2, b.maxLongitude + 0.001)
                     }
                 }
+                // The line said "not here" is gone with the new way: Undo stays a while.
+                app.pistio.core.community.MapFixes.justSaid(fixes, map?.id, Time.now()).forEach { c ->
+                    WithUndo(sp, { vm.undoFix(c, replan = true) }) { FixHint(sp.texts.isntHere(map?.ways?.get(c.wayId)?.let { w -> sp.shortName(w) }.orEmpty()), it) }
+                }
+                FixHint(sp.texts.notHereHint, Modifier.padding(top = 8.dp))
             }
         }
     }
