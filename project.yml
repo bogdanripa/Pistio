@@ -15,8 +15,7 @@ packages:
     from: 8.0.0
   # Runs Pistio's own voice on the phone (OwnVoice.swift).
   onnxruntime:
-    url: https://github.com/microsoft/onnxruntime-swift-package-manager
-    from: 1.20.0
+    path: Packages/onnxruntime
 
 settings:
   base:
