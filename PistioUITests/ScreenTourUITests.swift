@@ -456,6 +456,10 @@ final class ScreenTourUITests: XCTestCase {
         close() // the steps' sheet, off the route
         sleep(3)
         shot("ski-route-map")
+        // On the way: the next instruction, which must be whole on the smallest phone.
+        guard tap("go") else { return }
+        sleep(4)
+        shot("ski-guiding")
     }
 
     /// Every colour ruled out, so no way there complies: the question, and the steps after a yes.
