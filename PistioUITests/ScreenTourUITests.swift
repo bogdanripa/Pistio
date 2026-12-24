@@ -362,7 +362,10 @@ final class ScreenTourUITests: XCTestCase {
             shot("settings-\(i)")
             if !betterVoice, tap("getABetterVoice", required: false) {
                 betterVoice = true
-                pageDown() // the opened text is below the row
+                // The opened text is below the row: a quarter of a screen down.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
+                           withVelocity: .default, thenHoldForDuration: 0.5)
                 shot("settings-better-voice")
             }
         }
