@@ -162,6 +162,7 @@ object Telemetry {
                     put("measuredAt", JsonPrimitive(it.boardedAt))
                     if (ride != null) put("ride", JsonPrimitive(ride))
                     it.liftLength?.takeIf { l -> l > 0 }?.let { l -> put("liftLength", JsonPrimitive(round(l))) }
+                    it.alone?.let { a -> put("alone", JsonPrimitive(a)) }
                     put("slot", JsonPrimitive(slot))
                     put("dayType", JsonPrimitive(day))
                 })
