@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "everyone": false,
+  "files": [
+    {
+      "name": "duration.onnx",
+      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-1/duration.onnx",
+      "bytes": 1993628,
+      "sha256": "92be3623a51707554f735811d156f35d1e24c3b3b16dd77c625efdef58caaca4"
+    },
+    {
+      "name": "text.onnx",
+      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-1/text.onnx",
+      "bytes": 18474582,
+      "sha256": "4410bc1219de1d89a5a78f93a68a1c25d94892ad093373339e9bbe554e0b452e"
+    },
+    {
+      "name": "vector.onnx",
+      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-1/vector.onnx",
+      "bytes": 65958099,
+      "sha256": "62923f759a907e152e408337d33c993d4b944171b39fdde8202daa78e2cecba4"
+    },
+    {
+      "name": "vocoder.onnx",
+      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-1/vocoder.onnx",
+      "bytes": 50810772,
+      "sha256": "c5975ec20666c0da8ee9e86a1634dc163c0ea4200abcb89978d18a9ad30d2ce6"
+    },
+    {
+      "name": "voice.bin",
+      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-1/voice.bin",
+      "bytes": 51712,
+      "sha256": "61c6d9eb706739bd55e12547b53b1eaa9f9afda0ddc1f7b6d4f19c6ae6a5fcc8"
+    },
+    {
+      "name": "letters.bin",
+      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-1/letters.bin",
+      "bytes": 131072,
+      "sha256": "548459c32103bdfa43e01afaf2e8a0ac477216e248750b45becd19229c99abaa"
+    },
+    {
+      "name": "LICENSE.txt",
+      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-1/LICENSE.txt",
+      "bytes": 15007,
+      "sha256": "0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f"
+    }
+  ]
+}

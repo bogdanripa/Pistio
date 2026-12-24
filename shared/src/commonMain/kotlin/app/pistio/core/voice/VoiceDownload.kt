@@ -2,6 +2,9 @@ package app.pistio.core.voice
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.ln
@@ -36,7 +39,7 @@ object VoiceDownload {
     const val PATIENCE = 3.0
     /** The voice leaves the memory after this long (s) without a word. */
     const val KEEP_LOADED = 120.0
-    /** No manifest, or a failed download: not again before this long (s). */
+    /** No manifest, a failed download, or a look at whether the voice was switched off: not again before this long (s). */
     const val RETRY_AFTER = 6 * 3_600.0
 
     // The files of a pack.
@@ -62,6 +65,10 @@ object VoiceDownload {
     }
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** `{"off": true}` in place of the manifest: phones that already have the voice drop it and use their own again. */
+    fun off(text: String): Boolean =
+        runCatching { json.parseToJsonElement(text).jsonObject["off"]?.jsonPrimitive?.booleanOrNull }.getOrNull() == true
 
     /** Null when it's no voice for this phone: unreadable, incomplete, not over https, or not for this build yet. */
     fun pack(text: String, testBuild: Boolean): VoicePack? =

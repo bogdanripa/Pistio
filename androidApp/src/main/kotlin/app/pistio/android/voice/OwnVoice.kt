@@ -84,10 +84,7 @@ class OwnVoice(private val context: Context, private val scope: CoroutineScope) 
         made.exceptionOrNull()?.let {
             // A pack that can't be read is worth nothing: back to the phone's voice, and a fresh download later.
             Diag.log("voice", "own_failed", mapOf("error" to it.javaClass.simpleName), level = "error")
-            _ready.value = false
-            lastTry = System.currentTimeMillis()
-            engine.unload()
-            folder.deleteRecursively()
+            remove()
             return null
         }
         return made.getOrNull()?.also {
@@ -97,8 +94,14 @@ class OwnVoice(private val context: Context, private val scope: CoroutineScope) 
 
     fun check() {
         // The library that runs it is only in the app for 64-bit ARM phones.
-        if (_ready.value || download?.isActive == true || Build.SUPPORTED_ABIS.firstOrNull() != "arm64-v8a") return
+        if (download?.isActive == true || Build.SUPPORTED_ABIS.firstOrNull() != "arm64-v8a") return
         if (System.currentTimeMillis() - lastTry < VoiceDownload.RETRY_AFTER * 1000) return
+        if (_ready.value) {
+            if (!Connectivity.isOnline) return
+            lastTry = System.currentTimeMillis()
+            download = scope.launch(Dispatchers.IO) { runCatching { dropIfSwitchedOff() } }
+            return
+        }
         val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem
         val battery = context.getSystemService(BatteryManager::class.java)
             ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
@@ -107,6 +110,21 @@ class OwnVoice(private val context: Context, private val scope: CoroutineScope) 
         download = scope.launch(Dispatchers.IO) {
             runCatching { fetch() }.onFailure { Diag.log("voice", "download_cut", mapOf("error" to it.javaClass.simpleName)) }
         }
+    }
+
+    private suspend fun remove() {
+        _ready.value = false
+        lastTry = System.currentTimeMillis()
+        engine.unload()
+        folder.deleteRecursively()
+    }
+
+    private suspend fun dropIfSwitchedOff() {
+        val c = open(VoiceDownload.URL)
+        val off = try { c.responseCode == 200 && VoiceDownload.off(c.inputStream.bufferedReader().readText()) } finally { c.disconnect() }
+        if (!off) return
+        Diag.log("voice", "switched_off")
+        remove()
     }
 
     private fun onWifi(): Boolean {

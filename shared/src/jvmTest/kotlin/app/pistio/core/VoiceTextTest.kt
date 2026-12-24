@@ -60,6 +60,14 @@ class VoiceTextTest {
     }
 
     @Test
+    fun switchedOffOnlyByAClearWord() {
+        assertEquals(true, VoiceDownload.off("""{"off":true}"""))
+        for (t in listOf(manifest(true, names), manifest(false, names), "", "<html>", "[]", """{"off":false}""", """{"off":{}}"""))
+            assertEquals(false, VoiceDownload.off(t), t)
+        assertNull(VoiceDownload.pack("""{"off":true}""", testBuild = true))
+    }
+
+    @Test
     fun blocksCoverTheWholeSentence() {
         assertEquals(1, VoiceShape.blocks(0f))
         assertEquals(15, VoiceShape.blocks(1f)) // 44,100 / 3,072 = 14.4

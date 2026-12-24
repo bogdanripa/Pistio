@@ -89,3 +89,15 @@ alerts. They're local and free to run anyway.
 Only requests the parser doesn't understand would ever leave the phone, and only under a cloud plan. Say
 so in the privacy policy, and ask before using any request to improve the parser or build evals. Store
 counts, not audio.
+
+## Pistio's own voice: on, tests only, off
+
+`site/voice/1.json` decides, without a new app build (merge a change to `main`; apps look every 6 hours at most):
+
+- `"everyone": false`: only TestFlight and developer builds download it.
+- `"everyone": true`: everybody, by the rules in Shared `VoiceDownload`.
+- the whole file replaced by `{"off": true}`: nobody downloads it, and phones that have it delete it and go back
+  to the phone's own voice.
+
+The voice files are assets of the GitHub release `voice-1`, checked against the checksums in the manifest. The
+licence (Open RAIL-M) travels with them.

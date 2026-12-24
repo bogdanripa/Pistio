@@ -87,8 +87,14 @@ final class OwnVoice {
     // MARK: Download
 
     func check() {
-        guard !ready, !downloading, Date().timeIntervalSince(lastTry) > VoiceDownload.shared.RETRY_AFTER else { return }
+        guard !downloading, Date().timeIntervalSince(lastTry) > VoiceDownload.shared.RETRY_AFTER else { return }
         let net = Connectivity.shared
+        if ready {
+            guard net.online else { return }
+            lastTry = Date()
+            Task { await dropIfSwitchedOff() }
+            return
+        }
         let level = UIDevice.current.batteryLevel
         let waits = VoiceDownload.shared.waitsFor(
             memory: Int64(ProcessInfo.processInfo.physicalMemory), heardPistio: UserDefaults.standard.bool(forKey: "heardPistio"),
@@ -100,6 +106,14 @@ final class OwnVoice {
             await download()
             downloading = false
         }
+    }
+
+    private func dropIfSwitchedOff() async {
+        let request = URLRequest(url: URL(string: VoiceDownload.shared.URL)!, cachePolicy: .reloadIgnoringLocalCacheData)
+        guard let (body, answer) = try? await URLSession.shared.data(for: request), (answer as? HTTPURLResponse)?.statusCode == 200,
+              VoiceDownload.shared.off(text: String(decoding: body, as: UTF8.self)) else { return }
+        Diag.log("voice", "switched_off")
+        remove()
     }
 
     private func download() async {
