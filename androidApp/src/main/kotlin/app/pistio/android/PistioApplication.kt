@@ -25,6 +25,7 @@ import app.pistio.android.data.DemoSwitch
 import app.pistio.android.data.Friend
 import app.pistio.android.data.Ability
 import app.pistio.android.data.ImportRepository
+import app.pistio.android.data.LiveBoards
 import app.pistio.android.data.LiveLocationService
 import app.pistio.android.data.LocationTracker
 import app.pistio.android.data.LogbookRepository
@@ -331,7 +332,7 @@ class AppContainer(app: Application) {
     /** Weather, reports and webcams per ski area (asked when a panel or page opens, never polled). */
     val weather = ConditionsRepository(app, server)
     /** What the resorts say is open. */
-    val boards = app.pistio.android.data.LiveBoards(app, server)
+    val boards = LiveBoards(app, server)
     /** The Events tab: what's on, what I saved, and the country I live in. */
     val events = EventsRepository(app, server, scope, lastPoint = { tracker.state.value.lastPoint }, keepMap = resorts::keep)
     /** More > Notifications. */
