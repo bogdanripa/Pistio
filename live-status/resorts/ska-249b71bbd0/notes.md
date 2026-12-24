@@ -17,7 +17,11 @@ Its robots.txt closes nothing we'd read.
 | 2026-12-24 | www.gondolasinaia.ro | Didn't answer (502 from our container's proxy) | next time, once |
 | 2026-12-24 | teleferic.ro (Genetrix SA) | Another company: its pages are about Predeal | never |
 | 2026-12-24 | The town hall's site | Links to sinaiago.ro | never |
-| 2026-12-24 | Other sites with a "live" page for Sinaia, in search results | Not official | never |
+| 2026-12-24 | https://sinaiago.ro/ again, one plain request at 15:32 UTC | The same check | 2027-01-24, as above |
+| 2026-12-24 | undeschiem.ro/en/sinaia | Resorts' own staff can enter their status there. Sinaia's page said "Updated by the resort on 12.12.2026", 12 days before, and its terms forbid copying or passing on its content without written consent | If its terms change |
+| 2026-12-24 | infoalpin.ro, its page for Sinaia | Lists every slope and lift, with the slopes from undeschiem.ro. Its terms want written consent for anything but personal use | If its terms change |
+| 2026-12-24 | mountlift.com | The same "One moment, please" check as the operator's site, and not official | never |
+| 2026-12-24 | webcamromania.ro | Not official: about the slopes, with webcams | never |
 
 ## If the check is gone
 Use the home page: it needs no key. A connector for it was written and gave
