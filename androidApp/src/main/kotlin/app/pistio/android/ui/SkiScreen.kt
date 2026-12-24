@@ -583,7 +583,8 @@ fun SkiScreen(vm: AppViewModel) {
             PoiSheet(current, map,
                 onGo = if (onLocation) ({ vm.navigateTo(current); vm.selectedPoi.value = null }) else null,
                 onReport = { level -> vm.reportToilets(current, level) },
-                onProblem = { problemPoi = current; vm.selectedPoi.value = null })
+                onProblem = { problemPoi = current; vm.selectedPoi.value = null },
+                onUndo = app.pistio.core.community.MapPlaces.added(current, vm.contributions.all.value)?.let { c -> { vm.selectedPoi.value = null; vm.undoFix(c) } })
         }
     }
     if (reporting) ModalBottomSheet(onDismissRequest = { reporting = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

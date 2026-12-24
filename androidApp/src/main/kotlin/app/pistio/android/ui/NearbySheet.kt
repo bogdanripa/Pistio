@@ -63,6 +63,9 @@ internal fun NearbySheet(vm: AppViewModel, panel: Navigator.NearbyPanel) {
                 if (!stacked) GoButton(vm, panel, o)
             }
         }
+        // Standing at one that isn't in the list.
+        if (!panel.away) AddPlaceRow(vm, s, if (panel.need == Need.TOILETS) s.texts.addToiletsHere else s.texts.addRestaurantHere,
+            if (panel.need == Need.TOILETS) app.pistio.core.map.PointOfInterest.Kind.TOILETS else app.pistio.core.map.PointOfInterest.Kind.RESTAURANT)
     }
 }
 

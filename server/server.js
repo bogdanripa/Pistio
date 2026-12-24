@@ -50,6 +50,7 @@ import { WEBCAM_RETIRED, WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
 import { closedWayRoutes } from './closedways.js';
 import { foundSlopeRoutes } from './foundslopes.js';
+import { foundPlaceRoutes } from './foundplaces.js';
 import { PACE_SCHEMA, paceRoutes } from './pace.js';
 import { PROBLEM_SCHEMA, problemRoutes } from './problems.js';
 import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
@@ -511,7 +512,8 @@ export function createApp({
   const moderation = moderationRoutes({ q, HttpError, readJson, str, now, PIC, notifyAdmin, adminKey: env.RELEASE_KEY, limit: reportLimit });
 
   const pace = paceRoutes({ q, readJson, HttpError, now, limit: paceLimit });
-  const problems = problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, limit: problemLimit, resorts });
+  const foundPlaces = foundPlaceRoutes({ q, HttpError, str, now, maps, resorts, notifyAdmin });
+  const problems = problemRoutes({ q, HttpError, readJson, str, now, notifyAdmin, limit: problemLimit, resorts, places: foundPlaces });
 
   const requests = friendRequestRoutes({
     q, HttpError, readJson, str, now, PIC, social, push, moderation, salt: env.EMAIL_HASH_SALT || '',
@@ -533,7 +535,12 @@ export function createApp({
   const foundSlopes = foundSlopeRoutes({ q, HttpError, readJson, str, now, limit: foundLimit, maps, resorts, notifyAdmin });
 
   // The pages under /admin: one part each, and how many things wait on each for a decision (the numbers on the tabs).
-  const desks = { closed: closedWays.staff, found: foundSlopes.staff, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
+  const found = {
+    list: async () => ({ ...await foundSlopes.staff.list(), ...await foundPlaces.staff.list() }),
+    decide: (b) => (b.place === undefined ? foundSlopes : foundPlaces).staff.decide(b),
+    waiting: async () => await foundSlopes.staff.waiting() + await foundPlaces.staff.waiting(),
+  };
+  const desks = { closed: closedWays.staff, found, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
   const overview = overviewReport(q, latestApk);
   const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
     events: { role: 'events', handle: eventStaff },
@@ -1311,6 +1318,7 @@ export function createApp({
   };
   handle.sessions = sessions;
   handle.foundSlopes = foundSlopes;
+  handle.foundPlaces = foundPlaces;
   handle.dayStarts = dayStarts;
   handle.versions = versions;
   handle.moderation = moderation;
@@ -1411,8 +1419,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     // Sign-ins nobody used for over a year.
     const purgeSessions = () => handle.sessions.purge().catch((e) => console.error('session cleanup:', e.message));
     purgeSessions(); setInterval(purgeSessions, 24 * 3600 * 1000).unref();
-    // Pieces of tracks skied off the map, a year.
-    const purgeFound = () => handle.foundSlopes.purge().catch((e) => console.error('found runs cleanup:', e.message));
+    // Pieces of tracks skied off the map, and places nobody decided about, a year.
+    const purgeFound = () => Promise.all([handle.foundSlopes.purge(), handle.foundPlaces.purge()]).catch((e) => console.error('found on the mountain cleanup:', e.message));
     purgeFound(); setInterval(purgeFound, 24 * 3600 * 1000).unref();
     // Backed-up days of deleted accounts that R2 didn't delete at the time.
     const purgeBackups = () => handle.backup.purge().catch((e) => console.error('backup purge', e.message));

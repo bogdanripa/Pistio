@@ -54,6 +54,10 @@ data class ProblemReport(
     val client: String? = null,
     /** A missing slope or lift as the skier's track drew it. */
     val line: List<Coordinate>? = null,
+    /** A restaurant, bar or toilets the map doesn't have, at [coordinate]. */
+    val place: MissingPlace? = null,
+    /** Says that [contributionId] no longer stands. */
+    val takenBack: Boolean = false,
 ) {
     companion object {
         @OptIn(ExperimentalUuidApi::class)
@@ -68,13 +72,13 @@ data class ProblemReport(
         fun correction(c: Contribution, client: String, map: app.pistio.core.map.ResortMap? = null): ProblemReport? =
             if (c.kind.isTemporary || c.kind.isShared) null
             else if (c.kind.isMine) create(ProblemKind.MAP_WRONG, MapFixes.teamText(c, map), c.authorId, c.createdAt, c.resortId, c.wayId, null,
-                c.id, c.coordinate, client).copy(line = MapFixes.missing(c)?.line?.ifEmpty { null })
+                c.id, c.coordinate, client).copy(line = MapFixes.missing(c)?.line?.ifEmpty { null }, place = MapPlaces.place(c))
             else create(ProblemKind.MAP_WRONG, "${c.kind.label(app.pistio.core.i18n.Speech.EN)}: ${c.value}", c.authorId, c.createdAt, c.resortId, c.wayId, c.poiId,
                 c.id, c.coordinate, client)
 
         /** The team already has [c], and I took it back. */
         fun takenBack(c: Contribution, client: String, now: Double): ProblemReport =
-            create(ProblemKind.MAP_WRONG, "Taken back: " + MapFixes.teamText(c), c.authorId, now, c.resortId, c.wayId, null, c.id, null, client)
+            create(ProblemKind.MAP_WRONG, "Taken back: " + MapFixes.teamText(c), c.authorId, now, c.resortId, c.wayId, null, c.id, null, client).copy(takenBack = true)
 
         /** Kinds that make sense for a slope or lift, a hut, or the app in general. */
         val forWay = listOf(ProblemKind.MAP_WRONG, ProblemKind.DANGER, ProblemKind.BAD_REPORT, ProblemKind.OFFENSIVE, ProblemKind.OTHER)

@@ -1574,5 +1574,22 @@
   "newSlopesTitle": "Ai schiat în afara hărții",
   "newSlopesText": "Când schiezi între pârtiile noastre pe unde harta nu arată nimic, Pistio trimite bucata aia de traseu. Dacă trec mai mulți pe acolo, poate e o pârtie care ne lipsește. Ceilalți schiori nu văd niciodată al cui e traseul. Poți opri asta din Setări.",
   "newSlopesDont": "Nu trimite",
-  "addToMap": "Adaugă"
+  "addToMap": "Adaugă",
+  "addPlaceHere": "Adaugă un restaurant sau o toaletă aici",
+  "addRestaurantHere": "Ești la unul care nu apare? Adaugă-l",
+  "addToiletsHere": "Ești la o toaletă care nu apare? Adaug-o",
+  "whatsHere": "Ce e aici?",
+  "placeHere": "Apare pe hartă fix unde stai.",
+  "placeLooking": "Caut locul exact…",
+  "placeUnsure": "GPS-ul nu e sigur unde ești. Ieși puțin afară și încearcă din nou.",
+  "placeMoving": "Oprește-te chiar lângă, apoi adaugă.",
+  "placeKnown": "E deja pe hartă aici: {name}",
+  "placeRestaurant": "Restaurant",
+  "placeName": "Numele de pe firmă (dacă are)",
+  "placeToilets": "Are toaletă?",
+  "placeStairs": "Sunt scări?",
+  "placeNoStairs": "Fără scări",
+  "placeShared": "Pe harta ta apare imediat. Ceilalți îl văd după ce îl adaugă încă un schior sau îl verificăm noi.",
+  "placeAdded": "Pe harta ta: {name}",
+  "placeByYou": "Adăugat de tine. Ceilalți îl văd după ce îl adaugă încă un schior sau îl verificăm noi."
 }
