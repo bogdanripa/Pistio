@@ -80,7 +80,7 @@ class MapFixesTest {
         assertFalse(MapFixes.breaks(over, map()))
         book.remove(c.id)
         assertTrue(MapFixes.breaks(over, map()))
-        assertFalse(MapFixes.breaks(over, base.copy(ways = emptyMap(), edges = emptyList(), boundingBox = BoundingBox(46.0, 11.0, 46.1, 11.1))), "another resort's map")
+        assertFalse(MapFixes.breaks(over, base.copy(ways = emptyMap(), edges = emptyList(), nodes = listOf(Coordinate(46.0, 11.0), Coordinate(46.1, 11.1)))), "another resort's map")
     }
 
     @Test fun theListKeepsWhatISwipedAway() {
