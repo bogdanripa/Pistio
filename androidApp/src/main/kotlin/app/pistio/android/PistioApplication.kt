@@ -457,7 +457,7 @@ class AppContainer(app: Application) {
             n.friendFixes = { friends.friends.value.map { FriendFix(it.id, it.name, it.position, it.ability.profile, it.updatedAt, it.battery, it.sharingPaused) } }
         }
     /** A route between two places on the map, planned from afar (issue 227). */
-    val previews = Previews(scope, mapState, ::conditions, navigator::profile, ::speech)
+    val previews = Previews(scope, mapState, ::conditions, navigator::profile)
     val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator, ::speech)
     /** Share a ride / follow a friend's: polled right after friends' locations. */
     val rideShares = RideShareController(app, server, scope, navigator, mapState, ::speech,

@@ -198,7 +198,6 @@ private final class PreviewPhone: NSObject, RoutePreviewPhone {
     var profile: SkierProfile { main { $0.routingProfile } }
     var conditions: RoutingConditions { main { $0.conditions } }
     var online: Bool { main { _ in Connectivity.shared.online } }
-    var speech: Speech { main { $0.speech } }
 
     func work(job: @escaping () -> Any?, answer: @escaping (Any?) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
@@ -221,19 +220,18 @@ extension AppModel {
     /// "Take me there" on a slope's or lift's card.
     func takeMe(to way: MapWay, end: WayEnd) {
         guard fromAfar else { _ = navigator.navigate(to: way, end: end); return }
-        previews.preview.open(destination: WayEnds.shared.coordinate(way: way, end: end), name: WayEnds.shared.name(way: way, end: end, sp: speech),
+        previews.preview.open(destination: WayEnds.shared.coordinate(way: way, end: end), name: { WayEnds.shared.name(way: way, end: end, sp: $0) },
                               wayId: way.id, poiId: nil, placeKnown: lastKnownPlace != nil)
     }
 
     func takeMe(to poi: PointOfInterest) {
-        let name = speech.poiName(poi: poi, map: map)
-        guard fromAfar else { _ = navigator.navigate(to: poi.coordinate, name: name, overview: true); return }
-        previews.preview.open(destination: poi.coordinate, name: name, wayId: nil, poiId: poi.id, placeKnown: lastKnownPlace != nil)
+        guard fromAfar else { _ = navigator.navigate(to: poi.coordinate, name: speech.poiName(poi: poi, map: map), overview: true); return }
+        previews.preview.open(destination: poi.coordinate, name: { [map] in $0.poiName(poi: poi, map: map) }, wayId: nil, poiId: poi.id, placeKnown: lastKnownPlace != nil)
     }
 
     /// They arrived while planning, and asked for the real way there: from where they are, by today's closures.
     func navigateFromPreview() {
         guard let p = previews.preview.navigate() else { return }
-        _ = navigator.navigate(to: p.destination, name: p.destinationName, overview: true)
+        _ = navigator.navigate(to: p.destination, name: p.destinationName(sp: speech), overview: true)
     }
 }

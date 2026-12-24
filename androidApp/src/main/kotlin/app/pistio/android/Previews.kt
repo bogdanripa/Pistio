@@ -2,7 +2,6 @@ package app.pistio.android
 
 import app.pistio.android.data.Connectivity
 import app.pistio.core.Time
-import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.PreviewState
 import app.pistio.core.routing.RoutePreview
@@ -23,7 +22,6 @@ class Previews(
     private val mapState: StateFlow<Pair<ResortMap, Router>?>,
     private val today: () -> RoutingConditions,
     private val skier: () -> SkierProfile,
-    private val says: () -> Speech,
 ) : RoutePreviewPhone {
     private val _state = MutableStateFlow<PreviewState?>(null)
     val state: StateFlow<PreviewState?> = _state
@@ -35,7 +33,6 @@ class Previews(
     override val profile get() = skier()
     override val conditions get() = today()
     override val online get() = Connectivity.isOnline
-    override val speech get() = says()
 
     override fun work(job: () -> Any?, answer: (Any?) -> Unit) {
         scope.launch { answer(withContext(Dispatchers.Default) { job() }) }

@@ -27,7 +27,6 @@ class RoutePreviewTest {
         override var profile = SkierProfile.ADVANCED
         override var conditions = RoutingConditions(now)
         override var online = true
-        override val speech = Speech.EN
         /** Set: answers wait until [answerAll]. */
         var slow = false
         val waiting = mutableListOf<() -> Unit>()
@@ -44,7 +43,7 @@ class RoutePreviewTest {
     private val state get() = assertNotNull(preview.state)
     private fun id(name: String, m: ResortMap = sample) = m.search(name).first().id
 
-    private fun open(to: Coordinate = cabana, name: String = "Cabana", p: RoutePreview = preview) = p.open(to, name, null, "node/11", true)
+    private fun open(to: Coordinate = cabana, name: String = "Cabana", p: RoutePreview = preview) = p.open(to, { name }, null, "node/11", true)
     private fun startAt(c: Coordinate, p: RoutePreview = preview) { p.moving(); p.settled(c); p.confirm() }
     /** From the bottom of the Fortini chair up to the restaurant at its top. */
     private fun shown(from: Coordinate = SampleResort.bottom, to: Coordinate = cabana) { open(to); preview.choose(); startAt(from) }
@@ -59,7 +58,7 @@ class RoutePreviewTest {
         assertFalse(state.ignoreClosed)
         preview.cancel()
         assertNull(preview.state)
-        preview.open(cabana, "Cabana", null, "node/11", false)
+        preview.open(cabana, { "Cabana" }, null, "node/11", false)
         assertTrue(state.ignoreClosed, "every new preview starts with it on")
         assertFalse(state.intro(sp).contains("not at this resort"), "nobody knows where they are")
     }

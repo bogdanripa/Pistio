@@ -23,14 +23,14 @@ enum class PreviewProblem(val key: String) {
     FAILED("failed"),
 }
 
-/** The start under the pin, with what's next to it by name. */
-data class PreviewStart(val at: Coordinate, val name: String?, val walk: Double, internal val moved: Double)
+/** The start under the pin, with what's next to it by name (in the language of the moment). */
+data class PreviewStart(val at: Coordinate, val name: ((Speech) -> String)?, val walk: Double, internal val moved: Double)
 
 data class PreviewState(
     val step: PreviewStep,
     val areaId: String,
     val destination: Coordinate,
-    val destinationName: String,
+    private val name: (Speech) -> String,
     /** The slope or lift, or else the place, whose card the preview was opened from. */
     val wayId: String?,
     val poiId: String?,
@@ -67,7 +67,8 @@ data class PreviewState(
     /** Everything that has to be in view with the route. */
     val frame: List<Coordinate> get() = listOfNotNull(start?.at, destination) + route?.geometry.orEmpty()
 
-    fun title(sp: Speech): String = sp.texts.previewRouteTo(destinationName)
+    fun destinationName(sp: Speech): String = name(sp)
+    fun title(sp: Speech): String = sp.texts.previewRouteTo(name(sp))
     fun intro(sp: Speech): String = if (awayForSure) sp.texts.previewNotHere else sp.texts.previewIntro
 
     /** Above the map while choosing. */
@@ -86,7 +87,7 @@ data class PreviewState(
 
     private fun line(s: PreviewStart?, sp: Speech): String {
         if (s == null) return sp.texts.previewPickStart
-        val near = s.name?.let { sp.texts.previewNear(it) } ?: sp.texts.previewSpotOnMap
+        val near = s.name?.let { sp.texts.previewNear(it(sp)) } ?: sp.texts.previewSpotOnMap
         return if (s.walk < 1) near else sp.texts.previewOnFoot(near, metres(s.walk))
     }
 
@@ -120,7 +121,6 @@ interface RoutePreviewPhone {
     val profile: SkierProfile
     val conditions: RoutingConditions
     val online: Boolean
-    val speech: Speech
     /** Runs [job] off the main thread, then gives [answer] what it returned on the main thread. */
     fun work(job: () -> Any?, answer: (Any?) -> Unit)
     fun log(event: String, data: Map<String, Any?>, level: String)
@@ -146,7 +146,7 @@ class RoutePreview(private val phone: RoutePreviewPhone) {
     private fun set(s: PreviewState?) { state = s; phone.changed() }
 
     /** "Take me there" on a card of a resort they aren't at. [placeKnown]: we know where they are. */
-    fun open(destination: Coordinate, name: String, wayId: String?, poiId: String?, placeKnown: Boolean) {
+    fun open(destination: Coordinate, name: (Speech) -> String, wayId: String?, poiId: String?, placeKnown: Boolean) {
         val map = phone.map ?: return
         if (state != null) leave("other_destination")
         asked++; moves = 0; tooFar = 0
@@ -202,9 +202,8 @@ class RoutePreview(private val phone: RoutePreviewPhone) {
         }
         moves++
         val router = phone.router
-        val sp = phone.speech
         if (router == null) { set(s.copy(proposal = null, spot = PreviewSpot.TOO_FAR)); return }
-        phone.work({ guarded { router.pickedStart(at)?.let { PreviewStart(it.at, nameOf(it, at, router.map, sp), it.walk, it.moved) } } }) { found ->
+        phone.work({ guarded { router.pickedStart(at)?.let { PreviewStart(it.at, nameOf(it, at, router.map), it.walk, it.moved) } } }) { found ->
             val now = state?.takeIf { it.step == PreviewStep.PICK }
             if (token != asked || now == null) return@work
             val start = found as? PreviewStart
@@ -386,16 +385,16 @@ class RoutePreview(private val phone: RoutePreviewPhone) {
         private const val STATION = 100.0
 
         /** What people would call the spot: the hotel's restaurant, the lift, the slope; from afar the nearest lift. */
-        private fun nameOf(start: PickedStart, picked: Coordinate, map: ResortMap, sp: Speech): String? {
+        private fun nameOf(start: PickedStart, picked: Coordinate, map: ResortMap): ((Speech) -> String)? {
             map.pointsOfInterest.filter { it.name != null && it.kind != PointOfInterest.Kind.LIFT_STATION }
                 .map { it to it.coordinate.distanceTo(picked) }.minByOrNull { it.second }
-                ?.takeIf { it.second <= PLACE }?.let { return sp.poiName(it.first, map) }
+                ?.takeIf { it.second <= PLACE }?.let { near -> return { sp -> sp.poiName(near.first, map) } }
             val ends = map.ways.values.filter { it.isLift && it.isNamed && !it.closedForGood && it.geometry.size > 1 }
                 .flatMap { w -> WayEnd.entries.map { e -> Triple(w, e, WayEnds.coordinate(w, e).distanceTo(start.at)) } }
             val station = ends.minByOrNull { it.third }
-            if (station != null && station.third <= STATION) return WayEnds.name(station.first, station.second, sp)
-            map.waysNear(start.at, Router.PICK_SNAP).firstOrNull { !it.isLift }?.let { return sp.nickname(it) ?: sp.shortName(it) }
-            return station?.takeIf { start.walk > 0 && it.third <= Router.WALK_RADIUS }?.let { WayEnds.name(it.first, it.second, sp) }
+            if (station != null && station.third <= STATION) return { sp -> WayEnds.name(station.first, station.second, sp) }
+            map.waysNear(start.at, Router.PICK_SNAP).firstOrNull { !it.isLift }?.let { slope -> return { sp -> sp.nickname(slope) ?: sp.shortName(slope) } }
+            return station?.takeIf { start.walk > 0 && it.third <= Router.WALK_RADIUS }?.let { far -> { sp -> WayEnds.name(far.first, far.second, sp) } }
         }
 
         internal fun metres(m: Double): String = when {

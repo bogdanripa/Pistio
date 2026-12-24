@@ -57,8 +57,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -74,7 +79,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,11 +99,11 @@ import kotlin.math.roundToInt
 private val Amber = Color(0xFFFFC46B)
 
 /** What a preview draws on the map: where it goes, where it would start, the way between them. */
-internal fun previewItems(p: PreviewState, map: ResortMap?): List<MapItem> = buildList {
+internal fun previewItems(p: PreviewState, map: ResortMap?, sp: Speech): List<MapItem> = buildList {
     // The slope or lift the question is about.
     if (p.step == PreviewStep.ASK) p.wayId?.let { map?.ways?.get(it) }?.let { add(MapItem.Line(it.geometry, Brand.Teal.copy(alpha = 0.55f), 26f)) }
     if (p.step == PreviewStep.SHOW) p.route?.let { addAll(routeItems(it, map?.ways.orEmpty(), null)) }
-    add(MapItem.End(p.destination, start = false, p.destinationName))
+    add(MapItem.End(p.destination, start = false, p.destinationName(sp)))
     if (p.step == PreviewStep.PICK && p.spot == PreviewSpot.READY) p.proposal?.let { add(MapItem.Snap(it.at)) }
     if (p.step == PreviewStep.SHOW) p.start?.let { add(MapItem.End(it.at, start = true, "")) }
 }
@@ -134,7 +138,8 @@ internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: Re
         val density = LocalDensity.current
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
-        val textRoom = maxHeight * 0.42f
+        // The panel's words scroll before it covers the hint, the map's buttons or the last strip of map.
+        val mapRoom = if (p.step == PreviewStep.PICK) with(density) { hintEnds.toDp() } + 180.dp else 96.dp
 
         // The camera, once the panel of this step has its place.
         LaunchedEffect(p.step, height) {
@@ -179,15 +184,15 @@ internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: Re
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             if (p.step == PreviewStep.PICK) MapButtons(sp, onZoom = { by -> pinY?.let { control.zoom(by, width / 2, it) } }, onPan = control::pan)
-            Box(Modifier.onGloballyPositioned { panelStarts = it.positionInRoot().y }) {
+            Box(Modifier.heightIn(max = (maxHeight - mapRoom).coerceAtLeast(220.dp)).onGloballyPositioned { panelStarts = it.positionInRoot().y }) {
                 NightPanel {
                     when (p.step) {
-                        PreviewStep.ASK -> Ask(sp, p, textRoom, onIgnore = preview::ignoreClosed, onChoose = preview::choose, onCancel = ::cancel)
-                        PreviewStep.PICK -> Pick(sp, p, textRoom, onBack = preview::back) {
+                        PreviewStep.ASK -> Ask(sp, p, onIgnore = preview::ignoreClosed, onChoose = preview::choose, onCancel = ::cancel)
+                        PreviewStep.PICK -> Pick(sp, p, onBack = preview::back) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             preview.confirm()
                         }
-                        PreviewStep.SHOW -> Show(vm, sp, p, textRoom) { steps = true }
+                        PreviewStep.SHOW -> Show(vm, sp, p) { steps = true }
                     }
                 }
             }
@@ -199,7 +204,7 @@ internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: Re
             ModalBottomSheet(onDismissRequest = { steps = false }) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding().testTag("preview_steps")) {
                     Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Blue, letterSpacing = 1.5.sp)
-                    Text(p.destinationName.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
+                    Text(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
                     Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     p.closedWarning(sp)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309), modifier = Modifier.padding(top = 6.dp)) }
                     Spacer(Modifier.padding(6.dp))
@@ -261,26 +266,33 @@ private fun MapButton(icon: ImageVector, says: String, tag: String, on: Boolean 
 
 /** The words of a step: they scroll when the text is big, and the buttons under them stay. */
 @Composable
-private fun Words(room: Dp, content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxWidth().heightIn(max = room).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
+private fun ColumnScope.Words(content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    Column(Modifier.weight(1f, fill = false).fillMaxWidth().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        // More below: the last line fades out instead of being cut.
+        val fade = 28.dp.toPx()
+        if (scroll.canScrollForward) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - fade, size.height), blendMode = BlendMode.DstIn)
+    }.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
+}
 
 @Composable
-private fun Ask(sp: Speech, p: PreviewState, room: Dp, onIgnore: (Boolean) -> Unit, onChoose: () -> Unit, onCancel: () -> Unit) {
-    Words(room) {
+private fun ColumnScope.Ask(sp: Speech, p: PreviewState, onIgnore: (Boolean) -> Unit, onChoose: () -> Unit, onCancel: () -> Unit) {
+    Words {
         FitText(p.title(sp), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 4, modifier = Modifier.semantics { heading() }.testTag("preview_ask"))
         Text(p.intro(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-        IgnoreClosed(sp, p.ignoreClosed, onIgnore)
     }
+    IgnoreClosed(sp, p.ignoreClosed, onIgnore)
     Spacer(Modifier.size(8.dp))
     Primary(sp.texts.previewChooseStart, "preview_choose", onClick = onChoose)
     Quiet(sp.texts.cancel, "preview_cancel", Modifier.fillMaxWidth(), onCancel)
 }
 
 @Composable
-private fun Pick(sp: Speech, p: PreviewState, room: Dp, onBack: () -> Unit, onConfirm: () -> Unit) {
-    Words(room) {
+private fun ColumnScope.Pick(sp: Speech, p: PreviewState, onBack: () -> Unit, onConfirm: () -> Unit) {
+    Words {
         End(sp.texts.previewStart, p.startLine(sp), Brand.Teal, "preview_start")
-        End(sp.texts.previewDestination, p.destinationName.replaceFirstChar { it.uppercase() }, Color.White, "preview_destination")
+        End(sp.texts.previewDestination, p.destinationName(sp).replaceFirstChar { it.uppercase() }, Color.White, "preview_destination")
     }
     Spacer(Modifier.size(12.dp))
     Primary(sp.texts.previewGetDirections, "preview_directions", enabled = p.spot == PreviewSpot.READY, onClick = onConfirm)
@@ -297,12 +309,12 @@ private fun End(label: String, name: String, color: Color, tag: String) {
 }
 
 @Composable
-private fun Show(vm: AppViewModel, sp: Speech, p: PreviewState, room: Dp, onSteps: () -> Unit) {
+private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSteps: () -> Unit) {
     val preview = vm.preview
     val route = p.route
-    Words(room) {
+    Words {
         Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp, modifier = Modifier.testTag("preview_label"))
-        FitText(p.destinationName.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3)
+        FitText(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3)
         Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
         if (route != null) {
             Text(RouteAdvice.about(route.duration), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = Color.White, modifier = Modifier.testTag("preview_time"))
@@ -317,9 +329,10 @@ private fun Show(vm: AppViewModel, sp: Speech, p: PreviewState, room: Dp, onStep
         }
         p.problemLine(sp)?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = Amber, modifier = Modifier.padding(vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("preview_problem")) }
         p.liveNote(sp)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.testTag("preview_live_note")) }
-        IgnoreClosed(sp, p.ignoreClosed, preview::ignoreClosed)
         if (p.arrived) Text(sp.texts.previewYoureHere, style = MaterialTheme.typography.titleSmall, color = Brand.Teal)
     }
+    // Never scrolled away: it's what they compare with.
+    IgnoreClosed(sp, p.ignoreClosed, preview::ignoreClosed)
     Spacer(Modifier.size(8.dp))
     // The next thing they'd want: the real way, now that they're here; the way out of a problem; the steps.
     val fixesItself = p.problem == PreviewProblem.SAME_PLACE || p.problem == PreviewProblem.NO_WAY

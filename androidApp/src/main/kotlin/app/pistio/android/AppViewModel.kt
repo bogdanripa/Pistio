@@ -155,7 +155,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun navigateTo(way: MapWay, end: app.pistio.core.routing.WayEnd) {
         if (!fromAfar.value) { navigator.navigateTo(way, end); return }
         val ends = app.pistio.core.routing.WayEnds
-        preview.open(ends.coordinate(way, end), ends.name(way, end, container.speech()), way.id, null, placeKnown)
+        preview.open(ends.coordinate(way, end), { ends.name(way, end, it) }, way.id, null, placeKnown)
     }
 
     /** There's a fix, or a place we knew them at: then "you're not at this resort" is a fact. */
@@ -164,7 +164,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** They arrived while planning, and asked for the real way there: from where they are, by today's closures. */
     fun navigateFromPreview() {
         val p = preview.navigate() ?: return
-        navigator.navigateTo(p.destination, p.destinationName, overview = true)
+        navigator.navigateTo(p.destination, p.destinationName(container.speech()), overview = true)
     }
 
     fun follow(route: Route?, title: String) = navigator.follow(route, title)
@@ -182,7 +182,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun navigateTo(poi: app.pistio.core.map.PointOfInterest) {
         val name = container.speech().poiName(poi, map)
-        if (fromAfar.value) preview.open(poi.coordinate, name, null, poi.id, placeKnown)
+        if (fromAfar.value) preview.open(poi.coordinate, { it.poiName(poi, map) }, null, poi.id, placeKnown)
         else navigator.navigateTo(poi.coordinate, name, overview = true)
     }
     fun startRoute() = navigator.start()

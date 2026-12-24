@@ -86,6 +86,7 @@ struct PreviewLayer: ViewModifier {
 private struct PreviewScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var typeSize
     let p: PreviewState
     @Binding var camera: MapCameraPosition
     @Binding var poi: PointOfInterest?
@@ -96,6 +97,7 @@ private struct PreviewScreen: View {
     @State private var hint = CGRect.zero
     @State private var pin: CGPoint?
     @State private var steps = false
+    @State private var detent = PresentationDetent.medium
     @State private var arrows = false
     @State private var confirmed = 0
     /// The view the question was asked over: Cancel goes back to it.
@@ -112,7 +114,8 @@ private struct PreviewScreen: View {
             if let pin, p.step == .pick { startPin(pin).allowsHitTesting(false) }
             VStack(spacing: 0) {
                 if p.step == .pick { hintBubble }
-                Spacer(minLength: 0)
+                // The panel's words scroll before it covers the last strip of map.
+                Spacer(minLength: p.step == .pick ? 0 : 72)
                 if p.step == .pick { mapButtons }
                 Group {
                     switch p.step {
@@ -126,9 +129,10 @@ private struct PreviewScreen: View {
                 .onFrame { panel = $0 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("previewPanel")
+                .layoutPriority(1)
             }
             // As the map's other cards: bigger than this they would cover the whole map. The steps follow every size.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .dynamicTypeSize(...(whole.height < 640 ? DynamicTypeSize.xxxLarge : .accessibility1))
         }
         .sensoryFeedback(.success, trigger: confirmed)
         .onAppear { if p.step == .ask { before = model.previews.camera.seen } }
@@ -266,12 +270,12 @@ private struct PreviewScreen: View {
 
     private var ask: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Words(most: whole.height * 0.42) {
+            Words {
                 Text(p.title(sp: sp)).font(.body(21, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("previewAsk")
                 Text(p.intro(sp: sp)).font(.body(15)).foregroundStyle(.white.opacity(0.8)).fitLines(nil).fixedSize(horizontal: false, vertical: true)
-                ignoreClosed
             }
+            ignoreClosed
             primary(sp.texts.previewChooseStart, "previewChoose") { preview.choose() }
             quiet(sp.texts.cancel, "previewCancel") { cancel() }
         }
@@ -279,9 +283,9 @@ private struct PreviewScreen: View {
 
     private var pick: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Words(most: whole.height * 0.36) {
+            Words {
                 end(sp.texts.previewStart, p.startLine(sp: sp), .brandTeal, "previewStart")
-                end(sp.texts.previewDestination, sentence(p.destinationName), .white, "previewDestination")
+                end(sp.texts.previewDestination, sentence(p.destinationName(sp: sp)), .white, "previewDestination")
             }
             primary(sp.texts.previewGetDirections, "previewDirections", enabled: p.spot == .ready) { confirmed += 1; preview.confirm() }
             quiet(sp.texts.back, "previewBack") { preview.back() }
@@ -299,14 +303,16 @@ private struct PreviewScreen: View {
 
     private var show: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Words(most: whole.height * 0.42) { routeWords }
+            Words { routeWords }
+            // Never scrolled away: it's what they compare with.
+            ignoreClosed
             routeButtons
         }
     }
 
     @ViewBuilder private var routeWords: some View {
         Text(sp.texts.previewLabel.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal).accessibilityIdentifier("previewLabel")
-        Text(sentence(p.destinationName)).font(.body(17, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+        Text(sentence(p.destinationName(sp: sp))).font(.body(17, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
         line(p.fromLine(sp: sp), .white.opacity(0.8))
         if let route = p.route {
             Text(RouteAdvice.shared.about(seconds: route.duration)).font(.display(30)).foregroundStyle(.white).accessibilityIdentifier("previewTime")
@@ -319,7 +325,6 @@ private struct PreviewScreen: View {
         }
         if let t = p.problemLine(sp: sp) { line(t, Self.amber, .bold).padding(.vertical, 4).accessibilityIdentifier("previewProblem") }
         if let t = p.liveNote(sp: sp) { line(t, .white.opacity(0.7)).accessibilityIdentifier("previewLiveNote") }
-        ignoreClosed
         if p.arrived { line(sp.texts.previewYoureHere, .brandTeal, .bold) }
     }
 
@@ -401,7 +406,7 @@ private struct PreviewScreen: View {
                     Section {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(sp.texts.previewLabel.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandLink)
-                            Text(sentence(p.destinationName)).font(.body(20, .bold)).foregroundStyle(Color.brandInk).fixedSize(horizontal: false, vertical: true)
+                            Text(sentence(p.destinationName(sp: sp))).font(.body(20, .bold)).foregroundStyle(Color.brandInk).fixedSize(horizontal: false, vertical: true)
                             Text(p.fromLine(sp: sp)).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         if let t = p.closedWarning(sp: sp) {
@@ -414,25 +419,38 @@ private struct PreviewScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(sp.texts.done) { steps = false } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         .accessibilityIdentifier("previewSteps")
+        // Half the screen has no room for a step under the heading at the largest sizes.
+        .onAppear { detent = typeSize.isAccessibilitySize ? .large : .medium }
     }
 }
 
 /// The words of a step: they scroll when the text is big, and the buttons under them stay.
 private struct Words<Content: View>: View {
-    let most: CGFloat
     @ViewBuilder let content: Content
     @State private var needs: CGFloat = 0
+    @State private var has: CGFloat = 0
+    private static var fade: CGFloat { 28 }
+    private var cut: Bool { needs > has + 1 }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 4) { content }.frame(maxWidth: .infinity, alignment: .leading)
                 .background(GeometryReader { g in Color.clear.onChange(of: g.size.height, initial: true) { _, h in needs = h } })
+                .padding(.bottom, cut ? Self.fade : 0)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(max(needs, 1), max(most, 120)))
+        .frame(minHeight: min(max(needs, 1), 64), maxHeight: max(needs, 1))
+        .background(GeometryReader { g in Color.clear.onChange(of: g.size.height, initial: true) { _, h in has = h } })
+        // More below: the last line fades out instead of being cut.
+        .mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, cut ? .clear : .black], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+            }
+        }
     }
 }
 

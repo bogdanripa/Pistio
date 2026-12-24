@@ -412,7 +412,7 @@ fun SkiScreen(vm: AppViewModel) {
         if (tracking) trackItems(speedTrack, rec.track, rec.segments, rec.state, density) else emptyList()
     }
     // Previewing a route: only its own marks, so nothing else takes a tap or hides them.
-    val items = plan?.let { previewItems(it, map) } ?: buildList<MapItem> {
+    val items = plan?.let { previewItems(it, map, sp) } ?: buildList<MapItem> {
         // Where you skied today: on top of the slopes, under friends and pins.
         addAll(trackLayer)
         // The tapped slope or lift glows so it's obvious which one the sheet is about.

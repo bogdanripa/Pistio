@@ -727,10 +727,13 @@ final class ScreenTourUITests: XCTestCase {
             XCTAssertTrue(el("previewDirections").isEnabled, "the last start is still there")
             // Far out in the valley.
             for _ in 0..<4 { _ = tap(id: "previewZoomOut"); sleep(1) }
-            for _ in 0..<3 {
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.3)))
+            for _ in 0..<6 where el("previewDirections").isEnabled {
+                // Between the arrows and the zoom buttons, under the hint.
+                let y = (el("previewHint").frame.maxY + 30) / app.frame.height
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: y)))
                 sleep(2)
             }
+            XCTAssertFalse(el("previewDirections").isEnabled, "still a start, far from the slopes")
             shot("preview-too-far\(name)")
             guard tap(id: "previewBack"), tap(id: "previewDone") else { return }
             XCTAssertTrue(here(el("exploreCard"), 10), "Done didn't go back to the resort")
