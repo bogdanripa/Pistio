@@ -229,8 +229,7 @@ object AreaRequests {
     /** Tried in turn, [ROUNDS] times, with [PAUSE_S] between rounds. */
     val publicServers = listOf(
         "https://overpass-api.de/api/interpreter",
-        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter", // overpass.kumi.systems is the same machine
     )
     const val ROUNDS = 2
     const val PAUSE_S = 4
