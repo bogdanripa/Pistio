@@ -220,6 +220,10 @@ class AppContainer(app: Application) {
             }
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** Which app a report to the team comes from. */
+    val client = "android ${BuildConfigShim.VERSION}"
+    private var drawnAt = 0.0
+
     private suspend fun syncReports() {
         resorts.current.value?.let { contributions.syncReports(it, { userId }, server, friends.foreground) }
     }
@@ -516,8 +520,9 @@ class AppContainer(app: Application) {
     init {
         // A map correction goes to the team, who check it before the map changes for everyone.
         contributions.onSubmit = { c ->
-            ProblemReport.correction(c, "android ${BuildConfigShim.VERSION}")?.let(problems::submit)
+            ProblemReport.correction(c, client, mapState.value?.first?.takeIf { it.id == c.resortId })?.let(problems::submit)
         }
+        scope.launch { mapState.collect { navigator.mapChanged() } }
         social.onNewFriends = ::announceNewFriends
         scope.launch { tracker.state.map { it.lastPoint?.time }.distinctUntilChanged().collect { events.moved() } }
         friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
@@ -625,6 +630,7 @@ class AppContainer(app: Application) {
             Diag.flushSoon()
             val map = mapState.value?.first
             scope.launch {
+                if (map != null && !tracker.state.value.demo) contributions.drawAdded(day.points, map)
                 val full = withContext(Dispatchers.Default) { PistioCore.withLiftQueues(day, map) }
                 // The recorder's copy goes only once the Logbook has the day on disk.
                 val filed = logbook.add(listOf(full))
@@ -722,6 +728,8 @@ class AppContainer(app: Application) {
                 // A demo morning is made up: nothing from it is measured or shared.
                 if (!tracker.state.value.isRecording || tracker.state.value.demo) return@collect
                 val points = tracker.recordedPoints()
+                // A slope I said is missing, skied now: drawn once a minute at most.
+                if (Time.now() - drawnAt >= 60) { drawnAt = Time.now(); contributions.drawAdded(points, map) }
                 val fresh = withContext(Dispatchers.Default) { queueWatcher.update(points, map) }
                 if (fresh.isNotEmpty()) queuePrefs.edit().putString("sent", queueWatcher.saved()).apply()
                 for (q in fresh) {

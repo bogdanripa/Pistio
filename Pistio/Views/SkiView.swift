@@ -28,6 +28,7 @@ private struct RoutePicked: ViewModifier {
             }
             .alert(question, isPresented: $askAnyway) {
                 Button(model.speech.texts.goThereAnyway) { model.navigator.answerAnyway(true) }
+                    .keyboardShortcut(.defaultAction) // the filled one
                 Button(model.speech.texts.dontGoThere, role: .cancel) { model.navigator.answerAnyway(false) }
             }
             // A route picked on screen opens as an itinerary first (steps, time, distance, Start).
@@ -650,24 +651,43 @@ struct SkiView: View {
                         if let area = model.navigator.previewArea {
                             Label(model.speech.texts.directionsStartOnceYoureAt(previewArea: area), systemImage: "location").font(.subheadline)
                         }
-                        if model.navigator.awaitingStart {
-                            Button { model.navigator.start(); showRoute = false } label: {
-                                Label(model.speech.texts.go, systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-                        }
                     }
-                    Section(model.speech.texts.steps) {
+                    let shown = model.navigator.shownRoute ?? route
+                    Section {
                         @Bindable var nav = model.navigator
-                        RouteStepsView(route: model.navigator.shownRoute ?? route, focus: $nav.focusedLeg)
+                        RouteStepsView(route: shown, focus: $nav.focusedLeg) { model.notHere($0, on: shown) }
+                        // The line said "not here" is gone with the new way: Undo stays a while.
+                        ForEach(MapFixes.shared.justSaid(all: model.contributions.all, resortId: model.map?.id, now: Date().epoch)) { c in
+                            UndoRow(sp: model.speech, undo: { model.undoFix(c, replan: true) }) {
+                                FixHint(text: model.speech.texts.isntHere(name: c.wayId.flatMap { model.map?.ways[$0] }.map { model.speech.shortName(way: $0) } ?? ""))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    } header: {
+                        Text(model.speech.texts.steps)
+                    } footer: {
+                        Text(model.speech.texts.notHereHint)
                     }
                 }
             }
+            // Always in reach: in the list, a warning and a long name pushed it off a small phone's half sheet.
+            .safeAreaInset(edge: .bottom) {
+                if model.navigator.route != nil, model.navigator.awaitingStart {
+                    Button { model.navigator.start(); showRoute = false } label: {
+                        Label(model.speech.texts.go, systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("routeGo")
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Color(uiColor: .systemGroupedBackground))
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
+            .contentMargins(.top, 0, for: .scrollContent)
             .toolbar { Button(model.speech.texts.done) { showRoute = false } }
         }
-        .presentationDetents([.medium, .large])
+        // Before the start: tall enough for where to, how long and a warning, whole above Go, also on the smallest phone.
+        .presentationDetents(!model.navigator.awaitingStart ? [.medium, .large] : typeSize.isAccessibilitySize ? [.large] : [.height(520), .large])
                 .presentationBackground(Color(uiColor: .systemBackground))
     }
 }

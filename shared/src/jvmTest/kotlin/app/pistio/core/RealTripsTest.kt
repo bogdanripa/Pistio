@@ -77,6 +77,17 @@ class RealTripsTest {
         for (r in all) assertTrue(Itinerary.legs(r, valleys.ways).none { "Biollay" in it.title || "rope tow" in it.title })
     }
 
+    /** In Mayrhofen, under the Penkenbahn's cable 1.4 km from its station: nobody gets on up there. */
+    @Test
+    fun aGondolaIsntBoardedUnderItsCable() {
+        val mayrhofen = OsmImporter.build("mayrhofen", "Mayrhofen", RealTripsTest::class.java.getResource("/mayrhofen-osm.json")!!.readText())
+        val top = mayrhofen.ways.values.first { it.isLift && "Rastkogel" in it.displayName }.geometry.last()
+        val route = Router(mayrhofen).route(Coordinate(47.1640, 11.8420), mayrhofen.nearestNode(top)!!, skier, open)!!
+        val first = route.steps.first { it.type == WayType.LIFT }
+        val station = mayrhofen.ways.getValue(first.wayId).geometry.first()
+        assertTrue(mayrhofen.nodes[first.startNode].distanceTo(station) < 50 && first.wait > 0, first.toString())
+    }
+
     private fun options(from: Coordinate, to: Coordinate) = router.options(from, null, map.nearestNode(to)!!, skier, open)
     private fun Route.titles() = Itinerary.legs(this, map.ways).map { it.title }
     private fun Route.inOrder(vararg parts: String) {

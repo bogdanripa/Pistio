@@ -134,28 +134,25 @@ test('unrelated skiers share fresh way reports with one vote each, scoped to a r
   assert.equal(first.required, 2);
   assert.equal(first.reports.length, 1);
   assert.deepEqual(first.reports[0], { wayId: 'way-17', kind: 'CLOSURE', confirmations: 1, disputes: 0,
-    observedAt: t+1, expiresAt: t+1+10800, refreshAt: t+1+10800, mine: null, confirmed: false, avoid: false });
+    observedAt: t+1, expiresAt: t+1+10800, refreshAt: t+1+10800, mine: null, confirmed: false, avoid: false, required: 3 });
   assert.deepEqual((await read(b, 'sinaia')).body.reports, []);
   const second = (await vote(b, 'confirm', 2)).body.reports[0];
-  assert.equal(second.avoid, true);
-  assert.equal(second.mine, 'confirm');
-  assert.equal((await read(a)).body.reports[0].confirmed, true);
-  // This fixture raises the threshold at three active skiers instead of the production default of 50.
+  assert.deepEqual([second.avoid, second.mine], [false, 'confirm'], 'two are not enough to close it');
+  // This fixture raises the other reports' threshold at three active skiers instead of the production default of 50.
   const c = await signIn('way-c', 'Third');
   await call('PUT', '/api/location', c, { lat: 46.23, lon: 10.83, area, activity: 'SKIING', dayStart: t - 600 });
-  const busy = (await read(a)).body;
-  assert.equal(busy.required, 3);
-  assert.equal(busy.reports[0].confirmed, false);
-  assert.equal((await vote(c, 'confirm', 2)).body.reports[0].avoid, true);
+  assert.equal((await read(a)).body.required, 3);
+  assert.equal((await vote(c, 'confirm', 2)).body.reports[0].avoid, true, 'three close it');
+  assert.equal((await read(a)).body.reports[0].confirmed, true);
   assert.equal((await vote(c, 'dispute', 3)).body.reports[0].avoid, false);
   await pool.query("UPDATE locations SET updated_at = 0 WHERE user_id = 'google:way-c'");
   const quiet = (await read(a)).body;
   assert.equal(quiet.required, 2);
-  assert.equal(quiet.reports[0].disputes, 1);
-  assert.equal(quiet.reports[0].avoid, false);
-  assert.equal((await vote(c, 'withdraw', 4)).body.reports[0].avoid, true);
+  assert.deepEqual([quiet.reports[0].disputes, quiet.reports[0].required], [1, 3]);
+  assert.equal((await vote(c, 'confirm', 4)).body.reports[0].avoid, true);
   await pool.query(`UPDATE way_votes SET expires = 0 WHERE user_id = 'google:way-a'`);
   assert.equal((await read(b)).body.reports[0].avoid, false);
+  await vote(c, 'withdraw', 5);
   await vote(a, 'confirm', 3);
   assert.equal((await vote(b, 'dispute', 4)).body.reports[0].avoid, false);
   await vote(a, 'withdraw', 5);
@@ -169,11 +166,12 @@ test('unrelated skiers share fresh way reports with one vote each, scoped to a r
 
 test('a report made offline, without shared location or with a fast phone clock still counts', async () => {
   const path = '/api/community/reports', area = 'livigno';
-  const a = await signIn('late-a', 'Late'), b = await signIn('late-b', 'Quiet'), t = nowS();
+  const a = await signIn('late-a', 'Late'), b = await signIn('late-b', 'Quiet'), c = await signIn('late-c', 'Third'), t = nowS();
   const vote = (token, observedAt, wayId = 'way-9') => call('PUT', path, token, { area, wayId, kind: 'CLOSURE', vote: 'confirm', observedAt });
   // Neither shares a location. One saw it two hours ago and was offline since.
   assert.equal((await vote(a, t - 7200)).body.reports[0].confirmed, false);
-  const both = (await vote(b, t - 60)).body.reports[0];
+  await vote(b, t - 60);
+  const both = (await vote(c, t - 50)).body.reports[0];
   assert.equal(both.avoid, true);
   assert.equal(both.refreshAt, t - 7200 + 10800); // the old sighting still runs out on its own time
   assert.equal((await vote(a, t - 10801)).status, 400);
@@ -181,6 +179,27 @@ test('a report made offline, without shared location or with a fast phone clock 
   const ahead = (await vote(a, t + 600, 'way-10')).body.reports.find(r => r.wayId === 'way-10');
   assert.ok(ahead.observedAt <= nowS());
   assert.equal((await vote(a, t + 90000, 'way-11')).status, 400);
+});
+
+test('one ride opens a lift that skiers said is closed, today or for good', async () => {
+  const path = '/api/community/reports', area = 'ride-area', t = nowS();
+  const people = await Promise.all(['ride-a', 'ride-b', 'ride-c', 'ride-d'].map((x) => signIn(x, x)));
+  const read = async () => (await call('GET', `${path}?area=${area}`, people[0])).body.reports.map((r) => [r.wayId, r.kind, r.confirmations, r.avoid]);
+  const vote = (token, wayId, kind, at, v = 'confirm') => call('PUT', path, token, { area, wayId, kind, vote: v, observedAt: at });
+  const ride = (liftId, measuredAt, alone = true) =>
+    call('POST', '/api/queues', people[3], { area, samples: [{ liftId, wait: 60, measuredAt, ride: 400, ...(alone === undefined ? {} : { alone }) }] });
+  for (const p of people.slice(0, 3)) for (const [id, kind] of [['l1', 'CLOSURE'], ['l1', 'CLOSED_FOR_GOOD'], ['l2', 'CLOSURE']]) await vote(p, id, kind, t - 1000);
+  const all = [['l1', 'CLOSED_FOR_GOOD', 3, true], ['l1', 'CLOSURE', 3, true], ['l2', 'CLOSURE', 3, true]];
+  assert.deepEqual((await read()).sort(), all);
+  await ride('l1', t - 1100);
+  await ride('l1', t - 900, false);
+  assert.deepEqual((await read()).sort(), all, 'a ride before it closed, or on a lift with another beside it, says nothing');
+  await ride('l1', t - 800);
+  assert.deepEqual(await read(), [['l2', 'CLOSURE', 3, true]]);
+  await vote(people[0], 'l1', 'CLOSURE', t - 850);
+  assert.deepEqual(await read(), [['l2', 'CLOSURE', 3, true]], 'what someone saw before the ride stays out of date');
+  for (const p of people.slice(0, 3)) await vote(p, 'l1', 'CLOSURE', t - 700);
+  assert.deepEqual((await read()).sort(), [['l1', 'CLOSURE', 3, true], ['l2', 'CLOSURE', 3, true]], 'it can close again');
 });
 
 test('a starting webcam whose page lost its camera is hidden; a skier\'s own suggestion stays', async () => {

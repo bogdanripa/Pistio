@@ -25,6 +25,7 @@ struct RoutePrefsRows: View {
                 ForEach(SlopeChoice.entries, id: \.self) { c in Text(c.label(s: model.speech)).tag(c) }
             }
             .pickerStyle(.segmented)
+            .controlSize(.large) // gloves
             .labelsHidden()
         }
         .padding(.vertical, 2)

@@ -391,6 +391,20 @@ spam, the app misbehaving, or other. Optional text, your position and the item a
 (`ProblemReport`). For a slope or lift, "Closed for good" is one of the choices too, but goes its own way (see `CLOSED_FOR_GOOD`). Reports wait on the phone (`ProblemOutbox`) until the server has them (`POST /api/problems`), which emails the team. Flagging someone
 else's contribution as wrong or offensive also disputes it, so it stops counting for you straight away.
 
+## What's on the mountain isn't what's on the map
+
+Swipe left on a slope or lift to say "Not here", or tap "Something missing?" (`MapFixes`). Both change only your own
+map; the team gets a problem report and changes everyone's.
+
+- **Not here** at the end of a lift or slope, or on a route's step (`NOT_HERE`): routes don't send you onto it within
+  150 m of that spot any more, and a route that went over it is planned again. It stays on the map, as it may well
+  start somewhere else. In the list of slopes and lifts it means nowhere: that is the `CLOSED_FOR_GOOD` vote.
+- **Something missing?** (`MISSING_WAY`): what the sign says, and where it starts (the end of the lift you're on the card
+  of, or your position). The next time you ski it while recording, the stretch of your track that is off everything the
+  map knows becomes its line, joined to what's at its two ends, and routes use it. The line then goes to the team with
+  the report; "Copy the line" on `/admin/problems` gives it as GeoJSON for OpenStreetMap.
+- Undo takes it back, and the team hears so if the report had already left.
+
 ## Brand
 
 `docs/brand/` holds the logo, banner and a 512 px icon (store listings). Colours: blue `#0045FB`,
@@ -494,7 +508,7 @@ Trademark, store names and domain availability for “Pistio” are still to be 
 
 Reports sync right after the friends poll, so they add no timer or radio wake-up of their own: waiting votes go at once, and while the app is on screen the resort's list is fetched at most once a minute. The authenticated endpoint `/api/community/reports` accepts GET with `area` and PUT with `area`, `wayId`, `kind`, `vote` and `observedAt` (epoch seconds). A vote is `confirm`, `dispute` or `withdraw`. The phone checks its own GPS before it accepts a report, confirmation or dispute (`LiveReports.onSite`: a fix under 30 minutes old, within 1.5 km of the resort's lifts and slopes). The server takes its word, so votes made offline or with location sharing off still count, for as long as the report type lasts. It returns counts and the viewer's vote. Pins use the way geometry. Unattached observations stay on the phone.
 
-"Closed for good" (`CLOSED_FOR_GOOD`) goes the same way but isn't a live report: anyone can say it from anywhere (under "Report a problem" on the slope or lift card), it stands for a year, and it doesn't wait for the poll. Whoever says it loses the slope or lift from their own map and routes at once (it isn't in search or lists either; the card that's still open has Undo); everyone else once three more people say so than say it runs, or at once when the admin (`ADMIN_NOTIFY_TO`'s account, or one in `ADMIN_USER_IDS`) says so. A slope the map has in pieces counts whole. Each one is emailed to the admin and waits at `/admin/closed/`, where we decide; the same with a key: listed by `GET /api/closed-ways` (Bearer `RELEASE_KEY`) until someone decides: `PUT /api/closed-ways/osm-way-123` with `{"closed":true,"area":"ska-…","note":"source"}` takes it out of the published map for every app version, `{"closed":false,"area":"ska-…"}` puts it back and clears the reports (`server/closedways.js`).
+"Closed for good" (`CLOSED_FOR_GOOD`) goes the same way but isn't a live report: anyone can say it from anywhere (under "Report a problem" on the slope or lift card), it stands for a year, and it doesn't wait for the poll. Whoever says it loses the slope or lift from their own map and routes at once (it isn't in search or lists either; the card that's still open has Undo); everyone else once three people say so (three more than say it runs), or at once when the admin (`ADMIN_NOTIFY_TO`'s account, or one in `ADMIN_USER_IDS`) says so. A slope the map has in pieces counts whole. Each one is emailed to the admin and waits at `/admin/closed/`, where we decide; the same with a key: listed by `GET /api/closed-ways` (Bearer `RELEASE_KEY`) until someone decides: `PUT /api/closed-ways/osm-way-123` with `{"closed":true,"area":"ska-…","note":"source"}` takes it out of the published map for every app version, `{"closed":false,"area":"ska-…"}` puts it back and clears the reports (`server/closedways.js`).
 
 **Heights and walking.** The server puts the terrain's height on every point of the slopes, lifts and paths in the published maps (`h`, `withHeights` in `server/maps.js`), so they are on the phone offline. Walking up is the last resort: every metre climbed on foot, after the first 3, weighs as much as 10 minutes of slopes and lifts (`Elevation.climbOnFoot`), also over a slope the skier would "rather not" take. Only a colour set to "Avoid" is kept off before that. A map without heights (an old saved copy, or one straight from OpenStreetMap) has them estimated (`Elevation.estimate`), and long walks count longer there because they may be a climb. Places OpenStreetMap lacks are in `server/extraplaces.js`.
 
@@ -502,6 +516,8 @@ Reports sync right after the friends poll, so they add no timer or radio wake-up
 
 **Short slopes by voice.** A slope left again within 300 m is said with what follows: "Keep left onto blue 65 for 200 metres, then turn right onto red 66."
 
-Net confirmations must reach two plus one for every `COMMUNITY_SKIER_STEP` active skiers (default 50) within `COMMUNITY_ACTIVITY_SECONDS` (default 1800). Review accounts are separate. A confirmed closure affects route calculation only until the earliest supporting evidence needs refreshing. Each observation expires independently. Active guidance warns about closures, ice, accidents and hazards, and offers another way when a confirmed closure is still ahead, even if it takes longer (`RouteOffers`). A missing warning makes no statement about safety.
+Everything is open until skiers say otherwise. Three people saying "closed" (three more than say it's open) close a slope or lift for everyone, today or for good, however busy the resort is. **One ride opens a lift again**: when a phone sends the wait it measured (`POST /api/queues`), what was said about that lift before the skier boarded counts as taken back (`openRidden` in `server/community.js`). Only a ride that can't have been on another lift counts (`alone`: no other lift within 80 m along its line), and only from people who share their lift waits. Lifts on our own checked list aren't on the map, so a ride can't bring them back. A mapper's `piste:status=closed` on a lift is ignored (`OsmImporter`).
+
+For the other reports, net confirmations must reach two plus one for every `COMMUNITY_SKIER_STEP` active skiers (default 50) within `COMMUNITY_ACTIVITY_SECONDS` (default 1800). Review accounts are separate. A confirmed closure affects route calculation only until the earliest supporting evidence needs refreshing. Each observation expires independently. Active guidance warns about closures, ice, accidents and hazards, and offers another way when a confirmed closure is still ahead, even if it takes longer (`RouteOffers`). A missing warning makes no statement about safety.
 
 For daily review, filter diagnostic logs by category `community`. Follow `queued` through `synced`, `sync_failed` and `sync_recovered`. Compare `report_changed` with `routing_changed` for unexpected route exclusions. The clients summarize repeated failures and skip unchanged successful polls.

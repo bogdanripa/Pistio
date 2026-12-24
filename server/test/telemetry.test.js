@@ -17,7 +17,7 @@ test('queue samples: bad ones are dropped, good ones kept', () => {
     { wait: 60 },
   ] }, now);
   assert.equal(area, 'madonna');
-  assert.deepEqual(samples, [{ liftId: 'w1', wait: 240, measuredAt: now - 60, ride: 300, slot: null, dayType: null, liftLength: null }]);
+  assert.deepEqual(samples, [{ liftId: 'w1', wait: 240, measuredAt: now - 60, ride: 300, slot: null, dayType: null, liftLength: null, alone: false }]);
   assert.deepEqual(cleanSamples({ samples: [] }, now).samples, []);
   assert.equal(cleanSamples({ area: 'a', samples: Array.from({ length: 200 }, (_, i) => ({ liftId: 'x', wait: 1, measuredAt: now - i, ride: 300 })) }, now).samples.length,
     MAX_SAMPLES_PER_POST);
