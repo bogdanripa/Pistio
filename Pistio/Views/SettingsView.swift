@@ -222,7 +222,7 @@ struct AccountDeletedView: View {
 
 private struct FounderCard: View {
     @Environment(AppModel.self) private var model
-    @State private var item: PistioServer.Badge?
+    @State private var item: FounderBadge?
     @State private var attempt = 0
     @State private var failed = false
     @State private var sharing = false
@@ -270,7 +270,7 @@ private struct FounderCard: View {
                                       "ms": Int(Date().timeIntervalSince(start) * 1000)])
     }
 
-    private func share(_ b: PistioServer.Badge, badge: String?) async {
+    private func share(_ b: FounderBadge, badge: String?) async {
         defer { sharing = false }
         let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: nil, resortId: model.map?.id)
         shareError = false

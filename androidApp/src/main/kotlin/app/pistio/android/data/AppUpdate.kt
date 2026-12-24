@@ -4,21 +4,16 @@ import android.content.Context
 import android.os.Build
 import app.pistio.android.BuildConfig
 import app.pistio.android.Diag
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * "A new version is available": this build and where it came from (Google Play, or the website's APK), and the
  * newest build on that channel (GET /api/app/latest). Asked when the app comes to the front, at most every few
  * hours, never on a timer (battery).
  */
-class AppUpdate(private val context: Context) {
+class AppUpdate(private val context: Context, private val server: PistioServer) {
     data class Available(val version: String, val build: Int, val url: String)
 
     private val prefs = context.getSharedPreferences("update", Context.MODE_PRIVATE)
@@ -40,19 +35,9 @@ class AppUpdate(private val context: Context) {
         val channel = channel(context) ?: return
         if (System.currentTimeMillis() - lastCheck < 4 * 3600_000L || Connectivity.forcedOffline) return
         lastCheck = System.currentTimeMillis()
-        val j = withContext(Dispatchers.IO) {
-            runCatching {
-                val c = URL("${PistioServer.BASE}/api/app/latest?channel=$channel").openConnection() as HttpURLConnection
-                try {
-                    c.connectTimeout = 10_000; c.readTimeout = 10_000
-                    if (c.responseCode != 200) null else JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                } finally { c.disconnect() }
-            }.getOrNull()
-        } ?: return
-        val build = j.optInt("build", 0)
-        val version = j.optString("version", "")
-        val url = j.optString("url", "")
-        if (build <= BUILD || build <= prefs.getInt("dismissed", 0) || url.isEmpty()) { _available.value = null; return }
+        val latest = server.latestBuild(channel) ?: return
+        val (version, build, url) = latest
+        if (build <= BUILD || build <= prefs.getInt("dismissed", 0)) { _available.value = null; return }
         _available.value = Available(version, build, url)
         Diag.log("update", "available", mapOf("build" to build, "channel" to channel))
     }

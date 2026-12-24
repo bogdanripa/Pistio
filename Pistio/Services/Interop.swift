@@ -16,6 +16,7 @@ extension Date {
 
 // Kotlin data classes are NSObject subclasses with isEqual/hash, so they're already Hashable.
 extension MapWay: Identifiable {}
+extension ShakePerson: Identifiable {}
 extension PointOfInterest: Identifiable {}
 extension Contribution: Identifiable {}
 extension DaySummary: Identifiable {}

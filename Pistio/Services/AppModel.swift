@@ -451,7 +451,7 @@ final class AppModel {
     /// "When friends start skiing" changed since the server last heard: tell it (one call, only after a change).
     func syncFriendDaysSetting() async {
         guard server.hasSession, !UserDefaults.standard.bool(forKey: "notifyFriendDaysSynced") else { return }
-        if (try? await server.setNotifications(friendDays: settings.notifyFriendDays)) != nil {
+        if (try? await server.setNotificationPref("friendDays", settings.notifyFriendDays)) != nil {
             UserDefaults.standard.set(true, forKey: "notifyFriendDaysSynced")
         }
     }
@@ -484,7 +484,7 @@ final class AppModel {
     func cameToFront() {
         social.putOff = []
         Task { await connectServer() }
-        Task { await update.check() }
+        Task { await update.check(server) }
         // Not on a run: the list is for before and after skiing.
         if !recorder.isRecording { Task { await events.load(); placeEvents() } }
         Task { await backup.syncIfDue("open") }

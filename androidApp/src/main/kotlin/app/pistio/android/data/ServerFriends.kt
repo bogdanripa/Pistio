@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import app.pistio.core.social.FriendLive
 import app.pistio.core.social.HeadingTo
 import app.pistio.core.social.LiveChannel
 import app.pistio.core.social.LiveFix
@@ -199,9 +198,9 @@ class ServerFriendsService(
             Friend(
                 id = l.id, name = l.name, ability = Ability.INTERMEDIATE,
                 position = l.position ?: Coordinate(0.0, 0.0), updatedAt = l.updatedAt,
-                activity = l.activity ?: ActivityKind.STOPPED, currentWay = l.way, battery = l.battery, charging = l.charging,
-                sharingPaused = l.paused || l.position == null, skiing = l.skiing,
-                heading = l.heading?.takeIf { FriendLive.headingCurrent(it, l.updatedAt, now) },
+                activity = l.kind, currentWay = l.way, battery = l.battery, charging = l.charging,
+                sharingPaused = l.sharingPaused, skiing = l.skiing,
+                heading = l.headingAt(now),
                 stillSince = l.stillSince, isFriend = l.isFriend,
             )
         }

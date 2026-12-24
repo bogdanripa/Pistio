@@ -548,7 +548,7 @@ struct SuggestWebcamSheet: View {
         Task {
             defer { sending = false }
             do {
-                try await model.server.suggestWebcam(name: name.trimmingCharacters(in: .whitespaces), at: q.area.center, alt: nil, url: l, isImage: isImage)
+                try await model.server.suggestWebcam(name: name.trimmingCharacters(in: .whitespaces), at: q.area.center, url: l, isImage: isImage)
                 await model.weather.load(q, force: true)
                 dismiss()
             } catch {

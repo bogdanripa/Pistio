@@ -514,7 +514,7 @@ private fun FounderCard(vm: AppViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val server = vm.container.server
-    var item by remember { mutableStateOf<app.pistio.android.data.PistioServer.Badge?>(null) }
+    var item by remember { mutableStateOf<app.pistio.core.net.FounderBadge?>(null) }
     var attempt by remember { mutableStateOf(0) }
     var failed by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }

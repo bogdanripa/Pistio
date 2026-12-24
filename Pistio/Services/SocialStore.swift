@@ -240,7 +240,7 @@ final class SocialStore {
         for i in book.openInvites(now: now) where graph.sentInvites.contains(where: { $0.id == i.id }) { try? await server.register(i) }
         for g in book.pendingGroups { await pushGroup(g.id) }
         let account = book.account
-        guard let raw = try? await server.socialAndRequests().raw, let got = book.sync(raw: raw, account: account) else { return }
+        guard let raw = try? await server.socialSync(), let got = book.sync(raw: raw, account: account) else { return }
         if got.newRequests > 0 { Diag.log("friends", "request_received", ["count": Int(got.newRequests)]) }
         if !got.newFriends.isEmpty { onNewFriends(got.newFriends) }
         onSocialReply(raw)

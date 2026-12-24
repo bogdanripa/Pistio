@@ -267,7 +267,7 @@ final class ServerFriendsService: LiveLocationService {
     private func pollLocations() async -> Bool {
         guard server.hasSession else { return false }
         live.polling(time: Date().epoch)
-        let list: [PistioServer.Location]
+        let list: [FriendSpot]
         do { list = try await server.locations(here: sharing() ? here() : nil) } catch {
             let status = PistioServer.status(of: error)
             if live.pollFailed(status: Int32(status), time: Date().epoch) {
@@ -282,11 +282,11 @@ final class ServerFriendsService: LiveLocationService {
         let now = Date().epoch
         serverFriends = list.map { l in
             Friend(id: l.id, name: l.name, ability: .intermediate,
-                   position: l.position ?? Coordinate(latitude: 0, longitude: 0), updatedAt: l.updatedAt,
-                   activity: l.activity ?? .stopped, currentWay: l.way, battery: l.battery, charging: l.charging,
-                   sharingPaused: l.paused || l.position == nil, skiing: l.skiing,
-                   heading: FriendLive.shared.headingCurrent(h: l.heading, fixAt: l.updatedAt.epoch, now: now) ? l.heading : nil,
-                   stillSince: l.stillSince, isFriend: l.isFriend)
+                   position: l.position ?? Coordinate(latitude: 0, longitude: 0), updatedAt: Date(timeIntervalSince1970: l.updatedAt),
+                   activity: l.kind, currentWay: l.way, battery: l.battery?.intValue, charging: l.charging?.boolValue,
+                   sharingPaused: l.sharingPaused, skiing: l.skiing?.boolValue,
+                   heading: l.headingAt(now: now),
+                   stillSince: l.stillSince.map { Date(timeIntervalSince1970: $0.doubleValue) }, isFriend: l.isFriend)
         }
         loadedAt = Date()
         return true

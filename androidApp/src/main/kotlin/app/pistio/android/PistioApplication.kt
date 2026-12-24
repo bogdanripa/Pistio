@@ -306,7 +306,7 @@ class AppContainer(app: Application) {
     /** The chat on screen ([app.pistio.core.social.ChatKey]; its messages need no notification). */
     @Volatile var visibleChat: String? = null
     /** A newer build on this install's channel (asked when the app comes to the front). */
-    val update = AppUpdate(app)
+    val update = AppUpdate(app, server)
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
     val push: PushRegistrar = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
         { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
@@ -398,7 +398,7 @@ class AppContainer(app: Application) {
         val prefs = friendDayPrefs
         val want = settings.current.notifyFriendDays
         if (!server.hasSession || (prefs.contains("synced") && prefs.getBoolean("synced", true) == want)) return
-        runCatching { server.setNotifications(want) }.onSuccess { prefs.edit().putBoolean("synced", want).apply() }
+        runCatching { server.setNotificationPref("friendDays", want) }.onSuccess { prefs.edit().putBoolean("synced", want).apply() }
     }
 
     /** After the language setting, or the phone's language, changed. */

@@ -13,7 +13,7 @@ struct ShakeView: View {
     var sendLink: () -> Void
 
     private enum Phase: Equatable {
-        case ready, searching, found([PistioServer.ShakePerson]), confirming(PistioServer.ShakePerson)
+        case ready, searching, found([ShakePerson]), confirming(ShakePerson)
         case friends(String), nobody, declined(String), failed
     }
     @State private var phase: Phase = .ready
@@ -160,7 +160,7 @@ struct ShakeView: View {
         }
     }
 
-    private func confirm(_ p: PistioServer.ShakePerson) {
+    private func confirm(_ p: ShakePerson) {
         phase = .confirming(p)
         Task {
             do {
@@ -180,7 +180,7 @@ struct ShakeView: View {
     }
 
     /// Re-reads the friends list from the server: true when [p] is a friend now.
-    private func alreadyFriends(_ p: PistioServer.ShakePerson) async -> Bool {
+    private func alreadyFriends(_ p: ShakePerson) async -> Bool {
         guard let graph = try? await model.server.social() else { return false }
         model.social.apply(server: graph)
         return graph.friends.contains { $0.id == p.id }
