@@ -1,0 +1,243 @@
+// Resorts' own live boards: when they're read, the routine's jobs, the locked connectors. Against a real Postgres (TEST_DATABASE_URL).
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { createApp, migrate } from '../server.js';
+import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow } from '../live.js';
+import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
+import { checkAnswer, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
+import { problems } from '../../live-status/check.mjs';
+
+const SPEC = { area: 'ska-x', name: 'X', source: 'https://x.example/live', hosts: ['x.example'], timeZone: 'Europe/Rome', closes: '16:30', expect: { lifts: 2, slopes: 1 }, items: { a: ['osm-way-1'], s: ['osm-way-7', 'osm-way-8'] } };
+const CODE = `function requests(r) { return r.length ? [] : [{ url: 'https://x.example/feed' }]; }
+function read(r) { return JSON.parse(r[0].body); }`;
+const connector = (version = 'v1', code = CODE) => ({ area: 'ska-x', spec: SPEC, code, version });
+const board = (a = 'open', b = 'closed') => ({ items: [{ id: 'a', name: 'Lift A', kind: 'lift', status: a }, { id: 'b', name: 'Lift B', kind: 'lift', status: b }, { id: 's', name: 'Run S', kind: 'slope', status: 'open' }] });
+/** 2026-12-22 at hh:mm in Rome (UTC+1). */
+const rome = (h, m = 0) => Date.UTC(2026, 11, 22, h - 1, m) / 1000;
+
+let pool, server, base, app, t = rome(10), answer = board(), fetched = 0, refuse = null;
+const calls = [], told = [], connectors = new Map();
+before(async () => {
+  pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await migrate(pool);
+  await pool.query(`INSERT INTO users (id, name) SELECT x, x FROM unnest(ARRAY['google:1', 'google:2', 'review:1', 'google:pistio-test-a', 'google:pistio-test-live1']) x`);
+  app = createApp({
+    pool, verify: async (x) => ({ id: `google:${x}`, name: x, email: null }), push: { send: async () => ({ sent: 0, gone: [], skipped: 0 }) }, overpass: { get: async () => ({ body: '{}', cache: 'hit' }), warm: async () => {} },
+    dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 }, briefingTiming: { sweepMs: 0 }, eventOptions: { sweepMs: 0 },
+    resortBoxes: new Map([['ska-x', [45, 7, 45.1, 7.2]], ['ska-y', [46, 7, 46.1, 7.2]]]),
+    liveOptions: {
+      sweepMs: 0, now: () => t, connectors, weather: async () => ({ compare: { tz: 'Europe/Rome' } }), notifyAdmin: async (x) => { told.push(x); },
+      maps: { ways: async () => new Map([[1, { aerialway: 'gondola', name: 'A' }], [7, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [8, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [9, { highway: 'path' }]]) },
+      get: async () => { fetched++; if (refuse) throw refuse; return { url: 'https://x.example/feed', status: 200, type: 'application/json', body: JSON.stringify(answer) }; },
+      routine: async (text) => { if (refuse?.status) throw refuse; calls.push(JSON.parse(text)); return 'https://claude.ai/code/session_1'; },
+    },
+  });
+  server = http.createServer(app);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(async () => { server.close(); await pool.end(); });
+beforeEach(async () => {
+  await pool.query('DELETE FROM locations; DELETE FROM resort_stays; DELETE FROM live_jobs; DELETE FROM live_areas;');
+  connectors.clear(); calls.length = 0; told.length = 0; fetched = 0; refuse = null; answer = board(); t = rome(10);
+});
+
+const skiing = (user = 'google:1', area = 'ska-x') => pool.query(`INSERT INTO locations (user_id, lat, lon, paused, updated_at, area, day_start) VALUES ($1, 45.05, 7.1, false, $2, $3, $2)
+  ON CONFLICT (user_id) DO UPDATE SET updated_at = $2, area = $3`, [user, t, area]);
+const staying = (user = 'google:2') => pool.query(`INSERT INTO resort_stays (user_id, token, area, area_name, lat, lon, top_lat, top_lon, tz, monitored, seen_at) VALUES ($1, 'k', 'ska-x', 'X', 45, 7, 45, 7, 'Europe/Rome', true, $2)`, [user, t]);
+const at = async (h, m, still = true) => { t = rome(h, m); if (still) await pool.query('UPDATE locations SET updated_at = $1', [t]); await app.live.tick(); };
+const job = async () => (await pool.query('SELECT * FROM live_jobs ORDER BY id DESC LIMIT 1')).rows[0];
+const area = async () => (await pool.query(`SELECT * FROM live_areas WHERE area = 'ska-x'`)).rows[0];
+const api = async (method, secret, body) => {
+  const r = await fetch(`${base}/api/live/job`, { method, headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  return { status: r.status, body: await r.json() };
+};
+
+test('nobody there: no requests, and test or review accounts are nobody', async () => {
+  connectors.set('ska-x', connector());
+  await app.live.tick();
+  await skiing('review:1'); await skiing('google:pistio-test-a'); await skiing('google:2', 'somewhere-else');
+  await app.live.tick();
+  assert.equal(fetched, 0); assert.equal(await job(), undefined);
+  await skiing('google:pistio-test-live1');
+  await app.live.tick();
+  assert.equal(fetched, 1);
+});
+
+test('when it is due: every 15 minutes in the morning, 30 on the mountain, once after closing', () => {
+  const due = (h, m, who, row, closes) => dueNow({ t: rome(h, m), local: { localDate: '2026-12-22', localTime: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` }, mountain: 0, town: 0, ...who, row, closes });
+  assert.equal(due(6, 59, { town: 1 }), null);
+  assert.equal(due(7, 0, { town: 1 }), 'morning');
+  assert.equal(due(7, 14, { town: 1 }, { last_try: rome(7) }), null);
+  assert.equal(due(7, 15, { town: 1 }, { last_try: rome(7) }), 'morning');
+  assert.equal(due(9, 30, { town: 5 }, { last_try: rome(9, 15) }), null);
+  assert.equal(due(9, 44, { mountain: 1 }, { last_try: rome(9, 15) }), null);
+  assert.equal(due(9, 45, { mountain: 1 }, { last_try: rome(9, 15) }), 'day');
+  assert.equal(due(21, 0, { mountain: 1 }), 'day');
+  assert.equal(due(10, 0, { mountain: 1 }, { retry_after: rome(11) }), null);
+  assert.equal(due(16, 59, { town: 1 }, {}, '16:30'), null);
+  assert.equal(due(17, 0, { town: 1 }, {}, '16:30'), 'closing');
+  assert.equal(due(17, 0, { town: 1 }), null);
+  assert.equal(due(17, 1, { town: 1 }, { last_try: rome(17), closing_day: '2026-12-22' }, '16:30'), null);
+  assert.equal(due(17, 0, {}, {}, '16:30'), null);
+});
+
+test('a closure lasts three hours from the last time the resort said so', () => {
+  const closed = [{ id: 'a', status: 'closed' }], open = [{ id: 'a', status: 'open' }];
+  let c = closuresAfter({}, closed, rome(10));
+  assert.equal(c.a, rome(13));
+  c = closuresAfter(c, closed, rome(10, 30)); assert.equal(c.a, rome(13, 30));
+  assert.deepEqual(closuresAfter(c, [], rome(11)), c);
+  assert.deepEqual(closuresAfter(c, closed, rome(11), true), c);
+  assert.deepEqual(closuresAfter(c, open, rome(11)), {});
+  assert.deepEqual(closuresAfter(c, [], c.a), {});
+  assert.equal(CLOSURE_S, 10800);
+});
+
+test('a resort without a connector: one call, with a secret for that job only; then the merged connector proves itself', async () => {
+  await skiing(); await skiing('google:2');
+  await Promise.all([app.live.tick(), app.live.tick()]); await at(10, 35); await at(10, 50);
+  assert.equal(calls.length, 1);
+  const { secret, ...ask } = calls[0];
+  assert.deepEqual(ask, { job: Number((await job()).id), kind: 'area_requested', area: 'ska-x', name: 'ska-x', api: 'https://pistioapp.com/api/live/job' });
+  assert.ok(!JSON.stringify(await job()).includes(secret));
+
+  t = rome(10, 30);
+  assert.equal((await api('GET', 'plj_' + 'x'.repeat(43))).status, 401);
+  const mine = (await api('GET', secret)).body;
+  assert.equal(mine.skiers, 2); assert.equal(mine.timeZone, 'Europe/Rome');
+  assert.deepEqual(mine.ourWays.map((w) => [w.kind, w.name, w.ways]), [['lift', 'A', ['osm-way-1']], ['slope', 'S', ['osm-way-7', 'osm-way-8']]]);
+  assert.equal((await api('POST', secret, { status: 'done', note: 'x' })).status, 400);
+  assert.equal((await api('POST', secret, { status: 'working', note: 'found the feed' })).status, 200);
+  assert.equal((await api('POST', secret, { status: 'done', note: 'all matched', pr: 300 })).status, 200);
+  assert.equal((await api('GET', secret)).status, 401);
+
+  await at(12, 0); assert.equal((await job()).status, 'merging'); assert.equal(calls.length, 1);
+  connectors.set('ska-x', connector());
+  await at(12, 40); assert.equal((await job()).status, 'done');
+  const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+  const { status } = await (await fetch(`${base}/api/live?area=ska-x`, { headers: { authorization: `Bearer ${token}` } })).json();
+  assert.deepEqual(status.lifts, { open: 1, total: 2, mapped: 1 });
+  assert.equal(status.items[1].closedUntil, t + CLOSURE_S); assert.equal(status.items[0].closedUntil, undefined);
+  assert.equal((await fetch(`${base}/api/live?area=ska-x`)).status, 401);
+});
+
+test('failed runs wait longer each time, and three in a row stop it for two weeks', async () => {
+  for (let n = 1; n <= 3; n++) {
+    await skiing(); await app.live.tick();
+    assert.equal(calls.length, n);
+    assert.equal((await api('POST', calls.at(-1).secret, { status: 'failed', note: `try ${n}` })).status, 200);
+    assert.equal((await area()).wait_until, t + WAITS_S[n - 1]);
+    t += WAITS_S[n - 1] - 60; await skiing(); await app.live.tick();
+    assert.equal(calls.length, n);
+    t += 1800;
+  }
+  assert.equal(told.length, 1); assert.match(told[0], /three failed tries/);
+});
+
+test('a run nobody hears from has failed; a resort that says no waits a month and we are told', async () => {
+  await skiing(); await app.live.tick();
+  t += 3601; await app.live.tick();
+  assert.equal((await job()).status, 'failed');
+  assert.equal((await api('GET', calls[0].secret)).status, 401);
+  t += WAITS_S[0] + 1800; await skiing(); await app.live.tick();
+  await api('POST', calls[1].secret, { status: 'blocked', note: 'robots.txt closes it' });
+  assert.equal((await area()).wait_until, t + 30 * 86400); assert.match(told.at(-1), /says no to robots/);
+});
+
+test('the routine refusing: the job stays, tried again later, and only a clear no counts as not started', async () => {
+  refuse = Object.assign(new Error('routine 401'), { status: 401 });
+  await skiing(); await app.live.tick();
+  assert.equal((await job()).status, 'queued'); assert.equal(told.length, 1);
+  refuse = null; t += 60; await app.live.tick(); assert.equal(calls.length, 0);
+  t += 600; await app.live.tick(); assert.equal(calls.length, 1);
+});
+
+test('a broken connector calls a repair at once; a short outage or a busy site does not', async () => {
+  connectors.set('ska-x', connector());
+  await skiing(); await app.live.tick();
+  const good = (await area()).snapshot;
+  refuse = new FetchError('http_429', '', 7200); await at(10, 30); await at(11, 0);
+  assert.equal(fetched, 2); assert.equal((await area()).failures, 0);
+  refuse = new FetchError('timeout'); await at(13, 0); await at(13, 30);
+  assert.equal(await job(), undefined);
+  await at(14, 0);
+  assert.equal((await job()).kind, 'area_not_working');
+  refuse = null; await at(14, 30);
+  assert.equal((await area()).failures, 0);
+  await pool.query('DELETE FROM live_jobs');
+  answer = { items: [{ id: 'a', name: 'A', kind: 'lift', status: 'geschlossen' }] }; await at(15, 0);
+  assert.equal((await job()).kind, 'area_not_working'); assert.match((await job()).reason, /geschlossen/);
+  assert.deepEqual((await area()).snapshot.items, good.items);
+});
+
+test('everything closed is a real answer', async () => {
+  connectors.set('ska-x', connector()); answer = board('closed', 'closed'); answer.items[2].status = 'closed';
+  await skiing(); await app.live.tick();
+  assert.equal(await job(), undefined); assert.equal((await area()).snapshot.lifts.open, 0);
+});
+
+test('a connector is locked in: no files, environment, processes, network or escape into the server', async () => {
+  const says = (body) => runConnector(`function read() { ${body} }`, 'read', { responses: [], ctx: {} });
+  assert.deepEqual(await says(`return [typeof process, typeof require, typeof fetch, text('<b>a&amp;b</b><br>&#355;')]`), ['undefined', 'undefined', 'undefined', 'a&b ţ']);
+  await assert.rejects(says(`return Function('return process')()`), /bad_connector/);
+  await assert.rejects(says(`return this.constructor.constructor('return process')().env`), /bad_connector/);
+  await assert.rejects(says('for (;;) {}'), /timed out/);
+  await assert.rejects(says('return undefined'), /returned nothing/);
+  await assert.rejects(readBoard(connector('v', 'function requests() { return [{ url: "https://x.example/" }]; } function read() {}'), { t, get: async () => ({ body: '' }) }), /too many requests/);
+});
+
+test('only the hosts it names, on the public internet, saying who we are', async () => {
+  for (const u of ['http://x.example/', 'https://y.example/', 'https://x.example:8443/', 'https://a:b@x.example/', 'https://127.0.0.1/', 'file:///etc/passwd', 'https://x.example.evil.com/']) assert.throws(() => allowedUrl(u, ['x.example', '127.0.0.1']), /not_allowed/);
+  for (const ip of ['127.0.0.1', '10.1.2.3', '172.18.0.2', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '2002:a00:1::', '64:ff9b::a00:1']) assert.equal(isPublic(ip), false, ip);
+  for (const ip of ['93.184.216.34', '2606:2800:220:1::1', '2001:4860:4860::8888']) assert.equal(isPublic(ip), true, ip);
+  const seen = [];
+  const get = createLiveFetch({ request: async (u, o) => { seen.push([u.href, o]); return u.pathname === '/go' ? { status: 302, headers: { location: 'https://evil.example/' }, body: Buffer.alloc(0) } : u.pathname === '/busy' ? { status: 429, headers: { 'retry-after': '90' }, body: Buffer.alloc(0) } : { status: 200, headers: { 'content-type': 'text/html; charset=iso-8859-2' }, body: Buffer.from([0xfe]) }; } });
+  assert.equal((await get({ url: 'https://x.example/a' }, ['x.example'])).body, 'ţ');
+  assert.match(seen[0][1].headers['user-agent'], /^Pistio-Server/);
+  await assert.rejects(get({ url: 'https://x.example/go' }, ['x.example']), /evil.example/);
+  await assert.rejects(get({ url: 'https://x.example/busy' }, ['x.example']), (e) => e.code === 'http_429' && e.retryAfter === 90);
+  await assert.rejects(get({ url: 'https://x.example/', headers: { 'User-Agent': 'Mozilla' } }, ['x.example']), /user-agent/);
+  await assert.rejects(get({ url: 'https://x.example/', headers: { cookie: 'a=b' } }, ['x.example']), /cookie/);
+});
+
+test('answers that make no sense never reach skiers', () => {
+  const no = (a, why) => assert.throws(() => checkAnswer(a, SPEC, t), why);
+  no({ items: [] }, /no items/); no({ items: [...board().items, board().items[0]] }, /twice/);
+  no({ items: board().items.map((i) => ({ ...i, status: 'unknown' })) }, /unknown/);
+  no({ ...board(), updatedAt: '2026-12-22 09:00' }, /zone/); no({ ...board(), updatedAt: '2027-12-22T09:00:00Z' }, /updatedAt/);
+  assert.throws(() => checkAnswer({ items: board().items.slice(2) }, SPEC, t), /0 lifts where 2/);
+});
+
+test('the address and token of the routine, and the call itself', async () => {
+  assert.equal(createRoutine({}), null);
+  assert.equal(createRoutine({ LIVE_ROUTINE_URL: 'https://evil.example/fire', LIVE_ROUTINE_TOKEN: 'k' }), null);
+  let sent; const url = 'https://api.anthropic.com/v1/claude_code/routines/trig_1/fire';
+  const call = createRoutine({ LIVE_ROUTINE_URL: url, LIVE_ROUTINE_TOKEN: 'k' }, async (u, o) => { sent = { u, o }; return Response.json({ claude_code_session_url: 'https://claude.ai/code/s' }); });
+  assert.equal(await call('hi'), 'https://claude.ai/code/s');
+  assert.equal(sent.u, url); assert.equal(sent.o.headers.authorization, 'Bearer k'); assert.deepEqual(JSON.parse(sent.o.body), { text: 'hi' });
+});
+
+test('the resorts we have pass their checks, and the checks catch what they should', async () => {
+  assert.deepEqual(await problems(fileURLToPath(new URL('../../live-status', import.meta.url))), []);
+  const root = mkdtempSync(`${tmpdir()}/live-`), dir = `${root}/resorts/ska-x`;
+  mkdirSync(dir, { recursive: true });
+  const put = (name, text) => writeFileSync(`${dir}/${name}`, typeof text === 'string' ? text : JSON.stringify(text));
+  put('notes.md', '# X'); assert.deepEqual(await problems(root), []);
+  put('connector.json', SPEC); put('connector.js', CODE);
+  put('fixture.json', { t, responses: [{ url: 'https://x.example/feed', status: 200, type: '', body: JSON.stringify(board()) }] });
+  put('expected.json', { updatedAt: null, items: board().items }); assert.deepEqual(await problems(root), []);
+  assert.equal(loadConnectors(`${root}/resorts`).get('ska-x').version.length, 12);
+  put('expected.json', { updatedAt: null, items: [] }); assert.match((await problems(root))[0], /expected.json/);
+  put('notes.md', `secret plj_${'a'.repeat(43)}`); assert.match((await problems(root))[0], /secret/);
+  put('notes.md', '# X'); put('run.sh', 'x'); assert.match((await problems(root))[0], /run.sh/);
+  mkdirSync(`${root}/resorts/ska-z`); symlinkSync('/etc/passwd', `${root}/resorts/ska-z/connector.js`); writeFileSync(`${root}/resorts/ska-z/connector.json`, '{}');
+  assert.throws(() => loadConnector(`${root}/resorts/ska-z`, 'ska-z'), /plain/);
+  assert.match((await problems(root, ['ska-z']))[0], /connector.js/);
+});
