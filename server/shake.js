@@ -1,8 +1,9 @@
-// Shake to add a friend: two people next to each other shake their phones at the same moment. The
-// server finds who else shook within a few seconds and a few hundred metres, and each phone shows
-// them ("Add Dan?", or a list when several shook at once). The friendship is made only when both
-// pick each other. Shakes and picks are kept in memory only: they live for seconds, and the server
-// is a single container. Nothing here is a continuous location: one position per shake.
+// Shake to add a friend: two people next to each other shake their phones together. The server finds
+// who else shook within a few hundred metres while this phone was still looking (up to 15 s: nobody
+// shakes in exactly the same second), and each phone shows them ("Add Dan?", or a list when several
+// shook at once). The friendship is made only when both pick each other. Shakes and picks are kept in
+// memory only: they live for seconds, and the server is a single container. Nothing here is a
+// continuous location: one position per shake.
 import { worldOf } from './testaccounts.js';
 
 const R = 6371000;
@@ -17,7 +18,7 @@ export function distanceM(a, b) {
 const hasPos = (p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon);
 
 export function createShakeMatcher({
-  windowS = 6, waitMs = 10000, gatherMs = 1000, pickWaitMs = 30000, pickTtlS = 120, maxDistanceM = 300,
+  waitMs = 15000, gatherMs = 1000, pickWaitMs = 30000, pickTtlS = 120, maxDistanceM = 300,
   now = () => Date.now() / 1000,
 } = {}) {
   let shakes = [];
@@ -52,19 +53,18 @@ export function createShakeMatcher({
    * are already friends each see only the new person.
    */
   function shake(user, pos = {}, friends = new Set()) {
-    const t = now();
-    shakes = shakes.filter((s) => t - s.at <= windowS);
     for (const s of shakes.filter((s) => s.user === user)) { settle(s); }
-    shakes = shakes.filter((s) => s.user !== user);
+    // Everyone whose phone is still looking counts, however long ago they shook: their screen says so.
+    shakes = shakes.filter((s) => !s.done);
 
     // Store reviewers, test accounts and real people never match each other (testaccounts.js).
-    const others = shakes.filter((s) => !s.done && !friends.has(s.user) && !s.friends.has(user) && worldOf(s.user) === worldOf(user));
+    const others = shakes.filter((s) => !friends.has(s.user) && !s.friends.has(user) && worldOf(s.user) === worldOf(user));
     const close = others.filter((s) => near(s.pos, pos) === true);
     const unknown = others.filter((s) => near(s.pos, pos) === null);
-    // With positions on both sides they must be close. Without, only a lone shake in the window counts.
+    // With positions on both sides they must be close. Without, only a lone other shake counts.
     const matches = close.length ? close : (others.length === 1 && unknown.length === 1 ? unknown : []);
 
-    const mine = { user, pos, friends, at: t, found: [], done: false };
+    const mine = { user, pos, friends, found: [], done: false };
     mine.promise = new Promise((resolve) => { mine.resolve = resolve; });
     mine.timer = setTimeout(() => settle(mine), waitMs);
     shakes.push(mine);

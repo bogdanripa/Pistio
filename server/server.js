@@ -355,6 +355,13 @@ export function createApp({
   const sessions = createSessions({ q, HttpError, readJson, str, hash: sha256, testOn: () => testConfig(env) !== null });
   const { auth } = sessions;
 
+  /** How a shake went, in the usage logs from the server's side: the evening review sees who didn't find each other. */
+  function logShake(me, at, event, data) {
+    q(`INSERT INTO logs (ts, user_id, platform, level, category, event, data)
+       VALUES (to_timestamp($1), $2, 'server', 'info', 'friends', $3, $4)`, [at, me, event, JSON.stringify(data)])
+      .catch((e) => console.error(`shake log: ${e.message}`));
+  }
+
   async function social(me) {
     const friends = await q(
       `SELECT u.id, u.name, ${PIC('u')} AS picture, f.since, f.via_invite
@@ -840,8 +847,8 @@ export function createApp({
     },
 
     /**
-     * Shake to add a friend, step 1 { lat?, lon?, accuracy? }: waits up to ~10 s for others shaking
-     * at the same moment nearby, on any platform. -> { people: [{ id, name, picture? }] }
+     * Shake to add a friend, step 1 { lat?, lon?, accuracy? }: waits up to 15 s for others shaking
+     * nearby, on any platform. -> { people: [{ id, name, picture? }] }
      */
     'POST /api/shake': async (req, me) => {
       const b = await readJson(req);
@@ -851,7 +858,10 @@ export function createApp({
       // People I'm already friends with never match me (we'd just see each other again), nor do blocked ones.
       const fr = await q(`SELECT friend_id FROM friendships WHERE user_id = $1 UNION SELECT blocked_id FROM blocks WHERE user_id = $1
                           UNION SELECT user_id FROM blocks WHERE blocked_id = $1`, [me]);
+      const asked = now();
       const ids = await shakes.shake(me, pos, new Set(fr.rows.map((r) => r.friend_id)));
+      // Whether it worked, never where: a shake that finds nobody leaves no other trace.
+      logShake(me, asked, 'shake', { found: ids.length, position: 'lat' in pos, waited_s: Math.round((now() - asked) * 10) / 10 });
       if (!ids.length) return { people: [] };
       const r = await q(`SELECT id, name, ${PIC('users')} AS picture FROM users WHERE id = ANY($1)`, [ids]);
       return { people: ids.map((id) => r.rows.find((u) => u.id === id)).filter(Boolean)
@@ -867,7 +877,9 @@ export function createApp({
       const them = str(b.id, 200);
       if (!them) throw new HttpError(400, 'no_id');
       let mutual;
+      const asked = now();
       try { mutual = await shakes.pick(me, them); } catch { throw new HttpError(409, 'not_shaken'); }
+      logShake(me, asked, 'shake_pick', { matched: mutual, waited_s: Math.round((now() - asked) * 10) / 10 });
       if (!mutual) return { matched: false };
       // Both phones get here at the same moment. Insert the two rows in the same order on both sides
       // (smaller id first), or the two inserts lock each other (deadlock) and one phone gets an error.

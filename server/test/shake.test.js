@@ -9,8 +9,7 @@ test('distance', () => {
 const opts = { waitMs: 80, gatherMs: 20, pickWaitMs: 80 };
 
 test('everyone shaking together nearby sees everyone else; far away and too late do not', async () => {
-  let t = 1000;
-  const m = createShakeMatcher({ ...opts, now: () => t });
+  const m = createShakeMatcher(opts);
   const a = m.shake('a', { lat: 46, lon: 10 });
   const b = m.shake('b', { lat: 46.001, lon: 10.001 });
   const far = m.shake('far', { lat: 45, lon: 25 });
@@ -19,10 +18,36 @@ test('everyone shaking together nearby sees everyone else; far away and too late
   assert.deepEqual((await b).sort(), ['a', 'c']);
   assert.deepEqual((await c).sort(), ['a', 'b']);
   assert.deepEqual(await far, []);
-  const d = m.shake('d', {});
-  t += 10;
+  // d's phone has stopped looking by the time e shakes.
+  assert.deepEqual(await m.shake('d', {}), []);
   assert.deepEqual(await m.shake('e', {}), []);
-  assert.deepEqual(await d, []);
+});
+
+// 23 December 2026, two iPhones side by side: one shook at 0, 14.3 and 28.6 s, the other once at 35.3 s and without a
+// position. The last two were 6.7 s apart, both phones were still looking, and nobody was found.
+test('a friend who shakes while my phone is still looking is found, seconds later too', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const m = createShakeMatcher();
+  const here = { lat: 46, lon: 10, acc: 20 };
+  const first = m.shake('a', here);
+  t.mock.timers.tick(14300);
+  const second = m.shake('a', here);
+  assert.deepEqual(await first, []);
+  t.mock.timers.tick(14300);
+  const third = m.shake('a', here);
+  assert.deepEqual(await second, []);
+  t.mock.timers.tick(6700);
+  const friend = m.shake('b', {});
+  t.mock.timers.tick(1000);
+  assert.deepEqual(await third, ['b']);
+  assert.deepEqual(await friend, ['a']);
+  // Once a phone has said "nobody found", a later shake doesn't pair with it.
+  const alone = m.shake('c', here);
+  t.mock.timers.tick(15000);
+  assert.deepEqual(await alone, []);
+  const late = m.shake('d', here);
+  t.mock.timers.tick(15000);
+  assert.deepEqual(await late, []);
 });
 
 test('without a position only a lone shake pairs', async () => {
