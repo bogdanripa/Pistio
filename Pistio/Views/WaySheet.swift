@@ -20,6 +20,9 @@ struct WaySheet: View {
 
     var body: some View { trackedBody.tracked("WaySheet") }
 
+    /// What the resort says is open here.
+    private var board: LiveBoard? { model.boards.of(map.id) }
+
     /// Header stripe and badge colour: the slope's colour; lifts in brand blue (their grey reads as "off").
     private var accent: Color { way.isLift ? .brandBlue : way.color }
 
@@ -31,6 +34,10 @@ struct WaySheet: View {
                 header(d, sp: sp)
                 VStack(alignment: .leading, spacing: 22) {
                     liftInfo(sp)
+                    if !way.isLift, let card = board?.card(way: way, now: Date().epoch, sp: sp) {
+                        BoardLine(card: card).padding(14)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                    }
                     // Top or bottom? Each with how long it takes from here. Only when I'm there (not exploring).
                     if model.onLocation {
                         VStack(alignment: .leading, spacing: 10) {
@@ -199,7 +206,8 @@ struct WaySheet: View {
             let busy = model.conditions.busyLine(liftId: way.id, sp: sp)
             if let map = model.map {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label(LiftHours.companion.today(map: map, now: Date().epoch).liftLine(lift: way, sp: sp), systemImage: "clock.fill")
+                    if let card = board?.card(way: way, now: Date().epoch, sp: sp) { BoardLine(card: card) }
+                    Label(LiftHours.companion.today(map: map, now: Date().epoch, board: board).liftLine(lift: way, sp: sp), systemImage: "clock.fill")
                         .font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)
                         .accessibilityIdentifier("liftHours")
                     if let e = queueNow {

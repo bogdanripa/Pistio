@@ -390,11 +390,13 @@ fun SkiScreen(vm: AppViewModel) {
         list.singleOrNull()?.takeIf { f -> friends.any { it.id == f.id } }?.let { friendSheet = it.id }
     }
     // Closed today: dotted on the map. A report runs out by itself, hence the minute.
-    val closed = remember(map, contributions, minute) {
+    val boards by vm.container.boards.byArea.collectAsStateWithLifecycle()
+    val board = boards[map?.id]?.board
+    val closed = remember(map, contributions, minute, board) {
         when {
             map == null -> emptySet()
             app.pistio.android.data.DemoSwitch.closedWays -> app.pistio.core.PistioCore.demoClosed(map)
-            else -> app.pistio.core.PistioCore.closedToday(map, contributions, Time.now())
+            else -> app.pistio.core.PistioCore.closedToday(map, contributions, Time.now(), board)
         }
     }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -464,7 +466,7 @@ fun SkiScreen(vm: AppViewModel) {
                 title = map?.name ?: sp.texts.searchSkiAreas,
                 placeholder = map == null,
                 status = { SearchStatus(vm, sp) },
-                hint = if (map != null) remember(map.id) { app.pistio.core.conditions.AreaCounts.of(map) }.label(sp) else null,
+                hint = if (map != null) remember(map.id, board, minute) { app.pistio.core.conditions.AreaCounts.of(map, board, Time.now()) }.label(sp) else null,
                 onClick = {
                     if (map != null) showSearch = true
                     else {

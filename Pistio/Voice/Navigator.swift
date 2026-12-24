@@ -446,7 +446,7 @@ final class Navigator {
         let now = Date().epoch
         guard let current = route, let router = model.router, offers.due(now: now) else { return }
         let conditions = self.conditions
-        let closed = conditions.closedWays
+        let closed = conditions.closedForNow
         guard offers.wanted(now: now, current: current, remaining: remaining, offered: faster?.route, closed: closed) else { return }
         // Same profile and conditions, but on the current route the live queues count too.
         guard let alt = router.route(from: here, riding: ridingLift(at: here), toNode: current.destinationNode, profile: profile, conditions: conditions),
