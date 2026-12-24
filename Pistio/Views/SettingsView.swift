@@ -97,6 +97,7 @@ struct SettingsView: View {
                         Text("English").tag("en")
                         Text("Română").tag("ro")
                     }
+                    BetterVoiceRow()
                 } header: {
                     Text(SettingsWords.shared.voice(sp: sp))
                 } footer: {
@@ -280,5 +281,56 @@ private struct FounderCard: View {
             onShare(prefix + texts.skiWithMeOnPistioOpen + "\n" + r.link)
         } catch { shareError = true }
         Diag.log("badges", "share_sheet", ["ok": !shareError, "earned": b.badge != nil, "badge": badge != nil])
+    }
+}
+
+/// Closed until asked for. Pistio's own voice once it's here; before that, where iOS keeps its better voices (no app may
+/// open that page or download one).
+private struct BetterVoiceRow: View {
+    @Environment(AppModel.self) private var model
+    @State private var open = false
+
+    var body: some View {
+        let sp = model.speech
+        let own = OwnVoice.shared.ready
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 8) {
+                let text = own ? SettingsWords.shared.ownVoiceAbout(sp: sp) : SettingsWords.shared.betterVoiceIphone(sp: sp)
+                ForEach(text.components(separatedBy: "\n"), id: \.self) { line in
+                    // "1. Open…": the number stands in front of the whole step.
+                    if line.first?.isNumber == true, let dot = line.firstIndex(of: " ") {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(line[..<dot]).monospacedDigit()
+                            Text(line[line.index(after: dot)...])
+                        }
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        Text(line)
+                    }
+                }
+            }
+            .font(.subheadline).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            Button { model.navigator.playVoiceSample() } label: {
+                // Not a Label: at the largest text its second line starts under the icon.
+                HStack(spacing: 12) {
+                    Image(systemName: "speaker.wave.2.fill").accessibilityHidden(true)
+                    Text(SettingsWords.shared.hearVoice(sp: sp))
+                }
+                .frame(minHeight: 44)
+            }
+            if own {
+                Link(destination: URL(string: SettingsWords.shared.VOICE_TERMS)!) {
+                    HStack {
+                        Text(SettingsWords.shared.ownVoiceTerms(sp: sp))
+                        Spacer()
+                        Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                }
+            }
+        } label: {
+            Text(own ? SettingsWords.shared.ownVoice(sp: sp) : SettingsWords.shared.betterVoice(sp: sp))
+        }
     }
 }

@@ -1,6 +1,8 @@
 # XcodeGen spec — run `xcodegen generate` to create Pistio.xcodeproj (see README).
 name: Pistio
 options:
+  # The voice's library is too big for git: downloaded once, from Microsoft.
+  preGenCommand: Packages/onnxruntime/fetch.sh
   bundleIdPrefix: app.pistio
   deploymentTarget:
     iOS: "17.0"
@@ -13,6 +15,9 @@ packages:
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
     from: 8.0.0
+  # Runs Pistio's own voice on the phone (OwnVoice.swift).
+  onnxruntime:
+    path: Packages/onnxruntime
 
 settings:
   base:
@@ -42,6 +47,7 @@ targets:
       Release: Config/Pistio.xcconfig
     dependencies:
       - package: GoogleSignIn
+      - package: onnxruntime
       # Lock Screen / Dynamic Island while recording.
       - target: PistioWidgets
         embed: true
