@@ -189,6 +189,8 @@ private struct ProblemChoice: View {
                             .foregroundStyle(danger ? Color.brandSignal : .secondary)
                     }
                 }
+                // The largest text would split "Something" in two.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 Spacer(minLength: 0)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(selected ? Color.brandBlue : Color.secondary.opacity(0.5)).font(.system(size: 20))

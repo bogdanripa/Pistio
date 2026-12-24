@@ -74,6 +74,7 @@ import app.pistio.core.community.ClosedForGood
 import app.pistio.core.community.ContributionKind
 import app.pistio.core.community.LiveReportStyle
 import app.pistio.core.community.LiveReports
+import app.pistio.core.community.MapFixes
 import app.pistio.core.community.SlopeCard
 import app.pistio.core.community.QueueTimes
 import app.pistio.core.i18n.Speech
@@ -104,6 +105,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
     var naming by remember { mutableStateOf(false) }
     var correcting by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
     var thanks by remember(way.id) { mutableStateOf<String?>(null) }
     // From the names as they are now: [sp] was made before the last change to them.
     val names = remember(aliases, way.id) { vm.container.speech().aliases?.forWay(way.id).orEmpty() }
@@ -240,7 +242,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
             NearbyReports(vm, sp, sp.texts.skierReports, way.id)
 
             // Said under "Report a problem"; here only once someone has, so that others can agree and I can undo.
-            val said = all.filter { it.resortId == map.id }
+            val said = remember(all, map.id) { all.filter { it.resortId == map.id } }
             if (ClosedForGood.about(way, said) != null) {
                 val online by app.pistio.android.data.Connectivity.online.collectAsStateWithLifecycle()
                 val tick = LocalHapticFeedback.current
@@ -249,7 +251,15 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     onClosed = { say(ClosedAnswer.CLOSED) }, onRuns = { say(ClosedAnswer.RUNS) }, onUndo = { say(ClosedAnswer.UNDO) })
             }
 
-            listOf(d.leadsToLabel to d.leadsTo, d.reachedFromLabel to d.reachedFrom).filter { it.second.isNotEmpty() }.forEach { (label, ways) ->
+            // What the map has at the end of it. Another one there, or one too many: said here.
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CardHeading(d.leadsToLabel.uppercase())
+                val rows = remember(d, map, said, sp) { MapFixes.rows(d, map, said, sp) }
+                SpotRows(rows, sp, { MiniBadge(it) }, onPick = onPick, onAway = { r -> vm.notHere(r.ways.first(), way.geometry.last(), way) },
+                    onUndo = { vm.undoFix(it) }, onMissing = { adding = true })
+            }
+
+            listOf(d.reachedFromLabel to d.reachedFrom).filter { it.second.isNotEmpty() }.forEach { (label, ways) ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CardHeading(label.uppercase())
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -308,6 +318,8 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
     }
     if (naming) NicknameDialog(vm, sp, way) { naming = false }
     if (problem) ModalBottomSheet(onDismissRequest = { problem = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { ReportProblemSheet(vm, way = way) { problem = false } }
+    if (adding) MissingSheet(sp, if (way.isLift) sp.texts.missingStartsAt(sp.shortName(way)) else sp.texts.missingStartsBelow(sp.shortName(way)),
+        onDismiss = { adding = false }) { vm.addMissing(it, way.geometry.last()) }
     if (correcting) AlertDialog(
         onDismissRequest = { correcting = false },
         title = { Text(sp.texts.correct(sp.shortName(way))) },

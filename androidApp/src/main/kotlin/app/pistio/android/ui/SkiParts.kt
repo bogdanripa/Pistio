@@ -65,6 +65,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import app.pistio.core.community.MapFixes
+import app.pistio.core.community.ClosedAnswer
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -260,11 +263,43 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchFilter.entries.forEach { f -> FilterChip(filter == f, { filter = f }, { Text(f.label) }) }
         }
-        val results = map.search(query).filter {
-            when (filter) { SearchFilter.ALL -> true; SearchFilter.SLOPES -> !it.isLift; SearchFilter.LIFTS -> it.isLift }
+        fun fits(w: MapWay) = when (filter) { SearchFilter.ALL -> true; SearchFilter.SLOPES -> !w.isLift; SearchFilter.LIFTS -> w.isLift }
+        // As they were when the list opened: one swiped away stays where it was, grey, with Undo.
+        val results = remember(query, filter, map.id) { map.search(query).filter(::fits) }
+        val sp = vm.container.speech()
+        val all by vm.contributions.all.collectAsStateWithLifecycle()
+        val rows = remember(results, map, all) {
+            MapFixes.list(results, map, all.filter { it.resortId == map.id }, vm.userId, sp, before = query.isBlank(),
+                slopes = filter != SearchFilter.LIFTS, lifts = filter != SearchFilter.SLOPES)
+        }
+        val waiting = remember(all, map.id) { MapFixes.waiting(all, map.id) }
+        var adding by remember { mutableStateOf(false) }
+        val onSite = remember(map.id) { vm.canReport() }
+        if (adding) MissingSheet(sp, if (onSite) sp.texts.missingStartsHere else null, onDismiss = { adding = false }) {
+            vm.addMissing(it, if (onSite) vm.tracker.state.value.lastPoint?.coordinate else null)
         }
         LazyColumn(Modifier.fillMaxWidth()) {
-            items(results, key = { it.id }) { way -> WayRow(way, Modifier.fillMaxWidth().clickable { onShow(way) }); HorizontalDivider() }
+            items(rows, key = { it.way.id }) { r ->
+                val undo: (() -> Unit)? = if (r.gone) ({ vm.closedForGood(r.way, ClosedAnswer.UNDO) }) else r.added?.let { { vm.undoFix(it) } }
+                val line: @Composable () -> Unit = {
+                    Box(Modifier.fillMaxWidth().background(BottomSheetDefaults.ContainerColor).clickable { onShow(r.way) }) {
+                        if (undo == null) WayRow(r.way, Modifier.fillMaxWidth())
+                        else WithUndo(sp, undo) { WayRow(r.way, it, if (r.gone) sp.texts.offYourMapShort else null) }
+                    }
+                }
+                if (undo == null) SwipeAway(sp.texts.notHere, { vm.closedForGood(r.way, ClosedAnswer.CLOSED) }, Modifier.testTag("way_row")) { line() } else line()
+                HorizontalDivider()
+            }
+            items(waiting, key = { it.id }) { c ->
+                MapFixes.missing(c)?.let { m ->
+                    WithUndo(sp, { vm.undoFix(c) }) { WayRow(m.way(c.id), it, MapFixes.waitingText(m, sp)) }
+                    HorizontalDivider()
+                }
+            }
+            item {
+                if (rows.any { !it.gone && it.added == null }) FixHint(sp.texts.notHereListHint, Modifier.padding(top = 12.dp))
+                MissingLink(sp.texts.addMissing) { adding = true }
+            }
             item {
                 Text(texts.ofSlopesAndLiftsHave((map.namedCoverage * 100).toInt()) +
                     "\n${map.attribution}",

@@ -10,7 +10,10 @@
     const links = [osm(p.wayId, 'The slope or lift on the map'), osm(p.poiId, 'The place on the map')].filter(Boolean);
     const at = card(text('h3', KINDS[p.kind] || p.kind), text('p', [p.resort, day(p.at), phone(p.client)].filter(Boolean).join(' · '), 'meta'), text('p', p.text || 'They didn’t write anything.', p.text ? '' : 'empty'),
       ...(links.length ? [el('div', { className: 'links' }, ...links)] : []),
-      el('div', { className: 'bar' }, button('Dealt with', async () => { if (await ask('Dealt with? The report is deleted, as our privacy page promises.', 'Delete it')) decide(at, { id: p.id, done: true }, 'The report is deleted.'); }, 'go')));
+      el('div', { className: 'bar' }, ...(p.line ? [button('Copy the line', async (e) => {
+        await navigator.clipboard.writeText(JSON.stringify({ type: 'Feature', properties: { note: p.text }, geometry: { type: 'LineString', coordinates: p.line.map(([lat, lon]) => [lon, lat]) } }));
+        e.target.textContent = 'Copied as GeoJSON';
+      })] : []), button('Dealt with', async () => { if (await ask('Dealt with? The report is deleted, as our privacy page promises.', 'Delete it')) decide(at, { id: p.id, done: true }, 'The report is deleted.'); }, 'go')));
     return at;
   }
   const decide = open('problems', (l) => [section('Waiting for you', l.problems.map(problem), 'No reports.')]);

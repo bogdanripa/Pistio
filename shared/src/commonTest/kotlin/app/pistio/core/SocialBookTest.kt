@@ -12,6 +12,7 @@ import app.pistio.core.social.SocialBook
 import app.pistio.core.social.SocialGraph
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -59,6 +60,16 @@ class SocialBookTest {
         assertEquals("Dan", again.person("dan")?.name)
         assertEquals("ana", again.person("ana")?.name)
         assertEquals(setOf("ana", "me", "dan"), again.linkedIds(t))
+    }
+
+    @Test
+    fun someoneIRemovedStaysInOurGroup() {
+        val b = book()
+        b.sync(social(friend("ana")), b.account)
+        val group = b.graph.groups.single()
+        b.removeFriend("ana")
+        assertFalse(b.graph.isFriend("ana"))
+        assertEquals(group, b.graph.groups.single(), "the count and the faces stay as the server has them")
     }
 
     @Test

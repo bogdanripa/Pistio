@@ -225,6 +225,44 @@ final class Navigator {
         follow(r, title: t, announce: !r.liftsClosed)
     }
 
+    @ObservationIgnored private var replanNext = false
+
+    /// Something I took off the map is about to come back: the way there is planned again once it has.
+    func replanOnNextMap() { replanNext = isNavigating }
+
+    /// The map changed under the route ("not here", off my map): if the way goes over what's gone, plan another.
+    func mapChanged() {
+        guard isNavigating, let current = route, let map = model.map, let router = model.router else { return }
+        let again = replanNext
+        replanNext = false
+        if let f = faster, MapFixes.shared.breaks(route: f.route, map: map) { faster = nil }
+        guard again || MapFixes.shared.breaks(route: shownRoute ?? current, map: map),
+              let node = current.geometry.last.flatMap({ map.nearestNode(to: $0) }) else { return }
+        let name = title ?? ""
+        let here = model.recorder.lastPoint?.coordinate
+        let r: Route?
+        if previewArea == nil, let me = here, inArea(me) {
+            r = router.directions(from: me, riding: ridingLift(at: me), toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions)
+        } else {
+            r = router.routeFromBase(toNode: node.int32Value, profile: model.routingProfile, conditions: model.conditions)
+        }
+        Diag.log("routing", "map_changed", ["rerouted": r != nil, "undo": again, "eta": r?.duration])
+        guard let r else {
+            stop()
+            reply(model.speech.texts.iCantFindAWay(name: name))
+            return
+        }
+        if previewArea != nil {
+            route = r; focusedLeg = nil
+            model.watchIfReady?.push()
+        } else if awaitingStart {
+            showOverview(r, title: name)
+        } else {
+            rerouteGate.reset()
+            follow(r, title: name, announce: false)
+        }
+    }
+
     func follow(_ r: Route?, title: String, announce: Bool = true) {
         guard let r else { stop(); return }
         if guidedSince == nil { guidedSince = (Date(), r.duration) }

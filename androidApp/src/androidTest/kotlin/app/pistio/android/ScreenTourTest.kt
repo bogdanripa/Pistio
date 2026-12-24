@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -90,7 +92,17 @@ class ScreenTourTest {
             shot("03-conditions"); down(); shot("03-conditions-below")
             T.device.pressBack()
         }
-        step("search") { tapTag("top_search"); shot("03-search"); T.device.pressBack(); T.device.pressBack() }
+        step("search") {
+            tapTag("top_search"); shot("03-search")
+            val row = { rule.onAllNodes(hasTestTag("way_row"), useUnmergedTree = true)[1] }
+            row().performTouchInput { swipeLeft(right * 0.9f, right * 0.5f) }
+            shot("03-search-swiped")
+            tapTag("not_here")
+            rule.waitFor(hasTestTag("fix_undo"))
+            shot("03-search-not-here")
+            tapTag("fix_undo")
+            T.device.pressBack(); T.device.pressBack()
+        }
         step("slope") {
             val map = T.c.mapState.value?.first ?: error("no map open")
             val way = map.ways.values.firstOrNull { it.name?.contains("Rastkogel", ignoreCase = true) == true } ?: map.ways.values.first { !it.isLift }
@@ -116,6 +128,27 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("take_me_to"), 15_000)
             rule.waitFor(hasTestTag("lift_hours"))
             shot("03-lift-card"); down(); shot("03-lift-card-below")
+            // One that isn't there and one that's missing, both only on this phone.
+            rule.onNode(hasTestTag("something_missing")).performScrollTo()
+            shot("03-lift-card-at-the-top")
+            rule.onAllNodes(hasTestTag("spot_row"), useUnmergedTree = true)[0].performTouchInput { swipeLeft(right * 0.9f, right * 0.5f) }
+            shot("03-not-here-swiped")
+            tapTag("not_here")
+            rule.waitFor(hasTestTag("fix_undo"))
+            shot("03-not-here-said")
+            tapTag("something_missing")
+            rule.waitFor(hasTestTag("missing_send"))
+            shot("03-missing")
+            tapTag("missing_lift"); shot("03-missing-lift")
+            tapTag("missing_slope"); tapTag("missing_colour_INTERMEDIATE")
+            rule.onNode(hasTestTag("missing_label")).performTextInput("77 Fortini")
+            T.device.pressBack() // the keyboard
+            shot("03-missing-filled-in")
+            rule.onNode(hasTestTag("missing_send")).performScrollTo()
+            tapTag("missing_send")
+            Thread.sleep(1_500)
+            rule.onNode(hasTestTag("something_missing")).performScrollTo()
+            shot("03-missing-added")
             // Said on the phone only: a guest's reports never leave it.
             rule.tapText(texts.reportAProblem)
             rule.waitFor(hasTestTag("closed_for_good_choice"))
@@ -132,6 +165,19 @@ class ScreenTourTest {
             Thread.sleep(1_500)
             shot("03-map-without-the-closed-lift")
             vm { it.closedForGood(lift, ClosedAnswer.UNDO) }
+        }
+        step("a route's step isn't there") {
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            val way = map.ways.values.first { it.name?.contains("Rastkogel", ignoreCase = true) == true }
+            vm { it.navigateTo(way, app.pistio.core.routing.WayEnd.TOP) }
+            rule.waitFor(hasTestTag("route_step"), 30_000)
+            shot("03-route-steps")
+            rule.onAllNodes(hasTestTag("route_step"), useUnmergedTree = true)[0].performTouchInput { swipeLeft(right * 0.9f, right * 0.5f) }
+            shot("03-route-step-swiped")
+            tapTag("not_here")
+            Thread.sleep(3_000)
+            shot("03-route-without-it")
+            vm { it.navigator.stop() }
         }
         // Both are empty pages away from the slopes (t05 and t09 show those); here they have something in them.
         step("improve the map, at the slopes") {

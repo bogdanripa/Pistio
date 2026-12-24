@@ -624,11 +624,12 @@ struct StatsGrid: View {
 }
 
 /// The itinerary as people read it: ride, ski down, ride, ski down. Lifts, slopes and walks look different;
-/// with `focus` the lines can be tapped to show that part on the map.
+/// with `focus` the lines can be tapped to show that part on the map, with `away` swiped left: that lift or slope isn't there.
 struct RouteStepsView: View {
     @Environment(AppModel.self) private var model
     let route: Route
     var focus: Binding<Int?>? = nil
+    var away: ((ItineraryLeg) -> Void)? = nil
 
     var body: some View { trackedBody.tracked("RouteStepsView") }
 
@@ -641,6 +642,10 @@ struct RouteStepsView: View {
                     .buttonStyle(.plain)
                     .listRowBackground(selected ? Color.brandBlue.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground))
                     .accessibilityHint(selected ? texts.showsTheWholeRoute : texts.showsThisPartOnThe)
+                    .accessibilityIdentifier(leg.kind == .walk ? "stepWalk" : "step")
+                    .swipeActions(edge: .trailing) {
+                        if let away, leg.kind != .walk { Button(model.speech.texts.notHere) { away(leg) }.tint(.red) }
+                    }
             } else {
                 LegRow(leg: leg, selected: false)
             }

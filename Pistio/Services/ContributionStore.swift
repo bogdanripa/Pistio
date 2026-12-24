@@ -16,7 +16,8 @@ final class ContributionStore {
     private var url: URL { FileStore.directory("community").appendingPathComponent("contributions.json") }
 
     func load() {
-        let saved = FileStore.read(url) { try PistioJson.shared.decodeContributions(s: $0) } ?? []
+        // Screenshots: launch with -demoNothingSaid YES to start with nothing reported or corrected.
+        let saved = UserDefaults.standard.bool(forKey: "demoNothingSaid") ? [] : FileStore.read(url) { try PistioJson.shared.decodeContributions(s: $0) } ?? []
         book = PistioCore.shared.contributionBook(initial: saved)
         changed()
     }
@@ -39,6 +40,23 @@ final class ContributionStore {
     func submit(_ c: Contribution) { book.submit(c: c, now: Date().epoch); changed(); onSubmit?(c) }
     func confirm(_ id: String, by user: String) { book.confirm(id: id, user: user, now: Date().epoch); changed() }
     func dispute(_ id: String, by user: String) { book.dispute(id: id, user: user, now: Date().epoch); changed() }
+
+    /// Takes back a "not here" or a slope I added: as if it was never said.
+    func remove(_ c: Contribution) { book.remove(id: c.id); changed() }
+
+    /// The slopes and lifts I added that `track` has now been down or up: on my map from here on.
+    func drawAdded(_ track: [TrackPoint], on map: ResortMap) async {
+        let mine = items(for: map.id)
+        guard !MapFixes.shared.waiting(all: mine, resortId: map.id).isEmpty else { return }
+        let drawn = await Task.detached(priority: .utility) { MapFixes.shared.drawn(all: mine, track: track, map: map) }.value
+        for c in drawn where all.contains(where: { $0.id == c.id }) { // not taken back meanwhile
+            book.replace(c: c, now: Date().epoch)
+            changed()
+            let m = MapFixes.shared.missing(c: c)
+            Diag.log("map_fix", "drawn", ["lift": m?.lift, "points": m?.line.count, "length": m.map { Int(Geo.shared.pathLength(coords: $0.line)) }])
+            onSubmit?(c)
+        }
+    }
 
     /// What `user` says about a slope or lift that may be closed for good.
     func closedForGood(_ way: MapWay, _ answer: ClosedAnswer, on map: ResortMap, by user: String) {
