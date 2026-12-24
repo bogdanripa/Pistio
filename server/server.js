@@ -977,6 +977,7 @@ export function createApp({
       }
       if (stored || longer) queues.forget(area);
       await openRidden(q, area, me, samples);
+      await live.ridden(area, samples);
       return { ok: true, stored };
     },
 

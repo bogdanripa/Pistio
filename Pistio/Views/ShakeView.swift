@@ -65,7 +65,7 @@ struct ShakeView: View {
                     .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
             case .ready:
                 // For anyone who can't shake (or a phone in a mitten): same as a shake.
-                Button(sp.texts.tapInsteadOfShaking) { shook() }
+                Button(sp.texts.tapInsteadOfShaking) { shook("tap") }
                     .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85))
             default:
                 ProgressView().tint(.white)
@@ -97,8 +97,16 @@ struct ShakeView: View {
         .sheet(isPresented: Binding(get: { qrLink != nil }, set: { if !$0 { qrLink = nil } })) {
             if let qrLink { InviteQRView(link: qrLink).presentationDetents([.large]) }
         }
-        .onAppear { shaker.start { if phase == .ready { shook() } }; BumpToFriend.shared.addFriendScreen(true) }
+        .onAppear { shaker.start { if canShake { shook("shake") } }; BumpToFriend.shared.addFriendScreen(true) }
         .onDisappear { shaker.stop(); BumpToFriend.shared.addFriendScreen(false) }
+    }
+
+    /// Shaking again after "nobody found" just works: no button to tap first while the friend is already shaking.
+    private var canShake: Bool {
+        switch phase {
+        case .ready, .nobody, .declined, .failed: true
+        default: false
+        }
     }
 
     private var isFriends: Bool { if case .friends = phase { true } else { false } }
@@ -140,13 +148,17 @@ struct ShakeView: View {
         }
     }
 
-    private func shook() {
+    private func shook(_ how: String) {
         phase = .searching
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         let loc = CLLocationManager().location
         let fresh = loc.map { -$0.timestamp.timeIntervalSinceNow < 600 } ?? false
+        let began = Date()
+        let ms = { Int(-began.timeIntervalSinceNow * 1000) }
+        Diag.log("friends", "shake_sent", ["how": how, "position": fresh, "session": model.server.hasSession])
         Task {
-            await model.connectServer()
+            // Straight to the server: the friend is shaking right now, and a full sync first costs a second or more.
+            if !model.server.hasSession { await model.connectServer() }
             do {
                 // Already friends: leave them out silently (the server does too); one new person left goes straight to confirm.
                 let friendIds = Set(model.social.graph.friends.map { $0.id })
@@ -155,8 +167,12 @@ struct ShakeView: View {
                                                           accuracy: fresh ? loc?.horizontalAccuracy : nil)
                     .filter { !friendIds.contains($0.id) }
                 phase = people.isEmpty ? .nobody : .found(people)
+                Diag.log("friends", "shake_answer", ["found": people.count, "ms": ms()])
                 if !people.isEmpty { UINotificationFeedbackGenerator().notificationOccurred(.success) }
-            } catch { phase = .failed }
+            } catch {
+                phase = .failed
+                Diag.log("friends", "shake_failed", ["error": (error as NSError).code, "ms": ms()], level: "warn")
+            }
         }
     }
 
@@ -176,6 +192,8 @@ struct ShakeView: View {
                 // was made: check the friends list before saying it failed.
                 phase = await alreadyFriends(p) ? .friends(p.name) : .failed
             }
+            let how = switch phase { case .friends: "friends"; case .declined: "not_confirmed"; default: "failed" }
+            Diag.log("friends", "shake_confirmed", ["result": how])
         }
     }
 
@@ -224,31 +242,24 @@ struct InviteQRView: View {
 @MainActor
 final class ShakeDetector {
     private let motion = CMMotionManager()
-    private var peaks: [Date] = []
-    private var lastShake = Date.distantPast
-    private var above = false
+    private var counter = ShakeCounter()
 
     func start(_ onShake: @escaping @MainActor () -> Void) {
         guard motion.isAccelerometerAvailable else { return }
+        counter = ShakeCounter()
         motion.accelerometerUpdateInterval = 1.0 / 50
         motion.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
             guard let self, let a = data?.acceleration else { return }
             let g = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
-            let now = Date()
-            // Count jolts, not samples: a jolt is the moment the force crosses 2.2 g.
-            if g > 2.2 {
-                if !self.above { self.peaks.append(now); self.above = true }
-            } else if g < 1.5 {
-                self.above = false
-            }
-            self.peaks.removeAll { now.timeIntervalSince($0) > 1 }
-            if self.peaks.count >= 3 && now.timeIntervalSince(self.lastShake) > 3 {
-                self.peaks.removeAll()
-                self.lastShake = now
-                onShake()
-            }
+            if self.counter.feed(g: g, at: Date().timeIntervalSince1970) { onShake() }
         }
     }
 
-    func stop() { motion.stopAccelerometerUpdates() }
+    func stop() {
+        guard motion.isAccelerometerActive else { return }
+        motion.stopAccelerometerUpdates()
+        // A shake too gentle to count shows here and nowhere else.
+        Diag.log("friends", "shake_felt", ["shakes": Int(counter.shakeCount), "jolts": Int(counter.joltCount),
+                                           "strongest_g": (counter.strongest * 10).rounded() / 10])
+    }
 }

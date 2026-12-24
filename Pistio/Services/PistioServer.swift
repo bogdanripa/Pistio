@@ -361,7 +361,7 @@ final class PistioServer {
 
     // MARK: Shake to add a friend
 
-    /// I shook my phone: who else shook at the same moment nearby (any platform). Waits up to ~10 s.
+    /// I shook my phone: who else is shaking nearby (any platform). Waits up to 15 s.
     func shake(lat: Double?, lon: Double?, accuracy: Double?) async throws -> [ShakePerson] {
         let call = api.shake(lat: lat.map { KotlinDouble(value: $0) }, lon: lon.map { KotlinDouble(value: $0) },
                              accuracy: accuracy.map { KotlinDouble(value: $0) })

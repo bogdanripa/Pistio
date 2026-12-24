@@ -1,7 +1,7 @@
 # The live status routine
 
 You add or repair one resort's **connector**: the small piece of code our server uses to read which slopes and lifts the
-resort itself says are open. Skiers are at that resort right now. Read `SAFETY.md` first. It wins over everything here.
+resort itself, or if need be a third party, says are open. Skiers are at that resort right now. Read `SAFETY.md` first. It wins over everything here.
 
 This file is yours to improve (step 7). Keep it under 24 KB, general and in plain words.
 
@@ -15,7 +15,8 @@ curl -sS -H "Authorization: Bearer $SECRET" "$API" > /tmp/job.json
 ```
 
 It answers with the resort's name, middle (`center`), box, time zone, why you were called, earlier runs, and `ourWays`: our
-own slopes and lifts there, each with its name, type, difficulty and `ways` (the ids to match to).
+own slopes and lifts there, each with its name, type, difficulty and `ways` (the ids to match to). `closedForGood` are the ones we
+know will never run again, though the resort's board may still list them. They're not on our map on purpose.
 
 - `area_requested`: there is no connector yet. Make one.
 - `area_not_working`: there is one and it broke (`lastError`). Repair it.
@@ -31,7 +32,8 @@ Reports go to the same address, as `POST` with `{ "status", "note", "pr"? }`. No
 
 Read `resorts/<area id>/notes.md` if it's there. **Never repeat something that failed**, unless its "try again" date has
 passed or you have a new reason, and then write the reason down. If everything worth trying was tried, report it as it is:
-that's a good outcome, going round in circles isn't.
+that's a good outcome, going round in circles isn't. A "no" that was only there because a source wasn't official, or
+because its terms ask for permission first, no longer holds (step 3, safety rule 4).
 
 If a branch or open pull request for this resort is already there, continue from it instead of starting over.
 
@@ -47,6 +49,22 @@ says what's open *now*. In this order:
 3. The board's own HTML, when the statuses are in it.
 4. Another official source for the same lifts: the lift pass company, the valley or the town, the regional ski
    association, a national feed.
+5. Only when all of those are closed to us or don't exist: a third party, such as a ski portal or a regional or snow report
+   site. Search for the resort's name with "lifts open today" and the like, also in the country's language, and look at
+   several before you choose. It must:
+   - give a status for each slope or lift by name, not only totals;
+   - be from today. Best is a date and time on the page or in its data (`updatedAt`); else a response's `modified`, if you see that
+     it changes with the data and not with every request. The time of our own request isn't one. If it gives no time at all, use it only when
+     something else shows its statuses are today's, say what in the notes, and leave `updatedAt` out: skiers then see that its age isn't known;
+   - say where its data comes from, or plainly get it from the operator. Not from its visitors, and not from the season's dates;
+   - let us read it: safety rule 4 holds there as much as at the resort. Terms that ask for permission don't rule it out, terms
+     that expressly forbid automated reading do. Quote the sentence that matters in the notes, with its link;
+   - be right today: compare it with the operator's own page as a skier sees it, if one look at it is allowed. If it's
+     wrong or days old, it's out.
+
+   Set `thirdParty` in `connector.json` to its name as skiers know it. They see that name and the data's age. What it
+   says is closed is left out of routes, as with the operator's own board. In the notes, say why no official source works and where the third party gets its data. When
+   an official source opens up, switch to it and take `thirdParty` out. The message to the resort is still worth drafting.
 
 A site that's hard to read is worth some imagination: a different official page, the mobile version, the page's own data
 request, the same board embedded elsewhere, a printable or text version. A site that says no is not (safety rule 4).
@@ -70,12 +88,17 @@ board can only be read with a full browser, look for its data; if there's none, 
   "hosts": ["the.only.hosts", "it.may.ask"],
   "timeZone": "Europe/Rome",
   "closes": "16:30",
+  "hours": { "area": "08:30-16:30", "lifts": { "<the operator's id>": "08:00-17:00" }, "until": "2027-04-30" },
   "expect": { "lifts": 12, "slopes": 20 },
   "items": { "<the operator's id>": ["osm-way-123", "osm-way-124"] }
 }
 ```
 
+- `thirdParty`: `"Its name"`, only when the source isn't official (step 3). Leave it out otherwise.
 - `closes`: when the main daytime session ends, only if the operator says so. Leave it out otherwise.
+- `hours`: this season's hours, from the operator: the area's usual ones, and each lift that differs. `until`: the season's last
+  day. The server shows a lift as closed outside them, whatever an old "open" says, so leave the whole thing out if you aren't
+  sure, and say in the notes where they come from. A lift that also runs in the evening gets its last closing time.
 - `expect`: how many of each the board lists. Fewer than half of them and the server throws the answer away.
 - `items`: which of theirs is which of ours. Start with `{}`; step 5 fills it.
 
@@ -86,7 +109,7 @@ board can only be read with a full browser, look for its data; if there's none, 
 function requests(responses, ctx) {
   return responses.length ? [] : [{ url: 'https://…' }]; // also: method 'POST', headers, body
 }
-/** The board. responses: [{ url, status, type, body }]. ctx: { now, localDate, localTime }. */
+/** The board. responses: [{ url, status, type, modified, body }]; modified: its Last-Modified as ISO time, or null. ctx: { now, localDate, localTime }. */
 function read(responses, ctx) {
   const board = JSON.parse(responses[0].body);
   return {
@@ -127,11 +150,13 @@ language).
 node live-status/match.mjs <area id> /tmp/job.json --write   # adds the sure ones, lists the rest
 ```
 
-1. **SURE** ones are filled in. Still glance over them.
+1. **SURE** ones are filled in. Still glance over them. **CLOSED** ones are closed for good: don't match them, and list them in the
+   notes as that, not as unmatched.
 2. Work through every **LOOK** and **NOTHING**. Use what tells them apart: number, difficulty, type of lift, length, which
    lift it starts from, its neighbours. The operator's piste map is the best judge, `center` and the way's place on
    openstreetmap.org (`osm-way-123` is `/way/123`) come next. A renamed slope needs a source that gives both names.
-3. Two independent signs, or it isn't a match. The same number alone isn't one, nor "it's the only one left".
+3. Same number, same type and the same heights (bottom and top, within some 20 m): the same one, whatever the names say.
+   Otherwise: two independent signs, or it isn't a match. The same number alone isn't one, nor "it's the only one left".
 4. One slope of theirs can be several `ways` of ours. The other way round never: each of ours goes to one of theirs. A
    gondola and a chairlift with the same name are two lifts.
 5. Then read **Ours, matched to nothing**: a big slope or lift there usually means a name you missed.
@@ -147,7 +172,7 @@ Always update `notes.md`, also when nothing worked:
 
 **State:** working | blocked | unsupported | not yet, since <date>
 **Operator:** who runs the lifts, and how you know it's them
-**Source:** the address, how often it changes, what its words mean, what it doesn't cover
+**Source:** the address, official or whose, how often it changes, what its words mean, what it doesn't cover
 
 ## Tried
 | Date | What | Result | Try again |
@@ -157,6 +182,9 @@ Always update `notes.md`, also when nothing worked:
 ## Matched by hand
 | Theirs | Ours | How we know |
 | --- | --- | --- |
+
+## Closed for good
+Theirs that are on our `closedForGood` list, so left out on purpose.
 
 ## Not matched
 Their slopes and lifts we couldn't match to ours, and why.
@@ -170,13 +198,15 @@ Then one pull request to `main` from your `claude/` branch, not a draft, with on
 
 The `live status` workflow checks it and merges it by itself, usually within a few minutes. Wait for that: look every
 minute or so, for up to 10 minutes. If it fails, read its log, fix, push again. After three failed pushes, stop.
+When it doesn't start at all, look whether the pull request has a conflict with `main` (another resort's run may have changed
+this guide): merge `main` into your branch and push.
 
 Report last:
 
 - `done`, with `pr`: the connector is merged. The server then reads the board itself, and only that counts as proof.
 - `failed`: you couldn't finish this time. Say what's in the way and what to try next.
-- `blocked`: the only sources say no to robots, or want an agreement.
-- `unsupported`: nobody official publishes which lifts or slopes are open.
+- `blocked`: the sources that have it, third parties too, say no to robots (safety rule 4).
+- `unsupported`: nobody, official or not, publishes which lifts or slopes are open.
 
 For the last three the notes still go in, with a pull request of their own (send `pr` with the report).
 
@@ -195,3 +225,10 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A "checking your browser" page can come with status 200, and only on some requests. Look inside the first answers, above all
   one much smaller than the others, before writing a connector. Seen once, stop asking that site: don't retry until it lets you in.
 - A total drawn by a script can say 0 in the HTML, with the real number in a `data-` attribute next to it.
+- When the board has the slope or lift number in its own column, put it before the name in `read()`: `match.mjs` then finds most by itself.
+- Read the remarks next to a status too: "closed, wind" is `hold`, and "open, only the last part" is `unknown`.
+- To see where our ways are, `api.openstreetmap.org/api/0.6/ways.json?ways=…` and then `nodes.json?nodes=…` give many in two requests.
+- If a third party's footer credits another site for the statuses, look at that one too.
+- A page can hold statuses from when the site was last built, which only the browser refreshes. If the site also has an open, timed feed
+  of totals, let `read()` compare the page's totals with it every time and throw when they differ.
+- `match.mjs` can be SURE of a short leftover piece when the board has no numbers: compare lengths when two of ours share a name.

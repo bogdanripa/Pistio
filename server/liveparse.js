@@ -1,7 +1,7 @@
 // Resorts' live status connectors: loading them, running them, and checking what they say before anyone sees it.
 //
 // A connector is a folder live-status/resorts/<area id>/ with
-// - connector.json: { area, name, source, hosts, timeZone, closes?, expect: { lifts, slopes }, items: { <operator's id>: [our way ids] } }
+// - connector.json: { area, name, source, thirdParty?, hosts, timeZone, closes?, hours?, expect: { lifts, slopes }, items: { <operator's id>: [our way ids] } }
 // - connector.js: two plain functions. requests(responses, ctx) says what to fetch next ([] when it has everything) and
 //   read(responses, ctx) turns the answers into { updatedAt?, items: [{ id, name, kind, status }] }.
 // Claude writes them after reading web pages, so they run in a locked process (livechild.js) and never fetch anything themselves.
@@ -25,6 +25,8 @@ export class ConnectorError extends Error {
 const bad = (why) => { throw new ConnectorError('bad_connector', why); };
 
 const time = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+/** "08:30-16:30" -> { opens, closes }, or null. */
+export const span = (s) => { const [opens, closes, more] = String(s).split('-'); return time(opens) && time(closes) && !more && opens < closes ? { opens, closes } : null; };
 const zone = (tz) => { try { return !!new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { return false; } };
 
 /** Throws unless [spec], a connector.json, is one for [area]. */
@@ -34,8 +36,14 @@ export function checkSpec(spec, area) {
   if (!Array.isArray(spec.hosts) || !spec.hosts.length || spec.hosts.length > 5 || !spec.hosts.every((h) => typeof h === 'string' && HOST.test(h))) bad('hosts');
   let source; try { source = new URL(spec.source); } catch { bad('source'); }
   if (source.protocol !== 'https:') bad('source');
+  // Not the resort's own board: whose it is, in the words skiers will see.
+  if (spec.thirdParty !== undefined && (typeof spec.thirdParty !== 'string' || !spec.thirdParty.trim() || spec.thirdParty.length > 60)) bad('thirdParty');
   if (typeof spec.timeZone !== 'string' || !zone(spec.timeZone)) bad('timeZone');
   if (spec.closes !== undefined && !time(spec.closes)) bad('closes');
+  if (spec.hours !== undefined) {
+    const { area: usual, lifts = {}, until } = spec.hours || {};
+    if (!span(usual) || typeof lifts !== 'object' || !Object.values(lifts).every(span) || !/^20\d\d-\d\d-\d\d$/.test(until)) bad('hours');
+  }
   if (!KINDS.every((k) => Number.isInteger(spec.expect?.[`${k}s`]) && spec.expect[`${k}s`] >= 0) || spec.expect.lifts + spec.expect.slopes < 1) bad('expect');
   const items = spec.items && typeof spec.items === 'object' && !Array.isArray(spec.items) ? Object.entries(spec.items) : bad('items');
   if (items.length > 2000 || !items.every(([, w]) => Array.isArray(w) && w.length <= 200 && w.every((x) => /^osm-way-\d{1,15}$/.test(x)))) bad('items');

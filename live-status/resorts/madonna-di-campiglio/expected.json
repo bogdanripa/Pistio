@@ -1,0 +1,995 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "2231",
+   "name": "39 Nube d'Argento",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2218",
+   "name": "31 Pradalago",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2220",
+   "name": "32 Fortini",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2211",
+   "name": "55 5 Laghi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "8351",
+   "name": "72 Pinzolo Campiglio express III Colarin-Patascoss",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2222",
+   "name": "33 Larici",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "4035",
+   "name": "Carlo Magno",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2240",
+   "name": "58 Pancugolo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2236",
+   "name": "45 Groste' 1",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2237",
+   "name": "46 Groste' 2",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2238",
+   "name": "47 Groste'",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2239",
+   "name": "48 Rododendro",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2241",
+   "name": "37 Spinale",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2233",
+   "name": "40 Nube d'Oro",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2235",
+   "name": "41 Boch",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2225",
+   "name": "34 Zeledria",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "2227",
+   "name": "35 Genziana",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2216",
+   "name": "57 Patascoss",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2214",
+   "name": "56 Miramonti",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "2242",
+   "name": "49 Vagliana",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2229",
+   "name": "38 Fevri",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "2384",
+   "name": "60 Tulot - Malga Cioca",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2375",
+   "name": "61 Pinzolo - Pra Rodont",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2376",
+   "name": "62 Pra' Rodont - Doss del Sabion",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2386",
+   "name": "63 Tapis Roulant Biancaneve",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2381",
+   "name": "63 Tapis Roulant - Fiocco di neve",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2378",
+   "name": "64 Fossadei - Malga Cioca",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2379",
+   "name": "65 Malga Cioca - Zapel",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2380",
+   "name": "66 Grual - Zapel",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2377",
+   "name": "67 Malga Grual - Doss del Sabion",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2382",
+   "name": "68 Grual - Monte Grual",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2383",
+   "name": "69 Puza dai Fo' - Monte Grual",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2385",
+   "name": "70 Pinzolo Campiglio express I Puza dai Fo-Plaza",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2387",
+   "name": "71 Pinzolo Campiglio express II Plaza-Colarin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2388",
+   "name": "72 Pinzolo Campiglio express III Colarin-Patascoss",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2389",
+   "name": "1 Folgarida",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2390",
+   "name": "2 Belvedere",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2391",
+   "name": "3 Spolverino",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2392",
+   "name": "4 Brenzi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2396",
+   "name": "8 Bamby",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2397",
+   "name": "9 Malghet Aut 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2398",
+   "name": "10 Malghet Aut 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2360",
+   "name": "12 Marilleva 900",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2362",
+   "name": "14 Albare'",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2364",
+   "name": "16 Marilleva",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2367",
+   "name": "20 Panciana",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2368",
+   "name": "21 Sghirlat",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2369",
+   "name": "22 Mastellina",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2370",
+   "name": "23 Bassetta",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2372",
+   "name": "25 Daolasa 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2373",
+   "name": "26 Daolasa 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2365",
+   "name": "18 Doss della Pesa",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2363",
+   "name": "15 Biancaneve",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2393",
+   "name": "5 Vigo",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2394",
+   "name": "6 Malghette",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2395",
+   "name": "7 Orso Bruno",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2361",
+   "name": "13 Ometto",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "2366",
+   "name": "19 Doss della Pesa",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "2267",
+   "name": "62 Ursus Snowpark",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2265",
+   "name": "60 Graffer",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2266",
+   "name": "61 Corna rossa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2278",
+   "name": "64 Lame",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2280",
+   "name": "66 Pozza vecia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2282",
+   "name": "71 Boch",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2283",
+   "name": "73 Spinale diretta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2286",
+   "name": "76 Nube d'argento",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2288",
+   "name": "78 Skiweg Fortini",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2287",
+   "name": "77 Fortini",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2289",
+   "name": "79 Grotte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2285",
+   "name": "75 Variante Marchi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2263",
+   "name": "45 Genziana",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "2264",
+   "name": "46 Genziana bassa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2261",
+   "name": "48 Fiocco di neve",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2260",
+   "name": "49 Zeledria",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2274",
+   "name": "50 Pradalago facile",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2290",
+   "name": "55 Belvedere",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2257",
+   "name": "56 Skiweg Campiglio",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2284",
+   "name": "74 Nube d'oro",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2268",
+   "name": "85 5 Laghi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2269",
+   "name": "88 Fis 3-TRE",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2259",
+   "name": "51 Larici",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2275",
+   "name": "53 Pradalago diretta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2291",
+   "name": "54 Malga Zeledria - Fortini",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2320",
+   "name": "80 Gendarme",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2295",
+   "name": "89 Nambino",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "2272",
+   "name": "92 Skiweg Patascoss",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2308",
+   "name": "94 Patascoss",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2271",
+   "name": "93 Centenario",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2279",
+   "name": "65 Vagliana",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2293",
+   "name": "72 Variante Boch",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2273",
+   "name": "57 Amazzonia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2292",
+   "name": "86 5 laghi - Variante 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2319",
+   "name": "81 Montagnoli",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2276",
+   "name": "52 Pradalago provetti",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "2281",
+   "name": "70 Spinale direttissima",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2306",
+   "name": "90 Pancugolo",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2270",
+   "name": "91 Miramonti",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2349",
+   "name": "Mini Ursus Snowpark",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2262",
+   "name": "47 Variante Genziana",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2277",
+   "name": "63 Cima Groste'",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2294",
+   "name": "87 Canalino 5 Laghi",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2299",
+   "name": "101 Rododendro",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2300",
+   "name": "102 Competition",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2301",
+   "name": "103 Grual nera",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2302",
+   "name": "104 Grual rossa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2303",
+   "name": "105 Valagola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2304",
+   "name": "106 Mandrel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2305",
+   "name": "107 Cioca 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2311",
+   "name": "108 Cioca 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2312",
+   "name": "109 Fossadei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2313",
+   "name": "110 Campo scuola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2314",
+   "name": "111 Clump",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2315",
+   "name": "112 Brenta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2316",
+   "name": "113 Variante Rododendro - Cioca 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2317",
+   "name": "114 Skiweg Fossadei - Rododendro",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2318",
+   "name": "115 Variante Rododendro - Fossadei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2328",
+   "name": "118 Skiweg Fossadei - Cioca2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2329",
+   "name": "119 Campo primi passi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8634",
+   "name": "120 Plaza",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8633",
+   "name": "100 Tulot B",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2326",
+   "name": "100 Tulot A",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2325",
+   "name": "116 Brenta Snowpark",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2327",
+   "name": "117 Variante Tulot",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2322",
+   "name": "Family Park Daolasa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2321",
+   "name": "Family Park Folgarida",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2323",
+   "name": "Family Park Marilleva",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2334",
+   "name": "4 Spolverino",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2336",
+   "name": "6 Malghetto",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2337",
+   "name": "7 Panoramica",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2338",
+   "name": "8 Brenzi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2339",
+   "name": "9 Delle Rocce",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2340",
+   "name": "10 Malghette",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2341",
+   "name": "11 Orso Bruno",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2351",
+   "name": "14 Malghet Aut 1-2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2353",
+   "name": "16 Mastellina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2354",
+   "name": "18 Skiweg Malghet Aut",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2358",
+   "name": "22 Sghirlat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2246",
+   "name": "24 Skiweg Panciana",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2251",
+   "name": "29 Ometto 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2252",
+   "name": "30 Ometto 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2258",
+   "name": "34 Bamby",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2307",
+   "name": "37 Little Grizzly",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2245",
+   "name": "23 Panciana",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2346",
+   "name": "M.Vigo - Marilleva 1400",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2332",
+   "name": "2 Azzurra",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2335",
+   "name": "5 Provetti",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2254",
+   "name": "32 Mastellissima",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2310",
+   "name": "39 Skiweg Malghetto",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2347",
+   "name": "M.Vigo - Mastellissima",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2356",
+   "name": "20 Doss della Pesa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2247",
+   "name": "25 Orti",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2248",
+   "name": "26 Nera Marilleva",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2253",
+   "name": "31 Campo Primi Passi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2344",
+   "name": "35 Skiweg Orti",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2345",
+   "name": "Doss della Pesa - Orti - M1400",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2333",
+   "name": "3 Belvedere",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2249",
+   "name": "27 Biancaneve",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2250",
+   "name": "28 Skiweg Albare'",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2324",
+   "name": "Fun Park Marilleva",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2342",
+   "name": "12 Busa del Vigo",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2357",
+   "name": "21 Doss della Pesa facile",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2297",
+   "name": "1 Nera Folgarida",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2296",
+   "name": "36 Skiweg Mastellissima",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2348",
+   "name": "M. Spolverino - Folgarida",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2350",
+   "name": "Snowpark Marilleva",
+   "kind": "slope",
+   "status": "closed"
+  }
+ ]
+}

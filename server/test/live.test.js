@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
-import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow } from '../live.js';
+import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow, shownNow } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
-import { checkAnswer, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
-import { alike, auditMatches, proposeMatches } from '../livematch.js';
+import { checkAnswer, checkSpec, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
+import { alike, auditMatches, knownClosed, likeOurs, proposeMatches } from '../livematch.js';
 import { problems } from '../../live-status/check.mjs';
 
 const SPEC = { area: 'ska-x', name: 'X', source: 'https://x.example/live', hosts: ['x.example'], timeZone: 'Europe/Rome', closes: '16:30', expect: { lifts: 2, slopes: 1 }, items: { a: ['osm-way-1'], s: ['osm-way-7', 'osm-way-8'] } };
@@ -199,8 +199,9 @@ test('only the hosts it names, on the public internet, saying who we are', async
   for (const ip of ['127.0.0.1', '10.1.2.3', '172.18.0.2', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '2002:a00:1::', '64:ff9b::a00:1']) assert.equal(isPublic(ip), false, ip);
   for (const ip of ['93.184.216.34', '2606:2800:220:1::1', '2001:4860:4860::8888']) assert.equal(isPublic(ip), true, ip);
   const seen = [];
-  const get = createLiveFetch({ request: async (u, o) => { seen.push([u.href, o]); return u.pathname === '/go' ? { status: 302, headers: { location: 'https://evil.example/' }, body: Buffer.alloc(0) } : u.pathname === '/busy' ? { status: 429, headers: { 'retry-after': '90' }, body: Buffer.alloc(0) } : { status: 200, headers: { 'content-type': 'text/html; charset=iso-8859-2' }, body: Buffer.from([0xfe]) }; } });
+  const get = createLiveFetch({ request: async (u, o) => { seen.push([u.href, o]); return u.pathname === '/go' ? { status: 302, headers: { location: 'https://evil.example/' }, body: Buffer.alloc(0) } : u.pathname === '/busy' ? { status: 429, headers: { 'retry-after': '90' }, body: Buffer.alloc(0) } : { status: 200, headers: { 'content-type': 'text/html; charset=iso-8859-2', 'last-modified': 'Tue, 22 Dec 2026 08:00:00 GMT' }, body: Buffer.from([0xfe]) }; } });
   assert.equal((await get({ url: 'https://x.example/a' }, ['x.example'])).body, 'ţ');
+  assert.equal((await get({ url: 'https://x.example/a' }, ['x.example'])).modified, '2026-12-22T08:00:00.000Z');
   assert.match(seen[0][1].headers['user-agent'], /^Pistio-Server/);
   await assert.rejects(get({ url: 'https://x.example/go' }, ['x.example']), /evil.example/);
   await assert.rejects(get({ url: 'https://x.example/busy' }, ['x.example']), (e) => e.code === 'http_429' && e.retryAfter === 90);
@@ -265,4 +266,70 @@ test('a match that can\'t be right stays off the map and calls a repair', async 
   const { items } = (await area()).snapshot;
   assert.deepEqual(items.map((i) => i.ways), [[], [], ['osm-way-8']]);
   assert.match((await job()).reason, /Lift A: not a lift on our map/);
+});
+
+test('a third party: named, with its age, and it counts for routing like the resort', async () => {
+  const spec = { ...SPEC, thirdParty: 'Ski Portal' };
+  assert.throws(() => checkSpec({ ...SPEC, thirdParty: ' ' }, 'ska-x'), /thirdParty/);
+  await skiing();
+  connectors.set('ska-x', { ...connector('v2'), spec });
+  answer = { ...board(), updatedAt: new Date((rome(10, 35)) * 1000).toISOString() };
+  await at(10, 40);
+  const row = await area();
+  assert.equal(row.closures.b, t + CLOSURE_S);
+  assert.equal(row.snapshot.thirdParty, 'Ski Portal'); assert.equal(row.snapshot.updatedAt, rome(10, 35));
+  assert.equal(row.snapshot.items[1].status, 'closed');
+  answer = board(); await at(11, 15);
+  assert.equal((await area()).snapshot.updatedAt, null); assert.equal((await area()).closures.b, t + CLOSURE_S);
+});
+
+test('closed for good but still on the board: known, left out, and told to the routine', async () => {
+  const closed = [{ name: '1 Pârtia Nouă', kind: 'slope' }], is = (name, kind = 'slope') => knownClosed({ name, kind }, closed);
+  assert.ok(is('1 Partia Nouă')); assert.ok(is('Pârtia nouă')); assert.ok(!is('2 Partia Nouă')); assert.ok(!is('1 Partia Veche')); assert.ok(!is('1 Partia Nouă', 'lift'));
+  await pool.query(`INSERT INTO closed_ways (way_id, area, note, at, name) VALUES (55, 'ska-x', 'gone', 1, 'Lift B')`);
+  try {
+    await skiing(); await app.live.tick();
+    assert.deepEqual((await api('GET', calls[0].secret)).body.closedForGood, [{ name: 'Lift B', kind: null, ways: ['osm-way-55'] }]);
+    connectors.set('ska-x', connector()); await at(10, 40);
+    const { snapshot, closures } = await area();
+    assert.deepEqual(snapshot.items.map((i) => i.id), ['a', 's']); assert.equal(snapshot.lifts.total, 1); assert.deepEqual(closures, {});
+  } finally { await pool.query('DELETE FROM closed_ways'); }
+});
+
+test('after closing time an old "open" is gone, and yesterday\'s is not today\'s', () => {
+  const hours = { area: '08:30-16:30', lifts: { a: '08:00-17:00' }, until: '2027-04-30' };
+  const snapshot = { updatedAt: null, checkedAt: rome(16), thirdParty: null, items: ['a', 'b'].map((id) => ({ id, kind: 'lift', status: 'open' })).concat({ id: 's', kind: 'slope', status: 'open' }) };
+  const at = (h, m, more = {}, snap = {}) => shownNow({ snapshot: { ...snapshot, ...snap }, closures: {}, hours, tz: 'Europe/Rome', t: rome(h, m), ...more });
+  const all = (...x) => at(...x).map((i) => i.status).join();
+  assert.equal(all(16, 29), 'open,open,open');
+  assert.equal(all(16, 30), 'open,closed,unknown'); assert.equal(at(16, 30)[1].opens, '08:30');
+  assert.equal(all(17, 0), 'closed,closed,unknown');
+  assert.equal(all(20, 0, {}, { checkedAt: rome(20) }), 'closed,closed,unknown');
+  // The resort itself said so after closing time: an evening session. A third party's word isn't enough for that.
+  assert.equal(all(20, 0, {}, { updatedAt: rome(19) }), 'open,open,open');
+  assert.equal(all(20, 0, {}, { updatedAt: rome(19), thirdParty: 'P' }), 'closed,closed,unknown');
+  assert.equal(all(33, 0), 'unknown,unknown,unknown'); assert.equal(all(33, 0, { hours: null }), 'unknown,unknown,unknown');
+  assert.equal(all(20, 0, { hours: null }), 'open,open,open');
+  assert.equal(all(20, 0, { hours: { ...hours, until: '2026-12-21' } }), 'open,open,open');
+  assert.throws(() => checkSpec({ ...SPEC, hours: { area: '16:30-08:30', until: '2027-04-30' } }, 'ska-x'), /hours/);
+});
+
+test('a real ride opens a lift the board has closed, until the board says otherwise later', async () => {
+  await skiing(); connectors.set('ska-x', connector()); answer = board('closed'); await app.live.tick();
+  const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+  const lift = async () => (await (await fetch(`${base}/api/live?area=ska-x`, { headers: { authorization: `Bearer ${token}` } })).json()).status.items[0];
+  assert.equal((await lift()).status, 'closed'); assert.ok((await lift()).closedUntil);
+  const ride = (alone) => app.live.ridden('ska-x', [{ liftId: 'osm-way-1', measuredAt: t + 600, alone }]);
+  await ride(false); assert.equal((await lift()).status, 'closed');
+  await ride(true); t += 700;
+  assert.equal((await lift()).status, 'open'); assert.equal((await lift()).closedUntil, undefined);
+  await at(12, 0); assert.equal((await lift()).status, 'closed');
+});
+
+test('a board without numbers: the same name is the same, and two of ours by that name are never sure', () => {
+  for (const [a, b] of [['Lăptici 1', '18 Lăptici 1'], ['Carp', '6 Carp'], ['6 Carp', '6 Carp'], ['Telegondola Carp', '4 Telegondola Carp']]) assert.equal(likeOurs(a, b), 'same', a);
+  for (const [a, b] of [['5 Carp', '6 Carp'], ['Lăptici 2', '18 Lăptici 1'], ['18', '18 Lăptici 1'], ['Telescaun Valea Dorului', '12 Telescaun Dorului']]) assert.notEqual(likeOurs(a, b), 'same', a);
+  const ours = [{ kind: 'slope', name: '6 Carp', ways: ['osm-way-1'] }, { kind: 'slope', name: 'Carp', ways: ['osm-way-2'] }], items = [{ id: 'c', name: 'Carp', kind: 'slope' }];
+  assert.equal(proposeMatches(items, ours)[0].sure, null);
+  assert.deepEqual(auditMatches(items, { c: ['osm-way-1'] }, ours).doubts, []);
 });

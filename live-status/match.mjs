@@ -5,12 +5,12 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { auditMatches, proposeMatches } from '../server/livematch.js';
+import { auditMatches, knownClosed, proposeMatches } from '../server/livematch.js';
 
 const [area, job, flag] = process.argv.slice(2);
 if (!area || !job) { console.error('usage: node live-status/match.mjs <area id> <the job\'s answer, a file> [--write]'); process.exit(2); }
 const dir = fileURLToPath(new URL(`./resorts/${area}`, import.meta.url));
-const ours = JSON.parse(readFileSync(job, 'utf8')).ourWays;
+const { ourWays: ours, closedForGood = [] } = JSON.parse(readFileSync(job, 'utf8'));
 if (!ours?.length) { console.error('FAILED no ourWays in that file'); process.exit(1); }
 const { items } = JSON.parse(readFileSync(`${dir}/expected.json`, 'utf8'));
 const spec = JSON.parse(readFileSync(`${dir}/connector.json`, 'utf8'));
@@ -26,6 +26,7 @@ const { errors, doubts } = auditMatches(items, spec.items, ours);
 console.log('\n# Theirs');
 for (const { item, sure, candidates } of found) {
   const mine = spec.items[item.id]?.length;
+  if (!mine && knownClosed(item, closedForGood)) { console.log(`CLOSED   ${item.kind} ${item.id} "${item.name}": closed for good, leave it out`); continue; }
   console.log(`${mine ? 'matched ' : sure ? 'SURE    ' : candidates.length ? 'LOOK    ' : 'NOTHING '} ${item.kind} ${item.id} "${item.name}"${mine ? ` -> ${spec.items[item.id].join(' ')}` : ''}`);
   if (!mine) for (const c of candidates) console.log(`           ${c.how === 'same' ? 'same name' : 'alike'}${c.fits ? '' : ', another type of lift'}: ${show(c)}`);
 }
