@@ -11,7 +11,7 @@ The call that started you has a small JSON text: `{ job, kind, area, name, api, 
 `https://pistioapp.com/`, then:
 
 ```sh
-curl -sS -H "Authorization: Bearer $SECRET" "$API"
+curl -sS -H "Authorization: Bearer $SECRET" "$API" > /tmp/job.json
 ```
 
 It answers with the resort's name, middle (`center`), box, time zone, why you were called, earlier runs, and `ourWays`: our
@@ -77,8 +77,7 @@ board can only be read with a full browser, look for its data; if there's none, 
 
 - `closes`: when the main daytime session ends, only if the operator says so. Leave it out otherwise.
 - `expect`: how many of each the board lists. Fewer than half of them and the server throws the answer away.
-- `items`: only matches you're sure of, by name or number, type, difficulty and place. One slope can be several `ways`.
-  Leave out what's doubtful and list it in the notes. A wrong match closes the wrong slope for people; a missing one doesn't.
+- `items`: which of theirs is which of ours. Start with `{}`; step 5 fills it.
 
 `connector.js`, plain JavaScript, no imports, no `fetch`, nothing async:
 
@@ -114,9 +113,30 @@ node live-status/try.mjs <area id> --save   # keeps the answers as fixtures
 node live-status/check.mjs <area id>        # what the merge workflow runs
 ```
 
-Compare every line with the board as a skier sees it, in the browser. Shorten a long fixture to the part that's read, and
+Compare every status with the board as a skier sees it, in the browser. Shorten a long fixture to the part that's read, and
 take out anything personal; then `check.mjs <area id> --expect`. For a repair, make sure the new fixture shows the case
 that broke it.
+
+### Match the names
+
+This matters as much as the statuses: a wrong match closes the wrong slope for people, a missing one only shows less. The
+board and our map seldom write a name the same way (accents, "Pista nr. 3", the lift's type, a sponsor, a new name, another
+language).
+
+```sh
+node live-status/match.mjs <area id> /tmp/job.json --write   # adds the sure ones, lists the rest
+```
+
+1. **SURE** ones are filled in. Still glance over them.
+2. Work through every **LOOK** and **NOTHING**. Use what tells them apart: number, difficulty, type of lift, length, which
+   lift it starts from, its neighbours. The operator's piste map is the best judge, `center` and the way's place on
+   openstreetmap.org (`osm-way-123` is `/way/123`) come next. A renamed slope needs a source that gives both names.
+3. Two independent signs, or it isn't a match. The same number alone isn't one, nor "it's the only one left".
+4. One slope of theirs can be several `ways` of ours. The other way round never: each of ours goes to one of theirs. A
+   gondola and a chairlift with the same name are two lifts.
+5. Then read **Ours, matched to nothing**: a big slope or lift there usually means a name you missed.
+6. Every match whose names differ goes in the notes under "Matched by hand" with its two signs. Everything of theirs without a match goes
+   under "Not matched", with the name as they write it. `check.mjs` looks for it.
 
 ## 6. Write the notes, send it, report
 
@@ -134,6 +154,10 @@ Always update `notes.md`, also when nothing worked:
 | --- | --- | --- | --- |
 | 2026-12-24 | … | why it failed, exactly | never, or a date, or what would have to change |
 
+## Matched by hand
+| Theirs | Ours | How we know |
+| --- | --- | --- |
+
 ## Not matched
 Their slopes and lifts we couldn't match to ours, and why.
 
@@ -142,7 +166,7 @@ Only when blocked: a short, friendly draft in their language asking for access t
 ```
 
 Then one pull request to `main` from your `claude/` branch, not a draft, with only the files you may change. Title:
-`Live status: <resort>`. In the body: the source, how many lifts and slopes are matched, and what you compared.
+`Live status: <resort>`. In the body: the source, how many lifts and slopes are matched and how many aren't, and what you compared.
 
 The `live status` workflow checks it and merges it by itself, usually within a few minutes. Wait for that: look every
 minute or so, for up to 10 minutes. If it fails, read its log, fix, push again. After three failed pushes, stop.
@@ -166,4 +190,8 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 
 ## What we've learned
 
-Nothing yet.
+- A board whose data request needs a key from the page's own scripts is closed to us (safety rule 4). Look in the plain HTML
+  of the operator's other pages: the home page can have the day's messages and totals.
+- A "checking your browser" page can come with status 200, and only on some requests. Look inside the first answers, above all
+  one much smaller than the others, before writing a connector. Seen once, stop asking that site: don't retry until it lets you in.
+- A total drawn by a script can say 0 in the HTML, with the real number in a `data-` attribute next to it.
