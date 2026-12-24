@@ -52,6 +52,8 @@ one() { # phone
   xcrun simctl delete "$id"
   for lang in $LANGS; do python3 tools/screens/sheet.py "$OUT/$phone-$lang" "$OUT/$phone-$lang.jpg"; done
   grep -E "error: -\[|Test Case .* (passed|failed) \(|Executed [0-9]+ tests" "$OUT/$phone.log" | sed 's/.*error: -/- /' | sort -u > "$OUT/$phone.txt"
+  # No test even started: why is only in xcodebuild's own words.
+  [ -s "$OUT/$phone.txt" ] || { echo "$phone: no test ran"; tail -40 "$OUT/$phone.log"; }
   return $rc
 }
 rc=0
