@@ -5,26 +5,26 @@
     {
       "name": "duration.ort",
       "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/duration.ort",
-      "bytes": 1961712,
-      "sha256": "fe0554b593653cb31219cb9e04ca430ec818faff6cf5806fbe40c85a0f3fa638"
+      "bytes": 1961880,
+      "sha256": "99ad0eedfec903dc9b5a405bcfe8e2bf66f107e1be0fcbc3e6dbbc763814e8ab"
     },
     {
       "name": "text.ort",
       "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/text.ort",
-      "bytes": 18224440,
-      "sha256": "ac586db2dec5599499d78d94e8ba1a7c76a5ee4422cdcd66a9699df8d635342e"
+      "bytes": 18224584,
+      "sha256": "4de364e0bd956262f6d7390e59cc9e9a31e5049d4e8e8bf270f15f6bfa4892be"
     },
     {
       "name": "vector.ort",
       "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/vector.ort",
-      "bytes": 65845304,
-      "sha256": "f0b6dbc809cff9531c9eb5abb62a699d01edc612d1db36c3593241db369bbfe1"
+      "bytes": 65845808,
+      "sha256": "933600d76648dc96f7efc05c6e0c3f24a55ccd309b4ef0728dcc7c9ef6bad8b8"
     },
     {
       "name": "vocoder.ort",
       "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/vocoder.ort",
-      "bytes": 50838296,
-      "sha256": "d22ef660c7e8e34269768d5f66af13239797c63af6a45df4ad17597616b7326b"
+      "bytes": 50838400,
+      "sha256": "39dc7eb371d875c08533c72e9cc59c1d1a3f492330aa8c3fa48d09027205dffb"
     },
     {
       "name": "voice.bin",
