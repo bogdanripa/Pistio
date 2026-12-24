@@ -1,6 +1,7 @@
 package app.pistio.core.routing
 
 import app.pistio.core.i18n.Speech
+import app.pistio.core.live.LiveBoard
 import app.pistio.core.map.DayHours
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.OpeningHours
@@ -15,7 +16,7 @@ import kotlinx.datetime.toLocalDateTime
 
 /** Whose hours a lift's are, best first. */
 enum class HoursSource(val key: String) {
-    /** The lift's own: the resort's site, else the map. */
+    /** The lift's own: the resort's status page or site, else the map. */
     LIFT("lift"),
     /** The ski area's. */
     RESORT("resort"),
@@ -39,19 +40,22 @@ class LiftHours private constructor(
     private val map: ResortMap?,
     private val date: LocalDate,
     private val zone: TimeZone,
+    board: LiveBoard?,
 ) {
+    /** What the resort's status page goes by, while it's good. */
+    private val posted = board?.takeIf { it.area == areaId }?.hours?.takeIf { date <= it.until }
     private val official = ResortHours.of(areaId)
 
     /** The whole ski area's hours today. */
     val resort: HoursToday by lazy {
-        today(official?.hours, HoursSource.RESORT) ?: mostLifts() ?: HoursToday(null, HoursSource.UNKNOWN)
+        posted?.let { HoursToday(it.area, HoursSource.RESORT) } ?: today(official?.hours, HoursSource.RESORT) ?: mostLifts() ?: HoursToday(null, HoursSource.UNKNOWN)
     }
 
     /** Lifts that have hours of their own today. */
     private val own: Map<String, HoursToday> by lazy {
         map?.ways?.values.orEmpty().filter { it.isLift }.mapNotNull { w ->
             val named = official?.lifts?.let { l -> w.name?.let { l[Places.fold(it)] } }
-            (today(named, HoursSource.LIFT) ?: today(map?.liftSchedules?.get(w.id), HoursSource.LIFT))?.let { w.id to it }
+            (posted?.lifts?.get(w.id)?.let { HoursToday(it, HoursSource.LIFT) } ?: today(named, HoursSource.LIFT) ?: today(map?.liftSchedules?.get(w.id), HoursSource.LIFT))?.let { w.id to it }
         }.toMap()
     }
 
@@ -136,13 +140,13 @@ class LiftHours private constructor(
         /** A lift opening within this long (s) is waited for; before that, the route is for when it opens. */
         const val WORTH_WAITING = 30 * 60.0
 
-        /** [map]'s hours on the day [now] falls in, by this phone's clock. */
-        fun today(map: ResortMap, now: Double): LiftHours = today(map.id, map, now, TimeZone.currentSystemDefault())
+        /** [map]'s hours on the day [now] falls in, by this phone's clock. [board]: what the resort said last. */
+        fun today(map: ResortMap, now: Double, board: LiveBoard? = null): LiftHours = today(map.id, map, now, TimeZone.currentSystemDefault(), board)
 
         /** Without its map (a resort page that hasn't loaded one), [areaId]'s own hours only. */
-        fun today(areaId: String, map: ResortMap?, now: Double): LiftHours = today(areaId, map, now, TimeZone.currentSystemDefault())
+        fun today(areaId: String, map: ResortMap?, now: Double, board: LiveBoard? = null): LiftHours = today(areaId, map, now, TimeZone.currentSystemDefault(), board)
 
-        fun today(areaId: String, map: ResortMap?, now: Double, zone: TimeZone): LiftHours =
-            LiftHours(areaId, map, Instant.fromEpochMilliseconds((now * 1000).toLong()).toLocalDateTime(zone).date, zone)
+        fun today(areaId: String, map: ResortMap?, now: Double, zone: TimeZone, board: LiveBoard? = null): LiftHours =
+            LiftHours(areaId, map, Instant.fromEpochMilliseconds((now * 1000).toLong()).toLocalDateTime(zone).date, zone, board)
     }
 }
