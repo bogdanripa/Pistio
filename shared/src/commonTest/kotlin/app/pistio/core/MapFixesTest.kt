@@ -40,6 +40,16 @@ class MapFixesTest {
         MapFixes.missing(m, SampleResort.top, base.id, "me", now).also { book.submit(it, now) }
     private fun ski(t: List<TrackPoint>) = MapFixes.drawn(book.all, t, map()).onEach { book.replace(it, now) }
 
+    @Test fun theCardListsWholeSlopesAndNoTinyLinks() {
+        fun piece(id: String, metres: Double, name: String?) = red.copy(id = id, name = name, ref = null,
+            geometry = listOf(SampleResort.top, Coordinate(SampleResort.top.latitude - metres / 111_000, SampleResort.top.longitude + 0.0001)))
+        val m = base.copy(ways = base.ways + listOf(piece("link", 10.0, null), piece("run", 300.0, null), piece("a", 20.0, "Lang"), piece("b", 900.0, "Lang")).associateBy { it.id })
+        val d = WayDetails.of(lift, base, sp).let { it.copy(leadsTo = it.leadsTo + listOf("link", "run", "a").map(m.ways::getValue)) }
+        val r = MapFixes.rows(d, m, emptyList(), sp)
+        assertEquals(1, r.count { it.title == "Red slope" }, r.toString())
+        assertEquals("920 m", r.single { "Lang" in it.title }.detail)
+    }
+
     @Test fun notHereLeavesTheCardAndTheRoutesButNotTheMap() {
         assertTrue(rows().any { it.title == "Red 53 Lupului" && it.said == null })
         val before = route()!!
