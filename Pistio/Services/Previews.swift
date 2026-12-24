@@ -38,14 +38,18 @@ final class Previews {
     func mapMoves(_ proxy: MapProxy, _ seen: MapCamera) {
         camera.proxy = proxy
         camera.seen = seen
-        if picking { preview.moving() }
+        if picking, camera.moved { preview.moving() }
     }
 
     /// The map came to rest ([byUser]: moved by hand). Returns where the camera still has to go for the last choice to be right under the pin.
     func mapRests(_ proxy: MapProxy, _ seen: MapCamera, byUser: Bool) -> MapCameraPosition? {
         camera.proxy = proxy
         camera.seen = seen
+        let moved = camera.moved
+        camera.rest = seen
         guard picking, let pin = camera.pin else { return nil }
+        // MapKit says so too when only what's drawn on it changed: answering that draws again, and it never ends.
+        guard moved || camera.aiming || preview.state?.spot == .moving else { return nil }
         if byUser { camera.byHand() }
         if let more = camera.correction() { return more }
         if let at = camera.landed ?? camera.at(pin) { preview.settled(at: at) }
@@ -84,6 +88,16 @@ struct PreviewDrawing: Equatable {
 final class PreviewCamera {
     fileprivate var proxy: MapProxy?
     fileprivate(set) var seen: MapCamera?
+    /// Where the map last came to rest.
+    fileprivate var rest: MapCamera?
+    /// Somewhere else than it last rested, by half a point or so.
+    fileprivate var moved: Bool {
+        guard let rest, let seen else { return true }
+        let a = Coordinate(latitude: rest.centerCoordinate.latitude, longitude: rest.centerCoordinate.longitude)
+        let b = Coordinate(latitude: seen.centerCoordinate.latitude, longitude: seen.centerCoordinate.longitude)
+        return a.distanceTo(other: b) > rest.distance * 0.0005 || abs(seen.distance / max(rest.distance, 1) - 1) > 0.002
+    }
+    fileprivate var aiming: Bool { wanted != nil }
     /// The tip of the start pin.
     var pin: CGPoint?
     /// What the picker opens on, until it's there: the first move can land a few metres off (relief, the map's margins).
