@@ -98,8 +98,8 @@ jobs:
         lang: ${{ fromJSON(inputs.lang == 'en' && '["en"]' || inputs.lang == 'ro' && '["ro"]' || '["en", "ro"]') }}
     env:
       IMAGE: system-images;android-35;google_apis;x86_64
-      # In regular ro the emulator vanishes without a word at a recording day (no crash line, memory free): there it draws another way.
-      GPU: ${{ matrix.phone == 'regular' && matrix.lang == 'ro' && 'swangle_indirect' || 'swiftshader_indirect' }}
+      # At the regular size the emulator vanishes without a word partway through, always at the same stop (no crash line, memory free): there it draws another way.
+      GPU: ${{ matrix.phone == 'regular' && 'swangle_indirect' || 'swiftshader_indirect' }}
       ANDROID_AVD_HOME: /home/runner/.android/avd # avdmanager and the emulator look in different places by themselves
     steps:
       - uses: actions/checkout@v4
