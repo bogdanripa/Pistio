@@ -10,7 +10,7 @@ import { createApp, migrate } from '../server.js';
 import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
 import { checkAnswer, checkSpec, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
-import { alike, auditMatches, proposeMatches } from '../livematch.js';
+import { alike, auditMatches, knownClosed, proposeMatches } from '../livematch.js';
 import { problems } from '../../live-status/check.mjs';
 
 const SPEC = { area: 'ska-x', name: 'X', source: 'https://x.example/live', hosts: ['x.example'], timeZone: 'Europe/Rome', closes: '16:30', expect: { lifts: 2, slopes: 1 }, items: { a: ['osm-way-1'], s: ['osm-way-7', 'osm-way-8'] } };
@@ -283,4 +283,17 @@ test('a third party: named, with its age, and it never closes anything for routi
   assert.equal(row.snapshot.items[1].status, 'closed');
   answer = board(); await at(11, 15);
   assert.equal((await area()).snapshot.updatedAt, null); assert.deepEqual((await area()).closures, {});
+});
+
+test('closed for good but still on the board: known, left out, and told to the routine', async () => {
+  const closed = [{ name: '1 Pârtia Nouă', kind: 'slope' }], is = (name, kind = 'slope') => knownClosed({ name, kind }, closed);
+  assert.ok(is('1 Partia Nouă')); assert.ok(is('Pârtia nouă')); assert.ok(!is('2 Partia Nouă')); assert.ok(!is('1 Partia Veche')); assert.ok(!is('1 Partia Nouă', 'lift'));
+  await pool.query(`INSERT INTO closed_ways (way_id, area, note, at, name) VALUES (55, 'ska-x', 'gone', 1, 'Lift B')`);
+  try {
+    await skiing(); await app.live.tick();
+    assert.deepEqual((await api('GET', calls[0].secret)).body.closedForGood, [{ name: 'Lift B', kind: null, ways: ['osm-way-55'] }]);
+    connectors.set('ska-x', connector()); await at(10, 40);
+    const { snapshot, closures } = await area();
+    assert.deepEqual(snapshot.items.map((i) => i.id), ['a', 's']); assert.equal(snapshot.lifts.total, 1); assert.deepEqual(closures, {});
+  } finally { await pool.query('DELETE FROM closed_ways'); }
 });

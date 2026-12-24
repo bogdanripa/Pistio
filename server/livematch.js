@@ -61,6 +61,13 @@ export function alike(a, b) {
   return few.every((w) => many.some((m) => near(w, m))) ? 'close' : null;
 }
 
+/** Whether [item] of a board is one of [closed], the slopes and lifts we know are closed for good (closedways.js closedIn). */
+export const knownClosed = (item, closed) => closed.some((c) => {
+  if (c.kind && c.kind !== item.kind) return false;
+  const a = nameParts(item.name), b = nameParts(c.name);
+  return alike(item.name, c.name) === 'same' || (a.words.length > 0 && a.words.join(' ') === b.words.join(' ') && (!a.numbers.length || !b.numbers.length));
+});
+
 const typeFits = (name, our) => { const t = nameParts(name).types; return !t || !OURS[our.type] || OURS[our.type].some((x) => t.has(x)); };
 
 /**

@@ -42,8 +42,10 @@ the right answer on the one page we had, then left out because of the check. Wha
 Matching: slopes 2-6 and 10-25 of their table are ours with the same number and name, and slope 2 goes on in the unnumbered
 "Drum de Vară" (osm-way-690702589), which starts where it ends.
 
+## Closed for good
+- Partia Nouă (their 1): it won't open again, though the operator still lists it. It's off our map on purpose.
+
 ## Not matched
-- Partia Nouă (their 1): none of our slopes has that name or number.
 - Banda 1400: ours is "Bandă 2000", another place.
 - Sania Alpină: a sledge track, not on our map.
 - Our second "Carp" (osm-way-690702587, no number): about 900 m from the end of slope 6, it may not be the same slope.

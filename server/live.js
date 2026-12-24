@@ -16,12 +16,12 @@
 import crypto from 'node:crypto';
 import { HERE_S } from './conditions.js';
 import { reliable } from './briefing.js';
-import { wayName } from './closedways.js';
+import { closedIn, wayName } from './closedways.js';
 import { TEST_PREFIX, worldSql } from './testaccounts.js';
 import { createRateLimiter } from './testflight.js';
 import { ConnectorError, contextAt, readBoard } from './liveparse.js';
 import { createLiveFetch } from './livefetch.js';
-import { auditMatches } from './livematch.js';
+import { auditMatches, knownClosed } from './livematch.js';
 
 export const LIVE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS live_areas (
@@ -222,7 +222,9 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     const open = (await q(`SELECT * FROM live_jobs WHERE area = $1 AND status IN ('queued', 'running', 'merging')`, [area])).rows[0];
     const fresh = open?.status === 'merging' && open.version !== version;
     try {
-      const { updatedAt, items } = await readBoard(connector, { get, t });
+      const { updatedAt, items: board } = await readBoard(connector, { get, t });
+      // Closed for good, but still on the resort's list: it's not on our map, and not worth a line here either.
+      const gone = await closedIn(q, area), items = board.filter((i) => spec.items[i.id]?.length || !knownClosed(i, gone));
       const stale = updatedAt !== null && t - updatedAt > STALE_S;
       // A match that can't be right never reaches the map: the slope or lift stays on the list, without a place.
       const ours = await waysOf(area), { errors, doubts } = ours ? auditMatches(items, spec.items, ours) : { errors: [], doubts: [] };
@@ -311,7 +313,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
         job: Number(j.id), kind: j.kind, reason: j.reason, area: j.area, name: resorts.name(j.area), center: middle(j.area), box: boxes.get(j.area), timeZone: row.tz ?? null,
         skiers: j.skiers, connectorVersion: j.version, failedRunsInARow: row.failed_runs ?? 0, endsAt: new Date(j.lease_until * 1000).toISOString(),
         lastError: j.kind === 'area_not_working' ? row.last_error : null, lastWorked: row.last_ok ? new Date(row.last_ok * 1000).toISOString() : null,
-        earlierRuns: before.map((b) => ({ ...b, ended_at: b.ended_at && new Date(b.ended_at * 1000).toISOString() })), ourWays: await waysOf(j.area),
+        earlierRuns: before.map((b) => ({ ...b, ended_at: b.ended_at && new Date(b.ended_at * 1000).toISOString() })), ourWays: await waysOf(j.area), closedForGood: await closedIn(q, j.area),
       };
     },
     /** For the routine: { status: working | done | failed | blocked | unsupported, note, pr? }. done needs its pull request; working asks for more time. */
