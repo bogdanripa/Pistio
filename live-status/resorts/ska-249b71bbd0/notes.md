@@ -11,16 +11,16 @@ Its robots.txt closes nothing we'd read.
 ## Tried
 | Date | What | Result | Try again |
 | --- | --- | --- | --- |
-| 2026-12-24 | https://sinaiago.ro/, the home page | Two plain requests got the page, the next three got the "One moment, please" check, with status 200. A first request for the prices page had got it too, and a second one the page. It wasn't noticed until later | When the operator says yes |
-| 2026-12-24 | The slope table on /partiile-de-schi/ | Best board: open or closed for each of 22 slopes. The statuses aren't in the HTML. The page gets them from a database service with a key that's in its script, and we don't use somebody's key. It was only looked at once, as a page in the browser | When the operator gives us access |
+| 2026-12-24 | https://sinaiago.ro/, the home page | Two plain requests got the page, the next three got the "One moment, please" check, with status 200. A first request for the prices page had got it too, and a second one the page. It wasn't noticed until later | 2027-01-24: one plain request. If the check is there again, stop and move the date a month |
+| 2026-12-24 | The slope table on /partiile-de-schi/ | Best board: open or closed for each of 22 slopes. The statuses aren't in the HTML. The page gets them from a database service with a key that's in its script, and we don't use somebody's key. It was only looked at once, as a page in the browser | 2027-01-24, only if the statuses are in the HTML by then |
 | 2026-12-24 | /partiile-de-schi-tarife/ and /anunturi/ | Timetable and prices only; empty | never |
 | 2026-12-24 | www.gondolasinaia.ro | Didn't answer (502 from our container's proxy) | next time, once |
 | 2026-12-24 | teleferic.ro (Genetrix SA) | Another company: its pages are about Predeal | never |
 | 2026-12-24 | The town hall's site | Links to sinaiago.ro | never |
 | 2026-12-24 | Other sites with a "live" page for Sinaia, in search results | Not official | never |
 
-## If the operator says yes
-The slope table's data is the best source. The home page works too, without a key. A connector for it was written and gave
+## If the check is gone
+Use the home page: it needs no key. A connector for it was written and gave
 the right answer on the one page we had, then left out because of the check. What it needs to know:
 
 - An "UPDATE" block with the date and messages, newest first: "Update 08:25 – Telescaunul Soarelui începe programul cu
@@ -39,15 +39,3 @@ Matching: slopes 2-6 and 10-25 of their table are ours with the same number and 
 - Sania Alpină: a sledge track, not on our map.
 - Our second "Carp" (osm-way-690702587, no number): about 900 m from the end of slope 6, it may not be the same slope.
 - Our unnamed slopes.
-
-## Message to the resort
-> Bună ziua,
->
-> Suntem echipa Pistio (pistioapp.com), o aplicație pentru schiori. Am vrea să le arătăm celor care schiază la
-> Sinaia ce pârtii și instalații sunt deschise, exact cum le publicați pe sinaiago.ro, cu link către site-ul dumneavoastră.
->
-> Serverul nostru ar citi pagina cel mult o dată la 15 minute, și doar când sunt schiori la Sinaia. Acum, site-ul îi cere
-> uneori o verificare de browser. Ne puteți permite accesul (ne prezentăm ca „Pistio-Server/1.0”) sau ne puteți
-> indica o adresă de unde putem citi starea pârtiilor și a instalațiilor?
->
-> Vă mulțumim și vă dorim un sezon frumos!

@@ -160,9 +160,6 @@ Always update `notes.md`, also when nothing worked:
 
 ## Not matched
 Their slopes and lifts we couldn't match to ours, and why.
-
-## Message to the resort
-Only when blocked: a short, friendly draft in their language asking for access to their live status. A person sends it.
 ```
 
 Then one pull request to `main` from your `claude/` branch, not a draft, with only the files you may change. Title:
@@ -175,7 +172,8 @@ Report last:
 
 - `done`, with `pr`: the connector is merged. The server then reads the board itself, and only that counts as proof.
 - `failed`: you couldn't finish this time. Say what's in the way and what to try next.
-- `blocked`: the only sources say no to robots, or want an agreement.
+- `blocked`: the only sources say no to robots, or want an agreement. Nobody follows up by hand, so never leave a task for a
+  person: give each source worth another look a "try again" date a month ahead. The server calls you again by itself.
 - `unsupported`: nobody official publishes which lifts or slopes are open.
 
 For the last three the notes still go in, with a pull request of their own (send `pr` with the report).
