@@ -224,7 +224,16 @@ actor VoiceEngine {
             ])
         }
         let sound = try Self.read(try Self.run(v.vocoder, ["latent": latent]))
-        return Self.wav(sound.prefix(Int(length * Float(shape.SAMPLE_RATE))), rate: Int(shape.SAMPLE_RATE))
+        let spoken = sound.prefix(Int(length * Float(shape.SAMPLE_RATE)))
+        let piece = Int(shape.PIECE), pieces = (spoken.count + piece - 1) / piece
+        let peaks = KotlinFloatArray(size: Int32(pieces))
+        for i in 0..<pieces {
+            let loudest = spoken[(i * piece)..<min((i + 1) * piece, spoken.count)].reduce(Float(0)) { max($0, abs($1)) }
+            peaks.set(index: Int32(i), value: loudest)
+        }
+        guard let cut = shape.cut(peaks: peaks) else { throw Problem.output }
+        let kept = spoken[(Int(cut.from) * piece)..<min(Int(cut.until) * piece, spoken.count)].map { $0 * cut.gain }
+        return Self.wav(kept[...], rate: Int(shape.SAMPLE_RATE))
     }
 
     private func load() throws -> Loaded {

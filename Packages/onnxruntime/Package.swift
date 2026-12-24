@@ -18,7 +18,8 @@ let package = Package(
             name: "OnnxRuntimeBindings",
             dependencies: ["onnxruntime"],
             path: "objectivec",
-            cxxSettings: [.define("SPM_BUILD")]
+            cxxSettings: [.define("SPM_BUILD")],
+            linkerSettings: [.linkedLibrary("sqlite3"), .linkedLibrary("z")]
         ),
         .binaryTarget(name: "onnxruntime", path: "onnxruntime.xcframework"),
     ],

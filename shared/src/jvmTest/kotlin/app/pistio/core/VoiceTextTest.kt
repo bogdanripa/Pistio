@@ -64,4 +64,20 @@ class VoiceTextTest {
         assertEquals(1, VoiceShape.blocks(0f))
         assertEquals(15, VoiceShape.blocks(1f)) // 44,100 / 3,072 = 14.4
     }
+
+    @Test
+    fun silenceIsCutAndQuietSoundRaised() {
+        // 0.4 s of near silence, 1 s of words, 0.5 s of near silence.
+        val peaks = FloatArray(190) { if (it in 40 until 140) 0.34f else 0.001f }
+        val cut = VoiceShape.cut(peaks)!!
+        assertEquals(36, cut.from)
+        assertEquals(150, cut.until)
+        assertEquals(2.5f, cut.gain, 0.001f)
+        // Loud from the first piece to the last: all of it stays, no quieter than it was.
+        val loud = VoiceShape.cut(FloatArray(20) { 0.95f })!!
+        assertEquals(listOf(0, 20), listOf(loud.from, loud.until))
+        assertEquals(1f, loud.gain)
+        assertNull(VoiceShape.cut(FloatArray(50)))
+        assertNull(VoiceShape.cut(FloatArray(0)))
+    }
 }

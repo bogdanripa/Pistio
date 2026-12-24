@@ -17,6 +17,7 @@ import app.pistio.core.voice.VoiceDownload
 import app.pistio.core.voice.VoiceFile
 import app.pistio.core.voice.VoiceShape
 import app.pistio.core.voice.VoiceText
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -217,11 +218,18 @@ internal class VoiceEngine(private val folder: File) {
                 ))
             }
             val sound = run(v.vocoder, mapOf("latent" to latent)).floatBuffer
-            val samples = minOf(sound.remaining(), (seconds * VoiceShape.SAMPLE_RATE).toInt())
+            val spoken = FloatArray(minOf(sound.remaining(), (seconds * VoiceShape.SAMPLE_RATE).toInt())).also { sound.get(it) }
+            val piece = VoiceShape.PIECE
+            val peaks = FloatArray((spoken.size + piece - 1) / piece) { i ->
+                (i * piece until minOf((i + 1) * piece, spoken.size)).maxOf { abs(spoken[it]) }
+            }
+            val cut = checkNotNull(VoiceShape.cut(peaks)) { "silence" }
+            val first = cut.from * piece
+            val samples = minOf(cut.until * piece, spoken.size) - first
             val out = ByteBuffer.allocate(44 + samples * 2).order(ByteOrder.LITTLE_ENDIAN)
             out.put("RIFF".toByteArray()).putInt(36 + samples * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
                 .putInt(VoiceShape.SAMPLE_RATE).putInt(VoiceShape.SAMPLE_RATE * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(samples * 2)
-            repeat(samples) { out.putShort((sound.get().coerceIn(-1f, 1f) * 32_767).toInt().toShort()) }
+            repeat(samples) { out.putShort(((spoken[first + it] * cut.gain).coerceIn(-1f, 1f) * 32_767).toInt().toShort()) }
             // A name of its own: the last sentence's file may still be playing.
             val file = File(dir, "say-${turn++ % 4}.wav")
             file.writeBytes(out.array())

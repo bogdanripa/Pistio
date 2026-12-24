@@ -80,4 +80,25 @@ object VoiceShape {
     const val RHYTHM = 8 * 16
 
     fun blocks(seconds: Float): Int = ((seconds * SAMPLE_RATE).toInt() + BLOCK - 1).coerceAtLeast(BLOCK) / BLOCK
+
+    /** Samples in one of the short pieces (10 ms) [cut] looks at. */
+    const val PIECE = 441
+
+    /**
+     * The model leaves up to 0.6 s of silence before the words and speaks quietly. [peaks] is the loudest sample of
+     * each [PIECE]; the answer says which pieces to keep and how much louder to make them. Null when nothing is heard.
+     */
+    fun cut(peaks: FloatArray): VoiceCut? {
+        val loudest = peaks.maxOrNull() ?: return null
+        if (loudest < 0.01f) return null
+        val heard = loudest * 0.02f
+        return VoiceCut(
+            from = (peaks.indexOfFirst { it > heard } - 4).coerceAtLeast(0),
+            until = (peaks.indexOfLast { it > heard } + 11).coerceAtMost(peaks.size),
+            gain = (0.85f / loudest).coerceIn(1f, 4f),
+        )
+    }
 }
+
+/** Pieces [from] until [until] of a sentence, [gain] times louder. */
+data class VoiceCut(val from: Int, val until: Int, val gain: Float)
