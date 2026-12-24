@@ -337,11 +337,11 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
         if (route != null) {
             Text(RouteAdvice.about(route.duration), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = Color.White, modifier = Modifier.testTag("preview_time"))
             Text(RouteAdvice.detailLine(route, sp), style = MaterialTheme.typography.titleSmall, color = Color.White)
+            p.closedWarning(sp)?.let { Warning(it, "preview_closed_warning") }
         }
         FitText(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3)
         Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
         if (route != null) {
-            p.closedWarning(sp)?.let { Warning(it, "preview_closed_warning") }
             RouteAdvice.avoidedLine(route, sp)?.let { Warning(it, "preview_avoided") }
             RouteAdvice.closedLine(route, sp)?.let { Warning(it, "preview_hours") }
         } else if (p.working) Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -371,11 +371,11 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
             if (p.routes.size > 1) Quiet(sp.texts.previewOtherWay, "preview_other_way") { preview.choose((p.chosen + 1) % p.routes.size) }
             Quiet(sp.texts.done, "preview_done", onClick = preview::done)
         }
-        // Big text: two rows, not three.
-        val big = LocalDensity.current.fontScale >= 1.15f
-        if (big && !fixesItself) Second(sp.texts.previewChangeStart, "preview_change", Modifier.fillMaxWidth(), onClick = preview::changeStart)
+        // Three of them don't fit side by side on a short phone, nor two in big text: two rows, never three.
+        val rows = p.routes.size > 1 || LocalDensity.current.fontScale >= 1.15f
+        if (rows && !fixesItself) Second(sp.texts.previewChangeStart, "preview_change", Modifier.fillMaxWidth(), onClick = preview::changeStart)
         EvenButtons(Modifier.fillMaxWidth()) {
-            if (!big && !fixesItself) Second(sp.texts.previewChangeStart, "preview_change", onClick = preview::changeStart)
+            if (!rows && !fixesItself) Second(sp.texts.previewChangeStart, "preview_change", onClick = preview::changeStart)
             rest()
         }
     }
