@@ -25,18 +25,21 @@ data class WayDetails(
 ) {
     companion object {
         /** How close two ends must be to count as connected (stations are spread out). */
-        private const val LINK = 150.0
+        internal const val LINK = 150.0
         private const val HUT = 80.0
 
         fun of(way: MapWay, map: ResortMap, speech: Speech): WayDetails {
             val start = way.geometry.first()
             val end = way.geometry.last()
             val others = map.catalog.filter { it.id != way.id }
-            fun startsNear(c: app.pistio.core.Coordinate) = others.filter { it.geometry.first().distanceTo(c) <= LINK }
+            // Not the ones the skier said aren't there.
+            val gone = map.notHere.filter { it.at.distanceTo(end) <= LINK }.mapNotNull { map.ways[it.wayId] }
+                .flatMapTo(mutableSetOf()) { w -> map.slopePieces(w).map { it.id } }
+            fun startsNear(c: app.pistio.core.Coordinate) = others.filter { it.geometry.first().distanceTo(c) <= LINK && it.id !in gone }
             fun endsNear(c: app.pistio.core.Coordinate) = others.filter { it.geometry.last().distanceTo(c) <= LINK }
-            // Lifts first, then slopes from easiest; at most a handful each.
+            // Lifts first, then slopes from easiest. All of them: someone standing there counts.
             val order = compareBy<MapWay>({ !it.isLift }, { it.signedDifficulty?.ordinal ?: 9 }, { it.displayName })
-            val leads = startsNear(end).sortedWith(order).take(6)
+            val leads = startsNear(end).sortedWith(order)
             // Lifts: the slopes that end at its bottom. Slopes: the lifts whose top is at its start.
             val from = (if (way.isLift) endsNear(start).filter { !it.isLift } else endsNear(start).filter { it.isLift })
                 .sortedWith(order).take(6)

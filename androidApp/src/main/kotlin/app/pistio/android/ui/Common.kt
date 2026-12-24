@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -235,7 +236,7 @@ val ActivityKind.icon get() = when (this) {
 }
 
 @Composable
-fun WayRow(way: MapWay, modifier: Modifier = Modifier) {
+fun WayRow(way: MapWay, modifier: Modifier = Modifier, detail: String? = null) {
     Row(modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (way.isLift) LiftTile(way.liftType)
         else Box(Modifier.size(32.dp).background(way.color, RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
@@ -244,7 +245,7 @@ fun WayRow(way: MapWay, modifier: Modifier = Modifier) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(AppLanguage.speech.shortName(way))
-            Text("${AppLanguage.speech.kindLabel(way)} · ${Format.distance(way.length)}", style = MaterialTheme.typography.bodySmall,
+            Text(detail ?: "${AppLanguage.speech.kindLabel(way)} · ${Format.distance(way.length)}", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (way.status == app.pistio.core.map.OperatingStatus.CLOSED) {
@@ -280,18 +281,21 @@ fun StatsGrid(stats: SkiDayStats, sp: app.pistio.core.i18n.Speech) {
 
 /**
  * The itinerary as people read it: ride, ski down, ride, ski down. Lifts, slopes and walks look different;
- * with [onFocus] a line can be tapped to show that part on the map.
+ * with [onFocus] a line can be tapped to show that part on the map, with [onAway] swiped left: that lift or slope isn't there.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int? = null,
-               sp: app.pistio.core.i18n.Speech = app.pistio.core.i18n.Speech.EN, onFocus: ((Int?) -> Unit)? = null) {
+               sp: app.pistio.core.i18n.Speech = app.pistio.core.i18n.Speech.EN,
+               onAway: ((app.pistio.core.routing.ItineraryLeg) -> Unit)? = null, onFocus: ((Int?) -> Unit)? = null) {
     val legs = androidx.compose.runtime.remember(route, ways, sp.lang) { app.pistio.core.routing.Itinerary.legs(route, ways, sp) }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         legs.forEachIndexed { i, leg ->
             val selected = focus == i
             val walk = leg.kind == app.pistio.core.routing.LegKind.WALK
-            Row(
+            val line: @Composable () -> Unit = { Row(
                 Modifier.fillMaxWidth()
+                    .then(if (onAway != null) Modifier.background(androidx.compose.material3.BottomSheetDefaults.ContainerColor) else Modifier)
                     .background(if (selected) Brand.Blue.copy(alpha = 0.10f) else Color.Transparent, RoundedCornerShape(12.dp))
                     .then(if (onFocus != null) Modifier.clickable { onFocus(if (selected) null else i) } else Modifier)
                     .padding(horizontal = 6.dp, vertical = if (walk) 4.dp else 8.dp),
@@ -311,6 +315,10 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
                     }
                 }
                 if (selected) Icon(androidx.compose.material.icons.Icons.Filled.CenterFocusStrong, null, tint = Brand.Blue)
+            } }
+            // By what it is, not by its place in the list: the list gets shorter while skiing.
+            androidx.compose.runtime.key(leg.steps.firstOrNull()?.wayId, i) {
+                if (walk || onAway == null) line() else SwipeAway(sp.texts.notHere, { onAway(leg) }, Modifier.testTag("route_step")) { line() }
             }
         }
     }

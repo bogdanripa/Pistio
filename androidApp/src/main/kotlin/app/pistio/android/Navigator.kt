@@ -215,6 +215,32 @@ class Navigator(
         "${settings.current.ability.name.lowercase()} cruise=${"%.2f".format(p.cruisingSpeed)} pace=${p.pace.entries.joinToString { "${it.key}:${"%.2f".format(it.value)}" }} walk=${"%.2f".format(p.walkPace)} lifts=${p.liftDeadTime.entries.joinToString { "${it.key}:${it.value.toInt()}" }}"
     }
 
+    private var replanNext = false
+
+    /** Something I took off the map is about to come back: the way there is planned again once it has. */
+    fun replanOnNextMap() { replanNext = _active.value != null }
+
+    /** The map changed under the route ("not here", off my map): if the way goes over what's gone, plan another. */
+    fun mapChanged() {
+        val a = _active.value ?: return
+        val (map, router) = mapState.value ?: return
+        val again = replanNext
+        replanNext = false
+        if (a.state == RouteProgress.State.ARRIVED) return
+        if (a.faster?.let { app.pistio.core.community.MapFixes.breaks(it, map) } == true) _active.value = a.copy(faster = null, fasterLine = null)
+        if (!again && !app.pistio.core.community.MapFixes.breaks(a.shown, map)) return
+        val node = a.route.geometry.lastOrNull()?.let { map.nearestNode(it) } ?: return
+        val me = tracker.state.value.lastPoint?.coordinate
+        val r = if (a.previewArea == null && me != null && inArea(me)) router.directions(me, ridingLift(me), node, profile(), conditions())
+            else router.routeFromBase(node, profile(), conditions())
+        Diag.log("routing", "map_changed", mapOf("rerouted" to (r != null), "undo" to again, "eta" to r?.duration))
+        when {
+            r == null -> { stop(); reply(speech().texts.iCantFindAWay(a.title)) }
+            a.awaitingStart || a.previewArea != null -> _active.value = a.copy(route = r, remainingSeconds = r.duration, faster = null, fasterLine = null)
+            else -> { rerouteGate.reset(); follow(r, a.title, announce = false) }
+        }
+    }
+
     fun follow(route: Route?, title: String, announce: Boolean = true) {
         if (route == null) { stop(); return }
         if (guidedSince == null) guidedSince = app.pistio.core.Time.now() to route.duration

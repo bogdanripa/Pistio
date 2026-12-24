@@ -632,7 +632,8 @@ fun SkiScreen(vm: AppViewModel) {
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                 r.previewArea?.let { Text(sp.texts.directionsStartOnceYoureAt(it), style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
-                RouteSteps(r.shown, map?.ways.orEmpty(), focusedLeg, sp) { leg ->
+                val fixes by vm.contributions.all.collectAsStateWithLifecycle()
+                RouteSteps(r.shown, map?.ways.orEmpty(), focusedLeg, sp, onAway = { vm.notHere(it, r.shown) }) { leg ->
                     focusedLeg = leg
                     // That part of the way above the sheet; tapped again, the whole way.
                     val pts = leg?.let { i -> app.pistio.core.routing.Itinerary.legs(r.shown, map?.ways.orEmpty(), sp).getOrNull(i) }
@@ -642,6 +643,11 @@ fun SkiScreen(vm: AppViewModel) {
                         focus = BoundingBox(b.minLatitude - dLat * 1.4, b.minLongitude - 0.001, b.maxLatitude + dLat * 0.2, b.maxLongitude + 0.001)
                     }
                 }
+                // The line said "not here" is gone with the new way: Undo stays a while.
+                app.pistio.core.community.MapFixes.justSaid(fixes, map?.id, Time.now()).forEach { c ->
+                    WithUndo(sp, { vm.undoFix(c, replan = true) }) { FixHint(sp.texts.isntHere(map?.ways?.get(c.wayId)?.let { w -> sp.shortName(w) }.orEmpty()), it) }
+                }
+                FixHint(sp.texts.notHereHint, Modifier.padding(top = 8.dp))
             }
         }
     }

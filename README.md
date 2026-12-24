@@ -381,6 +381,20 @@ spam, the app misbehaving, or other. Optional text, your position and the item a
 (`ProblemReport`). For a slope or lift, "Closed for good" is one of the choices too, but goes its own way (see `CLOSED_FOR_GOOD`). Reports wait on the phone (`ProblemOutbox`) until the server has them (`POST /api/problems`), which emails the team. Flagging someone
 else's contribution as wrong or offensive also disputes it, so it stops counting for you straight away.
 
+## What's on the mountain isn't what's on the map
+
+Swipe left on a slope or lift to say "Not here", or tap "Something missing?" (`MapFixes`). Both change only your own
+map; the team gets a problem report and changes everyone's.
+
+- **Not here** at the end of a lift or slope, or on a route's step (`NOT_HERE`): routes don't send you onto it within
+  150 m of that spot any more, and a route that went over it is planned again. It stays on the map, as it may well
+  start somewhere else. In the list of slopes and lifts it means nowhere: that is the `CLOSED_FOR_GOOD` vote.
+- **Something missing?** (`MISSING_WAY`): what the sign says, and where it starts (the end of the lift you're on the card
+  of, or your position). The next time you ski it while recording, the stretch of your track that is off everything the
+  map knows becomes its line, joined to what's at its two ends, and routes use it. The line then goes to the team with
+  the report; "Copy the line" on `/admin/problems` gives it as GeoJSON for OpenStreetMap.
+- Undo takes it back, and the team hears so if the report had already left.
+
 ## Brand
 
 `docs/brand/` holds the logo, banner and a 512 px icon (store listings). Colours: blue `#0045FB`,

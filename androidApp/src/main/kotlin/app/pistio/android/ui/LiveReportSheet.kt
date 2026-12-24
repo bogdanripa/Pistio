@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -165,7 +166,8 @@ internal fun NearLine(hasFix: Boolean, way: MapWay?, sp: Speech) {
 internal fun WayBadge(way: MapWay, sp: Speech) {
     Row(Modifier.background(way.color, RoundedCornerShape(14.dp)).padding(horizontal = 9.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(way.icon, null, Modifier.size(14.dp), tint = Color.White)
+        // Grows with the text beside it.
+        Icon(way.icon, null, Modifier.size(with(LocalDensity.current) { 14.sp.toDp() }), tint = Color.White)
         Spacer(Modifier.width(4.dp))
         Text(sp.shortName(way), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White)
     }
