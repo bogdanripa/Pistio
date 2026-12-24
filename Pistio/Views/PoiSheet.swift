@@ -43,7 +43,7 @@ struct PoiSheet: View {
                 model.takeMe(to: poi)
                 dismiss()
             } label: {
-                Text(texts.takeMeThere).frame(maxWidth: .infinity)
+                Text(texts.takeMeThere).font(.headline).frame(maxWidth: .infinity, minHeight: 38) // 52 with the button's own edges: gloves
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("takeMeThere")

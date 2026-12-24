@@ -273,12 +273,16 @@ fun SkiScreen(vm: AppViewModel) {
     // On a short phone or with big text it opens at a peek: half way it would cover the map, Report and the search bar.
     val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 700 && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f
     var drawer by remember(rec.startedAt) { mutableIntStateOf(if (roomy) 1 else 0) }
-    // Where the top's cards end and the bottom panel starts: the map's credits show only with room between (the mic always shows).
+    // Where the top's cards end and the bottom panel starts: the map's credits and the mic show only with room between (the mic needs less).
     var topEnds by remember { mutableFloatStateOf(0f) }
     var panelStarts by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     val shortPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
     val roomForCredits = panelStarts - topEnds > with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     val drawerFull = rec.isRecording && drawer == 2
+    // The mic (56 dp + 8 gap) shows whenever it fits under the top, and always with the drawer at a peek or no day running.
+    // On a short phone it gives way only while the drawer is half open, where it would cover the location button.
+    val roomForMic = !rec.isRecording || drawer == 0 ||
+        panelStarts - topEnds > with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
     val selectedPoiState by vm.selectedPoi.collectAsStateWithLifecycle()
     val selectedWayState by vm.selectedWay.collectAsStateWithLifecycle()
     val selectedPoi = selectedPoiState
@@ -513,8 +517,8 @@ fun SkiScreen(vm: AppViewModel) {
         if (previewing == null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (drawerFull) Modifier.fillMaxHeight().statusBarsPadding() else Modifier),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Not side by side in a row: what the microphone answers is as wide as the screen and left the credits no room.
-            // The mic is always there (PR 145): on a short phone with a tall status bar only the credits give way.
-            if (!drawerFull) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            // The mic stays whenever it fits (PR 145, PR 243); the credits need a little more room.
+            if (!drawerFull && roomForMic) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 if (map != null && roomForCredits) {
                     FitText(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
                         // Small print: it grows a little with the text size, not twice, or it covers the map.

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -46,7 +47,7 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
         }
         Text(line, color = colour, style = MaterialTheme.typography.titleSmall)
         // From afar this previews the way, from a start picked on the map.
-        onGo?.let { go -> Button(onClick = go, modifier = Modifier.fillMaxWidth()) { Text(texts.takeMeThere) } }
+        onGo?.let { go -> Button(onClick = go, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(texts.takeMeThere, style = MaterialTheme.typography.titleMedium) } }
         // Only on my map so far: there's nobody to correct, but I can take it back.
         if (onUndo != null) {
             WithUndo(AppLanguage.speech, onUndo) { FixHint(texts.placeByYou, it) }
