@@ -137,7 +137,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                     route.previewArea != null -> {
                         Text(heading, style = MaterialTheme.typography.titleMedium)
-                        Text(sp.texts.directionsStartOnceYoureAt(route.previewArea), style = MaterialTheme.typography.bodyMedium)
+                        Text(sp.texts.directionsStartOnceYoureAt(route.previewArea.orEmpty()), style = MaterialTheme.typography.bodyMedium)
                     }
                     route.state == RouteProgress.State.ARRIVED -> Text(sp.texts.arrived + ": ${route.title}", style = MaterialTheme.typography.titleMedium)
                     route.state == RouteProgress.State.OFF_ROUTE -> Text(sp.texts.offRouteNoWayBack, style = MaterialTheme.typography.titleMedium)
