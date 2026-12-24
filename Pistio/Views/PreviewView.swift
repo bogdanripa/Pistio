@@ -233,22 +233,20 @@ private struct PreviewScreen: View {
         .accessibilityHidden(true)
     }
 
-    /// Zoom, and the map moved by buttons for those who can't drag it (the arrows open on a tap).
+    /// Zoom, and the map moved by buttons for those who can't drag it: the arrows open around their button.
     private var mapButtons: some View {
         HStack(alignment: .bottom) {
-            if arrows {
-                VStack(spacing: 0) {
-                    mapButton("chevron.up", sp.texts.previewMoveUp, "previewUp") { go(model.previews.camera.pan(0, -48)) }
-                    HStack(spacing: 48) {
-                        mapButton("chevron.left", sp.texts.previewMoveLeft, "previewLeft") { go(model.previews.camera.pan(-48, 0)) }
-                        mapButton("chevron.right", sp.texts.previewMoveRight, "previewRight") { go(model.previews.camera.pan(48, 0)) }
-                    }
-                    mapButton("chevron.down", sp.texts.previewMoveDown, "previewDown") { go(model.previews.camera.pan(0, 48)) }
+            VStack(spacing: 0) {
+                if arrows { mapButton("chevron.up", sp.texts.previewMoveUp, "previewUp") { go(model.previews.camera.pan(0, -48)) } }
+                HStack(spacing: 0) {
+                    if arrows { mapButton("chevron.left", sp.texts.previewMoveLeft, "previewLeft") { go(model.previews.camera.pan(-48, 0)) } }
+                    mapButton("arrow.up.and.down.and.arrow.left.and.right", sp.texts.previewMoveArrows, "previewArrows", on: arrows) { withAnimation(.snappy) { arrows.toggle() } }
+                    if arrows { mapButton("chevron.right", sp.texts.previewMoveRight, "previewRight") { go(model.previews.camera.pan(48, 0)) } }
                 }
+                if arrows { mapButton("chevron.down", sp.texts.previewMoveDown, "previewDown") { go(model.previews.camera.pan(0, 48)) } }
             }
             Spacer(minLength: 0)
             VStack(spacing: 8) {
-                mapButton("arrow.up.and.down.and.arrow.left.and.right", sp.texts.previewMoveArrows, "previewArrows", on: arrows) { withAnimation(.snappy) { arrows.toggle() } }
                 mapButton("plus", sp.texts.previewZoomIn, "previewZoomIn") { go(model.previews.camera.zoom(2)) }
                 mapButton("minus", sp.texts.previewZoomOut, "previewZoomOut") { go(model.previews.camera.zoom(0.5)) }
             }
@@ -312,11 +310,13 @@ private struct PreviewScreen: View {
 
     @ViewBuilder private var routeWords: some View {
         Text(sp.texts.previewLabel.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal).accessibilityIdentifier("previewLabel")
-        Text(sentence(p.destinationName(sp: sp))).font(.body(17, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
-        line(p.fromLine(sp: sp), .white.opacity(0.8))
         if let route = p.route {
             Text(RouteAdvice.shared.about(seconds: route.duration)).font(.display(30)).foregroundStyle(.white).accessibilityIdentifier("previewTime")
             line(RouteAdvice.shared.detailLine(route: route, sp: sp), .white, .bold)
+        }
+        Text(sentence(p.destinationName(sp: sp))).font(.body(17, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+        line(p.fromLine(sp: sp), .white.opacity(0.8))
+        if let route = p.route {
             if let t = p.closedWarning(sp: sp) { line("⚠ " + t, Self.amber).accessibilityIdentifier("previewClosedWarning") }
             if let t = RouteAdvice.shared.avoidedLine(route: route, sp: sp) { line("⚠ " + t, Self.amber) }
             if let t = RouteAdvice.shared.closedLine(route: route, sp: sp) { line("⚠ " + t, Self.amber) }

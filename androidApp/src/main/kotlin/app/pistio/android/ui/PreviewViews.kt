@@ -46,7 +46,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -79,6 +81,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,9 +115,18 @@ internal fun previewItems(p: PreviewState, map: ResortMap?, sp: Speech): List<Ma
  * Previewing a route from afar (issue 227), over the map: the question, the start under a pin that stays still while the
  * map moves, the route. One panel at the bottom; nothing here starts guidance.
  */
+@Composable
+internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: ResortMap?, control: MapControl) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Over the map the words stop growing, sooner on a short phone: bigger, they would cover all of it. The steps follow every size.
+    val own = LocalDensity.current
+    val capped = Density(own.density, own.fontScale.coerceAtMost(if (maxHeight < 640.dp) 1.3f else 1.6f))
+    CompositionLocalProvider(LocalDensity provides capped) { PreviewOver(vm, sp, p, map, control, own) }
+}
+
+/** [sheets]: the skier's own text size, for the steps. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: ResortMap?, control: MapControl) {
+private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: ResortMap?, control: MapControl, sheets: Density) {
     TrackScreen("route_preview")
     val preview = vm.preview
     // The view the question was asked over: Cancel goes back to it.
@@ -123,6 +135,7 @@ internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: Re
     var panelStarts by remember { mutableFloatStateOf(0f) }
     var pinY by remember { mutableStateOf<Float?>(null) }
     var steps by remember { mutableStateOf(false) }
+    var arrows by rememberSaveable { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
 
     fun cancel() {
@@ -139,7 +152,7 @@ internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: Re
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
         // The panel's words scroll before it covers the hint, the map's buttons or the last strip of map.
-        val mapRoom = if (p.step == PreviewStep.PICK) with(density) { hintEnds.toDp() } + 180.dp else 96.dp
+        val mapRoom = if (p.step == PreviewStep.PICK) with(density) { hintEnds.toDp() } + (if (arrows) 172.dp else 132.dp) else 72.dp
         val panelRoom = (maxHeight - mapRoom).coerceAtLeast(220.dp)
 
         // The camera, once the panel of this step has its place.
@@ -184,7 +197,7 @@ internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: Re
         }
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            if (p.step == PreviewStep.PICK) MapButtons(sp, onZoom = { by -> pinY?.let { control.zoom(by, width / 2, it) } }, onPan = control::pan)
+            if (p.step == PreviewStep.PICK) MapButtons(sp, arrows, { arrows = !arrows }, onZoom = { by -> pinY?.let { control.zoom(by, width / 2, it) } }, onPan = control::pan)
             Box(Modifier.heightIn(max = panelRoom).onGloballyPositioned { panelStarts = it.positionInRoot().y }) {
                 NightPanel {
                     when (p.step) {
@@ -202,7 +215,9 @@ internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: Re
         val route = p.route
         if (steps && route != null) {
             var focused by remember(route) { mutableStateOf<Int?>(null) }
-            ModalBottomSheet(onDismissRequest = { steps = false }) {
+            // Half the screen has no room for a step under the heading at the largest sizes.
+            CompositionLocalProvider(LocalDensity provides sheets) { ModalBottomSheet(onDismissRequest = { steps = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = sheets.fontScale > 1.3f)) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding().testTag("preview_steps")) {
                     Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Blue, letterSpacing = 1.5.sp)
                     Text(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
@@ -217,7 +232,7 @@ internal fun PreviewLayer(vm: AppViewModel, sp: Speech, p: PreviewState, map: Re
                         control.frame(part ?: p.frame, with(density) { 32.dp.toPx() }, height * 0.45f)
                     }
                 }
-            }
+            } }
         }
     }
 }
@@ -235,22 +250,21 @@ private fun StartPin(width: Float, tip: Float, up: Boolean) {
     Image(picture, null, Modifier.offset { IntOffset(((width - picture.width) / 2).roundToInt(), (tip - picture.height - lift).roundToInt()) }.testTag("preview_pin"))
 }
 
-/** Zoom, and the map moved by buttons for those who can't drag it (the arrows open on a tap). */
+/** Zoom, and the map moved by buttons for those who can't drag it: the arrows open around their button. */
 @Composable
-private fun MapButtons(sp: Speech, onZoom: (Double) -> Unit, onPan: (Float, Float) -> Unit) {
-    var arrows by rememberSaveable { mutableStateOf(false) }
+private fun MapButtons(sp: Speech, arrows: Boolean, onArrows: () -> Unit, onZoom: (Double) -> Unit, onPan: (Float, Float) -> Unit) {
     val step = with(LocalDensity.current) { 48.dp.toPx() }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-        if (arrows) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            MapButton(Icons.Filled.KeyboardArrowUp, sp.texts.previewMoveUp, "preview_up") { onPan(0f, -step) }
-            Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                MapButton(Icons.Filled.KeyboardArrowLeft, sp.texts.previewMoveLeft, "preview_left") { onPan(-step, 0f) }
-                MapButton(Icons.Filled.KeyboardArrowRight, sp.texts.previewMoveRight, "preview_right") { onPan(step, 0f) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (arrows) MapButton(Icons.Filled.KeyboardArrowUp, sp.texts.previewMoveUp, "preview_up") { onPan(0f, -step) }
+            Row {
+                if (arrows) MapButton(Icons.Filled.KeyboardArrowLeft, sp.texts.previewMoveLeft, "preview_left") { onPan(-step, 0f) }
+                MapButton(Icons.Filled.OpenWith, sp.texts.previewMoveArrows, "preview_arrows", on = arrows, onClick = onArrows)
+                if (arrows) MapButton(Icons.Filled.KeyboardArrowRight, sp.texts.previewMoveRight, "preview_right") { onPan(step, 0f) }
             }
-            MapButton(Icons.Filled.KeyboardArrowDown, sp.texts.previewMoveDown, "preview_down") { onPan(0f, step) }
-        } else Spacer(Modifier.width(1.dp))
+            if (arrows) MapButton(Icons.Filled.KeyboardArrowDown, sp.texts.previewMoveDown, "preview_down") { onPan(0f, step) }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            MapButton(Icons.Filled.OpenWith, sp.texts.previewMoveArrows, "preview_arrows", on = arrows) { arrows = !arrows }
             MapButton(Icons.Filled.Add, sp.texts.previewZoomIn, "preview_zoom_in") { onZoom(1.0) }
             MapButton(Icons.Filled.Remove, sp.texts.previewZoomOut, "preview_zoom_out") { onZoom(-1.0) }
         }
@@ -315,11 +329,13 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
     val route = p.route
     Words {
         Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp, modifier = Modifier.testTag("preview_label"))
-        FitText(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3)
-        Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
         if (route != null) {
             Text(RouteAdvice.about(route.duration), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = Color.White, modifier = Modifier.testTag("preview_time"))
             Text(RouteAdvice.detailLine(route, sp), style = MaterialTheme.typography.titleSmall, color = Color.White)
+        }
+        FitText(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3)
+        Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+        if (route != null) {
             p.closedWarning(sp)?.let { Warning(it, "preview_closed_warning") }
             RouteAdvice.avoidedLine(route, sp)?.let { Warning(it, "preview_avoided") }
             RouteAdvice.closedLine(route, sp)?.let { Warning(it, "preview_hours") }
