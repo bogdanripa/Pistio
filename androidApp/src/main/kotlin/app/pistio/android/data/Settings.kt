@@ -75,6 +75,11 @@ class Settings(context: Context) {
         prefs.edit().putString("userId", it).apply()
     }
 
+    /** Lifts and slopes to go round today ([app.pistio.core.voice.VoiceWishes]). */
+    var avoidedToday: String?
+        get() = prefs.getString("avoidedToday", null)
+        set(v) = prefs.edit().putString("avoidedToday", v).apply()
+
     private val _state = MutableStateFlow(
         SettingsState(
             displayName = prefs.getString("displayName", "Me") ?: "Me",

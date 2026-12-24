@@ -68,7 +68,17 @@ You can talk to Pistio from the mic button, a **headset button** while guiding, 
 **Siri** ("Hey Siri, navigate with Pistio" → "Where to?"). Speech recognition runs on the device where the
 language supports it. Guidance audio ducks music, and a speaker button mutes it.
 
+Besides places, food and toilets, it answers (English and Romanian):
+
+- "Which lift has the shortest queue?", "how long is the queue at Fortini?", "is the Fortini chair open?",
+  "when do the lifts close?" (what skiers measured or reported, and the lift hours; it says so when it doesn't know)
+- "Is there an easier way down?", "my knee hurts, take me down": the gentlest way to the valley, by lift where that's easier
+- "Where's Ana?": a friend's place, how old it is, and how far
+- "Avoid the Fortini chair", "stop avoiding it": for the rest of the day
+- "Somewhere for lunch, but no blacks": the colour is remembered, then the request is handled
+
 Voice is free to run today: recognition, understanding and speech all happen on the device, with no LLM.
+(No model on the phone either, decided 2026-12-24: see [docs/voice-costs.md](docs/voice-costs.md).)
 How a future LLM fallback would be paid for (Pistio covers it at launch, then a free allowance plus a paid
 tier; safety features are never paywalled) is in [docs/voice-costs.md](docs/voice-costs.md).
 

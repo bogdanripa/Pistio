@@ -22,6 +22,9 @@ import app.pistio.core.i18n.Speech
 import app.pistio.core.voice.VoiceCommand
 import app.pistio.core.voice.VoiceCommands
 import app.pistio.core.voice.VoiceIntent
+import app.pistio.core.voice.VoiceAnswers
+import app.pistio.core.voice.VoiceWishes
+import app.pistio.core.group.FriendFix
 import app.pistio.core.routing.Nearby
 import app.pistio.core.routing.Need
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,10 +68,16 @@ class Navigator(
     private val speaker: VoiceOutput,
     val voiceInput: VoiceInput,
     private val mapState: StateFlow<Pair<ResortMap, Router>?>,
-    private val conditions: () -> RoutingConditions,
+    private val conditionsNow: () -> RoutingConditions,
     /** Language and nicknames, read fresh each time so a settings change applies at once. */
     private val speech: () -> Speech,
 ) {
+    /** "Avoid the Fortini chair", "the easiest way down": what was asked by voice, on top of the settings. */
+    private val wishes = VoiceWishes(settings.avoidedToday) { settings.avoidedToday = it }
+    private fun conditions(): RoutingConditions = wishes.conditions(conditionsNow())
+    /** Friends whose position this phone has, for "where's Ana?". */
+    var friendFixes: () -> List<FriendFix> = { emptyList() }
+
     private val _active = MutableStateFlow<ActiveRoute?>(null)
     val active: StateFlow<ActiveRoute?> = _active.asStateFlow()
     private val _spoken = MutableStateFlow<Spoken?>(null)
@@ -143,6 +152,7 @@ class Navigator(
      */
     fun navigateTo(destination: Coordinate, name: String, announce: Boolean = true, overview: Boolean = false, anyway: Boolean = false, then: () -> Unit = {}): Boolean {
         _anyway.value = null
+        wishes.limit = null
         val s = speech()
         fun askFirst(route: Route): Boolean {
             val question = (if (anyway) null else app.pistio.core.routing.RouteAdvice.askAnyway(route, s)) ?: return false
@@ -260,7 +270,7 @@ class Navigator(
     var recentDays: () -> List<app.pistio.core.activity.SkiDayStats> = { emptyList() }
     /** Your own pace per colour, walking and lift waits (Waze-style), learned from every recorded day. */
     var paceBook: () -> app.pistio.core.routing.PaceBook = { app.pistio.core.routing.PaceBook() }
-    fun profile() = app.pistio.core.routing.PaceBook.profile(settings.current.profile, paceBook(), recentDays().take(10))
+    fun profile() = wishes.profile(app.pistio.core.routing.PaceBook.profile(settings.current.profile, paceBook(), recentDays().take(10)))
 
     /** "Take it" on the faster-route banner. */
     fun takeFaster() {
@@ -299,6 +309,7 @@ class Navigator(
         if (_active.value != null && progress != null) Diag.log("guidance", "stopped", mapOf("to" to _active.value?.title,
             "remaining" to _active.value?.remainingSeconds, "elapsed" to guidedSince?.let { app.pistio.core.Time.now() - it.first }))
         guidedSince = null
+        wishes.limit = null
         rerouteGate.reset()
         pending = null
         progress = null
@@ -456,10 +467,13 @@ class Navigator(
         // The answer to "Top or bottom?"
         val asked = askedEnd
         askedEnd = null
-        val cmd = asked?.let { VoiceCommands.answerEnd(text, it, s) } ?: VoiceCommands.parse(text, map, s)
+        val cmd = asked?.let { VoiceCommands.answerEnd(text, it, s) } ?: VoiceCommands.parse(text, map, s, friendFixes().map { it.name })
         Diag.log("voice", "command", mapOf("text" to text, "intent" to cmd.intent.name, "way" to cmd.way?.id, "askEnd" to cmd.askEnd, "dest" to cmd.destinationName))
         val notFollowing = s.texts.youreNotFollowingARoute
-        val reply: String = when (cmd.intent) {
+        // "Lunch, but no blacks": the colours count from this very route on.
+        val colours = if (cmd.intent == VoiceIntent.SET_ROUTE_PREFS) "" else VoiceCommands.coloursReply(cmd, s)
+        if (colours.isNotEmpty()) settings.update { it.copy(routePrefs = it.routePrefs.with(cmd.slopeChoices)) }
+        val answered: String = when (cmd.intent) {
             VoiceIntent.NAVIGATE -> {
                 val (dest, destName) = cmd.village?.let { nearestPart(it) } ?: (cmd.destination to cmd.destinationName)
                 when {
@@ -492,11 +506,56 @@ class Navigator(
             VoiceIntent.MUTE -> { settings.update { it.copy(voiceGuidance = false) }; cmd.reply }
             VoiceIntent.UNMUTE -> { settings.update { it.copy(voiceGuidance = true) }; cmd.reply }
             VoiceIntent.FIND_TOILETS, VoiceIntent.FIND_FOOD, VoiceIntent.FIND_DRINK -> findNearby(cmd.need!!, cmd.stepFree)
+            VoiceIntent.SHORTEST_QUEUE -> atResort(s) { router, me -> VoiceAnswers.shortestQueue(router, me, profile(), conditions(), s) }
+            VoiceIntent.LIFT_QUEUE -> (cmd.way ?: currentWay()?.takeIf { it.isLift })?.let { VoiceAnswers.liftQueue(it, profile(), conditions(), s) }
+                ?: atResort(s) { router, me -> VoiceAnswers.shortestQueue(router, me, profile(), conditions(), s) }
+            VoiceIntent.IS_OPEN -> if (map == null) s.texts.thatWorksOnceYoureAt
+                else cmd.way?.let { VoiceAnswers.isOpen(it, conditions(), s) } ?: VoiceAnswers.liftHours(conditions(), s)
+            VoiceIntent.EASY_WAY_DOWN -> atResort(s) { router, me -> easiestWayDown(router, me, s) }
+            VoiceIntent.FIND_FRIEND -> atResort(s) { router, me ->
+                VoiceAnswers.friend(cmd.person.orEmpty(), friendFixes(), router, me, app.pistio.core.Time.now(), conditions(), s)
+            }
+            VoiceIntent.AVOID_WAY, VoiceIntent.USE_WAY -> goRound(cmd, map, s)
             VoiceIntent.UNKNOWN -> cmd.reply
         }
+        val reply = if (_anyway.value?.question == answered) answered else colours + answered
         // "Top or bottom?" and "Go there anyway?" wait for the answer right away.
         if (askedEnd != null || _anyway.value?.question == reply) answer(reply) { main.post { listen() } } else answer(reply)
         return reply
+    }
+
+    /** Answers that need to know where the skier is on this map. */
+    private fun atResort(s: Speech, answer: (Router, Coordinate) -> String): String {
+        val router = mapState.value?.second ?: return s.texts.thatWorksOnceYoureAt
+        val me = tracker.state.value.lastPoint?.coordinate ?: return s.texts.iDontKnowWhereYou
+        return if (inArea(me)) answer(router, me) else s.texts.thatWorksOnceYoureAt
+    }
+
+    /** "The easiest way down": followed at once, and new routes on the way there stay as easy. */
+    private fun easiestWayDown(router: Router, me: Coordinate, s: Speech): String {
+        val down = VoiceAnswers.easiestWayDown(router, me, ridingLift(me), profile(), conditions(), s)
+        val route = down.route ?: return down.reply
+        stop()
+        wishes.limit = down.limit
+        follow(route, down.name, announce = false)
+        return down.reply
+    }
+
+    /** "Avoid the Fortini chair" / "stop avoiding it", for today. On the way somewhere, the route is planned again. */
+    private fun goRound(cmd: VoiceCommand, map: ResortMap?, s: Speech): String {
+        val way = cmd.way ?: currentWay()
+        if (map == null || way == null) return s.texts.whichSlopeOrLift
+        val now = app.pistio.core.Time.now()
+        val avoid = cmd.intent == VoiceIntent.AVOID_WAY
+        if (avoid) wishes.avoid(way, map, now) else wishes.use(way, map, now)
+        val said = if (avoid) s.texts.voiceAvoiding(s.name(way)) else s.texts.voiceNotAvoiding(s.name(way))
+        val a = _active.value
+        if (a == null || progress == null || a.previewArea != null || !map.nodes.indices.contains(a.route.destinationNode)) return said
+        val me = tracker.state.value.lastPoint?.coordinate ?: return said
+        val router = mapState.value?.second ?: return said
+        val r = router.route(me, ridingLift(me), a.route.destinationNode, profile(), conditions()) ?: return said
+        follow(r, a.title, announce = false)
+        return said + " " + s.texts.routeUpdated + VoiceAnswers.stillUses(r, wishes.avoided(now), map, s)
     }
 
     /** The Toilets / Food list on the map. [away]: times measured from the middle of the ski area. */
@@ -532,6 +591,7 @@ class Navigator(
                             ask(q) { aloud -> navigateTo(best.poi.coordinate, name, aloud, anyway = true) }
                             return q
                         }
+                        wishes.limit = null
                         follow(r, name, announce = false)
                     }
             }

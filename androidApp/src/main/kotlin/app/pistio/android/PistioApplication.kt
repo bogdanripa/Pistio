@@ -2,6 +2,7 @@ package app.pistio.android
 
 import app.pistio.android.data.AppLanguage
 import app.pistio.core.conditions.ConditionsAsk
+import app.pistio.core.group.FriendFix
 import app.pistio.core.i18n.Lang
 import app.pistio.core.account.DisplayName
 import app.pistio.core.social.LiveSharing
@@ -172,7 +173,7 @@ class AppContainer(app: Application) {
             }
         }
     }
-    val friends = ServerFriendsService(
+    val friends: ServerFriendsService = ServerFriendsService(
         server, scope, DemoFriendsService { account.isGuest }, isGuest = { account.isGuest },
         sharing = { settings.current.shareLiveLocation }, recording = { tracker.state.value.isRecording },
         currentWay = { navigator.currentWay()?.displayName },
@@ -445,10 +446,11 @@ class AppContainer(app: Application) {
         return ids.mapNotNull { s -> live.firstOrNull { it.id == s.id } }
     }
     private val voiceInput = VoiceInput(app)
-    val navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
+    val navigator: Navigator = Navigator(tracker, settings, voiceOutput, voiceInput, mapState, ::conditions, ::speech)
         .also { n ->
             n.recentDays = { logbook.days.value.sortedByDescending { it.start }.map { it.stats } }
             n.paceBook = { pace.value }
+            n.friendFixes = { friends.friends.value.map { FriendFix(it.id, it.name, it.position, it.ability.profile, it.updatedAt, it.battery, it.sharingPaused) } }
         }
     val regroup = RegroupController(scope, tracker, friends, mapState, ::conditions, navigator, ::speech)
     /** Share a ride / follow a friend's: polled right after friends' locations. */
