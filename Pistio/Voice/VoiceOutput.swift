@@ -41,10 +41,10 @@ final class VoiceOutput: NSObject {
         now = nil
         waiting = []
         turn += 1
-        utterance = nil
-        synthesizer.stopSpeaking(at: .immediate)
         player?.stop()
         player = nil
+        // Only when it's in use: its first stop starts iOS's speech engine, a tenth of a second or more.
+        if utterance != nil { utterance = nil; synthesizer.stopSpeaking(at: .immediate) }
         guard !dropped.isEmpty else { return }
         giveMusicBack()
         dropped.forEach { $0.then?() }
