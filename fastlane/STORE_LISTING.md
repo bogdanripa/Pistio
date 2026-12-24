@@ -52,12 +52,17 @@ Play went live 2026-12-24 with build 36, so the form still describes build 36. T
   stretches skied off the map (new slopes, on by default, can be switched off) and the place of a missing slope, lift,
   restaurant, bar or toilets the user adds (PR 225). Update the description only.
 - **Other user content**: already covers problem reports; add "not here" swipes, missing slopes/lifts/places.
-- **Live status ping (PR 239)**: `GET /api/live?area=…&here=1` sends no position, only with sharing on, and the server
-  keeps when it last heard from someone at that area, not who. Not collected under Play's definition (not stored with
-  the user, ephemeral): no new row, but say it on the privacy page (PR 239 does).
+- **Live status ping (PR 239)**: `GET /api/live?area=…&here=1` tells the server which ski area the phone is at (no
+  position, only with sharing on). The server keeps only when it last heard from that area, not who. Play's help (answer
+  10787469) says data sent off the device must still be entered in the form even when processed ephemerally; it is then left
+  off the store page. So: **Approximate location**, collected, App functionality, processed ephemerally = yes.
 - **Voice download**: a file fetched from pistioapp.com; nothing about the user is sent. ONNX Runtime stays at 1.28, which
   doesn't report to Microsoft. No row.
-- **Spoken requests**: understood on the phone, not sent anywhere. Audio stays "not collected".
+- **Spoken requests**: the sound never leaves the phone, but the recognised words go into our diagnostic logs (privacy
+  page section 6 and 9, kept 14 days). Declare **App activity > Other user-generated content** (or "Other actions") and
+  **App info and performance > Diagnostics / Crash logs**, linked to the user, purpose App functionality + Analytics,
+  if the live form doesn't have them yet. Same on Apple's App Privacy: "Other User Content" and "Diagnostics" (linked,
+  App Functionality + Analytics, not tracking). Audio itself stays not collected.
 - **Content rating**: answers unchanged (users interact, shares location; no purchases, no violence).
 - If the form lists "shared with third parties": still none.
 
