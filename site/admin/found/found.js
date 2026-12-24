@@ -52,15 +52,15 @@
   function place(p) {
     const name = el('input', { maxLength: 60, value: p.name || '' }), kind = choice(KINDS, p.kind), toilets = choice(TOILETS, p.toilets);
     const at = card(text('h3', placeTitle(p)), text('p', `${p.resort} · ${day(p.at)}`, 'meta'), placeMaps(p),
-      field('Name on the sign', name), field('What it is', kind), field('Its toilets', toilets),
+      field('Name on the sign', name), field('What it is', kind), field(p.kind === 'TOILETS' ? 'Stairs' : 'Its toilets', toilets),
       el('div', { className: 'bar' },
         button('Put it on the map', () => decide(at, { place: p.id, add: true, kind: kind.value, name: name.value.trim(), toilets: toilets.value }, ({ published }) => (published ? 'It’s on everyone’s map.' : 'Saved. It goes on when the resort’s map is next refreshed.')), 'go'),
-        button('Leave it out', async () => { if (await ask(`Leave ${placeTitle(p)} off everyone’s map? It stays on the map of whoever added it.`, 'Leave it out')) decide(at, { place: p.id, add: false }, 'It stays off the map.'); })));
+        button('Leave it out', async () => { if (await ask(`Leave ${p.name || 'this place'} off everyone’s map? It stays on the map of whoever added it.`, 'Leave it out')) decide(at, { place: p.id, add: false }, 'It stays off the map.'); })));
     return at;
   }
   function placeOn(p) {
     const at = card(text('h3', placeTitle(p)), text('p', [p.resort, word(KINDS, p.kind), p.toilets && word(TOILETS, p.toilets), day(p.at)].filter(Boolean).join(' · '), 'meta'), placeMaps(p),
-      el('div', { className: 'bar' }, button('Take it off the map', async () => { if (await ask(`Take ${placeTitle(p)} off everyone’s map?`, 'Take it off')) decide(at, { place: p.id, add: false }, 'It’s off the map.'); })));
+      el('div', { className: 'bar' }, button('Take it off the map', async () => { if (await ask(`Take ${p.name || 'this place'} off everyone’s map?`, 'Take it off')) decide(at, { place: p.id, add: false }, 'It’s off the map.'); })));
     return at;
   }
 
