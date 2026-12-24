@@ -41,6 +41,8 @@ Matching: slopes 2-6 and 10-25 of their table are ours with the same number and 
 - Our unnamed slopes.
 
 ## Message to the resort
+Sent to the operator by a person on 2026-12-24. No answer yet: don't send it again.
+
 > Bună ziua,
 >
 > Suntem echipa Pistio (pistioapp.com), o aplicație pentru schiori. Am vrea să le arătăm celor care schiază la
