@@ -515,6 +515,28 @@ class ScreenTourTest {
         }
     }
 
+    /** Every colour ruled out, so no way there complies: the question, and the steps after a yes. */
+    @Test fun t17_goThereAnyway() {
+        start(mayrhofen)
+        val no = app.pistio.core.routing.SlopeChoice.AVOID
+        val before = T.c.settings.current.routePrefs
+        try {
+            T.inst.runOnMainSync { T.c.settings.update { it.copy(routePrefs = app.pistio.core.routing.RoutePreferences(no, no, no, no)) } }
+            step("go there anyway") {
+                rule.waitFor(hasTestTag("start_panel"), 120_000)
+                Thread.sleep(4_000)
+                val map = T.c.mapState.value?.first ?: error("no map open")
+                val way = map.ways.values.first { it.name?.contains("Rastkogel", ignoreCase = true) == true }
+                vm { it.navigateTo(way, app.pistio.core.routing.WayEnd.TOP) }
+                rule.waitFor(hasTestTag("go_anyway"), 15_000)
+                shot("17-go-there-anyway")
+                tapTag("go_anyway")
+                Thread.sleep(3_000)
+                shot("17-go-there-anyway-route")
+            }
+        } finally { T.inst.runOnMainSync { T.c.settings.update { it.copy(routePrefs = before) } } }
+    }
+
     /** Settings > Your pace with a season behind it. */
     private fun samplePace() = T.inst.runOnMainSync { T.c.setPace(app.pistio.core.routing.PaceBook.sample()) }
 

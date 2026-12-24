@@ -13,10 +13,12 @@ import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.LiftHours
 import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Participant
+import app.pistio.core.routing.RouteAdvice
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
+import app.pistio.core.i18n.Speech
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -126,6 +128,13 @@ class RoutingTest {
         val p = SkierProfile.ADVANCED.copy(avoid = setOf(PisteDifficulty.INTERMEDIATE, PisteDifficulty.ADVANCED))
         val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), p, cond.copy(closedWays = closed)))
         assertEquals(listOf("Red 53 Lupului"), r.avoidedSlopes)
+        // Bogdan, 2026-12-24: warn, and let them go there nevertheless.
+        assertEquals("There's no route there that avoids red slopes. Go there anyway?", RouteAdvice.askAnyway(r, Speech.EN))
+        assertEquals("Nu ai cum s-ajungi acolo fără pârtii roșii. Mergi totuși?", RouteAdvice.askAnyway(r, Speech.RO))
+        assertEquals("Only way there includes Red 53 Lupului.", RouteAdvice.avoidedLine(r, Speech.EN))
+        assertEquals("Only way there includes Black 1, Red 2 and 3 more.", RouteAdvice.avoidedLine(r.copy(avoidedSlopes = listOf("Black 1", "Red 2", "Red 3", "Blue 4", "Blue 5")), Speech.EN))
+        val rather = p.copy(avoid = emptySet(), preferAvoid = p.avoid)
+        assertNull(RouteAdvice.askAnyway(router.route(SampleResort.top, node(SampleResort.bottom), rather, cond.copy(closedWays = closed))!!, Speech.EN), "rather not isn't no")
     }
 
     @Test
@@ -254,15 +263,16 @@ class LiftLinkTest {
     private val resort = Coordinate(46.030, 10.020)
     private val cond = RoutingConditions(1_700_000_000.0)
 
-    private fun route(options: OsmImporter.Options, from: Coordinate, to: Coordinate): String? {
-        val map = OsmImporter.build("link", "Link", json, options)
+    private fun route(options: OsmImporter.Options, from: Coordinate, to: Coordinate, osm: String = json): String? {
+        val map = OsmImporter.build("link", "Link", osm, options)
         return Router(map).route(from, map.nearestNode(to)!!, SkierProfile.INTERMEDIATE, cond)?.summary
     }
 
     @Test
     fun sectionsChainAtSharedStations() {
-        // Without knowing section I runs both ways, the village is stranded.
-        assertNull(route(OsmImporter.Options(), village, resort))
+        // Gondolas run both ways; chairs only where the map or the resort's preset says so, else the village is stranded.
+        assertNull(route(OsmImporter.Options(), village, resort, json.replace("gondola", "chair_lift")))
+        assertNotNull(route(OsmImporter.Options(), village, resort))
         val twoWay = OsmImporter.Options(twoWayLifts = setOf(101, 102, 103))
         assertEquals("Gondola Express I → Gondola Express II → Gondola Express III → Blue 1", route(twoWay, village, resort))
         // And home again at the end of the day.

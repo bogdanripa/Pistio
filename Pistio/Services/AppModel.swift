@@ -1196,6 +1196,7 @@ final class AppSettings {
     var routePrefs: RoutePreferences {
         didSet {
             let d = UserDefaults.standard
+            d.set(routePrefs.green.name, forKey: "prefGreen")
             d.set(routePrefs.blue.name, forKey: "prefBlue"); d.set(routePrefs.red.name, forKey: "prefRed")
             d.set(routePrefs.black.name, forKey: "prefBlack")
         }
@@ -1295,7 +1296,7 @@ final class AppSettings {
         }
         let lvl = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         let base: RoutePreferences = lvl == .beginner ? .companion.BEGINNER : lvl == .intermediate ? .companion.INTERMEDIATE : .companion.ADVANCED
-        routePrefs = RoutePreferences(blue: choice("prefBlue", base.blue), red: choice("prefRed", base.red), black: choice("prefBlack", base.black))
+        routePrefs = RoutePreferences(green: choice("prefGreen", base.green), blue: choice("prefBlue", base.blue), red: choice("prefRed", base.red), black: choice("prefBlack", base.black))
         askedLevel = d.bool(forKey: "askedLevel") || d.string(forKey: "ability") != nil
         if let id = d.string(forKey: "userID") { deviceID = id } else {
             deviceID = UUID().uuidString

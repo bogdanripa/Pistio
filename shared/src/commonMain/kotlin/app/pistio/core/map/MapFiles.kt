@@ -38,9 +38,9 @@ object MapFiles {
 
     /**
      * Raise it when the maps start to hold something the app shows, so saved maps are looked up again the next time they
-     * open instead of up to a week later. 1: towns.
+     * open instead of up to a week later. 1: towns. 2: heights.
      */
-    const val EDITION = 1
+    const val EDITION = 2
 
     /** A saved map opens as it is; after this long (s) the phone looks for a newer one in the background. */
     const val CHECK_AFTER = 7 * 86_400.0

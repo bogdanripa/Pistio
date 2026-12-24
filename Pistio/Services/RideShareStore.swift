@@ -104,7 +104,10 @@ final class RideShareStore {
 
     /// "Follow" on the card: my own route there, with my own preferences and ETA.
     func follow(_ s: RideShare) {
-        guard model.navigator.navigate(to: s.destination.coordinate, name: s.destination.name, announce: false) else { return }
+        if model.navigator.navigate(to: s.destination.coordinate, name: s.destination.name, announce: false, then: { [weak self] in self?.followed(s) }) { followed(s) }
+    }
+
+    private func followed(_ s: RideShare) {
         followingId = s.id
         followedAt = Date()
         Diag.log("share", "follow", ["id": s.id])

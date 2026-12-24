@@ -1,6 +1,7 @@
 package app.pistio.core.routing
 
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.WayType
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -8,7 +9,7 @@ import kotlin.math.roundToInt
 /** The numbers shown before "Go" and while guiding, and when a different way has become clearly faster. */
 object RouteAdvice {
     /** Lifts to ride on [route]. */
-    fun lifts(route: Route): Int = route.steps.count { it.type == WayType.LIFT }
+    fun lifts(route: Route): Int = route.steps.count { it.type == WayType.LIFT && !it.stayOn }
 
     /** "≈ 18 min" (rounded up to a minute). */
     fun about(seconds: Double): String {
@@ -25,6 +26,29 @@ object RouteAdvice {
         val n = lifts(route)
         val l = when (n) { 0 -> sp.texts.noLifts; 1 -> sp.texts.n1Lift; else -> sp.texts.liftsWithN(n) }
         return "$km · $l"
+    }
+
+    /**
+     * "There's no route there that avoids green slopes. Go there anyway?", when [route] has colours the skier said no to;
+     * null when it doesn't. They decide: nobody is sent down a black they ruled out, or kept from a restaurant on a green.
+     */
+    fun askAnyway(route: Route, sp: Speech): String? {
+        val colours = route.avoidedColours.map {
+            when (it) {
+                PisteDifficulty.NOVICE -> sp.texts.green
+                PisteDifficulty.EASY -> sp.texts.blue
+                PisteDifficulty.INTERMEDIATE -> sp.texts.red
+                else -> sp.texts.black
+            }
+        }.distinct()
+        return if (colours.isEmpty()) null else sp.texts.noRouteAvoidsGoAnyway(sp.names(colours))
+    }
+
+    /** "Only way there includes black 33, red 32 and 4 more.": short, so Go stays on the screen under it. Null when there's nothing. */
+    fun avoidedLine(route: Route, sp: Speech): String? {
+        val slopes = route.avoidedSlopes
+        if (slopes.isEmpty()) return null
+        return sp.texts.onlyWayThereIncludes(if (slopes.size <= 3) sp.names(slopes) else sp.texts.andMore(slopes[0], slopes[1], slopes.size - 2))
     }
 
     /** On the itinerary, why [route] can't be skied now; null when its lifts run. */

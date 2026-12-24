@@ -427,6 +427,32 @@ final class ScreenTourUITests: XCTestCase {
         shot("ski-route-map")
     }
 
+    /// Every colour ruled out, so no way there complies: the question, and the steps after a yes.
+    func test17_go_there_anyway() {
+        launch(["-prefGreen", "AVOID", "-prefBlue", "AVOID", "-prefRed", "AVOID", "-prefBlack", "AVOID"])
+        guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
+        sleep(4)
+        func ask() -> Bool {
+            guard tap(id: "topSearch") else { return false }
+            let field = app.searchFields.firstMatch
+            guard here(field, 5) else { XCTFail("nothing to type in"); return false }
+            typeText(in: field, "Rastkogel")
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Rastkogel'")).firstMatch
+            guard here(row, 10) else { XCTFail("the slope isn't found"); return false }
+            row.tap()
+            app.swipeUp()
+            guard tap("showOnMap"), tap(id: "takeMeTop") else { return false }
+            sleep(2)
+            return here(app.alerts.firstMatch, 10)
+        }
+        guard ask() else { return XCTFail("nobody asked") }
+        question("go-there-anyway", dismiss: { _ = self.tap("dontGoThere"); sleep(1) }, ask: ask)
+        guard tap("goThereAnyway") else { return }
+        sleep(3)
+        shot("go-there-anyway-route")
+        XCTAssertTrue(el("routeGo").isHittable, "Go isn't on the screen")
+    }
+
     /// Opening hours, where they show: a lift's card and a resort's page, at the normal and the largest text.
     func test12_opening_hours() {
         for (size, name) in [([], ""), (Self.largest, "-largest-text")] {
@@ -735,7 +761,8 @@ final class ScreenTourUITests: XCTestCase {
     private func typeText(in field: XCUIElement, _ text: String) {
         for _ in 0..<3 {
             field.tap()
-            if app.keyboards.firstMatch.waitForExistence(timeout: 5) { break }
+            // The keyboard can be up while the field isn't the one it types in.
+            if app.keyboards.firstMatch.waitForExistence(timeout: 5), field.value(forKey: "hasKeyboardFocus") as? Bool == true { break }
         }
         field.typeText(text)
     }
