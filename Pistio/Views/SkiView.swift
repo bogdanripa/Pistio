@@ -332,8 +332,9 @@ struct SkiView: View {
         // A new day opens the drawer where it starts again.
         .onChange(of: model.recorder.isRecording) { _, _ in drawer = firstStop }
         .onChange(of: model.map?.id) { _, _ in
-            // An area you zoomed into: the camera stays where you put it.
-            if model.autoResort.browsing { return }
+            // An area you zoomed into, or your own again after moving the map away: the camera stays where you put it.
+            guard model.map != nil else { return }
+            if model.autoResort.takeHoldCamera() || model.autoResort.browsing { return }
             #if DEBUG
             if let pin = Self.pinnedCamera { camera = .region(pin); return }
             #endif
@@ -741,7 +742,7 @@ struct StartPanel: View {
             if !stacked { Spacer(minLength: 0) }
             // A glowing ring around a gradient disc: the one thing to press.
             Button {
-                model.autoResort.welcome = nil
+                model.autoResort.dismissWelcome()
                 model.recorder.startRecording()
                 // Developer demo (launch with -demoDay YES): a made-up morning on the open map; adding
                 // -demoMidLift YES stops it 45 s into a lift ride (the live track on a lift), -demoKeep YES makes

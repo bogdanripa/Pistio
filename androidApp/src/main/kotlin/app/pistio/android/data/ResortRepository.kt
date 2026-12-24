@@ -37,6 +37,9 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
     private val appContext = context.applicationContext
     /** I'm at the open area or recording a day: its map isn't swapped under me. */
     var inUse: () -> Boolean = { false }
+    /** A picked area's map is on screen now (also after a quiet retry), or it didn't open. */
+    var onOpened: (ResortInfo) -> Unit = {}
+    var onNotOpened: () -> Unit = {}
     private val dir = File(context.filesDir, "resorts").apply { mkdirs() }
 
     private val maps = AreaMaps(textOf(AreaMaps.DOWNLOADED), textOf(AreaMaps.VERSIONS)) { file, text -> File(dir, file).writeWhole(text) }
@@ -75,6 +78,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
         if (ticket == null) {
             Diag.log("area", "load", mapOf("id" to info.id, "source" to "memory", "ms" to 0))
             onLoaded(info)
+            onOpened(info)
             refreshIfOld(info)
             return@launch
         }
@@ -92,6 +96,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
                 return@launch
             }
             onLoaded(info)
+            onOpened(info)
             refreshIfOld(info)
         } catch (e: CancellationException) {
             throw e
@@ -102,6 +107,7 @@ class ResortRepository(context: Context, private val scope: CoroutineScope) {
             val failure = area { failed(ticket, why, Time.now()) } ?: return@launch
             if (failure.gaveUp) Diag.log("area", "busy_gave_up", mapOf("id" to info.id), "warn")
             if (failure.tryNumber > 0) retryLater(ticket, failure.tryNumber, onLoaded)
+            onNotOpened()
         }
     }
 

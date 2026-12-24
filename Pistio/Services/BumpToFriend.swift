@@ -62,6 +62,8 @@ final class BumpToFriend: NSObject {
         var peerUwb: Bool?
         var pendingToken: NIDiscoveryToken?
         var ranging = false
+        /// The nearest this phone measured it, in metres.
+        var nearest: Double?
         let proximity = BumpProximity()
         var lastJolt: Double?
         var helloSent = false
@@ -151,7 +153,7 @@ final class BumpToFriend: NSObject {
         running = false
         advertiser?.stopAdvertisingPeer(); advertiser = nil
         browser?.stopBrowsingForPeers(); browser = nil
-        for p in peers.values { p.ni?.invalidate() }
+        for p in peers.values { p.ni?.invalidate(); logPeer(p) }
         peers.removeAll()
         session?.disconnect(); session = nil
         updateMotion()
@@ -174,6 +176,7 @@ final class BumpToFriend: NSObject {
         guard running, peers[id] == nil else { return }
         let p = Peer(id)
         peers[id] = p
+        Diag.log("friends", "bump_connected", ["peers": peers.count])
         var token: String?
         if uwb {
             let ni = NISession()
@@ -188,7 +191,14 @@ final class BumpToFriend: NSObject {
     private func disconnected(_ id: MCPeerID) {
         guard let p = peers.removeValue(forKey: id) else { return }
         p.ni?.invalidate()
+        logPeer(p)
         if card?.peer == id.displayName, card?.phase == .ask || card?.phase == .waiting { dismiss() }
+    }
+
+    /// How near a connected phone came: "they touched and nothing happened" is told from "they never met".
+    private func logPeer(_ p: Peer) {
+        Diag.log("friends", "bump_disconnected", ["ranged": p.ranging, "uwb": p.peerUwb, "said_hello": p.helloSent,
+                                                  "nearest_cm": p.nearest.map { Int(($0 * 100).rounded()) }])
     }
 
     private func received(_ m: BumpMessage, from id: MCPeerID) {
@@ -225,6 +235,7 @@ final class BumpToFriend: NSObject {
 
     private func distance(_ d: Float, session: NISession) {
         guard let p = peers.values.first(where: { $0.ni === session }) else { return }
+        p.nearest = min(p.nearest ?? .infinity, Double(d))
         if p.proximity.feed(distanceM: Double(d), at: now) { bumped(p, how: "uwb") }
         if let h = p.pendingHello, p.proximity.agrees(at: now) { p.pendingHello = nil; hello(h, from: p) }
     }
@@ -527,6 +538,10 @@ extension BumpToFriend: MCSessionDelegate, MCNearbyServiceAdvertiserDelegate, MC
                   !s.connectedPeers.contains(peerID) else { return }
             browser.invitePeer(peerID, to: s, withContext: nil, timeout: 10)
         }
+    }
+
+    nonisolated func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: Error) {
+        Diag.log("friends", "bump_browse_failed", ["error": (error as NSError).code], level: "warn")
     }
 
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {}

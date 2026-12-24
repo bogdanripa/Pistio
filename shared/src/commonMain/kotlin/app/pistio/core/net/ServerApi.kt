@@ -125,7 +125,7 @@ object ServerApi {
     /** Report what they typed to me (the server keeps a copy of the last messages for us to read). */
     fun reportMessages(id: String, userId: String) = post("/api/message-reports") { put("id", id); put("userId", userId) }
 
-    /** I shook my phone: who else shook at the same moment nearby (server/shake.js). Waits up to ~10 s. */
+    /** I shook my phone: who else is shaking nearby (server/shake.js). Waits up to 15 s. */
     fun shake(lat: Double?, lon: Double?, accuracy: Double?) = post("/api/shake", timeoutS = 25) {
         if (lat != null && lon != null) { put("lat", lat); put("lon", lon) }
         accuracy?.let { put("accuracy", it) }

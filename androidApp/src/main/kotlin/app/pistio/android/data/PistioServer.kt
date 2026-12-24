@@ -309,7 +309,7 @@ class PistioServer(context: Context) {
 
     // Shake to add a friend
 
-    /** I shook my phone: who else shook at the same moment nearby (iPhone or Android). Waits up to ~10 s. */
+    /** I shook my phone: who else is shaking nearby (iPhone or Android). Waits up to 15 s. */
     suspend fun shake(lat: Double?, lon: Double?, accuracy: Double?): List<ShakePerson> {
         app.pistio.android.Diag.log("shake", "shake", mapOf("accuracy" to accuracy))
         return ServerReply.shakePeople(ask(ServerApi.shake(lat, lon, accuracy)))
