@@ -532,7 +532,9 @@ final class ScreenTourUITests: XCTestCase {
                 sleep(1)
                 guard tap("showOnMap") else { continue }
                 XCTAssertTrue(here(el("boardLine"), 15), "nothing about \(word) being open")
+                if !name.isEmpty { for _ in 0..<3 where !el("boardLine").isHittable { pageDown(x: 0.06) } } // below the first part of the card there
                 shot("\(slug)-card-live-status\(name)")
+                for _ in 0..<4 where !el("wayClose").isHittable { pageUp(x: 0.06) } // the X goes up with the card
                 _ = tap(id: "wayClose")
             }
             guard tap(id: "conditionsLine") else { continue }
@@ -890,6 +892,12 @@ final class ScreenTourUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.25)),
                    withVelocity: .default, thenHoldForDuration: 0.5) // held at the end: half a screen, no fling (on a slow machine 0.2 s threw Settings to its end)
+    }
+
+    private func pageUp(x: CGFloat = 0.5) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.4))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.8)),
+                   withVelocity: .default, thenHoldForDuration: 0.5)
     }
 
     private func back() {

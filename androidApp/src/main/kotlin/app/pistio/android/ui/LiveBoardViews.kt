@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -109,7 +110,8 @@ private fun BoardRows(title: String, rows: List<BoardRow>) {
             else {
                 RowName(r, Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
-                RowWords(r, Modifier.weight(0.7f))
+                // Only the room it needs, so the name keeps the rest.
+                RowWords(r, Modifier.widthIn(max = 130.dp))
             }
         }
     }

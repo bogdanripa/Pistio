@@ -622,6 +622,7 @@ class ScreenTourTest {
                 val way = map.catalog.first { it.isLift == lift && board.card(it, now, T.c.speech()) != null }
                 vm { it.selectedWay.value = way }
                 rule.waitFor(hasTestTag("board_line"), 15_000)
+                if (name.isNotEmpty()) rule.onNode(hasTestTag("board_line")).performScrollTo()
                 shot("18-$slug-card-live-status$name")
             }
             vm { it.selectedWay.value = null; it.resortPage.value = T.c.resorts.info.value }
