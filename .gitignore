@@ -32,3 +32,6 @@ Config/Secrets.xcconfig
 # Firebase project config for FCM (see androidApp/build.gradle.kts)
 androidApp/google-services.json
 node_modules/
+
+# The library Packages/onnxruntime/fetch.sh downloads.
+Packages/onnxruntime/onnxruntime.xcframework/
