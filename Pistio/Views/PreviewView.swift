@@ -413,6 +413,8 @@ private struct PreviewScreen: View {
                             Label(t, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(.orange)
                         }
                     }
+                    // They've just read this: the room is for the steps, which follow every size.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     Section { RouteStepsView(route: route, focus: $focus, closedNow: { p.isClosed(leg: $0) }) }
                 }
             }
