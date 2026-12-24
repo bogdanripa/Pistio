@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 import { areaPoints, createTerrain, findArea } from './areapoints.js';
 import { createStore } from './backup.js';
 import { closedForGood, CLOSED_RULES, CLOSED_SCHEMA } from './closedways.js';
+import { PLACES_RULES, withPlaces } from './extraplaces.js';
 import { mapQuery, olderQueries, parseCatalog, PRESETS, queryKey, roundBox } from './overpass.js';
 
 const gzip = promisify(zlib.gzip);
@@ -27,6 +28,8 @@ const OPENED_DAYS = 6, OTHER_DAYS = 30;
 const PAUSE_MS = 45_000;
 /** Between two areas whose weather points are worked out from a file that's already there. */
 const POINTS_PAUSE_MS = 500;
+/** What a published file has been gone through for: closed ways and our own places, each raised by one when it changes. */
+const RULES = CLOSED_RULES + PLACES_RULES;
 
 export const MAPS_SCHEMA = CLOSED_SCHEMA + `
 CREATE TABLE IF NOT EXISTS map_files (
@@ -38,6 +41,7 @@ CREATE TABLE IF NOT EXISTS map_files (
   opened_at double precision
 );
 ALTER TABLE map_files ADD COLUMN IF NOT EXISTS closed_rules integer NOT NULL DEFAULT 0;
+ALTER TABLE map_files ADD COLUMN IF NOT EXISTS heights boolean NOT NULL DEFAULT false;
 ALTER TABLE map_files ADD COLUMN IF NOT EXISTS towns boolean NOT NULL DEFAULT false;
 `;
 
@@ -68,15 +72,32 @@ export const mapAreas = (tsv) => [...Object.entries(PRESETS).map(([id, box]) => 
 
 /**
  * An Overpass answer as it's published: compact, without the timestamps and without the slopes and lifts that are
- * closed for good (also those in [checked], see closedways.js), with the licence. Throws if it isn't one.
+ * closed for good (also those in [checked], see closedways.js), with our own places in [box] and the licence. Throws if it isn't one.
  */
-export function tidy(body, checked) {
+export function tidy(body, checked, box = null) {
   const { elements: all } = JSON.parse(body);
   if (!Array.isArray(all)) throw new Error('no elements');
-  const elements = all.filter((e) => !closedForGood(e, checked)).map(slimTown);
+  const open = all.filter((e) => !closedForGood(e, checked)).map(slimTown);
+  const elements = box ? withPlaces(open, box) : open;
   const ways = elements.filter((e) => e.type === 'way' && (e.tags?.['piste:type'] || e.tags?.aerialway)).length;
   const text = JSON.stringify({ copyright: 'Map data © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright', elements });
   return { text, ways };
+}
+
+/**
+ * [text], a published map, with the terrain's height `h` (whole metres) on every point of its slopes, lifts and paths.
+ * Phones route on them: OpenStreetMap has few heights, and a walk in ski boots is only fine on the flat.
+ */
+export async function withHeights(text, heightsAt) {
+  const map = JSON.parse(text);
+  const used = new Set(map.elements.filter((e) => e.type === 'way' && (e.tags?.aerialway || e.tags?.['piste:type'] || e.tags?.railway)).flatMap((w) => w.nodes || []));
+  for (const r of map.elements) if (r.type === 'relation') for (const m of r.members || []) if (m.type === 'way') used.add(`way ${m.ref}`);
+  for (const w of map.elements) if (w.type === 'way' && used.has(`way ${w.id}`)) for (const n of w.nodes || []) used.add(n);
+  const bare = map.elements.filter((e) => e.type === 'node' && e.h === undefined && used.has(e.id));
+  if (!bare.length) return text;
+  const heights = await heightsAt(bare);
+  const at = new Map(bare.map((n, i) => [n.id, Math.round(heights[i])]));
+  return JSON.stringify({ ...map, elements: map.elements.map((e) => (e.type === 'node' && at.has(e.id) ? { ...e, h: at.get(e.id) } : e)) });
 }
 
 export function createMaps({ pool, overpass, store, areas, heightsAt = createTerrain(), log = console, now = () => Date.now() / 1000 }) {
@@ -92,7 +113,7 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
    * until the next fetch says the same. Returns whether it was stored.
    */
   async function publish(a, body, { fetchedAt = now(), complete = true, towns = complete } = {}) {
-    const { text, ways } = tidy(body, await checked());
+    const { text: plain, ways } = tidy(body, await checked(), a.box);
     if (!ways) throw new Error('no slopes or lifts');
     const old = (await q('SELECT ways, doubt FROM map_files WHERE id = $1', [a.id])).rows[0];
     if (old && ways < old.ways / 2 && old.doubt !== ways) {
@@ -100,14 +121,42 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
       log.error(`maps: ${a.id} went from ${old.ways} to ${ways} slopes and lifts, kept the old one`);
       return false;
     }
-    await store.put(fileKey(a.id), await gzip(text, { level: 9 }), HEADERS);
-    await q(`INSERT INTO map_files (id, fetched_at, ways, complete, closed_rules, towns) VALUES ($1, $2, $3, $4, $5, $6)
-             ON CONFLICT (id) DO UPDATE SET fetched_at = EXCLUDED.fetched_at, ways = EXCLUDED.ways, complete = EXCLUDED.complete, closed_rules = EXCLUDED.closed_rules, towns = EXCLUDED.towns, doubt = NULL`,
-    [a.id, fetchedAt, ways, complete, CLOSED_RULES, towns]);
+    const text = await measured(a.id, plain);
+    await store.put(fileKey(a.id), await gzip(text ?? plain, { level: 9 }), HEADERS);
+    await q(`INSERT INTO map_files (id, fetched_at, ways, complete, closed_rules, towns, heights) VALUES ($1, $2, $3, $4, $5, $6, $7)
+             ON CONFLICT (id) DO UPDATE SET fetched_at = EXCLUDED.fetched_at, ways = EXCLUDED.ways, complete = EXCLUDED.complete, closed_rules = EXCLUDED.closed_rules, towns = EXCLUDED.towns, heights = EXCLUDED.heights, doubt = NULL`,
+    [a.id, fetchedAt, ways, complete, RULES, towns, text !== null]);
     // The database copy has done its job.
     await q('DELETE FROM overpass_cache WHERE key = ANY($1)', [[mapQuery(a.box), ...olderQueries(a.box)].map(queryKey)]);
-    await notePoints(a, text).catch((e) => log.error(`maps: points of ${a.id}`, e.message));
+    await notePoints(a, plain).catch((e) => log.error(`maps: points of ${a.id}`, e.message));
     return true;
+  }
+
+  /** [text] with its heights, or null when the terrain can't be read now: the map goes out without, [fillHeights] adds them. */
+  const measured = (id, text) => withHeights(text, heightsAt).catch((e) => { log.error(`maps: heights of ${id}`, e.message); return null; });
+
+  /** The background job for the files published before maps had heights, or while the terrain couldn't be read. */
+  async function fillHeights({ pauseMs = POINTS_PAUSE_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    const ids = (await q('SELECT id FROM map_files WHERE NOT heights ORDER BY opened_at DESC NULLS LAST, ways DESC')).rows;
+    let n = 0;
+    for (const { id } of ids) {
+      const a = areas.find((x) => x.id === id);
+      if (!a) continue;
+      try {
+        const body = await read(a);
+        const text = body && await measured(id, body);
+        if (text) {
+          // Published anew meanwhile (a way reported closed, say)? Then that one stays, and this waits for the next run.
+          if (await read(a) !== body) continue;
+          if (text !== body) await store.put(fileKey(id), await gzip(text, { level: 9 }), HEADERS);
+          await q('UPDATE map_files SET heights = true WHERE id = $1', [id]);
+          n++;
+        }
+      } catch (e) { log.error(`maps: heights of ${id}`, e.message); }
+      await sleep(pauseMs);
+    }
+    if (ids.length) log.log(`maps: heights added to ${n} of ${ids.length} areas`);
+    return n;
   }
 
   /** Works out where the area's weather is taken (areapoints.js) from its map. */
@@ -188,13 +237,13 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     const a = areas.find((x) => x.id === id);
     const body = a && await read(a);
     if (!body) return false;
-    const { text, ways } = tidy(body, await checked());
+    const { text, ways } = tidy(body, await checked(), a.box);
     const changed = ways > 0 && text !== body;
     if (changed) {
       await store.put(fileKey(id), await gzip(text, { level: 9 }), HEADERS);
       await notePoints(a, text).catch((e) => log.error(`maps: points of ${id}`, e.message));
     }
-    await q('UPDATE map_files SET closed_rules = $2, ways = CASE WHEN $3 > 0 THEN $3 ELSE ways END WHERE id = $1', [id, CLOSED_RULES, ways]);
+    await q('UPDATE map_files SET closed_rules = $2, ways = CASE WHEN $3 > 0 THEN $3 ELSE ways END WHERE id = $1', [id, RULES, ways]);
     return changed;
   }
 
@@ -209,7 +258,7 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
    * themselves: nothing is fetched, and a file without any stays as it is. A failed one waits for the next run.
    */
   async function dropClosed({ pauseMs = POINTS_PAUSE_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-    const ids = (await q('SELECT id FROM map_files WHERE closed_rules < $1 ORDER BY opened_at DESC NULLS LAST, ways DESC', [CLOSED_RULES])).rows;
+    const ids = (await q('SELECT id FROM map_files WHERE closed_rules < $1 ORDER BY opened_at DESC NULLS LAST, ways DESC', [RULES])).rows;
     let n = 0;
     for (const { id } of ids) {
       const a = areas.find((x) => x.id === id);
@@ -292,5 +341,5 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     } finally { running = false; }
   }
 
-  return { get, run, due, publish, points, prepare, fillPoints, dropClosed, dropFrom, fetchAgain, ways };
+  return { get, run, due, publish, points, prepare, fillPoints, fillHeights, dropClosed, dropFrom, fetchAgain, ways };
 }

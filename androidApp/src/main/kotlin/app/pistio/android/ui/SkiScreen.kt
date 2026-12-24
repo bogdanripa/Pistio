@@ -286,6 +286,7 @@ fun SkiScreen(vm: AppViewModel) {
     val auto = vm.container.autoResort
     val browsing by auto.browsing.collectAsStateWithLifecycle()
     val onLocation by vm.onLocation.collectAsStateWithLifecycle()
+    val anyway by vm.navigator.anyway.collectAsStateWithLifecycle()
     val away by auto.away.collectAsStateWithLifecycle()
     val areaNames by auto.names.collectAsStateWithLifecycle()
     val loadingName by vm.resorts.loadingName.collectAsStateWithLifecycle()
@@ -591,6 +592,16 @@ fun SkiScreen(vm: AppViewModel) {
     problemPoi?.let { p ->
         ModalBottomSheet(onDismissRequest = { problemPoi = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { ReportProblemSheet(vm, poi = p) { problemPoi = null } }
     }
+    // No way there without a colour I said no to: my call.
+    anyway?.let { a ->
+        AlertDialog(
+            onDismissRequest = { vm.navigator.answerAnyway(false) },
+            text = { Text(a.question, style = MaterialTheme.typography.titleMedium) },
+            confirmButton = { androidx.compose.material3.Button(onClick = { vm.navigator.answerAnyway(true) }, Modifier.testTag("go_anyway").heightIn(min = 48.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.goThereAnyway) } },
+            dismissButton = { TextButton(onClick = { vm.navigator.answerAnyway(false) }, Modifier.heightIn(min = 48.dp)) { Text(sp.texts.dontGoThere) } },
+        )
+    }
     // A route picked on screen opens as an itinerary first (time, distance, steps, Go).
     LaunchedEffect(route?.awaitingStart) { if (route?.awaitingStart == true) showRoute = true }
     LaunchedEffect(route?.route) { focusedLeg = null }
@@ -608,14 +619,16 @@ fun SkiScreen(vm: AppViewModel) {
                 Text(app.pistio.core.routing.RouteAdvice.detailLine(r.route, sp),
                     style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
                 val prefs = vm.settings.current.routePrefs.summary(sp)
-                if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
-                if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ " + sp.texts.onlyWayThereIncludes(r.route.avoidedSlopes.joinToString()),
-                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                // With a warning about them, the choices needn't be read out too.
+                if (prefs.isNotEmpty() && r.route.avoidedSlopes.isEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
+                app.pistio.core.routing.RouteAdvice.avoidedLine(r.route, sp)?.let {
+                    Text("⚠ $it", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                }
                 app.pistio.core.routing.RouteAdvice.closedLine(r.route, sp)?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
                 }
                 if (r.awaitingStart) androidx.compose.material3.Button(onClick = { vm.startRoute(); showRoute = false },
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 64.dp), // gloves
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                 r.previewArea?.let { Text(sp.texts.directionsStartOnceYoureAt(it), style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))

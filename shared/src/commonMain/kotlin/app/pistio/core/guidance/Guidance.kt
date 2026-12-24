@@ -3,10 +3,12 @@ package app.pistio.core.guidance
 import app.pistio.core.Coordinate
 import app.pistio.core.Geo
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.LIFT_SECTION
 import app.pistio.core.map.LiftKind
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayType
+import app.pistio.core.routing.Itinerary
 import app.pistio.core.routing.Route
 import app.pistio.core.routing.RouteStep
 import kotlinx.serialization.Serializable
@@ -43,6 +45,8 @@ data class Maneuver(
     val short: String,
     /** The lift to board, for its icon in the banner; null when this isn't a lift. */
     val liftKind: LiftKind? = null,
+    /** [text] already says what comes at this step, a short slope further: no heads-up of its own. */
+    val saysStep: Int? = null,
 )
 
 /** Something to say. [turn] lets a watch pick a haptic pattern. */
@@ -58,35 +62,52 @@ object ManeuverBuilder {
     private const val NEIGHBOUR_LIFT_RADIUS = 250.0
     /** Maneuvers closer than this are chained into one sentence. */
     private const val CHAIN = 60.0
+    /** A slope left again within this is said together with what follows: "…onto blue 65 for 200 meters, then turn right onto red 66". */
+    const val SHORT_SLOPE = 300.0
+
+    /** Where the route changes slope or takes a lift, also where guidance has no instruction for it. */
+    private class Change(val step: Int, val distanceAlong: Double, val text: String)
 
     fun build(route: Route, map: ResortMap): List<Maneuver> = build(route, map, Speech.EN)
 
     fun build(route: Route, map: ResortMap, speech: Speech): List<Maneuver> {
         val along = cumulative(route.geometry)
         val out = mutableListOf<Maneuver>()
+        val changes = mutableListOf<Change>()
+        /** For each of [out], the step and distance where the last thing it says starts (two close junctions are one instruction). */
+        val said = mutableListOf<Pair<Int, Double>>()
         val steps = route.steps
+        var lastName: String? = null
         var i = 0
         while (i < steps.size) {
             // Walk/skate connectors and short unnamed bits of slope are folded into the instruction for what comes
             // after them: "Start down blue 7, Panoramica", not "Start down the blue slope, then continue onto blue 7".
             var target = i
-            while (target < steps.size - 1 && foldable(steps[target], map)) target++
+            while (target < steps.size - 1 && (foldable(steps[target], map) || inPassing(steps, target, map))) target++
             val step = steps[target]
             if (step.type == WayType.CONNECTOR) {
-                finalWalk(route, steps.getOrNull(i - 1), steps.subList(i, steps.size), along, map, speech)?.let { out += it.copy(stepIndex = i) }
+                finalWalk(route, steps.getOrNull(i - 1), steps.subList(i, steps.size), along, map, speech)?.let {
+                    out += it.copy(stepIndex = i)
+                    said += i to it.distanceAlong
+                    changes += Change(i, it.distanceAlong, it.text)
+                }
                 break
             }
             val boundaryIdx = steps[i].startIndex
             val d = along.getOrElse(boundaryIdx) { 0.0 }
             val prev = steps.getOrNull(i - 1)
             val way = map.ways[step.wayId]
-            val atLiftTop = prev?.type == WayType.LIFT
+            val atLiftTop = prev?.type == WayType.LIFT && !prev.down
             val isLift = step.type == WayType.LIFT
 
             val incoming = heading(route.geometry, along, d - 60, d - 15)
             val turn: Turn
             val decision: Boolean
-            if (step.riding) {
+            if (step.stayOn) {
+                // The same lift goes on past its middle station: stay in, nothing to do.
+                turn = Turn.STRAIGHT
+                decision = false
+            } else if (step.riding) {
                 // Already on it: nothing to choose, just say so.
                 turn = Turn.STRAIGHT
                 decision = true
@@ -118,20 +139,26 @@ object ManeuverBuilder {
                     decision = turn != Turn.STRAIGHT || atLiftTop || i == 0
                 }
             }
-            if (decision) {
+            if (!step.stayOn) {
                 // An unnamed piece of slope goes by the run it belongs to, else by where it leads.
                 val called = UnnamedSlopes.resolve(steps, target, map)
-                val named = called.run ?: way
+                // Staying on through the middle station, it's the whole lift: "Fimbabahn", not "Fimbabahn I".
+                val whole = way?.takeIf { isLift && steps.getOrNull(target + 1)?.stayOn == true }?.let { it.copy(name = it.name?.replace(LIFT_SECTION, "")) }
+                val named = called.run ?: whole ?: way
                 val name = called.text(speech) ?: named?.let { speech.name(it) } ?: step.title
                 val prevWay = if (i > 0) UnnamedSlopes.resolve(steps, i - 1, map).let { it.run ?: map.ways[steps[i - 1].wayId] } else null
                 val sameSlope = !isLift && prevWay != null && prevWay.type == WayType.PISTE && named != null &&
                     (named.name ?: named.ref) != null && named.name == prevWay.name && named.ref == prevWay.ref
+                if (!sameSlope && name != lastName && !step.riding && (decision || (named?.isNamed == true)))
+                    changes += Change(target, d, phrase(turn, isLift, atLiftTop, name, null, false, speech, step.down))
+                lastName = name
                 val text = when {
+                    !decision -> null
                     step.riding -> speech.texts.rideToTheTop(name)
                     i == 0 && !isLift -> speech.texts.startDown(name) + (way?.hint?.let { speech.texts.lookFor(it) } ?: "")
                     sameSlope && turn != Turn.STRAIGHT -> stayOn(turn, name, speech)
                     sameSlope -> null // just a new OSM segment of the same slope
-                    else -> phrase(turn, isLift, atLiftTop, name, way, liftNeighbours(map, way, step), speech)
+                    else -> phrase(turn, isLift, atLiftTop, name, way, liftNeighbours(map, way, step), speech, step.down)
                 }
                 if (text != null) {
                     val m = Maneuver(target, route.geometry[boundaryIdx], d, turn, isLift, atLiftTop, text,
@@ -142,12 +169,32 @@ object ManeuverBuilder {
                     if (last != null && !last.isLift && d - last.distanceAlong < CHAIN) {
                         out[out.size - 1] = last.copy(text = last.text.removeSuffix(".") + speech.texts.then +
                             text.replaceFirstChar { it.lowercaseChar() })
-                    } else out += m
+                        said[said.size - 1] = target to d
+                    } else {
+                        out += m
+                        said += target to d
+                    }
                 }
             }
             i = target + 1
         }
-        return out
+        return out.mapIndexed { k, m -> withWhatFollows(m, said[k], changes, speech) }
+    }
+
+    /** Bogdan, 2026-12-24: on a slope for just a few metres, say the next one too: "take 65 blue for 200 meters then 66 red". */
+    private fun withWhatFollows(m: Maneuver, said: Pair<Int, Double>, changes: List<Change>, sp: Speech): Maneuver {
+        if (m.isLift) return m
+        val next = changes.firstOrNull { it.step > said.first } ?: return m
+        val metres = next.distanceAlong - said.second
+        if (metres > SHORT_SLOPE) return m
+        val then = next.text.replaceFirstChar { it.lowercaseChar() }
+        val text = when {
+            // It ends in a hint ("Look for the yellow sign."): what follows gets its own sentence.
+            ". " in m.text -> "${m.text} ${sp.texts.inLabel}${sp.distance(metres)}, $then"
+            metres < CHAIN -> m.text.removeSuffix(".") + sp.texts.then + then
+            else -> sp.texts.forDistance(what = m.text.removeSuffix("."), distance = sp.distance(metres)) + sp.texts.then + then
+        }
+        return m.copy(text = text, saysStep = next.step)
     }
 
     /** Shorter than this, the walk/skate at the very end goes unsaid: you can see where you're going. */
@@ -177,11 +224,23 @@ object ManeuverBuilder {
     /** "the Fortini chairlift", "red 53, Lupului". */
     fun spokenName(way: MapWay): String = Speech.EN.officialName(way)
 
+    /**
+     * A few metres of a slope with a name, on the way to a lift or another slope (89 m of red 1a from the bar to the
+     * gondola): goes unsaid, unless there is another way to take where it starts or where it ends.
+     */
+    private fun inPassing(steps: List<RouteStep>, i: Int, map: ResortMap): Boolean {
+        val step = steps[i]
+        if (step.type != WayType.PISTE || step.distance >= Itinerary.SHORT_RUN) return false
+        val next = (i + 1 until steps.size).firstOrNull { !foldable(steps[it], map) }?.let { steps[it] } ?: return false
+        fun junction(s: RouteStep, before: RouteStep?) = s.startNode >= 0 && alternatives(map, s.startNode, s, before).isNotEmpty()
+        return next.type != WayType.CONNECTOR && !junction(step, steps.getOrNull(i - 1)) && (next.type == WayType.LIFT || !junction(next, step))
+    }
+
     /** Not worth an instruction of its own: a walk/skate, or a few metres of unnamed slope. */
     private fun foldable(step: RouteStep, map: ResortMap): Boolean = step.type == WayType.CONNECTOR ||
         (step.type == WayType.PISTE && step.distance < UnnamedSlopes.SHORT && map.ways[step.wayId]?.isNamed == false)
 
-    private fun phrase(turn: Turn, isLift: Boolean, atTop: Boolean, name: String, way: MapWay?, neighbours: Boolean, sp: Speech): String {
+    private fun phrase(turn: Turn, isLift: Boolean, atTop: Boolean, name: String, way: MapWay?, neighbours: Boolean, sp: Speech, down: Boolean = false): String {
         val prefix = if (atTop) sp.texts.atTheTop else ""
         // Hints are the skiers' own words ("the one with the blue bubble").
         val hint = way?.hint
@@ -193,7 +252,7 @@ object ManeuverBuilder {
             }
             val look = hint?.removePrefix("the one with ")?.removePrefix("with ")?.let { sp.texts.itsTheOneWith(it) }
                 ?: if (neighbours && way != null) describe(way, sp) else null
-            return capitalize(prefix + sp.texts.take(name = name, value = where)) + (look ?: "")
+            return capitalize(prefix + if (down) sp.texts.takeDown(name = name, value = where) else sp.texts.take(name = name, value = where)) + (look ?: "")
         }
         val go = when (turn) {
             Turn.STRAIGHT -> sp.texts.continueOnto(name)
@@ -244,12 +303,12 @@ object ManeuverBuilder {
         Turn.RIGHT -> sp.texts.turnRight
     }
 
-    /** Headings of the other ways the skier could take at [node]. */
+    /** Headings of the other ways the skier could take at [node], the slope they're leaving ([prev]) included where it goes on. */
     private fun alternatives(map: ResortMap, node: Int, step: RouteStep, prev: RouteStep?): List<Double> {
         val here = map.nodes[node]
         return map.edges.filter { e ->
-            e.from == node && e.wayId != step.wayId && e.wayId != prev?.wayId &&
-                map.ways[e.wayId]?.type != WayType.CONNECTOR
+            e.from == node && e.wayId != step.wayId && map.ways[e.wayId]?.type != WayType.CONNECTOR &&
+                (e.wayId != prev?.wayId || (prev.type == WayType.PISTE && map.ways[e.wayId]?.bidirectional == false))
         }.mapNotNull { e ->
             val to = map.nodes[e.to]
             if (here.distanceTo(to) < 1) null else bearing(here, to)
@@ -345,6 +404,7 @@ class VoiceGuide(val route: Route, val maneuvers: List<Maneuver>, val destinatio
         if (soon != null) {
             prepared += 0
             if (soon.distanceAlong < 60) acted += 0
+            saidToo(soon)
         }
         val mins = speech.minutes(route.duration)
         return Announcement(speech.texts.routeToAbout(destinationName = destinationName, mins = mins) + then,
@@ -367,6 +427,7 @@ class VoiceGuide(val route: Route, val maneuvers: List<Maneuver>, val destinatio
             if (remaining <= actAt) {
                 acted += k
                 prepared += k
+                saidToo(m)
                 return Announcement(m.text, Announcement.Kind.ACT, m.turn, m.short)
             }
             if (remaining <= prepareAt && k !in prepared && remaining > actAt + 40) {
@@ -378,6 +439,12 @@ class VoiceGuide(val route: Route, val maneuvers: List<Maneuver>, val destinatio
             break // only the next maneuver matters
         }
         return null
+    }
+
+    /** [m] already told what comes after its short slope: that one is only said again right where it is. */
+    private fun saidToo(m: Maneuver) {
+        val k = maneuvers.indexOfFirst { it.stepIndex == m.saysStep }
+        if (k >= 0) prepared += k
     }
 
     /** "What's next?" on request. */

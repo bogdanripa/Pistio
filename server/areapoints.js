@@ -148,8 +148,12 @@ export function createTerrain(fetchImpl = fetch) {
       const n = 2 ** ZOOM, s = Math.sin(p.lat * Math.PI / 180);
       const x = (p.lon + 180) / 360 * n, y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
       const { width, rgb } = await tile(Math.floor(x), Math.floor(y));
-      const at = (Math.floor((y % 1) * width) * width + Math.floor((x % 1) * width)) * 3;
-      out.push(rgb[at] * 256 + rgb[at + 1] + rgb[at + 2] / 256 - 32768);
+      // Between the four pixels around it: on a steep slope, one pixel more or less is 10 m of height.
+      const inTile = (v) => Math.min(Math.max((v % 1) * width - 0.5, 0), width - 1);
+      const px = inTile(x), py = inTile(y), x0 = Math.floor(px), y0 = Math.floor(py), x1 = Math.min(x0 + 1, width - 1), y1 = Math.min(y0 + 1, width - 1);
+      const height = (i, j) => { const at = (j * width + i) * 3; return rgb[at] * 256 + rgb[at + 1] + rgb[at + 2] / 256 - 32768; };
+      const row = (j) => height(x0, j) * (1 - (px - x0)) + height(x1, j) * (px - x0);
+      out.push(row(y0) * (1 - (py - y0)) + row(y1) * (py - y0));
     }
     return out;
   };

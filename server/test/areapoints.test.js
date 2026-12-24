@@ -76,6 +76,13 @@ function png(width, rgb) {
   return Buffer.concat([Buffer.alloc(8), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.from(out))), chunk('IEND', Buffer.alloc(0))]);
 }
 
+test("heights are taken between the pixels around a point, not from the nearest", async () => {
+  const rgb = Buffer.concat(Array.from({ length: 4 }, () => Buffer.concat([0, 40, 80, 120].map((h) => Buffer.from([128, h, 0])))));
+  const at = createTerrain(async () => ({ ok: true, arrayBuffer: async () => png(4, rgb) }));
+  const lon = (px) => ((2048 + px / 4) / 4096) * 360 - 180;
+  assert.deepEqual((await at([0.5, 1, 1.5, 2.25, 3.9].map((px) => ({ lat: 45, lon: lon(px) })))).map(Math.round), [0, 20, 40, 70, 120]);
+});
+
 test('terrain tiles are decoded, and one tile serves all the points on it', async () => {
   const rgb = Buffer.from(Array.from({ length: 16 * 16 * 3 }, (_, i) => (i * 37 + (i >> 4) * 11) & 255));
   assert.deepEqual(readPng(png(16, rgb)).rgb, rgb);

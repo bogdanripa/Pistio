@@ -1353,9 +1353,11 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     if (maps) {
       const publish = () => maps.run().catch((e) => console.error('maps:', e.message));
       setTimeout(publish, 60_000).unref();
-      maps.dropClosed().catch((e) => console.error('maps: closed ways', e.message));
-      const points = () => maps.fillPoints().catch((e) => console.error('maps: points', e.message));
-      setTimeout(points, 5_000).unref();
+      const closed = maps.dropClosed().catch((e) => console.error('maps: closed ways', e.message));
+      const points = () => maps.fillPoints().catch((e) => console.error('maps: points', e.message))
+        .then(() => maps.fillHeights()).catch((e) => console.error('maps: heights', e.message));
+      // One after the other: both rewrite the published files.
+      setTimeout(() => closed.then(points), 5_000).unref();
       setInterval(points, 24 * 3600 * 1000).unref();
       setInterval(publish, 24 * 3600 * 1000).unref();
     }
