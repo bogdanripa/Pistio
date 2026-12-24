@@ -679,13 +679,15 @@ struct SkiView: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("routeGo")
                     .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(Color(uiColor: .systemBackground))
+                    .background(Color(uiColor: .systemGroupedBackground))
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
+            .contentMargins(.top, 0, for: .scrollContent)
             .toolbar { Button(model.speech.texts.done) { showRoute = false } }
         }
-        .presentationDetents([.medium, .large])
+        // Before the start: tall enough for where to, how long and a warning, whole above Go, also on the smallest phone.
+        .presentationDetents(!model.navigator.awaitingStart ? [.medium, .large] : typeSize.isAccessibilitySize ? [.large] : [.height(520), .large])
                 .presentationBackground(Color(uiColor: .systemBackground))
     }
 }
