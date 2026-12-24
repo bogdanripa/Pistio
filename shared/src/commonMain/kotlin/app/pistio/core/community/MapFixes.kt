@@ -15,6 +15,8 @@ import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.WayDetails
 import app.pistio.core.map.WayType
+import app.pistio.core.routing.ItineraryLeg
+import app.pistio.core.routing.LegKind
 import app.pistio.core.routing.Route
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -53,6 +55,9 @@ data class SpotRow(
     val missing: MissingWay? = null,
 )
 
+/** A slope or lift in the searchable list: [gone] when I took it off my map, [added] when I put it there. Both can be undone. */
+data class ListRow(val way: MapWay, val gone: Boolean, val added: Contribution?)
+
 /**
  * What I see isn't what the map says. "Not here" takes a slope or lift off one spot ("at the top of this chair"): routes
  * don't send me onto it there any more, but it stays on the map, as it may well start somewhere else. One that isn't
@@ -70,6 +75,14 @@ object MapFixes {
     /** I'm at [spot] (the end of [from]) and [way], a lift or any piece of a slope, isn't there. */
     fun notHere(way: MapWay, spot: Coordinate, from: MapWay?, resortId: String, user: String, now: Double): Contribution =
         Contribution.create(ContributionKind.NOT_HERE, resortId, way.id, spot, from?.displayName.orEmpty(), user, now)
+
+    /** A line of the itinerary isn't there: its lift, or the run it follows, where [route] gets onto it. Null for a walk. */
+    fun notHere(leg: ItineraryLeg, route: Route, map: ResortMap, user: String, now: Double): Contribution? {
+        val runs = leg.steps.filter { it.type == if (leg.kind == LegKind.RIDE) WayType.LIFT else WayType.PISTE }
+        // The way to a run can start with an unnamed bit: it's the run itself they mean.
+        val step = runs.firstOrNull { map.ways[it.wayId]?.isNamed == true } ?: runs.maxByOrNull { it.distance } ?: return null
+        return notHere(map.ways[step.wayId] ?: return null, route.geometry.getOrNull(step.startIndex) ?: return null, null, map.id, user, now)
+    }
 
     /** The slopes and lifts I said aren't at some spot, for the map. */
     fun marks(all: List<Contribution>): List<NotHereMark> =
@@ -91,7 +104,9 @@ object MapFixes {
     /** Whether [route] (what's left of it) goes over something [map] no longer has: it needs a new way. */
     fun breaks(route: Route, map: ResortMap): Boolean = route.steps.any { s ->
         val way = map.ways[s.wayId]
-        way != null && (way.closedForGood || !s.riding && map.notHere.any { m ->
+        // One I added and took back is no longer on this map (every way is missing from another resort's).
+        if (way == null) s.wayId.startsWith(MINE) && route.steps.any { it.wayId in map.ways }
+        else (way.closedForGood || !s.riding && map.notHere.any { m ->
             val start = route.geometry.getOrNull(s.startIndex)
             start != null && start.distanceTo(m.at) <= SPOT && map.ways[m.wayId]?.let { w -> map.slopePieces(w).any { it.id == way.id } } == true
         })
@@ -153,6 +168,13 @@ object MapFixes {
     fun removed(map: ResortMap, all: List<Contribution>, user: String, sp: Speech): List<MapWay> =
         map.ways.values.filter { w -> w.closedForGood && ClosedForGood.about(w, all)?.let { user in it.confirmations } == true }
             .sortedBy { it.displayName }.distinctBy { if (it.isNamed) sp.shortName(it) else it.id }
+
+    /** [way] in the list of slopes and lifts, as it is now: null when it's gone and not by my word. */
+    fun listRow(way: MapWay, map: ResortMap, all: List<Contribution>, user: String): ListRow? {
+        val now = map.ways[way.id] ?: return null
+        if (!now.closedForGood) return ListRow(now, false, added(now, all))
+        return if (ClosedForGood.about(now, all)?.let { user in it.confirmations } == true) ListRow(now, true, null) else null
+    }
 
     private fun length(m: Double): String = if (m >= 1000) "${kotlin.math.round(m / 100) / 10} km" else "${kotlin.math.round(m / 10).toInt() * 10} m"
 

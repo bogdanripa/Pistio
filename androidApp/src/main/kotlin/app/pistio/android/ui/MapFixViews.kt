@@ -16,11 +16,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -105,6 +109,7 @@ internal fun SwipeAway(label: String, onAway: () -> Unit, modifier: Modifier = M
 @Composable
 internal fun SpotRows(rows: List<SpotRow>, sp: Speech, badge: @Composable (MapWay) -> Unit, onPick: (MapWay) -> Unit, onAway: (SpotRow) -> Unit,
                       onUndo: (Contribution) -> Unit, onMissing: () -> Unit) {
+    val large = undoBelow()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).testTag("spot_rows")) {
             rows.forEachIndexed { i, r ->
@@ -120,8 +125,9 @@ internal fun SpotRows(rows: List<SpotRow>, sp: Speech, badge: @Composable (MapWa
                             Text(r.title, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp,
                                 color = if (said != null && r.missing == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                             Text(r.detail, fontFamily = PistioType.Body, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (said != null && large) UndoLink(sp) { onUndo(said) }
                         }
-                        if (said != null) UndoLink(sp) { onUndo(said) }
+                        if (said != null && !large) UndoLink(sp) { onUndo(said) }
                     }
                 }
                 androidx.compose.runtime.key(r.ways.firstOrNull()?.id ?: said?.id) {
@@ -138,6 +144,17 @@ internal fun SpotRows(rows: List<SpotRow>, sp: Speech, badge: @Composable (MapWa
 internal fun FixHint(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier.padding(horizontal = 4.dp), fontFamily = PistioType.Body, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+/** At large text Undo goes under the words: beside them, a long name would break letter by letter. */
+@Composable
+private fun undoBelow() = LocalDensity.current.fontScale >= 1.3f
+
+/** A row that can be undone. */
+@Composable
+internal fun WithUndo(sp: Speech, onUndo: () -> Unit, row: @Composable (Modifier) -> Unit) {
+    if (undoBelow()) Column(Modifier.fillMaxWidth()) { row(Modifier.fillMaxWidth()); UndoLink(sp, onUndo) }
+    else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { row(Modifier.weight(1f)); UndoLink(sp, onUndo) }
+}
+
 @Composable
 internal fun UndoLink(sp: Speech, onClick: () -> Unit) {
     Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp).testTag("fix_undo"),
@@ -152,6 +169,18 @@ internal fun MissingLink(text: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(Icons.Filled.Add, null, tint = Brand.Blue, modifier = Modifier.size(20.dp))
         Text(text, color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+}
+
+/** [MissingForm] in its own sheet, above the keyboard. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun MissingSheet(sp: Speech, where: String?, onDismiss: () -> Unit, onSend: (MissingWay) -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(bottom = 16.dp)) {
+            MissingForm(sp, where) { onSend(it); onDismiss() }
+        }
     }
 }
 
