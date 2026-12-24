@@ -4,43 +4,43 @@
   "files": [
     {
       "name": "duration.ort",
-      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/duration.ort",
+      "url": "https://maps.pistioapp.com/voice/2/duration.ort",
       "bytes": 1961880,
       "sha256": "99ad0eedfec903dc9b5a405bcfe8e2bf66f107e1be0fcbc3e6dbbc763814e8ab"
     },
     {
       "name": "text.ort",
-      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/text.ort",
+      "url": "https://maps.pistioapp.com/voice/2/text.ort",
       "bytes": 18224584,
       "sha256": "4de364e0bd956262f6d7390e59cc9e9a31e5049d4e8e8bf270f15f6bfa4892be"
     },
     {
       "name": "vector.ort",
-      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/vector.ort",
+      "url": "https://maps.pistioapp.com/voice/2/vector.ort",
       "bytes": 65845808,
       "sha256": "933600d76648dc96f7efc05c6e0c3f24a55ccd309b4ef0728dcc7c9ef6bad8b8"
     },
     {
       "name": "vocoder.ort",
-      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/vocoder.ort",
+      "url": "https://maps.pistioapp.com/voice/2/vocoder.ort",
       "bytes": 50838400,
       "sha256": "39dc7eb371d875c08533c72e9cc59c1d1a3f492330aa8c3fa48d09027205dffb"
     },
     {
       "name": "voice.bin",
-      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/voice.bin",
+      "url": "https://maps.pistioapp.com/voice/2/voice.bin",
       "bytes": 51712,
       "sha256": "61c6d9eb706739bd55e12547b53b1eaa9f9afda0ddc1f7b6d4f19c6ae6a5fcc8"
     },
     {
       "name": "letters.bin",
-      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/letters.bin",
+      "url": "https://maps.pistioapp.com/voice/2/letters.bin",
       "bytes": 131072,
       "sha256": "548459c32103bdfa43e01afaf2e8a0ac477216e248750b45becd19229c99abaa"
     },
     {
       "name": "LICENSE.txt",
-      "url": "https://github.com/bogdanripa/Pistio/releases/download/voice-2/LICENSE.txt",
+      "url": "https://maps.pistioapp.com/voice/2/LICENSE.txt",
       "bytes": 15007,
       "sha256": "0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f"
     }
