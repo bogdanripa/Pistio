@@ -2,6 +2,12 @@ package app.pistio.core.voice
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
 
 /** One file of Pistio's own voice. [sha256] in lower-case hex: a file that differs is never used. */
 @Serializable
@@ -80,6 +86,22 @@ object VoiceShape {
     const val RHYTHM = 8 * 16
 
     fun blocks(seconds: Float): Int = ((seconds * SAMPLE_RATE).toInt() + BLOCK - 1).coerceAtLeast(BLOCK) / BLOCK
+
+    /** Which noise a sentence is drawn from. Always the same one, so a sentence that sounds right once always does. */
+    const val SEED = 4
+
+    /** [n] normally distributed numbers (Box and Muller), the same on every phone. */
+    fun noise(n: Int): FloatArray {
+        val random = Random(SEED)
+        val out = FloatArray(n)
+        for (i in 0 until n step 2) {
+            val r = sqrt(-2 * ln(1 - random.nextDouble()))
+            val a = 2 * PI * random.nextDouble()
+            out[i] = (r * cos(a)).toFloat()
+            if (i + 1 < n) out[i + 1] = (r * sin(a)).toFloat()
+        }
+        return out
+    }
 
     /** Samples in one of the short pieces (10 ms) [cut] looks at. */
     const val PIECE = 441

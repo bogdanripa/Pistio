@@ -39,7 +39,6 @@ import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.security.MessageDigest
 import java.text.Normalizer
-import java.util.Random
 
 /**
  * Pistio's own voice (Supertonic 3, "Woman 4"): downloaded once ([VoiceDownload] says when), then it speaks without
@@ -187,7 +186,6 @@ internal class VoiceEngine(private val folder: File) {
 
     private val one = Mutex()
     private var loaded: Loaded? = null
-    private val random = Random()
     private var turn = 0
 
     suspend fun unload() = one.withLock { loaded?.close(); loaded = null }
@@ -208,7 +206,7 @@ internal class VoiceEngine(private val folder: File) {
             check(seconds > 0 && seconds < 60) { "odd length" }
             val emb = run(v.text, mapOf("text_ids" to textIds, "style_ttl" to v.style, "text_mask" to textMask))
             val blocks = VoiceShape.blocks(seconds)
-            var latent = floats(FloatArray(VoiceShape.CHANNELS * blocks) { random.nextGaussian().toFloat() }, 1, VoiceShape.CHANNELS.toLong(), blocks.toLong())
+            var latent = floats(VoiceShape.noise(VoiceShape.CHANNELS * blocks), 1, VoiceShape.CHANNELS.toLong(), blocks.toLong())
             val latentMask = floats(FloatArray(blocks) { 1f }, 1, 1, blocks.toLong())
             val total = floats(floatArrayOf(VoiceShape.STEPS.toFloat()), 1)
             for (step in 0 until VoiceShape.STEPS) {

@@ -213,7 +213,8 @@ actor VoiceEngine {
         let emb = try Self.run(v.text, ["text_ids": textIds, "style_ttl": v.style, "text_mask": textMask])
 
         let blocks = Int(shape.blocks(seconds: length)), channels = Int(shape.CHANNELS)
-        var latent = try Self.floats(Self.noise(channels * blocks), [1, channels, blocks])
+        let noise = shape.noise(n: Int32(channels * blocks))
+        var latent = try Self.floats((0..<(channels * blocks)).map { noise.get(index: Int32($0)) }, [1, channels, blocks])
         let latentMask = try Self.floats([Float](repeating: 1, count: blocks), [1, 1, blocks])
         let steps = Int(shape.STEPS)
         let total = try Self.floats([Float(steps)], [1])
@@ -276,19 +277,6 @@ actor VoiceEngine {
     private static func read(_ v: ORTValue) throws -> [Float] {
         let data = try v.tensorData() as Data
         return data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-    }
-
-    /// Normally distributed random numbers (Box and Muller).
-    private static func noise(_ n: Int) -> [Float] {
-        var out: [Float] = []
-        out.reserveCapacity(n + 1)
-        while out.count < n {
-            let r = (-2 * log(Float.random(in: Float.leastNormalMagnitude..<1))).squareRoot()
-            let a = Float.random(in: 0..<(2 * .pi))
-            out.append(r * cos(a))
-            out.append(r * sin(a))
-        }
-        return Array(out.prefix(n))
     }
 
     private static func wav(_ sound: ArraySlice<Float>, rate: Int) -> Data {

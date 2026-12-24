@@ -66,6 +66,14 @@ class VoiceTextTest {
     }
 
     @Test
+    fun noiseIsNormalAndAlwaysTheSame() {
+        val x = VoiceShape.noise(14_401)
+        assertEquals(0.0, x.average(), 0.03)
+        assertEquals(1.0, x.map { it * it.toDouble() }.average(), 0.05)
+        assertContentEquals(x, VoiceShape.noise(14_401))
+    }
+
+    @Test
     fun silenceIsCutAndQuietSoundRaised() {
         // 0.4 s of near silence, 1 s of words, 0.5 s of near silence.
         val peaks = FloatArray(190) { if (it in 40 until 140) 0.34f else 0.001f }

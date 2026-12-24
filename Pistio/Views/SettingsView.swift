@@ -297,10 +297,22 @@ private struct BetterVoiceRow: View {
             Text(own ? SettingsWords.shared.ownVoiceAbout(sp: sp) : SettingsWords.shared.betterVoiceIphone(sp: sp)).font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button { model.navigator.playVoiceSample() } label: {
-                Label(SettingsWords.shared.hearVoice(sp: sp), systemImage: "speaker.wave.2.fill").frame(minHeight: 44)
+                // Not a Label: at the largest text its second line starts under the icon.
+                HStack(spacing: 12) {
+                    Image(systemName: "speaker.wave.2.fill").accessibilityHidden(true)
+                    Text(SettingsWords.shared.hearVoice(sp: sp))
+                }
+                .frame(minHeight: 44)
             }
             if own {
-                Link(SettingsWords.shared.ownVoiceTerms(sp: sp), destination: URL(string: SettingsWords.shared.VOICE_TERMS)!)
+                Link(destination: URL(string: SettingsWords.shared.VOICE_TERMS)!) {
+                    HStack {
+                        Text(SettingsWords.shared.ownVoiceTerms(sp: sp))
+                        Spacer()
+                        Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                }
             }
         } label: {
             Text(own ? SettingsWords.shared.ownVoice(sp: sp) : SettingsWords.shared.betterVoice(sp: sp))
