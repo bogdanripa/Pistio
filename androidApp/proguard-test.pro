@@ -16,3 +16,4 @@
 -keepclassmembers class app.pistio.core.routing.PaceBook$Companion { *** sample(...); }
 -keep class app.pistio.core.conditions.Webcam { <init>(...); }
 -keep class app.pistio.core.conditions.ResortConditions { <init>(...); }
+-keepclassmembers class app.pistio.core.PistioCore { *** demoBoard(...); }
