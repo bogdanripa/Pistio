@@ -9,7 +9,7 @@ Every piece of voice runs on the phone or watch. Pistio pays nothing per request
 | Speech → text | iOS `SFSpeechRecognizer`, Android `SpeechRecognizer`, watch dictation. On-device when the language supports it | none |
 | Understanding ("take me to slope 32", "where is everyone") | `VoiceCommands` in the shared core: rules, no AI | none |
 | Answers, turn-by-turn guidance, regroup updates | shared core (routing, `VoiceGuide`, `Regroup`) | none |
-| Text → speech | iOS `AVSpeechSynthesizer`, Android `TextToSpeech` | none |
+| Text → speech | iOS `AVSpeechSynthesizer`, Android `TextToSpeech`, with the best voice installed on the phone (`PhoneVoices`). Pistio downloads none; Settings → Voice says how to get a better one | none |
 
 This also means voice works with no signal, which is normal on a mountain. Anything that matters for
 safety (guidance, "where is everyone", wrong-turn and stopped-skier alerts) must **stay on the device and

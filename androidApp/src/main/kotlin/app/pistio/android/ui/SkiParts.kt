@@ -32,6 +32,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Map
@@ -323,6 +325,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         }
         ToggleRow(SettingsWords.guidance(sp), s.voiceGuidance) { v -> vm.settings.update { it.copy(voiceGuidance = v) } }
         Text(SettingsWords.voiceHelp(sp) + " " + sp.texts.withTheScreenOffA, style = MaterialTheme.typography.bodySmall)
+        BetterVoiceRow(vm)
         SectionTitle(sp.texts.friends)
         ToggleRow(app.pistio.core.social.FriendDayStart.settingTitle(sp.lang), s.notifyFriendDays) { v ->
             vm.settings.update { it.copy(notifyFriendDays = v) }
@@ -345,6 +348,24 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SignOutButton(vm, enabled = !deleting)
         DeleteAccountButton(vm)
         Spacer(Modifier.padding(12.dp))
+    }
+}
+
+/** Closed until asked for: the voices are the phone's, so this opens its settings. */
+@Composable
+private fun BetterVoiceRow(vm: AppViewModel) {
+    val sp = vm.container.speech()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) {
+        Text(SettingsWords.betterVoice(sp))
+        Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
+    }
+    if (!open) return
+    Text(SettingsWords.betterVoiceAndroid(sp), style = MaterialTheme.typography.bodySmall)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        TextButton(onClick = { vm.container.voiceOutput.openPhoneVoices(context) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.voiceSettings(sp)) }
+        TextButton(onClick = { vm.container.voiceOutput.speak(SettingsWords.voiceSample(sp)) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.hearVoice(sp)) }
     }
 }
 

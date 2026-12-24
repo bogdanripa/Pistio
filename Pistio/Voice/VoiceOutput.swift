@@ -1,4 +1,5 @@
 import AVFoundation
+import Shared
 
 /// Spoken guidance. Ducks music/podcasts while talking (like a car satnav) and plays through
 /// the headset when one is connected; the phone can stay in a pocket.
@@ -21,10 +22,7 @@ final class VoiceOutput: NSObject {
                                  options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
         try? session.setActive(true)
         let u = AVSpeechUtterance(string: text)
-        // Romanian phrases need a Romanian voice (iOS ships one); English prefers the British voice.
-        u.voice = languageTag().hasPrefix("ro")
-            ? AVSpeechSynthesisVoice(language: "ro-RO")
-            : AVSpeechSynthesisVoice(language: "en-GB") ?? AVSpeechSynthesisVoice(language: "en-US")
+        u.voice = PhoneVoiceFinder.shared.voice(languageTag())
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.02
         if let then { completions[ObjectIdentifier(u)] = then }
         speaking += 1
@@ -53,5 +51,52 @@ extension VoiceOutput: AVSpeechSynthesizerDelegate {
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
         Task { @MainActor in self.finished(u) }
+    }
+}
+
+/// The best voice on this phone for a language. Asked for a language only, iOS answers with its smallest, most robotic
+/// voice even when the skier has downloaded a better one.
+@MainActor
+final class PhoneVoiceFinder {
+    static let shared = PhoneVoiceFinder()
+    /// Per language; empty again when a voice is downloaded or removed.
+    private var found: [String: AVSpeechSynthesisVoice] = [:]
+
+    private init() {
+        NotificationCenter.default.addObserver(forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification,
+                                               object: nil, queue: .main) { _ in
+            Task { @MainActor in PhoneVoiceFinder.shared.found = [:] }
+        }
+    }
+
+    func voice(_ languageTag: String) -> AVSpeechSynthesisVoice? {
+        let lang = Lang.companion.fromTag(tag: languageTag)
+        if let known = found[lang.tag] { return known }
+        let region = Locale.current.region?.identifier
+        // The accent of an English phone, else American.
+        let english = Locale.preferredLanguages.first { $0.hasPrefix("en-") }
+        let usual = lang == .ro ? AVSpeechSynthesisVoice(language: "ro-RO")
+            : english.flatMap { AVSpeechSynthesisVoice(language: $0) } ?? AVSpeechSynthesisVoice(language: "en-US")
+        let all = AVSpeechSynthesisVoice.speechVoices().filter(Self.speaksWell)
+        let best = PhoneVoices.shared.best(
+            voices: all.map {
+                PhoneVoice(id: $0.identifier, locale: $0.language, level: Self.level($0), offline: true,
+                           suggested: $0.identifier == usual?.identifier)
+            },
+            lang: lang, region: region)
+        let voice = best.flatMap { b in all.first { $0.identifier == b.id } } ?? usual
+        found[lang.tag] = voice
+        return voice
+    }
+
+    /// Apple's quality, with its tiniest voices ("super-compact") under the other basic ones.
+    private static func level(_ v: AVSpeechSynthesisVoice) -> Int32 {
+        Int32(v.quality.rawValue * 2 - (v.identifier.contains("super-compact") ? 1 : 0))
+    }
+
+    /// Not the joke voices, the old synthetic ones, or Siri's: apps that ask for Siri's silently get another.
+    private static func speaksWell(_ v: AVSpeechSynthesisVoice) -> Bool {
+        !v.voiceTraits.contains(.isNoveltyVoice) && !v.voiceTraits.contains(.isPersonalVoice)
+            && !["com.apple.eloquence", "com.apple.speech.synthesis", "com.apple.siri"].contains { v.identifier.hasPrefix($0) }
     }
 }

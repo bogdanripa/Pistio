@@ -385,6 +385,11 @@ final class Navigator {
         if model.settings.voiceGuidance { speaker.speak(a.text) }
     }
 
+    /// Settings: what the guidance sounds like, also when it's muted.
+    func playVoiceSample() {
+        speaker.speak(SettingsWords.shared.voiceSample(sp: model.speech))
+    }
+
     /// Something worth saying that isn't turn guidance (group news). `important` speaks even when muted.
     func announce(_ text: String, important: Bool = false) {
         publish(Announcement(text: text, kind: .info, turn: nil, short: nil))

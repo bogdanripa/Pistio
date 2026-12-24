@@ -51,6 +51,14 @@ object SettingsWords {
     const val LANGUAGE = "Language · Limba"
     fun phoneDefault(sp: Speech) = sp.texts.phoneDefault
     fun voiceHelp(sp: Speech) = sp.texts.quietUntilAJunctionOr
+    /** The phone's own voices only: Pistio never downloads one. */
+    fun betterVoice(sp: Speech) = sp.texts.getABetterVoice
+    fun betterVoiceIphone(sp: Speech) = sp.texts.betterVoiceIphone
+    fun betterVoiceAndroid(sp: Speech) = sp.texts.betterVoiceAndroid
+    fun voiceSettings(sp: Speech) = sp.texts.openVoiceSettings
+    fun hearVoice(sp: Speech) = sp.texts.hearTheVoice
+    /** Real guidance, so it shows how names sound too. */
+    fun voiceSample(sp: Speech) = sp.texts.voiceSample
 
     fun account(sp: Speech) = sp.texts.account
     fun signedInAs(sp: Speech) = sp.texts.signedInAs

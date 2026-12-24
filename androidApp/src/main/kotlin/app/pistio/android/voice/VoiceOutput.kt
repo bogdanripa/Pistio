@@ -1,6 +1,7 @@
 package app.pistio.android.voice
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -9,6 +10,9 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import app.pistio.core.i18n.Lang
+import app.pistio.core.voice.PhoneVoice
+import app.pistio.core.voice.PhoneVoices
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -38,6 +42,7 @@ class VoiceOutput(private val context: Context) : TextToSpeech.OnInitListener {
         if (text.isBlank()) { then?.invoke(); return }
         val engine = tts ?: TextToSpeech(context.applicationContext, this).also { tts = it }
         if (!ready) { pending += text to then; return }
+        if (voicesMayHaveChanged) applyLanguage(engine)
         val id = "u${ids.incrementAndGet()}"
         then?.let { callbacks[id] = it }
         audio.requestAudioFocus(focus)
@@ -52,17 +57,37 @@ class VoiceOutput(private val context: Context) : TextToSpeech.OnInitListener {
             tts?.let { if (ready) applyLanguage(it) }
         }
 
-    /** Romanian uses a Romanian voice; English keeps the user's English variant if they have one. */
+    /** The best voice on the phone for the language; among equals, the one picked in the phone's settings. */
     private fun applyLanguage(engine: TextToSpeech) {
-        val wanted = Locale.forLanguageTag(languageTag)
-        val locale = when (wanted.language) {
-            "ro" -> Locale("ro", "RO")
-            else -> Locale.getDefault().takeIf { it.language == "en" } ?: Locale.UK
+        val lang = Lang.fromTag(languageTag)
+        val locale = when (lang) {
+            Lang.RO -> Locale("ro", "RO")
+            Lang.EN -> Locale.getDefault().takeIf { it.language == "en" } ?: Locale.US
         }
         if (engine.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) {
             // No Romanian voice installed: the phrases are still Romanian, read by the default voice.
-            if (locale.language == "en") engine.setLanguage(Locale.US)
+            if (lang == Lang.EN) engine.setLanguage(Locale.US)
         }
+        // Some speech engines fail instead of answering here; the language set above still speaks.
+        runCatching {
+            val current = engine.voice?.name
+            val installed = engine.voices.orEmpty().filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+            val best = PhoneVoices.best(
+                installed.map { PhoneVoice(it.name, it.locale.toLanguageTag(), it.quality, !it.isNetworkConnectionRequired, it.name == current) },
+                lang, Locale.getDefault().country,
+            )
+            if (best != null && best.id != current) engine.voice = installed.first { it.name == best.id }
+        }
+        voicesMayHaveChanged = false
+    }
+
+    private var voicesMayHaveChanged = false
+
+    /** The phone's own voices: pick one, or download a better one. The next sentence uses it. */
+    fun openPhoneVoices(from: Context) {
+        voicesMayHaveChanged = true
+        runCatching { from.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+            .recoverCatching { from.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }
     }
 
     fun stop() {
