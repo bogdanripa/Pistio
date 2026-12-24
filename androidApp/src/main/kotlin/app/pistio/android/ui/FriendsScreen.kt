@@ -193,7 +193,7 @@ fun FriendsScreen(vm: AppViewModel) {
                         said != null -> GroupChat.preview(said, vm.userId, f.name, sp)
                         l == null -> sp.texts.friendsSince(Format.day(f.since))
                         l.sharingPaused -> FriendCard.paused(sp)
-                        l.isStale(now) -> FriendCard.kicker(l.updatedAt, now, true, sp)
+                        l.isStale(now) -> FriendCard.kicker(l.updatedAt, l.seenAt, now, true, sp)
                         else -> "${FriendCard.placeWords(l.currentWay, l.activity, sp)} · ${FriendLive.ago(now - l.updatedAt, sp)}"
                     }, n, sp, photo) { friendSheet = f.id }
                 }

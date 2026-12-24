@@ -352,7 +352,9 @@ private struct FriendRow: View {
             return sp.texts.friendsSince(day: since)
         }
         if l.sharingPaused { return FriendCard.shared.paused(sp: sp) }
-        if l.isStale(now: now) { return FriendCard.shared.kicker(updatedAt: l.updatedAt.epoch, now: now.epoch, stale: true, sp: sp) }
+        if l.isStale(now: now) {
+            return FriendCard.shared.kicker(updatedAt: l.updatedAt.epoch, seenAt: l.seenAt.map { KotlinDouble(value: $0.epoch) }, now: now.epoch, stale: true, sp: sp)
+        }
         return FriendCard.shared.placeWords(way: l.currentWay, activity: l.activity, sp: sp) + " · "
             + FriendLive.shared.ago(seconds: now.timeIntervalSince(l.updatedAt), sp: sp)
     }

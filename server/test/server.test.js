@@ -573,3 +573,69 @@ test('the invite page signs someone up and makes friends before they have the ap
   assert.equal((await call('POST', '/api/invites/web-inv/web', null, { credential: 'broken' })).status, 401);
   assert.equal((await call('POST', '/api/invites/nope/web', null, { credential: 'web-3|Dan' })).status, 404);
 });
+
+test('locations: a phone on a break is "seen" when it checks in, and nothing about its position changes', async () => {
+  const a = await signIn('seen-a', 'Ana'), b = await signIn('seen-b', 'Bogdan');
+  await call('POST', '/api/invites', a, { id: 'inv-seen', expiresAt: later });
+  await call('POST', '/api/invites/inv-seen/accept', b);
+  const t = Date.now() / 1000, id = 'google:seen-b', hour = t - 3600;
+  const place = { lat: 46.23, lon: 10.83, area: 'madonna-di-campiglio' };
+  const bogdan = async () => (await call('GET', '/api/locations', a)).body.friends[0];
+  const seenAt = async () => (await pool.query('SELECT seen_at FROM locations WHERE user_id = $1', [id])).rows[0]?.seen_at ?? null;
+  const checkIn = () => call('GET', '/api/locations?live=1', b);
+  await call('PUT', '/api/location', a, { ...place, activity: 'SKIING' });
+
+  // No position of mine: nothing to note, no row made.
+  assert.equal((await checkIn()).status, 200);
+  assert.equal((await pool.query('SELECT 1 FROM locations WHERE user_id = $1', [id])).rowCount, 0);
+
+  await call('PUT', '/api/location', b, { ...place, activity: 'STOPPED', at: hour });
+  const before = await bogdan();
+  assert.equal(before.seenAt, undefined);
+  // An app that doesn't say it's live (older, or no day running) isn't seen by asking.
+  await call('GET', '/api/locations', b);
+  await call('GET', '/api/locations?lat=46.23&lon=10.83&area=madonna-di-campiglio', b);
+  assert.equal(await seenAt(), null);
+
+  assert.deepEqual((await checkIn()).body.friends.map((f) => f.name), ['Ana']);
+  const { seenAt: seen, ...rest } = await bogdan();
+  assert.ok(Math.abs(seen - Date.now() / 1000) < 5);
+  assert.deepEqual(rest, before, 'same position, same age, not "skiing", still since the same time');
+  assert.equal(before.skiing, false);
+  // Told again too soon: not written again. Later: it is.
+  await checkIn();
+  assert.equal(await seenAt(), seen);
+  await pool.query('UPDATE locations SET seen_at = seen_at - 60 WHERE user_id = $1', [id]);
+  await checkIn();
+  assert.ok(await seenAt() > seen);
+  // The old fix sent again (every 5 min while paused) changes neither; a newer one makes the check-in old news.
+  await call('PUT', '/api/location', b, { ...place, activity: 'STOPPED', at: hour });
+  assert.equal((await bogdan()).updatedAt, before.updatedAt);
+  assert.ok((await bogdan()).seenAt > seen);
+  await pool.query('UPDATE locations SET seen_at = $2 WHERE user_id = $1', [id, t - 600]);
+  await call('PUT', '/api/location', b, { ...place, activity: 'SKIING' });
+  assert.equal((await bogdan()).seenAt, undefined);
+
+  // Sharing off, and gone from the area: forgotten, and a late check-in brings nothing back.
+  for (const gone of [{ paused: true }, { away: true }]) {
+    await call('PUT', '/api/location', b, { ...place, activity: 'STOPPED' });
+    await pool.query('UPDATE locations SET seen_at = $2 WHERE user_id = $1', [id, t + 60]);
+    await call('PUT', '/api/location', b, gone);
+    assert.equal(await seenAt(), null);
+    await checkIn();
+    assert.equal(await seenAt(), null);
+    assert.equal((await bogdan())?.seenAt, undefined);
+  }
+  // A check-in doesn't keep an old position on the map.
+  await call('PUT', '/api/location', b, { ...place, activity: 'STOPPED' });
+  await pool.query('UPDATE locations SET updated_at = $2 WHERE user_id = $1', [id, t - 13 * 3600]);
+  await checkIn();
+  assert.equal(await seenAt(), null);
+  assert.equal(await bogdan(), undefined);
+
+  // Someone who isn't a friend, or whom I blocked, sees none of it (the same rule as the position).
+  await call('PUT', '/api/location', b, { ...place, activity: 'STOPPED' });
+  await call('DELETE', '/api/friends/google:seen-b', a);
+  await checkIn();
+  assert.equal(await bogdan(), undefined);
+});

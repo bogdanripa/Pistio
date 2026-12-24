@@ -54,11 +54,18 @@ object FriendCard {
 
     // The header.
 
-    /** "Live · 1 min ago" / "Last seen 25 min ago". */
-    fun kicker(updatedAt: Double, now: Double, stale: Boolean, sp: Speech): String {
-        val ago = FriendLive.ago(max(0.0, now - updatedAt), sp)
-        return if (stale) sp.texts.lastSeen(ago) else "Live · $ago"
+    /**
+     * "Live · 1 min ago" / "Last seen 25 min ago". "Last seen" is when their phone was last in touch: on a break
+     * indoors that's [seenAt], long after the last fix. How old the position is, [placeLabel] and the map say.
+     */
+    fun kicker(updatedAt: Double, seenAt: Double?, now: Double, stale: Boolean, sp: Speech): String {
+        fun ago(at: Double) = FriendLive.ago(max(0.0, now - at), sp)
+        return if (stale) sp.texts.lastSeen(ago(max(updatedAt, seenAt ?: updatedAt))) else "Live · ${ago(updatedAt)}"
     }
+
+    /** Their phone was in touch clearly after its last fix. */
+    private fun inTouch(updatedAt: Double, seenAt: Double?) = seenAt != null && seenAt - updatedAt >= 60
+
     fun paused(sp: Speech) = sp.texts.locationPaused
     fun notSharing(sp: Speech) = sp.texts.notSharingLocationRightNow
 
@@ -109,8 +116,12 @@ object FriendCard {
         return way
     }
 
-    /** Under [place]: "skiing now", "on the lift", "stopped here"; an old position says so. */
-    fun placeLabel(way: String?, activity: ActivityKind, stale: Boolean, sp: Speech): String = when {
+    /**
+     * Under [place]: "skiing now", "on the lift", "stopped here". An old position says "last seen", or how old it is
+     * ("1 h ago") when their phone was in touch since.
+     */
+    fun placeLabel(way: String?, activity: ActivityKind, updatedAt: Double, seenAt: Double?, now: Double, stale: Boolean, sp: Speech): String = when {
+        stale && inTouch(updatedAt, seenAt) -> FriendLive.ago(now - updatedAt, sp)
         stale -> sp.texts.lastSeenLower
         way.isNullOrBlank() -> sp.texts.rightNow
         activity == ActivityKind.SKIING -> sp.texts.skiingNow

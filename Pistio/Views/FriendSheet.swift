@@ -217,7 +217,7 @@ struct FriendSheet: View {
         let sp = model.speech
         guard let live else { return FriendCard.shared.nothingLive(id: friendId, graph: model.social.graph, now: now.epoch, sp: sp) }
         if live.sharingPaused { return FriendCard.shared.paused(sp: sp) }
-        return FriendCard.shared.kicker(updatedAt: live.updatedAt.epoch, now: now.epoch, stale: live.isStale(now: now), sp: sp)
+        return FriendCard.shared.kicker(updatedAt: live.updatedAt.epoch, seenAt: live.seenAt.map { KotlinDouble(value: $0.epoch) }, now: now.epoch, stale: live.isStale(now: now), sp: sp)
     }
 
     /// The 3–4 messages worth one tap right now (Shared `QuickMessages`): from what they and I are doing.
@@ -464,7 +464,8 @@ private struct FriendCardHeader: View {
     private func place(_ f: Friend, sp: Speech) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             PlaceName(name: FriendCard.shared.place(way: f.currentWay, activity: f.activity, sp: sp)).frame(minHeight: 32)
-            statLabel(FriendCard.shared.placeLabel(way: f.currentWay, activity: f.activity, stale: f.isStale(now: now), sp: sp))
+            statLabel(FriendCard.shared.placeLabel(way: f.currentWay, activity: f.activity, updatedAt: f.updatedAt.epoch,
+                                                    seenAt: f.seenAt.map { KotlinDouble(value: $0.epoch) }, now: now.epoch, stale: f.isStale(now: now), sp: sp))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

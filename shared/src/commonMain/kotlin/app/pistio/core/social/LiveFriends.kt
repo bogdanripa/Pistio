@@ -84,6 +84,11 @@ class LiveFriends(sentDay: String?, placed: Boolean, private val save: (sentDay:
     private var hadAudience = false
     private var friendCheckAt = 0.0
     private var pollAt = 0.0
+    /** The break I'm on: my last fix before it, my last check-in, how many, and the longest silence between two. */
+    private var breakFrom: Double? = null
+    private var seenAt = 0.0
+    private var checkIns = 0
+    private var longestGap = 0.0
 
     // ---------------------------------------------------------------- mine
 
@@ -181,6 +186,7 @@ class LiveFriends(sentDay: String?, placed: Boolean, private val save: (sentDay:
         lastPoint = null
         left = false
         hadAudience = false
+        breakFrom = null
         channel.clear()
         day.clear()
     }
@@ -189,6 +195,7 @@ class LiveFriends(sentDay: String?, placed: Boolean, private val save: (sentDay:
 
     /** On each tick of the loop ([tickS] apart). */
     fun round(now: Now): Round {
+        if (now.dayStart == null) breakFrom = null
         if (!now.signedIn || !now.online) return Round(poll = false, again = false, checkFriends = false)
         val first = now.audience && !hadAudience
         hadAudience = now.audience
@@ -214,11 +221,39 @@ class LiveFriends(sentDay: String?, placed: Boolean, private val save: (sentDay:
         // Signed out on the server: the session is gone, so polls stop by themselves.
         !Backoff.isSignedOut(status) && backoff.failed(time)
 
+    /**
+     * The poll for friends' positions is also my sign of life: friends read "last seen 1 min ago" while my phone lies
+     * on a hut's table without a new fix. Only during a real day, shared, with my place on the server and still in
+     * the ski area. No call, no fix and no wake-up of its own, and nothing is caught up on later: a phone that sleeps
+     * or has no signal really wasn't seen.
+     */
+    fun checksIn(now: Now): Boolean =
+        now.signedIn && now.sharing && now.audience && now.dayStart != null && placed && !left && lastPoint != null
+
+    /** The server answered a poll that [checksIn]. After a break, once: how well the phone kept in touch. */
+    fun checkedIn(time: Double): Log? {
+        val fixAt = lastPoint?.time ?: return null
+        val from = breakFrom
+        if (time - fixAt > BREAK_S) {
+            if (from == null) { breakFrom = fixAt; seenAt = fixAt; checkIns = 0; longestGap = 0.0 }
+            checkIns++
+            longestGap = maxOf(longestGap, time - seenAt)
+            seenAt = time
+            return null
+        }
+        if (from == null) return null
+        breakFrom = null
+        return Log("break_check_ins", mapOf("minutes" to ((fixAt - from) / 60).toInt(), "n" to checkIns,
+            "longestGapS" to maxOf(longestGap, fixAt - seenAt).toInt()))
+    }
+
     companion object {
         const val PAUSED_BODY = """{"paused":true}"""
         private const val AWAY_RETRY_S = 60.0
         private const val PAUSE_RETRY_S = 14.0
         private const val LATE_S = 120.0
+        /** No fix for this long: a break (friends see an old position then, see the apps' isStale). */
+        private const val BREAK_S = 180.0
 
         /** Seconds between two [round]s. */
         fun tickS(foreground: Boolean): Double = if (foreground) 15.0 else 60.0
