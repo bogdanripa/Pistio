@@ -136,8 +136,8 @@ data class SocialGraph(
     fun newGroup(name: String, meId: String, now: Double, expiresAt: Double?): SocialGraph =
         copy(groups = groups + SkiGroup(Uuid.random().toString(), name, meId, listOf(meId), now, expiresAt, pending = true))
 
-    fun removeFriend(id: String): SocialGraph =
-        copy(friends = friends.filter { it.id != id }, groups = groups.map { g -> g.copy(memberIds = g.memberIds - id) })
+    /** Not friends any more (or blocked). They stay in the groups we share, as on the server. */
+    fun removeFriend(id: String): SocialGraph = copy(friends = friends.filter { it.id != id })
 
     fun leaveGroup(id: String): SocialGraph = copy(groups = groups.filter { it.id != id })
 
