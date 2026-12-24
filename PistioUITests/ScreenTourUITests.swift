@@ -293,7 +293,7 @@ final class ScreenTourUITests: XCTestCase {
                 close()
             }
         }
-        if tap("addAFriend"), tap("yesShakePhones") {
+        if tap("addAFriend"), tap("yesShakePhonesTogether") {
             shot("shake")
             if tap("tapInsteadOfShaking") { // the tour's phone isn't signed in to the server: "No connection", laid out like "Nobody found"
                 _ = here(app.buttons.matching(NSPredicate(format: "label ==[c] %@", Self.texts["shakeAgain"] as? String ?? "")).firstMatch, 20)
@@ -568,7 +568,7 @@ final class ScreenTourUITests: XCTestCase {
     func test05b_shake_largest_text() {
         launch(Self.everyday + Self.largest)
         tab(1)
-        guard tap("addAFriend"), tap("yesShakePhones") else { return }
+        guard tap("addAFriend"), tap("yesShakePhonesTogether") else { return }
         shot("shake-largest-text")
         pageDown()
         shot("shake-largest-text-below")
