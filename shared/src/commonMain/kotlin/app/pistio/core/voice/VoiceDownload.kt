@@ -87,8 +87,9 @@ object VoiceShape {
 
     fun blocks(seconds: Float): Int = ((seconds * SAMPLE_RATE).toInt() + BLOCK - 1).coerceAtLeast(BLOCK) / BLOCK
 
-    /** Which noise a sentence is drawn from. Always the same one, so a sentence that sounds right once always does. */
-    const val SEED = 4
+    /** Which noise a sentence is drawn from. Always the same one, so a sentence that sounds right once always does.
+     * Of 1 to 8, the one Apple's recogniser understood best (ten sentences, 2026-12-24); 8 steps were no better. */
+    const val SEED = 2
 
     /** [n] normally distributed numbers (Box and Muller), the same on every phone. */
     fun noise(n: Int): FloatArray {

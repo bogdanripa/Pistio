@@ -331,6 +331,7 @@ final class ScreenTourUITests: XCTestCase {
             shot("settings-\(i)")
             if !betterVoice, tap("getABetterVoice", required: false) {
                 betterVoice = true
+                pageDown() // the opened text is below the row
                 shot("settings-better-voice")
             }
         }

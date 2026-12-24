@@ -294,8 +294,23 @@ private struct BetterVoiceRow: View {
         let sp = model.speech
         let own = OwnVoice.shared.ready
         DisclosureGroup(isExpanded: $open) {
-            Text(own ? SettingsWords.shared.ownVoiceAbout(sp: sp) : SettingsWords.shared.betterVoiceIphone(sp: sp)).font(.subheadline).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 8) {
+                let text = own ? SettingsWords.shared.ownVoiceAbout(sp: sp) : SettingsWords.shared.betterVoiceIphone(sp: sp)
+                ForEach(text.components(separatedBy: "\n"), id: \.self) { line in
+                    // "1. Open…": the number stands in front of the whole step.
+                    if line.first?.isNumber == true, let dot = line.firstIndex(of: " ") {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(line[..<dot]).monospacedDigit()
+                            Text(line[line.index(after: dot)...])
+                        }
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        Text(line)
+                    }
+                }
+            }
+            .font(.subheadline).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
             Button { model.navigator.playVoiceSample() } label: {
                 // Not a Label: at the largest text its second line starts under the icon.
                 HStack(spacing: 12) {
