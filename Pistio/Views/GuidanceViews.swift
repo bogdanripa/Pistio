@@ -43,6 +43,7 @@ struct GuidanceBanner: View {
                         }
                         Text(nav.next?.short_ ?? texts.followTheRouteTo + " " + (nav.title ?? texts.yourDestination))
                             .font(.subheadline.weight(.medium)).fitLines(3, scale: 0.85)
+                            .fixedSize(horizontal: false, vertical: true) // whole on a short screen too, instead of "Penken Gsc…"
                     }
                 }
                 Spacer(minLength: 0)
