@@ -171,7 +171,7 @@ class Navigator(
                 _active.value = ActiveRoute(route, name, remainingSeconds = route.duration, awaitingStart = true)
             } else follow(route, name, announce && !route.liftsClosed)
             if (route.liftsClosed) app.pistio.core.routing.RouteAdvice.closedReply(route, name, s)?.let { reply(it) }
-            else if (route.avoidedSlopes.isNotEmpty()) reply(s.texts.onlyWayThereIncludes(route.avoidedSlopes.joinToString()))
+            else app.pistio.core.routing.RouteAdvice.avoidedLine(route, s)?.let { reply(it) }
             return true
         }
         val route = router.routeFromBase(node, profile(), conditions())

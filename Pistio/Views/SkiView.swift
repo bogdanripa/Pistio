@@ -635,11 +635,12 @@ struct SkiView: View {
                             Text(RouteAdvice.shared.detailLine(route: route, sp: model.speech)).font(.body(15, .bold)).foregroundStyle(.secondary)
                         }
                         let prefs = model.settings.routePrefs.summary(s: model.speech)
-                        if !prefs.isEmpty {
+                        // With a warning about them, the choices needn't be read out too.
+                        if !prefs.isEmpty, route.avoidedSlopes.isEmpty {
                             Label(prefs, systemImage: "slider.horizontal.3").font(.subheadline)
                         }
-                        if !route.avoidedSlopes.isEmpty {
-                            Label(model.speech.texts.onlyWayThereIncludes(route: route.avoidedSlopes.joined(separator: ", ")), systemImage: "exclamationmark.triangle.fill")
+                        if let avoided = RouteAdvice.shared.avoidedLine(route: route, sp: model.speech) {
+                            Label(avoided, systemImage: "exclamationmark.triangle.fill")
                                 .font(.subheadline).foregroundStyle(.orange)
                         }
                         if let closed = RouteAdvice.shared.closedLine(route: route, sp: model.speech) {

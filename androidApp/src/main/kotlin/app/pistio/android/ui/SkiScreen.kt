@@ -597,7 +597,8 @@ fun SkiScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { vm.navigator.answerAnyway(false) },
             text = { Text(a.question, style = MaterialTheme.typography.titleMedium) },
-            confirmButton = { TextButton(onClick = { vm.navigator.answerAnyway(true) }, Modifier.testTag("go_anyway")) { Text(sp.texts.goThereAnyway) } },
+            confirmButton = { androidx.compose.material3.Button(onClick = { vm.navigator.answerAnyway(true) }, Modifier.testTag("go_anyway"),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.goThereAnyway) } },
             dismissButton = { TextButton(onClick = { vm.navigator.answerAnyway(false) }) { Text(sp.texts.dontGoThere) } },
         )
     }
@@ -618,9 +619,11 @@ fun SkiScreen(vm: AppViewModel) {
                 Text(app.pistio.core.routing.RouteAdvice.detailLine(r.route, sp),
                     style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
                 val prefs = vm.settings.current.routePrefs.summary(sp)
-                if (prefs.isNotEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
-                if (r.route.avoidedSlopes.isNotEmpty()) Text("⚠ " + sp.texts.onlyWayThereIncludes(r.route.avoidedSlopes.joinToString()),
-                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                // With a warning about them, the choices needn't be read out too.
+                if (prefs.isNotEmpty() && r.route.avoidedSlopes.isEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
+                app.pistio.core.routing.RouteAdvice.avoidedLine(r.route, sp)?.let {
+                    Text("⚠ $it", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                }
                 app.pistio.core.routing.RouteAdvice.closedLine(r.route, sp)?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
                 }

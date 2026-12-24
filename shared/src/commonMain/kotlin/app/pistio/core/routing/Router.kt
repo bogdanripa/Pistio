@@ -181,7 +181,7 @@ data class Route(
     val distance: Double,
     val geometry: List<Coordinate>,
     val destinationNode: Int,
-    /** Slopes on this route the skier asked to avoid: there was no other way ("Only way down includes black 12"). */
+    /** Slopes on this route the skier asked to avoid, the hardest first: there was no other way ("Only way down includes black 12"). */
     val avoidedSlopes: List<String> = emptyList(),
     /** The colours of [avoidedSlopes]: the app asks before it sends anyone there ([RouteAdvice.askAnyway]). */
     val avoidedColours: List<PisteDifficulty> = emptyList(),
@@ -830,12 +830,12 @@ class Router(val map: ResortMap) {
     private fun relaxedRoute(profile: SkierProfile, plan: (SkierProfile) -> Route?): Route? {
         if (profile.avoid.isEmpty() && profile.maxDifficulty == PisteDifficulty.EXPERT) return null
         val r = plan(profile.relaxed()) ?: return null
-        val avoided = r.steps.mapNotNull { st ->
-            val d = map.ways[st.wayId]?.difficulty
-            st.title.takeIf { st.type == WayType.PISTE && d != null && !profile.accepts(d) }
-        }.distinct()
-        val colours = r.steps.filter { it.type == WayType.PISTE }.mapNotNull { map.ways[it.wayId]?.difficulty }.filter { !profile.accepts(it) }
-        return r.copy(avoidedSlopes = avoided, avoidedColours = colours.distinct().sorted())
+        // By the colour of the piece itself: a black stretch of a slope that's signed red is what a "no" to blacks is about.
+        val avoided = r.steps.filter { it.type == WayType.PISTE }.mapNotNull { map.ways[it.wayId] }
+            .filter { it.difficulty != null && !profile.accepts(it.difficulty) }
+        val names = avoided.sortedByDescending { it.difficulty }.map { speech.shortName(it.copy(slopeDifficulty = null)) }.distinct()
+        val colours = avoided.mapNotNull { it.difficulty }
+        return r.copy(avoidedSlopes = names, avoidedColours = colours.distinct().sorted())
     }
 }
 

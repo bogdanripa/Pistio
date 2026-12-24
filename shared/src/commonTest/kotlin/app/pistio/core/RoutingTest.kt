@@ -131,6 +131,8 @@ class RoutingTest {
         // Bogdan, 2026-12-24: warn, and let them go there nevertheless.
         assertEquals("There's no route there that avoids red slopes. Go there anyway?", RouteAdvice.askAnyway(r, Speech.EN))
         assertEquals("Nu ai cum s-ajungi acolo fără pârtii roșii. Mergi totuși?", RouteAdvice.askAnyway(r, Speech.RO))
+        assertEquals("Only way there includes Red 53 Lupului.", RouteAdvice.avoidedLine(r, Speech.EN))
+        assertEquals("Only way there includes Black 1, Red 2 and 3 more.", RouteAdvice.avoidedLine(r.copy(avoidedSlopes = listOf("Black 1", "Red 2", "Red 3", "Blue 4", "Blue 5")), Speech.EN))
         val rather = p.copy(avoid = emptySet(), preferAvoid = p.avoid)
         assertNull(RouteAdvice.askAnyway(router.route(SampleResort.top, node(SampleResort.bottom), rather, cond.copy(closedWays = closed))!!, Speech.EN), "rather not isn't no")
     }

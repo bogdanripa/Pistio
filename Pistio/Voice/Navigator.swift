@@ -145,8 +145,8 @@ final class Navigator {
             if overview { showOverview(r, title: name) } else { follow(r, title: name, announce: announce && !r.liftsClosed) }
             if let closed = RouteAdvice.shared.closedReply(route: r, name: name, sp: sp) {
                 reply(closed)
-            } else if !r.avoidedSlopes.isEmpty {
-                reply(sp.texts.onlyWayThereIncludes(route: r.avoidedSlopes.joined(separator: ", "))) }
+            } else if let avoided = RouteAdvice.shared.avoidedLine(route: r, sp: sp) {
+                reply(avoided) }
             return true
         }
         let area = model.resorts.currentInfo?.name ?? map.name

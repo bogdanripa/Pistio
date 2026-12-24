@@ -179,7 +179,7 @@ object OsmImporter {
             val way = draft.copy(
                 id = wayId,
                 name = nameWithoutRef(tags["piste:name"] ?: tags["name"], tags["piste:ref"] ?: tags["ref"]),
-                ref = tags["piste:ref"] ?: tags["ref"],
+                ref = (tags["piste:ref"] ?: tags["ref"])?.split(";")?.joinToString("/") { it.trim() }, // "67;66" is two numbers
                 status = if (closed) OperatingStatus.CLOSED else OperatingStatus.UNKNOWN,
                 geometry = coords,
                 bidirectional = (draft.type == WayType.CONNECTOR && tags["oneway"] != "yes" && tags["piste:oneway"] != "yes") ||

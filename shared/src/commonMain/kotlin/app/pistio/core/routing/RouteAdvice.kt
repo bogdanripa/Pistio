@@ -44,6 +44,13 @@ object RouteAdvice {
         return if (colours.isEmpty()) null else sp.texts.noRouteAvoidsGoAnyway(sp.names(colours))
     }
 
+    /** "Only way there includes black 33, red 32 and 4 more.": short, so Go stays on the screen under it. Null when there's nothing. */
+    fun avoidedLine(route: Route, sp: Speech): String? {
+        val slopes = route.avoidedSlopes
+        if (slopes.isEmpty()) return null
+        return sp.texts.onlyWayThereIncludes(if (slopes.size <= 3) sp.names(slopes) else sp.texts.andMore(slopes[0], slopes[1], slopes.size - 2))
+    }
+
     /** On the itinerary, why [route] can't be skied now; null when its lifts run. */
     fun closedLine(route: Route, sp: Speech): String? = when {
         !route.liftsClosed -> null
