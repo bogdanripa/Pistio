@@ -279,15 +279,15 @@ struct MissingSheet: View {
     private func first(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
     private func field(_ prompt: String, _ text: Binding<String>, limit: Int, lines: ClosedRange<Int>) -> some View {
-        TextField("", text: Binding(get: { text.wrappedValue }, set: { text.wrappedValue = String($0.prefix(limit)) }), axis: .vertical)
-            .lineLimit(lines).font(.body(16)).accessibilityLabel(prompt)
-            // The field's own placeholder is cut to one line.
-            .background(alignment: .topLeading) {
-                if text.wrappedValue.isEmpty {
-                    Text(prompt).font(.body(16)).foregroundStyle(Color(uiColor: .placeholderText)).fitLines(nil)
-                        .fixedSize(horizontal: false, vertical: true).allowsHitTesting(false).accessibilityHidden(true)
-                }
+        ZStack(alignment: .topLeading) {
+            // The field's own placeholder is cut to one line: this one wraps, and the box grows with it.
+            if text.wrappedValue.isEmpty {
+                Text(prompt).font(.body(16)).foregroundStyle(Color(uiColor: .placeholderText)).fitLines(nil)
+                    .allowsHitTesting(false).accessibilityHidden(true)
             }
+            TextField("", text: Binding(get: { text.wrappedValue }, set: { text.wrappedValue = String($0.prefix(limit)) }), axis: .vertical)
+                .lineLimit(lines).font(.body(16)).accessibilityLabel(prompt)
+        }
             .padding(14).frame(minHeight: 52)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
