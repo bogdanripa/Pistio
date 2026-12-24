@@ -123,7 +123,7 @@ export function createRoutine(env, fetchImpl = fetch) {
 
 export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connectors = new Map(), boxes = new Map(), maps = null, resorts, weather = async () => null,
   notifyAdmin = async () => {}, get = createLiveFetch(), routine = createRoutine(env), limit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }) }) {
-  const say = (event, data) => console.log(JSON.stringify({ category: 'live', event, ...data }));
+  const record = (event, data) => console.log(JSON.stringify({ category: 'live', event, ...data }));
   const api = env.LIVE_API || 'https://pistioapp.com/api/live/job';
   const middle = (area) => { const [a, b, c, d] = boxes.get(area); return { lat: Number(((a + c) / 2).toFixed(4)), lon: Number(((b + d) / 2).toFixed(4)) }; };
 
@@ -155,7 +155,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     if (row.wait_until > t) return;
     const r = await q(`INSERT INTO live_jobs (area, kind, reason, skiers, version, created_at, call_at) VALUES ($1, $2, $3, $4, $5, $6, $6)
       ON CONFLICT (area) WHERE status IN ('queued', 'running', 'merging') DO NOTHING RETURNING id`, [area, kind, reason.slice(0, 500), count, connectors.get(area)?.version ?? null, t]);
-    if (r.rowCount) say('job', { area, kind, id: r.rows[0].id });
+    if (r.rowCount) record('job', { area, kind, id: r.rows[0].id });
   }
 
   /** Ends a job, once. A failed one makes the area wait longer each time; the third in a row tells us. */
@@ -163,7 +163,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     const r = await q(`UPDATE live_jobs SET status = $2, ended_at = $3, secret_hash = NULL, note = coalesce($4, note)
       WHERE id = $1 AND status IN ('queued', 'running', 'merging') RETURNING note`, [job.id, status, t, note]);
     if (!r.rowCount) return;
-    say('job_ended', { area: job.area, id: job.id, status });
+    record('job_ended', { area: job.area, id: job.id, status });
     if (status === 'done') { await q('UPDATE live_areas SET failed_runs = 0, wait_until = NULL WHERE area = $1', [job.area]); return; }
     const place = `${resorts.name(job.area)} (${job.area})`;
     if (status === 'failed') {
@@ -193,9 +193,9 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       try {
         const session = await routine(JSON.stringify({ job: Number(j.id), kind: j.kind, area: j.area, name: resorts.name(j.area), api, secret }));
         await q('UPDATE live_jobs SET session_url = $2 WHERE id = $1', [j.id, str(session, 200)]);
-        say('routine_called', { area: j.area, id: j.id, kind: j.kind });
+        record('routine_called', { area: j.area, id: j.id, kind: j.kind });
       } catch (e) {
-        say('routine_refused', { area: j.area, id: j.id, status: e.status ?? null });
+        record('routine_refused', { area: j.area, id: j.id, status: e.status ?? null });
         // No answer at all: it may have started, so the lease decides. A clear no: again later.
         if (!e.status) continue;
         const again = t + Math.min(6 * 3600, 600 * 2 ** j.calls);
@@ -224,7 +224,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => spec.items[i.id]?.length).length }; };
       const snapshot = { source: spec.source, updatedAt, checkedAt: t, stale, lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: spec.items[i.id] || [] })) };
       await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(closuresAfter(row.closures, items, t, stale)) });
-      say('refreshed', { area, version, ms: Date.now() - started, stale, lifts: snapshot.lifts, slopes: snapshot.slopes });
+      record('refreshed', { area, version, ms: Date.now() - started, stale, lifts: snapshot.lifts, slopes: snapshot.slopes });
       if (fresh) await finish(open, 'done', t);
       else if (open?.status === 'queued') await finish(open, 'cancelled', t);
     } catch (e) {
@@ -232,7 +232,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       const failures = (row.failures || 0) + 1, first = row.failures ? row.first_failure : t;
       const busy = code === 'http_429' || code === 'http_503';
       await save(area, { failures: busy ? row.failures || 0 : failures, first_failure: busy ? row.first_failure ?? null : first, last_error: String(e.message).slice(0, 500), retry_after: e.retryAfter ? t + e.retryAfter : busy ? t + 3600 : null });
-      say('refresh_failed', { area, version, code, failures, ms: Date.now() - started });
+      record('refresh_failed', { area, version, code, failures, ms: Date.now() - started });
       if (!e.code) { console.error('live:', area, e); return; }
       if (busy) return;
       if (fresh && broken) await finish(open, 'failed', t, { note: `The new connector failed on the server: ${e.message}`.slice(0, 2000) });
@@ -315,7 +315,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       }
       if (b.status === 'done') await q(`UPDATE live_jobs SET status = 'merging', secret_hash = NULL, note = $2, pr = $3, lease_until = $4 WHERE id = $1`, [j.id, note, pr, t + MERGE_S]);
       else { if (pr) await q('UPDATE live_jobs SET pr = $2 WHERE id = $1', [j.id, pr]); await finish(j, b.status, t, { note }); }
-      say('job_report', { area: j.area, id: j.id, status: b.status, pr });
+      record('job_report', { area: j.area, id: j.id, status: b.status, pr });
       return { ok: true };
     },
     /** For the apps: what the resort last said. Reading it never starts a check. closedUntil: leave it out of routes until then. */
