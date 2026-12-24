@@ -203,6 +203,9 @@ object ServerApi {
     /** Live waits at [area]. */
     fun liveQueues(area: String) = get("/api/queues?area=${enc(area)}")
 
+    /** What the resort says is open. [here]: I'm at that ski area now, so the server may start reading its page. Never a position. */
+    fun liveBoard(area: String, here: Boolean) = get("/api/live?area=${enc(area)}" + if (here) "&here=1" else "")
+
     // ---------------------------------------------------------------- events (server/events.js)
 
     /** Every listing ahead, with who it's for; and one by its address. No sign-in needed. */

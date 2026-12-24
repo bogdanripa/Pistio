@@ -238,8 +238,7 @@ class AppContainer(app: Application) {
 
     /** Routing conditions with fresh community reports for the current resort. */
     fun conditions(): RoutingConditions =
-        RoutingConditions(Time.now(), liftHours = mapState.value?.first?.let { LiftHours.today(it, Time.now()) })
-            .applying(contributions.forResort(mapState.value?.first?.id))
+        mapState.value?.first.let { m -> app.pistio.core.PistioCore.conditions(Time.now(), m, contributions.forResort(m?.id), boards.of(m?.id)) }
             .let { c -> liveWaits.value?.takeIf { it.first == mapState.value?.first?.id && Time.now() - it.third < 6 * 3600 }?.let { c.withServerQueues(it.second, Time.now()) } ?: c }
 
     /** Live lift waits from everyone at this ski area (area id, lift id → seconds, fetched at). */
@@ -331,6 +330,8 @@ class AppContainer(app: Application) {
     }
     /** Weather, reports and webcams per ski area (asked when a panel or page opens, never polled). */
     val weather = ConditionsRepository(app, server)
+    /** What the resorts say is open. */
+    val boards = app.pistio.android.data.LiveBoards(app, server)
     /** The Events tab: what's on, what I saved, and the country I live in. */
     val events = EventsRepository(app, server, scope, lastPoint = { tracker.state.value.lastPoint }, keepMap = resorts::keep)
     /** More > Notifications. */
@@ -679,7 +680,7 @@ class AppContainer(app: Application) {
         scope.launch {
             mapState.map { it?.first }.distinctUntilChanged { a, b -> a?.id == b?.id }.collect { m ->
                 if (m != null) {
-                    val hours = LiftHours.today(m, Time.now())
+                    val hours = LiftHours.today(m, Time.now(), boards.of(m.id))
                     Diag.log("area", "loaded", mapOf("id" to m.id, "name" to m.name, "ways" to m.ways.size,
                         "nodes" to m.nodes.size, "pois" to m.pointsOfInterest.size, "hours" to hours.resort.source.key, "liftsWithHours" to hours.ownCount))
                 }
@@ -707,6 +708,9 @@ class AppContainer(app: Application) {
                 val id = mapState.value?.first?.id
                 // Battery: every 2 min while looking or navigating, every 10 min in the pocket, never offline.
                 val busy = friends.foreground || navigator.active.value != null
+                // What the resort says is open. That I'm there goes only with sharing on: the area's name, never where in it.
+                if (id != null) boards.refresh(id, here = settings.current.shareLiveLocation && !tracker.state.value.demo &&
+                    runCatching { autoResort.hereInArea(presence.memory.last?.let { it.coordinate to it.time }) }.getOrNull()?.second == id, looking = busy, keep = true)
                 val recent = liveWaits.value?.let { Time.now() - it.third < 600 } ?: false
                 if (id != null && server.hasSession && Connectivity.isOnline && (busy || !recent) && backoff.ready(Time.now())) {
                     val (status, body) = server.liveQueues(id) ?: (401 to "")

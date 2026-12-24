@@ -1,5 +1,6 @@
 package app.pistio.core.routing
 
+import app.pistio.core.live.LiveBoard
 import app.pistio.core.Coordinate
 import app.pistio.core.Geo
 import app.pistio.core.i18n.Speech
@@ -92,8 +93,10 @@ data class RoutingConditions(
     val queueDelay: Map<String, Double> = emptyMap(),
     /** Lift ids whose [queueDelay] is live (skiers measured or reported it in the last half hour). */
     val liveQueues: Set<String> = emptySet(),
-    /** Closed by official status or verified reports, on top of [app.pistio.core.map.MapWay.status]. */
+    /** Closed for now because skiers say so, on top of [app.pistio.core.map.MapWay.status]. */
     val closedWays: Set<String> = emptySet(),
+    /** What the resort itself says; its closures are [closedByResort]. */
+    val board: LiveBoard? = null,
     /** When each live wait in [queueDelay] was measured (lift way id → epoch s); unknown means just now. */
     val liveWaitAt: Map<String, Double> = emptyMap(),
     /** The usual wait (s) per lift way id per [LiftWaits.slotKey] ("we-21"), from what skiers measured before. */
@@ -111,6 +114,13 @@ data class RoutingConditions(
     /** Ways to go round when another way will do, per way id: how many times longer they count ([Router.options]). */
     internal val wayWeights: Map<String, Double> = emptyMap(),
 ) {
+    /** Closed for now because the resort says so. Apart from [closedWays], so each closure keeps its reason. */
+    val closedByResort: Set<String> by lazy { board?.closedWays(now).orEmpty() }
+
+    /** Closed for now, whoever says so. Not the lifts outside their hours ([liftHours]), nor what's closed for good. */
+    val closedForNow: Set<String> get() = closedWays + closedByResort
+    fun isClosedForNow(wayId: String): Boolean = wayId in closedWays || wayId in closedByResort
+
     /** The same with [ids] gone round wherever there's another way ("avoid the Fortini chair"). */
     fun goingRound(ids: Set<String>): RoutingConditions =
         if (ids.isEmpty()) this else copy(wayWeights = wayWeights + ids.associateWith { GO_ROUND })
@@ -332,7 +342,7 @@ class Router(val map: ResortMap) {
     /** Travel time for this skier, or null when the edge may not be used. */
     fun edgeCost(e: MapEdge, profile: SkierProfile, conditions: RoutingConditions, elapsed: Double, weighted: Boolean = true): Double? {
         val way = map.ways[e.wayId] ?: return null
-        if (way.status == OperatingStatus.CLOSED || way.id in conditions.closedWays) return null
+        if (way.status == OperatingStatus.CLOSED || conditions.isClosedForNow(way.id)) return null
         return when (way.type) {
             WayType.PISTE -> if (!profile.accepts(way.difficulty)) null else e.length / profile.speedOn(way.difficulty) * (if (weighted) profile.weight(way.difficulty) else 1.0)
             WayType.LIFT -> {

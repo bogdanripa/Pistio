@@ -296,7 +296,7 @@ class Navigator(
         if (!offers.due(now)) return
         val router = mapState.value?.second ?: return
         val conditions = conditions()
-        val closed = conditions.closedWays
+        val closed = conditions.closedForNow
         if (!offers.wanted(now, current.route, current.remaining, current.faster, closed)) return
         val alt = router.route(here, ridingLift(here), current.route.destinationNode, profile(), conditions) ?: return
         val offer = offers.offer(now, current.remainingSeconds, current.route, current.remaining, alt, closed, speech()) ?: return
