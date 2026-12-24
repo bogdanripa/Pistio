@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
@@ -133,9 +134,11 @@ class ScreenTourTest {
             shot("03-lift-card-at-the-top")
             rule.onAllNodes(hasTestTag("spot_row"), useUnmergedTree = true)[0].performTouchInput { swipeLeft(right * 0.9f, right * 0.5f) }
             shot("03-not-here-swiped")
+            eachSlopeOnce()
             tapTag("not_here")
             rule.waitFor(hasTestTag("fix_undo"))
             shot("03-not-here-said")
+            eachSlopeOnce()
             tapTag("something_missing")
             rule.waitFor(hasTestTag("missing_send"))
             shot("03-missing")
@@ -177,6 +180,9 @@ class ScreenTourTest {
             tapTag("not_here")
             Thread.sleep(3_000)
             shot("03-route-without-it")
+            rule.onAllNodes(hasTestTag("fix_undo"))[0].performScrollTo() // the lift card's "not here" is listed too
+            down()
+            shot("03-route-without-it-undo")
             vm { it.navigator.stop() }
         }
         // Both are empty pages away from the slopes (t05 and t09 show those); here they have something in them.
@@ -359,6 +365,10 @@ class ScreenTourTest {
         step("report a problem") { reopenMore(); rule.tapText(texts.reportAProblem); shot("09-report-a-problem"); T.device.pressBack() }
         step("better voice") { reopenMore(); rule.tapText(texts.getABetterVoice); shot("09-better-voice") }
         step("delete account") { reopenMore(); rule.tapText(texts.deleteAccount); shot("09-delete-question"); rule.tapText(texts.cancel) }
+        step("skied off the map") {
+            T.inst.runOnMainSync { T.c.newSlopes.demo() }
+            rule.waitFor(hasTestTag("new_slopes_ok")); shot("09-skied-off-the-map"); rule.tapText(texts.newSlopesDont)
+        }
     }
 
     /** Both share buttons of the Founding Skier card, with an earned badge. */
@@ -668,6 +678,12 @@ class ScreenTourTest {
         val d = T.device
         d.swipe(d.displayWidth / 2, (d.displayHeight * from).toInt(), d.displayWidth / 2, (d.displayHeight * to).toInt(), 40)
         d.waitForIdle()
+    }
+
+    /** The slopes at Ahornbahn's top, each on one row under its own name (rows once kept the name of their old place). */
+    private fun eachSlopeOnce() = listOf("Ahorn Nord", "Filzen").forEach { name ->
+        val rows = rule.onAllNodes(hasText(name, substring = true) and hasAnyAncestor(hasTestTag("spot_rows")), useUnmergedTree = true).fetchSemanticsNodes().size
+        check(rows == 1) { "“$name” is on $rows rows at the top" }
     }
 
     private fun down() = swipe(0.75, 0.25)

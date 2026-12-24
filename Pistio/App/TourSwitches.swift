@@ -7,7 +7,7 @@ import Shared
 /// Debug builds started with `-tourLang en` only.
 @MainActor
 enum TourSwitches {
-    static let names = ["en", "ro", "still", "moving"]
+    static let names = ["en", "ro", "still", "moving", "newslopes"]
 
     static func listen() {
         guard let lang = UserDefaults.standard.string(forKey: "tourLang") else { return }
@@ -27,6 +27,8 @@ enum TourSwitches {
         // Sheets and pages come and go at once: a third of the tour was waiting for them to stop moving.
         case "still": UIView.setAnimationsEnabled(false)
         case "moving": UIView.setAnimationsEnabled(true)
+        // The note about slopes skied off the map: it comes once, after a real day.
+        case "newslopes": AppModel.shared.newSlopes.waiting = ""
         default: break
         }
     }

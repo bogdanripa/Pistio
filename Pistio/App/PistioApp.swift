@@ -149,6 +149,7 @@ struct RootView: View {
             ResortPageView(info: item.info) { model.resortPage = nil }
         }
         .modifier(FriendRequestPromptModifier())
+        .background { NewSlopesNote() }
         .sheet(isPresented: Binding(get: { model.friendNudge.afterDay }, set: { model.friendNudge.afterDay = $0 })) {
             AfterDayFriendsSheet().presentationDetents([.large])
         }

@@ -49,6 +49,7 @@ import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
 import { WEBCAM_RETIRED, WEBCAM_SEEDS } from './webcams-seed.js';
 import { ACTIVE_S } from './daystart.js';
 import { closedWayRoutes } from './closedways.js';
+import { foundSlopeRoutes } from './foundslopes.js';
 import { PACE_SCHEMA, paceRoutes } from './pace.js';
 import { PROBLEM_SCHEMA, problemRoutes } from './problems.js';
 import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
@@ -335,6 +336,7 @@ export function createApp({
   messageLimit = createRateLimiter({ max: MESSAGE_RATE, windowMs: 3600 * 1000 }),
   reportLimit = createRateLimiter({ max: 20, windowMs: 3600 * 1000 }),
   problemLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
+  foundLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
   push = createPush(),
   dayStartTiming = {},
   versionTiming = {},
@@ -521,9 +523,10 @@ export function createApp({
   const briefing = briefingRoutes({ q, areaPoints, HttpError, readJson, str, now, push, weather: conditions.weather, ...briefingTiming });
 
   const closedWays = closedWayRoutes({ q, HttpError, readJson, str, now, adminKey: env.RELEASE_KEY, maps, admins, resorts });
+  const foundSlopes = foundSlopeRoutes({ q, HttpError, readJson, str, now, limit: foundLimit, maps, resorts, notifyAdmin });
 
   // The pages under /admin: one part each, and how many things wait on each for a decision (the numbers on the tabs).
-  const desks = { closed: closedWays.staff, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
+  const desks = { closed: closedWays.staff, found: foundSlopes.staff, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
   const overview = overviewReport(q, latestApk);
   const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
     events: { role: 'events', handle: eventStaff },
@@ -572,6 +575,7 @@ export function createApp({
     ...eventForm.routes,
     ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin, admins }),
     ...closedWays.routes,
+    ...foundSlopes.routes,
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
     /** Someone opened a page of the website. Never an error: nobody waits for it. */
@@ -764,6 +768,7 @@ export function createApp({
       await backup.forget(me);
       await groups.forget(me);
       await forgetTelemetry(q, me);
+      await foundSlopes.forget(me);
       await q('UPDATE webcams SET added_by = NULL WHERE added_by = $1', [me]);
       const u = await q('DELETE FROM users WHERE id = $1 RETURNING apple_refresh_token', [me]);
       const refresh = u.rows[0]?.apple_refresh_token;
@@ -1293,6 +1298,7 @@ export function createApp({
     }
   };
   handle.sessions = sessions;
+  handle.foundSlopes = foundSlopes;
   handle.dayStarts = dayStarts;
   handle.versions = versions;
   handle.moderation = moderation;
@@ -1393,6 +1399,9 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     // Sign-ins nobody used for over a year.
     const purgeSessions = () => handle.sessions.purge().catch((e) => console.error('session cleanup:', e.message));
     purgeSessions(); setInterval(purgeSessions, 24 * 3600 * 1000).unref();
+    // Pieces of tracks skied off the map, a year.
+    const purgeFound = () => handle.foundSlopes.purge().catch((e) => console.error('found runs cleanup:', e.message));
+    purgeFound(); setInterval(purgeFound, 24 * 3600 * 1000).unref();
     // Backed-up days of deleted accounts that R2 didn't delete at the time.
     const purgeBackups = () => handle.backup.purge().catch((e) => console.error('backup purge', e.message));
     purgeBackups(); setInterval(purgeBackups, 24 * 3600 * 1000).unref();

@@ -10,7 +10,7 @@ window.Staff = (() => {
   const el = (tag, props = {}, ...kids) => { const x = Object.assign(document.createElement(tag), props); x.append(...kids); return x; };
   /** Every page of /admin: address, name, who may open it (null: any staff), and its number in /api/admin/waiting. */
   const TABS = [
-    ['/admin/', 'Overview', null], ['/admin/events/', 'Events', 'events', 'events'], ['/admin/closed/', 'Closed runs', 'moderation', 'closed'],
+    ['/admin/', 'Overview', null], ['/admin/events/', 'Events', 'events', 'events'], ['/admin/closed/', 'Closed runs', 'moderation', 'closed'], ['/admin/found/', 'New slopes', 'moderation', 'found'],
     ['/admin/webcams/', 'Webcams', 'moderation', 'webcams'], ['/admin/messages/', 'Messages', 'moderation', 'messages'],
     ['/admin/problems/', 'Problems', 'moderation', 'problems'], ['/admin/analytics/', 'Analytics', 'analytics'],
   ];

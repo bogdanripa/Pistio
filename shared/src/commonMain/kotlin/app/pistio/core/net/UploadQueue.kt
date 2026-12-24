@@ -91,7 +91,7 @@ class UploadQueue(
 
     /** Starts a drain: drops what's too old, returns the rest, oldest first. */
     fun begin(now: Double): List<Upload> {
-        items.removeAll { now - it.createdAt > maxAgeS }
+        items.removeAll { now - it.createdAt > if (it.kind == KIND_FOUND_RUNS) KEEP_FOUND_S else maxAgeS }
         draining = true
         roundFailed = false
         return items.toList()
@@ -135,6 +135,9 @@ class UploadQueue(
 
         /** Lift waits measured on the mountain → POST /api/queues. */
         const val KIND_QUEUES = "queues"
+        /** Stretches skied off the map ([app.pistio.core.community.NewSlopes]) → POST /api/found-runs. Not live: they can wait. */
+        const val KIND_FOUND_RUNS = "found-runs"
+        private const val KEEP_FOUND_S = 30 * 86400.0
 
         fun outcome(status: Int): UploadOutcome = when {
             status in 200..299 -> UploadOutcome.SENT
