@@ -199,7 +199,7 @@ final class ScreenTourUITests: XCTestCase {
             app.swipeUp()
             shot("live-report-below")
             addAPlace()
-            close()
+            if el("somethingMissing").exists { close() } // it stopped half way
         }
         // On a short phone the drawer starts as a peek: half way up has the rest of the numbers and Finish.
         if !el("finishSkiDay").exists {
@@ -811,7 +811,9 @@ final class ScreenTourUITests: XCTestCase {
         guard tap(id: "place.RESTAURANT"), tap(id: "placeToilets.SLOPE_LEVEL") else { return }
         typeText(in: el("placeName"), "Rifugio Panoramico al Sole")
         shot("add-a-place-filled-in")
-        app.swipeUp()
+        app.typeText("\n") // Done
+        sleep(1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Done leaves the keyboard over the button")
         guard tap(id: "placeSend") else { return }
         guard here(el("placeAdded"), 10) else { return XCTFail("nothing says it was added") }
         sleep(1)
@@ -821,9 +823,17 @@ final class ScreenTourUITests: XCTestCase {
         XCTAssertTrue(here(el("placeKnown"), 5), "it can be added twice")
         shot("add-a-place-already-there")
         close()
+        close() // the report sheet
+        sleep(1)
+        // Its own card: Undo is there too.
+        Self.turn("ownplace")
+        guard here(el("fixUndo"), 10) else { return XCTFail("its card didn't open") }
+        sleep(1)
+        shot("a-place-of-mine")
         _ = tap(id: "fixUndo")
         sleep(1)
-        XCTAssertFalse(el("placeAdded").exists, "Undo didn't take it back")
+        Self.turn("ownplace")
+        XCTAssertFalse(here(el("fixUndo"), 3), "Undo didn't take it back")
     }
 
     /// Types once the keyboard is up. On a slow machine the first tap can land before the page is ready for it.

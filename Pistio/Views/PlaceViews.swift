@@ -105,7 +105,7 @@ private struct PlaceSheet: View {
     }
 
     @ViewBuilder private func extras(food: Bool, sp: Speech) -> some View {
-        if food { FixField(prompt: sp.texts.placeName, text: $name, limit: 60, lines: 1...3).accessibilityIdentifier("placeName") }
+        if food { FixField(prompt: sp.texts.placeName, text: $name, limit: 60, lines: 1...3, name: true).accessibilityIdentifier("placeName") }
         VStack(alignment: .leading, spacing: 8) {
             Text(food ? sp.texts.placeToilets : sp.texts.placeStairs).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)
             ChipFlow(spacing: 10) {

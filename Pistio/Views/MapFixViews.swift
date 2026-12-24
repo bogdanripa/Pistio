@@ -253,7 +253,7 @@ struct MissingSheet: View {
                             }
                         }
                     }
-                    field(sp.texts.missingName, $label, limit: 60, lines: 1...3).accessibilityIdentifier("missingLabel")
+                    field(sp.texts.missingName, $label, limit: 60, lines: 1...3, name: true).accessibilityIdentifier("missingLabel")
                     if place == nil { field(sp.texts.missingWhere, $note, limit: 300, lines: 2...5).accessibilityIdentifier("missingNote") }
                     FixHint(text: place == nil ? sp.texts.missingFar : lift ? sp.texts.missingDrawsLift : sp.texts.missingDraws)
                     Button {
@@ -278,8 +278,8 @@ struct MissingSheet: View {
 
     private func first(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
-    private func field(_ prompt: String, _ text: Binding<String>, limit: Int, lines: ClosedRange<Int>) -> some View {
-        FixField(prompt: prompt, text: text, limit: limit, lines: lines)
+    private func field(_ prompt: String, _ text: Binding<String>, limit: Int, lines: ClosedRange<Int>, name: Bool = false) -> some View {
+        FixField(prompt: prompt, text: text, limit: limit, lines: lines, name: name)
     }
 
     private func pick(_ text: String, on: Bool, _ color: Color, dot: Bool = false, id: String, action: @escaping () -> Void) -> some View {
@@ -293,6 +293,9 @@ struct FixField: View {
     @Binding var text: String
     let limit: Int
     let lines: ClosedRange<Int>
+    /// A name: Return puts the keyboard away, which covers the button on a small phone.
+    var name = false
+    @FocusState private var typing: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -301,8 +304,12 @@ struct FixField: View {
                 Text(prompt).font(.body(16)).foregroundStyle(Color(uiColor: .placeholderText)).fitLines(nil)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
-            TextField("", text: Binding(get: { text }, set: { text = String($0.prefix(limit)) }), axis: .vertical)
+            TextField("", text: Binding(get: { text }, set: {
+                if name, $0.contains(where: \.isNewline) { typing = false }
+                text = String((name ? $0.filter { !$0.isNewline } : $0).prefix(limit))
+            }), axis: .vertical)
                 .lineLimit(lines).font(.body(16)).accessibilityLabel(prompt)
+                .focused($typing).submitLabel(name ? .done : .return)
         }
             .padding(14).frame(minHeight: 52)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
