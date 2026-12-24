@@ -105,7 +105,7 @@ private fun BoardRows(title: String, rows: List<BoardRow>) {
             Box(Modifier.size(10.dp).background(r.status.dot, CircleShape))
             Spacer(Modifier.width(10.dp))
             // At large text the word goes under the name: side by side, both would break inside words.
-            if (large) Column { RowName(r); RowWords(r) }
+            if (large) Column { RowName(r); RowWords(r, end = false) }
             else {
                 RowName(r, Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
@@ -121,6 +121,7 @@ private fun RowName(r: BoardRow, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RowWords(r: BoardRow, modifier: Modifier = Modifier) {
-    Text(r.words, modifier, color = BoardMuted, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.End)
+private fun RowWords(r: BoardRow, modifier: Modifier = Modifier, end: Boolean = true) {
+    Text(r.words, modifier, color = BoardMuted, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp,
+        textAlign = if (end) TextAlign.End else TextAlign.Start)
 }
