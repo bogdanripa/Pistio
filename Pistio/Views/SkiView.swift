@@ -625,9 +625,21 @@ struct SkiView: View {
                             .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                         }
                     }
-                    Section(model.speech.texts.steps) {
+                    let shown = model.navigator.shownRoute ?? route
+                    Section {
                         @Bindable var nav = model.navigator
-                        RouteStepsView(route: model.navigator.shownRoute ?? route, focus: $nav.focusedLeg)
+                        RouteStepsView(route: shown, focus: $nav.focusedLeg) { model.notHere($0, on: shown) }
+                        // The line said "not here" is gone with the new way: Undo stays a while.
+                        ForEach(MapFixes.shared.justSaid(all: model.contributions.all, resortId: model.map?.id, now: Date().epoch)) { c in
+                            UndoRow(sp: model.speech, undo: { model.undoFix(c, replan: true) }) {
+                                FixHint(text: model.speech.texts.isntHere(name: c.wayId.flatMap { model.map?.ways[$0] }.map { model.speech.shortName(way: $0) } ?? ""))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    } header: {
+                        Text(model.speech.texts.steps)
+                    } footer: {
+                        Text(model.speech.texts.notHereHint)
                     }
                 }
             }

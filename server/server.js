@@ -10,7 +10,7 @@
 import { createShakeMatcher } from './shake.js';
 import crypto from 'node:crypto';
 import { FOUNDER_SCHEMA, founderProgress, attributeSignup, syncBadgeDay, badgeStep, badges, badgeShare } from './founders.js';
-import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
+import { COMMUNITY_SCHEMA, communityRoutes, openRidden } from './community.js';
 import { reports, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
 import { VISITS_SCHEMA, countVisit, forgetVisitors } from './visits.js';
 import { OVERVIEW_SCHEMA, overviewReport, overviewRollup } from './overview.js';
@@ -944,6 +944,7 @@ export function createApp({
         }
       }
       if (stored || longer) queues.forget(area);
+      await openRidden(q, area, me, samples);
       return { ok: true, stored };
     },
 

@@ -111,6 +111,14 @@ class ProblemRepository(filesDir: File, private val server: PistioServer, privat
         }
     }
 
+    /** I took [c] back: what's still waiting about it isn't sent, and if it's gone already, the team hears so. */
+    fun takeBack(c: app.pistio.core.community.Contribution, client: String) {
+        scope.launch(Dispatchers.IO) {
+            val unsent = lock.withLock { outbox.takeBack(c.id).also { if (it) file.writeWhole(outbox.encode()) } }
+            if (!unsent) submit(ProblemReport.takenBack(c, client, app.pistio.core.Time.now()))
+        }
+    }
+
     /** Sends what's waiting, oldest first. After a report, once signed in, and when the connection is back. */
     fun flush() { scope.launch(Dispatchers.IO) { send() } }
 

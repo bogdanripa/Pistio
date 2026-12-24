@@ -205,9 +205,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** "Closed for good?" about [way], from anywhere. It goes to the server at once if it can, else with the next round. */
     fun closedForGood(way: MapWay, answer: ClosedAnswer) {
         val map = map ?: return
+        // One I added myself is only on my map: it goes by taking it back, and nobody else has it to vote on.
+        app.pistio.core.community.MapFixes.added(way, contributions.all.value)?.let {
+            if (answer == ClosedAnswer.CLOSED) undoFix(it)
+            return
+        }
         contributions.closedForGood(way, answer, map, userId)
         Diag.log("report", "closed_for_good", mapOf("answer" to answer.name, "way" to way.id))
         container.sendReports()
+    }
+
+    /** [way] doesn't start at [spot] (the end of [from]): my routes don't send me onto it there, and the team hears. */
+    fun notHere(way: MapWay, spot: Coordinate, from: MapWay?) {
+        val map = map ?: return
+        contributions.submit(app.pistio.core.community.MapFixes.notHere(way, spot, from, map.id, userId, Time.now()))
+        Diag.log("map_fix", "not_here", mapOf("way" to way.id, "from" to from?.id))
+    }
+
+    /** The same about a line of the route's steps: the way there is planned again without it. */
+    fun notHere(leg: app.pistio.core.routing.ItineraryLeg, route: Route) {
+        val map = map ?: return
+        val c = app.pistio.core.community.MapFixes.notHere(leg, route, map, userId, Time.now()) ?: return
+        contributions.submit(c)
+        Diag.log("map_fix", "not_here", mapOf("way" to c.wayId, "from" to "route"))
+    }
+
+    /** A slope or lift the map doesn't have. [start] null: they aren't there and said where in words. */
+    fun addMissing(m: app.pistio.core.community.MissingWay, start: Coordinate?) {
+        val map = map ?: return
+        val at = start ?: map.boundingBox?.center ?: return
+        contributions.submit(app.pistio.core.community.MapFixes.missing(m.copy(placed = start != null), at, map.id, userId, Time.now()))
+        Diag.log("map_fix", "missing", mapOf("lift" to m.lift, "placed" to (start != null), "named" to m.label.isNotEmpty()))
+    }
+
+    /** Undo of [notHere] or [addMissing]. [replan]: said next to a route, which may go that way again. */
+    fun undoFix(c: Contribution, replan: Boolean = false) {
+        if (replan) navigator.replanOnNextMap()
+        contributions.remove(c)
+        container.problems.takeBack(c, container.client)
+        Diag.log("map_fix", "undo", mapOf("kind" to c.kind.name, "way" to c.wayId))
     }
 
     fun submit(kind: ContributionKind, way: MapWay?, value: String) {
