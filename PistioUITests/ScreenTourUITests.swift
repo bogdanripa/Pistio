@@ -293,6 +293,14 @@ final class ScreenTourUITests: XCTestCase {
                 close()
             }
         }
+        if tap("addAFriend"), tap("yesShakePhones") {
+            shot("shake")
+            if tap("tapInsteadOfShaking") { // the tour's phone isn't signed in to the server: "No connection", laid out like "Nobody found"
+                _ = here(app.buttons.matching(NSPredicate(format: "label ==[c] %@", Self.texts["shakeAgain"] as? String ?? "")).firstMatch, 20)
+                shot("shake-again")
+            }
+            if tap(id: "shakeClose") { XCTAssertTrue(el("shakeClose").waitForNonExistence(timeout: 5), "the shake screen didn't close") }
+        }
         Self.turn("moving")
         if tap("addAFriend"), tap("noSendALink") {
             shareSheetStays("share-friend-link", over: "addAFriend")
@@ -554,6 +562,17 @@ final class ScreenTourUITests: XCTestCase {
             shot("resort-page-live-status\(name)")
             pageDown(); shot("resort-page-live-status-below\(name)")
         }
+    }
+
+    /// The shake screen at the largest text: it scrolls, and its way out stays.
+    func test05b_shake_largest_text() {
+        launch(Self.everyday + Self.largest)
+        tab(1)
+        guard tap("addAFriend"), tap("yesShakePhones") else { return }
+        shot("shake-largest-text")
+        pageDown()
+        shot("shake-largest-text-below")
+        if tap(id: "shakeClose") { XCTAssertTrue(el("shakeClose").waitForNonExistence(timeout: 5), "the shake screen didn't close") }
     }
 
     /// The tabs at the largest text.

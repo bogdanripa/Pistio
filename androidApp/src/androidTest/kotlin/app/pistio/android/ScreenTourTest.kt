@@ -307,6 +307,20 @@ class ScreenTourTest {
         }
     }
 
+    /** The shake screen at the largest text: it scrolls, and its way out stays. */
+    @Test fun t05b_shakeLargestText() {
+        T.shell("settings put system font_scale 2.0")
+        start(T.AWAY, "demogroup")
+        step("shake at the largest text") {
+            friends()
+            rule.tapText(texts.addAFriend, substring = true)
+            rule.tapText(texts.yesShakePhones)
+            shot("05-shake-largest-text"); down(); shot("05-shake-largest-text-below")
+            tapTag("shake_close")
+            rule.waitGone(hasTestTag("shake_close"))
+        }
+    }
+
     @Test fun t05_friends() {
         start(T.AWAY, "demogroup")
         step("friends") { friends(); shot("05-friends", rowsMayCut = true); down(); shot("05-friends-below", rowsMayCut = true); down(); shot("05-friends-end", rowsMayCut = true); up(); up() }
@@ -327,7 +341,11 @@ class ScreenTourTest {
             rule.tapText(texts.addAFriend, substring = true)
             rule.tapText(texts.yesShakePhones)
             shot("05-shake")
-            T.device.pressBack()
+            rule.tapText(texts.tapInsteadOfShaking)
+            rule.waitText(texts.shakeAgain) // not signed in to the server: "No connection", laid out like "Nobody found"
+            shot("05-shake-again")
+            tapTag("shake_close")
+            rule.waitGone(hasTestTag("shake_close"))
         }
         step("new group") { rule.tapText(texts.aNewGroup); shot("05-new-group"); T.device.pressBack(); closeKeyboard() }
         step("friend card") {

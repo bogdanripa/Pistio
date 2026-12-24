@@ -12,21 +12,27 @@ import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +51,7 @@ import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -144,51 +151,60 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
 
     FullScreenDialog(onDismissRequest = onDismiss) {
         LightStatusBarIcons()
-        Column(
-            Modifier.fillMaxSize().background(Brand.hero).systemBarsPadding().padding(24.dp).padding(bottom = DialogFoot),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Spacer(Modifier.weight(0.6f))
-            Text(title(phase, sp), color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
-            Text(subtitle(phase, sp), color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
-            when (val p = phase) {
-                is ShakePhase.Found -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    p.people.forEach { person ->
-                        Button(onClick = { confirm(person) }, modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                PersonAvatar(person.name, person.picture, 38)
-                                Text("  " + if (p.people.size == 1) sp.texts.addWithName(person.name) else person.name,
-                                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                Icon(Icons.Filled.PersonAdd, null)
+        BoxWithConstraints(Modifier.fillMaxSize().background(Brand.hero).systemBarsPadding().padding(bottom = DialogFoot)) {
+            Column(
+                // Scrolls only when it has to: a small phone with the largest text.
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp).padding(top = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Spacer(Modifier.weight(0.6f))
+                Text(title(phase, sp), color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
+                Text(subtitle(phase, sp), color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
+                when (val p = phase) {
+                    is ShakePhase.Found -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        p.people.forEach { person ->
+                            Button(onClick = { confirm(person) }, modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    PersonAvatar(person.name, person.picture, 38)
+                                    Text("  " + if (p.people.size == 1) sp.texts.addWithName(person.name) else person.name,
+                                        fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Icon(Icons.Filled.PersonAdd, null)
+                                }
                             }
                         }
+                        TextButton(onClick = { phase = ShakePhase.Ready }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Text(sp.texts.noneOfThemShakeAgain, color = Color.White)
+                        }
                     }
-                    TextButton(onClick = { phase = ShakePhase.Ready }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text(sp.texts.noneOfThemShakeAgain, color = Color.White)
+                    is ShakePhase.Friends -> Button(onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) { Text(sp.texts.done) }
+                    ShakePhase.Nobody, ShakePhase.Failed, is ShakePhase.Declined -> Button(onClick = { phase = ShakePhase.Ready },
+                        colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
+                        Text(sp.texts.shakeAgain)
+                    }
+                    ShakePhase.Ready -> TextButton(onClick = { shook("tap") }) {
+                        Text(sp.texts.tapInsteadOfShaking, color = Color.White.copy(alpha = 0.85f))
+                    }
+                    else -> CircularProgressIndicator(color = Color.White)
+                }
+                Spacer(Modifier.weight(1f))
+                if (phase !is ShakePhase.Friends) {
+                    // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
+                    TextButton(onClick = { qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
+                        Icon(Icons.Filled.QrCode, null, tint = Brand.Teal)
+                        Text("  " + sp.texts.theyDontHavePistioShow, color = Brand.Teal, fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = { onDismiss(); sendLink() }) {
+                        Icon(Icons.Filled.Link, null, tint = Color.White)
+                        Text("  " + sp.texts.notNextToYouSend, color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
-                is ShakePhase.Friends -> Button(onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) { Text(sp.texts.done) }
-                ShakePhase.Nobody, ShakePhase.Failed, is ShakePhase.Declined -> Button(onClick = { phase = ShakePhase.Ready },
-                    colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-                    Text(sp.texts.shakeAgain)
-                }
-                ShakePhase.Ready -> TextButton(onClick = { shook("tap") }) {
-                    Text(sp.texts.tapInsteadOfShaking, color = Color.White.copy(alpha = 0.85f))
-                }
-                else -> CircularProgressIndicator(color = Color.White)
             }
-            Spacer(Modifier.weight(1f))
-            if (phase !is ShakePhase.Friends) {
-                // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
-                TextButton(onClick = { qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
-                    Icon(Icons.Filled.QrCode, null, tint = Brand.Teal)
-                    Text("  " + sp.texts.theyDontHavePistioShow, color = Brand.Teal, fontWeight = FontWeight.Bold)
-                }
-                TextButton(onClick = { onDismiss(); sendLink() }) {
-                    Icon(Icons.Filled.Link, null, tint = Color.White)
-                    Text("  " + sp.texts.notNextToYouSend, color = Color.White, fontWeight = FontWeight.Bold)
+            // The way out, in every state.
+            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).testTag("shake_close")) {
+                Box(Modifier.size(36.dp).background(Brand.Night.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Close, sp.texts.close, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
         }
