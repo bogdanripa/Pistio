@@ -190,4 +190,8 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 
 ## What we've learned
 
-Nothing yet.
+- A board whose data request needs a key from the page's own scripts is closed to us (safety rule 4). Look in the plain HTML
+  of the operator's other pages: the home page can have the day's messages and totals.
+- A "checking your browser" page can come with status 200, and only on some requests. Look inside the first answers, above all
+  one much smaller than the others, before writing a connector. Seen once, stop asking that site: don't retry until it lets you in.
+- A total drawn by a script can say 0 in the HTML, with the real number in a `data-` attribute next to it.
