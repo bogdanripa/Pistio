@@ -148,6 +148,8 @@ final class ScreenTourUITests: XCTestCase {
             sleep(1)
             shot("missing-added")
         }
+        // Taken back, so the walks after this one have the whole map.
+        for _ in 0..<2 where here(el("fixUndo"), 2) { _ = tap(id: "fixUndo", required: false); sleep(1) }
         app.scrollViews.firstMatch.swipeUp()
         shot("slope-card-end")
         for (key, name) in [("nicknameIt", "nickname"), ("fixTheMap", "fix-the-map")] where tap(key, required: false) {

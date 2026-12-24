@@ -1,62 +1,53 @@
 import SwiftUI
 import Shared
 
-/// A row that swipes left to a red "Not here": a short swipe shows the button, a long one does it. VoiceOver offers it
-/// as an action. For rows in a scroll view; a `List` has its own swipe actions.
+/// A row that swipes left to a red "Not here". The swipe is a sideways scroll view of its own, so a finger that starts on
+/// the row still scrolls the page (a drag gesture here held the page still). VoiceOver offers it as an action.
+/// For rows in a scroll view; a `List` has its own swipe actions.
 struct SwipeAway<Content: View>: View {
     let label: String
     let away: () -> Void
     let tap: () -> Void
     @ViewBuilder let content: () -> Content
-    @State private var open = false
-    @State private var width: CGFloat = 1
+    @State private var at: Part? = .row
     @State private var done = 0
-    @GestureState(resetTransaction: Transaction(animation: .snappy)) private var drag: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var button: CGFloat = 112
 
+    private enum Part { case row, button }
+
     var body: some View {
-        let reach = min(button, 180)
-        let x = min(0, (open ? -reach : 0) + drag)
-        content()
-            .contentShape(Rectangle())
-            .onTapGesture { if open { withAnimation(.snappy) { open = false } } else { tap() } }
-            .offset(x: x)
-            .background(alignment: .trailing) {
-                if x < 0 {
-                    ZStack(alignment: .trailing) {
-                        Color.brandSignal
-                        Button(action: go) {
-                            Text(label).font(.body(15, .heavy)).foregroundStyle(Color.brandNight).multilineTextAlignment(.center)
-                                .minimumScaleFactor(0.7).padding(.horizontal, 8)
-                                .frame(width: reach).frame(maxHeight: .infinity).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("notHere")
-                    }
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                content()
+                    .contentShape(Rectangle())
+                    .onTapGesture { if at == .button { withAnimation(.snappy) { at = .row } } else { tap() } }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { tap() }
+                    .accessibilityAction(named: Text(label)) { go() }
+                    .accessibilityIdentifier("spotRow")
+                    .containerRelativeFrame(.horizontal)
+                    .id(Part.row)
+                Button(action: go) {
+                    Text(label).font(.body(15, .heavy)).foregroundStyle(Color.brandNight).multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.7).padding(.horizontal, 8)
+                        .frame(width: min(button, 180)).frame(maxHeight: .infinity).background(Color.brandSignal).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("notHere")
+                .id(Part.button)
             }
-            .clipped()
-            .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { width = g.size.width } })
-            // Alongside the scrolling: only a swipe that is clearly sideways is this row's.
-            .simultaneousGesture(DragGesture(minimumDistance: 18)
-                .updating($drag) { v, moved, _ in
-                    if moved != 0 || abs(v.translation.width) > abs(v.translation.height) * 1.5 { moved = v.translation.width }
-                }
-                .onEnded { v in
-                    guard abs(v.translation.width) > abs(v.translation.height) else { return }
-                    let end = (open ? -reach : 0) + v.translation.width
-                    if end < -width * 0.6 { go() } else { withAnimation(.snappy) { open = end < -reach / 2 } }
-                })
-            .sensoryFeedback(.success, trigger: done)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { tap() }
-            .accessibilityAction(named: Text(label)) { away() }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $at, anchor: .trailing) // the part whose end is at the row's end
+        .scrollIndicators(.hidden)
+        .sensoryFeedback(.success, trigger: done)
     }
 
     private func go() {
         done += 1
-        withAnimation(.snappy) { open = false; away() }
+        withAnimation(.snappy) { at = .row; away() }
     }
 }
 
@@ -80,7 +71,6 @@ struct SpotRows: View {
                             line(r, undo: said)
                         } else if let w = r.ways.first {
                             SwipeAway(label: sp.texts.notHere, away: { away(w) }, tap: { pick(w) }) { line(r, undo: nil) }
-                                .accessibilityIdentifier("spotRow")
                         }
                     }
                 }
