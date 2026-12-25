@@ -102,6 +102,7 @@ struct ReportProblemSheet: View {
             if !sent {
                 Button { Analytics.tap("problem_send", ["kind": kind?.name, "closed": closed]); withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { send() } } label: {
                     Text(sp.texts.sendReport).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1) // it stays over the list: bigger, it hid most choices on an iPhone SE
                 }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
                 .disabled(kind == nil && !closed)

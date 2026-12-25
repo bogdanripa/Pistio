@@ -93,6 +93,7 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle(SettingsWords.shared.guidance(sp: sp), isOn: $settings.voiceGuidance)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // bigger, an iPhone SE splits "Wskazów-ki"
                     Picker(SettingsWords.shared.language(sp: sp), selection: $settings.language) {
                         Text(SettingsWords.shared.phoneDefault(sp: sp)).tag("system")
                         ForEach(Lang.entries, id: \.tag) { Text($0.label).tag($0.tag) }
@@ -321,6 +322,7 @@ private struct BetterVoiceRow: View {
                 HStack(spacing: 12) {
                     Image(systemName: "speaker.wave.2.fill").accessibilityHidden(true)
                     Text(SettingsWords.shared.hearVoice(sp: sp))
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // bigger, an iPhone SE splits "Posłuch-aj"
                 }
                 .frame(minHeight: 44)
             }
