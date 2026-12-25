@@ -114,13 +114,16 @@ export function closuresAfter(before, items, t, stale = false) {
 
 /** A ride counts against a board that gives no time and was read up to this much later: such boards lag. */
 const RIDE_S = 3600;
+/** A board read this many minutes before opening speaks for the day. */
+const EARLY_MIN = 15;
 
 /**
  * What to show and leave out of routes at [t]: the [snapshot]'s items with { closedUntil?, opens?, riddenAt? }.
  * - A real ride ([ridden]: item id -> when) opens a lift again, until a newer word from the board.
  * - Outside its [hours] a lift is closed, unless the resort itself said open after closing time. A slope has no hours of its own:
  *   its "open" from the day just isn't known any more.
- * - An open from before today's opening isn't today's.
+ * - An open from well before today's opening isn't today's. Read in the last quarter of an hour before, it counts: the next read is
+ *   as far away, and a lift would be "not known" just when people get on it.
  * - A board read outside opening hours with not one lift (or slope) open says it's night, not that anything is closed today.
  */
 export function shownNow({ snapshot, closures, ridden = {}, hours = null, tz, t }) {
@@ -139,7 +142,7 @@ export function shownNow({ snapshot, closures, ridden = {}, hours = null, tz, t 
     if (h && (now.localTime < h.opens || now.localTime >= h.closes) && !extended && !(rode && contextAt(rode, tz).localTime >= h.closes)) {
       if (i.kind === 'lift') Object.assign(out, { status: 'closed', opens: h.opens });
       else if (out.status === 'open') out.status = 'unknown';
-    } else if (out.status === 'open' && !rode && (checked.localDate !== now.localDate || (h && checked.localTime < h.opens))) out.status = 'unknown';
+    } else if (out.status === 'open' && !rode && (checked.localDate !== now.localDate || (h && minutesOf(checked.localTime) < minutesOf(h.opens) - EARLY_MIN))) out.status = 'unknown';
     return out;
   });
 }

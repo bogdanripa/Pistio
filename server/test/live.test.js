@@ -311,6 +311,9 @@ test('after closing time an old "open" is gone, and yesterday\'s is not today\'s
   assert.equal(all(33, 0), 'unknown,unknown,unknown'); assert.equal(all(33, 0, { hours: null }), 'unknown,unknown,unknown');
   assert.equal(all(20, 0, { hours: null }), 'open,open,open');
   assert.equal(all(20, 0, { hours: { ...hours, until: '2026-12-21' } }), 'open,open,open');
+  // Read just before opening: said for today. Before it opens it's still closed.
+  assert.equal(all(8, 31, {}, { checkedAt: rome(8, 29) }), 'open,open,open'); assert.equal(all(8, 31, {}, { checkedAt: rome(8, 10) }), 'open,unknown,unknown');
+  assert.equal(all(8, 29, {}, { checkedAt: rome(8, 28) }), 'open,closed,unknown');
   assert.throws(() => checkSpec({ ...SPEC, hours: { area: '16:30-08:30', until: '2027-04-30' } }, 'ska-x'), /hours/);
 });
 
