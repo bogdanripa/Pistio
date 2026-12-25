@@ -191,7 +191,7 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                         Text(sp.texts.shakeAgain)
                     }
                     ShakePhase.Ready -> TextButton(onClick = { shook("tap") }) {
-                        Text(sp.texts.tapInsteadOfShaking, color = Color.White.copy(alpha = 0.85f))
+                        Text(sp.texts.tapInsteadOfShaking, color = Color.White.copy(alpha = 0.85f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                     else -> CircularProgressIndicator(color = Color.White)
                 }

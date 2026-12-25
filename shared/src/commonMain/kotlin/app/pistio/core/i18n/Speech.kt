@@ -175,6 +175,9 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
         else -> list.dropLast(1).joinToString(", ") + texts.listAnd + list.last()
     }
 
+    /** On screen, from 1,000 m: "2.5 km" / "2,5 km". */
+    fun km(m: Double): String = "${((m / 100).roundToInt() / 10.0).toString().replace(".", texts.decimalSeparator)} km"
+
     /** "150 metres", "1.5 kilometres" / "150 de metri", "1,5 kilometri". */
     fun distance(m: Double): String = when {
         m >= 950 -> {

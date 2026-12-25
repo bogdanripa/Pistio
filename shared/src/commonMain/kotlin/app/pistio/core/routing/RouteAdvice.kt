@@ -22,7 +22,7 @@ object RouteAdvice {
 
     /** "3.2 km · 2 lifts". */
     fun detailLine(route: Route, sp: Speech): String {
-        val km = if (route.distance >= 1000) "${(route.distance / 100).roundToInt() / 10.0} km" else "${route.distance.roundToInt()} m"
+        val km = if (route.distance >= 1000) sp.km(route.distance) else "${route.distance.roundToInt()} m"
         val n = lifts(route)
         val l = when (n) { 0 -> sp.texts.noLifts; 1 -> sp.texts.n1Lift; else -> sp.texts.liftsWithN(n) }
         return "$km · $l"
