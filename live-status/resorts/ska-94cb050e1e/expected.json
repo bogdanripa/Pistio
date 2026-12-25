@@ -1,5 +1,5 @@
 {
- "updatedAt": 1798184400,
+ "updatedAt": 1798185600,
  "items": [
   {
    "id": "slope:AIGUILLETTE",
@@ -149,7 +149,7 @@
    "id": "slope:ALPAGE",
    "name": "ALPAGE",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:CASSE DU BOEUF",
@@ -161,67 +161,67 @@
    "id": "slope:ECHAILLON",
    "name": "ECHAILLON",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:FANGEAS",
    "name": "FANGEAS",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:FORET",
    "name": "FORET",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:GENEPI",
    "name": "GENEPI",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:MARTEAU",
    "name": "MARTEAU",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:ROCHER DE L ENFER",
    "name": "ROCHER DE L ENFER",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:TRAFLECHE",
    "name": "TRAFLECHE",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:AYA",
    "name": "AYA",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:CHAUME",
    "name": "CHAUME",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:CORVARIA",
    "name": "CORVARIA",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:JARDIN",
    "name": "JARDIN",
    "kind": "slope",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "slope:ROCHAMOUT",
@@ -377,13 +377,13 @@
    "id": "lift:Télécabine ARAVET",
    "name": "Télécabine ARAVET",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Télésiège CASSE DU BOEUF",
    "name": "Télésiège CASSE DU BOEUF",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Télésiège COTE CHEVALIER",
@@ -401,7 +401,7 @@
    "id": "lift:Téléski AICHE",
    "name": "Téléski AICHE",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Téléski ALPAGE",
@@ -413,37 +413,37 @@
    "id": "lift:Téléski BEZ",
    "name": "Téléski BEZ",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Téléski CHAZELAY",
    "name": "Téléski CHAZELAY",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Téléski MICKEY",
    "name": "Téléski MICKEY",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Tapis CHARMETTES",
    "name": "Tapis CHARMETTES",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Télésiège AYA",
    "name": "Télésiège AYA",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Télésiège BACHAS",
    "name": "Télésiège BACHAS",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Télésiège LAUZIERES",
@@ -455,13 +455,13 @@
    "id": "lift:Téléski CHANTELOUBE",
    "name": "Téléski CHANTELOUBE",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Téléski ECOLE",
    "name": "Téléski ECOLE",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Téléski ETOILE",
@@ -473,7 +473,7 @@
    "id": "lift:Téléski PRE CHABERT",
    "name": "Téléski PRE CHABERT",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Tapis MEA",
@@ -485,13 +485,7 @@
    "id": "lift:Télécabine PONTILLAS",
    "name": "Télécabine PONTILLAS",
    "kind": "lift",
-   "status": "scheduled"
-  },
-  {
-   "id": "lift:Télésiège CLOT GAUTHIER",
-   "name": "Télésiège CLOT GAUTHIER",
-   "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Télésiège VALLONS",
@@ -539,19 +533,13 @@
    "id": "lift:Télécabine RATIER",
    "name": "Télécabine RATIER",
    "kind": "lift",
-   "status": "scheduled"
-  },
-  {
-   "id": "lift:Téléphérique SERRE CHEVALIER",
-   "name": "Téléphérique SERRE CHEVALIER",
-   "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Télésiège BLETONET",
    "name": "Télésiège BLETONET",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Télésiège COMBES",
@@ -575,7 +563,7 @@
    "id": "lift:Télécabine PROREL 1",
    "name": "Télécabine PROREL 1",
    "kind": "lift",
-   "status": "scheduled"
+   "status": "open"
   },
   {
    "id": "lift:Téléski PITCHOUNETS",
@@ -596,38 +584,8 @@
    "status": "scheduled"
   },
   {
-   "id": "lift:Téléski BOIS DES COQS 2",
-   "name": "Téléski BOIS DES COQS 2",
-   "kind": "lift",
-   "status": "scheduled"
-  },
-  {
    "id": "lift:Télésiège CIBOUIT",
    "name": "Télésiège CIBOUIT",
-   "kind": "lift",
-   "status": "scheduled"
-  },
-  {
-   "id": "lift:Télésiège CUCUMELLE",
-   "name": "Télésiège CUCUMELLE",
-   "kind": "lift",
-   "status": "scheduled"
-  },
-  {
-   "id": "lift:Télésiège EYCHAUDA",
-   "name": "Télésiège EYCHAUDA",
-   "kind": "lift",
-   "status": "scheduled"
-  },
-  {
-   "id": "lift:Télésiège YRET",
-   "name": "Télésiège YRET",
-   "kind": "lift",
-   "status": "scheduled"
-  },
-  {
-   "id": "lift:Télésiège GRAND SERRE",
-   "name": "Télésiège GRAND SERRE",
    "kind": "lift",
    "status": "scheduled"
   },
@@ -818,8 +776,8 @@
    "status": "closed"
   },
   {
-   "id": "lift:Téléski BOIS DES COQS 1",
-   "name": "Téléski BOIS DES COQS 1",
+   "id": "lift:Téléphérique SERRE CHEVALIER",
+   "name": "Téléphérique SERRE CHEVALIER",
    "kind": "lift",
    "status": "closed"
   },
@@ -832,6 +790,48 @@
   {
    "id": "lift:Téléski PRE RATIER 2",
    "name": "Téléski PRE RATIER 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège CLOT GAUTHIER",
+   "name": "Télésiège CLOT GAUTHIER",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège CUCUMELLE",
+   "name": "Télésiège CUCUMELLE",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège EYCHAUDA",
+   "name": "Télésiège EYCHAUDA",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège YRET",
+   "name": "Télésiège YRET",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège GRAND SERRE",
+   "name": "Télésiège GRAND SERRE",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Téléski BOIS DES COQS 1",
+   "name": "Téléski BOIS DES COQS 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Téléski BOIS DES COQS 2",
+   "name": "Téléski BOIS DES COQS 2",
    "kind": "lift",
    "status": "closed"
   }

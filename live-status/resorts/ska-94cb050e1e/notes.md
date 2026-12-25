@@ -8,7 +8,8 @@ live piste map). www.serrechevalier.com, without the hyphen, is somebody else's 
   `Disallow: /`. The statuses aren't in the HTML of the resort's own pages.
 - Where its data comes from: the page says "Informations fournies par la station" (given by the resort) and "Source: DigiSnow".
 - Age: "Dernière mise à jour le 25 décembre 2026 à 08:40", Paris time. The resort's Lumiplan bulletin said 8:40 too.
-- Not seen yet: the page after the lifts open at 9:00, so its words for open and how often it changes are still to be checked.
+- How often it changes: the 08:40 page had everything planned or closed. At 9:09 the update was from 9:00, with 16 lifts and 12 slopes
+  open and no word we didn't know. How it behaves in the evening wasn't seen.
 - Words: `ouvert(e)` is open, `fermé(e)` closed, `ouverture prévue` (expected to open) is scheduled. Anything else is unknown.
 - The resort's site says that outside 9:00-16:15 all slopes and lifts show as "prévision d'ouverture". So from 16:15 on, or when the
   update is from another day, `ouverture prévue` is unknown: it's about tomorrow.
