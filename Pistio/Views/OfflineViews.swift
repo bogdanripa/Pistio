@@ -12,7 +12,7 @@ struct OfflineBadge: View {
             let online = Connectivity.shared.online
             let state = OfflineState.companion.of(online: online, areaSaved: model.resorts.isSaved(map.id))
             let ok = state == .availableOffline || state == .offlineReady
-            Label(state.label(sp: model.speech, pending: Int32(model.uploads.pending)),
+            Label(state.label(sp: model.speech, pending: Int32(model.uploads.pending + model.actions.pending)),
                   systemImage: online ? (ok ? "checkmark.icloud.fill" : "icloud.and.arrow.down") : "wifi.slash")
                 .font(.caption.weight(online ? .regular : .bold))
                 .fitLines(2, scale: 0.85)

@@ -253,18 +253,11 @@ internal fun MessageRulesDialog(sp: Speech, onAgree: () -> Unit, onCancel: () ->
         dismissButton = { TextButton(onClick = { Usage.tap("message_rules_cancel"); onCancel() }) { Text(FriendCard.cancel(sp)) } })
 }
 
-/** "Report messages" (when they typed something) and "Block Matei". Both say at once if there's no signal. */
+/** "Report messages" (when they typed something) and "Block Matei". Done at once, signal or not. */
 @Composable
 private fun ReportOrBlockDialog(vm: AppViewModel, person: RequestPerson, canReport: Boolean, sp: Speech, onBlocked: () -> Unit, onClose: () -> Unit) {
     TrackScreen("report_or_block")
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
     var reported by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    fun run(call: suspend () -> Boolean, done: () -> Unit) {
-        busy = true; failed = false
-        scope.launch { val ok = call(); busy = false; if (ok) done() else failed = true }
-    }
     AlertDialog(onDismissRequest = onClose,
         title = { Text(FriendCard.reportOrBlock(sp)) },
         text = {
@@ -272,16 +265,15 @@ private fun ReportOrBlockDialog(vm: AppViewModel, person: RequestPerson, canRepo
                 if (reported) Text(FriendCard.reported(sp), fontWeight = FontWeight.Bold)
                 else if (canReport) Text(FriendCard.reportText(sp))
                 Text(FriendCard.blockText(sp))
-                if (failed) Text(FriendCard.offline(sp), fontWeight = FontWeight.Bold)
             }
         },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
-                if (canReport && !reported) TextButton(enabled = !busy, modifier = Modifier.testTag("report_messages"),
-                    onClick = { Usage.tap("report_messages"); run({ vm.social.reportMessages(person.id) }) { reported = true } }) { Text(FriendCard.report(sp)) }
-                TextButton(enabled = !busy, modifier = Modifier.testTag("block_person"), onClick = {
+                if (canReport && !reported) TextButton(modifier = Modifier.testTag("report_messages"),
+                    onClick = { Usage.tap("report_messages"); vm.social.reportMessages(person.id); reported = true }) { Text(FriendCard.report(sp)) }
+                TextButton(modifier = Modifier.testTag("block_person"), onClick = {
                     Usage.tap("block_person")
-                    run({ vm.social.block(person) }) { vm.container.messages.forget(person.id); onBlocked() }
+                    vm.social.block(person); vm.container.messages.forget(person.id); onBlocked()
                 }) { Text(FriendCard.block(person.name, sp), color = Color(0xFFC22F14)) }
                 TextButton(onClick = { Usage.tap("report_or_block_close"); onClose() }) { Text(if (reported) sp.texts.done else FriendCard.cancel(sp)) }
             }

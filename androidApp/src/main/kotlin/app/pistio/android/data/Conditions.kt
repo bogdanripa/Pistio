@@ -1,5 +1,7 @@
 package app.pistio.android.data
 
+import app.pistio.core.net.ServerApi
+import app.pistio.core.net.UploadQueue
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -75,23 +77,21 @@ class ConditionsRepository(context: Context, private val server: PistioServer) {
 }
 
 /** More > Notifications: one switch per kind, kept on the server (a copy here so it opens offline). */
-class NotificationSettingsRepository(context: Context, private val server: PistioServer) {
+class NotificationSettingsRepository(context: Context, private val server: PistioServer,
+                                     /** The switches I flipped, until the server has heard. */
+                                     private val actions: UploadStore) {
     private val prefs = context.getSharedPreferences("notifyPrefs", Context.MODE_PRIVATE)
     private val _prefs = MutableStateFlow(prefs.getString("prefs", null)?.let { PistioJson.decodeNotificationPrefs(it) } ?: NotifyPrefs())
     val current: StateFlow<NotifyPrefs> = _prefs.asStateFlow()
-    val failed = MutableStateFlow(false)
 
     suspend fun refresh() {
         if (!server.hasSession) return
-        runCatching { server.notificationPrefs() }.getOrNull()?.let(::keep)
+        runCatching { server.notificationPrefs() }.getOrNull()?.let { keep(it.withWaiting(actions.bodies(UploadQueue.KIND_SWITCH))) }
     }
 
-    suspend fun set(type: NotifyType, on: Boolean) {
-        val before = _prefs.value
-        keep(before.with(type, on))
-        runCatching { server.setNotificationPref(type.key, on) }
-            .onSuccess { keep(it); failed.value = false }
-            .onFailure { keep(before); failed.value = true }
+    fun set(type: NotifyType, on: Boolean) {
+        keep(_prefs.value.with(type, on))
+        actions.add(UploadQueue.KIND_SWITCH, ServerApi.setNotificationPref(type.key, on).body.orEmpty(), urgent = true)
     }
 
     private fun keep(p: NotifyPrefs) {

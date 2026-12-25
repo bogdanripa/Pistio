@@ -402,7 +402,6 @@ struct EventDetailView: View {
     @State private var groups = false
     @State private var sent = false
     @State private var reported: Set<String> = []
-    @State private var notReported = false
     @State private var who = false
 
     private enum Problem { case gone, notLoaded }
@@ -554,7 +553,6 @@ struct EventDetailView: View {
         .sheet(isPresented: $sharing) { ShareSheet(items: [words.share(e: e)], what: "event").presentationDetents([.medium, .large]) }
         .sheet(isPresented: $calendar) { AddToCalendar(entry: words.calendar(e: e)) { calendar = false }.ignoresSafeArea() }
         .sheet(isPresented: $who) { WhoIsGoing(friends: friends) }
-        .alert(sp.texts.couldntSendItTryAgain, isPresented: $notReported) { Button(sp.texts.done, role: .cancel) { Analytics.tap("event_not_sent_ok") } }
         .confirmationDialog(sp.texts.sendToAGroup, isPresented: $groups, titleVisibility: .visible) {
             ForEach(myGroups, id: \.id) { g in Button(g.name) { Analytics.tap("event_to_group"); send(e, g, words) } }
             Button(sp.texts.cancel, role: .cancel) { Analytics.tap("event_to_group_cancel") }
@@ -612,7 +610,8 @@ struct EventDetailView: View {
     }
 
     private func report(_ id: String) {
-        Task { if await model.events.report(message: id) { reported.insert(id) } else { notReported = true } }
+        model.events.report(message: id)
+        reported.insert(id)
     }
 
     private func fact(_ name: String, _ value: String) -> some View {

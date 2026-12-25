@@ -136,6 +136,8 @@ final class AppModel {
     let friends: ServerFriendsService
     /// Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live.
     let uploads: UploadStore
+    /// What I did that the server should know: shown at once, sent when there's a signal.
+    let actions: UploadStore
     let newSlopes: NewSlopesStore
     /// One-tap messages with friends ("You OK?", "Wait for me"): sent through `uploads`, received by push.
     let messages: QuickMessageStore
@@ -196,14 +198,15 @@ final class AppModel {
         backup = DayBackupStore(server: server, logbook: logbook)
         weather = ConditionsStore(server: server)
         boards = LiveBoardStore(server: server)
-        notificationSettings = NotificationSettings(server: server)
+        actions = UploadStore.actions(server)
+        notificationSettings = NotificationSettings(server: server, actions: actions)
         let resorts = self.resorts
-        events = EventsStore(server: server) { await resorts.keep($0) }
+        events = EventsStore(server: server, actions: actions) { await resorts.keep($0) }
         friends = ServerFriendsService(server: server)
         uploads = UploadStore(server: server)
         newSlopes = NewSlopesStore(settings: settings, uploads: uploads)
         messages = QuickMessageStore(uploads: uploads, server: server)
-        social = SocialStore(server: server)
+        social = SocialStore(server: server, actions: actions)
         account.server = server
         let account = self.account
         backup.user = {
@@ -339,6 +342,10 @@ final class AppModel {
             // Friends' names and messages in Notification Center.
             UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         }
+        actions.before = { [weak self] u in
+            if u.kind == UploadQueue.companion.KIND_HOW_IS_IT { await self?.friends.locateForReport() }
+        }
+        actions.onResult = { [weak self] u, status in self?.actionWent(u, status) }
         social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
         social.onChange = { [weak self] in self?.friendNudgeIfReady?.refresh() }
         social.onSocialReply = { [weak self] raw in self?.messages.merge(socialReply: raw) }
@@ -446,6 +453,26 @@ final class AppModel {
         if (try? await server.setNotificationPref("friendDays", settings.notifyFriendDays)) != nil {
             UserDefaults.standard.set(true, forKey: "notifyFriendDaysSynced")
         }
+    }
+
+    /// "How is it?": shown as said at once. False: only from where I'm skiing now.
+    func reportHowItIs(_ kind: ReportKind) -> Bool {
+        guard let from = friends.reportFrom else { return false }
+        actions.add(ServerApi.shared.reportCondition(kind: kind, from: from))
+        return true
+    }
+
+    private func actionWent(_ u: Upload, _ status: Int) {
+        let refused = UploadQueue.companion.outcome(status: Int32(status)) == .dropped
+        switch u.kind {
+        case SocialChange.companion.KIND: social.went(u.body, status: status, lang: speech.lang)
+        case UploadQueue.companion.KIND_HOW_IS_IT:
+            // What skiers say, mine with it.
+            if (200..<300).contains(status), let info = resorts.currentInfo { Task { await weather.load(conditionsQuery(info), force: true) } }
+        case UploadQueue.companion.KIND_SWITCH: if refused { Task { await notificationSettings.refresh() } }
+        default: break
+        }
+        if refused { Diag.log("sync", "action_refused", ["kind": u.kind, "status": status], level: "warn") }
     }
 
     /// The app came to the front: requests put off with "Later" are asked about again, and fresh ones fetched.
@@ -628,6 +655,7 @@ final class AppModel {
 
     /// No account on this phone: friends, groups, chats and shared rides go. Ski days, maps and settings stay.
     private func forgetPeople() {
+        actions.clear()
         social.clear()
         messages.clear()
         newSlopes.forget()

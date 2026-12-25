@@ -36,7 +36,7 @@ import java.util.TimeZone
  * what fits me, so where I am never leaves it. Asked when the app opens, at most every half hour; never polled.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class EventsRepository(private val context: Context, private val server: PistioServer, private val scope: CoroutineScope,
+class EventsRepository(private val context: Context, private val server: PistioServer, private val actions: UploadStore, private val scope: CoroutineScope,
                        private val lastPoint: () -> TrackPoint?, private val keepMap: suspend (ResortInfo) -> Unit) {
     /** [failed]: the last try to get the list didn't work. [who]: where I may be, only on this phone. */
     data class State(val book: EventBook, val loading: Boolean = false, val failed: Boolean = false, val who: Whereabouts = Whereabouts(book.home))
@@ -164,18 +164,9 @@ class EventsRepository(private val context: Context, private val server: PistioS
         scope.launch { syncAccount(); keepMaps() }
     }
 
-    /** "Report" on a message from an organizer: staff look at it. False: it didn't get there. */
-    suspend fun report(messageId: String): Boolean {
-        if (demo != null) return true
-        return try {
-            server.reportEventMessage(messageId)
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Diag.log("events", "report_failed", mapOf("status" to PistioServer.status(e)), "warn")
-            false
-        }
+    /** "Report" on a message from an organizer: staff look at it. */
+    fun report(messageId: String) {
+        if (demo == null) actions.add(app.pistio.core.net.ServerApi.reportEventMessage(messageId))
     }
 
     /** The list is on screen: no dot for these, and no notice about them any more. */

@@ -292,16 +292,14 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
 @Composable
 fun BlockedSection(vm: AppViewModel, sp: Speech) {
     val blocked by vm.social.blocked.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    var failed by remember { mutableStateOf(false) }
     if (blocked.isEmpty()) return
     FriendCardHeading(FriendCard.blockedTitle(sp))
     blocked.forEach { p ->
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("blocked_person"), verticalAlignment = Alignment.CenterVertically) {
             PersonAvatar(p.name, p.picture, 40, androidx.compose.ui.graphics.Color.Gray, 2)
             Text(p.name, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
-            TextButton(onClick = { Usage.tap("unblock"); scope.launch { failed = !vm.social.unblock(p) } }) { Text(FriendCard.unblock(sp)) }
+            TextButton(onClick = { Usage.tap("unblock"); vm.social.unblock(p) }) { Text(FriendCard.unblock(sp)) }
         }
     }
-    Text(if (failed) FriendCard.offline(sp) else FriendCard.unblockNote(sp), style = MaterialTheme.typography.bodySmall)
+    Text(FriendCard.unblockNote(sp), style = MaterialTheme.typography.bodySmall)
 }

@@ -103,7 +103,7 @@ struct GroupMembersView: View {
         .sheet(isPresented: $meeting) { MeetUpView(crew: g.memberIds) }
         .sheet(isPresented: $adding) {
             FriendPickerSheet(title: sp.texts.addTo(name: g.name), action: sp.texts.add,
-                              exclude: Set(g.memberIds)) { ids in model.social.addMembers(g, friendIds: ids, lang: sp.lang) }
+                              exclude: Set(g.memberIds)) { ids in model.social.addMembers(g, friendIds: ids) }
         }
         .sheet(isPresented: Binding(get: { shareText != nil }, set: { if !$0 { shareText = nil } })) {
             if let shareText { ShareSheet(items: [shareText], what: "group").presentationDetents([.medium, .large]) }
@@ -113,13 +113,13 @@ struct GroupMembersView: View {
             Button(sp.texts.save) {
                 Analytics.tap("group_rename_save")
                 let n = newName.trimmingCharacters(in: .whitespaces)
-                if !n.isEmpty { model.social.rename(g, to: n, lang: sp.lang) }
+                if !n.isEmpty { model.social.rename(g, to: n) }
             }
             Button(sp.texts.cancel, role: .cancel) { Analytics.tap("group_rename_cancel") }
         }
         .alert(removing.map { sp.texts.removeFromTheGroup(name: $0.name) } ?? "",
                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { m in
-            Button(sp.texts.removeFromGroup, role: .destructive) { Analytics.tap("member_remove_confirm"); model.social.removeMember(g, userId: m.id, lang: sp.lang) }
+            Button(sp.texts.removeFromGroup, role: .destructive) { Analytics.tap("member_remove_confirm"); model.social.removeMember(g, userId: m.id) }
             Button(sp.texts.cancel, role: .cancel) { Analytics.tap("member_remove_cancel") }
         }
         .alert(model.social.groupNote ?? "", isPresented: Binding(get: { model.social.groupNote != nil },

@@ -3,6 +3,10 @@ package app.pistio.core.notify
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Lang
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonObject
 
 /*
  * Notification settings (More › Notifications) and the words for the notices added in build 27. The server
@@ -84,6 +88,14 @@ data class NotifyPrefs(
         NotifyType.BRIEFING -> briefing
         NotifyType.EVENTS -> events; NotifyType.EVENTS_NEW -> eventsNew; NotifyType.EVENT_REMINDERS -> eventReminders
         NotifyType.EVENT_MESSAGES -> eventMessages
+    }
+
+    /** With the switches I flipped that the server hasn't heard yet: the bodies waiting to go, oldest first. */
+    fun withWaiting(bodies: List<String>): NotifyPrefs = bodies.fold(this) { p, body ->
+        runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull().orEmpty().entries.fold(p) { q, (key, on) ->
+            val t = NotifyType.entries.firstOrNull { it.key == key }
+            if (t == null) q else q.with(t, (on as? JsonPrimitive)?.booleanOrNull ?: q.isOn(t))
+        }
     }
 
     fun with(t: NotifyType, on: Boolean): NotifyPrefs = when (t) {

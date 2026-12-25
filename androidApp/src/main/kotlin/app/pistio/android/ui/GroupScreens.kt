@@ -212,17 +212,17 @@ private fun GroupMembersScreen(vm: AppViewModel, g: SkiGroup, onPerson: (String)
         ), Modifier.navigationBarsPadding(),
     )
     if (adding) FriendPickerDialog(vm, sp, sp.texts.addTo(g.name), sp.texts.add, g.memberIds.toSet(),
-        onDismiss = { adding = false }) { vm.social.addMembers(g, it, sp.lang); adding = false }
+        onDismiss = { adding = false }) { vm.social.addMembers(g, it); adding = false }
     if (renaming) {
         var name by remember { mutableStateOf(g.name) }
         AlertDialog(onDismissRequest = { renaming = false }, title = { Text(sp.texts.renameTheGroup) },
             text = { OutlinedTextField(name, { name = it }, singleLine = true) },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { Usage.tap("group_rename_save"); vm.social.rename(g, name.trim(), sp.lang); renaming = false }) { Text(sp.texts.save) } },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { Usage.tap("group_rename_save"); vm.social.rename(g, name.trim()); renaming = false }) { Text(sp.texts.save) } },
             dismissButton = { TextButton(onClick = { Usage.tap("group_rename_cancel"); renaming = false }) { Text(sp.texts.cancel) } })
     }
     removing?.let { m ->
         AlertDialog(onDismissRequest = { removing = null }, title = { Text(sp.texts.removeFromTheGroup(m.name)) },
-            confirmButton = { TextButton(onClick = { Usage.tap("member_remove_confirm"); removing = null; vm.social.removeMember(g, m.id, sp.lang) }) { Text(sp.texts.removeFromGroup, color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { Usage.tap("member_remove_confirm"); removing = null; vm.social.removeMember(g, m.id) }) { Text(sp.texts.removeFromGroup, color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { Usage.tap("member_remove_cancel"); removing = null }) { Text(sp.texts.cancel) } })
     }
     if (leaving) AlertDialog(onDismissRequest = { leaving = false }, title = { Text(sp.texts.leave(g.name)) },

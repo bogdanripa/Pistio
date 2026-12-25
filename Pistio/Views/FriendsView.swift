@@ -51,7 +51,7 @@ struct FriendsView: View {
                             Text(s.text).font(.body(13)).foregroundStyle(.secondary)
                             Button(crew == nil ? sp.texts.startACrew : sp.texts.addToTheCrew) {
                                 Analytics.tap("start_crew")
-                                if let crew { model.social.addMembers(crew, friendIds: s.friendIds, lang: sp.lang) }
+                                if let crew { model.social.addMembers(crew, friendIds: s.friendIds) }
                                 else { model.social.createGroup(name: s.groupName, friendIds: s.friendIds, meId: model.userId,
                                                                 meName: model.settings.displayName, activate: true) }
                             }

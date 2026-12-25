@@ -188,13 +188,6 @@ class PistioServer(context: Context) {
         return PistioJson.decodeSendRequest(raw) to raw
     }
 
-    /** The raw reply carries friends, groups and the requests left. */
-    suspend fun answerFriendRequest(id: String, accept: Boolean): String = ask(ServerApi.answerFriendRequest(id, accept))
-
-    suspend fun seenAcceptedRequest(id: String): String = ask(ServerApi.seenAcceptedRequest(id))
-
-    suspend fun cancelFriendRequest(id: String): String = ask(ServerApi.cancelFriendRequest(id))
-
     suspend fun putPushToken(token: String, lang: String, build: Int, channel: String?) {
         ask(ServerApi.putPushToken(token, "android", null, lang, build, channel, receipts = false, tz = java.util.TimeZone.getDefault().id))
         synchronized(signOutsLock) { if (signOuts.isNotEmpty()) signOuts = SignOut.keepPush(signOuts) }
@@ -202,29 +195,10 @@ class PistioServer(context: Context) {
 
     suspend fun deletePushToken(token: String) { runCatching { ask(ServerApi.deletePushToken(token)) } }
 
-    suspend fun removeFriend(id: String) { ask(ServerApi.removeFriend(id)) }
-
-    /** The raw reply lists who I blocked. */
-    suspend fun block(userId: String): String = ask(ServerApi.block(userId))
-
-    suspend fun unblock(userId: String): String = ask(ServerApi.unblock(userId))
-
-    suspend fun reportMessages(id: String, userId: String) { ask(ServerApi.reportMessages(id, userId)) }
-
     // Groups
 
     suspend fun createGroup(id: String, name: String, memberIds: List<String>): SocialGraph =
         ServerReply.social(ask(ServerApi.createGroup(id, name, memberIds)))
-
-    suspend fun addGroupMembers(groupId: String, memberIds: List<String>): SocialGraph =
-        ServerReply.social(ask(ServerApi.addGroupMembers(groupId, memberIds)))
-
-    suspend fun removeGroupMember(groupId: String, userId: String): SocialGraph =
-        ServerReply.social(ask(ServerApi.removeGroupMember(groupId, userId)))
-
-    suspend fun renameGroup(groupId: String, name: String): SocialGraph = ServerReply.social(ask(ServerApi.renameGroup(groupId, name)))
-
-    suspend fun leaveGroup(id: String) { ask(ServerApi.leaveGroup(id)) }
 
     suspend fun groupLink(groupId: String, reset: Boolean = false): Invite =
         ServerReply.groupLink(ask(ServerApi.groupLink(groupId, reset)), groupId, app.pistio.core.Time.now())
@@ -238,20 +212,15 @@ class PistioServer(context: Context) {
     suspend fun conditions(q: app.pistio.core.conditions.ConditionsAsk): app.pistio.core.conditions.ResortConditions =
         PistioJson.decodeConditions(ask(ServerApi.conditions(q))) ?: throw Error(0, "bad_reply")
 
-    suspend fun reportCondition(kind: app.pistio.core.conditions.ReportKind) { ask(ServerApi.reportCondition(kind)) }
-
     suspend fun suggestWebcam(name: String, at: Coordinate, url: String, isImage: Boolean) {
         ask(ServerApi.suggestWebcam(name, at, url, isImage))
     }
-
-    suspend fun reportWebcam(id: String, problem: app.pistio.core.conditions.WebcamProblem) { ask(ServerApi.reportWebcam(id, problem)) }
 
     // Events
 
     suspend fun events(): String = ask(ServerApi.events())
     suspend fun event(slug: String): String = ask(ServerApi.event(slug))
     suspend fun savedEvents(): String = ask(ServerApi.savedEvents())
-    suspend fun reportEventMessage(id: String) { ask(ServerApi.reportEventMessage(id)) }
     suspend fun saveEvent(id: String, on: Boolean, friends: Boolean) { ask(ServerApi.saveEvent(id, on, friends)) }
     suspend fun sawEvents(ids: List<String>) { ask(ServerApi.sawEvents(ids)) }
     suspend fun homeCountry(): String? = ServerReply.country(ask(ServerApi.homeCountry()))
@@ -319,9 +288,12 @@ class PistioServer(context: Context) {
     suspend fun pickShake(id: String): SocialGraph? = ServerReply.pickedShake(ask(ServerApi.pickShake(id)))
 
     /** A JSON body to [path]: the HTTP status, 0 when there was no answer (offline, timeout), 401 without a session. */
-    suspend fun post(path: String, body: String, method: String = "POST"): Int {
+    suspend fun post(path: String, body: String, method: String = "POST"): Int = send(ServerCall(method, path, body))
+
+    /** The same for any [call] with my session. */
+    suspend fun send(call: ServerCall): Int {
         val t = token ?: return 401
-        val (status, reply) = send(ServerCall(method, path, body), t) ?: return 0
+        val (status, reply) = send(call, t) ?: return 0
         if (status == 401) sessionLost(t, reply)
         return status
     }

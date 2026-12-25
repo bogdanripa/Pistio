@@ -53,6 +53,8 @@ export const WEBCAM_REASONS = ['broken', 'wrong_place', 'private', 'other'];
 export const REPORT_TTL_S = 3 * 3600;
 export const REPORT_EVERY_S = 20 * 60;
 export const HERE_S = 30 * 60;
+/** How far someone can have skied from a report that waited for a signal. */
+const SAME_DAY_M = 20000;
 /** Default radius of a ski area around its middle; the phone sends its own (from the area's outline) as r. */
 export const NEAR_M = 6000;
 /** A small area's camera often stands just outside its lifts and slopes (the car park, the village): look this far at least. */
@@ -206,7 +208,11 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
       };
     },
 
-    /** "How is it?" { kind }: only from someone skiing here now (their position, never one they send). */
+    /**
+     * "How is it?" { kind, lat?, lon?, alt?, at? }: only from someone skiing here now, by the position we have of them.
+     * A report can wait for a signal, so it says where and when it was made; that counts only near that position, on the
+     * same ski day. Older apps send just the kind.
+     */
     'POST /api/conditions/reports': async (req, me) => {
       const b = await readJson(req);
       if (!REPORT_KINDS.includes(b.kind)) throw new HttpError(400, 'bad_kind');
@@ -215,8 +221,15 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
       const t = now();
       const loc = (await q('SELECT lat, lon, alt, updated_at, paused, day_start FROM locations WHERE user_id = $1', [me])).rows[0];
       if (!loc || loc.paused || loc.day_start === null || loc.updated_at < t - HERE_S || (loc.lat === 0 && loc.lon === 0)) throw new HttpError(403, 'not_on_the_slopes');
-      const recent = (await q('SELECT 1 FROM condition_reports WHERE user_id = $1 AND kind = $2 AND at > $3', [me, b.kind, t - REPORT_EVERY_S])).rowCount;
-      if (!recent) await q('INSERT INTO condition_reports (user_id, lat, lon, alt, kind, at) VALUES ($1, $2, $3, $4, $5, $6)', [me, loc.lat, loc.lon, loc.alt, b.kind, t]);
+      let from = { lat: loc.lat, lon: loc.lon, alt: loc.alt }; let at = t;
+      if (b.at !== undefined) {
+        const p = point(b.lat, b.lon, b.alt); at = Math.min(Number(b.at), t);
+        if (!p || !Number.isFinite(at)) throw new HttpError(400, 'bad_place');
+        if (at < Math.max(loc.day_start, t - REPORT_TTL_S) || distanceM(p, loc) > SAME_DAY_M) throw new HttpError(403, 'not_on_the_slopes');
+        from = { ...p, alt: p.alt ?? null };
+      }
+      const recent = (await q('SELECT 1 FROM condition_reports WHERE user_id = $1 AND kind = $2 AND at > $3 AND at < $4', [me, b.kind, at - REPORT_EVERY_S, at + REPORT_EVERY_S])).rowCount;
+      if (!recent) await q('INSERT INTO condition_reports (user_id, lat, lon, alt, kind, at) VALUES ($1, $2, $3, $4, $5, $6)', [me, from.lat, from.lon, from.alt, b.kind, at]);
       return { ok: true };
     },
 

@@ -229,7 +229,7 @@ struct ReportsBlock: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
-        .sheet(isPresented: $asking) { HowIsItSheet(info: info).presentationDetents([.medium]) }
+        .sheet(isPresented: $asking) { HowIsItSheet().presentationDetents([.medium]) }
     }
 }
 
@@ -237,9 +237,8 @@ struct ReportsBlock: View {
 struct HowIsItSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let info: ResortInfo
     @State private var message: String?
-    @State private var sending = false
+    @State private var sent = false
 
     var body: some View { trackedBody.tracked("HowIsItSheet") }
 
@@ -254,7 +253,7 @@ struct HowIsItSheet: View {
                         Button { Analytics.tap("how_is_it_send", ["kind": k.name]); send(k) } label: {
                             Text(k.label(lang: sp.lang).capitalized).font(.body(14, .semibold)).frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.bordered).disabled(sending)
+                        .buttonStyle(.bordered).disabled(sent)
                     }
                 }
                 if let message { Text(message).font(.body(14, .semibold)).foregroundStyle(Color.brandInk) }
@@ -269,21 +268,13 @@ struct HowIsItSheet: View {
 
     private func send(_ k: ReportKind) {
         let sp = model.speech
-        sending = true
+        guard model.reportHowItIs(k) else { message = sp.texts.reportsComeFromSkiersOn; return }
+        sent = true
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        message = Connectivity.shared.online ? sp.texts.thanks : sp.texts.savedOfflineWellSendIt
         Task {
-            defer { sending = false }
-            do {
-                await model.friends.locateForReport()
-                try await model.server.reportCondition(k)
-                message = sp.texts.thanksOthersSeeItNow
-                await model.weather.load(model.conditionsQuery(info), force: true)
-                try? await Task.sleep(for: .seconds(1.2))
-                dismiss()
-            } catch {
-                message = PistioServer.status(of: error) == 403
-                    ? sp.texts.reportsComeFromSkiersOn
-                    : sp.texts.couldntSendItTryAgain
-            }
+            try? await Task.sleep(for: .seconds(1.2))
+            dismiss()
         }
     }
 }
@@ -374,7 +365,8 @@ struct WebcamCarousel: View {
                     Button(p.label(s: sp)) {
                         Analytics.tap("webcam_problem", ["id": reporting?.id, "problem": p.name])
                         guard let w = reporting else { return }
-                        Task { try? await model.server.reportWebcam(w.id, p); reported = true }
+                        model.actions.add(ServerApi.shared.reportWebcam(id: w.id, problem: p))
+                        reported = true
                     }
                 }
             }

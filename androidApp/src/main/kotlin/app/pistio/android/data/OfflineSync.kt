@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import app.pistio.android.Diag
 import app.pistio.core.Time
 import app.pistio.core.net.Backoff
+import app.pistio.core.net.ServerCall
 import app.pistio.core.net.UploadQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -77,15 +78,22 @@ object Connectivity {
  * Uploads that wait for a connection (Shared [UploadQueue]): lift waits measured on the mountain today. Saved after
  * every change, so a relaunch neither loses nor repeats them. A batch goes about once an hour, at "Finish day", or
  * right away for live data, and only when online; failures back off (1 min to 30 min).
+ *
+ * A second one holds what I did ([actions]: remove a friend, leave a group, "How is it?", a notification switch): the app
+ * shows it at once and never waits for the server. Apart, so none of them can hold up a "Need help".
  */
-class UploadStore(context: Context, private val server: PistioServer, private val scope: CoroutineScope) {
-    private val queue = UploadQueue(intervalS = 3600.0, maxItems = 1000, maxAgeS = 12 * 3600.0)
-    private val file = File(context.filesDir, "sync/uploads.json")
+class UploadStore(context: Context, private val server: PistioServer, private val scope: CoroutineScope,
+                  name: String = "uploads.json", maxAgeS: Double = 12 * 3600.0) {
+    private val queue = UploadQueue(intervalS = 3600.0, maxItems = 1000, maxAgeS = maxAgeS)
+    private val file = File(context.filesDir, "sync/$name")
     private val lock = Mutex()
     private val _pending = MutableStateFlow(0)
     val pending: StateFlow<Int> = _pending.asStateFlow()
     /** Each upload's answer (HTTP status, 0 for none), for whoever queued it (quick messages mark theirs sent). */
     @Volatile var onResult: (app.pistio.core.net.Upload, Int) -> Unit = { _, _ -> }
+
+    /** Before one goes out. */
+    var before: suspend (app.pistio.core.net.Upload) -> Unit = {}
 
     init {
         queue.load(runCatching { file.readText() }.getOrNull())
@@ -101,6 +109,21 @@ class UploadStore(context: Context, private val server: PistioServer, private va
             drain()
         }
     }
+
+    /** Something I did, as the call it takes (a POST). On the main thread. */
+    fun add(call: ServerCall) {
+        queue.add(call, Time.now()); save()
+        tick()
+    }
+
+    /** What waits under [kind], oldest first. */
+    fun bodies(kind: String): List<String> = queue.bodies(kind)
+
+    /** Signed out: nothing of it goes out any more. */
+    fun clear() { queue.drop(queue.kinds); save() }
+
+    /** Sends what can go now, after what's already on its way. */
+    suspend fun settle() = drain()
 
     /** Signed out: what these [kinds] still had to send goes. On the main thread, like everything here. */
     fun drop(kinds: Set<String>) { queue.drop(kinds); save() }
@@ -120,10 +143,14 @@ class UploadStore(context: Context, private val server: PistioServer, private va
         var sent = 0
         for (u in queue.begin(Time.now())) {
             if (!queue.has(u)) continue
-            val status = server.post(path(u.kind), u.body)
+            before(u)
+            if (!queue.has(u)) continue
+            // One this version can't read any more counts as refused.
+            val status = UploadQueue.call(u)?.let { server.send(it) } ?: 400
+            val goOn = queue.result(u, status, Time.now())
             runCatching { onResult(u, status) }
             if (status in 200..299) sent++
-            if (!queue.result(u, status, Time.now())) {
+            if (!goOn) {
                 Diag.log("sync", "upload_paused", mapOf("status" to status, "left" to queue.size,
                     "retryInS" to queue.backoff.waitS(Time.now()).toInt()), if (Backoff.isTransient(status)) "debug" else "warn")
                 break
@@ -138,14 +165,14 @@ class UploadStore(context: Context, private val server: PistioServer, private va
         _pending.value = queue.size
         runCatching {
             file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, "uploads.json.tmp")
+            val tmp = File(file.parentFile, "${file.name}.tmp")
             tmp.writeText(queue.encode())
             tmp.renameTo(file)
         }
     }
 
-    private fun path(kind: String): String = when (kind) {
-        UploadQueue.KIND_QUEUES -> "/api/queues"
-        else -> "/api/$kind"
+    companion object {
+        fun actions(context: Context, server: PistioServer, scope: CoroutineScope) =
+            UploadStore(context, server, scope, "actions.json", UploadQueue.KEEP_ACTIONS_S)
     }
 }

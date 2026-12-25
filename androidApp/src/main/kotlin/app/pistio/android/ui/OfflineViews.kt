@@ -54,6 +54,7 @@ fun SearchStatus(vm: AppViewModel, sp: Speech) {
     val map by vm.mapState.collectAsStateWithLifecycle()
     val online by Connectivity.online.collectAsStateWithLifecycle()
     val pending by vm.container.uploads.pending.collectAsStateWithLifecycle()
+    val actions by vm.container.actions.pending.collectAsStateWithLifecycle()
     val id = map?.first?.id ?: return
     val state = OfflineState.of(online, vm.resorts.isSaved(id))
     val ok = state == OfflineState.AVAILABLE_OFFLINE || state == OfflineState.OFFLINE_READY
@@ -62,7 +63,7 @@ fun SearchStatus(vm: AppViewModel, sp: Speech) {
         Icon(if (!online) Icons.Filled.WifiOff else if (ok) Icons.Filled.CloudDone else Icons.Filled.CloudDownload, null,
             Modifier.size(14.dp), tint = tint)
         Spacer(Modifier.width(5.dp))
-        Text(state.label(sp, pending), style = MaterialTheme.typography.bodySmall, fontWeight = if (online) null else FontWeight.Bold, color = tint)
+        Text(state.label(sp, pending + actions), style = MaterialTheme.typography.bodySmall, fontWeight = if (online) null else FontWeight.Bold, color = tint)
     }
 }
 

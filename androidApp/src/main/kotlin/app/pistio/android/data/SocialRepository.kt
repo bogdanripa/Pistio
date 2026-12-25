@@ -4,6 +4,9 @@ import app.pistio.core.PistioCore
 import app.pistio.core.PistioJson
 import app.pistio.core.Time
 import app.pistio.core.i18n.Lang
+import app.pistio.core.net.ServerApi
+import app.pistio.core.net.UploadOutcome
+import app.pistio.core.net.UploadQueue
 import app.pistio.core.social.AcceptOutcome
 import app.pistio.core.social.AcceptResult
 import app.pistio.core.social.Alias
@@ -15,6 +18,7 @@ import app.pistio.core.social.SkiGroup
 import app.pistio.core.social.GroupMember
 import app.pistio.core.social.SkiModeState
 import app.pistio.core.social.SocialBook
+import app.pistio.core.social.SocialChange
 import app.pistio.core.social.SocialGraph
 import app.pistio.core.social.FriendRequest
 import app.pistio.core.social.FriendRequestPrompt
@@ -38,7 +42,9 @@ data class InviteWelcome(val invite: Invite, val result: AcceptResult, val text:
  * friends on both phones, and the server's friend list wins on every sync. What changes and when is
  * decided in the shared [SocialBook]; here are the files, the calls and what the screens watch. Main thread.
  */
-class SocialRepository(dir: File, private val server: PistioServer, private val scope: CoroutineScope) {
+class SocialRepository(dir: File, private val server: PistioServer, private val scope: CoroutineScope,
+                       /** What I did, on its way to the server: shown here at once, sent when there's a signal. */
+                       private val actions: UploadStore) {
     private val graphFile = File(dir, "social.json")
     private val requestsFile = File(dir, "requests.json")
     private val dayPrefs = File(dir, "friend-days-seen.txt")
@@ -46,7 +52,8 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
 
     private val book: SocialBook = SocialBook(text(graphFile), text(requestsFile),
         text(dayPrefs)?.lines()?.filter { it.isNotBlank() }?.toSet().orEmpty(), readMode(),
-        if (FakeRequests.on()) FakeRequests.requests(Time.now()) else null) { changed(it) }
+        if (FakeRequests.on()) FakeRequests.requests(Time.now()) else null,
+        waiting = { actions.bodies(SocialChange.KIND) }, send = { actions.add(SocialChange.KIND, it, urgent = true) }) { changed(it) }
 
     /** Saved and shown. */
     private fun changed(part: SocialBook.Part) {
@@ -100,20 +107,18 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     /** "Bogdan wants to be your friend" → Accept / Decline. */
     fun answer(r: FriendRequest, accept: Boolean, lang: Lang) {
         app.pistio.android.Usage.tap("friend_request_answer", mapOf("accept" to accept))
-        val name = r.from?.name.orEmpty()
-        book.answered(r)
+        book.answered(r, accept)
         app.pistio.android.Diag.log("friends", if (accept) "request_accepted" else "request_declined")
-        if (FakeRequests.on()) { if (accept) requestNote.value = FriendRequestPrompt.accepted(name, lang); return }
-        val account = book.account
-        scope.launch {
-            try {
-                book.reply(server.answerFriendRequest(r.id, accept), account)
-                if (accept && account == book.account) requestNote.value = FriendRequestPrompt.accepted(name, lang)
-            } catch (e: Exception) {
-                app.pistio.android.Diag.log("friends", "request_answer_failed", mapOf("status" to PistioServer.status(e)), "warn")
-                sync(null)
-            }
-        }
+        if (FakeRequests.on() && accept) requestNote.value = FriendRequestPrompt.accepted(r.from?.name.orEmpty(), lang)
+    }
+
+    /** The server answered [status] to something I did. After the last one a sync shows what it made of them. */
+    fun went(change: String, status: Int, lang: Lang) {
+        val outcome = UploadQueue.outcome(status)
+        if (outcome != UploadOutcome.SENT && outcome != UploadOutcome.DROPPED) return
+        if (outcome == UploadOutcome.DROPPED) app.pistio.android.Diag.log("friends", "change_refused", mapOf("status" to status), "warn")
+        book.wentThrough(change, ok = outcome == UploadOutcome.SENT)?.let { requestNote.value = FriendRequestPrompt.accepted(it, lang) }
+        if (book.nothingWaiting) scope.launch { sync(null) }
     }
 
     /** "Filip started skiing" notes already shown here (kept on this phone; no call to the server). */
@@ -129,17 +134,12 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     fun acceptedSeen(r: FriendRequest) {
         book.acceptedSeen(r)
         app.pistio.android.Diag.log("friends", "accepted_seen")
-        if (FakeRequests.on()) return
-        scope.launch { runCatching { server.seenAcceptedRequest(r.id) } }
     }
 
     /** The sender takes a request back ("Waiting for Sergiu" → Cancel). */
     fun cancel(r: FriendRequest) {
         book.cancelled(r)
         app.pistio.android.Diag.log("friends", "request_cancelled")
-        if (FakeRequests.on()) return
-        val account = book.account
-        scope.launch { runCatching { server.cancelFriendRequest(r.id) }.getOrNull()?.let { book.reply(it, account) } }
     }
 
     /** Sends a request to someone from "people you skied near" or by exact email; returns (ok, what to tell the sender). */
@@ -200,6 +200,8 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     suspend fun sync(meName: String?) {
         if (!server.hasSession) return
         runCatching {
+            // What I did goes first, so the answer has it.
+            withContext(Dispatchers.Main.immediate) { actions.settle() }
             if (meName != null) server.setName(meName)
             for (i in book.openInvites(Time.now())) if (i in book.graph.sentInvites) runCatching { server.registerInvite(i) }
             for (g in book.pendingGroups) pushGroup(g.id)
@@ -280,21 +282,13 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
         }
     }
 
-    private fun groupCall(lang: Lang, block: suspend () -> SocialGraph) {
-        val account = book.account
-        scope.launch {
-            runCatching { block() }.onSuccess { st -> book.server(st.friends, st.groups, account) }
-                .onFailure { if (account == book.account) groupNote.value = offline(lang) }
-        }
+    fun addMembers(group: SkiGroup, friendIds: List<String>) {
+        if (friendIds.isNotEmpty()) book.addMembers(group.id, friendIds)
     }
 
-    fun addMembers(group: SkiGroup, friendIds: List<String>, lang: Lang) {
-        if (friendIds.isNotEmpty()) groupCall(lang) { server.addGroupMembers(group.id, friendIds) }
-    }
+    fun removeMember(group: SkiGroup, userId: String) = book.removeMember(group.id, userId)
 
-    fun removeMember(group: SkiGroup, userId: String, lang: Lang) = groupCall(lang) { server.removeGroupMember(group.id, userId) }
-
-    fun rename(group: SkiGroup, name: String, lang: Lang) = groupCall(lang) { server.renameGroup(group.id, name) }
+    fun rename(group: SkiGroup, name: String) = book.renameGroup(group.id, name)
 
     /** The text to share (a WhatsApp group, say): the group's link with a line about it. Null offline. */
     suspend fun groupLinkMessage(group: SkiGroup, reset: Boolean = false, lang: Lang): String? {
@@ -339,52 +333,26 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     fun removeFriend(id: String) {
         app.pistio.android.Usage.tap("friend_remove", emptyMap())
         book.removeFriend(id)
-        scope.launch { runCatching { server.removeFriend(id) } }
     }
 
-    /** Block [person] on the server, then here. False when the server couldn't be reached (nothing changes then). */
-    suspend fun block(person: RequestPerson): Boolean = blockCall("block", person) { server.block(person.id) }.also { ok ->
-        if (ok) withContext(Dispatchers.Main.immediate) { book.removeFriend(person.id) }
+    fun block(person: RequestPerson) {
+        app.pistio.android.Usage.tap("friend_block")
+        book.block(person)
+        app.pistio.android.Diag.log("friends", "blocked")
     }
 
     /** Takes the block back. It doesn't make us friends again. */
-    suspend fun unblock(person: RequestPerson): Boolean = blockCall("unblock", person) { server.unblock(person.id) }
-
-    private suspend fun blockCall(what: String, person: RequestPerson, call: suspend () -> String): Boolean {
-        app.pistio.android.Usage.tap("friend_$what")
-        // Demo friends live on this phone only.
-        if (book.isDemo(person.id)) {
-            book.blockDemo(person, what == "block")
-            return true
-        }
-        val account = book.account
-        return try {
-            val raw = call()
-            withContext(Dispatchers.Main.immediate) { book.blockedReply(raw, account) }
-            app.pistio.android.Diag.log("friends", "${what}ed")
-            true
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            app.pistio.android.Diag.log("friends", "${what}_failed", mapOf("status" to PistioServer.status(e)), "warn")
-            false
-        }
+    fun unblock(person: RequestPerson) {
+        app.pistio.android.Usage.tap("friend_unblock")
+        book.unblock(person)
+        app.pistio.android.Diag.log("friends", "unblocked")
     }
 
-    /** Report what [userId] typed to me. False when the server couldn't be reached. */
-    suspend fun reportMessages(userId: String): Boolean {
+    /** Report what [userId] typed to me. */
+    fun reportMessages(userId: String) {
         app.pistio.android.Usage.tap("friend_report")
-        if (book.isDemo(userId)) return true
-        return try {
-            server.reportMessages(app.pistio.core.social.QuickMessages.newId(), userId)
-            app.pistio.android.Diag.log("messages", "reported")
-            true
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            app.pistio.android.Diag.log("messages", "report_failed", mapOf("status" to PistioServer.status(e)), "warn")
-            false
-        }
+        if (!book.isDemo(userId)) actions.add(ServerApi.reportMessages(app.pistio.core.social.QuickMessages.newId(), userId))
+        app.pistio.android.Diag.log("messages", "reported")
     }
 
     /** Testing and demos only: make someone a friend directly. */
@@ -395,7 +363,6 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     fun leaveGroup(id: String) {
         app.pistio.android.Usage.tap("group_leave", emptyMap())
         book.leaveGroup(id, Time.now())
-        scope.launch { runCatching { server.leaveGroup(id) } }
     }
 
     fun addAlias(resortId: String, wayId: String, phrase: String, scope: AliasScope, groupId: String?, meId: String, meName: String): Alias {

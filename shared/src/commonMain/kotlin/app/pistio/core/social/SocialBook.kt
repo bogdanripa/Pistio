@@ -16,6 +16,10 @@ class SocialBook(
     mode: SkiModeState,
     /** Made-up requests for screenshots: shown, never saved and never replaced by the server's. */
     private val madeUp: FriendRequests?,
+    /** What I did that the server hasn't heard yet ([SocialChange.encode]), oldest first: the upload queue's. */
+    private val waiting: () -> List<String>,
+    /** Puts one more there, to go out when there's a signal. */
+    private val send: (String) -> Unit,
     /** Called after each change, to save that part and show it. */
     private val changed: (Part) -> Unit,
 ) {
@@ -91,11 +95,31 @@ class SocialBook(
         if (reply.status == "accepted") reply(raw, account)
     }
 
-    // ---------------------------------------------------------------- what I did
+    // ---------------------------------------------------------------- what I did: shown at once, sent when it can be
 
-    fun answered(r: FriendRequest) = set(requests.withoutIncoming(r.id))
-    fun acceptedSeen(r: FriendRequest) = set(requests.withoutAccepted(r.id))
-    fun cancelled(r: FriendRequest) = set(requests.withoutOutgoing(r.id))
+    fun answered(r: FriendRequest, accept: Boolean) = act(SocialChange.Answer(r.id, accept, r.from?.name.orEmpty()))
+    fun acceptedSeen(r: FriendRequest) = act(SocialChange.SeenAccepted(r.id))
+    fun cancelled(r: FriendRequest) = act(SocialChange.CancelRequest(r.id))
+
+    private fun act(c: SocialChange, tell: Boolean = true) {
+        if (tell && madeUp == null) send(c.encode())
+        val g = c.on(graph); val r = c.on(requests); val b = c.on(blocked)
+        if (g != graph) save(g)
+        if (r != requests) save(r)
+        if (b != blocked) save(b)
+    }
+
+    /**
+     * The server answered one of [waiting] for good. The name of who is now my friend, when that was a request I
+     * accepted. Once none is left, a sync brings what the server made of them.
+     */
+    fun wentThrough(change: String, ok: Boolean): String? =
+        (SocialChange.decode(change) as? SocialChange.Answer)?.takeIf { ok && it.accept }?.name
+
+    val nothingWaiting: Boolean get() = waiting().isEmpty()
+
+    private fun <T> withWaiting(said: T, on: SocialChange.(T) -> T): T =
+        waiting().mapNotNull { SocialChange.decode(it) }.fold(said) { now, c -> c.on(now) }
 
     fun daysSeen(list: List<FriendSkiing>) {
         val all = seenDays + list.map { it.id }
@@ -118,17 +142,25 @@ class SocialBook(
     val pendingGroups: List<SkiGroup> get() = graph.groups.filter { it.pending }
     fun openInvites(now: Double): List<Invite> = graph.sentInvites.filter { it.expiresAt > now }
 
-    fun removeFriend(id: String) = set(graph.removeFriend(id))
+    fun removeFriend(id: String) = act(SocialChange.RemoveFriend(id), tell = !isDemo(id))
+    fun block(person: RequestPerson) = act(SocialChange.Block(person), tell = !isDemo(person.id))
+    fun unblock(person: RequestPerson) = act(SocialChange.Unblock(person.id), tell = !isDemo(person.id))
 
     fun leaveGroup(id: String, now: Double) {
         if (mode.groupId == id) choose(null, now)
-        set(graph.leaveGroup(id))
+        change(id, SocialChange.LeaveGroup(id))
     }
 
-    /** Demo friends live on this phone only: blocked and unblocked here. */
+    fun renameGroup(id: String, name: String) = change(id, SocialChange.RenameGroup(id, name))
+    fun removeMember(id: String, userId: String) = change(id, SocialChange.RemoveMember(id, userId))
+    fun addMembers(id: String, friendIds: List<String>) = change(id, SocialChange.AddMembers(id,
+        graph.friends.filter { it.id in friendIds }.map { GroupMember(it.id, it.name, it.picture) }))
+
+    /** A group the server doesn't have yet goes there as it is now; one made up for a demo never does. */
+    private fun change(groupId: String, c: SocialChange) = act(c, tell = !isDemo(groupId) && pendingGroup(groupId) == null)
+
+    /** Demo friends and groups live on this phone only. */
     fun isDemo(id: String): Boolean = id.startsWith("demo-")
-    fun blockDemo(person: RequestPerson, block: Boolean) =
-        setBlocked(blocked.filter { it.id != person.id } + if (block) listOf(person) else emptyList())
 
     // ---------------------------------------------------------------- who I ski with
 
@@ -162,12 +194,12 @@ class SocialBook(
     fun clear() {
         account++
         synced = false
-        set(SocialGraph())
-        if (madeUp == null) set(FriendRequests())
+        save(SocialGraph())
+        if (madeUp == null) save(FriendRequests())
         seenDays = emptySet()
         changed(Part.SEEN_DAYS)
         set(SkiModeState())
-        setBlocked(emptyList())
+        save(emptyList())
     }
 
     /** Screenshots and demos only: shown, never saved. */
@@ -177,12 +209,16 @@ class SocialBook(
         this.blocked = blocked
     }
 
-    private fun set(g: SocialGraph) {
+    private fun set(g: SocialGraph) = save(withWaiting(g) { on(it) })
+    private fun set(r: FriendRequests) = save(withWaiting(r) { on(it) })
+    private fun setBlocked(list: List<RequestPerson>) = save(withWaiting(list) { on(it) })
+
+    private fun save(g: SocialGraph) {
         graph = g
         changed(Part.GRAPH)
     }
 
-    private fun set(r: FriendRequests) {
+    private fun save(r: FriendRequests) {
         requests = r
         changed(Part.REQUESTS)
     }
@@ -192,7 +228,7 @@ class SocialBook(
         changed(Part.MODE)
     }
 
-    private fun setBlocked(list: List<RequestPerson>) {
+    private fun save(list: List<RequestPerson>) {
         blocked = list
         changed(Part.BLOCKED)
     }

@@ -37,6 +37,8 @@ final class SocialStore {
     private(set) var blocked: [RequestPerson] = []
 
     @ObservationIgnored let server: PistioServer
+    /// What I did, on its way to the server: shown here at once, sent when there's a signal.
+    @ObservationIgnored private let actions: UploadStore
     /// Called with friends who appeared in a sync (someone opened my invite on their phone).
     @ObservationIgnored var onNewFriends: ([Shared.Friend]) -> Void = { _ in }
     /// Called after the friends or groups change (synced, added, removed).
@@ -45,14 +47,18 @@ final class SocialStore {
     @ObservationIgnored var onSocialReply: (String) -> Void = { _ in }
     @ObservationIgnored private let dir = FileStore.directory("social")
 
-    init(server: PistioServer) { self.server = server }
+    init(server: PistioServer, actions: UploadStore) {
+        self.server = server
+        self.actions = actions
+    }
 
     @ObservationIgnored private lazy var book: SocialBook = {
         let d = UserDefaults.standard
         return SocialBook(graph: FileStore.readText(graphURL), requests: FileStore.readText(requestsURL), seenDays: Set(d.stringArray(forKey: "seenFriendDays") ?? []),
-                          mode: Self.loadMode(), madeUp: madeUp) { [weak self] part in
-            self?.changed(part)
-        }
+                          mode: Self.loadMode(), madeUp: madeUp,
+                          waiting: { [actions] in actions.bodies(SocialChange.companion.KIND) },
+                          send: { [actions] in actions.add(kind: SocialChange.companion.KIND, body: $0, urgent: true) },
+                          changed: { [weak self] part in self?.changed(part) })
     }()
     private var now: Double { Date().epoch }
 
@@ -130,23 +136,20 @@ final class SocialStore {
 
     /// "Bogdan wants to be your friend" → Accept / Decline.
     func answer(_ r: FriendRequest, accept: Bool, lang: Lang) {
-        let name = r.from?.name ?? ""
-        book.answered(r: r)
+        book.answered(r: r, accept: accept)
         Diag.log("friends", accept ? "request_accepted" : "request_declined")
-        guard !fake else {
-            if accept { requestNote = FriendRequestPrompt.shared.accepted(name: name, lang: lang) }
-            return
+        if fake, accept { requestNote = FriendRequestPrompt.shared.accepted(name: r.from?.name ?? "", lang: lang) }
+    }
+
+    /// The server answered [status] to something I did. After the last one a sync shows what it made of them.
+    func went(_ change: String, status: Int, lang: Lang) {
+        let outcome = UploadQueue.companion.outcome(status: Int32(status))
+        guard outcome == .sent || outcome == .dropped else { return }
+        if outcome == .dropped { Diag.log("friends", "change_refused", ["status": status], level: "warn") }
+        if let name = book.wentThrough(change: change, ok: outcome == .sent) {
+            requestNote = FriendRequestPrompt.shared.accepted(name: name, lang: lang)
         }
-        let server = self.server, account = book.account
-        Task {
-            do {
-                book.reply(raw: try await server.answerFriendRequest(r.id, accept: accept), account: account)
-                if accept, account == book.account { requestNote = FriendRequestPrompt.shared.accepted(name: name, lang: lang) }
-            } catch {
-                Diag.log("friends", "request_answer_failed", ["status": PistioServer.status(of: error)], level: "warn")
-                await sync(meName: nil)
-            }
-        }
+        if book.nothingWaiting { Task { await sync(meName: nil) } }
     }
 
     /// "Filip started skiing" was shown.
@@ -159,18 +162,12 @@ final class SocialStore {
     func acceptedSeen(_ r: FriendRequest) {
         book.acceptedSeen(r: r)
         Diag.log("friends", "accepted_seen")
-        guard !fake else { return }
-        let server = self.server
-        Task { _ = try? await server.seenAcceptedRequest(r.id) }
     }
 
     /// The sender takes back a request ("Waiting for Sergiu" → Cancel).
     func cancel(_ r: FriendRequest) {
         book.cancelled(r: r)
         Diag.log("friends", "request_cancelled")
-        guard !fake else { return }
-        let server = self.server, account = book.account
-        Task { if let s = try? await server.cancelFriendRequest(r.id) { book.reply(raw: s, account: account) } }
     }
 
     /// Sends a request to someone from "people you skied near" or by exact email; returns what to tell the sender.
@@ -236,6 +233,8 @@ final class SocialStore {
     /// made offline). Called at launch and when the app comes back to the foreground.
     func sync(meName: String?) async {
         guard server.hasSession else { return }
+        // What I did goes first, so the answer has it.
+        await actions.settle()
         if let meName { try? await server.setName(meName) }
         for i in book.openInvites(now: now) where graph.sentInvites.contains(where: { $0.id == i.id }) { try? await server.register(i) }
         for g in book.pendingGroups { await pushGroup(g.id) }
@@ -312,28 +311,13 @@ final class SocialStore {
         }
     }
 
-    private func groupCall(_ lang: Lang, _ call: @escaping () async throws -> SocialGraph) {
-        let account = book.account
-        Task {
-            do {
-                let st = try await call()
-                book.server(friends: st.friends, groups: st.groups, account: account)
-            } catch { if account == book.account { groupNote = Self.offline(lang) } }
-        }
+    func addMembers(_ group: SkiGroup, friendIds: [String]) {
+        if !friendIds.isEmpty { book.addMembers(id: group.id, friendIds: friendIds) }
     }
 
-    func addMembers(_ group: SkiGroup, friendIds: [String], lang: Lang) {
-        guard !friendIds.isEmpty else { return }
-        groupCall(lang) { [server] in try await server.addGroupMembers(group.id, memberIds: friendIds) }
-    }
+    func removeMember(_ group: SkiGroup, userId: String) { book.removeMember(id: group.id, userId: userId) }
 
-    func removeMember(_ group: SkiGroup, userId: String, lang: Lang) {
-        groupCall(lang) { [server] in try await server.removeGroupMember(group.id, userId: userId) }
-    }
-
-    func rename(_ group: SkiGroup, to name: String, lang: Lang) {
-        groupCall(lang) { [server] in try await server.renameGroup(group.id, name: name) }
-    }
+    func rename(_ group: SkiGroup, to name: String) { book.renameGroup(id: group.id, name: name) }
 
     /// The text to share (a WhatsApp group, say): the group's link with a line about it. Nil offline.
     func groupLinkMessage(_ group: SkiGroup, reset: Bool = false, lang: Lang) async -> String? {
@@ -383,57 +367,27 @@ final class SocialStore {
 
     func removeFriend(_ id: String) {
         book.removeFriend(id: id)
-        let server = self.server
-        Task { try? await server.removeFriend(id) }
     }
 
-    /// Block [person] on the server, then here. False when the server couldn't be reached (nothing changes then).
-    func block(_ person: RequestPerson) async -> Bool {
-        // Demo friends live on this phone only.
-        if book.isDemo(id: person.id) { book.blockDemo(person: person, block: true); return true }
-        let account = book.account
-        do {
-            book.blockedReply(raw: try await server.block(person.id), account: account)
-            book.removeFriend(id: person.id)
-            Diag.log("friends", "blocked")
-            return true
-        } catch {
-            Diag.log("friends", "block_failed", ["status": PistioServer.status(of: error)], level: "warn")
-            return false
-        }
+    func block(_ person: RequestPerson) {
+        book.block(person: person)
+        Diag.log("friends", "blocked")
     }
 
     /// Takes the block back. It doesn't make us friends again.
-    func unblock(_ person: RequestPerson) async -> Bool {
-        if book.isDemo(id: person.id) { book.blockDemo(person: person, block: false); return true }
-        let account = book.account
-        do {
-            book.blockedReply(raw: try await server.unblock(person.id), account: account)
-            Diag.log("friends", "unblocked")
-            return true
-        } catch {
-            Diag.log("friends", "unblock_failed", ["status": PistioServer.status(of: error)], level: "warn")
-            return false
-        }
+    func unblock(_ person: RequestPerson) {
+        book.unblock(person: person)
+        Diag.log("friends", "unblocked")
     }
 
-    /// Report what [userId] typed to me. False when the server couldn't be reached.
-    func reportMessages(_ userId: String) async -> Bool {
-        if book.isDemo(id: userId) { return true }
-        do {
-            try await server.reportMessages(id: QuickMessages.shared.doNewId(), userId: userId)
-            Diag.log("messages", "reported")
-            return true
-        } catch {
-            Diag.log("messages", "report_failed", ["status": PistioServer.status(of: error)], level: "warn")
-            return false
-        }
+    /// Report what [userId] typed to me.
+    func reportMessages(_ userId: String) {
+        if !book.isDemo(id: userId) { actions.add(ServerApi.shared.reportMessages(id: QuickMessages.shared.doNewId(), userId: userId)) }
+        Diag.log("messages", "reported")
     }
 
     func leaveGroup(_ id: String) {
         book.leaveGroup(id: id, now: now)
-        let server = self.server
-        Task { try? await server.leaveGroup(id) }
     }
 
     @discardableResult
