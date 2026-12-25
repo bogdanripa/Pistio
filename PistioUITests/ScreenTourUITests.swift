@@ -723,7 +723,7 @@ final class ScreenTourUITests: XCTestCase {
             XCTAssertFalse(el("previewDirections").isEnabled, "nothing is chosen yet")
             shot("preview-pick\(name)")
             _ = tap(id: "previewArrows")
-            // Far out in the valley, then the question and the picker again.
+            // Far out in the valley, then out by the X and in again.
             for _ in 0..<4 { _ = tap(id: "previewZoomOut"); sleep(1) }
             let tooFar = Self.texts["previewTooFar"] as? String
             for _ in 0..<6 where el("previewHint").label != tooFar {
@@ -735,8 +735,10 @@ final class ScreenTourUITests: XCTestCase {
             XCTAssertEqual(el("previewHint").label, tooFar, "still near the slopes")
             XCTAssertFalse(el("previewDirections").isEnabled, "a start, far from the slopes")
             shot("preview-too-far\(name)")
-            guard tap(id: "previewBack"), tap(id: "previewChoose"), here(el("previewDirections"), 10) else { return XCTFail("no picker the second time") }
+            guard tap(id: "previewClose"), here(el("takeMeTop"), 10) else { return XCTFail("the X didn't go back to the card") }
+            guard tap(id: "takeMeTop"), tap(id: "previewChoose"), here(el("previewDirections"), 10) else { return XCTFail("no picker the second time") }
             sleep(3)
+            _ = tap(id: "previewArrows")
             // The map under the pin, by hand; then by the buttons if that spot is no good.
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.42))
             from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25)), withVelocity: .slow, thenHoldForDuration: 0.3)

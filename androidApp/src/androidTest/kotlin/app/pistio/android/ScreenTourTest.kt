@@ -745,6 +745,15 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("preview_pin"), 10_000)
             Thread.sleep(2_000)
             shot("19-preview-pick$name")
+            // The X: back to the card, as Cancel does.
+            tapTag("preview_close")
+            rule.waitFor(hasTestTag("take_me_top"), 10_000)
+            check(state() == null) { "the X left the preview open" }
+            tapTag("take_me_top")
+            rule.waitFor(hasTestTag("preview_ask"), 10_000)
+            tapTag("preview_choose")
+            rule.waitFor(hasTestTag("preview_pin"), 10_000)
+            Thread.sleep(1_000)
             tapTag("preview_arrows")
             underPin(Coordinate(near.latitude - 0.12, near.longitude - 0.12))
             rule.waitUntil(15_000) { state()?.spot == app.pistio.core.routing.PreviewSpot.TOO_FAR }

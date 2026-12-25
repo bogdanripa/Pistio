@@ -212,7 +212,7 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
                 NightPanel {
                     when (p.step) {
                         PreviewStep.ASK -> Ask(sp, p, onIgnore = preview::ignoreClosed, onChoose = preview::choose, onCancel = ::cancel)
-                        PreviewStep.PICK -> Pick(sp, p, startOnly = arrows && short && density.fontScale >= 1.15f, onBack = preview::back) {
+                        PreviewStep.PICK -> Pick(sp, p, startOnly = arrows && short && density.fontScale >= 1.15f, onClose = ::cancel) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             preview.confirm()
                         }
@@ -337,15 +337,25 @@ private fun ColumnScope.Ask(sp: Speech, p: PreviewState, onIgnore: (Boolean) -> 
 }
 
 @Composable
-private fun ColumnScope.Pick(sp: Speech, p: PreviewState, startOnly: Boolean, onBack: () -> Unit, onConfirm: () -> Unit) {
-    Words {
-        End(sp.texts.previewStart, p.startLine(sp), Brand.Teal, "preview_start")
-        // With the arrows open on a short phone there's only room for the start; the flag is on the map.
-        if (!startOnly) End(sp.texts.previewDestination, p.destinationName(sp).replaceFirstChar { it.uppercase() }, Color.White, "preview_destination")
+private fun ColumnScope.Pick(sp: Speech, p: PreviewState, startOnly: Boolean, onClose: () -> Unit, onConfirm: () -> Unit) {
+    Row(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+        Column(Modifier.weight(1f)) { Words {
+            End(sp.texts.previewStart, p.startLine(sp), Brand.Teal, "preview_start")
+            // With the arrows open on a short phone there's only room for the start; the flag is on the map.
+            if (!startOnly) End(sp.texts.previewDestination, p.destinationName(sp).replaceFirstChar { it.uppercase() }, Color.White, "preview_destination")
+        } }
+        CloseCorner(sp, onClose)
     }
     Spacer(Modifier.size(12.dp))
     Primary(sp.texts.previewGetDirections, "preview_directions", enabled = p.spot == PreviewSpot.READY, onClick = onConfirm)
-    Quiet(sp.texts.back, "preview_back", Modifier.fillMaxWidth(), onBack)
+}
+
+/** The X in the panel's top corner. */
+@Composable
+private fun CloseCorner(sp: Speech, onClick: () -> Unit) = IconButton(onClick, Modifier.offset(x = 10.dp, y = (-10).dp).testTag("preview_close")) {
+    Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.Filled.Close, sp.texts.close, Modifier.size(20.dp), tint = Color.White)
+    }
 }
 
 /** "START / Near Chalet Kaya". */
@@ -367,11 +377,7 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
             Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp, modifier = Modifier.testTag("preview_label"))
             if (route != null) Text(RouteAdvice.about(route.duration), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = Color.White, modifier = Modifier.testTag("preview_time"))
         }
-        IconButton(preview::done, Modifier.offset(x = 10.dp, y = (-10).dp).testTag("preview_close")) {
-            Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, sp.texts.close, Modifier.size(20.dp), tint = Color.White)
-            }
-        }
+        CloseCorner(sp, preview::done)
     }
     Words {
         if (route != null) {

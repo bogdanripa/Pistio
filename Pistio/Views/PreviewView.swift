@@ -281,13 +281,15 @@ private struct PreviewScreen: View {
 
     private var pick: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Words {
-                end(sp.texts.previewStart, p.startLine(sp: sp), .brandTeal, "previewStart")
-                // With the arrows open on a short phone there's only room for the start; the flag is on the map.
-                if !(arrows && whole.height < 640 && typeSize >= .xxLarge) { end(sp.texts.previewDestination, sentence(p.destinationName(sp: sp)), .white, "previewDestination") }
+            HStack(alignment: .top, spacing: 8) {
+                Words {
+                    end(sp.texts.previewStart, p.startLine(sp: sp), .brandTeal, "previewStart")
+                    // With the arrows open on a short phone there's only room for the start; the flag is on the map.
+                    if !(arrows && whole.height < 640 && typeSize >= .xxLarge) { end(sp.texts.previewDestination, sentence(p.destinationName(sp: sp)), .white, "previewDestination") }
+                }
+                close { cancel() }
             }
             primary(sp.texts.previewGetDirections, "previewDirections", enabled: p.spot == .ready) { confirmed += 1; preview.confirm() }
-            quiet(sp.texts.back, "previewBack") { preview.back() }
         }
     }
 
@@ -311,7 +313,7 @@ private struct PreviewScreen: View {
                     }
                 }
                 Spacer(minLength: 0)
-                close
+                close { preview.done() }
             }
             Words { routeWords }
             // Never scrolled away: it's what they compare with.
@@ -338,8 +340,8 @@ private struct PreviewScreen: View {
         if p.arrived { line(sp.texts.previewYoureHere, .brandTeal, .bold) }
     }
 
-    private var close: some View {
-        Button { preview.done() } label: {
+    private func close(_ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
             Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 36, height: 36).background(.white.opacity(0.14), in: Circle())
                 .frame(width: 48, height: 48).contentShape(Rectangle())
